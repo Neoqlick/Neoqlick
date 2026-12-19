@@ -3528,7 +3528,7 @@
     "overview": {
       "title": "Ciao, {name}",
       "lead": "Un solo account Neoqlick per tutte le app. Accedi qui una volta e ogni app ti riconosce.",
-      "profile": "La tua foto, il nome, il nome utente e la lingua delle nostre email.",
+      "profile": "La tua foto, il nome, il nome utente e la tua lingua.",
       "security": "Verifica in due passaggi {twoFactor, select, on {attiva} other {disattivata}} · {passkeys, plural, =0 {nessuna passkey} one {# passkey} other {# passkey}} · {sessions, plural, one {# sessione attiva} other {# sessioni attive}}.",
       "privacy": "Scarica i tuoi dati o elimina il tuo account.",
       "notifications": "Tutte le email e gli avvisi di ogni app, in un unico posto.",
@@ -3537,8 +3537,9 @@
     },
     "profile": {
       "lead": "Il tuo vero nome e la tua email non vengono mai mostrati. Nome utente, età, genere e paese, a seconda dell’app.",
-      "languageTitle": "Lingua delle nostre email",
-      "languageBody": "Le email che ti inviamo sono scritte in questa lingua.",
+      "languageTitle": "Lingua",
+      "languageBody": "La lingua delle tue pagine e dei link delle notifiche in tutte le app di Neoqlick.",
+      "languageEmails": "Le email vengono inviate in inglese o in spagnolo.",
       "languageLabel": "Lingua",
       "sharedLead": "Il tuo nome utente, genere, paese ed età sono gli stessi in Cruising, Swipe e Videochat: li dai una volta e li cambi qui, nel tuo account.",
       "gender": "Genere",

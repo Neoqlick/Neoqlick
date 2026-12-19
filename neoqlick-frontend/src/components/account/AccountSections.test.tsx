@@ -9,8 +9,27 @@ vi.mock('@/components/app/ActionForm', () => ({
   ActionForm: ({ children }: { children: ReactNode }) => <form>{children}</form>,
   FormInput: () => null,
   FormCheckbox: () => null,
-  FormSelect: ({ name, defaultValue }: { name: string; defaultValue?: string }) => (
-    <select name={name} data-default={defaultValue} aria-label={name} />
+  FormSelect: ({
+    name,
+    defaultValue,
+    hint,
+    options = [],
+  }: {
+    name: string;
+    defaultValue?: string;
+    hint?: string;
+    options?: { value: string; label: string }[];
+  }) => (
+    <>
+      <select name={name} data-default={defaultValue} aria-label={name}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {hint ? <p data-hint>{hint}</p> : null}
+    </>
   ),
 }));
 vi.mock('@/components/app/AvatarUpload', () => ({ AvatarUpload: () => null }));
@@ -26,7 +45,7 @@ vi.mock('@/lib/auth/account-actions', () => ({
   updateNameAction: { bind: () => null },
 }));
 vi.mock('@/app/[locale]/account/actions', () => ({
-  emailLanguageAction: { bind: () => null },
+  languageAction: { bind: () => null },
   sharedProfileAction: { bind: () => null },
 }));
 
@@ -41,24 +60,47 @@ const user = (over: Partial<AuthUser> = {}): AuthUser => ({
   ...over,
 });
 
-async function shown(locale: 'en' | 'es' | 'de', over: Partial<AuthUser>): Promise<string | null> {
-  const html = renderToStaticMarkup(await PrivateProfileSection({ locale, user: user(over) }));
-  return /<select name="emailLocale" data-default="([^"]*)"/.exec(html)?.[1] ?? null;
+async function html(locale: 'en' | 'es' | 'de', over: Partial<AuthUser>): Promise<string> {
+  return renderToStaticMarkup(await PrivateProfileSection({ locale, user: user(over) }));
 }
 
-describe('the “language of our emails” select', () => {
+async function shown(locale: 'en' | 'es' | 'de', over: Partial<AuthUser>): Promise<string | null> {
+  return /<select name="locale" data-default="([^"]*)"/.exec(await html(locale, over))?.[1] ?? null;
+}
+
+describe('the account’s Language select', () => {
+  it('lists the six languages, each by its own name', async () => {
+    const options = [
+      ...(await html('en', {})).matchAll(/<option value="(\w+)">([^<]*)<\/option>/g),
+    ];
+    expect(options.map((match) => [match[1], match[2]])).toEqual([
+      ['en', 'English'],
+      ['es', 'Español'],
+      ['fr', 'Français'],
+      ['de', 'Deutsch'],
+      ['it', 'Italiano'],
+      ['pt', 'Português'],
+    ]);
+  });
+
+  it('says under it that emails are sent in English or Spanish', async () => {
+    expect(await html('en', {})).toContain('<p data-hint="true">profile.languageEmails</p>');
+  });
+
   it('shows the language saved on the account, not the page’s', async () => {
     expect(await shown('en', { locale: 'es' })).toBe('es');
     expect(await shown('es', { locale: 'en' })).toBe('en');
   });
 
-  it('shows English for a language the emails of the rest of Neoqlick do not have', async () => {
-    expect(await shown('es', { locale: 'fr' })).toBe('en');
+  it('shows each of the other four as saved', async () => {
+    for (const saved of ['fr', 'de', 'it', 'pt'] as const) {
+      expect(await shown('es', { locale: saved })).toBe(saved);
+    }
   });
 
   it('keeps the page’s language when the API does not send the account’s', async () => {
     expect(await shown('es', {})).toBe('es');
     expect(await shown('en', {})).toBe('en');
-    expect(await shown('de', {})).toBe('en');
+    expect(await shown('de', {})).toBe('de');
   });
 });

@@ -3,6 +3,7 @@
  * checks and the way the API's refusals map to the form's fields. Pure, so forms, actions and tests
  * share them (no `server-only`).
  */
+import { routing, type AppLocale } from '@/i18n/routing';
 import { ApiError } from './api/errors';
 
 /** Cruising's pattern, so one username works in all three apps. */
@@ -17,13 +18,17 @@ export function normalizeUsername(value: string | null | undefined): string {
 }
 
 /**
- * The language the select of "language of our emails" shows: the one saved on the account.
- * Emails outside Cruising come in English or Spanish, so a saved French, German, Italian or
- * Portuguese (Cruising's) reads as English there. An API that does not say (an older one) leaves
- * the page's language as the best guess.
+ * The language the account's Language select shows: the one saved on the account (all six). An
+ * API that does not say (an older one), or a value that is not one of the six, leaves the page's
+ * language as the best guess, and English when that is not one either.
  */
-export function emailLanguage(saved: string | undefined, page: string): 'en' | 'es' {
-  return (saved ?? page) === 'es' ? 'es' : 'en';
+export function accountLanguage(saved: string | undefined, page: string): AppLocale {
+  return [saved, page].find(isAppLocale) ?? routing.defaultLocale;
+}
+
+/** Whether a value is one of the six languages an account may be set to. */
+export function isAppLocale(value: unknown): value is AppLocale {
+  return (routing.locales as readonly unknown[]).includes(value);
 }
 
 export const MIN_AGE = 18;

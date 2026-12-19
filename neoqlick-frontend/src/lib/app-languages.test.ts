@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
  * Swipe, Videochat and the account host speak all six languages: nothing written for them may
  * narrow a language to English or Spanish again. The admin panel is the only host that stays at
  * two. The one place a two-language value is right is a value that goes to the API's email copy
- * (English or Spanish): those files are listed below, each with why.
+ * (English or Spanish): those files are listed below, each with why, and each may narrow once (one
+ * `siteLocale(` call), so a second narrowing in the same file still fails.
  */
 const root = process.cwd();
 const APP_FOLDERS = [
@@ -39,11 +40,6 @@ const EMAIL_ONLY = new Set([
   // The link to the admin host, which speaks two.
   'src/app/[locale]/account/apps/page.tsx',
 ]);
-/** Files that list English and Spanish as the choices of the language emails are written in. */
-const EMAIL_LISTS = new Set([
-  'src/app/[locale]/account/actions.ts',
-  'src/components/account/AccountSections.tsx',
-]);
 
 function sources(dir: string): string[] {
   const path = join(root, dir);
@@ -65,7 +61,8 @@ function offenders(folders: string[]): string[] {
       const text = readFileSync(file, 'utf8');
       const names = text.match(new RegExp(TWO_LANGUAGE_NAMES, 'g')) ?? [];
       const narrowed = names.some((word) => word !== 'siteLocale' || !EMAIL_ONLY.has(name));
-      return narrowed || (TWO_LANGUAGE_LISTS.test(text) && !EMAIL_LISTS.has(name));
+      const calls = text.match(/\bsiteLocale\(/g) ?? [];
+      return narrowed || calls.length > 1 || TWO_LANGUAGE_LISTS.test(text);
     })
     .map(relative);
 }
@@ -84,7 +81,7 @@ describe('the hosts that speak six languages', () => {
   });
 
   it('name only files that exist in the allow-lists', () => {
-    for (const file of [...EMAIL_ONLY, ...EMAIL_LISTS]) {
+    for (const file of EMAIL_ONLY) {
       expect(existsSync(join(root, file)), file).toBe(true);
     }
   });

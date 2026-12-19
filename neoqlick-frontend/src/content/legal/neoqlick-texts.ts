@@ -21,7 +21,7 @@ export type NeoqlickTexts = {
 };
 
 const en: NeoqlickTexts = {
-  updated: '18 December 2026',
+  updated: '19 December 2026',
   owner: {
     owner: 'Owner',
     taxId: 'Tax ID',
@@ -70,7 +70,7 @@ const en: NeoqlickTexts = {
       ],
       [
         'What we keep',
-        '- **Account:** your email, your password (only as a hash that cannot be reversed), your username (the same in Cruising, Swipe and Videochat; in Videochat the people you talk to see it unless it is hidden in that app’s privacy settings), your gender and country if you give them, and the version of the terms you accepted and when. An older account may keep an older Cruising name until it changes its username.\n- **Sessions and security:** the devices that are signed in (browser, approximate time and IP address), sign-in attempts and the security events of your account, so we can protect it and show you where it is open.\n- **Passkeys and two-step verification:** the public part of each passkey and the data the second step needs.\n- **Your age:** you give your date of birth once, when you sign up (and can correct it in your account’s profile); we check that you are 18 or older and **only keep the year**. Each app then asks only for its rules and your consent. Accounts created before this change give it once, on the account’s completion page.\n- **Videochat:** the people you talk to see the country you connect from, deduced from your connection and not stored.',
+        '- **Account:** your email, your password (only as a hash that cannot be reversed), your username (the same in Cruising, Swipe and Videochat; in Videochat the people you talk to see it unless it is hidden in that app’s privacy settings), your gender and country if you give them, and the version of the terms you accepted and when. An older account may keep an older Cruising name until it changes its username.\n- **Sessions and security:** the devices that are signed in (browser, approximate time and IP address), sign-in attempts and the security events of your account, so we can protect it and show you where it is open.\n- **Server logs:** every request to our servers is recorded with the IP address, the browser and the time, for security and to stop abuse, and kept 14 days.\n- **Passkeys and two-step verification:** the public part of each passkey and the data the second step needs.\n- **Your age:** you give your date of birth once, when you sign up (and can correct it in your account’s profile); we check that you are 18 or older and **only keep the year**. Each app then asks only for its rules and your consent. Accounts created before this change give it once, on the account’s completion page.\n- **Videochat:** the people you talk to see the country you connect from, deduced from your connection and not stored.',
       ],
       [
         'Why and on what basis',
@@ -148,7 +148,7 @@ const en: NeoqlickTexts = {
 };
 
 const es: NeoqlickTexts = {
-  updated: '18 de diciembre de 2026',
+  updated: '19 de diciembre de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -197,7 +197,7 @@ const es: NeoqlickTexts = {
       ],
       [
         'Qué guardamos',
-        '- **Cuenta:** tu correo electrónico, tu contraseña (solo como un hash que no se puede revertir), tu nombre de usuario (el mismo en Cruising, Swipe y Videochat; en Videochat lo ven las personas con las que hablas, salvo que esté oculto en la privacidad de esa app), tu género y país si los das, y la versión de las condiciones que aceptaste y cuándo. Una cuenta anterior puede conservar un nombre de Cruising más antiguo hasta que cambie su nombre de usuario.\n- **Sesiones y seguridad:** los dispositivos con la sesión iniciada (navegador, hora aproximada y dirección IP), los intentos de inicio de sesión y los eventos de seguridad de tu cuenta, para protegerla y mostrarte dónde está abierta.\n- **Passkeys y verificación en dos pasos:** la parte pública de cada passkey y los datos que necesita el segundo paso.\n- **Tu edad:** das tu fecha de nacimiento una sola vez, al registrarte (y puedes corregirla en el perfil de tu cuenta); comprobamos que tienes 18 años o más y **solo guardamos el año**. Después, cada app solo pide sus normas y tu consentimiento. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.\n- **Videochat:** las personas con las que hablas ven el país desde el que te conectas, deducido de tu conexión y sin guardarlo.',
+        '- **Cuenta:** tu correo electrónico, tu contraseña (solo como un hash que no se puede revertir), tu nombre de usuario (el mismo en Cruising, Swipe y Videochat; en Videochat lo ven las personas con las que hablas, salvo que esté oculto en la privacidad de esa app), tu género y país si los das, y la versión de las condiciones que aceptaste y cuándo. Una cuenta anterior puede conservar un nombre de Cruising más antiguo hasta que cambie su nombre de usuario.\n- **Sesiones y seguridad:** los dispositivos con la sesión iniciada (navegador, hora aproximada y dirección IP), los intentos de inicio de sesión y los eventos de seguridad de tu cuenta, para protegerla y mostrarte dónde está abierta.\n- **Registros de los servidores:** cada petición a nuestros servidores se registra con la dirección IP, el navegador y la hora, por seguridad y para evitar abusos, y se conserva 14 días.\n- **Passkeys y verificación en dos pasos:** la parte pública de cada passkey y los datos que necesita el segundo paso.\n- **Tu edad:** das tu fecha de nacimiento una sola vez, al registrarte (y puedes corregirla en el perfil de tu cuenta); comprobamos que tienes 18 años o más y **solo guardamos el año**. Después, cada app solo pide sus normas y tu consentimiento. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.\n- **Videochat:** las personas con las que hablas ven el país desde el que te conectas, deducido de tu conexión y sin guardarlo.',
       ],
       [
         'Para qué y con qué base',
@@ -275,7 +275,7 @@ const es: NeoqlickTexts = {
 };
 
 const fr: NeoqlickTexts = {
-  updated: '18 décembre 2026',
+  updated: '19 décembre 2026',
   owner: {
     owner: 'Responsable',
     taxId: 'N° fiscal',
@@ -324,7 +324,7 @@ const fr: NeoqlickTexts = {
       ],
       [
         'Ce que nous conservons',
-        '- **Compte :** votre e-mail, votre mot de passe (uniquement sous forme de hachage irréversible), votre nom d’utilisateur (le même dans Cruising, Swipe et Videochat ; dans Videochat, les personnes avec qui vous parlez le voient, sauf s’il est masqué dans la confidentialité de cette application), votre genre et votre pays si vous les indiquez, et la version des conditions acceptée, avec la date. Un compte antérieur peut garder un ancien nom Cruising jusqu’à ce qu’il change de nom d’utilisateur.\n- **Sessions et sécurité :** les appareils connectés (navigateur, heure approximative et adresse IP), les tentatives de connexion et les événements de sécurité de votre compte, pour le protéger et vous montrer où il est ouvert.\n- **Passkeys et vérification en deux étapes :** la partie publique de chaque passkey et les données nécessaires à la seconde étape.\n- **Votre âge :** vous indiquez votre date de naissance une seule fois, à l’inscription (et pouvez la corriger dans le profil de votre compte) ; nous vérifions que vous avez 18 ans ou plus et **ne conservons que l’année**. Ensuite, chaque application ne demande que ses règles et votre consentement. Les comptes antérieurs à ce changement l’indiquent une fois, sur la page de finalisation du compte.\n- **Videochat :** les personnes avec qui vous parlez voient le pays depuis lequel vous vous connectez, déduit de votre connexion et non conservé.',
+        '- **Compte :** votre e-mail, votre mot de passe (uniquement sous forme de hachage irréversible), votre nom d’utilisateur (le même dans Cruising, Swipe et Videochat ; dans Videochat, les personnes avec qui vous parlez le voient, sauf s’il est masqué dans la confidentialité de cette application), votre genre et votre pays si vous les indiquez, et la version des conditions acceptée, avec la date. Un compte antérieur peut garder un ancien nom Cruising jusqu’à ce qu’il change de nom d’utilisateur.\n- **Sessions et sécurité :** les appareils connectés (navigateur, heure approximative et adresse IP), les tentatives de connexion et les événements de sécurité de votre compte, pour le protéger et vous montrer où il est ouvert.\n- **Journaux des serveurs :** chaque requête adressée à nos serveurs est enregistrée avec l’adresse IP, le navigateur et l’heure, pour la sécurité et pour empêcher les abus, et conservée 14 jours.\n- **Passkeys et vérification en deux étapes :** la partie publique de chaque passkey et les données nécessaires à la seconde étape.\n- **Votre âge :** vous indiquez votre date de naissance une seule fois, à l’inscription (et pouvez la corriger dans le profil de votre compte) ; nous vérifions que vous avez 18 ans ou plus et **ne conservons que l’année**. Ensuite, chaque application ne demande que ses règles et votre consentement. Les comptes antérieurs à ce changement l’indiquent une fois, sur la page de finalisation du compte.\n- **Videochat :** les personnes avec qui vous parlez voient le pays depuis lequel vous vous connectez, déduit de votre connexion et non conservé.',
       ],
       [
         'Pourquoi et sur quelle base',
@@ -402,7 +402,7 @@ const fr: NeoqlickTexts = {
 };
 
 const de: NeoqlickTexts = {
-  updated: '18. Dezember 2026',
+  updated: '19. Dezember 2026',
   owner: {
     owner: 'Verantwortlicher',
     taxId: 'Steuernummer',
@@ -451,7 +451,7 @@ const de: NeoqlickTexts = {
       ],
       [
         'Was wir speichern',
-        '- **Konto:** deine E-Mail-Adresse, dein Passwort (nur als nicht umkehrbarer Hash), dein Benutzername (in Cruising, Swipe und Videochat derselbe; in Videochat sehen ihn die Personen, mit denen du sprichst, außer er ist in den Privatsphäre-Einstellungen dieser App verborgen), dein Geschlecht und dein Land, wenn du sie angibst, sowie die Version der akzeptierten Bedingungen und der Zeitpunkt. Ein älteres Konto kann einen älteren Cruising-Namen behalten, bis es seinen Benutzernamen ändert.\n- **Sitzungen und Sicherheit:** die angemeldeten Geräte (Browser, ungefähre Zeit und IP-Adresse), Anmeldeversuche und Sicherheitsereignisse deines Kontos, damit wir es schützen und dir zeigen können, wo es angemeldet ist.\n- **Passkeys und Zwei-Schritt-Bestätigung:** der öffentliche Teil jedes Passkeys und die Daten, die der zweite Schritt braucht.\n- **Dein Alter:** Du gibst dein Geburtsdatum einmal an, bei der Registrierung (und kannst es im Profil deines Kontos korrigieren); wir prüfen, dass du mindestens 18 bist, und **speichern nur das Jahr**. Danach fragt jede App nur noch nach ihren Regeln und deiner Einwilligung. Konten von vor dieser Änderung geben es einmal auf der Seite zum Vervollständigen des Kontos an.\n- **Videochat:** Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert.',
+        '- **Konto:** deine E-Mail-Adresse, dein Passwort (nur als nicht umkehrbarer Hash), dein Benutzername (in Cruising, Swipe und Videochat derselbe; in Videochat sehen ihn die Personen, mit denen du sprichst, außer er ist in den Privatsphäre-Einstellungen dieser App verborgen), dein Geschlecht und dein Land, wenn du sie angibst, sowie die Version der akzeptierten Bedingungen und der Zeitpunkt. Ein älteres Konto kann einen älteren Cruising-Namen behalten, bis es seinen Benutzernamen ändert.\n- **Sitzungen und Sicherheit:** die angemeldeten Geräte (Browser, ungefähre Zeit und IP-Adresse), Anmeldeversuche und Sicherheitsereignisse deines Kontos, damit wir es schützen und dir zeigen können, wo es angemeldet ist.\n- **Server-Protokolle:** Jede Anfrage an unsere Server wird mit der IP-Adresse, dem Browser und der Uhrzeit protokolliert, zur Sicherheit und um Missbrauch zu verhindern, und 14 Tage aufbewahrt.\n- **Passkeys und Zwei-Schritt-Bestätigung:** der öffentliche Teil jedes Passkeys und die Daten, die der zweite Schritt braucht.\n- **Dein Alter:** Du gibst dein Geburtsdatum einmal an, bei der Registrierung (und kannst es im Profil deines Kontos korrigieren); wir prüfen, dass du mindestens 18 bist, und **speichern nur das Jahr**. Danach fragt jede App nur noch nach ihren Regeln und deiner Einwilligung. Konten von vor dieser Änderung geben es einmal auf der Seite zum Vervollständigen des Kontos an.\n- **Videochat:** Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert.',
       ],
       [
         'Wozu und auf welcher Grundlage',
@@ -529,7 +529,7 @@ const de: NeoqlickTexts = {
 };
 
 const it: NeoqlickTexts = {
-  updated: '18 dicembre 2026',
+  updated: '19 dicembre 2026',
   owner: {
     owner: 'Titolare',
     taxId: 'Codice fiscale',
@@ -578,7 +578,7 @@ const it: NeoqlickTexts = {
       ],
       [
         'Cosa conserviamo',
-        '- **Account:** la tua email, la tua password (solo come hash non reversibile), il tuo nome utente (lo stesso in Cruising, Swipe e Videochat; in Videochat lo vedono le persone con cui parli, a meno che non sia nascosto nella privacy di quell’app), il tuo genere e il tuo paese se li indichi, e la versione delle condizioni accettate con la data. Un account precedente può conservare un nome Cruising più vecchio finché non cambia nome utente.\n- **Sessioni e sicurezza:** i dispositivi con la sessione aperta (browser, orario approssimativo e indirizzo IP), i tentativi di accesso e gli eventi di sicurezza del tuo account, per proteggerlo e mostrarti dove è aperto.\n- **Passkey e verifica in due passaggi:** la parte pubblica di ogni passkey e i dati necessari al secondo passaggio.\n- **La tua età:** indichi la tua data di nascita una sola volta, al momento della registrazione (e puoi correggerla nel profilo del tuo account); controlliamo che tu abbia almeno 18 anni e **conserviamo solo l’anno**. In seguito ogni app chiede solo le sue regole e il tuo consenso. Gli account precedenti a questa modifica la indicano una volta, nella pagina di completamento dell’account.\n- **Videochat:** le persone con cui parli vedono il paese da cui ti connetti, dedotto dalla tua connessione e non conservato.',
+        '- **Account:** la tua email, la tua password (solo come hash non reversibile), il tuo nome utente (lo stesso in Cruising, Swipe e Videochat; in Videochat lo vedono le persone con cui parli, a meno che non sia nascosto nella privacy di quell’app), il tuo genere e il tuo paese se li indichi, e la versione delle condizioni accettate con la data. Un account precedente può conservare un nome Cruising più vecchio finché non cambia nome utente.\n- **Sessioni e sicurezza:** i dispositivi con la sessione aperta (browser, orario approssimativo e indirizzo IP), i tentativi di accesso e gli eventi di sicurezza del tuo account, per proteggerlo e mostrarti dove è aperto.\n- **Registri dei server:** ogni richiesta ai nostri server viene registrata con l’indirizzo IP, il browser e l’ora, per sicurezza e per prevenire gli abusi, e conservata per 14 giorni.\n- **Passkey e verifica in due passaggi:** la parte pubblica di ogni passkey e i dati necessari al secondo passaggio.\n- **La tua età:** indichi la tua data di nascita una sola volta, al momento della registrazione (e puoi correggerla nel profilo del tuo account); controlliamo che tu abbia almeno 18 anni e **conserviamo solo l’anno**. In seguito ogni app chiede solo le sue regole e il tuo consenso. Gli account precedenti a questa modifica la indicano una volta, nella pagina di completamento dell’account.\n- **Videochat:** le persone con cui parli vedono il paese da cui ti connetti, dedotto dalla tua connessione e non conservato.',
       ],
       [
         'Perché e su quale base',
@@ -656,7 +656,7 @@ const it: NeoqlickTexts = {
 };
 
 const pt: NeoqlickTexts = {
-  updated: '18 de dezembro de 2026',
+  updated: '19 de dezembro de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -705,7 +705,7 @@ const pt: NeoqlickTexts = {
       ],
       [
         'O que guardamos',
-        '- **Conta:** o teu e-mail, a tua palavra-passe (apenas como um hash irreversível), o teu nome de utilizador (o mesmo no Cruising, no Swipe e no Videochat; no Videochat, as pessoas com quem falas veem-no, a não ser que esteja oculto na privacidade dessa aplicação), o teu género e país se os indicares, e a versão dos termos que aceitaste e quando. Uma conta anterior pode manter um nome do Cruising mais antigo até mudar de nome de utilizador.\n- **Sessões e segurança:** os dispositivos com sessão iniciada (navegador, hora aproximada e endereço IP), as tentativas de início de sessão e os eventos de segurança da tua conta, para a proteger e te mostrar onde está aberta.\n- **Passkeys e verificação em dois passos:** a parte pública de cada passkey e os dados de que o segundo passo precisa.\n- **A tua idade:** indicas a tua data de nascimento uma só vez, ao registares-te (e podes corrigi-la no perfil da tua conta); verificamos que tens 18 anos ou mais e **só guardamos o ano**. Depois, cada aplicação só pede as suas regras e o teu consentimento. As contas anteriores a esta alteração indicam-na uma vez, na página de conclusão da conta.\n- **Videochat:** as pessoas com quem falas veem o país a partir do qual te ligas, deduzido da tua ligação e não guardado.',
+        '- **Conta:** o teu e-mail, a tua palavra-passe (apenas como um hash irreversível), o teu nome de utilizador (o mesmo no Cruising, no Swipe e no Videochat; no Videochat, as pessoas com quem falas veem-no, a não ser que esteja oculto na privacidade dessa aplicação), o teu género e país se os indicares, e a versão dos termos que aceitaste e quando. Uma conta anterior pode manter um nome do Cruising mais antigo até mudar de nome de utilizador.\n- **Sessões e segurança:** os dispositivos com sessão iniciada (navegador, hora aproximada e endereço IP), as tentativas de início de sessão e os eventos de segurança da tua conta, para a proteger e te mostrar onde está aberta.\n- **Registos dos servidores:** cada pedido aos nossos servidores é registado com o endereço IP, o navegador e a hora, por segurança e para evitar abusos, e conservado durante 14 dias.\n- **Passkeys e verificação em dois passos:** a parte pública de cada passkey e os dados de que o segundo passo precisa.\n- **A tua idade:** indicas a tua data de nascimento uma só vez, ao registares-te (e podes corrigi-la no perfil da tua conta); verificamos que tens 18 anos ou mais e **só guardamos o ano**. Depois, cada aplicação só pede as suas regras e o teu consentimento. As contas anteriores a esta alteração indicam-na uma vez, na página de conclusão da conta.\n- **Videochat:** as pessoas com quem falas veem o país a partir do qual te ligas, deduzido da tua ligação e não guardado.',
       ],
       [
         'Para quê e com que base',

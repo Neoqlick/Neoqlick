@@ -7,9 +7,10 @@ import styles from '@/components/app/app.module.css';
 import { Avatar } from '@/components/ui/Avatar';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import type { AppLocale } from '@/i18n/routing';
+import { routing, type AppLocale } from '@/i18n/routing';
+import { LOCALE_NAMES } from '@/lib/locales';
 import { getTwoFactorStatus, type AccountProfile } from '@/lib/api/auth';
-import { emailLanguage } from '@/lib/account-profile';
+import { accountLanguage } from '@/lib/account-profile';
 import { countryOptions } from '@/lib/videochat-options';
 import { SWIPE_GENDERS } from '@/lib/api/swipe';
 import type { AuthUser } from '@/lib/api/types';
@@ -28,7 +29,7 @@ import {
   updateUsernameAction,
   uploadAvatarAction,
 } from '@/lib/auth/account-actions';
-import { emailLanguageAction, sharedProfileAction } from '@/app/[locale]/account/actions';
+import { languageAction, sharedProfileAction } from '@/app/[locale]/account/actions';
 
 /**
  * The account site's sections, one component per panel so each
@@ -108,7 +109,7 @@ export async function PublicProfileSection({
   );
 }
 
-/** The photo, the real name and the language of the emails: no other member sees them. */
+/** The photo, the real name and the account's language: no other member sees them. */
 export async function PrivateProfileSection({ locale, user }: SectionProps) {
   const t = await getTranslations({ locale, namespace: 'Account' });
   const ts = await getTranslations({ locale, namespace: 'AccountSite.profile' });
@@ -151,19 +152,17 @@ export async function PrivateProfileSection({ locale, user }: SectionProps) {
         </div>
       </ActionForm>
       <ActionForm
-        action={emailLanguageAction.bind(null, locale)}
+        action={languageAction.bind(null, locale)}
         className={`${styles.form} ${styles.formNarrow}`}
       >
         <h3>{tl('profile.languageTitle')}</h3>
         <p className={styles.muted}>{tl('profile.languageBody')}</p>
         <FormSelect
-          name="emailLocale"
+          name="locale"
           label={tl('profile.languageLabel')}
-          defaultValue={emailLanguage(user.locale, locale)}
-          options={[
-            { value: 'en', label: 'English' },
-            { value: 'es', label: 'Español' },
-          ]}
+          hint={tl('profile.languageEmails')}
+          defaultValue={accountLanguage(user.locale, locale)}
+          options={routing.locales.map((value) => ({ value, label: LOCALE_NAMES[value] }))}
         />
         <div className={styles.actions}>
           <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>

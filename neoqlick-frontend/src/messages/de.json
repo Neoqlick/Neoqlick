@@ -3528,7 +3528,7 @@
     "overview": {
       "title": "Hallo, {name}",
       "lead": "Ein Neoqlick-Konto für alle Apps. Melde dich hier einmal an, und jede App kennt dich.",
-      "profile": "Dein Foto, Name, Benutzername und die Sprache unserer E-Mails.",
+      "profile": "Dein Foto, Name, Benutzername und deine Sprache.",
       "security": "Zwei-Faktor-Authentifizierung {twoFactor, select, on {an} other {aus}} · {passkeys, plural, =0 {keine Passkeys} one {# Passkey} other {# Passkeys}} · {sessions, plural, one {# Sitzung} other {# Sitzungen}} angemeldet.",
       "privacy": "Lade deine Daten herunter oder lösche dein Konto.",
       "notifications": "Alle E-Mails und Hinweise aller Apps an einem Ort.",
@@ -3537,8 +3537,9 @@
     },
     "profile": {
       "lead": "Dein echter Name und deine E-Mail werden nie angezeigt. Dein Benutzername, Alter, Geschlecht und Land je nach App.",
-      "languageTitle": "Sprache unserer E-Mails",
-      "languageBody": "Die E-Mails, die wir dir schicken, sind in dieser Sprache geschrieben.",
+      "languageTitle": "Sprache",
+      "languageBody": "Die Sprache deiner Seiten und der Links deiner Benachrichtigungen in allen Neoqlick-Apps.",
+      "languageEmails": "E-Mails werden auf Englisch oder Spanisch gesendet.",
       "languageLabel": "Sprache",
       "sharedLead": "Dein Benutzername, Geschlecht, Land und Alter sind in Cruising, Swipe und Videochat dieselben: du gibst sie einmal an und änderst sie hier, in deinem Konto.",
       "gender": "Geschlecht",
