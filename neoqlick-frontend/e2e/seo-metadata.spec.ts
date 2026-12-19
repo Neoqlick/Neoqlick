@@ -16,7 +16,7 @@ async function makeCity(request: APIRequestContext): Promise<Fixture> {
   const tag = runTag();
   const city = `Seocity ${tag}`;
   const spot = await request.post(`${API_URL}/admin/cruising/spots`, {
-    headers: adminHeaders(),
+    headers: await adminHeaders(),
     data: {
       name: `Seo sauna ${tag}`,
       type: 'SAUNA',

@@ -20,7 +20,7 @@ export default async function CruisingNotFound() {
       <p className={adult.muted}>{t('body')}</p>
       <p>
         <Button href="/cruising/places">{tc('browsePlaces')}</Button>{' '}
-        <Button href="/cruising" variant="outline">
+        <Button href="/cruising" variant="secondary">
           {t('cta')}
         </Button>
       </p>
