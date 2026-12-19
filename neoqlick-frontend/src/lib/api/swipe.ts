@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import { env } from '@/lib/env';
@@ -344,9 +345,10 @@ export type AdminSuspension = {
 
 // ---- Members ---------------------------------------------------------------------------------------
 
-export function getSwipeStatus() {
-  return apiFetch<SwipeStatus>('/swipe/me', { auth: 'required', forwardClientIp: true });
-}
+/** The member's Swipe status, read once per request (the page, the layout and a slot share it). */
+export const getSwipeStatus = cache(() =>
+  apiFetch<SwipeStatus>('/swipe/me', { auth: 'required', forwardClientIp: true }),
+);
 
 export function onboardSwipe(input: {
   acceptTerms: true;

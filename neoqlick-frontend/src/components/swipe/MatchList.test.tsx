@@ -29,6 +29,10 @@ const match = (id: string, nickname: string) =>
     lastMessage: null,
     unread: 0,
   }) as unknown as SwipeMatch;
+const withPhoto = (id: string, nickname: string) => {
+  const one = match(id, nickname);
+  return { ...one, partner: { ...one.partner, photoId: `photo-${id}` } } as SwipeMatch;
+};
 const matches = [match('m1', 'ana'), match('m2', 'ben')];
 const html = (compact: boolean) =>
   renderToStaticMarkup(
@@ -47,5 +51,15 @@ describe('MatchList', () => {
   it('keeps the separate profile link on the page and drops it beside a chat', () => {
     expect(html(false)).toContain('View ana');
     expect(html(true)).not.toContain('View ana');
+  });
+
+  it('loads the avatars of the list beside a chat lazily, and the page list as usual', () => {
+    const photos = [withPhoto('m1', 'ana')];
+    const out = (compact: boolean) =>
+      renderToStaticMarkup(
+        <MatchList locale="en" matches={photos} blur={false} compact={compact} labels={labels} />,
+      );
+    expect(out(true)).toContain('loading="lazy"');
+    expect(out(false)).not.toContain('loading=');
   });
 });

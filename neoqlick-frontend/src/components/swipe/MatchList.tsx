@@ -49,6 +49,8 @@ export function MatchList({
                 src={`/${locale}/swipe/img/${match.partner.photoId}`}
                 alt=""
                 className={`${styles.avatar} ${blur ? styles.blurred : ''}`}
+                // The list beside a chat is hidden on a phone: its avatars are not fetched there.
+                loading={compact ? 'lazy' : undefined}
               />
             ) : (
               <span className={styles.avatar} aria-hidden="true" />

@@ -26,5 +26,12 @@ export function Page({ width, as: Tag = 'div', narrowFirst, className, ...rest }
   ]
     .filter(Boolean)
     .join(' ');
-  return <Tag {...rest} className={classes} data-page={width} />;
+  return (
+    <Tag
+      {...rest}
+      className={classes}
+      data-page={width}
+      data-narrow-first={narrowFirst && width === 'default' ? '' : undefined}
+    />
+  );
 }

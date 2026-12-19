@@ -29,8 +29,9 @@
   max-width: var(--page-narrow);
 }
 
+/* ...and from 64rem the usual page when something stands beside it (`data-page-aside`). */
 @media (min-width: 64rem) {
-  .default.narrowFirst {
+  .default.narrowFirst:has(> [data-page-aside]) {
     max-width: var(--page-default);
   }
 }

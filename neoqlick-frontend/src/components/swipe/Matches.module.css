@@ -30,7 +30,8 @@
 }
 
 @media (min-width: 64rem) {
-  .shell {
+  /* Two columns only with a list (the slot rendered one); without it the page is one column. */
+  .shell:has(> .side) {
     display: grid;
     grid-template-columns: 20rem minmax(0, 1fr);
     gap: var(--space-8);

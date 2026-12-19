@@ -52,7 +52,13 @@ async function measure(page: Page): Promise<Measure> {
     };
     const title = document.querySelector('h1');
     const container = title?.closest<HTMLElement>('[data-page]') ?? null;
-    const width = (container?.dataset.page ?? null) as PageWidthName | null;
+    // A `default` page that is narrow first is one narrow column below 64rem and wherever nothing
+    // stands beside it (no list): its width is then the narrow one.
+    const column =
+      container?.hasAttribute('data-narrow-first') &&
+      (document.documentElement.clientWidth < 1024 ||
+        !container.querySelector(':scope > [data-page-aside]'));
+    const width = (column ? 'narrow' : (container?.dataset.page ?? null)) as PageWidthName | null;
     const rect = container?.getBoundingClientRect();
     const style = container ? getComputedStyle(container) : null;
     const parent = container?.parentElement;

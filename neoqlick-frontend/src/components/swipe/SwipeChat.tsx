@@ -85,15 +85,18 @@ export function SwipeChat({
       if (document.visibilityState !== 'visible') return;
       void loadAction(matchId, lastRef.current).then((result) => {
         if (result.ok) {
-          if (result.items.length > 0)
+          if (result.items.length > 0) {
             setMessages((current) => mergeMessages(current, result.items));
+            // The list beside the chat shows the preview and the count: ask for the current ones.
+            router.refresh();
+          }
         } else if (result.gone) {
           setGone(true);
         }
       });
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [loadAction, matchId, gone]);
+  }, [loadAction, matchId, gone, router]);
 
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'end' });
@@ -107,6 +110,7 @@ export function SwipeChat({
           setError(null);
           setOptimistic((current) => current.filter((item) => item.id !== tempId));
           setMessages((current) => mergeMessages(current, [result.message]));
+          router.refresh();
         } else if (result.contactBlocked) {
           setOptimistic((current) => current.filter((item) => item.id !== tempId));
           setText((current) => (current ? current : clean));
@@ -148,26 +152,17 @@ export function SwipeChat({
     deliver(item.id, item.text);
   }
 
-  /**
-   * Back to the matches. The list beside the chat belongs to the layout, which a client
-   * navigation keeps: refresh it so the match that was just ended, blocked or reported is gone.
-   */
-  function leave() {
-    router.push('/swipe/matches');
-    router.refresh();
-  }
-
   function finish(block: boolean) {
     startTransition(async () => {
       const result = await endAction(matchId, block);
-      if (result.ok) leave();
+      if (result.ok) router.push('/swipe/matches');
       else setError(t('error'));
     });
   }
 
   async function sendReport(reason: string, details: string) {
     const result = await reportAction({ matchId, reason, details });
-    if (result.ok) leave();
+    if (result.ok) router.push('/swipe/matches');
     else setError(t('error'));
   }
 

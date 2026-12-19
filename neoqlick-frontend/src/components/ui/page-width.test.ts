@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 /*
  * A page's width belongs to `Page` ("Page layout" in "Brand and tokens" of the architecture). Two
  * checks read the stylesheets: no one but `Page.module.css` reads a `--page-*` token, and every
- * `max-width` with a literal number (`40rem`, `min(26rem, 90%)`) is on the allow-list below, which
- * holds only blocks inside a page: a card, a paragraph, a popover, a field. A page that needs a
- * width takes one of the four from `Page`; adding to the list is a decision, with its reason.
+ * `max-width` with a literal number (`40rem`, `min(26rem, 90%)`), and every `width`, `min-width`
+ * or `flex-basis` with a length of 20rem (320 px) or more, is on the allow-list below, which holds
+ * only blocks inside a page: a card, a paragraph, a popover, a field. A page that needs a width
+ * takes one of the four from `Page`; adding to the list is a decision, with its reason. (A smaller
+ * `width` is an icon, an avatar or a button: not a page.)
  */
 
 const SRC = join(import.meta.dirname, '..', '..');
@@ -63,12 +65,34 @@ export function isLiteralWidth(value: string): boolean {
   return /\d+(\.\d+)?(rem|px|ch|em|vw|vh|dvh)\b/.test(v);
 }
 
+/** The widths a page could be given with a literal: any `max-width`, a large `width`, `min-width` or `flex-basis`. */
+const SIZED = new Set(['width', 'min-width', 'flex-basis']);
+const PAGE_SIZED_PX = 320;
+
+/** A `width`, `min-width` or `flex-basis` with a literal length of 20rem or more (`vw` and `%` are not literals). */
+export function isLargeLiteral(value: string): boolean {
+  const v = value.replace(/var\(--[\w-]+\)/g, '');
+  for (const [, number, unit] of v.matchAll(/(\d+(?:\.\d+)?)(rem|em|px|ch)\b/g)) {
+    const px = Number(number) * (unit === 'px' ? 1 : unit === 'ch' ? 8 : 16);
+    if (px >= PAGE_SIZED_PX) return true;
+  }
+  return false;
+}
+
 const css = files(SRC).filter((path) => path.endsWith('.css'));
 
 const literalWidths = css.flatMap((path) =>
   declarations(readFileSync(path, 'utf8'))
-    .filter((d) => d.property === 'max-width' && isLiteralWidth(d.value))
-    .map((d) => `${rel(path)} | ${d.selector} | ${d.value}`),
+    .filter(
+      (d) =>
+        (d.property === 'max-width' && isLiteralWidth(d.value)) ||
+        (SIZED.has(d.property) && isLargeLiteral(d.value)),
+    )
+    // `max-width` entries are `file | selector | value`; the others name their property.
+    .map(
+      (d) =>
+        `${rel(path)} | ${d.selector} | ${d.property === 'max-width' ? '' : `${d.property}: `}${d.value}`,
+    ),
 );
 
 /** Blocks inside a page, never the page itself; the reason is the comment above each group. */
@@ -124,6 +148,19 @@ const ALLOWED = new Set<string>([
   'components/landing/Landing.module.css | .art | 22rem',
   'components/landing/Landing.module.css | .art | 32rem',
   'components/videochat/AdZone.module.css | .ad | 300px',
+  // `width`, `min-width` and `flex-basis` of 20rem or more: popovers, drawers, dialogs and sheets,
+  // and media; never a page.
+  'components/cruising/CruisingProfile.module.css | .menu | width: 22rem',
+  'components/cruising/CruisingTour.module.css | .tour | width: min(35rem, calc(100vw - 2 * var(--gutter) - 2 * var(--space-3)))',
+  'components/layout/AppMenu.module.css | .drawer | width: min(22.5rem, 100vw)',
+  'components/layout/AppSwitcher.module.css | .panel | width: min(20rem, calc(100vw - 2rem))',
+  'components/neoqlick/neoqlick.module.css | .circles | width: min(34rem, 90vw)',
+  'components/swipe/composer/Composer.module.css | .bar | width: min(100vw, max(var(--frame-w), 22.5rem))',
+  'components/swipe/composer/Composer.module.css | .sheet | width: min(100vw, 40rem)',
+  'components/swipe/Highlights.module.css | .editor | width: min(32rem, calc(100vw - 2 * var(--space-4)))',
+  'components/swipe/PhotoCropper.module.css | .window | width: min(100%, 22rem, calc(55dvh * var(--crop-w, 3) / var(--crop-h, 4)))',
+  'components/swipe/PhotoCropper.module.css | .controls | width: min(100%, 22rem)',
+  'components/swipe/ProfileDialog.module.css | .dialog | width: min(32rem, calc(100% - 2 * var(--space-4)))',
   // Swipe deck: the tray, the rings and the card share one column as wide as the card.
   'components/swipe/Swipe.module.css | .deckColumn | 26rem',
 ]);
@@ -139,6 +176,20 @@ describe('page widths', () => {
     expect(isLiteralWidth('80%')).toBe(false);
   });
 
+  it('flags a large width, min-width and flex-basis, and lets an icon-sized one pass', () => {
+    expect(isLargeLiteral('22rem')).toBe(true);
+    expect(isLargeLiteral('min(100vw, 40rem)')).toBe(true);
+    expect(
+      isLargeLiteral('min(100%, 22rem, calc(55dvh * var(--crop-w, 3) / var(--crop-h, 4)))'),
+    ).toBe(true);
+    expect(isLargeLiteral('320px')).toBe(true);
+    expect(isLargeLiteral('40ch')).toBe(true);
+    expect(isLargeLiteral('44px')).toBe(false);
+    expect(isLargeLiteral('12rem')).toBe(false);
+    expect(isLargeLiteral('100%')).toBe(false);
+    expect(isLargeLiteral('var(--page-narrow)')).toBe(false);
+  });
+
   it('only Page.module.css reads a --page-* width token', () => {
     const readers = css
       .filter((path) => !path.endsWith(join('styles', 'tokens.css')))
@@ -147,7 +198,7 @@ describe('page widths', () => {
     expect(readers).toEqual(['components/ui/Page.module.css']);
   });
 
-  it('has no max-width literal outside the allow-list', () => {
+  it('has no page-sized width literal outside the allow-list', () => {
     const unknown = literalWidths.filter((entry) => !ALLOWED.has(entry));
     expect(
       unknown,
