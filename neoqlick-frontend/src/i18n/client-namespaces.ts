@@ -16,5 +16,7 @@ export const APP_NAMESPACES = {
   admin: ['CruisingSpotImport'],
   cruising: ['Cruising', 'Notifications'],
   swipe: ['Swipe', 'Videochat', 'Notifications'],
+  /** The composer's screen adds its own words to Swipe's. */
+  swipeCompose: ['FlashComposer'],
   videochat: ['Videochat', 'Notifications'],
 } as const;

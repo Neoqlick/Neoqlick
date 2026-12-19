@@ -28,6 +28,7 @@ const APP_PRIVATE_PAGES = {
     '/*/archive',
     '/*/archive-file/',
     '/*/create',
+    '/*/my-flashes',
     '/*/now',
     '/*/live',
     '/*/notices',

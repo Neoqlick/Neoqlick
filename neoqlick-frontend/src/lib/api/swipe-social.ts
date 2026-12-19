@@ -83,6 +83,8 @@ export type OpenedFlash = {
   height: number;
   once: boolean;
   myReaction: ReactionKind | null;
+  /** The author's description of the picture for people who cannot see it, or null. */
+  altText: string | null;
 };
 
 /** A DSA moderation notice shown to the affected member (also while suspended or on old terms). */
@@ -115,27 +117,6 @@ export type SwipeNotice = {
 };
 
 // ---- Member: Flash ---------------------------------------------------------------------------------
-
-/** Publishes a Flash (no ticks: the declaration is the terms'). */
-export function publishFlash(
-  file: File,
-  input: { viewMode: FlashMode; audience: FlashAudience },
-  /** The 3:4 crop the person chose (JSON, fractions of the photo), as the browser sent it. */
-  crop?: string,
-) {
-  const form = new FormData();
-  form.set('file', file, 'flash.jpg');
-  form.set('viewMode', input.viewMode);
-  form.set('audience', input.audience);
-  if (crop) form.set('crop', crop);
-  return apiFetch<Omit<MyFlash, 'views'>>('/swipe/flashes', {
-    method: 'POST',
-    body: form,
-    auth: 'required',
-    forwardClientIp: true,
-    signal: AbortSignal.timeout(30_000),
-  });
-}
 
 /** My Flashes, newest first. Never off on the API: it answers while the feature is closed. */
 export async function listMyFlashes(): Promise<MyFlash[]> {

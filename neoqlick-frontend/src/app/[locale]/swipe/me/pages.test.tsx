@@ -491,6 +491,8 @@ describe('Swipe, My profile: the home', () => {
     expect(out).toContain('data-base="/en"');
     expect(out).toContain('href="/swipe/archive"');
     expect(out).toContain('Swipe.me.archiveLink');
+    expect(out).toContain('href="/swipe/my-flashes"');
+    expect(out).toContain('Swipe.me.myFlashesLink');
   });
 
   it('keeps the circles panel (New) when the card has none or could not be read', async () => {

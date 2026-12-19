@@ -11,75 +11,43 @@ import {
 } from './swipe-flash';
 
 describe('what each answer of POST /swipe/flashes says', () => {
-  const published = (status: number, detail?: string, code?: string) =>
-    publishRefusal(status, detail, code);
-
-  it.each<[string, number, string | undefined, string | undefined, PublishRefusal]>([
-    [
-      '400 for a refused image',
-      400,
-      'This image was removed from Swipe and cannot be uploaded',
-      undefined,
-      'removedImage',
-    ],
-    [
-      '400 for anything else in the body',
-      400,
-      'Only PNG, JPEG and WebP photos are accepted',
-      undefined,
-      'notImage',
-    ],
-    [
-      '400 for a crop under the minimum',
-      400,
-      'The crop is too small',
-      'CROP_TOO_SMALL',
-      'cropTooSmall',
-    ],
-    ['413 for a file over the limit', 413, undefined, undefined, 'tooBig'],
-    ['403 suspended', 403, 'Your account is suspended', undefined, 'suspended'],
-    [
-      '403 inactive or a MINOR report: one generic text',
-      403,
-      'Publishing is not available',
-      undefined,
-      'cannotPublish',
-    ],
-    ['403 with no detail', 403, undefined, undefined, 'cannotPublish'],
-    [
-      '409 account incomplete',
-      409,
-      'Complete your account first: your username',
-      'ACCOUNT_INCOMPLETE',
-      'accountIncomplete',
-    ],
-    [
-      '409 the live limit',
-      409,
-      'You already have the most Flashes you can have live',
-      undefined,
-      'liveFull',
-    ],
-    ['409 the rules changed', 409, 'Accept the rules first', undefined, 'rulesChanged'],
-    ['429 the day', 429, 'Too many Flashes today: try again tomorrow', undefined, 'dayFull'],
-    ['429 the server cap', 429, 'Flash is busy right now: try again later', undefined, 'busy'],
-    ['429 the route throttle', 429, 'ThrottlerException: Too Many Requests', undefined, 'slowDown'],
-    ['507 no disk', 507, 'Uploads are paused for a while', undefined, 'diskFull'],
-  ])('%s', (_name, status, detail, code, expected) => {
-    expect(published(status, detail, code)).toBe(expected);
+  it.each<[string, number, string | undefined, PublishRefusal]>([
+    ['a refused image', 400, 'IMAGE_REFUSED', 'removedImage'],
+    ['a file that is no image', 400, 'IMAGE_INVALID', 'notImage'],
+    ['no file', 400, 'FILE_REQUIRED', 'notImage'],
+    ['a crop under the minimum', 400, 'CROP_TOO_SMALL', 'cropTooSmall'],
+    ['an overlay the API refuses', 400, 'OVERLAY_INVALID', 'overlayInvalid'],
+    ['a filter the API does not know', 400, 'FILTER_INVALID', 'filterInvalid'],
+    ['stickers the API refuses', 400, 'STICKERS_INVALID', 'stickersInvalid'],
+    ['texts the API refuses', 400, 'TEXTS_INVALID', 'textsInvalid'],
+    ['an alt text the API refuses', 400, 'ALT_TEXT_INVALID', 'altTextInvalid'],
+    ['a way to contact someone', 400, 'CONTACT_SHARING', 'contactSharing'],
+    ['a suspended account', 403, 'ACCOUNT_SUSPENDED', 'suspended'],
+    ['an account with no username', 409, 'ACCOUNT_INCOMPLETE', 'accountIncomplete'],
+    ['rules to accept again', 409, 'TERMS_NOT_ACCEPTED', 'rulesChanged'],
+    ['three Flashes live', 409, 'FLASH_LIVE_FULL', 'liveFull'],
+    ['five Flashes today', 429, 'FLASH_DAY_FULL', 'dayFull'],
+    ['the server cap', 429, 'FLASH_SERVER_FULL', 'busy'],
+    ['the full queue (503 with its code)', 503, 'FLASH_BUSY', 'flashBusy'],
+  ])('%s is %s %s: its own text', (_name, status, code, expected) => {
+    expect(publishRefusal(status, code)).toBe(expected);
   });
 
-  it('has no state of its own for 503, for the network or for anything unexpected', () => {
-    for (const status of [0, 401, 404, 500, 502, 503]) {
-      expect(published(status, 'Service unavailable', undefined), String(status)).toBe('error');
-    }
+  it.each<[string, number, PublishRefusal]>([
+    ['413 whoever sent it (Nginx, the route or the API)', 413, 'tooBig'],
+    ['a 403 with no code is the one generic text', 403, 'cannotPublish'],
+    ['a 429 with no code is the throttle', 429, 'slowDown'],
+    ['507 is the disk', 507, 'diskFull'],
+    ['a 503 with no code is the generic error: only FLASH_BUSY is busy for a moment', 503, 'error'],
+    ['a 500', 500, 'error'],
+    ['a network failure (status 0)', 0, 'error'],
+  ])('without a code: %s', (_name, status, expected) => {
+    expect(publishRefusal(status, undefined)).toBe(expected);
   });
 
-  it('never tells a suspension from the code of the account', () => {
-    expect(published(403, 'Your account is suspended', 'ACCOUNT_INCOMPLETE')).toBe('suspended');
-    expect(published(403, 'Publishing is not available', 'ACCOUNT_INCOMPLETE')).toBe(
-      'cannotPublish',
-    );
+  it("never reads English: the same status with an unknown code is the status's own text", () => {
+    expect(publishRefusal(400, 'SOMETHING_NEW')).toBe('error');
+    expect(publishRefusal(409, undefined)).toBe('error');
   });
 });
 

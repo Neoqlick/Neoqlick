@@ -34,6 +34,7 @@ describe('robots.txt', () => {
       '/*/archive',
       '/*/archive-file/',
       '/*/create',
+      '/*/my-flashes',
       '/*/now',
       '/*/notices',
     ]) {
@@ -58,6 +59,7 @@ describe('robots.txt', () => {
         '/*/highlight/',
         '/*/archive',
         '/*/create',
+        '/*/my-flashes',
         '/*/now',
         '/*/notices',
       ]) {

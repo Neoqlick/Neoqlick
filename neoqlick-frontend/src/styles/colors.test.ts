@@ -22,6 +22,7 @@ const LITERAL_ALLOWED = [
   'app/[locale]/videochat/videochat.module.css', // presence dots
   'components/cruising/CruisingMedia.module.css', // scrim over a photo
   'components/neoqlick/neoqlick.module.css', // glass over the night band
+  'components/swipe/composer/Composer.module.css', // controls over the camera and the photo
   'components/swipe/ProfileView.module.css', // buttons and badges over a photo
   'components/swipe/Swipe.module.css', // stamps and buttons over a photo
   'components/videochat/GroupCall.module.css', // over video
@@ -45,6 +46,11 @@ const FIXED_BRAND = [
   'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
   'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 35%, transparent);',
   'components/swipe/FlashViewer.module.css: color: var(--color-ink);', // the Match pill: ink on coral
+  // The composer is a night layer over the camera and the photo in both themes, like the viewer.
+  'components/swipe/composer/Composer.module.css: background: var(--color-white);',
+  'components/swipe/composer/Composer.module.css: color: var(--color-ink);',
+  'components/swipe/composer/Composer.module.css: color: var(--color-danger);',
+  'components/swipe/composer/Composer.module.css: color: var(--color-brand-dark);',
   'components/swipe/Highlights.module.css: color: var(--color-ink);', // the "In a Highlight" badge: ink on coral
   'components/swipe/ProfileView.module.css: color: var(--color-ink);', // the reveal button, on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-ink);',

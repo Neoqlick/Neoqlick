@@ -31,7 +31,6 @@ import {
   listMyFlashes,
   listMyNotices,
   openFlash,
-  publishFlash,
   reactToFlash,
   replyToFlash,
   reportFlash,
@@ -51,7 +50,6 @@ beforeEach(() => {
 describe('the calls of Flash to the API', () => {
   it('all forward the visitor’s address and carry the session: the API limits per visitor', async () => {
     sent.answer = { items: [], total: 0, totalPages: 1 };
-    await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'WINDOW', audience: 'DECK' });
     await listMyFlashes();
     await getFlashTray();
     await getClosedFlash(ID);
@@ -66,32 +64,11 @@ describe('the calls of Flash to the API', () => {
     await blockFlashViewer(ID, 'abcdef0123456789abcdef01');
     await listMyNotices();
     await submitSwipeAppeal(ID, 'Please review this notice');
-    expect(sent.calls).toHaveLength(15);
+    expect(sent.calls).toHaveLength(14);
     for (const { path, options } of sent.calls) {
       expect(options.forwardClientIp, path).toBe(true);
       expect(options.auth, path).toBe('required');
     }
-  });
-
-  it('publishes a multipart form with the file, no tick, the mode and the audience', async () => {
-    await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'ONCE', audience: 'MATCHES' });
-    const { path, options } = sent.calls[0]!;
-    expect(path).toBe('/swipe/flashes');
-    expect(options.method).toBe('POST');
-    const form = options.body as FormData;
-    expect(form.get('file')).toBeInstanceOf(File);
-    expect(form.has('consent')).toBe(false);
-    expect(form.has('ackScreenshots')).toBe(false);
-    expect(form.get('viewMode')).toBe('ONCE');
-    expect(form.get('audience')).toBe('MATCHES');
-  });
-
-  it('sends the crop with the Flash only when there is one', async () => {
-    await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'ONCE', audience: 'MATCHES' });
-    expect((sent.calls[0]!.options.body as FormData).has('crop')).toBe(false);
-    const crop = '{"x":0.1,"y":0,"w":0.5625,"h":1}';
-    await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'ONCE', audience: 'MATCHES' }, crop);
-    expect((sent.calls[1]!.options.body as FormData).get('crop')).toBe(crop);
   });
 
   it('reads my Flashes from the route that is never off', async () => {

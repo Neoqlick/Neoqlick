@@ -4,7 +4,7 @@ import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } f
 /*
  * Flash, Now and Live are always on (there is no feature switch): a member who has not entered
  * Swipe gets the entry step on Create, like on any page of the app, and one who has entered gets
- * the Flash form and the bottom bar's entry. The browser asks for no Flash media before there is
+ * the composer and the bottom bar's entry. The browser asks for no Flash media before there is
  * a Flash to show.
  */
 test.use({
@@ -44,7 +44,7 @@ test('Flash is open to a member who entered: the entry step first, then the form
     const closed = await page.goto('/es/create');
     expect(closed?.status()).toBe(200);
     await expect(page.getByLabel(/Tengo 18 años o más/)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Publicar un Flash' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Cámara' })).toHaveCount(0);
 
     await page.getByLabel(/Tengo 18 años o más/).check();
     await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
@@ -55,8 +55,8 @@ test('Flash is open to a member who entered: the entry step first, then the form
     const entered = await page.goto('/es/create');
     expect(entered?.status()).toBe(200);
     expect(entered?.headers()['cache-control'] ?? '').not.toContain('public');
-    await expect(page.getByRole('heading', { level: 1, name: 'Flash' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Publicar un Flash' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Cámara' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Galería' })).toBeVisible();
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/es/deck');
     await expect(page.getByRole('link', { name: 'Crear', exact: true })).toBeVisible();

@@ -389,9 +389,11 @@ export const config = {
   // Also the video upload of Cruising (`/{locale}/cruising/api/media`): the proxy buffers a request
   // body up to `experimental.proxyClientMaxBodySize` and cuts the rest, so a 100 MB video must
   // reach its route handler without passing here (the handler streams it to the API). The route
-  // is called by its own address, so it needs no rewrite; it checks the session itself.
+  // is called by its own address, so it needs no rewrite; it checks the session itself. The Flash
+  // upload (`/{locale}/swipe/api/flash`, 12 MB) is left out for the same reason: the body must not
+  // be buffered here before the route can answer 401.
   // `api` and the others are matched as whole segments: a username may start with one (`apiary`).
   matcher: [
-    '/((?!(?:api|site-draft|_next|_vercel)(?:/|$)|(?:en|es|fr|de|it|pt)/cruising/api/media$|.*\\..*).*)',
+    '/((?!(?:api|site-draft|_next|_vercel)(?:/|$)|(?:en|es|fr|de|it|pt)/(?:cruising/api/media|swipe/api/flash)$|.*\\..*).*)',
   ],
 };

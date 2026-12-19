@@ -266,6 +266,8 @@ function Stage({
   const [reactions, setReactions] = useState<Record<string, ReactionKind | null>>({});
   // The reference of each Flash that was opened, by Flash id (the report sheet shows it).
   const [refs, setRefs] = useState<Record<string, string>>({});
+  // The author's description of each opened Flash's picture, by Flash id (the image's `alt`).
+  const [alts, setAlts] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   // What the person is told about one Flash (a reaction sent, a reply sent, a failure): it belongs
   // to that Flash and is not shown on another.
@@ -509,6 +511,10 @@ function Stage({
           dispatch({ t: 'viewed', id: ask.id });
           setReactions((previous) => ({ ...previous, [ask.id]: opened.opened.myReaction }));
           setRefs((previous) => ({ ...previous, [ask.id]: opened.opened.ref }));
+          if (opened.opened.altText) {
+            const described = opened.opened.altText;
+            setAlts((previous) => ({ ...previous, [ask.id]: described }));
+          }
           path = `${fileBaseHref}/${encodeURIComponent(opened.opened.token)}`;
         }
         const response = await fetch(path, { cache: 'no-store', signal: controller.signal });
@@ -1121,7 +1127,10 @@ function Stage({
             // oxlint-disable-next-line nextjs/no-img-element
             <img
               src={currentUrl}
-              alt={person?.mine ? t('ownImageAlt') : t('imageAlt', { nickname: authorName })}
+              alt={
+                alts[flash.id] ??
+                (person?.mine ? t('ownImageAlt') : t('imageAlt', { nickname: authorName }))
+              }
               className={styles.image}
               draggable={false}
             />

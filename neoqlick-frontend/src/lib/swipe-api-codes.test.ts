@@ -9,9 +9,9 @@ import { publishRefusal, type PublishRefusal } from './swipe-flash';
 
 /**
  * The API now puts a `code` on refusals that had none (the Flash publish, the one gate behind
- * every Swipe route, the profile photo upload). The English message stays. The website that is
- * deployed matches on the message, so every reader of an error must give the same answer for a
- * body with the new code as for the same body without it.
+ * every Swipe route, the profile photo upload). The English message stays. Readers that still
+ * match on the message must give the same answer for a body with the new code as for the same body
+ * without it; the Flash publish reads the code alone.
  */
 const REFUSALS: { name: string; status: number; detail: string; code: string }[] = [
   {
@@ -74,9 +74,6 @@ describe('a new code changes no answer of the website that matches on the messag
     expect(withCode.code).toBe(r.code);
     expect(withCode.detail).toBe(r.detail);
     expect(withCode.message).toBe(without.message);
-    expect(publishRefusal(r.status, withCode.detail, withCode.code)).toBe(
-      publishRefusal(r.status, without.detail, without.code),
-    );
     expect(highlightRefusal(r.status, withCode.code)).toBe(highlightRefusal(r.status, undefined));
     expect(photoConflict(withCode.code)).toBe(photoConflict(undefined));
     expect(linkResultFor(withCode)).toBe(linkResultFor(without));
@@ -99,7 +96,7 @@ describe('a new code changes no answer of the website that matches on the messag
     ['FLASH_SERVER_FULL', 'busy'],
   ])('%s keeps the text the page already shows (%s)', (code, expected) => {
     const r = REFUSALS.find((x) => x.code === code)!;
-    expect(publishRefusal(r.status, r.detail, code)).toBe(expected);
+    expect(publishRefusal(r.status, code)).toBe(expected);
   });
 
   it('the new codes of the gate send the Destacados to the same defaults', () => {

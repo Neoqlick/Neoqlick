@@ -192,6 +192,7 @@ beforeEach(() => {
       height: 1920,
       once: false,
       myReaction: null,
+      altText: null,
     },
   }));
   reactFlashMock.mockResolvedValue({ ok: true });
@@ -286,6 +287,33 @@ describe('the viewer as a full-screen sequence', () => {
     await wait(0);
     expect(viewed()).toEqual(['a1']);
     expect(fetched()).toEqual([`/en/flash-file/${'tok-a1'.padEnd(32, 'x')}`]);
+  });
+
+  it('describes the picture with what its author wrote, and with the generic text when they wrote nothing', async () => {
+    openFlashMock.mockImplementationOnce(async (_locale: string, id: string) => ({
+      status: 'showing',
+      opened: {
+        token: `tok-${id}`.padEnd(32, 'x'),
+        ref: `F-${id}`,
+        expiresIn: 60,
+        width: 1080,
+        height: 1920,
+        once: false,
+        myReaction: null,
+        altText: 'A dog on a beach at sunset',
+      },
+    }));
+    await render([ANA]);
+    await pressOpen();
+    expect(container.querySelector('img[alt]')!.getAttribute('alt')).toBe(
+      'A dog on a beach at sunset',
+    );
+  });
+
+  it('falls back to the generic description when the author wrote none', async () => {
+    await render([ANA]);
+    await pressOpen();
+    expect(container.querySelector('img[alt]')!.getAttribute('alt')).toContain('imageAlt');
   });
 
   it('shows the picture from a Blob and starts the 5 s when it is ready', async () => {
