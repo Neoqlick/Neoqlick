@@ -4,7 +4,7 @@
  * know whether a person is up to date (the notification centre, the adult checks) do not import an
  * app's schemas.
  */
-export const SWIPE_TERMS_VERSION = '2026-12-18.1';
+export const SWIPE_TERMS_VERSION = '2026-12-19.1';
 export const VIDEOCHAT_TERMS_VERSION = '2026-12-04.1';
 
 /**
