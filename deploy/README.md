@@ -36,7 +36,7 @@ touch `/srv/domfeliu` or `/srv/circlesfera*`, nor any other project's folders.
 | `deploy/switch-to-neoqlick.sh` | One-off (sudo): routes the hosts to this stack (`--dry-run`, `--rollback`) |
 | `deploy/setup-nginx.sh` | Nginx sites + certificates for hosts that don't exist yet, on a fresh server |
 | `deploy/deploy.sh`, `deploy/ci-deploy.sh` | A release; the entry point of GitHub Actions |
-| `deploy/nginx/*.template`, `deploy/nginx/*.inc`, `deploy/nginx-lib.sh` | The sites, the Cruising upload and Swipe Flash route blocks they include, and the code that renders them |
+| `deploy/nginx/*.template`, `deploy/nginx/*.inc`, `deploy/nginx-lib.sh` | The sites, the Cruising upload, Swipe upload and Swipe Flash route blocks they include, and the code that renders them |
 
 ## A. This server today (already set up, not routed): owner steps in order
 
@@ -836,6 +836,45 @@ must print the commit). Nothing here is needed for the release itself.
 5. The backup check above ("What the backups leave out"): the script check now; the dump check once
    the Flash views, reactions and Now tables exist. The script check must be done **before** the first pull request that creates Swipe's
    Flash tables is merged.
+
+### Swipe's Flash upload route (owner step, before the website that uploads)
+
+The Flash composer's website posts the original (up to 10 MB) and its overlay (up to 4 MiB) to
+`POST /{en|es|fr|de|it|pt}/swipe/api/flash`. The Swipe site caps every body at 1 MB, so that route
+gets its own location, `deploy/nginx/swipe-upload.conf.inc`: `client_max_body_size 16m` on that exact
+path (16 MB is the two files plus the multipart envelope; the website and the API refuse what is over
+their own limits with their own codes), the body streamed (`proxy_request_buffering off`, so the photo
+never rests in Nginx's temp files), 300 s timeouts like Cruising's upload, and the same proxy headers.
+It is logged like any request (the Flash rule of no access logging is for the routes that open a Flash).
+Nothing else gets a bigger body. Nothing changes at `api.neoqlick.com` (2 MB): the website reaches the
+API over the Docker network (`API_URL=http://api:4000/v1`), not through that Nginx.
+
+A new Swipe site gets the block from the template. The **live** site is not rewritten by any script
+(see "Nothing rewrites a live site"), so this is one edit by hand, **before the website that uploads is
+released** (without it every Flash upload would answer 413 in production). After a release has put
+the file on the server (`sudo -u nqadmin git -C /srv/neoqlick log -1 --oneline -- deploy/nginx/swipe-upload.conf.inc`
+prints the commit):
+
+```bash
+cd /srv/neoqlick
+sudo cp -p /etc/nginx/sites-available/swipe.neoqlick.com.conf backups/swipe.neoqlick.com.conf.before-flash-upload
+sed -e 's|@WEB_PORT@|3030|' deploy/nginx/swipe-upload.conf.inc   # your WEB_PORT from .env
+```
+
+Paste the printed `location ~ "^/(en|es|fr|de|it|pt)/swipe/api/flash$" { ... }` block into the `server`
+block that has `listen 443 ssl`, just before `location / {`, then `sudo nginx -t`. If it fails, copy the
+saved file back and test again, without reloading; if it passes, `sudo systemctl reload nginx`. To undo,
+the same copy back, `sudo nginx -t && sudo systemctl reload nginx`. Check (a 2 MB body must pass Nginx
+and a 17 MB one must not; the first answers whatever the website says, a 404 until the route exists,
+never 413):
+
+```bash
+head -c 2097152 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: multipart/form-data; boundary=x' --data-binary @- https://swipe.neoqlick.com/en/swipe/api/flash
+head -c 17825792 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: multipart/form-data; boundary=x' --data-binary @- https://swipe.neoqlick.com/en/swipe/api/flash   # 413
+```
+
+No root script is needed: it is the same hand edit as the Flash log block above, in a file certbot
+also writes, and the Nginx user's `sudo` for it is the owner's.
 
 No environment variable or switch controls Flash, Now or Live: they are always on.
 Nothing needs adding for an ordinary deploy.

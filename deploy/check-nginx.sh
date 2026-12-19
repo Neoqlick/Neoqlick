@@ -64,5 +64,32 @@ docker run --rm \
       [ "$(status "$p")" = 502 ] || { echo "Error: $p did not reach the proxy" >&2; exit 1; }
     done
     echo "the /v1/internal block holds"
+    # Request bodies: 1 MB everywhere but the two upload routes. A body Nginx accepts reaches the proxy
+    # (no upstream here: 502); one over the limit is 413.
+    echo "127.0.0.1 swipe.neoqlick.com cruising.neoqlick.com account.neoqlick.com" >>/etc/hosts
+    # Only the headers are sent, with the Content-Length that decides it: Nginx answers 413 at once for
+    # a length over the limit, and (the upload routes stream their body) hands the others to the proxy.
+    post() {
+      { printf "POST %s HTTP/1.1\r\nHost: %s\r\nContent-Length: %s\r\nContent-Type: multipart/form-data; boundary=x\r\nConnection: close\r\n\r\n" "$2" "$1" "$3"; sleep 1; } |
+        nc -w 3 127.0.0.1 80 | awk "/^HTTP/{ print \$2; exit }"
+    }
+    expect() {
+      got="$(post "$2" "$3" "$4")"
+      [ "$got" = "$1" ] || { echo "Error: POST $3 to $2 with $4 bytes answered \"$got\", not $1" >&2; exit 1; }
+    }
+    m2=2097152 m16=16777216 m17=17825792
+    for l in en es fr de it pt; do expect 502 swipe.neoqlick.com "/$l/swipe/api/flash" $m2; done
+    expect 502 swipe.neoqlick.com /en/swipe/api/flash $m16
+    expect 413 swipe.neoqlick.com /en/swipe/api/flash $((m16 + 1))
+    expect 413 swipe.neoqlick.com /en/swipe/api/flash $m17
+    # Nothing else of the Swipe host, and no other host, gets the bigger body.
+    for p in /xx/swipe/api/flash /en/swipe/api/flash/ /en/swipe/api/flashes /en/swipe/api/flash/x /en/swipe/flash /en/swipe/api/notifications /en; do
+      expect 413 swipe.neoqlick.com "$p" $m2
+    done
+    expect 413 cruising.neoqlick.com /en/swipe/api/flash $m2
+    expect 413 account.neoqlick.com /en/swipe/api/flash $m2
+    expect 413 api.neoqlick.com /v1/swipe/flashes $m17
+    expect 502 cruising.neoqlick.com /en/cruising/api/media $m2
+    echo "the upload routes hold"
   '
 echo "nginx -t passed for $count rendered site(s)."

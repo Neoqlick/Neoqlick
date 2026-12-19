@@ -24,13 +24,19 @@ render() {
   host="$3"
   file="$TEMPLATES/$template"
   [ -f "$file" ] || fail "missing $file"
-  # The marker line `#@UPLOAD@` becomes Cruising's 100 MB route, and `#@FLASH@` Swipe's Flash routes
-  # (out of the logs); each disappears for every other app.
+  # The marker line `#@UPLOAD@` becomes Cruising's 100 MB route or Swipe's Flash upload route, and
+  # `#@FLASH@` Swipe's Flash routes (out of the logs); each disappears for every other app.
   flash_inc="$TEMPLATES/swipe-flash.conf.inc"
-  if [ "$app" = swipe ]; then [ -f "$flash_inc" ] || fail "missing $flash_inc"; fi
-  awk -v upload="$TEMPLATES/cruising-upload.conf.inc" -v flash="$flash_inc" -v app="$app" '
+  swipe_upload_inc="$TEMPLATES/swipe-upload.conf.inc"
+  if [ "$app" = swipe ]; then
+    [ -f "$flash_inc" ] || fail "missing $flash_inc"
+    [ -f "$swipe_upload_inc" ] || fail "missing $swipe_upload_inc"
+  fi
+  awk -v upload="$TEMPLATES/cruising-upload.conf.inc" -v swipe_upload="$swipe_upload_inc" \
+    -v flash="$flash_inc" -v app="$app" '
     /^#@UPLOAD@$/ {
       if (app == "cruising") { while ((getline line < upload) > 0) print line }
+      if (app == "swipe") { while ((getline line < swipe_upload) > 0) print line }
       next
     }
     /^#@FLASH@$/ {
