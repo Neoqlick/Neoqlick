@@ -31,6 +31,8 @@ RUN apk add --no-cache ffmpeg
 COPY --from=geoip /geoip/dbip-country-lite.mmdb /opt/geoip/dbip-country-lite.mmdb
 # Lets the start command detect a changed lockfile and reinstall into the node_modules volume.
 RUN cp package-lock.json node_modules/.installed-lock && chown -R node:node /app
+# The place tiles' cache folder: made here so the volume mounted on it starts out owned by `node`.
+RUN mkdir -p /app/swipe-tiles && chown node:node /app/swipe-tiles
 USER node
 EXPOSE 4000
 CMD ["npm", "run", "dev"]
@@ -62,10 +64,10 @@ COPY --from=build --chown=node:node /app/prisma.config.ts ./prisma.config.ts
 # `prisma db seed` (first admin) runs prisma/seed.ts with tsx and imports the generated client.
 COPY --from=build --chown=node:node /app/src/generated ./src/generated
 
-# Uploaded images, Swipe's private photos and Cruising's private media. Created here so the volumes
-# mounted on them start out owned by `node`.
-RUN mkdir uploads swipe-uploads cruising-uploads \
-  && chown node:node uploads swipe-uploads cruising-uploads
+# Uploaded images, Swipe's private photos, Cruising's private media and the place tiles' cache.
+# Created here so the volumes mounted on them start out owned by `node`.
+RUN mkdir uploads swipe-uploads cruising-uploads swipe-tiles \
+  && chown node:node uploads swipe-uploads cruising-uploads swipe-tiles
 # ffmpeg/ffprobe for Cruising's videos.
 RUN apk add --no-cache ffmpeg
 # The video chat's country database (GEOIP_DB_PATH default).

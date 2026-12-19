@@ -22,6 +22,22 @@ server {
         return 404;
     }
 
+    # Swipe's places and map tiles: no request is written to Nginx's logs (a place page and its tiles say
+    # which place somebody looked at; the position routes are POST for the same reason). The error log is
+    # this site's own at level emerg, so only a crash-level line can appear. Case-insensitive like the API's
+    # routes. Proxies exactly like `location /`.
+    location ~* ^/v1/swipe/(places|tiles)/ {
+        access_log off;
+        error_log /var/log/nginx/neoqlick/@HOST@.error.log emerg;
+        proxy_pass http://127.0.0.1:@API_PORT@;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # The API trusts exactly one proxy hop and rate-limits on the address appended here.
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:@API_PORT@;
         proxy_http_version 1.1;
