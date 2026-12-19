@@ -7,6 +7,7 @@ import { buttonClassName } from '@/components/ui/buttonStyles';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { firstParam } from '@/lib/format';
 import { safeReturnPath } from '@/lib/sso';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -29,7 +30,7 @@ export default async function SignInFailedPage({ params, searchParams }: PagePro
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{t('failed.title')}</h1>
@@ -41,7 +42,7 @@ export default async function SignInFailedPage({ params, searchParams }: PagePro
             </a>
           </p>
         </Card>
-      </div>
+      </Page>
     </main>
   );
 }

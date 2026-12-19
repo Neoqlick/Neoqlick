@@ -30,6 +30,7 @@ import {
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import styles from './Live.module.css';
+import { Page } from '@/components/ui/Page';
 
 type LiveStudioProps = {
   locale: string;
@@ -716,7 +717,7 @@ export function LiveStudio({
 
   if (existing && !stream && !ended) {
     return (
-      <div className={styles.page}>
+      <Page width="wide" className={styles.page}>
         <section className={styles.notice}>
           <h1 className={styles.title}>{t('errors.alreadyLive')}</h1>
           <p>{existing.title}</p>
@@ -739,13 +740,13 @@ export function LiveStudio({
             </Link>
           </div>
         </section>
-      </div>
+      </Page>
     );
   }
 
   if (ended) {
     return (
-      <div className={styles.page}>
+      <Page width="wide" className={styles.page}>
         <section className={styles.notice}>
           <h1 className={styles.title}>{t('studio.endedTitle')}</h1>
           <p>{t('studio.endedBody')}</p>
@@ -753,13 +754,13 @@ export function LiveStudio({
             {t('backToDirectory')}
           </Link>
         </section>
-      </div>
+      </Page>
     );
   }
 
   if (!stream) {
     return (
-      <div className={styles.page}>
+      <Page width="wide" className={styles.page}>
         <header className={styles.header}>
           <div className={styles.headerText}>
             <h1 className={styles.title}>{t('studio.title')}</h1>
@@ -871,12 +872,12 @@ export function LiveStudio({
             </div>
           </form>
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
+    <Page width="wide" className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
       {error ? (
         <p className={styles.error} role="alert">
           {error}
@@ -1004,6 +1005,6 @@ export function LiveStudio({
           </div>
         </aside>
       </div>
-    </div>
+    </Page>
   );
 }

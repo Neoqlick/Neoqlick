@@ -17,6 +17,7 @@ import { firstParam, formatDate } from '@/lib/format';
 import adult from '@/components/adult/adult.module.css';
 import { deleteSpotAction, emailAlertsAction } from '../actions';
 import { CruisingGate } from '../Gate';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -47,7 +48,7 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
   const spots = await listMyCruisingSpots();
 
   return (
-    <div className={adult.flow}>
+    <Page width="default" className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       {firstParam(query.sent) ? <Alert tone="success">{t('sent')}</Alert> : null}
@@ -125,6 +126,6 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
           </SubmitButton>
         </ActionForm>
       </section>
-    </div>
+    </Page>
   );
 }

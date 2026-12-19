@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth/session';
 import adult from '@/components/adult/adult.module.css';
 import { updateSpotAction } from '../../actions';
 import { CruisingGate } from '../../Gate';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -28,7 +29,7 @@ export default async function CruisingEditSpotPage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'Cruising.mySpots' });
 
   return (
-    <section className={adult.panel}>
+    <Page as="section" width="narrow" className={adult.panel}>
       <h1 className={adult.pageTitle}>{t('editTitle')}</h1>
       <p className={adult.muted}>
         {spot.status === 'REJECTED' ? t('editLeadRejected') : t('editLead')}
@@ -59,6 +60,6 @@ export default async function CruisingEditSpotPage({ params }: PageProps) {
           {t('back')}
         </Link>
       </p>
-    </section>
+    </Page>
   );
 }

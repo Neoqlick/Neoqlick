@@ -1485,7 +1485,11 @@
       "emptyTitle": "Ainda não há matches",
       "emptyBody": "Quando alguém de quem gostaste gostar de ti, podem conversar aqui.",
       "emptyAction": "Continuar a deslizar",
-      "inbox": "Caixa de entrada"
+      "inbox": "Caixa de entrada",
+      "listLabel": "Os teus matches",
+      "pick": "Escolhe um match da lista para abrir a conversa.",
+      "pickTitle": "Nenhuma conversa aberta",
+      "skip": "Saltar para a conversa"
     },
     "chat": {
       "label": "Mensagem",

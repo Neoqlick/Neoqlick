@@ -105,8 +105,14 @@
   --radius-pill: 999px;
 
   /* Layout */
-  --wrap: 76rem;
+  /* Page containers (Page): one card, one column, the usual page, what needs room. */
+  --page-card: 30rem;
+  --page-narrow: 40rem;
+  --page-default: 64rem;
+  --page-wide: 76rem;
   --gutter: clamp(1rem, 4vw, 1.5rem);
+  /* The frame (header, footer, main): the widest page plus its two gutters. */
+  --wrap: calc(var(--page-wide) + 2 * var(--gutter));
   --measure: 44rem; /* running text */
   --form: 32rem;
   --narrow: 48rem;

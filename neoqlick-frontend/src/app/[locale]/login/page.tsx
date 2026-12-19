@@ -17,6 +17,7 @@ import { env } from '@/lib/env';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
 import { loginAction, passkeyLoginAction, passkeyLoginOptionsAction } from './actions';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -61,7 +62,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{t('title')}</h1>
@@ -136,7 +137,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
             ← {t('backToSite')}
           </Link>
         )}
-      </div>
+      </Page>
     </main>
   );
 }

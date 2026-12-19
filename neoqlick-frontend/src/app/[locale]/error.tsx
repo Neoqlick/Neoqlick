@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { Button } from '@/components/ui/Button';
 import styles from './error.module.css';
+import { Page } from '@/components/ui/Page';
 
 /**
  * Fallback for the sections without their own error page (client area, admin, web apps): the
@@ -22,15 +23,17 @@ export default function LocaleError({
 
   return (
     <main className={styles.page}>
-      <p className="eyebrow">{t('eyebrow')}</p>
-      <h1 className={styles.title}>{t('title')}</h1>
-      <p className={styles.lead}>{t('body')}</p>
-      <div className={styles.actions}>
-        <Button onClick={reset}>{t('retry')}</Button>
-        <Button href="/" variant="secondary">
-          {t('home')}
-        </Button>
-      </div>
+      <Page width="narrow">
+        <p className="eyebrow">{t('eyebrow')}</p>
+        <h1 className={styles.title}>{t('title')}</h1>
+        <p className={styles.lead}>{t('body')}</p>
+        <div className={styles.actions}>
+          <Button onClick={reset}>{t('retry')}</Button>
+          <Button href="/" variant="secondary">
+            {t('home')}
+          </Button>
+        </div>
+      </Page>
     </main>
   );
 }

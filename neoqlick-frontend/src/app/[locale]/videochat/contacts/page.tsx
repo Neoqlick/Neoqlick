@@ -15,6 +15,7 @@ import adult from '@/components/adult/adult.module.css';
 import styles from '../videochat.module.css';
 import { removeContactAction } from './actions';
 import { appPath } from '@/lib/webapp-request';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: nothing here for search engines. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -36,7 +37,7 @@ export default async function VideochatContactsPage({ params }: PageProps) {
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
 
   return (
-    <section className={adult.panel}>
+    <Page as="section" width="narrow" className={adult.panel}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       {items.length === 0 ? (
@@ -115,6 +116,6 @@ export default async function VideochatContactsPage({ params }: PageProps) {
           {t('refresh')}
         </Link>
       </p>
-    </section>
+    </Page>
   );
 }

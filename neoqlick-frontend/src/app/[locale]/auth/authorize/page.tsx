@@ -12,6 +12,7 @@ import { createSsoCode, getAccountProfile } from '@/lib/api/auth';
 import { isApiError } from '@/lib/api/errors';
 import { getCurrentUser } from '@/lib/auth/session';
 import { callbackUrl, parseAuthorizeQuery } from '@/lib/sso';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -42,13 +43,13 @@ export default async function AuthorizePage({ params, searchParams }: PageProps)
     const tc = await getTranslations({ locale, namespace: 'Common' });
     return (
       <main className={styles.login}>
-        <div className={styles.loginCard}>
+        <Page width="card" className={styles.loginCard}>
           <Logo href="/" label={tc('homeLabel')} />
           <Card bordered>
             <h1 className={styles.title}>{t('failed.title')}</h1>
             <Alert tone="error">{t('failed.invalid')}</Alert>
           </Card>
-        </div>
+        </Page>
       </main>
     );
   }

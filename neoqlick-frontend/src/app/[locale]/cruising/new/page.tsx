@@ -9,6 +9,7 @@ import { firstParam } from '@/lib/format';
 import adult from '@/components/adult/adult.module.css';
 import { createSpotAction } from '../actions';
 import { CruisingGate } from '../Gate';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -32,7 +33,7 @@ export default async function CruisingNewPage({ params, searchParams }: PageProp
   const t = await getTranslations({ locale, namespace: 'Cruising.new' });
 
   return (
-    <section className={adult.panel}>
+    <Page as="section" width="narrow" className={adult.panel}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <SpotForm
@@ -44,6 +45,6 @@ export default async function CruisingNewPage({ params, searchParams }: PageProp
           lng: lng === null ? undefined : String(lng),
         }}
       />
-    </section>
+    </Page>
   );
 }

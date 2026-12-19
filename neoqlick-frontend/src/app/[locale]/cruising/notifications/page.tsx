@@ -27,6 +27,7 @@ import { startConversationAction } from '../actions';
 import { CruisingGate } from '../Gate';
 import { winkAction } from '../notifications-actions';
 import { MemberLink } from '@/components/cruising/MemberLink';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -65,7 +66,7 @@ export default async function CruisingNotificationsPage({ params, searchParams }
   ];
 
   return (
-    <div className={adult.flow}>
+    <Page width="narrow" className={adult.flow}>
       <h1 className={adult.pageTitle}>{tc('title')}</h1>
       <p className={adult.muted}>{tc('lead')}</p>
       <Tabs
@@ -91,7 +92,7 @@ export default async function CruisingNotificationsPage({ params, searchParams }
           withHeading={false}
         />
       )}
-    </div>
+    </Page>
   );
 }
 

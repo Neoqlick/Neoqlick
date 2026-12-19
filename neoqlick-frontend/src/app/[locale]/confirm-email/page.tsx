@@ -10,6 +10,7 @@ import { resolveCruisingLocale } from '@/i18n/locale';
 import { confirmEmailAction } from '@/lib/auth/account-actions';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -34,7 +35,7 @@ export default async function ConfirmEmailPage({ params, searchParams }: PagePro
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{t('title')}</h1>
@@ -49,7 +50,7 @@ export default async function ConfirmEmailPage({ params, searchParams }: PagePro
             <Alert tone="error">{t('invalidLink')}</Alert>
           )}
         </Card>
-      </div>
+      </Page>
     </main>
   );
 }
