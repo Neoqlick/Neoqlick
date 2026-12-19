@@ -3,7 +3,9 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { videochatMeHref } from '@/lib/videochat-me';
-import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata } from '@/lib/webapp-seo';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
 import adult from '@/components/adult/adult.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -13,14 +15,16 @@ type Section = { title: string; body: string; link?: string };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat.rules' });
-  const title = t('metaTitle');
-  const description = t('metaDescription');
-  return {
-    title,
-    description,
-    alternates: webappAlternates('videochat', locale, '/rules'),
-    openGraph: { title, description, url: webappPath('videochat', locale, '/rules') },
-  };
+  const siteName = (await getTranslations({ locale, namespace: 'Videochat' }))('metaSuffix');
+  return webappMetadata({
+    app: 'videochat',
+    locale,
+    path: '/rules',
+    title: fitTitle([t('metaTitle')], siteName),
+    description: fitDescription([t('metaDescription')]),
+    siteName,
+    adult: hasAdultLabel('videochat', '/rules'),
+  });
 }
 
 /** The rules people accept before entering (version VIDEOCHAT_TERMS_VERSION in the API). */

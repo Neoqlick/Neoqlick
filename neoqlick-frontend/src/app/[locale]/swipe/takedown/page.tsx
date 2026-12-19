@@ -3,8 +3,10 @@ import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormInput, FormSelect, FormTextarea } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata } from '@/lib/webapp-seo';
 import { TAKEDOWN_REASONS } from '@/lib/api/swipe';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
 import adult from '@/components/adult/adult.module.css';
 import { takedownAction } from '../actions';
 
@@ -13,14 +15,16 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.takedown' });
-  const title = t('title');
-  const description = t('lead');
-  return {
-    title,
-    description,
-    alternates: webappAlternates('swipe', locale, '/takedown'),
-    openGraph: { title, description, url: webappPath('swipe', locale, '/takedown') },
-  };
+  const siteName = (await getTranslations({ locale, namespace: 'Swipe' }))('metaSuffix');
+  return webappMetadata({
+    app: 'swipe',
+    locale,
+    path: '/takedown',
+    title: fitTitle([t('title')], siteName),
+    description: fitDescription([t('lead')]),
+    siteName,
+    adult: hasAdultLabel('swipe', '/takedown'),
+  });
 }
 
 /** Removal requests from anyone, with or without an account (EU Digital Services Act). */

@@ -1,8 +1,8 @@
 {
   "Metadata": {
     "siteName": "Neoqlick",
-    "defaultTitle": "Neoqlick — Apps for adults (18+)",
-    "description": "Neoqlick builds and runs Cruising, Swipe and Videochat: apps for adults (18+), with one Neoqlick account for all of them.",
+    "defaultTitle": "Neoqlick: cruising, random video chat and swipe (18+)",
+    "description": "A gay cruising map, random video chat and swipe: three apps for adults (18+) with one Neoqlick account.",
     "ogTitle": "Neoqlick — Apps for adults (18+)",
     "ogDescription": "Cruising, Swipe and Videochat: apps for adults (18+), with one Neoqlick account."
   },
@@ -600,8 +600,8 @@
     "copyFailed": "Couldn't copy"
   },
   "Videochat": {
-    "metaTitle": "Free random video chat for adults (18+) | Neoqlick",
-    "metaDescription": "Video chat with strangers at random, free and with nothing to download. Camera to camera on phone or computer, with filters, contacts and verified accounts.",
+    "metaTitle": "Random video chat with strangers, free (18+)",
+    "metaDescription": "Random video chat with strangers, free and with nothing to download. You need a free Neoqlick account and to be 18 or over. Filters and verified accounts.",
     "brand": "videochat",
     "homeLabel": "Video chat home",
     "adultBadge": "18+",
@@ -611,7 +611,7 @@
     "landing": {
       "eyebrow": "Adults only (18+)",
       "title": "Random video chat: meet someone new, face to face.",
-      "lead": "One click and you're on camera with a random person, free and with nothing to download. No spark? Move on to the next one.",
+      "lead": "Create a free account and, with one click, you are on camera with a random person, with nothing to download. No spark? Move on to the next one.",
       "warningTitle": "Adult content",
       "warning": "Explicit sexual content between consenting adults may appear in this video chat. If you are under 18 or don't want to see it, leave now.",
       "enter": "Enter the video chat",
@@ -1614,8 +1614,8 @@
     "live": "Live"
   },
   "Swipe": {
-    "metaTitle": "Swipe +18",
-    "metaDescription": "Adults who choose to share intimate photos. Swipe, like and match. Adults only.",
+    "metaTitle": "Swipe: meet adults, swipe and match (18+)",
+    "metaDescription": "Adults who choose to share intimate photos on Swipe. Swipe, like, match and chat with people who like you back. Adults only (18+).",
     "metaSuffix": "Neoqlick Swipe",
     "ogEyebrow": "Swipe · 18+ only",
     "ogTitle": "Swipe through adults, like and match",
@@ -2917,8 +2917,8 @@
     }
   },
   "Cruising": {
-    "metaTitle": "Cruising +18: a map of cruising spots, with reviews",
-    "metaDescription": "A worldwide directory of gay cruising spots on a map, with reviews by adults. Adults only, safety first, every proposed spot reviewed.",
+    "metaTitle": "Gay cruising spots: map by city (18+)",
+    "metaDescription": "A map of gay cruising spots and areas by city, with ratings from other adults and a chat room for each city. Adults only (18+).",
     "metaSuffix": "Neoqlick Cruising",
     "ogEyebrow": "Cruising · 18+ only",
     "ogTitle": "A map of cruising spots, with reviews and respect",
@@ -2959,7 +2959,7 @@
     },
     "landing": {
       "eyebrow": "Adults only (18+)",
-      "title": "Find where to meet, and do it safely",
+      "title": "Gay cruising spots, on a map and safely",
       "lead": "A worldwide map of cruising spots for gay and bisexual men, with honest reviews from other adults. Spots are added by the team or proposed by members, and the team reviews every proposal before it appears.",
       "warningTitle": "Adults only",
       "warning": "This site is about adult sexuality and is only for people aged 18 or over. If you are under 18, or this isn't legal where you are, please leave.",
@@ -3009,9 +3009,9 @@
       "untilReviewed": "Until the team reviews it"
     },
     "map": {
-      "metaTitle": "Map of cruising spots",
+      "metaTitle": "Gay cruising map: spots and areas worldwide",
       "metaDescription": "Explore cruising spots around the world on a map: beaches, parks, saunas, bars and more, with ratings from other adults.",
-      "title": "Map",
+      "title": "Cruising map",
       "lead": "Move and zoom the map to see the spots in view. Click a marker for details, or click anywhere to propose a spot.",
       "help": "How it works",
       "rulesLink": "Read the rules",
@@ -3069,7 +3069,7 @@
       "placeCount": "{count, plural, one {# spot} other {# spots}}"
     },
     "spot": {
-      "metaTitle": "{name}, {city}",
+      "metaTitle": "{name}: gay cruising in {city}",
       "breadcrumb": "Where it is",
       "places": "Places",
       "rating": "{rating} out of 5 · {count, plural, one {# review} other {# reviews}}",
@@ -3084,7 +3084,9 @@
       "reportTitle": "Something wrong?",
       "tags": "What it’s like",
       "openingHours": "Opening hours",
-      "tips": "Tips"
+      "tips": "Tips",
+      "metaTitleShort": "{name}, {city}",
+      "metaDescriptionFallback": "{name} in {city}, {country}: its place on the map, ratings and tips from other adults. Adults only (18+)."
     },
     "reviews": {
       "title": "Reviews",
@@ -3164,19 +3166,19 @@
       "notAllowed": "You need to enter Cruising and not be suspended to report."
     },
     "places": {
-      "metaTitle": "Cruising spots by country and city",
-      "metaDescription": "Browse cruising spots by country and city: where there are places, how many, and how they are rated.",
+      "metaTitle": "Cruising spots and areas by country and city",
+      "metaDescription": "Browse gay cruising spots and areas by country and city: how many each place has, in which cities, and how other adults rate them.",
       "title": "Places",
       "lead": "Countries and cities with cruising spots.",
       "empty": "There are no spots yet.",
       "spots": "{count, plural, one {# spot} other {# spots}}",
       "breadcrumb": "Where you are",
-      "countryMetaTitle": "Cruising spots in {country}",
-      "countryMetaDescription": "Cities in {country} with cruising spots ({count, plural, one {# spot} other {# spots}}), with ratings from other adults.",
-      "countryTitle": "Cruising in {country}",
-      "cityMetaTitle": "Cruising spots in {city}, {country}",
-      "cityMetaDescription": "{count, plural, one {# cruising spot} other {# cruising spots}} in {city}, {country}, with ratings from other adults.",
-      "cityTitle": "Cruising in {city}, {country}",
+      "countryMetaTitle": "Gay cruising {inCountry}: {cities, plural, one {# city} other {# cities}}",
+      "countryMetaDescription": "Cities {inCountry} with gay cruising spots ({count, plural, one {# spot} other {# spots}}), on a map and rated by other adults. Adults only (18+).",
+      "countryTitle": "Gay cruising {inCountry}",
+      "cityMetaTitle": "Gay cruising in {city}: {count, plural, one {# spot} other {# spots}}",
+      "cityMetaDescription": "{count, plural, one {# gay cruising spot} other {# gay cruising spots}} in {city}, {country}, on a map and rated by other adults. Adults only (18+).",
+      "cityTitle": "Gay cruising in {city}",
       "activeTitle": "Active now",
       "activeNone": "Nobody is checked in at these spots right now.",
       "hereNow": "{count, plural, one {# here now} other {# here now}}",
@@ -3193,9 +3195,13 @@
       "contentSafetyTitle": "Safety and respect",
       "contentFaqTitle": "Frequently asked questions",
       "contentNearbyTitle": "Nearby cities",
-      "contentOthersTitle": "Other cities in {country}",
-      "seeAllCities": "All {count} cities in {country}",
-      "cities": "{count, plural, one {# city} other {# cities}}"
+      "contentOthersTitle": "Other cities {inCountry}",
+      "seeAllCities": "All {count} cities {inCountry}",
+      "cities": "{count, plural, one {# city} other {# cities}}",
+      "heading": "Cruising spots by city",
+      "cityMetaTitleShort": "Cruising in {city}: {count, plural, one {# spot} other {# spots}}",
+      "cityMetaTitleMin": "Cruising in {city}",
+      "cityMetaDescriptionShort": "{count, plural, one {# gay cruising spot} other {# gay cruising spots}} in {city}, on a map and rated by other adults. Adults only (18+)."
     },
     "new": {
       "title": "Propose a spot",
@@ -4421,7 +4427,7 @@
     }
   },
   "CruisingHealthCenters": {
-    "metaTitle": "Sexual health testing centres: free, anonymous and rapid tests",
+    "metaTitle": "HIV and STI testing centres: free, anonymous, rapid",
     "metaDescription": "Where to get tested for HIV and other STIs: centres by country and city, with free, anonymous and rapid testing marked.",
     "title": "Where to get tested",
     "lead": "Sexual health testing centres chosen by the team, on a map and by country and city. Check their website before you go: hours and services change.",
@@ -4657,7 +4663,7 @@
   },
   "Neoqlick": {
     "heroEyebrow": "Neoqlick · 18+",
-    "heroTitle": "Connect <accent>your way.</accent>",
+    "heroTitle": "Apps for adults: <accent>cruising, video chat and swipe.</accent>",
     "heroLead": "Three apps to meet people, with one account.",
     "appsLabel": "Apps",
     "open": "Open",

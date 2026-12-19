@@ -12,14 +12,13 @@ import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
 import { videochatMenu } from '@/lib/app-menus';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { OG_LOCALES } from '@/i18n/routing';
 import { appLocales } from '@/lib/locales';
 import { getVideochatStatus } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
 import { pushUnsubscribeAction } from './push-actions';
 import { requestWebapp } from '@/lib/webapp-request';
 import { BRAND } from '@/lib/brand';
-import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -27,36 +26,22 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat' });
   const title = t('metaTitle');
-  const description = t('metaDescription');
-  const image = {
-    url: webappPath('videochat', locale, '/og'),
-    width: 1200,
-    height: 630,
-    alt: title,
-  };
   return {
+    ...webappMetadata({
+      app: 'videochat',
+      locale,
+      title,
+      description: t('metaDescription'),
+      siteName: t('metaSuffix'),
+    }),
     // Relative URLs (canonical, images) resolve on the video chat's own host.
     metadataBase: new URL(webappOrigin('videochat')),
     title: { absolute: title, template: `%s · ${t('metaSuffix')}` },
-    description,
-    alternates: webappAlternates('videochat', locale),
-    openGraph: {
-      type: 'website',
-      siteName: t('metaSuffix'),
-      title,
-      description,
-      url: webappPath('videochat', locale),
-      locale: OG_LOCALES[locale],
-      alternateLocale: appLocales('videochat')
-        .filter((l) => l !== locale)
-        .map((l) => OG_LOCALES[l]),
-      images: [image],
-    },
-    twitter: { card: 'summary_large_image', title, description, images: [image] },
     // Public pages are indexed; the account-only ones (room, contacts, My profile) opt out.
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     other: {
-      // Sexual content between adults: Google's label, so SafeSearch filters it as it must.
+      // Live video between adults: Google's label on every page; the landing and the rules are not
+      // explicit and take it off themselves (`lib/adult-label.ts`).
       rating: 'adult',
       ...NEOQLICK_EXOCLICK_VERIFICATION,
     },

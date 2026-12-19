@@ -6,9 +6,12 @@ import styles from '@/components/cruising/Cruising.module.css';
 import places from '@/components/cruising/CruisingPlaces.module.css';
 import { CityTiles } from '@/components/cruising/CityTiles';
 import { getCruisingPlaces } from '@/lib/api/cruising';
-import { countryName, placeHref } from '@/lib/cruising';
+import { countryName, countryWords, placeHref } from '@/lib/cruising';
 import { CITIES_PER_COUNTRY, sortPlaces, WIDE_FROM } from '@/lib/cruising-places';
-import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata } from '@/lib/webapp-seo';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -16,14 +19,16 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
-  const title = t('metaTitle');
-  const description = t('metaDescription');
-  return {
-    title,
-    description,
-    alternates: webappAlternates('cruising', locale, '/places'),
-    openGraph: { title, description, url: webappPath('cruising', locale, '/places') },
-  };
+  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    path: '/places',
+    title: fitTitle([t('metaTitle')], BRAND.name),
+    description: fitDescription([t('metaDescription')]),
+    siteName,
+    adult: hasAdultLabel('cruising', '/places'),
+  });
 }
 
 /** Countries with spots, the biggest first, and in each its biggest cities. */
@@ -34,7 +39,7 @@ export default async function CruisingPlacesPage({ params }: PageProps) {
 
   return (
     <>
-      <h1 className={adult.pageTitle}>{t('title')}</h1>
+      <h1 className={adult.pageTitle}>{t('heading')}</h1>
       <p className={`${adult.muted} ${styles.pageLead}`}>{t('lead')}</p>
       {countries.length === 0 ? (
         <p>{t('empty')}</p>
@@ -64,7 +69,10 @@ export default async function CruisingPlacesPage({ params }: PageProps) {
                 {country.cities.length > CITIES_PER_COUNTRY ? (
                   <p>
                     <Link href={placeHref(country.countryCode)} className={places.moreCities}>
-                      {t('seeAllCities', { count: country.cities.length, country: name })}
+                      {t('seeAllCities', {
+                        count: country.cities.length,
+                        ...countryWords(country.countryCode, locale),
+                      })}
                     </Link>
                   </p>
                 ) : null}

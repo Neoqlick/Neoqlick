@@ -13,14 +13,13 @@ import { swipeMenu } from '@/lib/app-menus';
 import { SwipeTabBar } from '@/components/swipe/SwipeTabBar';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { OG_LOCALES } from '@/i18n/routing';
 import { appLocales } from '@/lib/locales';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getCurrentUser } from '@/lib/auth/session';
 import { swipePushUnsubscribeAction } from './push-actions';
 import { requestWebapp } from '@/lib/webapp-request';
 import { BRAND } from '@/lib/brand';
-import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -28,27 +27,17 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe' });
   const title = t('metaTitle');
-  const description = t('metaDescription');
-  const image = { url: webappPath('swipe', locale, '/og'), width: 1200, height: 630, alt: title };
   return {
+    ...webappMetadata({
+      app: 'swipe',
+      locale,
+      title,
+      description: t('metaDescription'),
+      siteName: t('metaSuffix'),
+    }),
     // Relative URLs (canonical, images) resolve on Swipe's own host.
     metadataBase: new URL(webappOrigin('swipe')),
     title: { absolute: title, template: `%s · ${t('metaSuffix')}` },
-    description,
-    alternates: webappAlternates('swipe', locale),
-    openGraph: {
-      type: 'website',
-      siteName: t('metaSuffix'),
-      title,
-      description,
-      url: webappPath('swipe', locale),
-      locale: OG_LOCALES[locale],
-      alternateLocale: appLocales('swipe')
-        .filter((l) => l !== locale)
-        .map((l) => OG_LOCALES[l]),
-      images: [image],
-    },
-    twitter: { card: 'summary_large_image', title, description, images: [image] },
     // Indexed (owner's choice, 2026-11-09); the account-only pages (deck, photos, matches) opt out.
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     // Sexual content between adults: Google's label, so SafeSearch filters it as it must.

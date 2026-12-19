@@ -4,7 +4,9 @@ import { ActionForm, FormInput, FormSelect, FormTextarea } from '@/components/ap
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { TAKEDOWN_REASONS } from '@/lib/cruising';
-import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata } from '@/lib/webapp-seo';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
 import adult from '@/components/adult/adult.module.css';
 import { takedownAction } from '../actions';
 
@@ -13,14 +15,16 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.takedown' });
-  const title = t('title');
-  const description = t('lead');
-  return {
-    title,
-    description,
-    alternates: webappAlternates('cruising', locale, '/takedown'),
-    openGraph: { title, description, url: webappPath('cruising', locale, '/takedown') },
-  };
+  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    path: '/takedown',
+    title: fitTitle([t('title')], siteName),
+    description: fitDescription([t('lead')]),
+    siteName,
+    adult: hasAdultLabel('cruising', '/takedown'),
+  });
 }
 
 /** Removal requests from anyone, with or without an account (EU Digital Services Act). */

@@ -1,4 +1,5 @@
 import { PLACE_COUNTRIES } from './countries';
+import { countryText, type CountryText } from './country-grammar';
 
 /**
  * Cruising's pure helpers: spot types and reasons, the map's bounding boxes,
@@ -497,6 +498,11 @@ export function countryName(code: string, locale: string): string {
   } catch {
     return code;
   }
+}
+
+/** A country as a sentence needs it: its name, and "in" and "of" with the right article (`country-grammar.ts`). */
+export function countryWords(code: string, locale: string): CountryText {
+  return countryText(locale, code, countryName(code, locale));
 }
 
 /** OpenStreetMap at a point, for the team to check the surroundings of a proposed spot. */

@@ -6,7 +6,10 @@ import { type LegalOwner } from '@/content/legal';
 import { cruisingLegalDocument, type CruisingLegalPage } from '@/content/legal/cruising';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { legalOwner } from '@/lib/env';
-import { webappAlternates } from '@/lib/webapp-seo';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { BRAND } from '@/lib/brand';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
+import { webappMetadata } from '@/lib/webapp-seo';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -24,11 +27,16 @@ export function legalMetadata(page: CruisingLegalPage) {
   return async ({ params }: PageProps): Promise<Metadata> => {
     const locale = resolveCruisingLocale((await params).locale);
     const { title, description } = cruisingLegalDocument(page, owner(), locale);
-    return {
-      title: { absolute: title },
-      description,
-      alternates: webappAlternates('cruising', locale, PATHS[page]),
-    };
+    const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
+    return webappMetadata({
+      app: 'cruising',
+      locale,
+      path: PATHS[page],
+      title: fitTitle([title], BRAND.name),
+      description: fitDescription([description]),
+      siteName,
+      adult: hasAdultLabel('cruising', PATHS[page]),
+    });
   };
 }
 

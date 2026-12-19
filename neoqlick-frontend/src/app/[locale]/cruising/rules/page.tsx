@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata } from '@/lib/webapp-seo';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
 import adult from '@/components/adult/adult.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -10,14 +12,16 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.rules' });
-  const title = t('title');
-  const description = t('lead');
-  return {
-    title,
-    description,
-    alternates: webappAlternates('cruising', locale, '/rules'),
-    openGraph: { title, description, url: webappPath('cruising', locale, '/rules') },
-  };
+  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    path: '/rules',
+    title: fitTitle([t('title')], siteName),
+    description: fitDescription([t('lead')]),
+    siteName,
+    adult: hasAdultLabel('cruising', '/rules'),
+  });
 }
 
 const RULES = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;

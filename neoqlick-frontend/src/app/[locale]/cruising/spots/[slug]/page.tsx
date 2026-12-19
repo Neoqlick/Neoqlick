@@ -28,7 +28,10 @@ import {
 } from '@/lib/cruising';
 import { parsePage } from '@/lib/format';
 import { splitSpotTips } from '@/lib/spot-tips';
-import { webappAlternates, webappPath, webappUrl } from '@/lib/webapp-seo';
+import { webappMetadata, webappMissingMetadata, webappUrl } from '@/lib/webapp-seo';
+import { DESCRIPTION_MAX, fitDescription, fitTitle } from '@/lib/seo-text';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
 type PageProps = {
@@ -42,17 +45,30 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
   const { locale: rawLocale, slug } = await params;
   const locale = resolveCruisingLocale(rawLocale);
   const spot = await loadSpot(slug);
-  if (!spot) return {};
+  // A spot that is gone is a 404: no address or card of its own (the page says so).
+  const missing = await getTranslations({ locale, namespace: 'NotFound' });
+  if (!spot) return webappMissingMetadata(missing('metaTitle'));
   const t = await getTranslations({ locale, namespace: 'Cruising.spot' });
-  const title = t('metaTitle', { name: spot.name, city: spot.city });
-  const description = excerpt(spot.description);
-  const path = `/spots/${spot.slug}`;
-  return {
-    title,
-    description,
-    alternates: webappAlternates('cruising', locale, path),
-    openGraph: { title, description, url: webappPath('cruising', locale, path) },
+  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
+  const values = {
+    name: spot.name,
+    city: spot.city,
+    country: countryName(spot.countryCode, locale),
   };
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    path: `/spots/${spot.slug}`,
+    title: fitTitle([t('metaTitle', values), t('metaTitleShort', values)], BRAND.name),
+    // The team's text when there is one; otherwise what the data says, so no description is empty.
+    description: fitDescription(
+      spot.description
+        ? [excerpt(spot.description, DESCRIPTION_MAX)]
+        : [t('metaDescriptionFallback', values)],
+    ),
+    siteName,
+    adult: hasAdultLabel('cruising', '/spots'),
+  });
 }
 
 /** One spot: public information with a small map; reviews and reports for members who entered. */

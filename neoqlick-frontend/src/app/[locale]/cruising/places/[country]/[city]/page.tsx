@@ -34,6 +34,7 @@ import {
   activeSpots,
   countryFromParam,
   countryName,
+  countryWords,
   cruisingPath,
   formatRating,
   gridBboxAround,
@@ -49,7 +50,10 @@ import { getSatelliteConfig } from '@/lib/api/cruising-map';
 import { boundsOf } from '@/lib/cruising-map';
 import { satelliteBox } from '@/lib/cruising-satellite';
 import { requestWebapp } from '@/lib/webapp-request';
-import { webappAlternates, webappPath, webappUrl } from '@/lib/webapp-seo';
+import { webappMetadata, webappMissingMetadata, webappUrl } from '@/lib/webapp-seo';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
+import { hasAdultLabel } from '@/lib/adult-label';
+import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
 type PageProps = {
@@ -67,24 +71,31 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const { locale: rawLocale, country: countryParam, city: citySlug } = await params;
   const locale = resolveCruisingLocale(rawLocale);
   const city = await loadCity(countryParam, citySlug);
-  if (!city) return {};
+  // A city that is not there is a 404: no address or card of its own (the page says so).
+  const missing = await getTranslations({ locale, namespace: 'NotFound' });
+  if (!city) return webappMissingMetadata(missing('metaTitle'));
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
+  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
   const country = countryName(city.countryCode, locale);
-  const title = t('cityMetaTitle', { city: city.city, country });
-  const description = t('cityMetaDescription', {
-    city: city.city,
-    country,
-    count: city.items.length,
-  });
-  const path = `/places/${countryParam.toLowerCase()}/${city.citySlug}`;
+  // The count is the live spots the page lists. A long city name takes the shorter wording.
+  const values = { city: city.city, country, count: city.items.length };
   // A filtered list is the same page: its canonical stays the city's, and it isn't indexed.
-  return {
-    title,
-    description,
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    path: `/places/${countryParam.toLowerCase()}/${city.citySlug}`,
+    title: fitTitle(
+      [t('cityMetaTitle', values), t('cityMetaTitleShort', values), t('cityMetaTitleMin', values)],
+      BRAND.name,
+    ),
+    description: fitDescription([
+      t('cityMetaDescription', values),
+      t('cityMetaDescriptionShort', values),
+    ]),
+    siteName,
+    adult: hasAdultLabel('cruising', '/places'),
     ...cityRobots((await searchParams).type),
-    alternates: webappAlternates('cruising', locale, path),
-    openGraph: { title, description, url: webappPath('cruising', locale, path) },
-  };
+  });
 }
 
 /** Cruising's state of the signed-in person, or null (signed out, or it can't be read). */
@@ -382,7 +393,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
               title={
                 related.kind === 'nearby'
                   ? t('contentNearbyTitle')
-                  : t('contentOthersTitle', { country })
+                  : t('contentOthersTitle', countryWords(city.countryCode, locale))
               }
             >
               <CityChips>
