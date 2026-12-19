@@ -747,7 +747,7 @@ deploy key, delete its line (comment `github-actions-deploy@neoqlick`) from `~nq
 
 | Log | Where | Kept | Not written |
 |---|---|---|---|
-| Nginx, per site | `/var/log/nginx/neoqlick/<host>.access.log` and `<host>.error.log` | 14 daily rotations (`/etc/logrotate.d/neoqlick-nginx`, that folder only) | Swipe's Flash and place routes (`[/<lang>][/swipe]/flash/...`, `flash-file/...`, `place/...` and `place-tile/...`; the language prefix is optional): `access_log off` and the site's own error log at level `emerg` in their location of `swipe.neoqlick.com`, and `access_log off` in its port 80 block |
+| Nginx, per site | `/var/log/nginx/neoqlick/<host>.access.log` and `<host>.error.log` | 14 daily rotations (`/etc/logrotate.d/neoqlick-nginx`, that folder only) | Swipe's Flash routes (`[/<lang>][/swipe]/flash/...` and `[/<lang>][/swipe]/flash-file/...`; the language prefix is optional): `access_log off` and the site's own error log at level `emerg` in their location of `swipe.neoqlick.com`, and `access_log off` in its port 80 block |
 | API and website | Docker's `json-file`: `docker compose -f docker-compose.prod.yml logs api web` | At most 14 files of 25 MB per service (a size limit, not a time limit) | Flash's member routes (`/v1/swipe/flashes`, `/v1/swipe/flash-files`, in any case of letters): the API's request log writes no line for them, and the error lines it still writes say their path with every id and token replaced |
 
 **What can still be written** (the rule only covers requests that reach that location on the Swipe
@@ -850,23 +850,9 @@ losing it only means tiles are fetched again. `PLACES_SEARCH_URL` and `TILES_URL
 Photon and OpenStreetMap's tile server) are passed through from `.env`; `PLACE_TOKEN_SECRET` is already
 there. No variable has to be added for the release.
 
-Nginx writes no access log for the place page and the tiles: on the Swipe host
-(`[/<lang>][/swipe]/place/...` and `place-tile/...`, in `deploy/nginx/swipe-flash.conf.inc`) and on the API
-host (`/v1/swipe/places/...` and `/v1/swipe/tiles/...`, a case-insensitive `location` in
-`deploy/nginx/api.neoqlick.com.conf.template`, proxying exactly like `location /`). The release does **not**
-rewrite the sites already on the server: nothing breaks without this, the paths are only logged until it is
-done. Owner's steps, on the server, as root, after the release:
-
-1. `swipe.neoqlick.com`: in `/etc/nginx/sites-available/swipe.neoqlick.com.conf`, change the Flash
-   `location` line to `location ~ "^(/[a-z]{2})?/(swipe/)?(flash|flash-file|place|place-tile)/" {`
-   (the body stays as it is).
-2. `api.neoqlick.com`: print the block with
-   `sed -e 's|@API_PORT@|4030|' -e 's|@HOST@|api.neoqlick.com|' deploy/nginx/api.neoqlick.com.conf.template`
-   (your `API_PORT`) and paste its `location ~* ^/v1/swipe/(places|tiles)/ { ... }` before `location / {` in
-   `/etc/nginx/sites-available/api.neoqlick.com.conf`.
-3. Back the files up first, then `sudo nginx -t`; if it fails, put the copies back. If it passes,
-   `sudo systemctl reload nginx`. Check as in step 4 of "Owner's steps for Swipe's Flash" with
-   `/en/swipe/place/check-$(date +%s)` and, on the API host, `/v1/swipe/places/check-$(date +%s)`.
-4. The volume is created by the first `docker compose up` of the release; check with
-   `docker volume inspect neoqlick-prod_swipe-tiles` and
-   `docker exec Neoqlick-Backend sh -c 'touch /app/swipe-tiles/.w && rm /app/swipe-tiles/.w && echo ok'`.
+Place pages, lookups and tiles are logged like any other request, with the full path and the client's address,
+for security (owner, 2026-12-19); the API's request log never writes a body or the value of `t=` or `token=`,
+so no position and no search text reaches a log. Nothing in Nginx changes for them. The only step on the server
+is the volume, created by the first `docker compose up` of the release; check it with
+`docker volume inspect neoqlick-prod_swipe-tiles` and
+`docker exec Neoqlick-Backend sh -c 'touch /app/swipe-tiles/.w && rm /app/swipe-tiles/.w && echo ok'`.

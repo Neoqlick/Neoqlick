@@ -1,11 +1,10 @@
 
-    # Swipe's Flash and place routes: no opening of a Flash, no place page and no map tile is written to
-    # Nginx's logs (a place page and its tiles say which place somebody looked at).
+    # Swipe's Flash routes: no opening of a Flash is written to Nginx's logs.
     # `access_log off` is this location's; the error log is this site's own at level emerg, so only a
     # crash-level line (never a request) can appear. (`error_log /dev/null crit` would make Nginx chown
     # /dev/null to its worker user on every reopen, on a server shared with other projects.) The
     # language prefix and `swipe/` are optional. Proxies like `location /`.
-    location ~ "^(/[a-z]{2})?/(swipe/)?(flash|flash-file|place|place-tile)/" {
+    location ~ "^(/[a-z]{2})?/(swipe/)?(flash|flash-file)/" {
         access_log off;
         error_log /var/log/nginx/neoqlick/@HOST@.error.log emerg;
         proxy_pass http://127.0.0.1:@WEB_PORT@;
