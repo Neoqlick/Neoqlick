@@ -78,18 +78,31 @@ docker run --rm \
       [ "$got" = "$1" ] || { echo "Error: POST $3 to $2 with $4 bytes answered \"$got\", not $1" >&2; exit 1; }
     }
     m2=2097152 m16=16777216 m17=17825792
-    for l in en es fr de it pt; do expect 502 swipe.neoqlick.com "/$l/swipe/api/flash" $m2; done
-    expect 502 swipe.neoqlick.com /en/swipe/api/flash $m16
-    expect 413 swipe.neoqlick.com /en/swipe/api/flash $((m16 + 1))
-    expect 413 swipe.neoqlick.com /en/swipe/api/flash $m17
-    # Nothing else of the Swipe host, and no other host, gets the bigger body.
-    for p in /xx/swipe/api/flash /en/swipe/api/flash/ /en/swipe/api/flashes /en/swipe/api/flash/x /en/swipe/flash /en/swipe/api/notifications /en; do
+    # The Flash upload is called by the public address of the host, /{locale}/api/flash. A rate-limited
+    # request (429) is refused before its body is read; the zone allows a burst of 8 after the first.
+    for l in en es fr de it pt; do expect 502 swipe.neoqlick.com "/$l/api/flash" $m2; done
+    expect 502 swipe.neoqlick.com /en/api/flash $m16
+    # Over the limit: 413 comes before the throttle, so these do not use up its burst.
+    expect 413 swipe.neoqlick.com /en/api/flash $((m16 + 1))
+    expect 413 swipe.neoqlick.com /en/api/flash $m17
+    # Nothing else of the Swipe host, and no other host, gets the bigger body: not the folder form
+    # either, nor another language, a longer or a shorter path.
+    for p in /xx/api/flash /en/api/flash/ /en/api/flashes /en/api/flash/x /en/swipe/api/flash /xx/swipe/api/flash /en/swipe/flash /en/api/notifications /en; do
       expect 413 swipe.neoqlick.com "$p" $m2
     done
-    expect 413 cruising.neoqlick.com /en/swipe/api/flash $m2
-    expect 413 account.neoqlick.com /en/swipe/api/flash $m2
+    for h in cruising.neoqlick.com account.neoqlick.com; do
+      expect 413 "$h" /en/api/flash $m2
+      expect 413 "$h" /en/swipe/api/flash $m2
+    done
     expect 413 api.neoqlick.com /v1/swipe/flashes $m17
     expect 502 cruising.neoqlick.com /en/cruising/api/media $m2
+    # The throttle: the zone allows 10 a minute and a burst of 8, and refills as the test goes on, so
+    # keep sending until a request is refused with 429 (it must come within 30 tries).
+    refused=no
+    for _ in $(seq 30); do
+      if [ "$(post swipe.neoqlick.com /en/api/flash $m2)" = 429 ]; then refused=yes; break; fi
+    done
+    [ "$refused" = yes ] || { echo "Error: the Flash upload route was never throttled (429)" >&2; exit 1; }
     echo "the upload routes hold"
   '
 echo "nginx -t passed for $count rendered site(s)."

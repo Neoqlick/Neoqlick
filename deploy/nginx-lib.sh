@@ -28,12 +28,19 @@ render() {
   # `#@FLASH@` Swipe's Flash routes (out of the logs); each disappears for every other app.
   flash_inc="$TEMPLATES/swipe-flash.conf.inc"
   swipe_upload_inc="$TEMPLATES/swipe-upload.conf.inc"
+  swipe_zone_inc="$TEMPLATES/swipe-upload-zone.conf.inc"
   if [ "$app" = swipe ]; then
     [ -f "$flash_inc" ] || fail "missing $flash_inc"
     [ -f "$swipe_upload_inc" ] || fail "missing $swipe_upload_inc"
+    [ -f "$swipe_zone_inc" ] || fail "missing $swipe_zone_inc"
   fi
   awk -v upload="$TEMPLATES/cruising-upload.conf.inc" -v swipe_upload="$swipe_upload_inc" \
+    -v swipe_zone="$swipe_zone_inc" \
     -v flash="$flash_inc" -v app="$app" '
+    /^#@UPLOADZONE@$/ {
+      if (app == "swipe") { while ((getline line < swipe_zone) > 0) print line }
+      next
+    }
     /^#@UPLOAD@$/ {
       if (app == "cruising") { while ((getline line < upload) > 0) print line }
       if (app == "swipe") { while ((getline line < swipe_upload) > 0) print line }
