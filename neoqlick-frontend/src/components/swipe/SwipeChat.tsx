@@ -95,6 +95,17 @@ export function SwipeChat({
     return () => clearInterval(timer);
   }, [loadAction, matchId, gone]);
 
+  // The list beside the chat shows the last message and the count: when a message is added, sent or
+  // received, ask for the current ones. Never while a send is pending: a refresh started inside that
+  // transition (or before it ends) is entangled with it, and the composer would stay disabled until
+  // the refresh is back. Not on the first render either.
+  const shown = useRef(messages.length);
+  useEffect(() => {
+    if (pending || messages.length === shown.current) return;
+    shown.current = messages.length;
+    router.refresh();
+  }, [messages.length, pending, router]);
+
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'end' });
   }, [messages.length, optimistic.length]);

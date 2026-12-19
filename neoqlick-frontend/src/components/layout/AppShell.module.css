@@ -114,12 +114,7 @@
 
 .main {
   min-width: 0;
-  padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem;
-}
-
-.content {
-  max-width: 72rem;
-  margin: 0 auto;
+  padding: 2rem var(--gutter) 4rem;
 }
 
 @media (max-width: 900px) {

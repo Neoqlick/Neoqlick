@@ -1,5 +1,5 @@
 .page {
-  max-width: 40rem;
+  max-width: var(--wrap);
   margin: 0 auto;
   padding: var(--space-8) var(--gutter);
 }

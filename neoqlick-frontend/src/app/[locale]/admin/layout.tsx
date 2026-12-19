@@ -73,7 +73,7 @@ export default async function AdminLayout({ children, params }: LayoutProps) {
 
   return (
     <WebappProvider app="admin">
-      <AppShell locale={locale} user={user} areaLabel={t('title')} items={items}>
+      <AppShell locale={locale} user={user} areaLabel={t('title')} items={items} width="wide">
         {children}
       </AppShell>
     </WebappProvider>

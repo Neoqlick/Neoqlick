@@ -9,6 +9,32 @@ import { RunningTimer } from '@/components/cruising/TimerPanel';
 import { formatDateTime } from '@/lib/format';
 import adult from '@/components/adult/adult.module.css';
 import { onboardAction } from './actions';
+import { Page } from '@/components/ui/Page';
+import type { ReactNode } from 'react';
+
+/** A gate's panel: the page's one centred card, or (inline) a block of a page that has its own. */
+function GatePanel({
+  inline,
+  id,
+  children,
+}: {
+  inline: boolean;
+  id?: string;
+  children: ReactNode;
+}) {
+  if (inline) {
+    return (
+      <section id={id} className={adult.suspension}>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <Page as="section" width="card" id={id} className={adult.panel}>
+      {children}
+    </Page>
+  );
+}
 
 /**
  * What a signed-in person sees before proposing or reviewing: the suspension, or the entry step
@@ -26,26 +52,25 @@ export async function CruisingGate({
 }) {
   const t = await getTranslations({ locale, namespace: 'Cruising' });
   const Heading = inline ? 'h2' : 'h1';
-  const panel = inline ? adult.suspension : adult.panel;
   if (status.allowed && !status.suspended) return null;
   // New terms or a suspension never keep someone from saying they are fine: otherwise their
   // trusted contact would get a false alarm (a person who never entered has no timer).
   const timer = await getMyTimer().catch(() => null);
   const tt = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
   const running = timer ? (
-    <section id={inline ? undefined : 'timer'} className={panel}>
+    <GatePanel inline={inline} id={inline ? undefined : 'timer'}>
       <h2 className={adult.sectionTitle}>{tt('title')}</h2>
       <RunningTimer
         locale={locale}
         timer={timer}
         idPrefix={inline ? 'gate-inline-timer' : 'gate-timer'}
       />
-    </section>
+    </GatePanel>
   ) : null;
   if (status.suspended) {
     const until = status.suspension?.until;
     const suspended = (
-      <section className={panel}>
+      <GatePanel inline={inline}>
         <Heading className={inline ? adult.sectionTitle : adult.pageTitle}>
           {t('suspended.title')}
         </Heading>
@@ -56,7 +81,7 @@ export async function CruisingGate({
           <dt>{t('suspended.until')}</dt>
           <dd>{until ? formatDateTime(until, locale) : t('suspended.untilReviewed')}</dd>
         </dl>
-      </section>
+      </GatePanel>
     );
     return (
       <>
@@ -66,7 +91,7 @@ export async function CruisingGate({
     );
   }
   const entry = (
-    <section className={panel}>
+    <GatePanel inline={inline}>
       <Heading className={inline ? adult.sectionTitle : adult.pageTitle}>
         {t('onboarding.title')}
       </Heading>
@@ -103,7 +128,7 @@ export async function CruisingGate({
           {t('onboarding.submit')}
         </SubmitButton>
       </ActionForm>
-    </section>
+    </GatePanel>
   );
   return (
     <>

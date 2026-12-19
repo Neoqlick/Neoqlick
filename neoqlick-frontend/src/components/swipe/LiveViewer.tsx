@@ -26,6 +26,7 @@ import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import { ReportForm } from './ReportForm';
 import styles from './Live.module.css';
+import { Page } from '@/components/ui/Page';
 
 type LiveViewerProps = {
   locale: string;
@@ -554,7 +555,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
     // Only someone who was in the room can report it (the API answers 404 to anyone else).
     const canReport = (status === 'kicked' || (status === 'ended' && attended)) && !reportExpired;
     return (
-      <div className={styles.page}>
+      <Page width="wide" className={styles.page}>
         <section className={styles.notice}>
           <h1 className={styles.title}>{t(key)}</h1>
           {error ? (
@@ -580,12 +581,12 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
           </Link>
           {canReport ? reportBox : null}
         </section>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
+    <Page width="wide" className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
       {error ? (
         <p className={styles.error} role="alert">
           {error}
@@ -689,6 +690,6 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
           </div>
         </aside>
       </div>
-    </div>
+    </Page>
   );
 }

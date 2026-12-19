@@ -1442,7 +1442,11 @@
       "emptyTitle": "Noch keine Matches",
       "emptyBody": "Wenn dich jemand, den du geliked hast, zurück liked, könnt ihr hier chatten.",
       "emptyAction": "Weiter swipen",
-      "inbox": "Posteingang"
+      "inbox": "Posteingang",
+      "listLabel": "Deine Matches",
+      "pick": "Wähle ein Match aus der Liste, um den Chat zu öffnen.",
+      "pickTitle": "Kein Chat geöffnet",
+      "skip": "Zum Chat springen"
     },
     "chat": {
       "label": "Nachricht",

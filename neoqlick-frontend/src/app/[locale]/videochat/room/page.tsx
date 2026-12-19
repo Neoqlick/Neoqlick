@@ -13,6 +13,7 @@ import { videochatMeHref } from '@/lib/videochat-me';
 import { VIDEOCHAT_TERMS_VERSION } from '@/lib/videochat-terms';
 import adult from '@/components/adult/adult.module.css';
 import { appealAction, onboardAction, ticketAction } from './actions';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: nothing here for search engines. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -52,7 +53,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
         new Date(iso),
       );
     return (
-      <section className={`${adult.panel} ${adult.suspension}`}>
+      <Page as="section" width="card" className={`${adult.panel} ${adult.suspension}`}>
         <h1 className={adult.pageTitle}>{t('suspended.title')}</h1>
         <p>{t('suspended.body')}</p>
         <dl>
@@ -87,13 +88,13 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
             </ActionForm>
           </>
         )}
-      </section>
+      </Page>
     );
   }
 
   if (!status.onboarded) {
     return (
-      <section className={adult.panel}>
+      <Page as="section" width="card" className={adult.panel}>
         <h1 className={adult.pageTitle}>{t('onboarding.title')}</h1>
         <p className={adult.muted}>
           {t(status.profile ? 'onboarding.leadAgain' : 'onboarding.lead')}
@@ -140,16 +141,16 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
             {t('onboarding.submit')}
           </SubmitButton>
         </ActionForm>
-      </section>
+      </Page>
     );
   }
 
   if (!status.allowed) {
     return (
-      <section className={adult.panel}>
+      <Page as="section" width="card" className={adult.panel}>
         <h1 className={adult.pageTitle}>{t('ageVerification.title')}</h1>
         <p>{t('ageVerification.body')}</p>
-      </section>
+      </Page>
     );
   }
 

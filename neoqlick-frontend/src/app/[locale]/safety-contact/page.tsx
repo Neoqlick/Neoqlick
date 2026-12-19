@@ -9,6 +9,7 @@ import { contactLinkKind } from '@/lib/cruising-safety';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
 import { SafetyContactForm, type SafetyContactCopy } from './SafetyContactForm';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -48,7 +49,7 @@ export default async function SafetyContactPage({ params, searchParams }: PagePr
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{t('title')}</h1>
@@ -58,7 +59,7 @@ export default async function SafetyContactPage({ params, searchParams }: PagePr
             <Alert tone="error">{t('invalidLink')}</Alert>
           )}
         </Card>
-      </div>
+      </Page>
     </main>
   );
 }

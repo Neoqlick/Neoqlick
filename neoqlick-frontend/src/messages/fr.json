@@ -1442,7 +1442,11 @@
       "emptyTitle": "Pas encore de matchs",
       "emptyBody": "Quand une personne que tu as aimée t’aime aussi, tu peux discuter ici.",
       "emptyAction": "Continuer à swiper",
-      "inbox": "Messagerie"
+      "inbox": "Messagerie",
+      "listLabel": "Vos matchs",
+      "pick": "Choisissez un match dans la liste pour ouvrir la conversation.",
+      "pickTitle": "Aucune conversation ouverte",
+      "skip": "Aller à la conversation"
     },
     "chat": {
       "label": "Message",

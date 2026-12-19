@@ -524,8 +524,7 @@
   position: relative;
   --ring: 4rem;
   width: 100%;
-  max-width: 44rem;
-  margin: 0 auto var(--space-4);
+  margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);

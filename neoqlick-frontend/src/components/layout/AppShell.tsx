@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { Logo } from '@/components/brand/Logo';
 import { Avatar } from '@/components/ui/Avatar';
+import { Page, type PageWidth } from '@/components/ui/Page';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import type { AuthUser } from '@/lib/api/types';
 import { logoutAction } from '@/lib/auth/actions';
@@ -18,6 +19,7 @@ export async function AppShell({
   items,
   locales,
   switcher,
+  width = 'default',
   children,
 }: {
   locale: AppLocale;
@@ -28,6 +30,8 @@ export async function AppShell({
   locales?: readonly AppLocale[];
   /** The app switcher (the account site's; the admin panel is not an app and has none). */
   switcher?: ReactNode;
+  /** The content's container: `default` for the account, `wide` for the admin's tables. */
+  width?: PageWidth;
   children: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: 'App' });
@@ -64,7 +68,7 @@ export async function AppShell({
         </div>
       </aside>
       <main id="app-main" className={styles.main}>
-        <div className={styles.content}>{children}</div>
+        <Page width={width}>{children}</Page>
       </main>
     </div>
   );

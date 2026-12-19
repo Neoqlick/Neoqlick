@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/format';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import adult from '@/components/adult/adult.module.css';
 import { onboardAction } from './actions';
+import { Page } from '@/components/ui/Page';
 
 /**
  * What a signed-in person sees before Swipe's own pages: the suspension, or the 18+ and rules
@@ -19,7 +20,7 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
   if (status.suspended) {
     const until = status.suspension?.until;
     return (
-      <section className={adult.panel}>
+      <Page as="section" width="card" className={adult.panel}>
         <h1 className={adult.pageTitle}>{t('suspended.title')}</h1>
         <p>{t('suspended.body')}</p>
         <dl>
@@ -33,12 +34,12 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
             {t('notices.link')}
           </Link>
         </p>
-      </section>
+      </Page>
     );
   }
   if (status.onboarded) return null;
   return (
-    <section className={adult.panel}>
+    <Page as="section" width="card" className={adult.panel}>
       <h1 className={adult.pageTitle}>{t('onboarding.title')}</h1>
       <p className={adult.muted}>{t('onboarding.lead')}</p>
       <div className={adult.warning} role="note">
@@ -87,6 +88,6 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
           ),
         })}
       </p>
-    </section>
+    </Page>
   );
 }

@@ -166,9 +166,72 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await ana.getByPlaceholder('Escribe un mensaje…').fill('¡Hola, Ben!');
     await ana.getByRole('button', { name: 'Enviar' }).click();
     await ben.goto('/es/matches');
-    // The match's row; the member's profile link beside it starts with "Ver el perfil".
-    await ben.getByRole('link', { name: new RegExp(`^${anaUser.nickname}`) }).click();
-    await expect(ben.getByText('¡Hola, Ben!')).toBeVisible({ timeout: 15_000 });
+    // On a wide screen the list stands beside an invitation to pick a match.
+    await expect(ben.getByText('Elige un match de la lista para abrir el chat.')).toBeVisible();
+    // The match's row, in the list beside the chat.
+    const matchList = ben.getByRole('navigation', { name: 'Tus matches' });
+    const row = matchList.getByRole('link', { name: new RegExp(`^${anaUser.nickname}`) });
+    await expect(row).not.toHaveAttribute('aria-current', 'page');
+    // The skip link comes right before the list: hidden until it has focus, and Enter moves
+    // the focus into the chat's column (here the invitation), past every match.
+    const skip = ben.getByRole('link', { name: 'Saltar al chat' });
+    await row.focus();
+    await ben.keyboard.press('Shift+Tab');
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeVisible();
+    await ben.keyboard.press('Enter');
+    await expect
+      .poll(() =>
+        ben.evaluate(() =>
+          document.getElementById('matches-main')?.contains(document.activeElement),
+        ),
+      )
+      .toBe(true);
+    await expect(skip).not.toBeFocused();
+    // Ana's message is unread for Ben: the row says so. Opening the chat is a client navigation
+    // (no reload), and the list beside it is rendered again: the count is gone with it.
+    await expect(row.getByLabel(/mensaje nuevo/)).toBeVisible();
+    await ben.evaluate(() => {
+      (window as unknown as { keptByNavigation: boolean }).keptByNavigation = true;
+    });
+    await row.click();
+    // The text is in the list's preview and in the chat: the chat's is the later one.
+    await expect(ben.getByText('¡Hola, Ben!').last()).toBeVisible({ timeout: 15_000 });
+    await expect(ben.getByPlaceholder('Escribe un mensaje…')).toBeVisible();
+    // The list stays, marks the open chat, and sits left of it.
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row.getByLabel(/mensaje nuevo/)).toHaveCount(0);
+    expect(
+      await ben.evaluate(
+        () => (window as unknown as { keptByNavigation?: boolean }).keptByNavigation,
+      ),
+    ).toBe(true);
+    // A message Ben sends is the preview of his own row, with no reload and no navigation.
+    await ben.getByPlaceholder('Escribe un mensaje…').fill('Respuesta de Ben');
+    await ben.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(row).toContainText('Tú: Respuesta de Ben', { timeout: 15_000 });
+    // The refresh that updates the list never holds the composer: with the refreshes of the page
+    // slowed down to 4 s, the box is usable again at once after a send.
+    await ben.route(
+      (url) => url.searchParams.has('_rsc'),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 4_000));
+        await route.continue();
+      },
+    );
+    const box = ben.getByPlaceholder('Escribe un mensaje…');
+    await box.fill('Otra más');
+    await ben.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(ben.getByText('Otra más').first()).toBeVisible();
+    await expect(box).toBeEnabled({ timeout: 1_500 });
+    await box.fill('Y otra');
+    await expect(ben.getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled({
+      timeout: 1_500,
+    });
+    await ben.unrouteAll({ behavior: 'wait' });
+    const list = await matchList.boundingBox();
+    const title = await ben.getByRole('heading', { level: 1 }).boundingBox();
+    expect(list && title && list.x + list.width <= title.x).toBeTruthy();
 
     // Ana's week: Ben saw and liked her photo, and they matched.
     await ana.goto('/es/me');
@@ -176,6 +239,23 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(week.getByText('Matches')).toBeVisible();
     // Each figure is a counter: its number first, then its label.
     await expect(week.getByRole('listitem').first().locator('span').first()).toHaveText('1');
+
+    // On a phone the chat is one column with the page's 16 px gutter, and nothing scrolls sideways.
+    await ben.setViewportSize({ width: 390, height: 844 });
+    const column = await ben.locator('#matches-main').boundingBox();
+    expect(column?.x).toBe(16);
+    expect(column?.width).toBe(390 - 32);
+    expect(await ben.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await ben.setViewportSize({ width: 1280, height: 720 });
+
+    // Ben ends the match from the chat: the list beside it is the layout's, which a client
+    // navigation keeps, so it must be refreshed or the ended match stays there (a dead link).
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await ben.getByRole('button', { name: 'Terminar', exact: true }).click();
+    await ben.getByRole('button', { name: 'Terminar el match' }).click();
+    await expect(ben).toHaveURL(new RegExp('/es/matches$'));
+    // Ben had no other match: no list at all, not a stale row.
+    await expect(row).toHaveCount(0);
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));
     for (const user of users) await deleteNeoqlickUser(request, user);

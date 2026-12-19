@@ -17,6 +17,7 @@ import { portalUrl } from '@/lib/portal-links';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
 import { registerAction } from './actions';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -60,7 +61,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           {sent ? (
@@ -158,7 +159,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
         <Link href="/" className={styles.back}>
           ← {t('backToSite')}
         </Link>
-      </div>
+      </Page>
     </main>
   );
 }

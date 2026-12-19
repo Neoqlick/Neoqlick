@@ -28,6 +28,7 @@ import adult from '@/components/adult/adult.module.css';
 import { blockConversationAction, leaveConversationAction, sendMessageAction } from '../../actions';
 import { CruisingGate } from '../../Gate';
 import { MemberLink } from '@/components/cruising/MemberLink';
+import { Page } from '@/components/ui/Page';
 
 /** Private: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -68,7 +69,7 @@ export default async function CruisingChatPage({ params }: PageProps) {
   const ta = await getTranslations({ locale, namespace: 'Cruising.album' });
 
   return (
-    <>
+    <Page width="narrow">
       <p>
         <Link href="/cruising/messages" className={adult.inlineLink}>
           {t('back')}
@@ -130,6 +131,6 @@ export default async function CruisingChatPage({ params }: PageProps) {
         </details>
         <ReportDetails locale={locale} kind="conversation" id={id} />
       </div>
-    </>
+    </Page>
   );
 }
