@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { blockViewerAction, deleteFlashAction } from '@/app/[locale]/swipe/create/actions';
+import { blockViewerAction, deleteFlashAction } from '@/app/[locale]/swipe/my-flashes/actions';
 import type { FlashViewers, MyFlash } from '@/lib/api/swipe-social';
 import { CONTACT_EMAIL } from '@/lib/brand';
 import { formatDateTime } from '@/lib/format';

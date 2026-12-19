@@ -197,7 +197,7 @@ export async function blockViewerFromSheetAction(
   } catch {
     return { ok: false, message: tw('blockError') };
   }
-  revalidatePath(`/${safeLocale}/swipe/create`);
+  revalidatePath(`/${safeLocale}/swipe/my-flashes`);
   return { ok: true };
 }
 
@@ -211,7 +211,7 @@ export async function deleteOwnFlashAction(locale: AppLocale, id: string): Promi
   } catch {
     return { ok: false, message: t('deleteError') };
   }
-  revalidatePath(`/${safeLocale}/swipe/create`);
+  revalidatePath(`/${safeLocale}/swipe/my-flashes`);
   revalidatePath(`/${safeLocale}/swipe/deck`);
   return { ok: true };
 }

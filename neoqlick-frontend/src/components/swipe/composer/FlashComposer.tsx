@@ -1,0 +1,456 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  initialView,
+  type CropView,
+  cropOf,
+  cropField,
+  FLASH_CROP,
+  maxZoomFor,
+} from '@/lib/photo-crop';
+import type { FlashFilter } from '@/lib/flash-composer/filters';
+import { hasWork, type Step } from '@/lib/flash-composer/dirty';
+import { unwind } from '@/lib/flash-composer/history';
+import { RECHECK_MS } from '@/lib/flash-composer/limits';
+import {
+  adoptPhoto,
+  PhotoError,
+  preparePhoto,
+  readbackWorks,
+  releasePhoto,
+  type PhotoFailure,
+  type PreparedPhoto,
+} from '@/lib/flash-composer/photo-io';
+import {
+  buildFlashForm,
+  publishedBy,
+  sendFlash,
+  type UploadResult,
+} from '@/lib/flash-composer/upload';
+import { publishRefusal, type FlashAudience, type FlashMode } from '@/lib/swipe-flash';
+import { leavesPage } from '@/lib/form-dirty';
+import { CameraStep } from './CameraStep';
+import styles from './Composer.module.css';
+import { DiscardDialog } from './DiscardDialog';
+import { EditorStep } from './EditorStep';
+import { ShareSheet, type SendState } from './ShareSheet';
+
+type FlashComposerProps = {
+  /** Where the upload goes (`flashUploadPath`). */
+  uploadPath: string;
+  /** Live Flashes the person has now (the page read them). */
+  liveCount: number;
+  /** Where each exit lands (host-aware, built by the page). */
+  deckHref: string;
+  /** Where a Flash's viewer is, without the id (a function cannot cross from the server). */
+  viewerBase: string;
+  completeHref: string;
+  /** The author's Flashes, for the check after a lost answer. */
+  listMine: () => Promise<{ id: string; expiresAt: string }[] | null>;
+};
+
+const STEP_INDEX: Record<Step, number> = { camera: 0, editor: 1, share: 2 };
+
+/** The Flash composer: the camera, the editor and the share sheet in one full-screen layer. */
+export function FlashComposer({
+  uploadPath,
+  liveCount,
+  deckHref,
+  viewerBase,
+  completeHref,
+  listMine,
+}: FlashComposerProps) {
+  const t = useTranslations('FlashComposer');
+  const root = useRef<HTMLDialogElement>(null);
+  const [step, setStep] = useState<Step>('camera');
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [view, setView] = useState<CropView>(initialView);
+  const [filter, setFilter] = useState<FlashFilter>('NONE');
+  const [audience, setAudience] = useState<FlashAudience>('DECK');
+  const [mode, setMode] = useState<FlashMode>('WINDOW');
+  const [alt, setAlt] = useState('');
+  const [failure, setFailure] = useState<PhotoFailure | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [readable, setReadable] = useState(true);
+  const [send, setSend] = useState<SendState>({ phase: 'idle' });
+  const [intent, setIntent] = useState<'leave' | 'retake' | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const photoRef = useRef(photo);
+  photoRef.current = photo;
+  // The composer's history entries (0 camera, 1 editor, 2 share) and whether it is leaving.
+  const leaving = useRef(false);
+  const quiet = useRef(false);
+  const cancel = useRef<(() => void) | null>(null);
+  const pendingHref = useRef<string | null>(null);
+  const picking = useRef(0);
+  // One upload at a time: set from the press to the answer (or the end of the look-up).
+  const inFlight = useRef(false);
+
+  const announce = useCallback((text: string) => setAnnouncement(text), []);
+
+  const unwindEnv = useCallback(
+    () => ({
+      history: window.history,
+      addPopstate: (listener: () => void) => {
+        window.addEventListener('popstate', listener);
+        return () => window.removeEventListener('popstate', listener);
+      },
+      setTimer: (callback: () => void, ms: number) => {
+        const timer = window.setTimeout(callback, ms);
+        return () => window.clearTimeout(timer);
+      },
+    }),
+    [],
+  );
+
+  /** Leaves for good: undoes the composer's entries, then goes there as a full load. */
+  const leave = useCallback(
+    (href: string, replace: boolean) => {
+      leaving.current = true;
+      unwind(STEP_INDEX[stepRef.current], unwindEnv(), () => {
+        releasePhoto(photoRef.current);
+        if (replace) window.location.replace(href);
+        else window.location.assign(href);
+      });
+    },
+    [unwindEnv],
+  );
+
+  function push(index: number) {
+    window.history.pushState({ ...window.history.state, flash: index }, '');
+  }
+
+  function go(next: Step) {
+    setStep(next);
+    push(STEP_INDEX[next]);
+  }
+
+  // Back and Forward: the entry's own index says where the person went.
+  useEffect(() => {
+    const onPop = () => {
+      if (leaving.current || quiet.current) return;
+      const target = Number((window.history.state as { flash?: number } | null)?.flash ?? 0);
+      const here = STEP_INDEX[stepRef.current];
+      if (target === here) return;
+      if (target > here) {
+        // Forward to a step that has no photo any more: back to where the person was.
+        if (!photoRef.current) window.history.go(-(target - here));
+        else setStep(target === 2 ? 'share' : 'editor');
+        return;
+      }
+      if (target === 1 && here === 2) {
+        setSend({ phase: 'idle' });
+        setStep('editor');
+        return;
+      }
+      // Back out of the editor: it holds a photo, so ask before it is lost.
+      if (here >= 1 && photoRef.current) {
+        push(here);
+        setIntent('leave');
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Closing the tab or reloading with a photo: the browser's own question, never when leaving.
+  useEffect(() => {
+    const onUnload = (event: BeforeUnloadEvent) => {
+      if (leaving.current || !hasWork(stepRef.current)) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    // A link outside the composer (the header under it, a keyboard user's Tab): the same question.
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || leaving.current) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!hasWork(stepRef.current)) return;
+      const anchor = (event.target as Element | null)?.closest?.(
+        'a[href]',
+      ) as HTMLAnchorElement | null;
+      if (!anchor || root.current?.contains(anchor) || !leavesPage(anchor, window.location)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pendingHref.current = anchor.href;
+      setIntent('leave');
+    };
+    window.addEventListener('beforeunload', onUnload);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, []);
+
+  // Nothing outlives the page: the photo's address is freed when the composer goes.
+  useEffect(
+    () => () => {
+      cancel.current?.();
+      releasePhoto(photoRef.current);
+    },
+    [],
+  );
+
+  async function take(make: () => Promise<PreparedPhoto>) {
+    const mine = ++picking.current;
+    // Asked in answer to a tap (never during render): the editor shows it once there is a photo.
+    setReadable(readbackWorks());
+    setFailure(null);
+    setBusy(true);
+    try {
+      const next = await make();
+      if (mine !== picking.current) {
+        releasePhoto(next);
+        return;
+      }
+      releasePhoto(photoRef.current);
+      setPhoto(next);
+      setView(initialView());
+      setFilter('NONE');
+      setAlt('');
+      setSend({ phase: 'idle' });
+      go('editor');
+    } catch (error) {
+      if (mine === picking.current) {
+        setFailure(error instanceof PhotoError ? error.reason : 'unreadable');
+      }
+    } finally {
+      if (mine === picking.current) setBusy(false);
+    }
+  }
+
+  /** Back to the camera, with the photo and the edits gone. */
+  function reset() {
+    quiet.current = true;
+    unwind(STEP_INDEX[stepRef.current], unwindEnv(), () => {
+      quiet.current = false;
+      releasePhoto(photoRef.current);
+      setPhoto(null);
+      setSend({ phase: 'idle' });
+      setStep('camera');
+    });
+  }
+
+  const edited =
+    filter !== 'NONE' || alt !== '' || view.zoom !== 1 || view.cx !== 0.5 || view.cy !== 0.5;
+
+  function close() {
+    if (hasWork(step)) setIntent('leave');
+    else leave(deckHref, false);
+  }
+
+  function discard() {
+    const asked = intent;
+    setIntent(null);
+    if (asked === 'retake') return reset();
+    const href = pendingHref.current ?? deckHref;
+    pendingHref.current = null;
+    leave(href, false);
+  }
+
+  function keep() {
+    pendingHref.current = null;
+    setIntent(null);
+  }
+
+  function finished(id: string) {
+    announce(t('share.published'));
+    leave(`${viewerBase}/${id}`, true);
+  }
+
+  /** What each refusal asks of the person: its text, a link, a wait, a retry, the field to fix. */
+  function refused(result: Extract<UploadResult, { kind: 'refused' }>) {
+    if (result.status === 401) {
+      return setSend({
+        phase: 'error',
+        key: 'sessionEnded',
+        link: 'signIn',
+        waitSeconds: null,
+        retry: true,
+        field: null,
+      });
+    }
+    const why = publishRefusal(result.status, result.code);
+    if (why === 'accountIncomplete') return leave(completeHref, false);
+    const wait =
+      why === 'flashBusy'
+        ? (result.retryAfter ?? 5)
+        : why === 'slowDown'
+          ? (result.retryAfter ?? 60)
+          : null;
+    const retry = ![
+      'suspended',
+      'cannotPublish',
+      'diskFull',
+      'removedImage',
+      'notImage',
+      'cropTooSmall',
+    ].includes(why);
+    setSend({
+      phase: 'error',
+      key: why,
+      link: why === 'rulesChanged' ? 'rules' : null,
+      waitSeconds: wait,
+      retry,
+      field: why === 'altTextInvalid' || why === 'contactSharing' ? 'alt' : null,
+    });
+  }
+
+  async function lookForIt(shareTime: number) {
+    setSend({ phase: 'checking' });
+    for (const delay of [0, RECHECK_MS]) {
+      if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+      const mine = await listMine().catch(() => null);
+      const found = mine ? publishedBy(mine, shareTime) : undefined;
+      if (found) return finished(found.id);
+    }
+    inFlight.current = false;
+    setSend({
+      phase: 'error',
+      key: 'notPublished',
+      link: null,
+      waitSeconds: null,
+      retry: true,
+      field: null,
+    });
+  }
+
+  function share(retriedSession = false) {
+    // A second tap in the same instant finds the ref set, whatever the screen has caught up with.
+    if (!photo || (inFlight.current && !retriedSession)) return;
+    inFlight.current = true;
+    const maxZoom = maxZoomFor(photo.size, photo.size, FLASH_CROP);
+    const form = buildFlashForm(photo.blob, {
+      viewMode: mode,
+      audience,
+      filter,
+      crop: cropField(cropOf(view, photo.size, maxZoom, FLASH_CROP)),
+      altText: alt,
+    });
+    const shareTime = Date.now();
+    setSend({ phase: 'sending', fraction: 0, sent: false });
+    const upload = sendFlash(uploadPath, form, {
+      onProgress: (fraction) =>
+        setSend((now) => (now.phase === 'sending' && !now.sent ? { ...now, fraction } : now)),
+      onSent: () => setSend({ phase: 'sending', fraction: 1, sent: true }),
+    });
+    cancel.current = upload.cancel;
+    void upload.done.then((result) => {
+      cancel.current = null;
+      if (result.kind === 'ok') return finished(result.id);
+      if (result.kind === 'refused' && result.status === 401 && !retriedSession) {
+        // Nothing was stored. A call to the page refreshes the session (the proxy does it there),
+        // then the upload goes once more; a second 401 is told to the person.
+        return void listMine()
+          .catch(() => null)
+          .then(() => share(true));
+      }
+      if (result.kind === 'lost') return void lookForIt(shareTime);
+      inFlight.current = false;
+      if (result.kind === 'aborted') return setSend({ phase: 'idle' });
+      if (result.kind === 'refused') return refused(result);
+      setSend({
+        phase: 'error',
+        key: 'uploadFailed',
+        link: null,
+        waitSeconds: null,
+        retry: true,
+        field: null,
+      });
+    });
+  }
+
+  // The wait after a busy server: a visible count, never an automatic retry.
+  useEffect(() => {
+    if (send.phase !== 'error' || !send.waitSeconds) return;
+    const timer = window.setTimeout(
+      () => setSend({ ...send, waitSeconds: send.waitSeconds! - 1 || null }),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [send]);
+
+  // Tab stays inside the layer: it covers the page, so nothing under it is reachable.
+  useEffect(() => {
+    const trap = (event: KeyboardEvent) => {
+      const layer = root.current;
+      if (event.key !== 'Tab' || !layer || layer.querySelector('dialog[open]')) return;
+      const items = [
+        ...layer.querySelectorAll<HTMLElement>(
+          'a[href],button:not([disabled]),input:not([disabled]):not([tabindex="-1"]),textarea:not([disabled]),[tabindex="0"]',
+        ),
+      ].filter((element) => element.offsetParent !== null || element === document.activeElement);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      const at = document.activeElement;
+      if (!layer.contains(at)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && at === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && at === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', trap);
+    return () => document.removeEventListener('keydown', trap);
+  }, []);
+
+  return (
+    <dialog ref={root} open className={styles.root} aria-label={t('title')}>
+      {step === 'camera' ? (
+        <CameraStep
+          active
+          liveCount={liveCount}
+          failure={failure}
+          busy={busy}
+          onClose={close}
+          onCaptured={(blob) => void take(() => adoptPhoto(blob))}
+          onPicked={(file) => void take(() => preparePhoto(file))}
+        />
+      ) : null}
+      {step === 'editor' && photo ? (
+        <EditorStep
+          photo={photo}
+          view={view}
+          onView={setView}
+          filter={filter}
+          onFilter={setFilter}
+          readable={readable}
+          announce={announce}
+          onClose={close}
+          onRetake={() => (edited ? setIntent('retake') : reset())}
+          onNext={() => go('share')}
+        />
+      ) : null}
+      {step === 'share' ? (
+        <ShareSheet
+          audience={audience}
+          mode={mode}
+          alt={alt}
+          onAudience={setAudience}
+          onMode={setMode}
+          onAlt={(value) => {
+            setAlt(value);
+            if (send.phase === 'error' && send.field === 'alt') setSend({ phase: 'idle' });
+          }}
+          state={send}
+          onShare={() => share()}
+          onCancel={() => cancel.current?.()}
+          onBack={() => window.history.back()}
+        />
+      ) : null}
+      <DiscardDialog open={intent !== null} onKeep={keep} onDiscard={discard} />
+      <output className="visually-hidden" aria-live="polite">
+        {announcement}
+      </output>
+    </dialog>
+  );
+}

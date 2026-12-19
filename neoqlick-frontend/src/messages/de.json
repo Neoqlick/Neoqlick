@@ -1421,7 +1421,8 @@
           "sameCountry": "Wähle zuerst dein Land in deinem Konto und schalte das dann ein."
         }
       },
-      "archiveLink": "Dein Archiv öffnen"
+      "archiveLink": "Dein Archiv öffnen",
+      "myFlashesLink": "Meine Flashes öffnen"
     },
     "verification": {
       "title": "Hol dir das Abzeichen „Verifiziert“ (optional)",
@@ -1652,10 +1653,6 @@
           "capture": "Jede Person, die ihn öffnet, kann einen Screenshot machen oder den Bildschirm fotografieren. Das können wir nicht verhindern.",
           "names": "Solange er läuft, siehst du live mit Namen (ihrem @Benutzernamen), wer ihn öffnet."
         },
-        "pick": "Foto",
-        "choosePhoto": "Foto auswählen",
-        "changePhoto": "Foto ändern",
-        "pickHint": "JPEG, PNG oder WebP. Es wird auf deinem Gerät verkleinert, bevor es gesendet wird.",
         "audience": {
           "legend": "Wer ihn öffnen kann",
           "DECK": {
@@ -1679,10 +1676,6 @@
           }
         },
         "teamNote": "Das Team sieht einen Flash nur, wenn er gemeldet wird oder solange er ausgeblendet, zurückgehalten, entfernt oder für eine Prüfung aufbewahrt wird.",
-        "submit": "Flash veröffentlichen",
-        "sending": "Wird gesendet…",
-        "preparing": "Das Foto wird vorbereitet…",
-        "published": "Veröffentlicht. Er ist jetzt online und endet in 24 Stunden. Du findest ihn unten.",
         "nicknameFirst": "Wähle vor dem Veröffentlichen einen Benutzernamen im <link>Profil deines Kontos</link>.",
         "archiveNote": "Wenn er endet, wird sein Bild in deinem privaten Archiv gespeichert, bis du es löschst, es sei denn, er kann nur einmal geöffnet werden oder du hast das Archiv in deinen Privatsphäre-Einstellungen ausgeschaltet."
       },
@@ -1691,17 +1684,26 @@
         "tooBig": "Das Foto ist zu groß.",
         "chooseOne": "Wähle eine Option.",
         "notImage": "Nur Fotos als JPEG, PNG oder WebP werden akzeptiert.",
-        "cropTooSmall": "Dieses Foto ist zu klein. Wähle eines mit mindestens 300 mal 400 Pixeln.",
+        "cropTooSmall": "Dieses Foto ist zu klein. Wähle eines mit mindestens 306 mal 544 Pixeln.",
         "removedImage": "Dieses Bild wurde aus Swipe entfernt und kann nicht erneut hochgeladen werden.",
         "cannotPublish": "Du kannst gerade keinen Flash veröffentlichen.",
         "suspended": "Dein Konto ist gesperrt, deshalb kannst du keinen Flash veröffentlichen.",
         "liveFull": "Du hast schon die maximale Zahl gleichzeitig laufender Flashes. Warte, bis einer endet, oder lösche einen, und versuch es dann noch einmal.",
-        "rulesChanged": "Die Regeln haben sich geändert. Lade die Seite neu, um sie zu akzeptieren.",
+        "rulesChanged": "Die Regeln haben sich geändert. Akzeptiere sie in einem neuen Tab, komm zurück und tippe noch einmal auf Teilen.",
         "dayFull": "Du hast das heutige Limit für Flashes erreicht. Versuch es morgen noch einmal.",
         "busy": "Bei Flash ist gerade sehr viel los. Versuch es später noch einmal.",
         "slowDown": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
         "diskFull": "Wir können gerade keine neuen Flashes annehmen. Versuch es später noch einmal.",
-        "error": "Wir konnten ihn nicht veröffentlichen. Versuch es noch einmal."
+        "error": "Wir konnten ihn nicht veröffentlichen. Versuch es noch einmal.",
+        "flashBusy": "Flash ist kurz ausgelastet. Versuche es in ein paar Sekunden erneut.",
+        "uploadFailed": "Der Upload wurde nicht abgeschlossen. Prüfe deine Verbindung und versuche es erneut.",
+        "sessionEnded": "Deine Sitzung ist abgelaufen. Melde dich in einem neuen Tab an, komm zurück und tippe noch einmal auf Teilen.",
+        "overlayInvalid": "Dein Text oder deine Zeichnung konnte nicht verwendet werden. Entferne etwas und versuche es erneut.",
+        "filterInvalid": "Dieser Filter ist nicht verfügbar. Wähle einen anderen.",
+        "stickersInvalid": "Etwas an deinen Stickern ist ungültig.",
+        "textsInvalid": "Ein Text ist zu lang, oder es sind zu viele.",
+        "altTextInvalid": "Die Beschreibung darf bis zu 200 Zeichen lang sein und keine Zeilenumbrüche enthalten.",
+        "contactSharing": "Ein Flash darf keine Telefonnummer, keinen Link, keinen Benutzernamen und keinen Namen einer anderen App enthalten. Ändere deinen Text oder deine Beschreibung und versuche es erneut."
       },
       "mine": {
         "title": "Meine Flashes",
@@ -1744,7 +1746,8 @@
         "cancel": "Abbrechen",
         "deleted": "Flash gelöscht.",
         "deleteError": "Wir konnten ihn nicht löschen. Versuch es noch einmal.",
-        "archiveLink": "Dein Archiv öffnen"
+        "archiveLink": "Dein Archiv öffnen",
+        "newLink": "Neuen Flash veröffentlichen"
       },
       "viewers": {
         "title": "Wer ihn geöffnet hat",
@@ -3792,6 +3795,85 @@
       "link": "Cruising in {city}",
       "count": "{count, plural, one {# Ort} other {# Orte}}",
       "all": "Alle Orte ansehen"
+    }
+  },
+  "FlashComposer": {
+    "title": "Neuer Flash",
+    "close": "Schließen",
+    "noScript": "Flash braucht JavaScript, um ein Foto aufzunehmen und zu bearbeiten.",
+    "camera": {
+      "region": "Kamera",
+      "starting": "Kamera wird gestartet …",
+      "ready": "Die Kamera ist bereit.",
+      "denied": "Die Kamera ist blockiert. Erlaube sie für diese Seite in den Einstellungen deines Browsers oder wähle ein Foto.",
+      "none": "Keine Kamera gefunden. Wähle stattdessen ein Foto.",
+      "inUse": "Eine andere App verwendet die Kamera. Schließe sie und versuche es erneut.",
+      "insecure": "Die Kamera braucht eine sichere Verbindung (https). Wähle stattdessen ein Foto.",
+      "other": "Die Kamera wurde nicht gestartet. Versuche es erneut oder wähle ein Foto.",
+      "stopped": "Die Kamera wurde gestoppt.",
+      "retry": "Erneut versuchen",
+      "restart": "Kamera neu starten",
+      "flip": "Kamera wechseln",
+      "torch": "Blitzlicht",
+      "torchFailed": "Das Blitzlicht ist nicht verfügbar.",
+      "shutter": "Foto aufnehmen",
+      "gallery": "Foto wählen",
+      "liveFull": "Du hast {count} aktive Flashes, mehr sind nicht gleichzeitig möglich. Warte, bis einer endet, oder lösche einen.",
+      "myFlashes": "Meine Flashes"
+    },
+    "photo": {
+      "preparing": "Foto wird vorbereitet …",
+      "unreadable": "Diese Datei konnten wir nicht öffnen. Wähle ein JPEG-, PNG- oder WebP-Foto.",
+      "tooSmall": "Dieses Foto ist zu klein. Wähle eines mit mindestens 306 mal 544 Pixeln.",
+      "tooBig": "Diese Datei ist zu groß. Wähle ein kleineres Foto.",
+      "video": "Zurzeit sind nur Fotos möglich."
+    },
+    "editor": {
+      "region": "Flash bearbeiten",
+      "preview": "Dein Flash. Filter: {filter}.",
+      "retake": "Neu aufnehmen",
+      "crop": "Zuschneiden",
+      "cropDone": "Fertig",
+      "cropArea": "Fotorahmen, 9 zu 16",
+      "cropChanged": "Zuschnitt geändert.",
+      "filters": "Filter",
+      "next": "Weiter",
+      "filterAnnounce": "Filter: {filter}",
+      "limited": "Dieser Browser kann die Filter hier nicht anzeigen. Beim Teilen wird der Filter trotzdem angewendet."
+    },
+    "filters": {
+      "NONE": "Kein",
+      "WARM": "Warm",
+      "COOL": "Kühl",
+      "MONO": "Mono",
+      "FADE": "Verblasst",
+      "VIVID": "Lebhaft",
+      "NOIR": "Noir"
+    },
+    "share": {
+      "title": "Teilen",
+      "back": "Zurück zum Bearbeiten",
+      "altLabel": "Beschreibe deinen Flash für Menschen, die ihn nicht sehen können",
+      "altHint": "Bis zu {max} Zeichen. Screenreader lesen es vor.",
+      "altCount": "{count} von {max}",
+      "submit": "Teilen",
+      "uploading": "Wird hochgeladen … {percent} %",
+      "processing": "Wird verarbeitet …",
+      "cancel": "Abbrechen",
+      "checking": "Wir wissen nicht sicher, ob er veröffentlicht wurde. Wird geprüft …",
+      "notPublished": "Er wurde nicht veröffentlicht. Versuche es erneut.",
+      "published": "Dein Flash ist online.",
+      "retry": "Erneut versuchen",
+      "retryIn": "Erneut in {seconds} s",
+      "acceptRules": "Regeln öffnen",
+      "signIn": "Anmelden",
+      "facts": "So funktioniert es"
+    },
+    "discard": {
+      "title": "Diesen Flash verwerfen?",
+      "body": "Dein Foto und deine Änderungen gehen verloren.",
+      "keep": "Weiter bearbeiten",
+      "discard": "Verwerfen"
     }
   }
 }

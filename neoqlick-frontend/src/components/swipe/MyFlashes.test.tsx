@@ -35,7 +35,7 @@ vi.mock('next-intl', () => ({
     ),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: spy.refresh }) }));
-vi.mock('@/app/[locale]/swipe/create/actions', () => ({
+vi.mock('@/app/[locale]/swipe/my-flashes/actions', () => ({
   deleteFlashAction: {
     bind: (_this: unknown, _locale: string, id: string) => async (): Promise<FormState> => {
       spy.deleted.push(id);

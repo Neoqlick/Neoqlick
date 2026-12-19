@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { buttonClassName } from '@/components/ui/buttonStyles';
 import { MeShell } from '@/components/app/MeShell';
 import meStyles from '@/components/app/MeSections.module.css';
-import { FlashForm } from '@/components/swipe/FlashForm';
 import { MyFlashes, type FlashRow } from '@/components/swipe/MyFlashes';
 import styles from '@/components/swipe/Flash.module.css';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { accountUrl } from '@/lib/account-links';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import {
   listFlashViewers,
@@ -19,7 +18,6 @@ import { requireUser } from '@/lib/auth/session';
 import { isLive, nextEnd } from '@/lib/swipe-flash';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../Gate';
-import { publishFlashAction } from './actions';
 
 export async function generateMetadata({
   params,
@@ -46,15 +44,13 @@ function moreOf(search: Record<string, string | string[] | undefined>) {
 type Restriction = 'suspended' | 'terms';
 
 /**
- * Create a Flash and My Flashes.
- *
- * Flash is always on: past the entry step the page is the form and My Flashes, each live one with
- * who opened it. With a suspension or rules to accept again, what the person already published
+ * My Flashes: each live one with who opened it, and the way to a new one (the composer at
+ * `/swipe/create`, a screen of its own). With a suspension or rules to accept again, what the person already published
  * stays theirs to see and end, as the API allows (`mine` and the delete are never off): the page is
  * My Flashes alone, without the form and without the lists of people. Only when they have none is
  * it what any page of Swipe is then: the entry step.
  */
-export default async function SwipeCreatePage({
+export default async function SwipeMyFlashesPage({
   params,
   searchParams,
 }: {
@@ -62,7 +58,7 @@ export default async function SwipeCreatePage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const locale = resolveCruisingLocale((await params).locale);
-  await requireUser(locale, `/${locale}/swipe/create`);
+  await requireUser(locale, `/${locale}/swipe/my-flashes`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });
   const t = await getTranslations({ locale, namespace: 'Swipe.flash' });
@@ -102,7 +98,6 @@ export default async function SwipeCreatePage({
     );
   }
 
-  const nickname = status.profile?.nickname ?? null;
   const more = moreOf((await searchParams) ?? {});
 
   // What the author is told about each Flash; the list of a live one is read at the same moment.
@@ -117,21 +112,12 @@ export default async function SwipeCreatePage({
   }
 
   return (
-    <MeShell title={t('title')} lead={t('lead')}>
-      <section className={meStyles.panel} aria-labelledby="flash-new">
-        <h2 id="flash-new" className={meStyles.panelTitle}>
-          {t('form.title')}
-        </h2>
-        {nickname ? (
-          <FlashForm action={publishFlashAction.bind(null, locale)} />
-        ) : (
-          <p className={styles.hint}>
-            {t.rich('form.nicknameFirst', {
-              link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
-            })}
-          </p>
-        )}
-      </section>
+    <MeShell title={t('mine.title')}>
+      <p>
+        <Link href="/swipe/create" className={buttonClassName({ variant: 'primary' })}>
+          {t('mine.newLink')}
+        </Link>
+      </p>
 
       <section className={meStyles.panel} aria-labelledby="flash-mine">
         <h2 id="flash-mine" className={meStyles.panelTitle}>

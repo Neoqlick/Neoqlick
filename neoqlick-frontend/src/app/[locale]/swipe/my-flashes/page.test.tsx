@@ -68,16 +68,10 @@ vi.mock('@/lib/api/swipe-social', () => ({
 }));
 vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => state.webapp }));
 vi.mock('../Gate', () => ({ SwipeGate: async () => state.gate }));
-vi.mock('./actions', () => ({
-  publishFlashAction: Object.assign(async () => ({}), { bind: () => 'publish-bound' }),
-}));
 vi.mock('@/components/app/MeShell', () => ({
   MeShell: ({ title, children }: { title: string; children: ReactNode }) => (
     <main data-title={title}>{children}</main>
   ),
-}));
-vi.mock('@/components/swipe/FlashForm', () => ({
-  FlashForm: ({ action }: { action: unknown }) => <form data-action={String(action)} />,
 }));
 vi.mock('@/components/swipe/MyFlashes', () => ({
   MyFlashes: ({
@@ -95,7 +89,7 @@ vi.mock('@/components/swipe/MyFlashes', () => ({
   ),
 }));
 
-import SwipeCreatePage, { generateMetadata } from './page';
+import SwipeMyFlashesPage, { generateMetadata } from './page';
 
 const soon = new Date(Date.now() + 3_600_000).toISOString();
 const past = new Date(Date.now() - 3_600_000).toISOString();
@@ -113,7 +107,7 @@ const flash = (id: string, status: string, expiresAt = soon) => ({
 });
 
 const run = (locale = 'en', search: Record<string, string | string[] | undefined> = {}) =>
-  SwipeCreatePage({
+  SwipeMyFlashesPage({
     params: Promise.resolve({ locale }),
     searchParams: Promise.resolve(search),
   });
@@ -174,7 +168,7 @@ describe('the page when the account is restricted', () => {
   it('asks a signed-out visitor to sign in first, so it says nothing of itself', async () => {
     state.signedOut = true;
     await expect(run()).rejects.toBeInstanceOf(SignIn);
-    expect(state.calls).toEqual(['requireUser /en/swipe/create']);
+    expect(state.calls).toEqual(['requireUser /en/swipe/my-flashes']);
   });
 });
 
@@ -185,18 +179,17 @@ describe('the page when Flash is on for the person', () => {
     expect(await render()).toBe('<p>gate</p>');
   });
 
-  it('shows the form, bound to the language, and the empty list', async () => {
+  it('shows the empty list and the way to a new Flash, never a form', async () => {
     const html = await render();
-    expect(html).toContain('data-title="Swipe.flash.title"');
-    expect(html).toContain('data-action="publish-bound"');
+    expect(html).toContain('data-title="Swipe.flash.mine.title"');
+    expect(html).toContain('<a href="/swipe/create"');
     expect(html).toContain('Swipe.flash.mine.empty');
+    expect(html).not.toContain('<form');
   });
 
-  it('asks for the username before the form when there is none', async () => {
+  it('keeps the list of a person with no username: the composer is where that is asked', async () => {
     state.nickname = null;
-    const html = await render();
-    expect(html).not.toContain('<form');
-    expect(html).toContain('Swipe.flash.form.nicknameFirst');
+    expect(await render()).toContain('Swipe.flash.mine.empty');
   });
 
   it('says so, and nothing else, when the list cannot be read', async () => {

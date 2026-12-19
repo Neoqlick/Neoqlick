@@ -23,6 +23,8 @@ type PhotoCropperProps = {
   onChange: (view: CropView) => void;
   /** The proportion and minimum of the crop: 3:4 for a Swipe photo (the default), 9:16 for a Flash. */
   spec?: CropSpec;
+  /** The window's own label, when it is not the 3:4 one of a profile photo. */
+  label?: string;
 };
 
 /** One zoom step of the buttons and of + and -. */
@@ -41,6 +43,7 @@ export function PhotoCropper({
   view,
   onChange,
   spec = PROFILE_CROP,
+  label,
 }: PhotoCropperProps) {
   const t = useTranslations('Swipe.upload');
   const helpId = useId();
@@ -181,7 +184,7 @@ export function PhotoCropper({
         role="application"
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        aria-label={t('cropArea')}
+        aria-label={label ?? t('cropArea')}
         aria-describedby={helpId}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

@@ -92,27 +92,33 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
       // Every refusal publishing can answer with has its own words (the account's goes to its page).
       const refusals = new Set(
         [
-          [400, 'removed'],
-          [400, ''],
-          [400, 'The crop is too small', 'CROP_TOO_SMALL'],
-          [413, ''],
-          [403, 'suspended'],
-          [403, ''],
-          [409, 'live'],
-          [409, 'Accept the rules'],
-          [429, 'today'],
-          [429, 'busy'],
-          [429, ''],
-          [507, ''],
-          [503, ''],
-        ].map(([status, detail, code]) =>
-          publishRefusal(status as number, detail as string, code as string | undefined),
-        ),
+          [400, 'IMAGE_REFUSED'],
+          [400, 'IMAGE_INVALID'],
+          [400, 'FILE_REQUIRED'],
+          [400, 'CROP_TOO_SMALL'],
+          [400, 'FILTER_INVALID'],
+          [400, 'OVERLAY_INVALID'],
+          [400, 'STICKERS_INVALID'],
+          [400, 'TEXTS_INVALID'],
+          [400, 'ALT_TEXT_INVALID'],
+          [400, 'CONTACT_SHARING'],
+          [403, 'ACCOUNT_SUSPENDED'],
+          [403, 'TERMS_NOT_ACCEPTED'],
+          [403, undefined],
+          [409, 'FLASH_LIVE_FULL'],
+          [413, undefined],
+          [429, 'FLASH_DAY_FULL'],
+          [429, undefined],
+          [503, 'FLASH_SERVER_FULL'],
+          [503, 'FLASH_BUSY'],
+          [507, undefined],
+          [500, undefined],
+        ].map(([status, code]) => publishRefusal(status as number, code as string | undefined)),
       );
       for (const refusal of refusals) {
         expect(has(flash, `errors.${refusal}`), refusal).toBeTypeOf('string');
       }
-      for (const key of ['noFile', 'chooseOne', 'tooBig']) {
+      for (const key of ['sessionEnded', 'uploadFailed']) {
         expect(has(flash, `errors.${key}`), key).toBeTypeOf('string');
       }
     },
