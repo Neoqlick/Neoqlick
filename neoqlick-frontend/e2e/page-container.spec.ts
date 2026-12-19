@@ -29,6 +29,8 @@ type Measure = {
   contentLeft: number;
   titleLeft: number | null;
   frameLeft: number;
+  roomLeft: number;
+  roomRight: number;
   headerLeft: number | null;
   viewport: number;
   scrollWidth: number;
@@ -80,6 +82,10 @@ async function measure(page: Page): Promise<Measure> {
           : 0,
       // A title that is hidden from sight (the deck's) has no edge to compare.
       titleLeft: titleRect && titleRect.width > 2 ? titleRect.left : null,
+      roomLeft:
+        parentRect && parentStyle ? parentRect.left + parseFloat(parentStyle.paddingLeft) : 0,
+      roomRight:
+        parentRect && parentStyle ? parentRect.right - parseFloat(parentStyle.paddingRight) : 0,
       frameLeft: mainRect && mainStyle ? mainRect.left + parseFloat(mainStyle.paddingLeft) : 0,
       headerLeft: bar && first && bar.getBoundingClientRect().width > 0 ? first.left : null,
       viewport: document.documentElement.clientWidth,
@@ -208,19 +214,23 @@ for (const size of [
         expect(m.width, 'the title sits in a Page').toBe(item.width);
         // As wide as its token, or as the room it has.
         expect(m.containerRight - m.containerLeft).toBeCloseTo(Math.min(m.token, m.room), 0);
-        if (m.width === 'card') {
-          // Centred, with its title inside it.
-          expect((m.containerLeft + m.containerRight) / 2).toBeCloseTo(m.viewport / 2, 0);
-          if (m.titleLeft !== null) {
-            expect(m.titleLeft).toBeGreaterThanOrEqual(m.containerLeft);
-            expect(m.titleLeft - m.containerLeft).toBeLessThan(64);
-          }
+        if (m.width === 'wide') {
+          // Fills the frame, from the header's edge, with the title on it.
+          if (m.titleLeft !== null) expect(m.titleLeft).toBeCloseTo(m.contentLeft, 0);
+          expect(m.containerLeft).toBeCloseTo(m.frameLeft, 0);
+          if (m.headerLeft !== null) expect(m.containerLeft).toBeCloseTo(m.headerLeft, 0);
           return;
         }
-        // The title starts on the container's edge, the container on the frame's.
-        if (m.titleLeft !== null) expect(m.titleLeft).toBeCloseTo(m.contentLeft, 0);
-        expect(m.containerLeft).toBeCloseTo(m.frameLeft, 0);
-        if (m.headerLeft !== null) expect(m.containerLeft).toBeCloseTo(m.headerLeft, 0);
+        // A card, a column and the usual page: centred in the room they have, the title on their
+        // own left edge (a card holds its title inside, so it is only inside).
+        expect(m.containerLeft - m.roomLeft).toBeCloseTo(m.roomRight - m.containerRight, 0);
+        if (m.titleLeft === null) return;
+        if (m.width === 'card') {
+          expect(m.titleLeft).toBeGreaterThanOrEqual(m.containerLeft);
+          expect(m.titleLeft - m.containerLeft).toBeLessThan(64);
+        } else {
+          expect(m.titleLeft).toBeCloseTo(m.contentLeft, 0);
+        }
       });
     }
   });
