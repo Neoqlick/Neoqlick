@@ -2582,7 +2582,25 @@
       "heading": "Luoghi di cruising per città",
       "cityMetaTitleShort": "Cruising a {city}: {count, plural, one {# luogo} other {# luoghi}}",
       "cityMetaTitleMin": "Cruising a {city}",
-      "cityMetaDescriptionShort": "{count, plural, one {# luogo di cruising gay} other {# luoghi di cruising gay}} a {city}, sulla mappa e con i voti di altri adulti. Solo adulti (18+)."
+      "cityMetaDescriptionShort": "{count, plural, one {# luogo di cruising gay} other {# luoghi di cruising gay}} a {city}, sulla mappa e con i voti di altri adulti. Solo adulti (18+).",
+      "summaryTitle": "{city} in numeri",
+      "statSpots": "Luoghi",
+      "statReviews": "Recensioni",
+      "statCenters": "Centri per i test",
+      "centersTitle": "Centri per i test a {city}",
+      "centersLead": "{count, plural, one {A {city} è elencato # centro per i test.} other {A {city} sono elencati # centri per i test.}}",
+      "centersLink": "Centri per i test a {city}: indirizzi e dettagli",
+      "centersNone": "A {city} non è ancora elencato nessun centro per i test.",
+      "centersAll": "Trova un centro per i test in un’altra città",
+      "faqCountQ": "Quanti luoghi di cruising ci sono a {city}?",
+      "faqCountA": "Neoqlick elenca {count, plural, one {# luogo di cruising} other {# luoghi di cruising}} a {city}.",
+      "faqCountReviewsA": "Neoqlick elenca {count, plural, one {# luogo di cruising} other {# luoghi di cruising}} a {city}, con {reviews, plural, one {# recensione} other {# recensioni}} dei membri.",
+      "faqTypesQ": "Che tipi di luoghi di cruising ci sono a {city}?",
+      "faqTypesA": "{count, plural, one {Il tipo di luogo elencato a {city} è: {types}.} other {I tipi di luogo elencati a {city} sono: {types}.}}",
+      "faqBestQ": "Qual è il luogo di cruising meglio valutato a {city}?",
+      "faqBestA": "{name} ha la valutazione migliore: {rating} su 5 con {count, plural, one {# recensione} other {# recensioni}}.",
+      "faqCentersQ": "Dove posso fare il test per HIV e altre IST a {city}?",
+      "faqCentersA": "{count, plural, one {# centro per i test è elencato} other {# centri per i test sono elencati}} a {city}, con indirizzo e l’indicazione se sono gratuiti, anonimi o con test rapidi."
     },
     "new": {
       "title": "Proponi un luogo",
@@ -3584,7 +3602,8 @@
     "rapid": "Test rapidi",
     "phone": "Telefono:",
     "website": "Sito web:",
-    "note": "Conosci un centro che dovrebbe esserci, o vedi qualcosa di sbagliato? Scrivici a hello@neoqlick.com."
+    "note": "Conosci un centro che dovrebbe esserci, o vedi qualcosa di sbagliato? Scrivici a hello@neoqlick.com.",
+    "cityPage": "Luoghi di cruising a {city}"
   },
   "Account": {
     "nav": "Account",

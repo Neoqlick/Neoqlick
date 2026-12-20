@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CruisingMap } from '@/components/cruising/CruisingMap';
+import { TopCities } from '@/components/cruising/TopCities';
 import { OnboardingTour } from '@/components/cruising/OnboardingTour';
 import { getCruisingOverview, getCruisingStatus, type CruisingStatus } from '@/lib/api/cruising';
 import { getSatelliteConfig } from '@/lib/api/cruising-map';
@@ -112,6 +113,9 @@ export default async function CruisingMapPage({ params, searchParams }: PageProp
         initial={initial}
         satellite={await satellite}
       />
+      <div className={styles.mapCities}>
+        <TopCities locale={locale} id="map-top-cities" />
+      </div>
     </>
   );
 }

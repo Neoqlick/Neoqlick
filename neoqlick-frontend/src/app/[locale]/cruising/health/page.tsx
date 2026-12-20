@@ -6,7 +6,9 @@ import { HealthCentersMap } from '@/components/cruising/HealthCentersMap';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getHealthCenterPlaces, listHealthCenters } from '@/lib/api/cruising-safety';
 import { getSatelliteConfig } from '@/lib/api/cruising-map';
-import { countryName } from '@/lib/cruising';
+import { getCruisingPlaces } from '@/lib/api/cruising';
+import { countryName, placeHref } from '@/lib/cruising';
+import { Link } from '@/i18n/navigation';
 import { boundsOf } from '@/lib/cruising-map';
 import { satelliteBox } from '@/lib/cruising-satellite';
 import { requestWebapp } from '@/lib/webapp-request';
@@ -41,8 +43,19 @@ export default async function CruisingHealthPage({ params }: PageProps) {
   let centers: HealthCenter[] = [];
   let groups: ReturnType<typeof groupCenters> = [];
   let failed = false;
+  // The cities that have a page of their own, to link back to it; none when the list can't be read.
+  let pages = new Set<string>();
   try {
-    const [items, places] = await Promise.all([listHealthCenters(), getHealthCenterPlaces()]);
+    const [items, places, cityPages] = await Promise.all([
+      listHealthCenters(),
+      getHealthCenterPlaces(),
+      getCruisingPlaces().catch(() => null),
+    ]);
+    pages = new Set(
+      (cityPages?.countries ?? []).flatMap((country) =>
+        country.cities.map((city) => `${country.countryCode}/${city.citySlug}`),
+      ),
+    );
     centers = items;
     groups = groupCenters(items, places);
   } catch {
@@ -107,6 +120,16 @@ export default async function CruisingHealthPage({ params }: PageProps) {
                       ({t('count', { count: city.items.length })})
                     </span>
                   </h3>
+                  {pages.has(`${group.countryCode}/${city.citySlug}`) ? (
+                    <p>
+                      <Link
+                        href={placeHref(group.countryCode, city.citySlug)}
+                        className={`${adult.inlineLink} link-alone`}
+                      >
+                        {t('cityPage', { city: city.city })}
+                      </Link>
+                    </p>
+                  ) : null}
                   <ul className={styles.centerList}>
                     {city.items.map((center) => (
                       <li key={center.id} className={styles.centerCard}>

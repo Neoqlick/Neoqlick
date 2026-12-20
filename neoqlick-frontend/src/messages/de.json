@@ -2582,7 +2582,25 @@
       "heading": "Cruising-Orte nach Stadt",
       "cityMetaTitleShort": "Cruising in {city}: {count, plural, one {# Ort} other {# Orte}}",
       "cityMetaTitleMin": "Cruising in {city}",
-      "cityMetaDescriptionShort": "{count, plural, one {# schwuler Cruising-Ort} other {# schwule Cruising-Orte}} in {city}, auf der Karte und bewertet. Nur für Erwachsene (18+)."
+      "cityMetaDescriptionShort": "{count, plural, one {# schwuler Cruising-Ort} other {# schwule Cruising-Orte}} in {city}, auf der Karte und bewertet. Nur für Erwachsene (18+).",
+      "summaryTitle": "{city} in Zahlen",
+      "statSpots": "Orte",
+      "statReviews": "Bewertungen",
+      "statCenters": "Teststellen",
+      "centersTitle": "Teststellen in {city}",
+      "centersLead": "{count, plural, one {In {city} ist # Teststelle eingetragen.} other {In {city} sind # Teststellen eingetragen.}}",
+      "centersLink": "Teststellen in {city}: Adressen und Details",
+      "centersNone": "In {city} ist noch keine Teststelle eingetragen.",
+      "centersAll": "Teststelle in einer anderen Stadt finden",
+      "faqCountQ": "Wie viele Cruising-Orte gibt es in {city}?",
+      "faqCountA": "Neoqlick listet in {city} {count, plural, one {# Cruising-Ort} other {# Cruising-Orte}}.",
+      "faqCountReviewsA": "Neoqlick listet in {city} {count, plural, one {# Cruising-Ort} other {# Cruising-Orte}}, mit {reviews, plural, one {# Bewertung} other {# Bewertungen}} von Mitgliedern.",
+      "faqTypesQ": "Welche Arten von Cruising-Orten gibt es in {city}?",
+      "faqTypesA": "{count, plural, one {Die Art, die in {city} aufgeführt ist: {types}.} other {Die Arten, die in {city} aufgeführt sind: {types}.}}",
+      "faqBestQ": "Welcher Cruising-Ort in {city} ist am besten bewertet?",
+      "faqBestA": "{name} hat die beste Bewertung: {rating} von 5 bei {count, plural, one {# Bewertung} other {# Bewertungen}}.",
+      "faqCentersQ": "Wo kann ich mich in {city} auf HIV und andere STI testen lassen?",
+      "faqCentersA": "In {city} {count, plural, one {ist # Teststelle} other {sind # Teststellen}} eingetragen, mit Adresse und der Angabe, ob sie kostenlos oder anonym sind oder Schnelltests anbieten."
     },
     "new": {
       "title": "Ort vorschlagen",
@@ -3584,7 +3602,8 @@
     "rapid": "Schnelltests",
     "phone": "Telefon:",
     "website": "Website:",
-    "note": "Kennst du eine Teststelle, die hier fehlt, oder ist etwas falsch? Schreib uns an hello@neoqlick.com."
+    "note": "Kennst du eine Teststelle, die hier fehlt, oder ist etwas falsch? Schreib uns an hello@neoqlick.com.",
+    "cityPage": "Cruising-Orte in {city}"
   },
   "Account": {
     "nav": "Konto",

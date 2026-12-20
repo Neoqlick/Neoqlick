@@ -57,6 +57,10 @@
   line-height: 1.2;
 }
 
+.mapCities {
+  margin-top: var(--space-8);
+}
+
 .mapHelp {
   font-size: var(--text-sm);
 }

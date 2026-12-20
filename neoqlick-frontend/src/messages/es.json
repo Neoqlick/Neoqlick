@@ -3342,7 +3342,25 @@
       "heading": "Sitios de cruising por ciudad",
       "cityMetaTitleShort": "Cruising en {city}: {count, plural, one {# sitio} other {# sitios}}",
       "cityMetaTitleMin": "Cruising en {city}",
-      "cityMetaDescriptionShort": "{count, plural, one {# sitio de cruising gay} other {# sitios de cruising gay}} en {city}, en el mapa y con valoraciones de otros adultos. Solo +18."
+      "cityMetaDescriptionShort": "{count, plural, one {# sitio de cruising gay} other {# sitios de cruising gay}} en {city}, en el mapa y con valoraciones de otros adultos. Solo +18.",
+      "summaryTitle": "{city} en cifras",
+      "statSpots": "Lugares",
+      "statReviews": "Valoraciones",
+      "statCenters": "Centros de pruebas",
+      "centersTitle": "Centros de pruebas en {city}",
+      "centersLead": "{count, plural, one {Hay # centro de pruebas registrado en {city}.} other {Hay # centros de pruebas registrados en {city}.}}",
+      "centersLink": "Centros de pruebas en {city}: direcciones y detalles",
+      "centersNone": "Aún no hay centros de pruebas registrados en {city}.",
+      "centersAll": "Busca un centro de pruebas en otra ciudad",
+      "faqCountQ": "¿Cuántos sitios de cruising hay en {city}?",
+      "faqCountA": "Neoqlick lista {count, plural, one {# sitio de cruising} other {# sitios de cruising}} en {city}.",
+      "faqCountReviewsA": "Neoqlick lista {count, plural, one {# sitio de cruising} other {# sitios de cruising}} en {city}, con {reviews, plural, one {# valoración} other {# valoraciones}} de miembros.",
+      "faqTypesQ": "¿Qué tipos de lugares de cruising hay en {city}?",
+      "faqTypesA": "{count, plural, one {El tipo de lugar que figura en {city} es: {types}.} other {Los tipos de lugar que figuran en {city} son: {types}.}}",
+      "faqBestQ": "¿Cuál es el sitio de cruising mejor valorado de {city}?",
+      "faqBestA": "{name} tiene la mejor valoración: {rating} sobre 5 con {count, plural, one {# valoración} other {# valoraciones}}.",
+      "faqCentersQ": "¿Dónde puedo hacerme la prueba del VIH y de otras ITS en {city}?",
+      "faqCentersA": "{count, plural, one {Hay # centro de pruebas registrado} other {Hay # centros de pruebas registrados}} en {city}, con su dirección y si son gratuitos, anónimos o con pruebas rápidas."
     },
     "new": {
       "title": "Proponer un lugar",
@@ -4557,7 +4575,8 @@
     "rapid": "Pruebas rápidas",
     "phone": "Teléfono:",
     "website": "Web:",
-    "note": "¿Conoces un centro que debería estar aquí o ves algo mal? Escríbenos a hello@neoqlick.com."
+    "note": "¿Conoces un centro que debería estar aquí o ves algo mal? Escríbenos a hello@neoqlick.com.",
+    "cityPage": "Sitios de cruising en {city}"
   },
   "SafetyContact": {
     "metaTitle": "Alertas de seguridad de Neoqlick",
