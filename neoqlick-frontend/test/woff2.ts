@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { brotliDecompressSync } from 'node:zlib';
+import { brotliDecompressSync, inflateSync } from 'node:zlib';
 
 /** The tags a WOFF2 table directory abbreviates with an index (the first 63 of the format). */
 const KNOWN_TAGS = [
@@ -17,7 +17,46 @@ export type FontInfo = {
   codePoints: Set<number>;
   /** The weight axis of a variable font (`fvar`), if it has one. */
   weight: { min: number; default: number; max: number } | null;
+  /** The entries of the `name` table (family, copyright, licence…), as text. */
+  names: { id: number; text: string }[];
 };
+
+/** The records of a `name` table. */
+function parseNames(name: Buffer | null): FontInfo['names'] {
+  if (!name) return [];
+  const count = name.readUInt16BE(2);
+  const strings = name.readUInt16BE(4);
+  const out: FontInfo['names'] = [];
+  for (let i = 0; i < count; i += 1) {
+    const record = 6 + i * 12;
+    const platform = name.readUInt16BE(record);
+    const id = name.readUInt16BE(record + 6);
+    const length = name.readUInt16BE(record + 8);
+    const at = strings + name.readUInt16BE(record + 10);
+    const raw = name.subarray(at, at + length);
+    const text =
+      platform === 1 ? raw.toString('latin1') : Buffer.from(raw).swap16().toString('utf16le');
+    out.push({ id, text });
+  }
+  return out;
+}
+
+/** The `name` table of a WOFF (version 1) file, such as the share image's fonts. */
+export function readWoffNames(path: string): FontInfo['names'] {
+  const file = readFileSync(path);
+  if (file.toString('latin1', 0, 4) !== 'wOFF') throw new Error(`${path} is not a WOFF file`);
+  const count = file.readUInt16BE(12);
+  for (let i = 0; i < count; i += 1) {
+    const entry = 44 + i * 20;
+    if (file.toString('latin1', entry, entry + 4) !== 'name') continue;
+    const offset = file.readUInt32BE(entry + 4);
+    const compressed = file.readUInt32BE(entry + 8);
+    const original = file.readUInt32BE(entry + 12);
+    const bytes = file.subarray(offset, offset + compressed);
+    return parseNames(compressed < original ? inflateSync(bytes) : bytes);
+  }
+  return [];
+}
 
 /** Reads a WOFF2 file without a font library: only the `cmap` and `fvar` tables are parsed. */
 export function readWoff2(path: string): FontInfo {
@@ -122,5 +161,5 @@ export function readWoff2(path: string): FontInfo {
       }
     }
   }
-  return { codePoints, weight };
+  return { codePoints, weight, names: parseNames(table('name')) };
 }

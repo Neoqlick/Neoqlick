@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readWoff2 } from '../../test/woff2';
+import { readWoff2, readWoffNames } from '../../test/woff2';
 
 const SRC = join(import.meta.dirname, '..');
 const FONTS_DIR = join(SRC, 'assets', 'fonts');
@@ -240,7 +240,7 @@ describe('the licences', () => {
     const family = Object.keys(FAMILIES).find((key) => name.startsWith(`${key}-`));
     expect(family, `${name} is of no known family`).toBeDefined();
     const licence = readFileSync(join(FONTS_DIR, `OFL-${FAMILIES[family!]}.txt`), 'utf8');
-    expect(licence).toMatch(/^Copyright \d{4} /);
+    expect(licence).toMatch(/^Copyright (© )?\d{4} /);
     expect(licence).toContain('SIL OPEN FONT LICENSE Version 1.1');
   });
 
@@ -250,5 +250,50 @@ describe('the licences', () => {
         readFileSync(join(FONTS_DIR, `OFL-${family}.txt`), 'utf8'),
       );
     }
+  });
+
+  it('keep IBM’s own notice, Reserved Font Name included, for IBM Plex Sans', () => {
+    const licence = readFileSync(join(FONTS_DIR, 'OFL-IBMPlexSans.txt'), 'utf8');
+    expect(licence).toContain('Reserved Font Name "Plex"');
+  });
+
+  it.each(woff2)('put the copyright and the licence address in the name table of %s', (name) => {
+    const names = readWoff2(join(FONTS_DIR, name)).names;
+    expect(names.find((entry) => entry.id === 0)?.text).toMatch(/^Copyright /);
+    expect(names.find((entry) => entry.id === 14)?.text).toMatch(/^https?:\/\//);
+  });
+});
+
+describe('the Plex subsets', () => {
+  // OFL condition 3: a Modified Version may not use the Reserved Font Name ("Plex") without IBM's
+  // permission, so the subsets are named "Neoqlick Sans" and nothing in their name table says Plex.
+  const files = [
+    ...readdirSync(FONTS_DIR)
+      .filter((name) => name.startsWith('ibm-plex-sans-') && name.endsWith('.woff2'))
+      .map((name) => ({ name, names: readWoff2(join(FONTS_DIR, name)).names })),
+    ...readdirSync(join(SRC, '..', 'public', 'og-fonts'))
+      .filter((name) => name.startsWith('ibm-plex-sans-') && name.endsWith('.woff'))
+      .map((name) => ({
+        name,
+        names: readWoffNames(join(SRC, '..', 'public', 'og-fonts', name)),
+      })),
+  ];
+
+  it('are found', () => {
+    expect(files.length).toBe(3);
+  });
+
+  it.each(files)('say nothing of Plex in the name table of $name', ({ names }) => {
+    expect(names.filter((entry) => /plex/i.test(entry.text)).map((entry) => entry.text)).toEqual(
+      [],
+    );
+    expect(names.find((entry) => entry.id === 1)?.text).toBe('Neoqlick Sans');
+  });
+
+  it('are the family the share image asks for', () => {
+    const image = readFileSync(join(SRC, 'lib', 'og-image.tsx'), 'utf8');
+    expect(image).toContain("name: 'Neoqlick Sans'");
+    expect(image).toContain("fontFamily: 'Neoqlick Sans'");
+    expect(image).not.toMatch(/IBM Plex Sans/);
   });
 });

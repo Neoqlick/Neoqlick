@@ -9,7 +9,10 @@ import localFont from 'next/font/local';
  *  - the weights the stylesheets use, so the weight axis stops where the CSS does.
  * `src/app/fonts.test.ts` reads the files and fails when a character of a message, or a weight, is
  * outside them. To rebuild a file, subset the Fontsource "latin" and "latin-ext" variable fonts
- * and limit the `wght` axis with fontTools (`pyftsubset`, then `fonttools varLib.instancer`).
+ * and limit the `wght` axis with fontTools (`pyftsubset`, then `fonttools varLib.instancer`), keep
+ * the copyright and licence entries (name IDs 0, 13, 14) and, for IBM Plex Sans, rename the family
+ * to "Neoqlick Sans" (name IDs 1, 4, 6, 16, 17 and the instance names): a subset is a Modified Version
+ * and may not keep the Reserved Font Name "Plex". The licence texts sit next to the files.
  *
  * Roles: Montserrat for display headings and the wordmark (600 to 800), IBM Plex Sans for body
  * text (400 to 700), JetBrains Mono for code and small labels (400 to 700). Each has a fallback

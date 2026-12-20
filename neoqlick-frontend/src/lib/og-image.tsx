@@ -20,9 +20,9 @@ const NEOQLICK = {
 
 type FontSpec = { name: string; file: string; weight: 400 | 500 | 700 };
 
-/** Brand fonts (OFL), as WOFF: the image renderer reads neither WOFF2 nor Google Fonts URLs. */
+/** Brand fonts (OFL; the sans is a Modified Version, named Neoqlick Sans), as WOFF: the image renderer reads neither WOFF2 nor Google Fonts URLs. */
 const FONTS: FontSpec[] = [
-  { name: 'IBM Plex Sans', file: 'ibm-plex-sans-latin-400-normal.woff', weight: 400 },
+  { name: 'Neoqlick Sans', file: 'ibm-plex-sans-latin-400-normal.woff', weight: 400 },
   { name: 'JetBrains Mono', file: 'jetbrains-mono-latin-500-normal.woff', weight: 500 },
   { name: 'Montserrat', file: 'montserrat-latin-700-normal.woff', weight: 700 },
 ];
@@ -91,7 +91,7 @@ async function renderNeoqlickCard({
         padding: '64px 72px',
         backgroundColor: NEOQLICK.night,
         color: COLORS.white,
-        fontFamily: 'IBM Plex Sans',
+        fontFamily: 'Neoqlick Sans',
         position: 'relative',
       }}
     >
