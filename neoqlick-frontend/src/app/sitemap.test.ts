@@ -62,11 +62,9 @@ describe('an app’s sitemap', () => {
     expect(urls).toContain('https://cruising.neoqlick.com/en/spots/vera-review');
     expect(urls).toContain('https://cruising.neoqlick.com/en/places/es/madrid');
     const at = (url: string) => entries.find((entry) => entry.url === url)?.lastModified;
-    expect(at('https://cruising.neoqlick.com/en/spots/el-parque')).toBe('2026-11-01T00:00:00.000Z');
-    expect(at('https://cruising.neoqlick.com/en/places/es/madrid')).toBe(
-      '2026-12-10T00:00:00.000Z',
-    );
-    expect(at('https://cruising.neoqlick.com/en/places/es')).toBe('2026-12-10T00:00:00.000Z');
+    expect(at('https://cruising.neoqlick.com/en/spots/el-parque')).toBe('2026-11-01');
+    expect(at('https://cruising.neoqlick.com/en/places/es/madrid')).toBe('2026-12-10');
+    expect(at('https://cruising.neoqlick.com/en/places/es')).toBe('2026-12-10');
     // Static pages carry no date: they have none worth claiming.
     expect(at('https://cruising.neoqlick.com/en/map')).toBeUndefined();
   });

@@ -600,7 +600,7 @@ describe('CruisingService', () => {
       expect(t.repo.setSpotTimeZone).toHaveBeenCalledWith('b', 'Atlantic/Canary');
     });
 
-    it('gives the sitemap the facts of the index rule and the last change, as ISO', async () => {
+    it('gives the sitemap the facts of the index rule and the last change, to the day', async () => {
       (t.repo as Record<string, unknown>).sitemapSpots = vi.fn().mockResolvedValue([
         {
           slug: 'a',
@@ -619,7 +619,7 @@ describe('CruisingService', () => {
             citySlug: 'madrid',
             descriptionLength: 120,
             reviewCount: 2,
-            updatedAt: '2026-12-01T10:00:00.000Z',
+            updatedAt: '2026-12-01',
           },
         ],
       });

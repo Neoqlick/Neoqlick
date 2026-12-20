@@ -151,7 +151,7 @@ export type CruisingSitemapItem = {
   descriptionLength: number;
   /** LIVE reviews. */
   reviewCount: number;
-  /** The latest change of the spot or of one of its LIVE reviews. */
+  /** The day (YYYY-MM-DD) of the last change of the page's content: the spot or a LIVE review. */
   updatedAt: string;
 };
 

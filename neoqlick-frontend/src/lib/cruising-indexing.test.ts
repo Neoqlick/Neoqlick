@@ -88,10 +88,19 @@ describe('the pages of the sitemap', () => {
       spot({ slug: 'd', citySlug: 'other', updatedAt: '2026-09-01T00:00:00.000Z' }),
     ]);
     const at = (path: string) => result.find((p) => p.path === path)?.lastModified;
-    expect(at('/spots/b')).toBe('2026-10-01T00:00:00.000Z');
-    expect(at('/places/es/madrid')).toBe('2026-12-05T00:00:00.000Z');
-    expect(at('/places/es')).toBe('2026-12-05T00:00:00.000Z');
+    expect(at('/spots/b')).toBe('2026-10-01');
+    expect(at('/places/es/madrid')).toBe('2026-12-05');
+    expect(at('/places/es')).toBe('2026-12-05');
     expect(at('/places/es/other')).toBeUndefined();
+  });
+
+  it('publishes the day only, even when given a time', () => {
+    const result = cruisingSitemapPaths([
+      spot({ slug: 'a', updatedAt: '2026-12-05T13:45:12.345Z' }),
+      spot({ slug: 'b' }),
+      spot({ slug: 'c' }),
+    ]);
+    for (const { lastModified } of result) expect(lastModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('counts a thin spot for its city and the date, as it is published there', () => {
@@ -100,8 +109,6 @@ describe('the pages of the sitemap', () => {
       spot({ slug: 'b', descriptionLength: 1, updatedAt: '2026-12-20T00:00:00.000Z' }),
       spot({ slug: 'c', descriptionLength: 1 }),
     ]);
-    expect(result.find((p) => p.path === '/places/es/madrid')?.lastModified).toBe(
-      '2026-12-20T00:00:00.000Z',
-    );
+    expect(result.find((p) => p.path === '/places/es/madrid')?.lastModified).toBe('2026-12-20');
   });
 });

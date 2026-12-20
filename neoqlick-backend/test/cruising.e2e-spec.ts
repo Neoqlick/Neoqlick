@@ -542,7 +542,7 @@ describe('Cruising (e2e)', () => {
     expect(await sitemapItem(spot.slug)).toMatchObject({
       reviewCount: 2,
       descriptionLength: 'A quiet place at the end of the beach.'.length,
-      updatedAt: later.toISOString(),
+      updatedAt: later.toISOString().slice(0, 10),
     });
     expect(await sitemapItem(pending.slug)).toBeUndefined();
 
@@ -555,6 +555,67 @@ describe('Cruising (e2e)', () => {
       .delete(`/v1/cruising/spots/${spot.id}/review`)
       .set(bea.auth)
       .expect(404);
+  });
+
+  it('dates a sitemap entry by content only: not by check-ins, and not by a hidden review', async () => {
+    const spot = await liveSpot('Dated', 7, ana);
+    const item = async () =>
+      (await request(server()).get('/v1/cruising/sitemap').expect(200)).body.items.find(
+        (i: { slug: string }) => i.slug === spot.slug,
+      ) as { updatedAt: string; reviewCount: number };
+    const past = new Date('2026-03-04T10:00:00Z');
+    // updated_at and the content date both start at that day (the column has no trigger).
+    await prisma.cruisingSpot.update({
+      where: { id: spot.id },
+      data: { contentUpdatedAt: past, updatedAt: past },
+    });
+    expect((await item()).updatedAt).toBe('2026-03-04');
+
+    // A check-in counts into the busiest hours, which writes the spot, but moves no public date.
+    const visitor = await member('Dated check-in');
+    await prisma.cruisingProfile.update({
+      where: { userId: visitor.id },
+      data: { nickname: `visitor-${tag}` },
+    });
+    await request(server())
+      .post('/v1/cruising/check-ins')
+      .set(visitor.auth)
+      .send({ spotId: spot.id, hours: 2, anonymous: false })
+      .expect(201);
+    const after = await prisma.cruisingSpot.findUniqueOrThrow({ where: { id: spot.id } });
+    expect(after.hourCheckIns).toBe(1);
+    expect(after.updatedAt.getTime()).toBeGreaterThan(past.getTime());
+    expect((await item()).updatedAt).toBe('2026-03-04');
+
+    // A LIVE review moves it; once the team hides that review the count goes down and the date
+    // goes back, because a hidden review is no content of the page.
+    const put = (who: Person, rating: number) =>
+      request(server()).put(`/v1/cruising/spots/${spot.id}/review`).set(who.auth).send({ rating });
+    const review = (await put(carla, 4).expect(200)).body as { id: string };
+    const reviewDay = new Date('2026-06-07T10:00:00Z');
+    await prisma.cruisingReview.update({
+      where: { id: review.id },
+      data: { updatedAt: reviewDay },
+    });
+    expect(await item()).toMatchObject({ reviewCount: 1, updatedAt: '2026-06-07' });
+    await request(server())
+      .post('/v1/cruising/reports')
+      .set(bea.auth)
+      .send({ reviewId: review.id, reason: 'ILLEGAL' })
+      .expect(204);
+    await prisma.cruisingReview.update({
+      where: { id: review.id },
+      data: { updatedAt: new Date('2027-01-01T10:00:00Z') },
+    });
+    expect(await item()).toMatchObject({ reviewCount: 0, updatedAt: '2026-03-04' });
+
+    // The team's own change to the page does move it.
+    await request(server())
+      .patch(`/v1/admin/cruising/spots/${spot.id}`)
+      .set(admin.auth)
+      .send({ description: 'Corrected again by the team.' })
+      .expect(204);
+    expect((await item()).updatedAt).toBe(new Date().toISOString().slice(0, 10));
   });
 
   it('limits reviews to 10 a day, creating or editing', async () => {

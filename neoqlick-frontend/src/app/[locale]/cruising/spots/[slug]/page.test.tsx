@@ -74,6 +74,11 @@ describe('the spot page’s index rule', () => {
   });
 
   it('counts a description of only blanks as none', async () => {
+    api.spot = spot({ description: ' '.repeat(200) });
+    expect(await robotsOf()).toEqual({ index: false, follow: true });
+  });
+
+  it('does not count the blanks around a description', async () => {
     api.spot = spot({ description: `${' '.repeat(100)}x${' '.repeat(100)}` });
     expect(await robotsOf()).toEqual({ index: false, follow: true });
   });
@@ -83,6 +88,14 @@ describe('the spot page’s index rule', () => {
     expect(await robotsOf()).toBeUndefined();
     api.spot = spot({ description: 'a'.repeat(79) });
     expect(await robotsOf()).toEqual({ index: false, follow: true });
+  });
+
+  it('counts characters, not UTF-16 units, so an emoji is one (as the API counts)', async () => {
+    // 79 emoji are 158 units but 79 characters: below the threshold; 80 reach it.
+    api.spot = spot({ description: '😀'.repeat(79) });
+    expect(await robotsOf()).toEqual({ index: false, follow: true });
+    api.spot = spot({ description: '😀'.repeat(80) });
+    expect(await robotsOf()).toBeUndefined();
   });
 
   it('is indexed with a live review, however short the description', async () => {

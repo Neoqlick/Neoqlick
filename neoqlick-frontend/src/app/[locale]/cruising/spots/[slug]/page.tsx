@@ -66,7 +66,10 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
     ),
     // A spot with no real description and no review is open to members but not worth ranking.
     ...thinPageRobots(
-      isSpotIndexable({ descriptionLength: written?.length ?? 0, reviewCount: spot.ratingCount }),
+      isSpotIndexable({
+        descriptionLength: [...(written ?? '')].length,
+        reviewCount: spot.ratingCount,
+      }),
     ),
   });
 }

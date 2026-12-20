@@ -50,6 +50,9 @@ export type SitemapSpot = {
   updatedAt: string;
 };
 
+/** The published date: the day only. Crawlers need no more, and a finer one tells the public more. */
+const day = (iso: string): string => iso.slice(0, 10);
+
 export type SitemapPath = { path: string; lastModified?: string };
 
 const later = (a: string | undefined, b: string): string =>
@@ -82,15 +85,15 @@ export function cruisingSitemapPaths(spots: SitemapSpot[]): SitemapPath[] {
   }
   const paths: SitemapPath[] = spots
     .filter(isSpotIndexable)
-    .map((spot) => ({ path: `/spots/${spot.slug}`, lastModified: spot.updatedAt }));
+    .map((spot) => ({ path: `/spots/${spot.slug}`, lastModified: day(spot.updatedAt) }));
   for (const [code, country] of countries) {
     const cities = [...country.cities];
     if (isCountryIndexable({ count: country.count, cities: cities.map(([, c]) => c) })) {
-      paths.push({ path: `/places/${code}`, lastModified: country.updatedAt });
+      paths.push({ path: `/places/${code}`, lastModified: day(country.updatedAt) });
     }
     for (const [slug, city] of cities) {
       if (isCityIndexable(city.count)) {
-        paths.push({ path: `/places/${code}/${slug}`, lastModified: city.updatedAt });
+        paths.push({ path: `/places/${code}/${slug}`, lastModified: day(city.updatedAt) });
       }
     }
   }

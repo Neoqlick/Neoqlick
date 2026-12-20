@@ -731,7 +731,8 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
         citySlug: spot.citySlug,
         descriptionLength: spot.descriptionLength,
         reviewCount: spot.reviewCount,
-        updatedAt: spot.updatedAt.toISOString(),
+        // To the day: crawlers need no more, and the public learns no more.
+        updatedAt: spot.updatedAt.toISOString().slice(0, 10),
       })),
     };
   }
