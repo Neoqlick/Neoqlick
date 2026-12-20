@@ -41,6 +41,10 @@ const VALIDATION_KEYS: ReadonlySet<string> = new Set<ValidationKey>([
   'username',
   'birthDate',
   'birthYear',
+  'emailRequired',
+  'passwordRequired',
+  'birthDateRequired',
+  'usernameRequired',
 ]);
 
 export function isValidationKey(value: string): value is ValidationKey {

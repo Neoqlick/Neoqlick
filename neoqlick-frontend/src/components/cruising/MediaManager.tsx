@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { deleteMediaAction, updateMediaAction } from '@/app/[locale]/cruising/actions';
 import { compressPhoto } from '@/components/swipe/compress';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
+import { FilePicker } from '@/components/ui/FilePicker';
 import {
   canAddMedia,
   hasOldMark,
@@ -205,52 +207,48 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
           </div>
         ) : null}
         <fieldset className={styles.albumChoice} disabled={target !== null}>
-          <legend className={styles.fieldLabel}>{t('albumLabel')}</legend>
+          <legend className={styles.albumLegend}>{t('albumLabel')}</legend>
           {MEDIA_ALBUMS.map((value) => (
-            <label key={value} className={styles.albumOption}>
-              <input
-                type="radio"
-                name={`${fileId}-album`}
-                value={value}
-                checked={(target ? target.album : album) === value}
-                onChange={() => setAlbum(value)}
-                disabled={uploading}
-              />
-              <span>
-                <strong>{t(`album.${value}`)}</strong> {t(`albumHint.${value}`)}
-              </span>
-            </label>
+            <ChoiceRow
+              key={value}
+              kind="radio"
+              name={`${fileId}-album`}
+              id={`${fileId}-album-${value}`}
+              value={value}
+              checked={(target ? target.album : album) === value}
+              onChange={() => setAlbum(value)}
+              disabled={uploading}
+              label={
+                <>
+                  <strong>{t(`album.${value}`)}</strong> {t(`albumHint.${value}`)}
+                </>
+              }
+            />
           ))}
         </fieldset>
-        <label htmlFor={fileId} className={styles.fieldLabel}>
-          {t('fileLabel')}
-        </label>
-        <input
-          ref={input}
+        <FilePicker
           id={fileId}
-          type="file"
+          inputRef={input}
+          label={t('fileLabel')}
           accept={
             target
               ? 'image/jpeg,image/png,image/webp'
               : 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'
           }
-          onChange={(event) => pick(event.target.files?.[0])}
-          className={styles.file}
+          fileName={file?.name}
+          onChange={(chosen) => pick(chosen)}
           disabled={uploading}
-          aria-describedby={target ? `${fileId}-replacing ${fileId}-hint` : `${fileId}-hint`}
+          describedBy={target ? `${fileId}-replacing` : undefined}
+          hint={t('fileHint', { seconds: MAX_VIDEO_SECONDS })}
         />
-        <p id={`${fileId}-hint`} className={styles.counts}>
-          {t('fileHint', { seconds: MAX_VIDEO_SECONDS })}
-        </p>
-        <label className={styles.consent}>
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(event) => setConsent(event.target.checked)}
-            required
-          />
-          <span>{t('consent')}</span>
-        </label>
+        <ChoiceRow
+          name={`${fileId}-consent`}
+          id={`${fileId}-consent`}
+          checked={consent}
+          onChange={(event) => setConsent(event.target.checked)}
+          required
+          label={t('consent')}
+        />
         {full ? <p className={styles.error}>{t('errors.limit')}</p> : null}
         <button
           type="button"

@@ -189,11 +189,12 @@ describe('MediaManager and the old mark', () => {
   it('describes the file input by the replace bar while replacing, and gives the focus back on Cancel', async () => {
     await render([marked('a'), marked('b')]);
     const hint = fileInput().getAttribute('aria-describedby')!;
-    expect(hint.split(' ')).toHaveLength(1);
+    expect(hint.split(' ')).toHaveLength(2);
     await act(async () => buttons('Cruising.media.replace')[1]!.click());
     const ids = fileInput().getAttribute('aria-describedby')!.split(' ');
-    expect(ids).toHaveLength(2);
-    expect(text(document.getElementById(ids[0]!))).toContain('Cruising.media.replacing');
+    expect(ids).toHaveLength(3);
+    const replacingId = ids.find((id) => id.endsWith('-replacing'))!;
+    expect(text(document.getElementById(replacingId))).toContain('Cruising.media.replacing');
     await act(async () => button('Cruising.media.cancel')!.click());
     expect(fileInput().getAttribute('aria-describedby')).toBe(hint);
     // The Replace button of the photo that was being replaced, not the first one.

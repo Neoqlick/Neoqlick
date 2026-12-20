@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import type { LiveTicketResult } from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import {
@@ -514,14 +515,13 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         </div>
       ) : (
         <>
-          <label className={styles.blockToggle}>
-            <input
-              type="checkbox"
-              checked={reportBlock}
-              onChange={(event) => setReportBlock(event.target.checked)}
-            />
-            <span>{t('viewer.alsoBlock')}</span>
-          </label>
+          <ChoiceRow
+            name="alsoBlock"
+            id="live-also-block"
+            checked={reportBlock}
+            onChange={(event) => setReportBlock(event.target.checked)}
+            label={t('viewer.alsoBlock')}
+          />
           <ReportForm
             reasons={LIVE_REPORT_REASONS}
             onSend={handleReport}

@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import styles from './Swipe.module.css';
 
 export const REPORT_REASONS = [
@@ -23,6 +24,7 @@ type ReportFormProps = {
 /** Why a photo or a person is reported, with optional details. */
 export function ReportForm({ onSend, onCancel, reasons = REPORT_REASONS }: ReportFormProps) {
   const t = useTranslations('Swipe.report');
+  const uid = useId();
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [pending, startTransition] = useTransition();
@@ -40,16 +42,16 @@ export function ReportForm({ onSend, onCancel, reasons = REPORT_REASONS }: Repor
       <fieldset className={styles.reasons}>
         <legend className={styles.srOnly}>{t('reason')}</legend>
         {reasons.map((value) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="reason"
-              value={value}
-              checked={reason === value}
-              onChange={() => setReason(value)}
-            />
-            <span>{t(`reasons.${value}`)}</span>
-          </label>
+          <ChoiceRow
+            key={value}
+            kind="radio"
+            name="reason"
+            id={`${uid}-reason-${value}`}
+            value={value}
+            checked={reason === value}
+            onChange={() => setReason(value)}
+            label={t(`reasons.${value}`)}
+          />
         ))}
       </fieldset>
       <label className={styles.detailsLabel}>

@@ -23,7 +23,11 @@
     "dropFile": "oder hier ablegen",
     "confirmType": "Gib „{text}“ ein, um zu bestätigen",
     "showPassword": "Passwort anzeigen",
-    "loading": "Wird geladen"
+    "loading": "Wird geladen",
+    "chooseFile": "Datei auswählen",
+    "noFileChosen": "Keine Datei ausgewählt",
+    "formErrors": "{count, plural, one {Im Formular ist # Fehler.} other {Im Formular sind # Fehler.}}",
+    "moreInfo": "Mehr erfahren"
   },
   "Error": {
     "eyebrow": "Fehler",
@@ -80,12 +84,12 @@
   },
   "Validation": {
     "required": "Dieses Feld ist erforderlich.",
-    "email": "Gib eine gültige E-Mail-Adresse ein.",
+    "email": "Gib eine E-Mail-Adresse im Format name@beispiel.de ein.",
     "tooShort": "Das ist zu kurz.",
     "tooLong": "Das ist zu lang.",
     "url": "Gib eine gültige URL ein, die mit https:// beginnt.",
     "number": "Gib eine ganze Zahl ein.",
-    "password": "Verwende mindestens 12 Zeichen.",
+    "password": "Noch zu kurz: füge weitere Zeichen hinzu.",
     "passwordMismatch": "Die beiden Passwörter stimmen nicht überein.",
     "privacy": "Du musst die Datenschutzerklärung akzeptieren.",
     "date": "Gib ein gültiges Datum ein.",
@@ -95,8 +99,12 @@
     "terms": "Du musst die Nutzungsbedingungen akzeptieren.",
     "adult": "Du musst mindestens 18 Jahre alt sein.",
     "username": "Nutze 3 bis 20 Buchstaben ohne Akzente, Zahlen oder Unterstriche.",
-    "birthDate": "Gib ein gültiges Geburtsdatum ein.",
-    "birthYear": "Gib ein gültiges Geburtsjahr ein: Wer dieses Jahr 18 wird, wird abgelehnt, das späteste Jahr liegt also ein Jahr früher."
+    "birthDate": "Dieses Geburtsdatum ist ungültig. Prüfe Tag, Monat und Jahr.",
+    "birthYear": "Gib ein gültiges Geburtsjahr ein: Wer dieses Jahr 18 wird, wird abgelehnt, das späteste Jahr liegt also ein Jahr früher.",
+    "emailRequired": "Gib deine E-Mail-Adresse ein, zum Beispiel name@beispiel.de.",
+    "passwordRequired": "Gib dein Passwort ein.",
+    "birthDateRequired": "Wähle dein Geburtsdatum: Tag, Monat und Jahr.",
+    "usernameRequired": "Wähle einen Benutzernamen mit 3 bis 20 Zeichen."
   },
   "Pagination": {
     "label": "Seitennavigation",
@@ -522,7 +530,8 @@
       "rulesChanged": "Die Regeln haben sich geändert: Lade die Seite neu und lies sie.",
       "error": "Wir konnten es nicht speichern. Versuch es noch einmal.",
       "consent": "Ich willige ein, dass Neoqlick für die Nutzung des Videochats Daten verarbeitet, die meine sexuelle Orientierung oder mein Sexualleben offenbaren können, und dass Sicherheitsmaßnahmen (Blockierungen, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten",
-      "consentHint": "Besondere Kategorien personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO). Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
+      "consentHint": "Besondere Kategorien personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO).",
+      "consentWithdraw": "Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
       "mustConsent": "Wir brauchen deine ausdrückliche Einwilligung, um dich eintreten zu lassen.",
       "notAllowed": "Dieses Konto kann die 18+-Apps von Neoqlick nicht nutzen; schreib an hello@neoqlick.com",
       "usernameShown": "Die Personen, mit denen du sprichst und die du nicht kennst, sehen deinen Benutzernamen. Es ist derselbe wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn unter <link>Privatsphäre</link> in Mein Profil verbergen, vor deinem ersten Anruf oder jederzeit.",
@@ -1150,7 +1159,8 @@
       "rulesChanged": "Die Regeln haben sich geändert: Lade die Seite neu und lies sie.",
       "error": "Wir konnten es nicht speichern. Versuch es noch einmal.",
       "consent": "Ich willige ein, dass Neoqlick für die Nutzung von Swipe Daten verarbeitet, die meine sexuelle Orientierung oder mein Sexualleben offenbaren können, und dass Sicherheitsmaßnahmen (Blockierungen, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten",
-      "consentHint": "Besondere Kategorie personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO). Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
+      "consentHint": "Besondere Kategorie personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO).",
+      "consentWithdraw": "Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
       "mustConsent": "Wir brauchen deine ausdrückliche Einwilligung, damit du eintreten kannst.",
       "notAllowed": "Dieses Konto kann die 18+-Apps von Neoqlick nicht nutzen; schreib an hello@neoqlick.com",
       "reportWithout": "Um etwas zu melden, ohne die Regeln zu akzeptieren, nutze <link>das Entfernungsformular</link> oder schreib an <email>hello@neoqlick.com</email>.",
@@ -1430,7 +1440,8 @@
       "rulesChanged": "Die Regeln haben sich geändert: Lade die Seite neu und akzeptiere sie.",
       "declaration": "Mit dem Hochladen bestätigst du die Erklärung in <link>den Nutzungsbedingungen</link>.",
       "replaceGone": "Dieses Foto ist nicht mehr da. Lade die Seite neu.",
-      "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um es so zu sehen, wie es jetzt ist."
+      "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um es so zu sehen, wie es jetzt ist.",
+      "chooseButton": "Foto auswählen"
     },
     "matches": {
       "title": "Matches",
@@ -2179,7 +2190,8 @@
       "leadAgain": "Die Regeln haben sich geändert. Bitte lies sie und bestätige erneut.",
       "accept": "Ich bin mindestens 18 und akzeptiere die Regeln und Nutzungsbedingungen von Cruising",
       "consent": "Ich willige ein, dass Neoqlick für die Nutzung von Cruising Daten verarbeitet, die meine sexuelle Orientierung oder mein Sexualleben offenbaren können, und dass Sicherheitsmaßnahmen (Sperren, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten",
-      "consentHint": "Besondere Kategorien personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO). Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
+      "consentHint": "Besondere Kategorien personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO).",
+      "consentWithdraw": "Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
       "readRules": "Regeln lesen",
       "submit": "Weiter",
       "submitting": "Wird gespeichert…",

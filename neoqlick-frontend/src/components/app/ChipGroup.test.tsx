@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionForm, type FormAction } from './ActionForm';
 import { ChipGroup } from './ChipGroup';
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key} ${JSON.stringify(values)}` : key,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,7 +67,7 @@ describe('ChipGroup: choices as real checkboxes with one counter', () => {
 
   it('has one counter, a polite live region, that follows the choices', async () => {
     await render(undefined, ['a']);
-    expect(container.querySelectorAll('[aria-live]')).toHaveLength(1);
+    expect(container.querySelectorAll('p[aria-live]')).toHaveLength(1);
     expect(counter()?.getAttribute('aria-live')).toBe('polite');
     expect(counter()?.textContent).toBe('1 of 2 chosen');
     await act(async () => boxes()[1]!.click());
@@ -116,7 +121,7 @@ describe('ChipGroup: choices as real checkboxes with one counter', () => {
     expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent).toBe(
       'Same limit',
     );
-    expect(container.querySelectorAll('[aria-live]')).toHaveLength(1);
+    expect(container.querySelectorAll('p[aria-live]')).toHaveLength(1);
     expect(counter()?.textContent).toBe('2 of 2 chosen');
     // One of each list is the limit of both.
     expect(boxes().map((box) => box.disabled)).toEqual([false, true, true, true, false, true]);

@@ -62,7 +62,7 @@ async function upload(
 ) {
   const input = page.getByLabel(pick, { exact: true });
   // The upload's own box: the photos page has two (public photos and the private album).
-  const box = input.locator('..');
+  const box = input.locator('xpath=ancestor::div[contains(@class,"upload")][1]');
   await input.setInputFiles({
     name: `photo-${seed}.png`,
     mimeType: 'image/png',

@@ -23,7 +23,11 @@
     "dropFile": "ou dépose-le ici",
     "confirmType": "Tape « {text} » pour confirmer",
     "showPassword": "Afficher le mot de passe",
-    "loading": "Chargement"
+    "loading": "Chargement",
+    "chooseFile": "Choisir un fichier",
+    "noFileChosen": "Aucun fichier choisi",
+    "formErrors": "{count, plural, one {Il y a # erreur dans le formulaire.} other {Il y a # erreurs dans le formulaire.}}",
+    "moreInfo": "Plus d’informations"
   },
   "Error": {
     "eyebrow": "Erreur",
@@ -80,12 +84,12 @@
   },
   "Validation": {
     "required": "Ce champ est obligatoire.",
-    "email": "Saisis une adresse e-mail valide.",
+    "email": "Saisis une adresse e-mail au format nom@exemple.com.",
     "tooShort": "C’est trop court.",
     "tooLong": "C’est trop long.",
     "url": "Saisis une URL valide commençant par https://",
     "number": "Saisis un nombre entier.",
-    "password": "Utilise au moins 12 caractères.",
+    "password": "C’est encore trop court : ajoute des caractères.",
     "passwordMismatch": "Les deux mots de passe ne correspondent pas.",
     "privacy": "Tu dois accepter la politique de confidentialité.",
     "date": "Saisis une date valide.",
@@ -95,8 +99,12 @@
     "terms": "Vous devez accepter les conditions d’utilisation.",
     "adult": "Vous devez avoir 18 ans ou plus.",
     "username": "Utilise 3 à 20 lettres sans accents, chiffres ou tirets bas.",
-    "birthDate": "Saisis une date de naissance valide.",
-    "birthYear": "Saisis une année de naissance valide : une personne qui a 18 ans cette année est refusée, la dernière année est donc la précédente."
+    "birthDate": "Cette date de naissance n’est pas valide. Vérifie le jour, le mois et l’année.",
+    "birthYear": "Saisis une année de naissance valide : une personne qui a 18 ans cette année est refusée, la dernière année est donc la précédente.",
+    "emailRequired": "Saisis ton adresse e-mail, par exemple nom@exemple.com.",
+    "passwordRequired": "Saisis ton mot de passe.",
+    "birthDateRequired": "Choisis ta date de naissance : jour, mois et année.",
+    "usernameRequired": "Choisis un nom d’utilisateur de 3 à 20 caractères."
   },
   "Pagination": {
     "label": "Pagination",
@@ -522,7 +530,8 @@
       "rulesChanged": "Les règles ont changé : recharge la page et lis-les.",
       "error": "Nous n’avons pas pu l’enregistrer. Réessaie.",
       "consent": "J’accepte que Neoqlick traite des données pouvant révéler mon orientation sexuelle ou ma vie sexuelle, pour utiliser le chat vidéo, et que les mesures de sécurité (blocages, suspensions graves, vérification) s’appliquent dans toutes les applications 18+ de Neoqlick",
-      "consentHint": "Données de catégorie particulière (RGPD art. 9.2.a). Tu peux retirer ton consentement quand tu veux en supprimant ton compte.",
+      "consentHint": "Données de catégorie particulière (RGPD art. 9.2.a).",
+      "consentWithdraw": "Tu peux retirer ton consentement quand tu veux en supprimant ton compte.",
       "mustConsent": "Nous avons besoin de ton consentement explicite pour entrer.",
       "notAllowed": "Ce compte ne peut pas utiliser les applications 18+ de Neoqlick ; écris à hello@neoqlick.com",
       "usernameShown": "Les personnes à qui tu parles, que tu ne connais pas, voient ton nom d’utilisateur. C’est le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer dans <link>Confidentialité</link>, dans Mon profil, avant ton premier appel ou quand tu veux.",
@@ -1150,7 +1159,8 @@
       "rulesChanged": "Les règles ont changé : recharge la page et lis-les.",
       "error": "Nous n’avons pas pu l’enregistrer. Réessaie.",
       "consent": "Je consens à ce que Neoqlick traite des données pouvant révéler mon orientation sexuelle ou ma vie sexuelle, pour utiliser Swipe, et à ce que les mesures de sécurité (blocages, suspensions graves, vérification) s’appliquent dans toutes les applications 18+ de Neoqlick",
-      "consentHint": "Données de catégorie particulière (RGPD, art. 9.2.a). Tu peux retirer ton consentement quand tu veux en supprimant ton compte.",
+      "consentHint": "Données de catégorie particulière (RGPD, art. 9.2.a).",
+      "consentWithdraw": "Tu peux retirer ton consentement quand tu veux en supprimant ton compte.",
       "mustConsent": "Nous avons besoin de ton consentement explicite pour entrer.",
       "notAllowed": "Ce compte ne peut pas utiliser les applications 18+ de Neoqlick ; contacte hello@neoqlick.com",
       "reportWithout": "Pour signaler quelque chose sans accepter, utilise <link>le formulaire de retrait</link> ou écris à <email>hello@neoqlick.com</email>.",
@@ -1430,7 +1440,8 @@
       "rulesChanged": "Les règles ont changé : recharge la page et accepte-les.",
       "declaration": "En envoyant, tu confirmes la déclaration des <link>conditions d’utilisation</link>.",
       "replaceGone": "Cette photo n’est plus là. Recharge la page.",
-      "replaceChanged": "Cette photo a changé entre-temps. Recharge la page pour la voir telle qu’elle est maintenant."
+      "replaceChanged": "Cette photo a changé entre-temps. Recharge la page pour la voir telle qu’elle est maintenant.",
+      "chooseButton": "Choisir une photo"
     },
     "matches": {
       "title": "Matchs",
@@ -2179,7 +2190,8 @@
       "leadAgain": "Les règles ont changé. Lis-les et confirme à nouveau.",
       "accept": "J’ai 18 ans ou plus et j’accepte les règles et les conditions d’utilisation de Cruising",
       "consent": "J’accepte que Neoqlick traite des données pouvant révéler mon orientation sexuelle ou ma vie sexuelle, pour utiliser Cruising, et que les mesures de sécurité (blocages, suspensions graves, vérification) s’appliquent dans toutes les applications 18+ de Neoqlick",
-      "consentHint": "Données de catégorie particulière (RGPD art. 9.2.a). Tu peux retirer ton consentement quand tu veux en supprimant ton compte.",
+      "consentHint": "Données de catégorie particulière (RGPD art. 9.2.a).",
+      "consentWithdraw": "Tu peux retirer ton consentement quand tu veux en supprimant ton compte.",
       "readRules": "Lire les règles",
       "submit": "Continuer",
       "submitting": "Enregistrement…",
