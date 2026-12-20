@@ -1,0 +1,15 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The separator is drawn, not text, so a screen reader reads only the steps. */
+.item + .item::before {
+  content: '›';
+  content: '›' / '';
+  margin-right: 0.5rem;
+}

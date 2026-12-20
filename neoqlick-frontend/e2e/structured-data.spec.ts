@@ -98,9 +98,15 @@ async function makeFixture(request: APIRequestContext): Promise<Fixture> {
 
 /** The visible breadcrumb's names, from the navigation that ends in the current page. */
 async function visibleCrumbs(page: Page): Promise<string[]> {
-  const text = await page.locator('main nav:has([aria-current="page"])').first().innerText();
-  return text.split('›').map((part) => part.trim());
+  const items = page.locator('main nav:has(ol > li > [aria-current="page"])').first().locator('li');
+  return (await items.allInnerTexts()).map((text) => text.trim());
 }
+
+let fixture: Fixture;
+
+test.beforeAll(async ({ request }) => {
+  fixture = await makeFixture(request);
+});
 
 test('the portal home has a WebSite and an Organization, and no search box or social profile', async ({
   page,
@@ -114,14 +120,14 @@ test('the portal home has a WebSite and an Organization, and no search box or so
   expect(org).toMatchObject({ name: 'Neoqlick' });
   expect(org?.logo).toMatchObject({ url: expect.stringContaining('/neoqlick/') });
   expect(JSON.stringify(all)).not.toMatch(/SearchAction|sameAs/);
+  expect(site?.publisher).toEqual({ '@id': org?.['@id'] });
+  expect(String(org?.['@id'])).not.toContain('//#');
 });
 
 test('an indexed city has a breadcrumb that is the visible one and a list of its spots in order', async ({
   page,
-  request,
   baseURL,
 }) => {
-  const fixture = await makeFixture(request);
   const cruising = neoqlickUrl('cruising', baseURL);
   await page.goto(`${cruising}/es/places/es/${fixture.citySlug}`);
   expect(await robots(page)).not.toContain('noindex');
@@ -148,10 +154,8 @@ test('an indexed city has a breadcrumb that is the visible one and a list of its
 
 test('an indexed spot is a place of its kind, in its city, with amenities in the page language', async ({
   page,
-  request,
   baseURL,
 }) => {
-  const fixture = await makeFixture(request);
   await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/spots/${fixture.spots[0]}`);
   expect(await robots(page)).not.toContain('noindex');
   const all = await nodes(page);
@@ -176,9 +180,17 @@ test('an indexed spot is a place of its kind, in its city, with amenities in the
   expect(crumbs).toHaveLength(4);
 });
 
-test('the video chat landing is a free web communication app', async ({ page, baseURL }) => {
+test('the video chat landing is a free web communication app of the same organization', async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto(`${neoqlickUrl('', baseURL)}/es`);
+  const portalOrg = ofType(await nodes(page), 'Organization');
   await page.goto(`${neoqlickUrl('videochat', baseURL)}/es`);
   const all = await nodes(page);
+  const org = ofType(all, 'Organization');
+  expect(org?.['@id']).toBe(portalOrg?.['@id']);
+  expect(ofType(all, 'WebApplication')?.publisher).toEqual({ '@id': portalOrg?.['@id'] });
   expect(ofType(all, 'WebApplication')).toMatchObject({
     applicationCategory: 'CommunicationApplication',
     operatingSystem: 'Web',
@@ -187,12 +199,7 @@ test('the video chat landing is a free web communication app', async ({ page, ba
   expect(ofType(all, 'FAQPage')).toBeTruthy();
 });
 
-test('a page that is not indexed carries no structured data', async ({
-  page,
-  request,
-  baseURL,
-}) => {
-  const fixture = await makeFixture(request);
+test('a page that is not indexed carries no structured data', async ({ page, baseURL }) => {
   const cruising = neoqlickUrl('cruising', baseURL);
   const pages = [
     // A thin spot: no description of 40 characters and no review.

@@ -54,33 +54,44 @@ export function itemListJsonLd(items: readonly Crumb[]): JsonLdNode {
   };
 }
 
+/** An address on a base, joined as a URL so a trailing slash on the base never makes `//`. */
+export function joinUrl(path: string, base: string): string {
+  return new URL(path, base).href;
+}
+
 /**
- * The portal's `WebSite` and `Organization`. There is no `SearchAction` (no search address
- * exists: the map's search runs in the browser) and no `sameAs` (no social profile exists yet).
+ * Neoqlick, the one operator of every block: a single `@id` on the portal's origin that the
+ * portal, the video chat and any later block refer to, so search engines see one identity.
+ */
+export function organizationNode(site: string, name: string): JsonLdNode {
+  return { '@type': 'Organization', '@id': joinUrl('/#org', site), name, url: joinUrl('/', site) };
+}
+
+/**
+ * The portal's `WebSite` and `Organization`. The `WebSite` address is the localised home, which
+ * is the page's canonical. There is no `SearchAction` (no search address exists: the map's search
+ * runs in the browser) and no `sameAs` (no social profile exists yet).
  */
 export function portalJsonLd(input: {
-  origin: string;
+  site: string;
   locale: string;
   name: string;
-  logoUrl: string;
+  logoPath: string;
   email: string;
 }): JsonLdNode {
-  const { origin, locale, name, logoUrl, email } = input;
+  const { site, locale, name, logoPath, email } = input;
   return graph(
     {
       '@type': 'WebSite',
-      '@id': `${origin}/#website`,
+      '@id': joinUrl('/#website', site),
       name,
-      url: `${origin}/${locale}`,
+      url: joinUrl(`/${locale}`, site),
       inLanguage: locale,
-      publisher: { '@id': `${origin}/#org` },
+      publisher: { '@id': joinUrl('/#org', site) },
     },
     {
-      '@type': 'Organization',
-      '@id': `${origin}/#org`,
-      name,
-      url: origin,
-      logo: { '@type': 'ImageObject', url: logoUrl },
+      ...organizationNode(site, name),
+      logo: { '@type': 'ImageObject', url: joinUrl(logoPath, site) },
       email,
     },
   );
@@ -156,7 +167,8 @@ export function spotJsonLd(spot: SpotLd): JsonLdNode {
  * and is a communication app.
  */
 export function videochatJsonLd(input: {
-  origin: string;
+  /** The portal's address: the organization is the portal's. */
+  site: string;
   url: string;
   locale: string;
   name: string;
@@ -164,7 +176,7 @@ export function videochatJsonLd(input: {
   organization: string;
   faq: readonly { q: string; a: string }[];
 }): JsonLdNode {
-  const { origin, url, locale, name, description, organization, faq } = input;
+  const { site, url, locale, name, description, organization, faq } = input;
   return graph(
     {
       '@type': 'WebApplication',
@@ -175,13 +187,12 @@ export function videochatJsonLd(input: {
       inLanguage: locale,
       applicationCategory: 'CommunicationApplication',
       operatingSystem: 'Web',
-      browserRequirements: 'A camera and a modern browser (WebRTC)',
       isFamilyFriendly: false,
       audience: { '@type': 'PeopleAudience', suggestedMinAge: 18 },
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
-      publisher: { '@id': `${origin}#org` },
+      publisher: { '@id': joinUrl('/#org', site) },
     },
-    { '@type': 'Organization', '@id': `${origin}#org`, name: organization, url: origin },
+    organizationNode(site, organization),
     {
       '@type': 'FAQPage',
       '@id': `${url}#faq`,

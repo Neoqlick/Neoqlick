@@ -85,17 +85,19 @@ describe('breadcrumbJsonLd and itemListJsonLd', () => {
 
 describe('portalJsonLd', () => {
   const data = portalJsonLd({
-    origin: 'https://neoqlick.com',
+    site: 'https://neoqlick.com/',
     locale: 'es',
     name: 'Neoqlick',
-    logoUrl: 'https://neoqlick.com/neoqlick/png/neoqlick-symbol-512.png',
+    logoPath: '/neoqlick/png/neoqlick-symbol-512.png',
     email: 'hello@neoqlick.com',
   }) as { '@graph': Record<string, unknown>[] };
 
   it('is a WebSite and an Organization that refer to each other', () => {
     const [site, org] = data['@graph'];
+    expect(JSON.stringify(data)).not.toContain('com//');
     expect(site).toMatchObject({
       '@type': 'WebSite',
+      '@id': 'https://neoqlick.com/#website',
       name: 'Neoqlick',
       url: 'https://neoqlick.com/es',
       publisher: { '@id': org?.['@id'] },
@@ -103,7 +105,7 @@ describe('portalJsonLd', () => {
     expect(org).toMatchObject({
       '@type': 'Organization',
       name: 'Neoqlick',
-      url: 'https://neoqlick.com',
+      url: 'https://neoqlick.com/',
       logo: { url: 'https://neoqlick.com/neoqlick/png/neoqlick-symbol-512.png' },
     });
   });
@@ -166,7 +168,7 @@ describe('spotJsonLd', () => {
 
 describe('videochatJsonLd', () => {
   const data = videochatJsonLd({
-    origin: 'https://videochat.neoqlick.com',
+    site: 'https://neoqlick.com',
     url: 'https://videochat.neoqlick.com/es',
     locale: 'es',
     name: 'Videochat',
@@ -184,10 +186,38 @@ describe('videochatJsonLd', () => {
       offers: { '@type': 'Offer', price: '0' },
     });
     expect(org).toMatchObject({ '@type': 'Organization', name: 'Neoqlick' });
+    expect(JSON.stringify(data)).not.toContain('browserRequirements');
     expect(faq).toMatchObject({
       '@type': 'FAQPage',
       mainEntity: [{ name: 'Q?', acceptedAnswer: { text: 'A.' } }],
     });
+  });
+});
+
+describe('one Organization', () => {
+  it('has the same @id in the portal block and in the video chat block, and is its publisher', () => {
+    const portal = portalJsonLd({
+      site: 'https://neoqlick.com',
+      locale: 'en',
+      name: 'Neoqlick',
+      logoPath: '/l.png',
+      email: 'a@b.c',
+    }) as { '@graph': Record<string, unknown>[] };
+    const video = videochatJsonLd({
+      site: 'https://neoqlick.com/',
+      url: 'https://videochat.neoqlick.com/en',
+      locale: 'en',
+      name: 'V',
+      description: 'd',
+      organization: 'Neoqlick',
+      faq: [],
+    }) as { '@graph': Record<string, unknown>[] };
+    const portalOrg = portal['@graph'].find((node) => node['@type'] === 'Organization');
+    const videoOrg = video['@graph'].find((node) => node['@type'] === 'Organization');
+    const app = video['@graph'].find((node) => node['@type'] === 'WebApplication');
+    expect(portalOrg?.['@id']).toBe('https://neoqlick.com/#org');
+    expect(videoOrg?.['@id']).toBe(portalOrg?.['@id']);
+    expect(app?.publisher).toEqual({ '@id': portalOrg?.['@id'] });
   });
 });
 

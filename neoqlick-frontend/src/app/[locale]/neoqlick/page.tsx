@@ -74,10 +74,10 @@ export default async function PortalHomePage({ params }: PageProps) {
     <>
       <JsonLd
         data={portalJsonLd({
-          origin: env.SITE_URL,
+          site: env.SITE_URL,
           locale,
           name: BRAND.name,
-          logoUrl: `${env.SITE_URL}/neoqlick/png/neoqlick-symbol-512.png`,
+          logoPath: '/neoqlick/png/neoqlick-symbol-512.png',
           email: CONTACT_EMAIL,
         })}
       />

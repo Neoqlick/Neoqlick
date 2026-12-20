@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { getTranslations } from 'next-intl/server';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { BRAND } from '@/lib/brand';
+import { env } from '@/lib/env';
 import { videochatJsonLd } from '@/lib/structured-data';
 import { Button } from '@/components/ui/Button';
 import { LandingAccountButtons } from '@/components/adult/LandingAccountButtons';
@@ -12,7 +13,7 @@ import { InstallApp } from '@/components/videochat/InstallApp';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatOnline } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
-import { webappMetadata, webappOrigin, webappUrl } from '@/lib/webapp-seo';
+import { webappMetadata, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 import { VideochatArt } from '@/components/landing/VideochatArt';
 import {
@@ -62,7 +63,7 @@ export default async function VideochatLandingPage({ params }: PageProps) {
     <LandingPage>
       <JsonLd
         data={videochatJsonLd({
-          origin: webappOrigin('videochat'),
+          site: env.SITE_URL,
           url: webappUrl('videochat', locale),
           locale,
           name: meta('metaSuffix'),
