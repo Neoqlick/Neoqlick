@@ -39,7 +39,7 @@ describe.each([
     expect(text('pt')).not.toMatch(/Você|você|conexão|sua\b/);
     // Brazilian Portuguese says você and conexão, never tu or ligação.
     expect(text('pt-BR')).toContain('Você está offline');
-    expect(text('pt-BR')).toContain('Verifique sua conexão e tente novamente.');
+    expect(text('pt-BR')).toContain('Verifique sua conexão e tente de novo.');
     expect(text('pt-BR')).not.toMatch(/\b[Ee]stás\b|\bverifica\b|\btua\b|ligação/);
   });
 

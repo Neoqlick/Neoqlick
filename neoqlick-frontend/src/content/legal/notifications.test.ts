@@ -64,12 +64,11 @@ const SENTENCES: Record<
       '**O teu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou.**',
   },
   'pt-br': {
-    keeps: 'o centro de notificações guarda',
-    days: '**durante 30 dias, lida ou não, e depois a apaga**',
-    who: 'e, quando foi causada por uma pessoa, quem,',
-    push: 'nunca nomeia a app, uma pessoa nem o conteúdo',
-    device:
-      '**O seu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou.**',
+    keeps: 'a central de notificações guarda',
+    days: '**por 30 dias, lida ou não, e depois a exclui**',
+    who: 'quando uma pessoa a causou, quem foi,',
+    push: 'nunca cita o app, uma pessoa nem o conteúdo',
+    device: '**Seu dispositivo ainda pode mostrar qual site ou app instalado a enviou.**',
   },
 };
 

@@ -147,8 +147,8 @@ const COPY: Record<
   'pt-br': {
     signoff: ['Atenciosamente,', 'A equipe Neoqlick'],
     buttonFallback: 'Se o botão não funcionar, copie este link no seu navegador:',
-    replyable: 'Dúvidas? Basta responder a este email.',
-    unsubscribePrompt: 'Não quer mais receber estes emails?',
+    replyable: 'Dúvidas? Basta responder a este e-mail.',
+    unsubscribePrompt: 'Não quer mais receber estes e-mails?',
     unsubscribe: 'Cancelar assinatura',
   },
 };

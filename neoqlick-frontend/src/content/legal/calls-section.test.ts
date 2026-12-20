@@ -64,7 +64,7 @@ const CALLS_HEADING = {
   de: 'Videoanrufe',
   it: 'Videochiamate',
   pt: 'Videochamadas',
-  'pt-br': 'Videochamadas',
+  'pt-br': 'Chamadas de vídeo',
 } as const;
 const ENDS_CALLS = {
   en: 'ends any video call',
@@ -73,7 +73,7 @@ const ENDS_CALLS = {
   de: 'beendet außerdem sofort jeden Videoanruf',
   it: 'termina anche subito qualsiasi videochiamata',
   pt: 'termina de imediato qualquer videochamada',
-  'pt-br': 'termina de imediato qualquer videochamada',
+  'pt-br': 'encerra qualquer chamada de vídeo em que você esteja',
 } as const;
 
 describe('where else the calls are told', () => {

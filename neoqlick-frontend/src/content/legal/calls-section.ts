@@ -138,24 +138,24 @@ Quando inicias ou recebes uma chamada a partir de um match do Swipe ou de uma co
 };
 
 const ptBr: Texts = {
-  terms: `## Videochamadas
+  terms: `## Chamadas de vídeo
 
-A partir de um match do Swipe ou de uma conversa do Cruising você pode ligar à outra pessoa: uma conversa de vídeo privada entre dois adultos, que nunca gravamos.
+A partir de um match do Swipe ou de uma conversa do Cruising, você pode ligar para a outra pessoa: uma conversa de vídeo privada entre dois adultos, que nunca gravamos.
 
-- **Quem pode ligar.** Só quem já te escreveu num chat compartilhado, e só enquanto esse match ou essa conversa existir e nenhum dos dois tiver bloqueado o outro. A outra pessoa decide: pode aceitar, recusar ou não atender, e uma chamada toca durante 30 segundos. Você pode desativar as chamadas nas configurações do seu perfil. Ninguém é informado de por que razão uma chamada não foi atendida.
-- **Limites.** Uma chamada dura no máximo 2 horas, você só pode ter uma chamada de cada vez e há um limite de chamadas que você pode iniciar em cada hora e em cada dia.
-- **Sem gravação.** A Neoqlick não grava as chamadas. Você não deve gravar, fotografar, capturar nem divulgar uma chamada nem nada do que você vê nela: é ilegal e leva ao encerramento da sua conta, além das ações legais que couberem.
-- **As mesmas regras de sempre.** Só adultos, com pleno consentimento, e nada de ilegal, violento ou sem consentimento. Não use uma chamada para pedir dinheiro, ameaçar, chantagear ou pressionar ninguém.
-- **Denunciar e bloquear.** Durante ou depois de uma chamada você pode denunciar a outra pessoa ou bloqueá-la; um bloqueio termina a chamada de imediato. Uma denúncia guarda para a equipe uma cópia dos dados da chamada (quando começou, foi atendida e terminou, e como), e a equipe pode suspender uma conta pelo que acontecer numa chamada.`,
-  privacy: `## Videochamadas
+- **Quem pode ligar.** Só quem já escreveu para você em um chat em comum, e só enquanto esse match ou essa conversa existir e nenhum dos dois tiver bloqueado o outro. Quem recebe decide: pode aceitar, recusar ou não atender, e a chamada toca por 30 segundos. Você pode desativar as chamadas nas configurações do seu perfil. Ninguém é avisado do motivo de uma chamada não ter sido atendida.
+- **Limites.** Uma chamada dura no máximo 2 horas, você só pode ter uma chamada por vez, e há um limite de quantas chamadas você pode iniciar por hora e por dia.
+- **Sem gravação.** A Neoqlick não grava chamadas. Você não pode gravar, fotografar, capturar nem compartilhar uma chamada ou qualquer coisa que veja nela: é ilegal e faz com que sua conta seja encerrada, além de eventuais ações judiciais.
+- **As mesmas regras de sempre.** Só adultos, com consentimento total, e nada ilegal, violento ou sem consentimento. Não use uma chamada para pedir dinheiro, ameaçar, chantagear nem pressionar ninguém.
+- **Denunciar e bloquear.** Durante ou depois de uma chamada, você pode denunciar a outra pessoa ou bloqueá-la; um bloqueio encerra a chamada na hora. Uma denúncia guarda uma cópia dos fatos da chamada (quando começou, foi atendida e terminou, e como) para a equipe, que pode suspender uma conta pelo que acontece em uma chamada.`,
+  privacy: `## Chamadas de vídeo
 
-Quando você inicia ou você recebe uma chamada a partir de um match do Swipe ou de uma conversa do Cruising, tratamos isto:
+Quando você inicia ou atende uma chamada a partir de um match do Swipe ou de uma conversa do Cruising, isto é o que tratamos:
 
-- **O registro de chamadas:** a app, quem ligou a quem, a partir de que match ou conversa, quando a chamada começou, foi atendida e terminou, e como terminou. Guarde-se **30 dias e depois se apaga** (interesse legítimo em prevenir abusos e aplicar os limites de chamadas, artigo 6.º, n.º 1, alínea f), do GDPR). A equipe só o lê através de uma denúncia ou de um caso sobre você, e cada leitura fica registrada. Uma denúncia sobre uma chamada guarda uma cópia desses dados enquanto a denúncia for conservada. A descarga dos seus dados lista as suas chamadas; mostre o nome da outra pessoa só enquanto a conta dela existir e nenhum dos dois tiver bloqueado o outro, e nunca diz por que razão uma chamada que você iniciou não foi atendida.
-- **Nada é gravado.** Nunca gravamos, guardamos nem analisamos o vídeo ou o áudio de uma chamada. Passam pelo servidor de multimídia da Neoqlick, cifrados entre o seu dispositivo e o servidor (não de ponta a ponta), pelo que a outra pessoa nunca vê o seu endereço IP nem você o dela.
-- **Câmera e microfone.** O seu navegador os pede, e só se usam na página da chamada, depois de iniciar ou aceitar uma chamada.
-- **Notificações.** Uma chamada recebida é anunciada por uma notificação push que, como as outras, nunca nomeia a pessoa; ignora as horas de silêncio e o limite diário. O centro de notificações guarda a entrada de uma chamada recebida, e a de uma chamada perdida, durante 30 dias no máximo.
-- **Base jurídica e as suas escolha.** Prestar a chamada que você pede se baseia no artigo 6.º, n.º 1, alínea b), do GDPR. Você pode desativar as chamadas nas configurações do seu perfil, e apagar a sua conta apaga as suas chamadas.`,
+- **O registro de chamadas:** o app, quem ligou para quem, de qual match ou conversa, quando a chamada começou, foi atendida e terminou, e como terminou. Ele é guardado por **30 dias e depois excluído** (interesse legítimo em prevenir abusos e aplicar os limites das chamadas, artigo 6.1.f do RGPD). A equipe só o lê por meio de uma denúncia ou de um caso sobre você, e cada leitura é registrada. Uma denúncia sobre uma chamada guarda uma cópia desses fatos enquanto a denúncia for guardada. O download dos seus dados lista suas chamadas; ele mostra o nome da outra pessoa só enquanto a conta dela existir e nenhum dos dois tiver bloqueado o outro, e nunca diz por que uma chamada que você iniciou não foi atendida.
+- **Nada é gravado.** Nunca gravamos, armazenamos nem analisamos o vídeo ou o áudio de uma chamada. Eles passam pelo servidor de mídia da própria Neoqlick, criptografados entre seu dispositivo e o servidor (não de ponta a ponta), de modo que a outra pessoa nunca vê seu endereço IP e você nunca vê o dela.
+- **Câmera e microfone.** Seu navegador pede acesso a eles, que são usados só na página da chamada, depois que você inicia ou aceita uma chamada.
+- **Notificações.** Uma chamada recebida é anunciada por uma notificação push que, como as outras, nunca cita a pessoa; ela ignora o horário silencioso e o limite diário. A central de notificações guarda o registro de uma chamada recebida, e de uma perdida, por no máximo 30 dias.
+- **Base legal e suas escolhas.** Oferecer a chamada que você pede é o artigo 6.1.b do RGPD. Você pode desativar as chamadas nas configurações do seu perfil, e excluir sua conta exclui suas chamadas.`,
 };
 
 const TEXTS: Record<AppLocale, Texts> = { en, es, fr, de, it, pt, 'pt-br': ptBr };

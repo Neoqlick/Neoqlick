@@ -294,49 +294,49 @@ export const madrid: CityContent = {
     },
     'pt-br': {
       intro: [
-        'Madrid é a capital de Espanha. Esta página reúne os locais de Madrid presentes na Neoqlick, adicionados pela equipe da Neoqlick ou propostos por membros, para que os adultos vejam o que está no mapa antes de irem seja onde for.',
-        'Cada local tem um tipo, uma avaliação quando algum membro a deu e um ponto no mapa. Nada disto é um convite a infringir a lei: é informação para maiores de 18 anos, e as regras de cada espaço e do país vêm sempre primeiro.',
+        'Madri é a capital da Espanha. Esta página lista os lugares de Madri na Neoqlick, adicionados pela equipe da Neoqlick ou sugeridos por membros, para que adultos vejam o que há no mapa antes de ir a qualquer lugar.',
+        'Cada lugar tem um tipo, uma nota quando os membros já deram uma e um ponto no mapa. Nada disso é um convite para infringir a lei: é informação para maiores de 18 anos, e as regras de cada estabelecimento e do país sempre vêm primeiro.',
       ],
       grouping:
-        'Na Neoqlick cada local tem um único tipo, escolhido quando o local é adicionado. Alguns tipos são espaços com a sua própria porta e regras da casa, como saunas, bares e boates ou cinemas; os restantes abrangem tudo o resto. Abaixo ficam os tipos que Madrid tem neste momento e quantos locais reúne cada um; cada tipo abre essa parte da lista.',
+        'Na Neoqlick, cada lugar tem exatamente um tipo, escolhido quando o lugar é adicionado. Alguns tipos são estabelecimentos com porta e regras da casa próprias, como saunas, bares e baladas ou cinemas; os demais cobrem todo o resto. Abaixo estão os tipos que Madri tem agora e quantos lugares cada um reúne; um tipo abre essa parte da lista.',
       safety: [
         {
-          title: 'Conhece as regras antes de ir',
-          text: 'Saunas, bares, boates e cinemas definem as suas próprias regras e podem pedir identificação à porta. Cumpra-as e siga as indicações do pessoal. A atividade sexual à vista de outras pessoas pode ser uma infração legal em muitos países, por isso fica pelos espaços onde é permitida.',
+          title: 'Conheça as regras antes de ir',
+          text: 'Saunas, bares, baladas e cinemas definem as próprias regras da casa e podem pedir documento de identidade na porta. Siga-as e as instruções dos funcionários. Atividade sexual à vista de outras pessoas pode ser crime em muitos países, então fique em espaços onde isso é permitido.',
         },
         {
-          title: 'O consentimento é um sim claro',
-          text: 'Só conta um sim claro, e pode mudar a qualquer momento. Pergunta, ouça e toma um não, ou um silêncio, como um não. Não pressione ninguém e te vai embora se alguém não respeitar a sua resposta.',
+          title: 'Consentimento é um sim claro',
+          text: 'Só um sim claro vale, e ele pode mudar a qualquer momento. Pergunte, escute e entenda um não, ou o silêncio, como um não. Nunca pressione ninguém e vá embora se alguém não respeitar sua resposta.',
         },
         {
-          title: 'Só adultos, e com privacidade',
-          text: 'Todas as pessoas que encontrar devem ter 18 anos ou mais; à mínima dúvida, te afasta e denuncia. Não tire fotos nem faça vídeos de ninguém e não compartilhe nomes ou dados de outras pessoas sem o acordo delas.',
+          title: 'Somente adultos, e com privacidade',
+          text: 'Todas as pessoas que você encontrar precisam ter 18 anos ou mais; se houver a menor dúvida, vá embora e denuncie. Não tire fotos nem grave vídeos de pessoas, e não compartilhe o nome nem os dados de ninguém sem a concordância da pessoa.',
         },
         {
-          title: 'Cuide da saúde e dos seus planos',
-          text: 'Use preservativo, pergunta ao seu médico ou a um serviço de saúde sexual por testes regulares e opções de prevenção, e evita misturar álcool ou drogas com sexo, que dificultam o consentimento e o discernimento. Se você vai encontrar você com alguém, use no Cruising o temporizador «Vigie-me»: se não o terminar a tempo, os seus contatos de confiança recebem um email.',
+          title: 'Cuide da sua saúde e dos seus planos',
+          text: 'Use camisinha, pergunte ao seu médico ou a um serviço de saúde sexual sobre exames regulares e opções de prevenção, e evite misturar álcool ou drogas com sexo, o que torna o consentimento e o discernimento mais difíceis. Se for encontrar alguém, use o temporizador “Check on me” do Cruising: se você não o encerrar a tempo, seus contatos de confiança recebem um e-mail.',
         },
       ],
       faq: [
         {
-          q: 'Quem decide que locais de Madrid aparecem?',
-          a: 'A equipe da Neoqlick acrescenta locais por si e os membros podem propor outros; a equipe analisa cada proposta antes de a publicar. Não são aceite locais perto de escolas ou parques infantis nem pensados para crianças, e na dúvida a equipe recusa a proposta.',
+          q: 'Quem decide quais lugares de Madri são listados?',
+          a: 'A equipe da Neoqlick adiciona lugares por conta própria, e os membros podem sugerir outros; a equipe analisa cada sugestão antes de ela ser publicada. Lugares perto de escolas ou playgrounds, ou voltados para crianças, não são aceitos, e a equipe rejeita uma sugestão na dúvida.',
         },
         {
-          q: 'Posso confiar nos dados de um local?',
-          a: 'As descrições vêm das importações da equipe e dos membros, e as coisas mudam, por isso vê-as como uma orientação, não como uma garantia. Se você entrou no Cruising, use «Sugerir uma correção» na seção «Algo errado?» da página do local; a equipe analisa o pedido. E é possível pedir-nos, com ou sem conta, que retiremos um local.',
+          q: 'Posso confiar nos detalhes de um lugar?',
+          a: 'As descrições vêm das importações da equipe e dos membros, e as coisas mudam, então trate-as como um guia, não como uma promessa. Se você já entrou no Cruising, use “Sugerir uma correção” na seção “Algo errado?” da página do lugar; a equipe analisa. Qualquer pessoa, com ou sem conta, também pode pedir que removamos um lugar.',
         },
         {
-          q: 'Porque é que alguns locais têm avaliação e outros não?',
-          a: 'A avaliação aparece quando um membro avaliou o local; a página pública mostra a média e o número de avaliações em que se baseia. O texto das avaliações só é visível para os membros que entraram no Cruising.',
+          q: 'Por que alguns lugares mostram uma nota e outros não?',
+          a: 'Uma nota aparece quando um membro avalia o lugar; a página pública mostra a média e em quantas avaliações ela se baseia. O texto das avaliações só é visível para membros que entraram no Cruising.',
         },
         {
           q: 'Preciso de uma conta para ver a lista?',
-          a: 'Não: a lista, o mapa e os filtros por tipo são públicos. Para ler avaliações, propor um local, denunciar algo ou usar a comunidade você precisa de uma conta e de entrar no Cruising, o que implica confirmar que você tem 18 anos ou mais. A sua data de nascimento é verificada no registro e só se guarda o ano.',
+          a: 'Não: a lista, o mapa e os filtros por tipo são públicos. Para ler avaliações, sugerir um lugar, denunciar algo ou usar a comunidade, é preciso ter uma conta e ter entrado no Cruising, o que significa confirmar que tem 18 anos ou mais. Sua data de nascimento é verificada quando você se cadastra, e só o ano é guardado.',
         },
         {
           q: 'O que é o temporizador de segurança?',
-          a: 'É o temporizador «Vigie-me», na seção Segurança de O meu perfil, no Cruising. Primeiro indicas até dois contatos de confiança, que têm que aceitar um convite por email. Inicie-o antes de um encontro: se o terminar a tempo, ninguém é avisado; se se esgotar, recebem um email com a sua mensagem e, se assim decidir, o local.',
+          a: 'É o temporizador “Check on me”, na seção Segurança de Meu perfil no Cruising. Primeiro você indica até dois contatos de confiança, que precisam aceitar um convite por e-mail. Inicie-o antes de encontrar alguém: se você o encerrar a tempo, ninguém é avisado de nada; se ele acabar, os contatos recebem um e-mail com sua mensagem e, se você decidiu assim, o lugar.',
         },
       ],
     },

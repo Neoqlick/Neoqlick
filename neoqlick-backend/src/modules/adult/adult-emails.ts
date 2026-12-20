@@ -185,28 +185,28 @@ const COPY: Record<AccountLocale, AdultCopy> = {
   'pt-br': {
     notices: {
       'verification-approved': {
-        subject: 'Você está verificado nas apps 18+ da Neoqlick',
-        body: 'A equipe verificou a sua foto: a partir de agora o seu perfil tem o selo «Verificado» nas três apps. A foto fica guardada em privado enquanto a verificação estiver ativa; só a equipe a vê.',
+        subject: 'Você está verificado nos apps 18+ da Neoqlick',
+        body: 'A equipe conferiu sua foto: a partir de agora seu perfil tem o selo de "Verificado" nos três apps. A foto fica guardada de forma privada enquanto sua verificação valer; só a equipe a vê.',
       },
       'verification-rejected': {
-        subject: 'A sua foto de verificação não foi aprovada',
-        body: 'A equipe não pôde aprovar a sua foto e a apagou. Você pode enviar outra seguindo as instruções da tela de verificação.',
+        subject: 'Sua foto de verificação não foi aprovada',
+        body: 'A equipe não conseguiu aprovar sua foto e a excluiu. Você pode enviar outra, seguindo as instruções da tela de verificação.',
       },
       'verification-withdrawn': {
-        subject: 'A sua verificação nas apps 18+ da Neoqlick foi retirada',
-        body: 'O seu perfil já não tem o selo «Verificado» nas três apps e a foto foi apagada. Você pode enviar outra seguindo as instruções da tela de verificação.',
+        subject: 'Sua verificação nos apps 18+ da Neoqlick foi retirada',
+        body: 'Seu perfil não tem mais o selo de "Verificado" nos três apps, e a foto foi excluída. Você pode enviar outra, seguindo as instruções da tela de verificação.',
       },
       suspended: {
-        subject: 'O seu acesso às apps 18+ da Neoqlick está suspenso',
-        body: 'A equipe suspendeu o seu acesso às apps 18+ da Neoqlick depois de analisar o que aconteceu.',
+        subject: 'Seu acesso aos apps 18+ da Neoqlick está suspenso',
+        body: 'A equipe suspendeu seu acesso aos apps 18+ da Neoqlick depois de analisar o que aconteceu.',
       },
     },
     noteTitle: 'Nota da equipe',
     reasonTitle: 'Motivo',
     unconfirmed:
-      'A equipe não conseguiu confirmar que a pessoa na sua foto de verificação é maior de idade.',
+      'A equipe não conseguiu confirmar que a pessoa da sua foto de verificação é adulta.',
     until: 'Até',
-    permanent: 'Até a equipe revogar',
+    permanent: 'Até a equipe levantar a suspensão',
   },
 };
 

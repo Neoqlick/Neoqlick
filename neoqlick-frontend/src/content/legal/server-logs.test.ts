@@ -15,7 +15,7 @@ const SENTENCES: Record<AppLocale, string> = {
   it: '- **Registri dei server:** ogni richiesta ai nostri server viene registrata con l’indirizzo IP, l’indirizzo richiesto (la pagina o il contenuto aperto), il browser e l’ora, per sicurezza e per prevenire gli abusi, e conservata per 14 giorni; le password e ciò che scrivi o invii nei moduli e nei messaggi non vi vengono mai scritti; una ricerca digitata sulla mappa fa parte dell’indirizzo richiesto.',
   pt: '- **Registos dos servidores:** cada pedido aos nossos servidores é registado com o endereço IP, o endereço pedido (a página ou o conteúdo aberto), o navegador e a hora, por segurança e para evitar abusos, e conservado durante 14 dias; as palavras-passe e o que escreves ou envias em formulários e mensagens nunca são escritos neles; uma pesquisa escrita no mapa faz parte do endereço pedido.',
   'pt-br':
-    '- **Registros dos servidores:** cada pedido aos nossos servidores é registrado com o endereço IP, o endereço pedido (a página ou o conteúdo aberto), o navegador e a hora, por segurança e para evitar abusos, e conservado durante 14 dias; as senhas e o que você escreve ou você envia em formulários e mensagens nunca são escritos neles; uma pesquisa escrita no mapa faz parte do endereço pedido.',
+    '- **Logs do servidor:** cada requisição aos nossos servidores é registrada com o endereço IP, o endereço solicitado (a página ou o conteúdo aberto), o navegador e o horário, por segurança e para impedir abusos, e guardada por 14 dias; as senhas e o que você escreve ou envia em formulários e mensagens nunca são gravados neles; uma busca digitada no mapa faz parte do endereço solicitado.',
 };
 
 describe('the account privacy policy on server logs', () => {
