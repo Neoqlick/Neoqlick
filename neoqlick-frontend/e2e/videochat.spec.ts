@@ -8,7 +8,7 @@ import {
   runTag,
   signIn,
 } from './helpers';
-import { testPng } from './images';
+import { sendVerificationPhoto } from './verification';
 
 /*
  * The video chat on its own host (videochat.neoqlick.localhost: browsers send *.localhost to this machine)
@@ -567,14 +567,7 @@ test('a person gets the verified badge from a photo the team approves', async ({
     await expect(kim.getByRole('heading', { name: 'Tu semana' })).toBeVisible();
     await kim.goto('/es/me/verification');
     // The username comes from the account: the photo can be sent at once.
-    await kim.getByLabel('Elige la foto').setInputFiles({
-      name: 'me.png',
-      mimeType: 'image/png',
-      buffer: testPng(21),
-    });
-    await kim.getByLabel(/Soy yo y la envío/).check();
-    await kim.getByRole('button', { name: 'Enviar para revisar' }).click();
-    await expect(kim.getByText('Estamos revisando tu foto.')).toBeVisible({ timeout: 20_000 });
+    await sendVerificationPhoto(kim, 22);
 
     // The team approves it from the moderation page (admin host).
     const adminContext = await browser.newContext({ baseURL: adminUrl() });
@@ -588,8 +581,7 @@ test('a person gets the verified badge from a photo the team approves', async ({
     await expect(item).toBeHidden();
 
     await kim.reload();
-    await expect(kim.getByText('Tu perfil está verificado')).toBeVisible();
-    await expect(kim.getByTitle('Perfil verificado por el equipo')).toBeVisible();
+    await expect(kim.getByText(/^Verificado: la insignia aparece en las tres apps/)).toBeVisible();
   } finally {
     await leave();
     await deleteNeoqlickUser(request, user);

@@ -101,9 +101,10 @@ export class SwipeAdminController {
   @Get('verifications/:userId/file')
   @Header('Cache-Control', 'private, no-store')
   async verificationFile(
+    @CurrentUser() user: AuthUser,
     @Param({ schema: userIdParamSchema }) params: UserIdParam,
   ): Promise<StreamableFile> {
-    return privateImage(await this.verification.adminFile(params.userId));
+    return privateImage(await this.verification.adminFile(user, params.userId));
   }
 
   @Post('verifications/:userId')
@@ -356,8 +357,13 @@ export class SwipeAdminController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: acceptAppealSchema }) body: AcceptAppealInput,
   ): Promise<void> {
-    return this.notices.acceptAppeal(user, params.id, body.answer, (actor, userId, now, reason) =>
-      this.swipe.unsuspend(actor, userId, now, reason),
+    return this.notices.acceptAppeal(
+      user,
+      params.id,
+      body.answer,
+      (actor, userId, now, reason) => this.swipe.unsuspend(actor, userId, now, reason),
+      new Date(),
+      (userId, now) => this.swipe.assertUnsuspendAllowed(userId, now),
     );
   }
 

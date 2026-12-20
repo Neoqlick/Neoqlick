@@ -478,13 +478,6 @@ describe('CruisingMediaService', () => {
   });
 
   describe('verification (one per account)', () => {
-    it('hands the photo to the shared verification and deletes the received file', async () => {
-      const file = await t.received(await png('#00a'));
-      expect(await t.service.uploadVerification(ME, file, NOW)).toEqual({ status: 'PENDING' });
-      expect(t.verification.upload).toHaveBeenCalledWith(ME, 'CRUISING', expect.any(Buffer), NOW);
-      expect(await t.workFiles()).toEqual([]);
-    });
-
     it('writes a decision in the notification centre of Cruising members only', async () => {
       t.service.onApplicationBootstrap();
       t.events.verification.next({ userId: ME, status: 'APPROVED' });

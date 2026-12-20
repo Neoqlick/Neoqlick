@@ -110,9 +110,9 @@ export class UsersService {
     if (actor.id === id) throw new BadRequestException('You cannot delete your own account');
     // 18+ apps: an email hash stays after a serious suspension, serious cases
     // detach atomically inside the deletion transaction, and the verification photo goes.
-    await this.adultSafety.beforeAccountDeletion(id, user.email);
+    const photo = await this.adultSafety.beforeAccountDeletion(id, user.email);
     await this.repository.delete(id, this.adultSafety.accountDeletionCallback(id));
-    this.adultSafety.afterAccountDeletion(id);
+    await this.adultSafety.afterAccountDeletion(id, photo, user.email);
     await this.activity.record(actor, {
       action: 'user.deleted',
       targetId: id,

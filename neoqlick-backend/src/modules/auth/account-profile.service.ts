@@ -11,7 +11,6 @@ import { isUniqueViolation } from '../../common/unique-violation.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { AccountGender, User } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
-import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { AccountProfileRepository } from './account-profile.repository.js';
 import { USERNAME_PATTERN, type CompletionInput, type UpdateProfileInput } from './auth.schemas.js';
 import { usernameTakenError, UsernameService } from './username.service.js';
@@ -56,7 +55,6 @@ export class AccountProfileService {
     private readonly repository: AccountProfileRepository,
     private readonly usernames: UsernameService,
     private readonly activity: ActivityService,
-    private readonly verification: AdultVerificationService,
   ) {}
 
   async profile(userId: string): Promise<SharedProfile> {
@@ -123,7 +121,6 @@ export class AccountProfileService {
     }
     if (username !== undefined) {
       await this.usernames.logChange(saved, user.username);
-      await this.verification.nameChanged(user.id, now);
     }
     if (birthYear !== undefined) await this.logBirthYear(actor, user, user.birthYear, birthYear);
     return this.viewOf(saved);

@@ -9,6 +9,9 @@ import { formBoolean, formValues, zodFieldErrors, type FormState } from '@/lib/f
 
 /** Helpers shared by the portal/admin Server Actions. */
 
+/** The API's code for lifting a reported possible-minor suspension without the confirmation. */
+export const AUTHORITY_HOLD_CODE = 'AUTHORITY_HOLD_CONFIRMATION_REQUIRED';
+
 /** Form state for a failed local (Zod) validation: translated field errors plus the echoed input. */
 export async function invalidState(
   error: z.ZodError,
@@ -39,6 +42,12 @@ export async function failedState(
   const values = formValues(formData, ['password']);
   if (!isApiError(error) || error.status >= 500) {
     return { status: 'error', message: tc('genericError'), values };
+  }
+  // A suspension lifted from an app's own screen (or an accepted appeal) of a possible-minor case
+  // that was reported to the authorities: nothing changed, the lift is made from the Adult page.
+  if (error.status === 400 && error.code === AUTHORITY_HOLD_CODE) {
+    const ta = await getTranslations({ locale, namespace: 'Admin.errors' });
+    return { status: 'error', message: ta('authorityHold'), values };
   }
   // A new password found in a data breach is said in the user's language.
   const tv = await getTranslations({ locale, namespace: 'Validation' });

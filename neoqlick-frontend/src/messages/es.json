@@ -206,7 +206,7 @@
     "emailDisposable": "No aceptamos correos temporales. Usa tu correo de siempre.",
     "username": {
       "label": "Nombre de usuario",
-      "hint": "Entre 3 y 20 caracteres: letras sin acentos, números y guion bajo. Es tu nombre en Cruising, Swipe y Videochat (en Videochat puedes ocultarlo). Puedes cambiarlo cuando quieras; el anterior sigue siendo tuyo durante 14 días. Si lo cambias, se retira tu insignia de Verificado hasta que te verifiques de nuevo.",
+      "hint": "Entre 3 y 20 caracteres: letras sin acentos, números y guion bajo. Es tu nombre en Cruising, Swipe y Videochat (en Videochat puedes ocultarlo). Puedes cambiarlo cuando quieras; el anterior sigue siendo tuyo durante 14 días.",
       "checking": "Comprobando…",
       "available": "@{username} está libre.",
       "yours": "@{username} es tu nombre de usuario.",
@@ -504,7 +504,8 @@
     "forbidden": "Este panel es solo para administradores de Neoqlick. Tu cuenta no tiene acceso.",
     "errors": {
       "unknownDecision": "No se reconoce esa acción, así que no se ha hecho nada. Recarga la página e inténtalo de nuevo.",
-      "invalidInput": "Faltan datos o no son válidos, así que no se ha hecho nada."
+      "invalidInput": "Faltan datos o no son válidos, así que no se ha hecho nada.",
+      "authorityHold": "Este caso se denunció a las autoridades, así que no ha cambiado nada. Levanta la suspensión desde la página de la persona en Seguridad +18, donde confirmas que ninguna autoridad ha pedido conservar la foto."
     },
     "loadError": {
       "message": "No se ha podido cargar esta sección.",
@@ -515,7 +516,8 @@
       "users": "Usuarios",
       "videochat": "Videochat",
       "swipe": "Swipe",
-      "cruising": "Cruising"
+      "cruising": "Cruising",
+      "adult": "Seguridad +18"
     },
     "home": {
       "title": "Moderación",
@@ -905,7 +907,7 @@
         },
         {
           "title": "5. Privacidad",
-          "body": "El vídeo y el audio pasan siempre por el servidor de retransmisión de Neoqlick, cifrados, así que la otra persona nunca ve tu dirección IP, y no se graban. Nadie ve tu nombre real ni tu correo. Las personas con las que hablas, que no conoces, y tus contactos ven tu nombre de usuario, el mismo que tienes en Cruising y Swipe, así que podrían buscarte allí. Puedes ocultarlo cuando quieras en Privacidad, dentro de Mi perfil: se aplica la próxima vez que entres en la sala. Si ya habías entrado antes de esta versión de las normas, tu nombre de usuario sigue oculto o visible, como lo tenías. También ven tu género, idioma e intereses si los indicas, y tu insignia de Verificado. Guardamos tu cuenta, cuándo confirmaste tu edad y aceptaste estas normas, tus bloqueos y los reportes, que incluyen los últimos mensajes de texto de esa llamada. La fecha de nacimiento no se guarda: en tu cuenta solo queda su año. Las personas con las que hablas ven el país desde el que te conectas, deducido de tu conexión y sin guardarlo.",
+          "body": "El vídeo y el audio pasan siempre por el servidor de retransmisión de Neoqlick, cifrados, así que la otra persona nunca ve tu dirección IP, y no se graban. Nadie ve tu nombre real ni tu correo. Las personas con las que hablas, que no conoces, y tus contactos ven tu nombre de usuario, el mismo que tienes en Cruising y Swipe, así que podrían buscarte allí. Puedes ocultarlo cuando quieras en Privacidad, dentro de Mi perfil: se aplica la próxima vez que entres en la sala. Si ya habías entrado antes de esta versión de las normas, tu nombre de usuario sigue oculto o visible, como lo tenías. También ven tu género, idioma e intereses si los indicas, y tu insignia de Verificado. Guardamos tu cuenta, cuándo confirmaste tu edad y aceptaste estas normas, tus bloqueos y los reportes, que incluyen los últimos mensajes de texto de esa llamada. La fecha de nacimiento no se guarda: en tu cuenta solo queda su año. Las personas con las que hablas ven el país desde el que te conectas, deducido de tu conexión y sin guardarlo. La foto de verificación opcional (de cuerpo entero y sin ropa) se trata como se explica en «Seguridad en las apps +18 de Neoqlick».",
           "link": "Mostrar u ocultar mi nombre de usuario en Privacidad"
         },
         {
@@ -914,7 +916,7 @@
         },
         {
           "title": "7. Seguridad entre las apps +18 de Neoqlick",
-          "body": "Neoqlick tiene tres apps +18 con la misma cuenta: Cruising, Swipe y el videochat. Un bloqueo en una vale en las tres, en los dos sentidos. Una suspensión por menores, contenido sin consentimiento o contenido ilegal vale en las tres con la misma fecha de fin, y además te impide entrar en una app que no habías usado. Una sola verificación da la insignia de «Verificado» en las tres; su foto se guarda en privado mientras la verificación siga vigente (solo la ve el equipo) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta (el videochat la borraba al revisarla). Si borras tu cuenta mientras tienes una suspensión grave, guardamos un hash con clave de tu correo, no el correo, durante lo que dure la suspensión o 2 años si era permanente, para que esa cuenta no pueda volver a entrar en las apps +18; escribe a hello@neoqlick.com si crees que es un error. Al moderar, el equipo ve las denuncias y las suspensiones de una persona en las tres apps. No se comparte nada más entre ellas."
+          "body": "Neoqlick tiene tres apps +18 con la misma cuenta: Cruising, Swipe y el videochat. Un bloqueo en una vale en las tres, en los dos sentidos. Una suspensión por menores, contenido sin consentimiento o contenido ilegal vale en las tres con la misma fecha de fin, y además te impide entrar en una app que no habías usado. Una sola verificación da la insignia de «Verificado» en las tres; su foto se guarda en privado mientras la verificación siga vigente (solo la ve el equipo y cada apertura queda registrada) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta, salvo cuando la ley obliga a conservarla (una foto que pueda mostrar a un menor se aparta y se entrega a las autoridades) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta (el videochat la borraba al revisarla). Si borras tu cuenta mientras tienes una suspensión grave, guardamos un hash con clave de tu correo, no el correo, durante lo que dure la suspensión o 2 años si era permanente, para que esa cuenta no pueda volver a entrar en las apps +18; escribe a hello@neoqlick.com si crees que es un error. Al moderar, el equipo ve las denuncias y las suspensiones de una persona en las tres apps. No se comparte nada más entre ellas."
         },
         {
           "title": "8. Por qué lo tratamos y tu consentimiento",
@@ -1176,28 +1178,7 @@
         "invited": "Invitado"
       }
     },
-    "verified": "Perfil verificado por el equipo",
-    "verification": {
-      "title": "Insignia de verificado",
-      "status": {
-        "NONE": "Opcional: verifica tu perfil y quien hable contigo verá una insignia junto a tu nombre de usuario.",
-        "PENDING": "Estamos revisando tu foto. Te avisaremos por email.",
-        "APPROVED": "Tu perfil está verificado en todas las apps +18 de Neoqlick: los demás ven la insignia junto a tu nombre de usuario.",
-        "REJECTED": "No hemos podido aprobar tu foto. Envía otra siguiendo las instrucciones."
-      },
-      "lead": "Hazte una foto sujetando un papel en el que se lea «{nickname}», «Neoqlick» y la fecha de hoy, con tu cara a la vista. Solo la ve el equipo y la guardamos en privado mientras la verificación siga vigente.",
-      "nicknameFirst": "Primero elige tu nombre de usuario en <link>el perfil de tu cuenta</link>.",
-      "pick": "Elige la foto",
-      "consent": "Soy yo y la envío para verificar mi perfil.",
-      "send": "Enviar para revisar",
-      "alt": "Tu foto de verificación",
-      "shared": "Una sola verificación para todas las apps +18 de Neoqlick (Cruising, Swipe y Videochat): la insignia aparece en las tres. Guardamos la foto en privado mientras siga vigente (solo la ve el equipo) y la borramos si se retira o se pierde la verificación, si la sustituyes o si borras tu cuenta.",
-      "errors": {
-        "notAllowed": "No puedes enviarla ahora mismo.",
-        "conflict": "Ya tienes una foto pendiente o aprobada.",
-        "rulesFirst": "Las normas han cambiado: entra en la sala, acéptalas y luego envía la foto."
-      }
-    },
+    "verified": "Verificado. El equipo revisó una foto enviada desde esta cuenta: parece una persona adulta y real. No se comprueba ningún documento de identidad.",
     "stats": {
       "title": "Tu semana",
       "lead": "Tu videochat en los últimos 7 días.",
@@ -1401,16 +1382,6 @@
       "figures": "{reporters, plural, =0 {Sin denuncias} one {# persona la denunció} other {# personas la denunciaron}} · {calls} llamadas en 7 días, {skippedFast} saltadas al instante por la otra persona, {shortCalls} de menos de 10 s · máximo {maxCallsInDay} en un día",
       "open": "Ver ficha y suspender",
       "clear": "No es sospechosa"
-    },
-    "verifications": {
-      "title": "Fotos de verificación",
-      "lead": "Personas que piden la insignia de verificado. Se borra la foto al decidir.",
-      "empty": "No hay fotos por revisar.",
-      "alt": "Foto de verificación",
-      "check": "Comprueba que se ve la cara y un papel con «{nickname}», «Videochat» y una fecha reciente.",
-      "note": "Nota para la persona (opcional; se envía si la rechazas)",
-      "approve": "Aprobar insignia",
-      "reject": "Rechazar"
     }
   },
   "ConfirmEmail": {
@@ -1651,7 +1622,7 @@
       "how2Title": "Desliza",
       "how2": "Derecha o ♥ para dar like a la persona, izquierda o ✕ para pasar; en el ordenador, con las flechas. Cada carta enseña todas sus fotos: usa ‹ y › para verlas.",
       "how3Title": "Comparte las tuyas, si quieres",
-      "how3": "Sube hasta 10 fotos: se publican en cuanto las subes. Si quieres, también puedes enviar una foto de verificación con un papel con tu nombre de usuario para conseguir la insignia de «Verificado».",
+      "how3": "Sube hasta 10 fotos: se publican en cuanto las subes. Si quieres, también puedes enviar una foto que solo ve el equipo para conseguir la insignia de «Verificado».",
       "safetyTitle": "Seguridad",
       "safety1": "Nada se mira antes de publicarse. Lo que se denuncia lo mira una persona. Solo puede aparecer quien sube la foto, y tiene que ser claramente adulto.",
       "safety2": "Cualquier foto se puede denunciar. Una foto denunciada por menor de edad, falta de consentimiento o robo se oculta al momento, y una persona la mira.",
@@ -1666,7 +1637,7 @@
         },
         {
           "title": "Una insignia, si quieres",
-          "body": "Cualquiera puede conseguir la insignia de «Verificado» enviando una foto con un papel con su nombre de usuario; esa foto la mira el equipo. Un perfil sin la insignia no ha sido comprobado por el equipo: la edad la declara cada persona."
+          "body": "Cualquiera puede conseguir la insignia de «Verificado» enviando una foto que solo ve el equipo. Un perfil sin la insignia no ha sido comprobado por el equipo: la edad la declara cada persona."
         },
         {
           "title": "Denuncias miradas por una persona",
@@ -1994,27 +1965,6 @@
       "archiveLink": "Abrir tu archivo",
       "myFlashesLink": "Abrir Mis Flashes"
     },
-    "verification": {
-      "title": "Consigue la insignia de Verificado (opcional)",
-      "status": {
-        "NONE": "No te has verificado. Es opcional: puedes subir fotos sin ello.",
-        "PENDING": "El equipo está mirando tu foto de verificación. Mientras tanto, tus fotos siguen publicadas. Verás la respuesta aquí.",
-        "APPROVED": "Verificado: la insignia aparece en todas las apps +18 de Neoqlick.",
-        "REJECTED": "No hemos aprobado tu foto de verificación. Puedes enviar otra siguiendo las instrucciones; tus fotos siguen publicadas."
-      },
-      "lead": "Hazte una foto sujetando un papel en el que se lea «{nickname}», «Neoqlick» y la fecha de hoy. Tiene que verse bien tu cara o una marca que luego se vea en tus fotos (un tatuaje, por ejemplo). Solo la ve el equipo.",
-      "nicknameFirst": "Primero elige tu nombre de usuario en <link>el perfil de tu cuenta</link>.",
-      "pick": "Elige la foto",
-      "consent": "Soy yo, soy mayor de 18 años y la envío para verificar mi cuenta.",
-      "send": "Enviar la foto",
-      "alt": "Tu foto de verificación",
-      "shared": "Una sola verificación para todas las apps +18 de Neoqlick (Cruising, Swipe y Videochat): la insignia aparece en las tres. Guardamos la foto en privado mientras siga vigente (solo la ve el equipo) y la borramos si se retira o se pierde la verificación, si la sustituyes o si borras tu cuenta.",
-      "errors": {
-        "notAllowed": "No puedes enviarla ahora mismo.",
-        "conflict": "Ya tienes una foto pendiente o aprobada."
-      },
-      "gives": "Qué te da: la insignia de «Verificado» junto a tu nombre de usuario en Cruising, Swipe y Videochat. Un perfil sin la insignia no ha sido comprobado por el equipo."
-    },
     "photos": {
       "deleted": "Foto borrada.",
       "error": "No hemos podido borrarla."
@@ -2032,7 +1982,6 @@
       "sentToTeam": "Enviada. El equipo la mirará pronto.",
       "noFile": "Elige una foto.",
       "tooBig": "La foto es demasiado grande.",
-      "mustConsent": "Marca la casilla para confirmarlo.",
       "notImage": "Solo aceptamos fotos JPEG, PNG o WebP.",
       "blocked": "Esta imagen fue retirada de Swipe y no se puede volver a subir.",
       "cannotAdd": "Ahora mismo no puedes añadir fotos.",
@@ -2150,7 +2099,7 @@
       "iosInstall": "En iPhone, primero instala Swipe (Compartir → «Añadir a pantalla de inicio») y actívalas desde la app.",
       "error": "No se han podido activar. Inténtalo de nuevo."
     },
-    "verified": "Perfil verificado por el equipo",
+    "verified": "Verificado. El equipo revisó una foto enviada desde esta cuenta: parece una persona adulta y real. No se comprueba ningún documento de identidad.",
     "stats": {
       "title": "Tu semana",
       "lead": "Cómo han reaccionado las personas contigo en los últimos 7 días.",
@@ -2789,11 +2738,7 @@
       "lives": "Directos"
     },
     "verifications": {
-      "title": "Fotos de verificación",
-      "lead": "Comprueba que se lee el nombre de usuario, «Swipe» y una fecha reciente, y que la persona parece claramente adulta.",
-      "alt": "Foto de verificación",
-      "check": "Debe leerse «{nickname}», «Swipe» y una fecha reciente.",
-      "note": "Nota para la persona (opcional)"
+      "alt": "Foto de verificación"
     },
     "photos": {
       "alt": "Foto {ref}",
@@ -3440,7 +3385,7 @@
         "profile": "Tu bio, lo que buscas, si se ve tu edad y el idioma de tus correos.",
         "profileNoName": "Tu bio, lo que buscas, si se ve tu edad y el idioma de tus correos. Los demás los ven cuando tengas nombre de usuario.",
         "media": "Tus fotos y vídeos, y quién puede ver tu álbum privado.",
-        "verification": "La insignia que muestra que eres quien dicen tus fotos.",
+        "verification": "La insignia opcional que indica que el equipo revisó una foto enviada desde tu cuenta.",
         "notifications": "Avisos en este dispositivo, correos, sitios favoritos y visitas.",
         "safety": "Tu registro de presencia, «Avisa si no vuelvo» y tus contactos de confianza.",
         "privacy": "Salud sexual, miembros bloqueados, tus datos y tu cuenta."
@@ -3469,7 +3414,7 @@
         "blocked": "{count, plural, one {# miembro bloqueado} other {# miembros bloqueados}}"
       },
       "badgeTitle": "Insignia de verificado (opcional)",
-      "badgeOffer": "Demuestra que eres quien aparece en tus fotos con la <link>insignia de verificado</link>. Es opcional y no cuenta para completar tu perfil.",
+      "badgeOffer": "Consigue la <link>insignia de Verificado</link>: el equipo revisa una foto que envías. Es opcional y no cuenta para completar tu perfil.",
       "shared": {
         "title": "De tu cuenta",
         "lead": "Son los mismos en Cruising, Swipe y Videochat, así que se cambian en tu cuenta.",
@@ -3580,33 +3525,7 @@
     },
     "verified": {
       "label": "Verificado",
-      "help": "El equipo ha comprobado una foto de esta persona sujetando su nombre de usuario: el perfil es suyo y es mayor de edad"
-    },
-    "verification": {
-      "title": "Verificación",
-      "lead": "Opcional: consigue la insignia de Verificado, para que los demás miembros sepan que tu perfil es tuyo y que eres adulto. Envías una sola foto tuya, una vez, y vale para todas las apps +18 de Neoqlick (Cruising, Swipe y Videochat).",
-      "step1": "Un papel con tu nombre de usuario, «Neoqlick» y la fecha de hoy",
-      "step2": "Tú sujetándolo, con la cara visible",
-      "step3": "Con buena luz y nítida",
-      "privacy": "Solo el equipo ve esta foto. Mientras la verificación siga vigente la guardamos en privado; se borra si se retira o se pierde la verificación, si la sustituyes o si borras tu cuenta. No pedimos ningún documento de identidad, y la insignia no significa que se haya comprobado uno.",
-      "fileLabel": "Tu foto de verificación",
-      "preview": "Vista previa de tu foto de verificación",
-      "send": "Enviar para revisión",
-      "sendAgain": "Enviar una foto nueva",
-      "sending": "Enviando…",
-      "sent": "Enviada. El equipo la revisará y te escribiremos por correo.",
-      "pending": "Tu foto espera la revisión del equipo. Te escribiremos por correo cuando esté lista.",
-      "approved": "El equipo ha aprobado tu foto: tu perfil muestra la insignia de Verificado en todas las apps +18 de Neoqlick. Si el nombre de tu papel deja de ser uno de tus nombres en estas apps, por ejemplo al cambiar de nombre de usuario, se retira la insignia y tendrás que verificarte de nuevo.",
-      "rejected": "El equipo no ha podido aprobar tu foto.",
-      "rejectedNote": "Motivo: {note}",
-      "errors": {
-        "invalid": "Eso no parece una foto que podamos usar. Usa una imagen JPEG, PNG o WebP.",
-        "notAllowed": "Ahora mismo no puedes enviarla.",
-        "conflict": "Ya tienes una foto pendiente o aprobada.",
-        "tooLarge": "La foto es demasiado grande.",
-        "tooManyToday": "Has enviado demasiadas fotos hoy. Inténtalo mañana.",
-        "error": "Algo ha salido mal. Inténtalo de nuevo."
-      }
+      "help": "El equipo revisó una foto enviada desde esta cuenta: parece una persona adulta y real. No se comprueba ningún documento de identidad."
     },
     "media": {
       "title": "Mis fotos y vídeos",
@@ -4044,7 +3963,7 @@
       "browsePlaces": "Ver lugares",
       "notificationsTitle": "Activa las notificaciones",
       "profileTitle": "Añade una foto o verifícate",
-      "profileLead": "Las dos cosas son opcionales. Los perfiles con foto inspiran confianza, y la insignia «Verificado» muestra que eres quien sale en tus fotos.",
+      "profileLead": "Las dos cosas son opcionales. Los perfiles con foto inspiran confianza, y la insignia «Verificado» indica que el equipo revisó una foto enviada desde esa cuenta.",
       "addPhoto": "Añadir una foto",
       "verify": "Verificarme",
       "verifiedAlready": "Ya tienes la verificación.",
@@ -4228,15 +4147,6 @@
       "remove": "Retirar"
     },
     "verifications": {
-      "title": "Fotos de verificación",
-      "lead": "Las más antiguas primero. La foto se borra cuando decides, y se avisa al miembro por correo. Rechaza a quien no parezca claramente adulto.",
-      "alt": "Foto de verificación",
-      "memberSince": "Miembro desde el {date}",
-      "check": "Comprueba: un papel con «{nickname}», «Cruising» y la fecha de hoy, sujeto por la persona, con la cara visible.",
-      "note": "Nota para el miembro",
-      "noteHint": "Opcional, hasta 500 caracteres. Va en el correo si rechazas.",
-      "approve": "Aprobar",
-      "reject": "Rechazar",
       "withdrawTitle": "Retirar una insignia",
       "withdrawLead": "Quita la insignia de Verificado a un miembro (se le avisa por correo). Pega su id de usuario, que aparece en una denuncia.",
       "userId": "Id de usuario",
@@ -4580,15 +4490,23 @@
     },
     "queue": {
       "title": "Verificación (compartida)",
-      "lead": "Una sola cola para Cruising, Swipe y Videochat: decidir aquí decide en las tres apps. El papel debe mostrar el nombre de la persona en la app desde la que lo envió, «Neoqlick» y la fecha.",
+      "lead": "Una sola cola para Cruising, Swipe y Videochat: decidir aquí decide en las tres apps. Cada vez que abres una foto queda registrado.",
       "empty": "No hay nada pendiente.",
       "alt": "Foto de verificación",
+      "publicTitle": "Fotos públicas de la persona, para comparar",
+      "publicAlt": "Foto pública {n}",
+      "noPublic": "Sin fotos públicas: no es motivo para rechazar.",
       "sentFrom": "Enviada desde {app}.",
-      "check": "El papel debe decir «{name}», «Neoqlick» y la fecha.",
+      "memberSince": "Miembro desde el {date}.",
       "names": "Nombres en las apps: {names}",
-      "note": "Nota para la persona (opcional)",
+      "review": "Comprueba, por este orden: 1) es una foto real y sin editar (no una captura, un dibujo, un collage ni una imagen de internet); 2) sale una sola persona, de cuerpo entero y sin ropa; 3) parece claramente adulta; 4) si tiene fotos públicas, que se ven al lado, el cuerpo es coherente con ellas (marcas, tatuajes, complexión). Aprueba si se cumple todo. Rechaza, con una nota, si falla 1, 2 o 4. Si dudas de la edad no rechaces: pulsa «Posible menor». La foto no se borra: queda en cuarentena, nadie podrá abrirla, se bloquea la imagen y se suspende la cuenta.",
+      "paperCheck": "Foto enviada con el método anterior: el papel debe decir «{name}», «Neoqlick» y la fecha, y verse la cara.",
+      "note": "Nota para la persona (obligatoria para rechazar)",
+      "noteRequired": "Escribe la nota que recibirá la persona.",
       "approve": "Aprobar",
-      "reject": "Rechazar"
+      "reject": "Rechazar",
+      "minor": "Posible menor",
+      "minorConfirm": "Posible menor: la foto no se borra, queda en cuarentena y nadie podrá abrirla, se bloquea la imagen y se suspende la cuenta en las tres apps. ¿Continuar?"
     },
     "review": {
       "title": "Revisar para todas las apps +18",
@@ -4647,7 +4565,9 @@
       "title": "Levantar la suspensión compartida",
       "lead": "Se levanta en las tres apps y queda registrada con tu motivo.",
       "reason": "Motivo",
-      "submit": "Levantar en las tres apps"
+      "submit": "Levantar en las tres apps",
+      "noHold": "Ninguna autoridad ha pedido conservar esta foto",
+      "noHoldHint": "Hace falta cuando el caso se denunció a las autoridades. Queda registrado."
     },
     "withdraw": {
       "title": "Retirar la verificación",
@@ -4663,6 +4583,46 @@
       "invalid": "Escribe un correo válido.",
       "notFound": "Ningún correo vetado coincide.",
       "done": "Borrado."
+    },
+    "page": {
+      "title": "Seguridad +18",
+      "lead": "Las fotos de verificación por revisar y las fotos retenidas o en cuarentena, para Cruising, Swipe y Videochat."
+    },
+    "quarantine": {
+      "title": "Fotos retenidas y en cuarentena",
+      "lead": "Solo metadatos: nadie puede abrir estos archivos. Una foto retenida se borra a las 24 horas; una en cuarentena, a los 90 días, salvo que una autoridad pida conservarla.",
+      "empty": "No hay fotos retenidas ni en cuarentena.",
+      "state": {
+        "DECISION_HOLD": "Retenida 24 horas",
+        "MOVING": "Moviéndose",
+        "QUARANTINED": "En cuarentena"
+      },
+      "created": "Apartada el {date}.",
+      "deleteAfter": "Se borra después del {date} ({days, plural, one {queda # día} other {quedan # días}}).",
+      "holdUntil": "Conservada hasta el {date} por una autoridad",
+      "reported": "Denunciada a las autoridades el {date} (referencia {ref})",
+      "notReported": "Sin denunciar todavía",
+      "suspended": "suspendida el {date}",
+      "notSuspended": "suspensión sin empezar",
+      "unfinished": "Sin terminar: pulsa «Posible menor» otra vez en la persona para terminarlo.",
+      "person": "Abrir la persona",
+      "minor": "Posible menor",
+      "minorConfirm": "Posible menor: la foto queda en cuarentena, nadie podrá abrirla, se bloquea la imagen y se suspende la cuenta en las tres apps. ¿Continuar?",
+      "authorityRef": "Referencia de la autoridad",
+      "report": "Marcar como denunciada",
+      "holdUntilLabel": "Conservar hasta",
+      "holdNote": "Nota (quién lo pide)",
+      "hold": "Conservar para una autoridad"
+    },
+    "copy": {
+      "title": "Mostrar al miembro su foto",
+      "lead": "Solo cuando escribió desde la dirección de correo de su propia cuenta. La ve en su perfil durante 7 días; nunca se envía por correo.",
+      "confirm": "¿La petición llegó desde la dirección de correo de la propia cuenta?",
+      "submit": "Dejar que la vea 7 días"
+    },
+    "minor": {
+      "title": "Posible menor",
+      "lead": "Aparta la foto (cuarentena), bloquea la imagen y suspende la cuenta en las tres apps."
     }
   },
   "Neoqlick": {
@@ -4682,7 +4642,7 @@
       "title": "Primero, <accent>tú.</accent>",
       "verify": {
         "title": "Verificación con insignia",
-        "body": "Opcional: demuestra que eres tú y gana confianza."
+        "body": "Opcional: una insignia que indica que el equipo revisó una foto."
       },
       "checkin": {
         "title": "Check-in de seguridad",
@@ -4799,5 +4759,51 @@
       "keep": "Seguir editando",
       "discard": "Descartar"
     }
+  },
+  "Verification": {
+    "title": "Consigue la insignia de Verificado (opcional)",
+    "lead": "Envía una foto tuya de cuerpo entero y sin ropa. Es opcional y solo sirve para la insignia: usas Cruising, Swipe y Videochat igual sin ella.",
+    "step1": "Solo tú, de cuerpo entero, de la cabeza a los pies",
+    "step2": "Sin ropa, con buena luz y nítida, hecha ahora",
+    "step3": "Una foto que no hayas publicado en ningún sitio, tampoco en tu perfil",
+    "privacy": "Solo la ven miembros del equipo de Neoqlick que revisan verificaciones, y cada vez que la abren queda registrado. Nunca se muestra a otros miembros ni en ninguna app. La guardamos en privado mientras tengas la cuenta y la verificación siga vigente, y la borramos si la retiras, si borras tu cuenta o si no la aprobamos, salvo cuando la ley nos obliga a conservarla. Si la retiras o borras tu cuenta, durante 24 horas no se borra del todo, por si el equipo tiene que decidir sobre ella. No pedimos ningún documento. Puedes pedir ver tu foto en hello@neoqlick.com: el equipo te la deja ver 7 días desde tu perfil, nunca la enviamos por correo.",
+    "consent": "Tengo 18 años o más, la persona de la foto soy yo y consiento que el equipo de Neoqlick vea esta foto de desnudo y la guarde en privado para darme la insignia. Sé que puedo retirarla cuando quiera y que entonces se borra, salvo cuando la ley nos obliga a conservarla.",
+    "pick": "Tu foto de verificación",
+    "preview": "Vista previa de tu foto de verificación",
+    "send": "Enviar para revisión",
+    "sendAgain": "Enviar una foto nueva",
+    "sending": "Enviando…",
+    "sent": "Enviada. El equipo la revisará y te avisaremos por correo.",
+    "status": {
+      "NONE": "No te has verificado. Es opcional.",
+      "PENDING": "El equipo está revisando tu foto. Te avisaremos por correo. Puedes retirarla si cambias de idea.",
+      "APPROVED": "Verificado: la insignia aparece en las tres apps +18 de Neoqlick. Guardamos tu foto en privado; puedes retirarla cuando quieras. Si quieres volver a verla, escríbenos a hello@neoqlick.com: te dejamos verla 7 días aquí, nunca por correo.",
+      "REJECTED": "No hemos podido aprobar tu foto y la hemos borrado. Puedes enviar otra siguiendo las instrucciones."
+    },
+    "note": "Motivo: {note}",
+    "shared": "Una sola verificación para todas las apps +18 de Neoqlick (Cruising, Swipe y Videochat): la insignia aparece en las tres.",
+    "alt": "Tu foto de verificación",
+    "copyOpen": "El equipo te ha dejado ver tu foto durante 7 días. Solo la ves tú, aquí.",
+    "withdraw": "Retirar mi verificación",
+    "withdrawConfirm": "Se retira tu foto y desaparece la insignia en las tres apps. Podrás volver a verificarte.",
+    "withdrawn": "Verificación retirada. Tu foto ya no es visible para nadie.",
+    "errors": {
+      "noFile": "Elige primero una foto.",
+      "tooBig": "La foto es demasiado grande.",
+      "consentMissing": "Marca la casilla para enviar la foto.",
+      "notImage": "Esa foto no nos sirve. Usa una imagen JPEG, PNG o WebP.",
+      "photoRefused": "No podemos usar esta foto. Prueba con otra.",
+      "photoAlreadyUsed": "Esta foto es una copia exacta o casi exacta de otra que ya has publicado. Envía una que no hayas publicado.",
+      "notAllowed": "Ahora no puedes enviarla.",
+      "rulesFirst": "Las normas han cambiado: entra en la app y acéptalas primero; después envía la foto.",
+      "alreadyVerified": "Ya estás verificado.",
+      "conflict": "Ya tienes una foto pendiente o aprobada.",
+      "tooLarge": "La foto es demasiado grande.",
+      "tooManyToday": "Has enviado demasiadas fotos hoy. Inténtalo mañana.",
+      "error": "Algo ha fallado. Inténtalo de nuevo."
+    }
+  },
+  "AdultReasons": {
+    "ADULT_UNCONFIRMED": "El equipo no pudo confirmar que la persona de tu foto de verificación es mayor de edad."
   }
 }

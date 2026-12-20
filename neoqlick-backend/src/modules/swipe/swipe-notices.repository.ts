@@ -124,6 +124,17 @@ export class SwipeNoticesRepository {
    * reversed, unblocks `blockedHash` if present, and restores the Flash if it is still eligible
    * (file present, not expired, no open case, owner not suspended).
    */
+  /** The person and kind of an appeal that is still open, or null. */
+  async openAppealOf(
+    appealId: string,
+  ): Promise<{ userId: string; kind: SwipeModerationNoticeKind } | null> {
+    const row = await this.prisma.swipeAppeal.findUnique({
+      where: { id: appealId },
+      include: { notice: { select: { kind: true } } },
+    });
+    return row && row.status === 'OPEN' ? { userId: row.userId, kind: row.notice.kind } : null;
+  }
+
   async acceptAppeal(
     appealId: string,
     actorId: string,

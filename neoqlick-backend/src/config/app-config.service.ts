@@ -223,6 +223,11 @@ export class AppConfigService {
     return this.get('SWIPE_UPLOADS_DIR');
   }
 
+  /** The safety volume: `verification/`, `quarantine/` and `hold/`. */
+  get safetyUploadsDir(): string {
+    return this.get('SAFETY_UPLOADS_DIR');
+  }
+
   /** The country database of the video chat. */
   get geoipDbPath(): string {
     return this.get('GEOIP_DB_PATH');

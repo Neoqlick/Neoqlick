@@ -7,7 +7,8 @@ import {
   profileSectionAction,
   searchSectionAction,
   unblockAction,
-  uploadVerificationAction,
+  sendVerificationAction,
+  withdrawVerificationAction,
 } from './me-actions';
 
 const api = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ vi.mock('@/lib/api/videochat', async (original) => ({
 vi.mock('@/lib/api/adult', () => ({
   unblockAdult: async () => api.answer(),
   uploadAdultVerification: async () => api.answer(),
+  withdrawMyAdultVerification: async () => api.answer(),
 }));
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => {
@@ -136,8 +138,9 @@ describe('each section sends all the fields of its own and none of another’s',
       'privacySectionAction',
       'profileSectionAction',
       'searchSectionAction',
+      'sendVerificationAction',
       'unblockAction',
-      'uploadVerificationAction',
+      'withdrawVerificationAction',
     ]);
   });
 });
@@ -216,29 +219,25 @@ describe('the verification photo and the blocks', () => {
     data.set('consent', 'on');
     return data;
   }
-  const send = () => uploadVerificationAction('es', photo());
+  const send = () => sendVerificationAction('es', photo());
 
-  it('refreshes My profile when the photo was sent or a block lifted', async () => {
+  it('refreshes My profile when the photo was sent, withdrawn or a block lifted', async () => {
     expect(await send()).toEqual({ ok: true });
+    expect(await withdrawVerificationAction('es')).toEqual({ ok: true });
     expect((await unblockAction('es', 'ref', idle, new FormData())).status).toBe('success');
     expect(api.revalidated).toEqual([
+      ['/es/videochat/me', 'layout'],
       ['/es/videochat/me', 'layout'],
       ['/es/videochat/me', 'layout'],
     ]);
   });
 
-  it('tells the rules that changed from a photo that is already there', async () => {
+  it('says the refusals of the shared verification texts', async () => {
     fail(409, { detail: 'Confirm your age and accept the rules first' });
-    expect(await send()).toEqual({
-      ok: false,
-      message: 'Videochat.verification.errors.rulesFirst',
-    });
+    expect(await send()).toEqual({ ok: false, message: 'Verification.errors.rulesFirst' });
     fail(409, { detail: 'Your verification photo is waiting for the team' });
-    expect(await send()).toEqual({ ok: false, message: 'Videochat.verification.errors.conflict' });
+    expect(await send()).toEqual({ ok: false, message: 'Verification.errors.conflict' });
     fail(403);
-    expect(await send()).toEqual({
-      ok: false,
-      message: 'Videochat.verification.errors.notAllowed',
-    });
+    expect(await send()).toEqual({ ok: false, message: 'Verification.errors.notAllowed' });
   });
 });

@@ -78,9 +78,10 @@ export class VideochatAdminController {
   @Get('verifications/:userId/file')
   @Header('Cache-Control', 'private, no-store')
   async verificationFile(
+    @CurrentUser() user: AuthUser,
     @Param({ schema: userIdParamSchema }) params: UserIdParam,
   ): Promise<StreamableFile> {
-    return privateImage(await this.verification.adminFile(params.userId));
+    return privateImage(await this.verification.adminFile(user, params.userId));
   }
 
   @Post('verifications/:userId')

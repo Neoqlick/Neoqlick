@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AdultUserOverview } from '@/lib/api/adult';
+import es from '@/messages/es.json';
+import { adultReasonText } from '@/lib/adult';
 import { AdultOverviewView } from './AdultOverviewView';
 
 const t = (key: string, values?: Record<string, string | number>) =>
@@ -102,6 +104,30 @@ describe('AdultOverviewView', () => {
     expect(html).toContain('panel.active');
     expect(html).toContain('panel.verificationStatus.APPROVED');
     expect(html).toContain('2026-10-03 · approved · Admin');
+  });
+
+  it('translates a reason code in the history and in the per-app line, and keeps typed text', () => {
+    const reasonText = (reason: string) =>
+      adultReasonText(reason, (code) => (es.AdultReasons as Record<string, string>)[code] ?? code);
+    const shared = base.sharedSuspensions[0]!;
+    const data: AdultUserOverview = {
+      ...base,
+      sharedSuspensions: [
+        { ...shared, id: 's2', reason: 'ADULT_UNCONFIRMED' },
+        { ...shared, id: 's3', reason: 'Typed by the team' },
+      ],
+      apps: base.apps.map((app) =>
+        app.suspension
+          ? { ...app, suspension: { ...app.suspension, reason: 'ADULT_UNCONFIRMED' } }
+          : app,
+      ),
+    };
+    const out = renderToStaticMarkup(
+      <AdultOverviewView data={data} t={t} date={date} reasonText={reasonText} />,
+    );
+    expect(out).toContain('El equipo no pudo confirmar que la persona de tu foto');
+    expect(out).toContain('Typed by the team');
+    expect(out).not.toContain('ADULT_UNCONFIRMED');
   });
 
   it('says so when there is nothing shared and no verification', () => {

@@ -9,6 +9,7 @@ import type { SwipeRepository } from '../swipe/swipe.repository.js';
 import type { VideochatRepository } from '../videochat/videochat.repository.js';
 import { AdultEvents } from './adult-events.js';
 import { AdultSafetyService, BANNED_ENTRY_MESSAGE } from './adult-safety.service.js';
+import type { AdultQuarantineFiles } from './adult-quarantine.files.js';
 import type { AdultVerificationService } from './adult-verification.service.js';
 import type { AdultRepository } from './adult.repository.js';
 import { emailHash } from './adult.rules.js';
@@ -79,15 +80,23 @@ function build() {
   const verification = {
     withdrawSilently: vi.fn().mockResolvedValue(undefined),
     forgetPhoto: vi.fn().mockResolvedValue(undefined),
+    photoToForget: vi.fn().mockResolvedValue({ photoKey: 'k.webp' }),
   };
   const sent: MailMessage[] = [];
   const mail = {
     send: vi.fn().mockImplementation((m: MailMessage) => (sent.push(m), Promise.resolve())),
   };
-  const activity = { record: vi.fn().mockResolvedValue(undefined) };
+  const activity = {
+    record: vi.fn().mockResolvedValue(undefined),
+    recordRequired: vi.fn().mockResolvedValue(undefined),
+  };
   const notifications = {
     blockedBetween: vi.fn().mockResolvedValue(false),
     clearBetween: vi.fn().mockResolvedValue(undefined),
+  };
+  const quarantine = {
+    hasReportedCase: vi.fn().mockResolvedValue(false),
+    releaseAfterLift: vi.fn().mockResolvedValue(undefined),
   };
   const events = new AdultEvents();
   const config = {
@@ -98,6 +107,7 @@ function build() {
   const service = new AdultSafetyService(
     repository as unknown as AdultRepository,
     verification as unknown as AdultVerificationService,
+    quarantine as unknown as AdultQuarantineFiles,
     events,
     activity as unknown as ActivityService,
     mail as unknown as MailService,
@@ -115,6 +125,7 @@ function build() {
     swipe,
     videochat,
     verification,
+    quarantine,
     sent,
     activity,
     events,
@@ -436,9 +447,40 @@ describe('AdultSafetyService', () => {
         admin,
         expect.objectContaining({
           action: 'adult.suspension_lifted',
-          details: { reason: 'Wrong report' },
+          details: { reason: 'Wrong report', noAuthorityHold: false, hadReportedCase: false },
         }),
       );
+    });
+
+    it('logs the no-authority-hold confirmation first and fail closed, before anything is lifted', async () => {
+      t.repository.liftSuspensions.mockResolvedValue([{ id: 's1', createdAt: NOW }]);
+      t.quarantine.hasReportedCase.mockResolvedValue(true);
+      t.activity.recordRequired.mockRejectedValueOnce(new Error('log down'));
+      await expect(
+        t.service.lift(admin, 'u1', 'Appeal accepted', NOW, { noAuthorityHold: true }),
+      ).rejects.toThrow('log down');
+      expect(t.repository.liftSuspensions).not.toHaveBeenCalled();
+      expect(t.quarantine.releaseAfterLift).not.toHaveBeenCalled();
+
+      await t.service.lift(admin, 'u1', 'Appeal accepted', NOW, { noAuthorityHold: true });
+      expect(t.activity.recordRequired).toHaveBeenLastCalledWith(
+        admin,
+        expect.objectContaining({
+          action: 'adult.suspension_lifted',
+          details: { reason: 'Appeal accepted', noAuthorityHold: true, hadReportedCase: true },
+        }),
+      );
+      // One entry only: the confirmed lift does not log a second time afterwards.
+      expect(t.activity.record).not.toHaveBeenCalled();
+    });
+
+    it('refuses a reported case without the confirmation and logs nothing', async () => {
+      t.quarantine.hasReportedCase.mockResolvedValue(true);
+      await expect(t.service.lift(admin, 'u1', 'Appeal accepted', NOW)).rejects.toMatchObject({
+        status: 400,
+      });
+      expect(t.activity.recordRequired).not.toHaveBeenCalled();
+      expect(t.repository.liftSuspensions).not.toHaveBeenCalled();
     });
 
     it('applies an active one to an app entered later', async () => {
@@ -478,7 +520,14 @@ describe('AdultSafetyService', () => {
         category: 'ILLEGAL',
         expiresAt: until,
       });
-      expect(t.verification.forgetPhoto).toHaveBeenCalledWith('u1');
+      expect(t.verification.forgetPhoto).not.toHaveBeenCalled();
+      // The file is dealt with only after the deletion has committed.
+      await t.service.afterAccountDeletion('u1', { photoKey: 'k.webp' } as never, 'a@b.test', NOW);
+      expect(t.verification.forgetPhoto).toHaveBeenCalledWith(
+        { photoKey: 'k.webp' },
+        'a@b.test',
+        NOW,
+      );
     });
 
     it('keeps nothing without one', async () => {

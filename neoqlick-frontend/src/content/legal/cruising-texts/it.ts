@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in Italian. */
 export const it: CruisingLegalTexts = {
-  updated: '18 dicembre 2026',
+  updated: '19 dicembre 2026',
   owner: {
     owner: 'Titolare',
     taxId: 'Codice fiscale (NIF)',
@@ -44,7 +44,7 @@ Ti serve un account con un’e-mail verificata e, per entrare in Cruising, accet
 - I membri che sono entrati e sono **verificati** possono caricare sul proprio profilo foto e video **di se stessi**. Sono ammessi contenuti sessuali di se stessi tra adulti, e possono vederli solo i membri che sono entrati.
 - **Nessun minore di 18 anni** può comparire, e nulla può essere illegale. Non può comparire nessuno che non abbia dato il consenso, e le immagini devono essere tue. A ogni caricamento spunti una casella di consenso.
 - Foto e video vengono **pubblicati prima che il team li esamini**; il team li esamina in seguito e rimuove ciò che viola queste condizioni, bloccando l’immagine in modo che non possa essere caricata di nuovo. Possiamo sospendere l’account.
-- La **verifica** è una tua foto con il tuo nome utente, «Neoqlick» e la data, esaminata dal team e conservata in privato finché la verifica è valida (vedi «Sicurezza tra le app 18+ di Neoqlick»). Il badge «Verificato» significa soltanto che il team ha controllato quella foto: non che sia stato controllato un documento d’identità.
+- La **verifica** è facoltativa e Cruising non ne ha bisogno. Se vuoi il badge «Verificato», invii una tua foto che vede solo il team (quale foto, per quanto tempo viene conservata e chi la vede sono spiegati nell’informativa sulla privacy e nella schermata di verifica). È una sola verifica per tutte e tre le app 18+ di Neoqlick. Il badge «Verificato» significa soltanto che il team ha esaminato quella foto: non che sia stato controllato un documento d’identità.
 - Ciò che carichi resta tuo e ci concedi un permesso gratuito e non esclusivo di conservarlo e mostrarlo in Cruising finché non lo elimini.
 
 ## Come ti comporti
@@ -87,7 +87,7 @@ L’uso di Cruising può rivelare aspetti della tua **vita sessuale o del tuo or
 - **Luoghi:** quelli che proponi (nome, tipo, posizione, descrizione, orari) con il tuo account, affinché tu possa vederli e modificarli e noi possiamo moderarli.
 - **Recensioni e segnalazioni:** quelle che scrivi e che fai.
 - **Foto e video (categorie particolari di dati):** quelli che carichi sul tuo profilo, con il tuo **consenso esplicito** a ogni caricamento (articolo 9.2.a). Ne rimuoviamo i metadati (posizione, fotocamera). Sono conservati su server nell’Unione europea (OVHcloud), **esclusi dai backup**, e possono vederli solo i membri che sono entrati, mai i motori di ricerca.
-- **Foto di verifica:** quella che ci invii con il tuo nome utente, «Neoqlick» e la data; la vede solo il team. Se approvata, viene **conservata in privato finché la verifica è valida** ed eliminata quando è ritirata o persa, sostituita o quando elimini il tuo account; una rifiutata viene eliminata subito. La verifica è condivisa con le altre app 18+ di Neoqlick (vedi l'ultima sezione).
+- **Foto di verifica (facoltativa):** solo se vuoi il badge «Verificato»: una foto di te a figura intera e senza vestiti, inviata con il tuo consenso esplicito, che puoi ritirare quando vuoi. Viene conservata in privato finché hai l’account e la verifica è valida; la vedono solo membri del team con il ruolo di amministrazione e ogni apertura viene registrata. Viene eliminata quando ritiri la verifica, quando il team la ritira o la rifiuta, quando la sostituisci o quando elimini il tuo account (conservata 24 ore, senza che nessuno possa aprirla, se il team l’aveva già aperta). Se il team vede che la persona potrebbe essere minorenne, la foto viene messa da parte, nessuno può aprirla e viene conservata fino a 90 giorni solo per consegnarla alle autorità, in base al nostro obbligo legale di segnalarla, anche se elimini il tuo account. La verifica è condivisa con le altre app 18+ di Neoqlick; il testo completo è in «Sicurezza tra le app 18+ di Neoqlick».
 - **Salute sessuale (dati relativi alla salute, categoria particolare):** solo se la attivi, con un **consenso esplicito proprio** (articolo 9.2.a), separato da quello dell’ingresso: se assumi la PrEP, il mese del tuo ultimo test e ogni quanto ricordarti il controllo. Per impostazione predefinita li vedi solo tu; se scegli di mostrarli, li vedono sul tuo profilo i membri che sono entrati. Disattivarla li **elimina** subito. I promemoria dicono soltanto «È ora del tuo controllo».
 - **Contatti di fiducia e timer di sicurezza:** l’e-mail di un massimo di 2 persone che scegli, il nome con cui ti presenti a loro, e se hanno accettato (legittimo interesse alla tua sicurezza, articolo 6.1.f; ogni contatto dà il proprio consenso accettando via e-mail e può smettere in qualsiasi momento). Di un timer conserviamo l’ora di fine, il tuo messaggio e, solo se scegli di condividerlo, il luogo. Se non lo termini in tempo, i tuoi contatti che hanno accettato ricevono un’unica e-mail con quel nome, il tuo messaggio, l’ora e il luogo condiviso; mai il tuo nome utente né che cos’è Cruising.
 - **Notifiche:** il centro notifiche conserva, per ognuna, il tipo, l’app, un riferimento interno e, quando l’ha causata una persona, chi, quando è arrivata e quando è stata letta, **per 30 giorni, letta o no, e poi la elimina**. Se attivi le notifiche push, l’iscrizione del tuo dispositivo viene conservata finché non la rimuovi o il servizio push segnala che non esiste più; il fuso orario del tuo browser viene conservato solo per applicare le ore di silenzio e il limite giornaliero.
@@ -112,7 +112,7 @@ I luoghi pubblicati li vede chiunque, senza il tuo nome. Le recensioni le vedono
 
 ## Per quanto tempo li conserviamo
 
-Finché hai l’account. Le tue foto e i tuoi video, finché non li elimini tu o l’account; i file spariscono dal server entro 6 ore. La foto di verifica, se approvata, è conservata finché la verifica è valida; una rifiutata viene eliminata subito. I timer, 7 giorni dopo la loro fine. Quando elimini l’account, vengono eliminati il tuo profilo, le recensioni, le segnalazioni, i dati sulla salute, i contatti di fiducia e i timer; i luoghi che hai proposto restano pubblicati senza il tuo nome. I backup vengono cancellati dopo 14 giorni.
+Finché hai l’account. Le tue foto e i tuoi video, finché non li elimini tu o l’account; i file spariscono dal server entro 6 ore. La foto di verifica viene conservata finché hai l’account e la verifica è valida; viene eliminata quando la ritiri, quando è rifiutata o persa, quando la sostituisci o quando elimini il tuo account (24 ore in più se il team l’aveva già aperta; la foto di una persona possibilmente minorenne viene messa da parte fino a 90 giorni per consegnarla alle autorità). I timer, 7 giorni dopo la loro fine. Quando elimini l’account, vengono eliminati il tuo profilo, le recensioni, le segnalazioni, i dati sulla salute, i contatti di fiducia e i timer; i luoghi che hai proposto restano pubblicati senza il tuo nome. I backup vengono cancellati dopo 14 giorni.
 
 ## I tuoi diritti
 

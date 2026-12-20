@@ -109,3 +109,20 @@ export function hasAlsoReported(
 ): data is { apps: AdultApp[]; open: number } {
   return !!data && data.apps.length > 0;
 }
+
+/** The stable code the API stores as the reason of a possible-minor suspension. */
+export const ADULT_UNCONFIRMED = 'ADULT_UNCONFIRMED';
+/** The English sentence older suspensions stored in its place. */
+const LEGACY_UNCONFIRMED =
+  'The team could not confirm that the person in your verification photo is an adult.';
+
+/**
+ * A suspension's reason as text in the viewer's language: a known code is translated through
+ * `translate`, the sentence older rows stored too, and anything else (a reason an admin typed) is
+ * shown as it is.
+ */
+export function adultReasonText(reason: string, translate: (code: string) => string): string {
+  return reason === ADULT_UNCONFIRMED || reason === LEGACY_UNCONFIRMED
+    ? translate(ADULT_UNCONFIRMED)
+    : reason;
+}

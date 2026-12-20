@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
@@ -68,6 +69,7 @@ export async function CruisingGate({
     </GatePanel>
   ) : null;
   if (status.suspended) {
+    const reasonText = await getAdultReasonText(locale);
     const until = status.suspension?.until;
     const suspended = (
       <GatePanel inline={inline}>
@@ -77,7 +79,11 @@ export async function CruisingGate({
         <p>{t('suspended.body')}</p>
         <dl>
           <dt>{t('suspended.reason')}</dt>
-          <dd>{status.suspension?.reason ?? t('suspended.noReason')}</dd>
+          <dd>
+            {status.suspension?.reason
+              ? reasonText(status.suspension.reason)
+              : t('suspended.noReason')}
+          </dd>
           <dt>{t('suspended.until')}</dt>
           <dd>{until ? formatDateTime(until, locale) : t('suspended.untilReviewed')}</dd>
         </dl>

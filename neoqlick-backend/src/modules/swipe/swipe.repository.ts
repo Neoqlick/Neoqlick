@@ -9,6 +9,7 @@ import type {
   SwipePhoto,
   SwipePhotoStatus,
   SwipeProfile,
+  SwipeReportReason,
   SwipeReportStatus,
   SwipeTakedownStatus,
 } from '../../generated/prisma/client.js';
@@ -1409,6 +1410,44 @@ export class SwipeRepository implements AdultAppStore {
       take: 200,
       include: { user: { select: personSelect } },
     });
+  }
+
+  // ---- Images for the verification photo's checks ----------------------------------
+
+  async blockedImageHashes(): Promise<string[]> {
+    const rows = await this.prisma.swipeBlockedHash.findMany({ select: { hash: true } });
+    return rows.map((row) => row.hash);
+  }
+
+  async blockImageHash(hash: string, reason: string): Promise<void> {
+    // `ON CONFLICT DO NOTHING`: two cases blocking the same image at once both succeed.
+    await this.prisma.swipeBlockedHash.createMany({
+      data: [{ hash, reason: reason as SwipeReportReason }],
+      skipDuplicates: true,
+    });
+  }
+
+  async unblockImageHash(hash: string): Promise<boolean> {
+    const { count } = await this.prisma.swipeBlockedHash.deleteMany({ where: { hash } });
+    return count > 0;
+  }
+
+  async ownImageHashes(userId: string): Promise<string[]> {
+    const [photos, flashes] = await Promise.all([
+      this.prisma.swipePhoto.findMany({ where: { ownerId: userId }, select: { hash: true } }),
+      this.prisma.swipeFlash.findMany({ where: { ownerId: userId }, select: { hash: true } }),
+    ]);
+    return [...photos, ...flashes].map((row) => row.hash);
+  }
+
+  async publicPhotoRefs(userId: string) {
+    const rows = await this.prisma.swipePhoto.findMany({
+      where: { ownerId: userId, status: 'LIVE', inAlbum: false, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+      select: { id: true },
+    });
+    return rows.map((row) => ({ app: 'SWIPE' as const, kind: 'photo' as const, id: row.id }));
   }
 
   // ---- Notifications --------------------------------------------------------------

@@ -13,7 +13,14 @@ import { AdultSafetyService } from './adult-safety.service.js';
 import { AdultVerificationService } from './adult-verification.service.js';
 import { AdultAdminController, AdultController } from './adult.controller.js';
 import { AdultRepository } from './adult.repository.js';
-import { AdultVerificationStorage } from './adult.storage.js';
+import {
+  AdultHoldStorage,
+  AdultQuarantineStorage,
+  AdultVerificationStorage,
+} from './adult.storage.js';
+import { AdultQuarantineFiles } from './adult-quarantine.files.js';
+import { AdultQuarantineRepository } from './adult-quarantine.repository.js';
+import { AdultQuarantineService } from './adult-quarantine.service.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { CallsDataModule } from '../calls/calls-data.module.js';
 
@@ -36,6 +43,11 @@ import { CallsDataModule } from '../calls/calls-data.module.js';
     AdultLinkService,
     { provide: PROFILE_OPENABLE, useClass: ProfileOpenableRegistry },
     AdultVerificationStorage,
+    AdultHoldStorage,
+    AdultQuarantineStorage,
+    AdultQuarantineRepository,
+    AdultQuarantineFiles,
+    AdultQuarantineService,
     CruisingRepository,
     SwipeRepository,
     VideochatRepository,

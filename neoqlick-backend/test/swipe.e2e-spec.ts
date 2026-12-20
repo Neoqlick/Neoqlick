@@ -102,11 +102,11 @@ describe('Swipe (e2e)', () => {
       .set(who.auth)
       .send({ gender, seeking: [], interests: ['flirting'] })
       .expect(200);
-    await upload(who, '/v1/swipe/verification', seed, 201);
+    await upload(who, '/v1/adult/verification?app=SWIPE', 1000 + seed, 201);
     await request(server())
       .post(`/v1/admin/swipe/verifications/${who.id}`)
       .set(admin.auth)
-      .send({ approve: true })
+      .send({ outcome: 'APPROVE' })
       .expect(204);
   }
 
@@ -217,10 +217,11 @@ describe('Swipe (e2e)', () => {
     expect((await send('/v1/swipe/photos', 33, { consent: 'no', surprise: '1' })).status).toBe(201);
     // The verification photo keeps its own tick (Carla has none sent yet, so only the tick refuses).
     const bare = await request(server())
-      .post('/v1/swipe/verification')
+      .post('/v1/adult/verification?app=SWIPE')
       .set(carla.auth)
       .attach('file', await jpeg(34), 'photo.jpg');
     expect(bare.status).toBe(400);
+    expect(bare.body.code).toBe('CONSENT_REQUIRED');
     // And with the tick it goes through (a person of their own, so Carla stays unverified).
     const eva = await person('Tickless');
     await onboard(eva).expect(200);
@@ -230,7 +231,7 @@ describe('Swipe (e2e)', () => {
       .send({ gender: 'WOMAN', seeking: [], interests: ['flirting'] })
       .expect(200);
     await request(server())
-      .post('/v1/swipe/verification')
+      .post('/v1/adult/verification?app=SWIPE')
       .set(eva.auth)
       .field('consent', 'true')
       .attach('file', await jpeg(35), 'photo.jpg')
@@ -249,7 +250,7 @@ describe('Swipe (e2e)', () => {
       .send({ gender: 'WOMAN', seeking: ['MAN'], interests: [] })
       .expect(200);
     await request(server())
-      .post('/v1/swipe/verification')
+      .post('/v1/adult/verification?app=SWIPE')
       .set(carla.auth)
       .field('consent', 'true')
       .attach('file', Buffer.from('<svg/>'), 'x.svg')

@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { AdultVerificationQueue } from '@/components/adult/AdultVerificationQueue';
 import { AlsoReported } from '@/components/adult/AlsoReported';
 import { ReviewSuspensions } from '@/components/adult/ReviewSuspensions';
@@ -44,6 +45,7 @@ const STATUSES: ReportStatus[] = ['OPEN', 'ACTIONED', 'DISMISSED'];
 export default async function AdminVideochatPage({ params, searchParams }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminVideochat' });
+  const reasonText = await getAdultReasonText(locale);
   const th = await getTranslations({ locale, namespace: 'AdminVideochat.personHistory' });
   const requested = firstParam((await searchParams).status);
   const status = STATUSES.find((value) => value === requested) ?? 'OPEN';
@@ -258,7 +260,9 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                           <p className={moderation.historyNote}>
                             {th('last', {
                               date: formatDate(history.lastSuspension.createdAt, locale),
-                              reason: history.lastSuspension.reason ?? '—',
+                              reason: history.lastSuspension.reason
+                                ? reasonText(history.lastSuspension.reason)
+                                : '—',
                             })}
                           </p>
                         ) : null}
@@ -292,7 +296,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                 </p>
                 <p className={styles.muted}>
                   {t('appealFor', {
-                    reason: appeal.sanction.reason ?? '—',
+                    reason: appeal.sanction.reason ? reasonText(appeal.sanction.reason) : '—',
                     until: appeal.sanction.until
                       ? formatDateTime(appeal.sanction.until, locale)
                       : t('durations.permanent'),
@@ -336,7 +340,9 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                     ? t('until', { date: formatDateTime(suspension.until, locale) })
                     : t('durations.permanent')}
                 </p>
-                {suspension.reason ? <p className={styles.muted}>{suspension.reason}</p> : null}
+                {suspension.reason ? (
+                  <p className={styles.muted}>{reasonText(suspension.reason)}</p>
+                ) : null}
                 <div className={styles.actions}>
                   <ActionForm action={liftSuspensionAction.bind(null, locale, suspension.user.id)}>
                     <SubmitButton size="sm" variant="secondary">

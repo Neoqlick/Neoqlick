@@ -7,7 +7,7 @@ const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madri
 
 describe('Swipe terms version', () => {
   it("is the API's current version, including Swipe Flash, Now, Live and video calls", () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-18.1');
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-19.1');
   });
 
   it("is the same constant as the API's, which is deployed together with this website", () => {
@@ -90,9 +90,9 @@ describe('Swipe terms version', () => {
     expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe(
       `${day} de ${months.es[month! - 1]} de ${year}`,
     );
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('18 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('19 December 2026');
     expect(swipeLegalDocument('swipe-privacy', OWNER, 'es').updated).toBe(
-      '18 de diciembre de 2026',
+      '19 de diciembre de 2026',
     );
   });
 });

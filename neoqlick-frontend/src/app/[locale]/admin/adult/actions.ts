@@ -8,11 +8,15 @@ import { decisionOf } from '@/lib/admin-decision';
 import {
   decideAdultVerification,
   deleteBannedEmail,
+  grantAdultVerificationCopy,
+  holdAdultQuarantine,
   keepReviewSuspension,
   liftAdultSuspension,
+  reportAdultQuarantine,
   shareReviewSuspension,
   suspendAdultUser,
   withdrawAdultVerification,
+  type AdultVerificationOutcome,
 } from '@/lib/api/adult';
 import { isApiError } from '@/lib/api/errors';
 import {
@@ -45,18 +49,80 @@ function text(formData: FormData, name: string): string | undefined {
   return String(formData.get(name) ?? '').trim() || undefined;
 }
 
-/** Approves or rejects the shared verification photo: the decision holds in the three apps. */
+const OUTCOMES: Record<'approve' | 'reject' | 'minor', AdultVerificationOutcome> = {
+  approve: 'APPROVE',
+  reject: 'REJECT',
+  minor: 'MINOR',
+};
+
+/**
+ * Decides the shared verification photo: the decision holds in the three apps. A rejection needs
+ * the note the person receives; "possible minor" sets the photo apart (the form asks to confirm).
+ */
 export async function verificationAction(
   locale: AppLocale,
   userId: string,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const picked = await decisionOf(locale, formData, ['approve', 'reject']);
+  const picked = await decisionOf(locale, formData, ['approve', 'reject', 'minor']);
   if (!picked.ok) return picked.state;
-  const approve = picked.value === 'approve';
+  const note = text(formData, 'note')?.slice(0, 300);
+  if (picked.value === 'reject' && !note) {
+    const t = await getTranslations({ locale, namespace: 'AdminAdult' });
+    return { status: 'error', fieldErrors: { note: t('queue.noteRequired') } };
+  }
   return run(locale, formData, () =>
-    decideAdultVerification(userId, approve, text(formData, 'note')?.slice(0, 300)),
+    decideAdultVerification(
+      userId,
+      OUTCOMES[picked.value],
+      picked.value === 'reject' ? note : undefined,
+    ),
+  );
+}
+
+/** The member wrote from their own address: they see their approved photo for 7 days. */
+export async function grantCopyAction(
+  locale: AppLocale,
+  userId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(locale, formData, () => grantAdultVerificationCopy(userId));
+}
+
+/** Records that the team reported a quarantined case to the authorities. */
+export async function reportQuarantineAction(
+  locale: AppLocale,
+  id: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'AdminAdult' });
+  const authorityRef = text(formData, 'authorityRef')?.slice(0, 200);
+  if (!authorityRef) return { status: 'error', fieldErrors: { authorityRef: t('required') } };
+  return run(locale, formData, () => reportAdultQuarantine(id, authorityRef));
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Keeps a quarantined file past its 90 days because an authority asked. */
+export async function holdQuarantineAction(
+  locale: AppLocale,
+  id: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'AdminAdult' });
+  const day = text(formData, 'holdUntil') ?? '';
+  const note = text(formData, 'note')?.slice(0, 500);
+  const fieldErrors: Record<string, string> = {};
+  if (!DATE.test(day) || Number.isNaN(Date.parse(day))) fieldErrors.holdUntil = t('required');
+  if (!note) fieldErrors.note = t('required');
+  if (!note || fieldErrors.holdUntil) return { status: 'error', fieldErrors };
+  // The end of that day, so "until the 3rd" keeps the file through the 3rd.
+  return run(locale, formData, () =>
+    holdAdultQuarantine(id, new Date(`${day}T23:59:59Z`).toISOString(), note),
   );
 }
 
@@ -113,7 +179,11 @@ export async function liftAction(
     const t = await getTranslations({ locale, namespace: 'AdminAdult' });
     return { status: 'error', fieldErrors: { reason: t('required') } };
   }
-  return run(locale, formData, () => liftAdultSuspension(userId, reason.slice(0, 500)));
+  // The tick of a possible-minor case: no authority asked to keep the photo (logged by the API).
+  const noAuthorityHold = formData.get('noAuthorityHold') === 'on';
+  return run(locale, formData, () =>
+    liftAdultSuspension(userId, reason.slice(0, 500), noAuthorityHold),
+  );
 }
 
 /** "Review for all 18+ apps": makes an old per-app suspension shared. */

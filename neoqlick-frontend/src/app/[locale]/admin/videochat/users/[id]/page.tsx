@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { ActionForm, FormInput, FormSelect } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { AdultOverviewPanel } from '@/components/adult/AdultOverviewPanel';
@@ -25,6 +26,7 @@ export default async function AdminVideochatUserPage({ params }: PageProps) {
   const { locale: rawLocale, id } = await params;
   const locale = resolveLocale(rawLocale);
   const t = await getTranslations({ locale, namespace: 'AdminVideochat' });
+  const reasonText = await getAdultReasonText(locale);
   const tu = await getTranslations({ locale, namespace: 'AdminVideochat.user' });
   const tg = await getTranslations({ locale, namespace: 'Videochat.genders' });
   const back = { href: '/admin/videochat', label: tu('back') };
@@ -90,7 +92,7 @@ export default async function AdminVideochatUserPage({ params }: PageProps) {
               {suspension.until
                 ? t('until', { date: formatDateTime(suspension.until, locale) })
                 : t('durations.permanent')}
-              {suspension.reason ? ` · ${suspension.reason}` : ''}
+              {suspension.reason ? ` · ${reasonText(suspension.reason)}` : ''}
             </>
           ) : (
             <Badge tone="success">{tu('active')}</Badge>
@@ -197,7 +199,7 @@ export default async function AdminVideochatUserPage({ params }: PageProps) {
                         : t('durations.permanent')
                     }`
                   : ''}
-                {sanction.reason ? ` · ${sanction.reason}` : ''}
+                {sanction.reason ? ` · ${reasonText(sanction.reason)}` : ''}
               </li>
             ))}
           </ul>

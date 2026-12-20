@@ -6,7 +6,8 @@ import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { entryRefusal } from '@/lib/adult-entry';
-import { unblockAdult, uploadAdultVerification } from '@/lib/api/adult';
+import { unblockAdult } from '@/lib/api/adult';
+import { sendVerification, withdrawVerification } from '@/lib/verification-send';
 import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
 import { redirectToCompletion } from '@/lib/account-complete';
 import {
@@ -599,27 +600,16 @@ export async function blockConversationAction(
 export type MediaActionResult = { ok: true } | { ok: false; message: string };
 
 /** Sends my verification photo (POST /adult/verification?app=CRUISING): one for the three 18+ apps. */
-export async function uploadVerificationAction(
+export async function sendVerificationAction(
   locale: AppLocale,
   formData: FormData,
 ): Promise<MediaActionResult> {
-  const t = await getTranslations({ locale, namespace: 'Cruising.verification' });
-  const file = formData.get('file');
-  if (!(file instanceof File) || file.size === 0)
-    return { ok: false, message: t('errors.invalid') };
-  try {
-    await uploadAdultVerification('CRUISING', file);
-  } catch (error) {
-    const status = isApiError(error) ? error.status : 0;
-    if (status === 400) return { ok: false, message: t('errors.invalid') };
-    if (status === 403) return { ok: false, message: t('errors.notAllowed') };
-    if (status === 409) return { ok: false, message: t('errors.conflict') };
-    if (status === 413) return { ok: false, message: t('errors.tooLarge') };
-    if (status === 429) return { ok: false, message: t('errors.tooManyToday') };
-    return { ok: false, message: t('errors.error') };
-  }
-  refreshAll(locale);
-  return { ok: true };
+  return sendVerification(locale, 'CRUISING', formData, `/${locale}/cruising`);
+}
+
+/** The member withdraws their verification (DELETE /adult/verification). */
+export async function withdrawVerificationAction(locale: AppLocale): Promise<MediaActionResult> {
+  return withdrawVerification(locale, `/${locale}/cruising`);
 }
 
 /**

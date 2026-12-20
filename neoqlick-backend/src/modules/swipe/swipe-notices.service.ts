@@ -179,7 +179,12 @@ export class SwipeNoticesService {
     answer: string | undefined,
     liftSuspension: (actor: AuthUser, userId: string, now: Date, reason: string) => Promise<void>,
     now = new Date(),
+    assertLiftAllowed?: (userId: string, now: Date) => Promise<void>,
   ): Promise<void> {
+    // A reported possible-minor case needs a confirmation this route cannot carry: refuse before
+    // the appeal is marked, so it stays open and the lift is made from the Adult route.
+    const open = await this.repository.openAppealOf(appealId);
+    if (open?.kind === 'SUSPENDED' && assertLiftAllowed) await assertLiftAllowed(open.userId, now);
     const result = await this.repository.acceptAppeal(appealId, actor.id, answer || null, now);
     if (!result.ok) throw new NotFoundException('No open appeal');
 

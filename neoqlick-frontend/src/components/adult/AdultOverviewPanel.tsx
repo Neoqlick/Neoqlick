@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import type { AdultUserOverview } from '@/lib/api/adult';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { formatDateTime } from '@/lib/format';
 import { AdultOverviewView, type Translate } from './AdultOverviewView';
 
@@ -13,8 +14,14 @@ export async function AdultOverviewPanel({
   data: AdultUserOverview;
 }) {
   const t = await getTranslations({ locale, namespace: 'AdminAdult' });
+  const reasonText = await getAdultReasonText(locale);
   const translate: Translate = (key, values) => t(key as never, values as never);
   return (
-    <AdultOverviewView data={data} t={translate} date={(iso) => formatDateTime(iso, locale)} />
+    <AdultOverviewView
+      data={data}
+      t={translate}
+      date={(iso) => formatDateTime(iso, locale)}
+      reasonText={reasonText}
+    />
   );
 }

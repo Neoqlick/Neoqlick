@@ -7,6 +7,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { ADULT_APP_NAMES, isSeriousCategory, type AdultCategory } from '@/lib/adult';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { loadAdmin } from '@/lib/admin-load';
 import { listReviewSuspensions } from '@/lib/api/adult';
 import { formatDateTime } from '@/lib/format';
@@ -31,6 +32,7 @@ export async function ReviewSuspensions({
   const items = loaded.data;
   if (items.length === 0) return null;
   const t = await getTranslations({ locale, namespace: 'AdminAdult.review' });
+  const reasonText = await getAdultReasonText(locale);
   const tc = await getTranslations({ locale, namespace: 'AdminAdult.categories' });
   const td = await getTranslations({ locale, namespace: 'AdminAdult.durations' });
 
@@ -57,7 +59,7 @@ export async function ReviewSuspensions({
               · {formatDateTime(item.suspendedAt, locale)} ·{' '}
               {item.until ? formatDateTime(item.until, locale) : td('permanent')}
             </p>
-            {item.reason ? <p className={appStyles.muted}>{item.reason}</p> : null}
+            {item.reason ? <p className={appStyles.muted}>{reasonText(item.reason)}</p> : null}
             <div className={appStyles.actions}>
               <ActionForm action={shareReviewAction.bind(null, locale, item.app, item.userId)}>
                 <SubmitButton size="sm" variant="danger">

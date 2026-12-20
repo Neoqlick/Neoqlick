@@ -11,16 +11,11 @@ import { useCropPhoto } from './useCropPhoto';
 import styles from './Swipe.module.css';
 
 type PhotoUploadProps = {
-  /** The Server Action that sends the photo (verification or a normal photo). */
+  /** The Server Action that sends the photo. */
   action: (formData: FormData) => Promise<UploadResult>;
   label: string;
-  /**
-   * The verification photo keeps its own tick (what it declares is not in the terms). Without a
-   * label there is no tick: by uploading, the person confirms the declaration of the terms.
-   */
-  consentLabel?: string;
   submitLabel: string;
-  /** What a good answer says: a photo is live at once, a verification waits for the team. */
+  /** What a good answer says. */
   sentLabel: string;
   /** A Swipe profile photo: the person crops it to 3:4 before it is sent. */
   crop?: boolean;
@@ -28,11 +23,10 @@ type PhotoUploadProps = {
   onSent?: () => void;
 };
 
-/** Picks a photo, shows it, shrinks it in the browser and sends it (with the tick, if it has one). */
+/** Picks a photo, shows it, shrinks it in the browser and sends it. */
 export function PhotoUpload({
   action,
   label,
-  consentLabel,
   submitLabel,
   sentLabel,
   crop = false,
@@ -42,8 +36,6 @@ export function PhotoUpload({
   const router = useRouter();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [consent, setConsent] = useState(false);
-  const needsTick = consentLabel !== undefined;
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const picked = useCropPhoto(crop, () => setMessage({ ok: false, text: t('notImage') }));
@@ -66,7 +58,6 @@ export function PhotoUpload({
       }
       const form = new FormData();
       form.set('file', small);
-      if (needsTick) form.set('consent', consent ? 'on' : '');
       if (crop && picked.cropValue) form.set('crop', picked.cropValue);
       const result = await action(form);
       if (result.ok) {
@@ -74,7 +65,6 @@ export function PhotoUpload({
         // Emptying the form clears the message: the answer is written after it.
         pick(undefined);
         setMessage({ ok: true, text: sentLabel });
-        setConsent(false);
         if (input.current) input.current.value = '';
         router.refresh();
       } else {
@@ -96,17 +86,15 @@ export function PhotoUpload({
         onChange={(event) => pick(event.target.files?.[0])}
         className={styles.fileInput}
       />
-      {needsTick ? null : (
-        <p className={styles.hint}>
-          {t.rich('declaration', {
-            link: (chunks) => (
-              <Link href="/swipe/terms-of-use" target="_blank">
-                {chunks}
-              </Link>
-            ),
-          })}
-        </p>
-      )}
+      <p className={styles.hint}>
+        {t.rich('declaration', {
+          link: (chunks) => (
+            <Link href="/swipe/terms-of-use" target="_blank">
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
       {crop && preview && sizes && !tooSmall ? (
         <PhotoCropper
           src={preview}
@@ -122,21 +110,11 @@ export function PhotoUpload({
         // oxlint-disable-next-line nextjs/no-img-element
         <img src={preview} alt={t('preview')} className={styles.preview} />
       ) : null}
-      {needsTick ? (
-        <label className={styles.consent}>
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(event) => setConsent(event.target.checked)}
-          />
-          <span>{consentLabel}</span>
-        </label>
-      ) : null}
       <button
         type="button"
         className={styles.primary}
         onClick={send}
-        disabled={!file || (needsTick && !consent) || pending || (crop && (!sizes || tooSmall))}
+        disabled={!file || pending || (crop && (!sizes || tooSmall))}
       >
         {pending ? t('sending') : submitLabel}
       </button>

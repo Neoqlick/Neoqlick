@@ -344,35 +344,9 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
 
   // ---- Verification (the account's one for the three 18+ apps) -----------------
 
-  /**
-   * The verification photo, sent from Cruising: the member holding a paper with their nickname,
-   * "Neoqlick" and the date. `POST /cruising/verification` answers like `POST /adult/verification`
-   * for one release.
-   */
-  async uploadVerification(
-    userId: string,
-    file: ReceivedFile | undefined,
-    now = new Date(),
-  ): Promise<{ status: 'PENDING' }> {
-    try {
-      if (!file) throw new BadRequestException('Send the photo in a multipart field called "file"');
-      if (file.size > MAX_PHOTO_BYTES) throw new PayloadTooLargeException('Photos up to 10 MB');
-      await this.verification.upload(userId, 'CRUISING', await readFile(file.path), now);
-      return { status: 'PENDING' };
-    } finally {
-      await this.storage.removePath(file?.path);
-    }
-  }
-
-  /** My verification photo while it waits. */
-  async myVerificationFile(userId: string): Promise<MediaFile> {
-    const { stream, size } = await this.verification.myFile(userId);
-    return { stream, contentType: 'image/webp', size, range: null };
-  }
-
-  /** For the team: the photo waiting, or the approved one kept while it stands. */
-  async verificationFile(userId: string): Promise<MediaFile> {
-    const { stream, size } = await this.verification.adminFile(userId);
+  /** For the team: the photo waiting, or the approved one kept while it stands (logged first). */
+  async verificationFile(actor: AuthUser, userId: string): Promise<MediaFile> {
+    const { stream, size } = await this.verification.adminFile(actor, userId);
     return { stream, contentType: 'image/webp', size, range: null };
   }
 

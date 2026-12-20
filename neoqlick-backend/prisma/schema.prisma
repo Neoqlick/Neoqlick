@@ -2684,8 +2684,19 @@ model AdultVerification {
   sourceApp       AdultApp?               @map("source_app")
   /// The name on the paper: the account's username or its Cruising nickname.
   verifiedName    String?                 @map("verified_name") @db.VarChar(40)
-  /// File of the photo in `SWIPE_UPLOADS_DIR/verification/` (private), while pending or approved.
+  /// How the photo was made: the paper with the name (until the release of the body photo) or one
+  /// full-body photo. Null while nothing was ever sent.
+  method          AdultVerificationMethod?
+  /// File of the photo in `SAFETY_UPLOADS_DIR/verification/` (private), while pending or approved.
   photoKey        String?                 @map("photo_key")
+  /// dHash of the photo (16 hex digits), kept only with the photo; compared with other photos.
+  photoHash       String?                 @map("photo_hash") @db.VarChar(16)
+  /// The version of the consent text the person ticked when sending the photo.
+  consentVersion  String?                 @map("consent_version") @db.VarChar(40)
+  /// When a team member first opened the photo (set with the logged opening).
+  openedAt        DateTime?               @map("opened_at") @db.Timestamptz(3)
+  /// The team lets the member see their own photo again until this time (7 days).
+  accessUntil     DateTime?               @map("access_until") @db.Timestamptz(3)
   note            String?                 @db.VarChar(500)
   sentAt          DateTime?               @map("sent_at") @db.Timestamptz(3)
   decidedAt       DateTime?               @map("decided_at") @db.Timestamptz(3)
@@ -2703,6 +2714,47 @@ model AdultVerification {
 
   @@index([status, sentAt])
   @@map("adult_verifications")
+}
+
+enum AdultVerificationMethod {
+  PAPER
+  BODY
+}
+
+enum AdultQuarantineState {
+  /// A photo that was opened and then withdrawn or whose account was deleted: kept 24 hours,
+  /// never served, so the team can still decide on it.
+  DECISION_HOLD
+  /// A possible minor, being moved: the row is written first, then the file is renamed.
+  MOVING
+  /// A possible minor, set apart: never served, kept 90 days for the authorities.
+  QUARANTINED
+}
+
+/// A verification photo that nobody can open any more: kept for the authorities (a possible minor)
+/// or for 24 hours after a withdrawal. `userId` and `decidedById` are plain columns: no foreign key,
+/// so nothing in an account's deletion touches it.
+model AdultQuarantine {
+  id           String               @id @default(uuid()) @db.Uuid
+  state        AdultQuarantineState
+  /// The file's key (the same in `verification/`, `hold/` and `quarantine/`).
+  fileKey      String               @unique @map("file_key")
+  photoHash    String?              @map("photo_hash") @db.VarChar(16)
+  userId       String               @map("user_id") @db.Uuid
+  /// Keyed hash of the email, only on a hold made by an account deletion.
+  emailHash    String?              @map("email_hash")
+  sourceApp    AdultApp?            @map("source_app")
+  decidedById  String?              @map("decided_by_id") @db.Uuid
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  deleteAfter  DateTime             @map("delete_after") @db.Timestamptz(3)
+  suspendedAt  DateTime?            @map("suspended_at") @db.Timestamptz(3)
+  reportedAt   DateTime?            @map("reported_at") @db.Timestamptz(3)
+  authorityRef String?              @map("authority_ref") @db.VarChar(200)
+  holdUntil    DateTime?            @map("hold_until") @db.Timestamptz(3)
+
+  @@index([state, deleteAfter])
+  @@index([userId])
+  @@map("adult_quarantine")
 }
 
 /// A MINOR, NON_CONSENSUAL or ILLEGAL suspension decided by the team: it applies in the three apps

@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { routing } from '@/i18n/routing';
 import { callsAndSafetySections } from './adult-safety';
 import { cruisingLegalDocument } from './cruising';
+import { neoqlickLegalDocument } from './neoqlick';
 import { swipeLegalDocument } from './swipe';
 
 const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madrid' };
@@ -62,11 +64,52 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
   it("says Cruising's approved verification photo is now kept, in every language", () => {
     const text = cruisingLegalDocument('cruising-privacy', OWNER, 'en').markdown;
     expect(text).not.toContain('deleted as soon as it is reviewed');
-    expect(text).toContain('kept privately while the verification stands');
+    expect(text).toContain('kept privately while you have the account and the verification stands');
     for (const locale of routing.locales) {
       const privacy = cruisingLegalDocument('cruising-privacy', OWNER, locale).markdown;
       expect(privacy).toContain('Neoqlick');
+      // The three facts of the photo: how long, who and the quarantine of a possible minor.
+      expect(privacy).toContain('90');
+      expect(privacy).toContain('24');
     }
+  });
+
+  const PAPER =
+    /\b(paper|papel|papier|zettel|foglio)\b|holding a|sujetando|tenant un|mit einem Zettel|con un papel/i;
+
+  it.each(routing.locales)('names no paper to hold in any legal text of %s', (locale) => {
+    const texts: string[] = [];
+    for (const kind of ['terms', 'privacy'] as const) {
+      texts.push(callsAndSafetySections(kind, locale, MAIL));
+    }
+    for (const page of ['cruising-terms', 'cruising-privacy'] as const) {
+      texts.push(cruisingLegalDocument(page, OWNER, locale).markdown);
+    }
+    for (const page of ['swipe-terms', 'swipe-privacy'] as const) {
+      texts.push(swipeLegalDocument(page, OWNER, locale).markdown);
+    }
+    for (const page of ['privacy', 'terms'] as const) {
+      texts.push(neoqlickLegalDocument(page, OWNER, locale).markdown);
+    }
+    for (const text of texts) {
+      // The old method is gone, except where the retention rules say earlier approvals keep them.
+      const stripped = text.replace(
+        /[^.]*\b(otro tipo|different kind|autre type|andere Art|altro tipo|outro tipo)[^.]*\./gi,
+        '',
+      );
+      expect(stripped).not.toMatch(PAPER);
+    }
+  });
+
+  it("keeps the consent version of the verification equal to the API's", () => {
+    const api = readFileSync(
+      new URL('../../../../neoqlick-backend/src/common/terms-versions.ts', import.meta.url),
+      'utf8',
+    );
+    const ours = readFileSync(new URL('../../lib/verification.ts', import.meta.url), 'utf8');
+    const version = /VERIFICATION_CONSENT_VERSION = '([^']+)'/.exec(ours)?.[1];
+    expect(version).toBeTruthy();
+    expect(api).toContain(`export const VERIFICATION_CONSENT_VERSION = '${version}';`);
   });
 
   it.each([
