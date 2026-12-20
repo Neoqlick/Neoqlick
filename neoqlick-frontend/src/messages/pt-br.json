@@ -3282,7 +3282,7 @@
       "credit": "Dados do local © colaboradores do {osm} · {odbl}",
       "elementLink": "Ver ou corrigir este local no OpenStreetMap",
       "website": "Site",
-      "dataFile": "Abrir o arquivo de dados dos locais do OpenStreetMap",
+      "dataFile": "Arquivo de dados abertos dos locais do OpenStreetMap",
       "noticeLabel": "Fonte dos dados",
       "footerNote": "Os locais tirados do OpenStreetMap são publicados como um arquivo aberto sob a ODbL."
     }

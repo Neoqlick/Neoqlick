@@ -108,7 +108,7 @@ Escrevemos para você quando a equipe publica ou rejeita um lugar seu, ou suspen
 
 ## O mapa
 
-As imagens do mapa são carregadas pelo seu navegador diretamente dos servidores da **OpenStreetMap Foundation**, que recebem seu endereço IP e a área que você está vendo. Eles são regidos pela [política de privacidade](https://wiki.osmfoundation.org/wiki/Privacy_Policy) deles. O mapa é © contribuidores do OpenStreetMap.
+As imagens do mapa são carregadas pelo seu navegador diretamente dos servidores da **OpenStreetMap Foundation**, que recebem seu endereço IP e a área que você está vendo. Eles são regidos pela [política de privacidade](https://wiki.osmfoundation.org/wiki/Privacy_Policy) deles. O mapa é © colaboradores do OpenStreetMap.
 
 ## Quem vê seus dados
 

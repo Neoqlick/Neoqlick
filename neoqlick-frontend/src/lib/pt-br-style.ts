@@ -17,7 +17,7 @@ export const PT_BR_FORBIDDEN: readonly { name: string; pattern: RegExp }[] = [
         'ecrãs?|telemóv(?:el|eis)|utilizador(?:es)?|registos?|ficheiros?|equipas?|contactos?|' +
           'factos?|morada|moradas|partilh\\p{L}*|palavras?-passe|subscrição|subscrições|' +
           'género|géneros|ligação|ligações|definições|descarreg\\p{L}*|registar\\p{L}*|' +
-          'económic\\p{L}*|Polónia|Roménia|interruptor(?:es)?',
+          'económic\\p{L}*|Polónia|Roménia|interruptor(?:es)?|contribuidor(?:es)?',
       ),
       'iu',
     ),

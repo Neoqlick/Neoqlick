@@ -82,6 +82,7 @@ describe('the rules that spot European Portuguese', () => {
     ['As definições', 'European word'],
     ['Descarregar a foto', 'European word'],
     ['Registar uma conta', 'European word'],
+    ['© contribuidores do OpenStreetMap', 'European word'],
     ['Iniciar sessão', 'sign-in'],
     ['Para terminar a sessão', 'sign-in'],
     ['Uma crise económica na Polónia e na Roménia', 'European word'],
