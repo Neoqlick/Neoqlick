@@ -11,6 +11,7 @@ import pt from '@/messages/pt.json';
 import {
   cityRobots,
   faqJsonLd,
+  isCityPageIndexed,
   nearbyCities,
   relatedCities,
   showsCityContent,
@@ -229,6 +230,20 @@ describe('filtered views and nearby cities', () => {
     expect(cityRobots(undefined, 9)).toEqual({});
     expect(cityRobots(undefined, 2)).toEqual({ robots: { index: false, follow: true } });
     expect(cityRobots(undefined, 3)).toEqual({});
+    // The structured data follows the same answer as robots: a noindex page carries none.
+    for (const [type, count] of [
+      ['PARK', 9],
+      [undefined, 9],
+      [undefined, 2],
+      [undefined, 3],
+    ] as const) {
+      expect(isCityPageIndexed(type, count)).toBe(
+        Object.keys(cityRobots(type, count)).length === 0,
+      );
+    }
+    expect(isCityPageIndexed('PARK', 9)).toBe(false);
+    expect(isCityPageIndexed(undefined, 2)).toBe(false);
+    expect(isCityPageIndexed(undefined, 3)).toBe(true);
     expect(showsCityContent(undefined)).toBe(true);
     expect(showsCityContent('SAUNA')).toBe(false);
   });

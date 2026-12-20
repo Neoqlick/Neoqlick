@@ -1,0 +1,215 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { adminHeaders, API_URL, neoqlickUrl, runTag } from './helpers';
+
+/*
+ * Structured data (JSON-LD): every block of the portal, a country, a city, a spot and the video chat
+ * parses and has the expected types (the country page, whose list the website keeps for five
+ * minutes, is checked by its unit test instead); the breadcrumb names are the visible ones; a page that sends
+ * `noindex` (a thin spot, a thin city, a filtered city list) carries no block at all. The data is
+ * made through the API, so these checks need the API too.
+ */
+test.use({ launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined } });
+
+type Node = Record<string, unknown> & { '@type'?: string };
+
+/** Every node of every JSON-LD block of the page; fails when a block is not valid JSON. */
+async function nodes(page: Page): Promise<Node[]> {
+  const texts = await page.locator('script[type="application/ld+json"]').allTextContents();
+  return texts.flatMap((text) => {
+    const data = JSON.parse(text) as Node & { '@graph'?: Node[] };
+    expect(data['@context']).toBe('https://schema.org');
+    return data['@graph'] ?? [data];
+  });
+}
+
+/** The `itemListElement` of a node, as a list (empty when the node is missing). */
+function elements<T>(node: Node | undefined): T[] {
+  return (node?.itemListElement as T[] | undefined) ?? [];
+}
+
+const blocks = (page: Page) => page.locator('script[type="application/ld+json"]');
+const ofType = (all: Node[], type: string) => all.find((node) => node['@type'] === type);
+const robots = (page: Page) => page.locator('meta[name="robots"]').first().getAttribute('content');
+
+type Fixture = {
+  city: string;
+  citySlug: string;
+  spots: string[];
+  thin: { city: string; citySlug: string; slug: string };
+};
+
+async function createSpot(
+  request: APIRequestContext,
+  data: Record<string, unknown>,
+): Promise<string> {
+  const response = await request.post(`${API_URL}/admin/cruising/spots`, {
+    headers: await adminHeaders(),
+    data: { lat: 37 + Math.random(), lng: -4 + Math.random(), countryCode: 'ES', ...data },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return ((await response.json()) as { slug: string }).slug;
+}
+
+async function citySlugOf(request: APIRequestContext, city: string): Promise<string> {
+  const places = await request.get(`${API_URL}/cruising/places`);
+  const { countries } = (await places.json()) as {
+    countries: { countryCode: string; cities: { city: string; citySlug: string }[] }[];
+  };
+  const found = countries
+    .find((country) => country.countryCode === 'ES')
+    ?.cities.find((entry) => entry.city === city);
+  expect(found, 'the new city is in the places').toBeTruthy();
+  return found!.citySlug;
+}
+
+const LONG = 'A quiet place with a description that is long enough to be indexed by search.';
+
+/** A city of three spots with descriptions (indexed), and a city of one short spot (thin). */
+async function makeFixture(request: APIRequestContext): Promise<Fixture> {
+  const tag = runTag();
+  const city = `Ldcity ${tag}`;
+  const spots: string[] = [];
+  for (const [index, type] of (['SAUNA', 'PARK', 'BAR_CLUB'] as const).entries()) {
+    spots.push(
+      await createSpot(request, {
+        name: `Ld ${type.toLowerCase()} ${tag}`,
+        type,
+        city,
+        description: LONG,
+        // The first one has amenities, to be named in the page's language.
+        ...(index === 0 ? { tags: ['INDOOR', 'ACCESSIBLE'] } : {}),
+      }),
+    );
+  }
+  const thinCity = `Ldthin ${tag}`;
+  const slug = await createSpot(request, {
+    name: `Ld thin ${tag}`,
+    type: 'PARK',
+    city: thinCity,
+    description: 'Short.',
+  });
+  return {
+    city,
+    citySlug: await citySlugOf(request, city),
+    spots,
+    thin: { city: thinCity, citySlug: await citySlugOf(request, thinCity), slug },
+  };
+}
+
+/** The visible breadcrumb's names, from the navigation that ends in the current page. */
+async function visibleCrumbs(page: Page): Promise<string[]> {
+  const text = await page.locator('main nav:has([aria-current="page"])').first().innerText();
+  return text.split('›').map((part) => part.trim());
+}
+
+test('the portal home has a WebSite and an Organization, and no search box or social profile', async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto(`${neoqlickUrl('', baseURL)}/es`);
+  const all = await nodes(page);
+  const site = ofType(all, 'WebSite');
+  const org = ofType(all, 'Organization');
+  expect(site).toMatchObject({ name: 'Neoqlick', inLanguage: 'es' });
+  expect(org).toMatchObject({ name: 'Neoqlick' });
+  expect(org?.logo).toMatchObject({ url: expect.stringContaining('/neoqlick/') });
+  expect(JSON.stringify(all)).not.toMatch(/SearchAction|sameAs/);
+});
+
+test('an indexed city has a breadcrumb that is the visible one and a list of its spots in order', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const fixture = await makeFixture(request);
+  const cruising = neoqlickUrl('cruising', baseURL);
+  await page.goto(`${cruising}/es/places/es/${fixture.citySlug}`);
+  expect(await robots(page)).not.toContain('noindex');
+  const all = await nodes(page);
+
+  const names = elements<{ name: string }>(ofType(all, 'BreadcrumbList')).map((item) => item.name);
+  expect(names).toEqual(await visibleCrumbs(page));
+  expect(names).toHaveLength(3);
+  expect(names.at(-1)).toBe(fixture.city);
+
+  const list = ofType(all, 'ItemList');
+  const items = list?.itemListElement as { position: number; url: string; name: string }[];
+  const shown = await page.locator('main h3 a[href*="/spots/"]').evaluateAll((links) =>
+    links.map((link) => ({
+      name: link.textContent?.trim(),
+      path: new URL((link as HTMLAnchorElement).href).pathname,
+    })),
+  );
+  expect(items).toHaveLength(3);
+  expect(items.map((item) => item.name)).toEqual(shown.map((spot) => spot.name));
+  expect(items.map((item) => new URL(item.url).pathname)).toEqual(shown.map((spot) => spot.path));
+  expect(items.map((item) => item.position)).toEqual([1, 2, 3]);
+});
+
+test('an indexed spot is a place of its kind, in its city, with amenities in the page language', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const fixture = await makeFixture(request);
+  await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/spots/${fixture.spots[0]}`);
+  expect(await robots(page)).not.toContain('noindex');
+  const all = await nodes(page);
+  const place = ofType(all, 'DaySpa');
+  expect(place, 'a sauna is a business subtype').toBeTruthy();
+  expect(place).toMatchObject({
+    address: { addressCountry: 'ES', addressLocality: fixture.city },
+    containedInPlace: { '@type': 'City', name: fixture.city },
+    geo: { '@type': 'GeoCoordinates' },
+  });
+  const amenities = ((place?.amenityFeature as { name: string }[] | undefined) ?? []).map(
+    (item) => item.name,
+  );
+  // The names the page itself shows as tags, in Spanish: never the English catalogue.
+  const shown = await page.locator('main ul li').allInnerTexts();
+  for (const name of amenities) expect(shown).toContain(name);
+  expect(amenities).not.toContain('Indoors');
+  expect(JSON.stringify(all)).not.toMatch(/aggregateRating|openingHours/);
+
+  const crumbs = elements<{ name: string }>(ofType(all, 'BreadcrumbList')).map((item) => item.name);
+  expect(crumbs).toEqual(await visibleCrumbs(page));
+  expect(crumbs).toHaveLength(4);
+});
+
+test('the video chat landing is a free web communication app', async ({ page, baseURL }) => {
+  await page.goto(`${neoqlickUrl('videochat', baseURL)}/es`);
+  const all = await nodes(page);
+  expect(ofType(all, 'WebApplication')).toMatchObject({
+    applicationCategory: 'CommunicationApplication',
+    operatingSystem: 'Web',
+    offers: { price: '0' },
+  });
+  expect(ofType(all, 'FAQPage')).toBeTruthy();
+});
+
+test('a page that is not indexed carries no structured data', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const fixture = await makeFixture(request);
+  const cruising = neoqlickUrl('cruising', baseURL);
+  const pages = [
+    // A thin spot: no description of 40 characters and no review.
+    `/es/spots/${fixture.thin.slug}`,
+    // A thin city: fewer than 3 spots.
+    `/es/places/es/${fixture.thin.citySlug}`,
+    // A filtered list of an indexed city.
+    `/es/places/es/${fixture.citySlug}?type=SAUNA`,
+  ];
+  for (const path of pages) {
+    await page.goto(`${cruising}${path}`);
+    // Not vacuous: the page really is noindex, and really has content.
+    expect(await robots(page), path).toContain('noindex');
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(blocks(page), path).toHaveCount(0);
+  }
+  // The same pages when indexed do carry blocks (the tests above), so the count is the gate.
+  await page.goto(`${cruising}/es/places/es/${fixture.citySlug}`);
+  await expect(blocks(page).first()).toBeAttached();
+});

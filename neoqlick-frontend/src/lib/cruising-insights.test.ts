@@ -11,7 +11,6 @@ import {
   parseSpotForm,
   parseTagsFilter,
   SPOT_TAGS,
-  spotAmenities,
   TAGS_FIELD,
   toSpotInput,
   weekdayName,
@@ -51,13 +50,6 @@ describe('spot tags', () => {
       expect(en.Cruising.tags[tag]).toBeTruthy();
       expect(es.Cruising.tags[tag]).toBeTruthy();
     }
-  });
-
-  it('are amenities for search engines', () => {
-    expect(spotAmenities(['NUDIST', 'PARKING'])).toEqual([
-      { '@type': 'LocationFeatureSpecification', name: 'Nudist', value: true },
-      { '@type': 'LocationFeatureSpecification', name: 'Parking', value: true },
-    ]);
   });
 });
 
