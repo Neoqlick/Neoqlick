@@ -6,7 +6,8 @@ export const OSM_USER_AGENT = 'Neoqlick/1.0 (+https://neoqlick.com; hello@neoqli
 /**
  * The extract files of each country, as paths under the extract server. A country missing here is
  * refused. A country too large for one file (over `OSM_MAX_EXTRACT_BYTES`: France, Germany, the
- * United States, Brazil) is added when its sub-region files have been checked against the server's
+ * United States, Brazil) or shared with another country (the Dominican Republic, whose file is
+ * Haiti's too) is added when its sub-region files have been checked against the server's
  * index; until then it is not importable. Paths are the server's `-latest` addresses, which
  * redirect (to the same host) and are followed by hand.
  */
@@ -29,8 +30,6 @@ export const OSM_COUNTRY_FILES: Readonly<Record<string, readonly string[]>> = {
   NI: ['central-america/nicaragua-latest.osm.pbf'],
   CR: ['central-america/costa-rica-latest.osm.pbf'],
   PA: ['central-america/panama-latest.osm.pbf'],
-  // The server publishes Haiti and the Dominican Republic as one file.
-  DO: ['central-america/haiti-and-domrep-latest.osm.pbf'],
   BE: ['europe/belgium-latest.osm.pbf'],
   CH: ['europe/switzerland-latest.osm.pbf'],
   AT: ['europe/austria-latest.osm.pbf'],
@@ -47,8 +46,11 @@ export const OSM_MIRROR_HOSTS: readonly string[] = [];
 export const OSM_MAX_REDIRECTS = 3;
 /** An extract larger than this is refused. */
 export const OSM_MAX_EXTRACT_BYTES = 4 * 1024 ** 3;
-/** The whole run's time limit. */
-export const OSM_RUN_TIMEOUT_MS = 20 * 60 * 1000;
+/**
+ * The whole run's time limit: 60 minutes, enough for a 2 GB extract at a modest 1 MB/s (about 35
+ * minutes) plus filtering and reconciling. The sweep below marks a run that outlives its process.
+ */
+export const OSM_RUN_TIMEOUT_MS = 60 * 60 * 1000;
 /** A run still RUNNING after this is marked FAILED by the sweep. */
 export const OSM_RUN_STUCK_MS = 2 * 60 * 60 * 1000;
 /** A country is fetched for a real run at most this often (counted from its last DONE or UNCHANGED). */

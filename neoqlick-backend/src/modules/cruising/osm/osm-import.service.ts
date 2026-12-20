@@ -43,7 +43,9 @@ import {
   isShrunk,
   matchingSpots,
   osmKey,
+  requiredDownloadBytes,
   runTooSoon,
+  withAcceptedWebsite,
   type MappedFields,
   type OsmBox,
   type OsmCandidate,
@@ -167,6 +169,13 @@ export function updateVenueOf(venue: VenueWithSpot): UpdateVenue {
   };
 }
 
+const RUN_FOLDER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether an entry of the work folder is something a run leaves behind. */
+export function isRunLeftover(name: string): boolean {
+  return RUN_FOLDER.test(name) || name.startsWith('extract-');
+}
+
 /** The OpenStreetMap import: the runs, the extract job and the writes it makes. */
 @Injectable()
 export class OsmImportService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -202,8 +211,11 @@ export class OsmImportService implements OnApplicationBootstrap, OnApplicationSh
   private async removeStrays(): Promise<void> {
     const dir = this.config.osmWorkDir;
     try {
-      for (const name of await readdir(dir))
-        await rm(join(dir, name), { recursive: true, force: true });
+      // Only what a run makes: a folder named by the run's id, and an extract file. Anything else in
+      // the folder is not ours to delete.
+      for (const name of await readdir(dir)) {
+        if (isRunLeftover(name)) await rm(join(dir, name), { recursive: true, force: true });
+      }
     } catch {
       // No work folder yet: nothing to remove.
     }
@@ -237,13 +249,24 @@ export class OsmImportService implements OnApplicationBootstrap, OnApplicationSh
         });
       }
     }
-    const run = await this.repository.createRun({
-      countryCode: input.countryCode,
-      dryRun: input.dryRun,
-      startedById: actor.id,
-      queuedAt: now,
-      summary: { options: { force: input.force, acceptShrink: input.acceptShrink } },
-    });
+    // The database allows one queued or running run at a time: the check above can lose a race.
+    const run = await this.repository
+      .createRun({
+        countryCode: input.countryCode,
+        dryRun: input.dryRun,
+        startedById: actor.id,
+        queuedAt: now,
+        summary: { options: { force: input.force, acceptShrink: input.acceptShrink } },
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) {
+          throw new ConflictException({
+            detail: 'An import run is already queued or running',
+            code: 'OSM_RUN_BUSY',
+          });
+        }
+        throw error;
+      });
     await this.activity.record(actor, {
       action: 'cruising.osm_run_started',
       targetId: run.id,
@@ -400,7 +423,8 @@ export class OsmImportService implements OnApplicationBootstrap, OnApplicationSh
     const dir = this.config.osmWorkDir;
     await mkdir(dir, { recursive: true, mode: 0o700 });
     const disk = await readDiskSpace(dir, this.config.disk);
-    if (disk.freeBytes - (probe.contentLength ?? 0) < disk.lowBytes) throw new OsmRunError('DISK');
+    if (disk.freeBytes - requiredDownloadBytes(probe.contentLength) < disk.lowBytes)
+      throw new OsmRunError('DISK');
   }
 
   // ---- Reconciling ---------------------------------------------------------------------------
@@ -520,9 +544,14 @@ export class OsmImportService implements OnApplicationBootstrap, OnApplicationSh
     }
     await this.repository.withVenue(row.id, async (tx) => {
       const venue = tx.venue;
+      // The spot row is locked first (after the venue row) and the decision is made from the row
+      // the lock returns, never from one read before it: a team edit that committed while the job
+      // waited is seen, so it is flagged and not written over.
+      const spot = venue.spotId ? await tx.lockSpot(venue.spotId) : null;
+      const accepted = { ...fresh, tags: withAcceptedWebsite(venue.tags, candidate.tags) };
       const decision = decideUpdate(
         updateVenueOf(venue),
-        venue.spot ? { status: venue.spot.status, fields: spotFields(venue.spot, venue) } : null,
+        spot ? { status: spot.status, fields: spotFields(spot, venue) } : null,
         candidate,
       );
       const lift = reappeared || venue.change === 'GONE' || venue.change === 'NO_LONGER_QUALIFIES';
@@ -533,15 +562,19 @@ export class OsmImportService implements OnApplicationBootstrap, OnApplicationSh
       if (decision.action === 'refresh') {
         const cleared =
           venue.change === 'CHANGED'
-            ? { change: 'NONE' as const, incomingTags: Prisma.DbNull, incomingVersion: null }
+            ? {
+                change: 'NONE' as const,
+                incomingTags: Prisma.DbNull,
+                incomingVersion: null,
+                incomingLat: null,
+                incomingLng: null,
+              }
             : {};
         await tx.updateVenue({
           ...bookkeeping,
-          ...fresh,
+          ...accepted,
           ...(lift ? { change: 'NONE' } : {}),
-          ...(venue.spot && !['REJECTED', 'HIDDEN', 'REMOVED'].includes(venue.spot.status)
-            ? cleared
-            : {}),
+          ...(spot && !['REJECTED', 'HIDDEN', 'REMOVED'].includes(spot.status) ? cleared : {}),
         });
         result = 'refreshed';
         return;
@@ -564,11 +597,13 @@ export class OsmImportService implements OnApplicationBootstrap, OnApplicationSh
         decision.flagged.length === 0
           ? {
               ...bookkeeping,
-              ...fresh,
+              ...accepted,
               appliedHash: hash,
               change: 'NONE',
               incomingTags: Prisma.DbNull,
               incomingVersion: null,
+              incomingLat: null,
+              incomingLng: null,
             }
           : {
               ...bookkeeping,
@@ -576,9 +611,12 @@ export class OsmImportService implements OnApplicationBootstrap, OnApplicationSh
               change: 'CHANGED',
               incomingTags: candidate.tags,
               incomingVersion: candidate.version,
+              // The new point is kept with the tags, so applying the position takes it, not the old one.
+              incomingLat: candidate.lat,
+              incomingLng: candidate.lng,
+              ...(decision.applied.position ? { lat: candidate.lat, lng: candidate.lng } : {}),
             };
       if (venue.spotId && appliedSomething) {
-        await tx.lockSpot(venue.spotId);
         await tx.updateVenue(venueData);
         await tx.updateSpot(venue.spotId, spotData);
       } else {

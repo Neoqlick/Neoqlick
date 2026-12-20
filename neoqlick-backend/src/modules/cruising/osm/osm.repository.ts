@@ -294,6 +294,8 @@ export class OsmRepository {
         osmType: true,
         osmId: true,
         osmVersion: true,
+        lat: true,
+        lng: true,
         origin: true,
         osmFields: true,
         tags: true,

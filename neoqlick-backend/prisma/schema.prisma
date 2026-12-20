@@ -2904,6 +2904,9 @@ model CruisingOsmVenue {
   /// The newer allow-listed tags waiting for the team (change = CHANGED).
   incomingTags      Json?              @map("incoming_tags")
   incomingVersion   Int?               @map("incoming_version")
+  /// The newer position that came with the incoming tags (it is applied only with the `position` field).
+  incomingLat       Decimal?           @map("incoming_lat") @db.Decimal(8, 5)
+  incomingLng       Decimal?           @map("incoming_lng") @db.Decimal(8, 5)
   needsCity         Boolean            @default(false) @map("needs_city")
   nearSchool        Boolean            @default(false) @map("near_school")
   /// The team blanked the website; a run never restores it.
@@ -2944,5 +2947,6 @@ model CruisingOsmImportRun {
   error       String?              @db.VarChar(40)
 
   @@index([countryCode, status, finishedAt])
+  // Also in the migration, not expressible here: a unique index on ((true)) WHERE status IN (QUEUED, RUNNING).
   @@map("cruising_osm_import_runs")
 }

@@ -247,13 +247,18 @@ export function countersOf(
   };
 }
 
-/** The public `osm` of a spot: where it comes from and the venue's website (null once hidden). */
+/**
+ * The public `osm` of a spot: where it comes from and the venue's website. The website shows only
+ * when OSM's website is one of the fields the import owns for this spot (a merge that did not fill
+ * it never shows one) and the team has not hidden it.
+ */
 export function publicOsm(
   venue: {
     osmType: 'NODE' | 'WAY' | 'RELATION';
     osmId: bigint;
     tags: unknown;
     websiteHidden: boolean;
+    osmFields: string[];
   } | null,
 ): CruisingSpotPublic['osm'] {
   if (!venue) return null;
@@ -262,7 +267,10 @@ export function publicOsm(
     type: venue.osmType.toLowerCase(),
     id: String(venue.osmId),
     url: osmUrl(venue.osmType, venue.osmId),
-    website: !venue.websiteHidden && typeof website === 'string' ? website : null,
+    website:
+      !venue.websiteHidden && venue.osmFields.includes('website') && typeof website === 'string'
+        ? website
+        : null,
   };
 }
 
@@ -1428,8 +1436,11 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   /**
    * The team corrects a spot's fields. The slug stays. An imported spot may have no description,
    * and `website: null` hides its website for good. Moving an imported spot moves the position
-   * the 25 m rule measures from; typing its city clears `needsCity`. The venue row is written
-   * before the spot row: the venue row is always the first lock.
+   * the 25 m rule measures from; typing its city clears `needsCity`. The two writes are separate
+   * statements, not one transaction, and take no lock of their own. What keeps a run from writing
+   * over this edit is on the job's side: it locks the venue row and then the spot row, and decides
+   * from the spot row it reads under that lock, so an edit committed before it is seen (and
+   * flagged), and one that waits behind it is written after it, the team's value last.
    */
   async correctSpot(actor: AuthUser, spotId: string, patch: AdminSpotPatch): Promise<void> {
     const spot = await this.anySpot(spotId);
@@ -1438,7 +1449,8 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     if (website === null && !venue) {
       throw new BadRequestException('Only an imported spot has a website');
     }
-    if (fields.description !== undefined && fields.description === '' && !venue) {
+    // Only a spot the import created may have no description: a merged spot is a member's.
+    if (fields.description === '' && venue?.origin !== 'CREATED') {
       throw new BadRequestException('A description is required');
     }
     if (venue) {

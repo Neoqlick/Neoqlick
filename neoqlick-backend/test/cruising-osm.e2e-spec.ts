@@ -1,9 +1,10 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { CruisingService } from '../src/modules/cruising/cruising.service.js';
 import { OsmRunError } from '../src/modules/cruising/osm/osm-error.js';
+import { OsmRepository } from '../src/modules/cruising/osm/osm.repository.js';
 import { OsmDataService } from '../src/modules/cruising/osm/osm-data.service.js';
 import { OsmImportService } from '../src/modules/cruising/osm/osm-import.service.js';
 import {
@@ -178,6 +179,8 @@ describe('Cruising: the OpenStreetMap import (e2e)', () => {
     expect(await start({})).toBe(400);
     // In the places list, but no extract is configured for it.
     expect(await start({ countryCode: 'FR' })).toBe(400);
+    // Haiti and the Dominican Republic share one file: not importable until it is cut by country.
+    expect(await start({ countryCode: 'DO' })).toBe(400);
     expect(await start({ countryCode: COUNTRY, dryRun: true, acceptShrink: true })).toBe(400);
     h.extractor.installed = false;
     expect(await start({ countryCode: COUNTRY })).toBe(503);
@@ -362,11 +365,17 @@ describe('Cruising: the OpenStreetMap import (e2e)', () => {
     });
     await mkdir(join(workDir(), stuck.id), { recursive: true });
     await writeFile(join(workDir(), stuck.id, 'extract-0.osm.pbf'), 'half a file');
+    await writeFile(join(workDir(), 'extract-9.osm.pbf'), 'a stray extract');
+    // Not made by a run: it must survive.
+    await writeFile(join(workDir(), 'keep-me.txt'), 'not ours');
+    await mkdir(join(workDir(), 'other-folder'), { recursive: true });
     await imports.recoverAtBoot();
     const row = await h.prisma.cruisingOsmImportRun.findUniqueOrThrow({ where: { id: stuck.id } });
     expect(row).toMatchObject({ status: 'FAILED', error: 'RESTART' });
     expect(row.finishedAt).not.toBeNull();
-    expect(await readdir(workDir())).toEqual([]);
+    expect((await readdir(workDir())).toSorted()).toEqual(['keep-me.txt', 'other-folder']);
+    await rm(join(workDir(), 'keep-me.txt'));
+    await rm(join(workDir(), 'other-folder'), { recursive: true });
     // It does not hold the country back.
     serve(firstExtract());
     expect((await run()).status).toBe('DONE');
@@ -857,5 +866,289 @@ describe('Cruising: the OpenStreetMap import (e2e)', () => {
     h.app.get(OsmDataService).reset();
     const file = JSON.parse((await api.get('/cruising/osm/data')).text);
     expect(file.features).toEqual([]);
+  });
+  // ---- What reaches the public pages and the file --------------------------------------------
+
+  const spotPage = async (slug: string) => (await api.get(`/cruising/spots/${slug}`, member)).body;
+  const dataFile = async () => {
+    h.app.get(OsmDataService).reset();
+    // The route is limited to 10 a minute: most checks read the file the route serves directly.
+    return JSON.parse(await h.app.get(OsmDataService).file());
+  };
+
+  it('never shows a website that appeared after a merge that did not fill one', async () => {
+    const mine = await existingSpot();
+    const lines = firstExtract();
+    lines[1] = nodeLine(1, 1, north(BASE, 500), {
+      amenity: 'bar',
+      lgbtq: 'primary',
+      name: name('Bar Uno'),
+      opening_hours: 'Mo-Fr 18:00-23:00',
+    });
+    serve(lines);
+    await run();
+    const row = await venue(1);
+    await api.post(`${VENUES}/${row.id}/resolve`, { action: 'merge' }, admin);
+    expect((await venue(1)).osmFields).not.toContain('website');
+    // Even a website that got into the row's tags is not shown while the merge did not take one.
+    const stored = await venue(1);
+    await h.prisma.cruisingOsmVenue.update({
+      where: { id: stored.id },
+      data: { tags: { ...(stored.tags as object), website: 'https://stray.example/' } },
+    });
+    expect((await spotPage(mine.slug)).osm.website).toBeNull();
+    await h.prisma.cruisingOsmVenue.update({
+      where: { id: stored.id },
+      data: { tags: stored.tags as object },
+    });
+
+    await ageRuns();
+    lines[1] = nodeLine(1, 2, north(BASE, 500), {
+      amenity: 'bar',
+      lgbtq: 'primary',
+      name: name('Bar Uno'),
+      opening_hours: 'Mo-Fr 18:00-23:00',
+      website: 'https://unreviewed.example/',
+    });
+    serve(lines);
+    await run();
+    const after = await venue(1);
+    expect(after.osmVersion).toBe(2);
+    expect((after.tags as Record<string, string>)['website']).toBeUndefined();
+    expect((await spotPage(mine.slug)).osm.website).toBeNull();
+    expect(JSON.stringify(await dataFile())).not.toContain('unreviewed');
+  });
+
+  it('keeps the website of a rejected spot as it was when the spot is approved later', async () => {
+    const lines = firstExtract();
+    lines[1] = nodeLine(1, 1, north(BASE, 500), {
+      amenity: 'bar',
+      lgbtq: 'primary',
+      name: name('Bar Uno'),
+    });
+    serve(lines);
+    await run();
+    const bar = await venue(1);
+    const rejected = await api.post(
+      `/admin/cruising/spots/${bar.spotId}/reject`,
+      { reason: 'Not now' },
+      admin,
+    );
+    expect(rejected.status).toBeLessThan(300);
+
+    await ageRuns();
+    lines[1] = nodeLine(1, 2, north(BASE, 500), {
+      amenity: 'bar',
+      lgbtq: 'primary',
+      name: name('Bar Uno'),
+      website: 'https://unreviewed.example/',
+    });
+    serve(lines);
+    await run();
+    expect((await venue(1)).osmVersion).toBe(2);
+    expect(((await venue(1)).tags as Record<string, string>)['website']).toBeUndefined();
+    const approved = await api.post(`/admin/cruising/spots/${bar.spotId}/approve`, {}, admin);
+    expect(approved.status).toBeLessThan(300);
+    expect((await spotPage(bar.spot!.slug)).osm.website).toBeNull();
+    expect(JSON.stringify(await dataFile())).not.toContain('unreviewed');
+  });
+
+  it('applies a flagged move to the new point, and the same version is then only seen', async () => {
+    serve(firstExtract());
+    await run();
+    await ageRuns();
+    const lines = firstExtract();
+    const moved = north(BASE, 526);
+    lines[1] = nodeLine(1, 2, moved, {
+      amenity: 'bar',
+      lgbtq: 'primary',
+      name: name('Bar Uno'),
+      website: 'https://baruno.example/',
+      opening_hours: 'Mo-Fr 18:00-23:00',
+      phone: '+598 99 000 000',
+    });
+    serve(lines);
+    const flagged = await run();
+    expect(flagged.summary!['counts']).toMatchObject({ flagged: 1, updated: 0 });
+    const waiting = await venue(1);
+    expect(waiting.change).toBe('CHANGED');
+    expect(Number(waiting.incomingLat)).toBeCloseTo(moved.lat, 5);
+    // Not moved yet: the spot and the row are where the team approved them.
+    expect(Number(waiting.spot!.lat)).toBeCloseTo(north(BASE, 500).lat, 5);
+
+    const taken = await api.post(`${VENUES}/${waiting.id}/apply`, { fields: ['position'] }, admin);
+    expect(taken.status).toBe(200);
+    const after = await venue(1);
+    expect(Number(after.spot!.lat)).toBeCloseTo(moved.lat, 5);
+    expect(Number(after.anchorLat)).toBeCloseTo(moved.lat, 5);
+    expect(Number(after.lat)).toBeCloseTo(moved.lat, 5);
+    expect(after).toMatchObject({ change: 'NONE', incomingLat: null, osmVersion: 2 });
+
+    await ageRuns();
+    serve(lines);
+    const again = await run();
+    expect(again.summary!['counts']).toMatchObject({ flagged: 0, updated: 0 });
+    expect(Number((await venue(1)).spot!.lat)).toBeCloseTo(moved.lat, 5);
+  });
+
+  it('publishes only what OSM gave and the spot still has', async () => {
+    // A created spot: the team adds a tag, renames it and moves its pin.
+    serve([
+      town(),
+      nodeLine(8, 1, north(BASE, 900), {
+        amenity: 'bar',
+        lgbtq: 'primary',
+        name: name('Bar Ocho'),
+        wheelchair: 'yes',
+        opening_hours: 'Mo-Fr 18:00-23:00',
+      }),
+    ]);
+    await run();
+    const created = await venue(8);
+    await h.prisma.cruisingSpot.update({
+      where: { id: created.spotId! },
+      data: { status: 'LIVE' },
+    });
+    let file = await dataFile();
+    expect(file.features[0].properties).toMatchObject({
+      name: name('Bar Ocho'),
+      kind: 'BAR_CLUB',
+      wheelchair: 'yes',
+      opening_hours: 'Mo-Fr 18:00-23:00',
+    });
+    expect(file.features[0].geometry.type).toBe('Point');
+
+    await h.prisma.cruisingSpot.update({
+      where: { id: created.spotId! },
+      data: {
+        tags: ['INDOOR', 'ACCESSIBLE', 'DARKROOM', 'GLORY_HOLES'],
+        name: name('Bar Renamed'),
+        openingHours: 'Mo-Su 10:00-12:00',
+        lat: north(BASE, 905).lat,
+      },
+    });
+    file = await dataFile();
+    expect(file.features[0].properties).toMatchObject({ osm_id: '8', wheelchair: 'yes' });
+    expect(Object.keys(file.features[0].properties).toSorted()).toEqual([
+      'city',
+      'kind',
+      'osm_id',
+      'osm_type',
+      'osm_url',
+      'osm_version',
+      'wheelchair',
+    ]);
+    expect(file.features[0].geometry).toBeNull();
+    expect(JSON.stringify(file)).not.toContain('DARKROOM');
+    expect(JSON.stringify(file)).not.toContain('GLORY');
+
+    // The team removes the tag: it is no longer OSM's to claim either.
+    await h.prisma.cruisingSpot.update({
+      where: { id: created.spotId! },
+      data: { tags: ['INDOOR'] },
+    });
+    expect((await dataFile()).features[0].properties).not.toHaveProperty('wheelchair');
+  });
+
+  it('publishes a merged hours field only while it is what the merge wrote', async () => {
+    const mine = await existingSpot();
+    serve(firstExtract());
+    await run();
+    await api.post(`${VENUES}/${(await venue(1)).id}/resolve`, { action: 'merge' }, admin);
+    expect((await dataFile()).features[0].properties).toHaveProperty('opening_hours');
+    await h.prisma.cruisingSpot.update({
+      where: { id: mine.id },
+      data: { openingHours: 'Mo-Su 10:00-12:00' },
+    });
+    const properties = (await dataFile()).features[0].properties;
+    expect(properties).not.toHaveProperty('opening_hours');
+    expect(properties.website).toBe('https://baruno.example/');
+  });
+
+  // ---- Races and limits ----------------------------------------------------------------------
+
+  it('does not write over a team edit that commits while a run waits for the spot', async () => {
+    serve(firstExtract());
+    await run();
+    await ageRuns();
+    const bar = await venue(1);
+    const lines = firstExtract();
+    lines[1] = nodeLine(1, 2, north(BASE, 500), {
+      amenity: 'bar',
+      lgbtq: 'primary',
+      name: name('Bar Uno'),
+      website: 'https://baruno.example/',
+      opening_hours: 'Mo-Fr 18:00-23:00',
+      wheelchair: 'yes',
+    });
+    serve(lines);
+    expect((await api.post(RUNS, { countryCode: COUNTRY }, await h.admin())).status).toBe(202);
+
+    // The team's edit holds the spot row, and commits only when the run is waiting behind it.
+    let release!: () => void;
+    let locked!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const held = new Promise<void>((resolve) => (locked = resolve));
+    const team = h.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM cruising_spots WHERE id = ${bar.spotId}::uuid FOR UPDATE`;
+      locked();
+      await gate;
+      await tx.cruisingSpot.update({
+        where: { id: bar.spotId! },
+        data: { tags: ['INDOOR', 'DARKROOM'] },
+      });
+    });
+    await held;
+    const job = imports.tick();
+    let waiting = 0;
+    for (let attempt = 0; attempt < 1000 && waiting === 0; attempt += 1) {
+      const rows = await h.prisma.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      waiting = rows[0]!.n;
+      if (waiting === 0) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(waiting).toBeGreaterThan(0);
+    release();
+    await team;
+    await job;
+
+    const after = await venue(1);
+    // The run saw the edited spot: it flagged the change and left the team's tags alone.
+    expect(after.spot!.tags).toEqual(['INDOOR', 'DARKROOM']);
+    expect(after.change).toBe('CHANGED');
+  });
+
+  it('lets only one run be queued or running, even when the check is raced', async () => {
+    const [first, second] = await Promise.all([
+      api.post(RUNS, { countryCode: COUNTRY, dryRun: true }, await h.admin()),
+      api.post(RUNS, { countryCode: COUNTRY, dryRun: true }, await h.admin()),
+    ]);
+    expect([first.status, second.status].toSorted()).toEqual([202, 409]);
+    const busy = first.status === 409 ? first : second;
+    expect(busy.body.code).toBe('OSM_RUN_BUSY');
+
+    // The check before the insert passes (a stale answer): the database still refuses.
+    vi.spyOn(OsmRepository.prototype, 'busy').mockResolvedValue(false);
+    const raced = await api.post(RUNS, { countryCode: COUNTRY, dryRun: true }, await h.admin());
+    expect(raced.status).toBe(409);
+    expect(raced.body.code).toBe('OSM_RUN_BUSY');
+    expect(await h.prisma.cruisingOsmImportRun.count({ where: { countryCode: COUNTRY } })).toBe(1);
+  });
+
+  it('asks for no description on a created spot only, never on a merged one', async () => {
+    const mine = await existingSpot();
+    serve(firstExtract());
+    await run();
+    await api.post(`${VENUES}/${(await venue(1)).id}/resolve`, { action: 'merge' }, admin);
+    const merged = await api.patch(`/admin/cruising/spots/${mine.id}`, { description: '' }, admin);
+    expect(merged.status).toBe(400);
+    const created = await venue(4);
+    const ok = await api.patch(
+      `/admin/cruising/spots/${created.spotId}`,
+      { description: '' },
+      admin,
+    );
+    expect(ok.status).toBe(204);
   });
 });

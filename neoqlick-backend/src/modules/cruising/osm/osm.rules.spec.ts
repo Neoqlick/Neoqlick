@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distanceMeters } from '../cruising.rules.js';
-import { OSM_COUNTRY_FILES } from './osm.constants.js';
+import { OSM_COUNTRY_FILES, OSM_MAX_EXTRACT_BYTES, OSM_RUN_TIMEOUT_MS } from './osm.constants.js';
 import {
   appliedHash,
   boxCentre,
@@ -22,9 +22,11 @@ import {
   nextHop,
   osmUrl,
   qualifiesAsGayVenue,
+  requiredDownloadBytes,
   runTooSoon,
   similarNames,
   venueKind,
+  withAcceptedWebsite,
   type OsmElement,
   type OsmField,
   type UpdateSpot,
@@ -701,5 +703,33 @@ describe('the run rules', () => {
     for (const code of Object.keys(OSM_COUNTRY_FILES)) {
       expect(PLACE_COUNTRIES as readonly string[]).toContain(code);
     }
+  });
+});
+
+describe('what a run may take of a newer version', () => {
+  it('keeps the website the row had and never takes a new one', () => {
+    const incoming = { name: 'Bar', website: 'https://new.example/' };
+    expect(withAcceptedWebsite({ website: 'https://old.example/' }, incoming)).toEqual({
+      name: 'Bar',
+      website: 'https://old.example/',
+    });
+    expect(withAcceptedWebsite({ name: 'Bar' }, incoming)).toEqual({ name: 'Bar' });
+    expect(withAcceptedWebsite(null, incoming)).toEqual({ name: 'Bar' });
+    expect(withAcceptedWebsite({ website: '' }, incoming)).toEqual({ name: 'Bar' });
+  });
+
+  it('counts the largest extract when the server did not say the size', () => {
+    expect(requiredDownloadBytes(1234)).toBe(1234);
+    expect(requiredDownloadBytes(null)).toBe(OSM_MAX_EXTRACT_BYTES);
+    expect(OSM_MAX_EXTRACT_BYTES).toBe(4 * 1024 ** 3);
+  });
+
+  it('leaves no country whose file is shared with another', () => {
+    expect(OSM_COUNTRY_FILES['DO']).toBeUndefined();
+    expect(OSM_COUNTRY_FILES['ES']).toBeDefined();
+  });
+
+  it('allows a run an hour, enough for a 2 GB extract at 1 MB/s', () => {
+    expect(OSM_RUN_TIMEOUT_MS).toBeGreaterThanOrEqual((2048 / 1) * 1000 + 20 * 60 * 1000);
   });
 });

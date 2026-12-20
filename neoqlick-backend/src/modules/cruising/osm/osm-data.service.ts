@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OsmRepository } from './osm.repository.js';
-import { osmUrl, type OsmField } from './osm.rules.js';
+import { candidateFields, candidateFromStored, osmUrl, type OsmField } from './osm.rules.js';
 import { websiteOfTags } from './osm-import.service.js';
 
 export const ODBL_URI = 'https://opendatacommons.org/licenses/odbl/1-0/';
@@ -10,8 +10,8 @@ export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
 export const OSM_DATA_TTL_MS = 60 * 60 * 1000;
 
 /**
- * The ODbL file of the LIVE imported spots: the fields that came from OpenStreetMap, as the team
- * publishes them, and nothing a member wrote or did.
+ * The ODbL file of the LIVE imported spots: the fields that came from OpenStreetMap and still have
+ * the value OpenStreetMap gave, and nothing a member or the team wrote or did.
  */
 @Injectable()
 export class OsmDataService {
@@ -36,32 +36,46 @@ export class OsmDataService {
     const features = rows.flatMap((row) => {
       const spot = row.spot;
       if (!spot) return [];
-      const fields = new Set(row.osmFields as OsmField[]);
+      const owned = new Set(row.osmFields as OsmField[]);
       const properties: Record<string, unknown> = {
         osm_type: row.osmType.toLowerCase(),
         osm_id: String(row.osmId),
         osm_version: row.osmVersion,
         osm_url: osmUrl(row.osmType, row.osmId),
       };
-      if (fields.has('name')) properties['name'] = spot.name;
-      if (fields.has('type')) properties['kind'] = spot.type;
-      if (fields.has('city')) properties['city'] = spot.city;
-      if (fields.has('hours') && spot.openingHours) properties['opening_hours'] = spot.openingHours;
-      const website = row.websiteHidden ? null : websiteOfTags(row.tags);
-      if (fields.has('website') && website) properties['website'] = website;
-      if (fields.has('tags')) {
-        // A merged spot owns ACCESSIBLE only; a created one all of its tags.
-        if (row.origin === 'MERGED') {
-          if (spot.tags.includes('ACCESSIBLE')) properties['wheelchair'] = 'yes';
-        } else {
-          properties['tags'] = spot.tags;
+      // A field is OSM's data only while the spot still has the value OSM gave (the row's accepted
+      // tags): once a member or the team changes it, it is theirs and stays out of the file.
+      const osm = candidateFromStored(row.tags as Record<string, string>, {
+        lat: Number(row.lat),
+        lng: Number(row.lng),
+      });
+      const given = osm ? candidateFields(osm) : null;
+      let position = false;
+      if (given) {
+        if (owned.has('name') && spot.name === given.name) properties['name'] = spot.name;
+        if (owned.has('type') && spot.type === given.type) properties['kind'] = spot.type;
+        if (owned.has('city') && spot.city === given.city) properties['city'] = spot.city;
+        if (owned.has('hours') && given.hours && spot.openingHours === given.hours) {
+          properties['opening_hours'] = spot.openingHours;
         }
+        // The only tag OSM gives a spot is wheelchair access; the team's other tags are not OSM's.
+        if (
+          owned.has('tags') &&
+          given.tags.includes('ACCESSIBLE') &&
+          spot.tags.includes('ACCESSIBLE')
+        ) {
+          properties['wheelchair'] = 'yes';
+        }
+        position =
+          owned.has('position') && Number(spot.lat) === given.lat && Number(spot.lng) === given.lng;
       }
+      const website = row.websiteHidden ? null : websiteOfTags(row.tags);
+      if (owned.has('website') && website) properties['website'] = website;
       return [
         {
           type: 'Feature' as const,
-          // A merged spot's pin is a member's or the team's: only an OSM position goes in the file.
-          geometry: fields.has('position')
+          // A pin that is not OSM's (a member's, or moved by the team) is not in the file.
+          geometry: position
             ? { type: 'Point' as const, coordinates: [Number(spot.lng), Number(spot.lat)] }
             : null,
           properties,

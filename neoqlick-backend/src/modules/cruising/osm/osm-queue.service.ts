@@ -28,6 +28,7 @@ import {
   isUnedited,
   osmUrl,
   sortSpotTags,
+  withAcceptedWebsite,
   type MappedFields,
   type OsmCandidate,
   type OsmField,
@@ -70,6 +71,8 @@ function rowView(row: VenueRow, near: number, meters: number | null) {
     tags: row.tags,
     incomingTags: row.incomingTags,
     incomingVersion: row.incomingVersion,
+    incomingLat: row.incomingLat === null ? null : Number(row.incomingLat),
+    incomingLng: row.incomingLng === null ? null : Number(row.incomingLng),
     website,
     websiteHidden: row.websiteHidden,
     flags: {
@@ -391,6 +394,8 @@ export class OsmQueueService {
         tags,
         incomingTags: Prisma.DbNull,
         incomingVersion: null,
+        incomingLat: null,
+        incomingLng: null,
         change: 'NONE',
         ...(applied.includes('website') ? { websiteHidden: false } : {}),
         ...(anchor ? { anchorLat: anchor.lat, anchorLng: anchor.lng } : {}),
@@ -432,6 +437,8 @@ export class OsmQueueService {
       change: 'NONE',
       incomingTags: Prisma.DbNull,
       incomingVersion: null,
+      incomingLat: null,
+      incomingLng: null,
       ...(incoming
         ? {
             osmVersion: incoming.version,
@@ -502,7 +509,12 @@ function incomingOf(
 ): { tags: Record<string, string>; version: number; candidate: OsmCandidate } | null {
   if (!venue.incomingTags || venue.incomingVersion === null) return null;
   const tags = venue.incomingTags as Record<string, string>;
-  const candidate = candidateFromStored(tags, point(venue), baseOf(venue));
+  // The incoming point, not the stored one: a move waiting for the team is applied to the new place.
+  const at =
+    venue.incomingLat !== null && venue.incomingLng !== null
+      ? { lat: Number(venue.incomingLat), lng: Number(venue.incomingLng) }
+      : point(venue);
+  const candidate = candidateFromStored(tags, at, baseOf(venue));
   return candidate ? { tags, version: venue.incomingVersion, candidate } : null;
 }
 
@@ -515,12 +527,7 @@ function acceptedTags(
   incoming: Record<string, string>,
   takeWebsite: boolean,
 ): Record<string, string> {
-  const tags = { ...incoming };
-  if (takeWebsite) return tags;
-  const old = websiteOfTags(venue.tags);
-  if (old) tags['website'] = old;
-  else delete tags['website'];
-  return tags;
+  return takeWebsite ? { ...incoming } : withAcceptedWebsite(venue.tags, incoming);
 }
 
 function baseOf(venue: VenueWithSpot) {

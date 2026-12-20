@@ -14,6 +14,7 @@ import {
   OSM_HOURS_MAX,
   OSM_LIFECYCLE_PREFIXES,
   OSM_MATCH_METERS,
+  OSM_MAX_EXTRACT_BYTES,
   OSM_NAME_SIMILARITY,
   OSM_NEAR_SCHOOL_METERS,
   OSM_RESIDENTIAL_BUILDINGS,
@@ -506,6 +507,27 @@ export function appliedHash(
   const chosen = OSM_FIELDS.filter((field) => osmFields.includes(field));
   const body = chosen.map((field) => [field, valueOf(fields, field, merged)]);
   return createHash('sha256').update(JSON.stringify(body)).digest('hex');
+}
+
+/**
+ * The tags a LINKED row keeps when a newer version is only taken: the new tags with the website
+ * the row already had (or none). The website goes public by itself, so a later version's website
+ * is never taken without the team's choice.
+ */
+export function withAcceptedWebsite(
+  old: unknown,
+  incoming: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const tags = { ...incoming };
+  const website = (old as Record<string, unknown> | null)?.['website'];
+  if (typeof website === 'string' && website !== '') tags['website'] = website;
+  else delete tags['website'];
+  return tags;
+}
+
+/** Free bytes a download needs: its size, or the largest size allowed when the server hid it. */
+export function requiredDownloadBytes(contentLength: number | null): number {
+  return contentLength ?? OSM_MAX_EXTRACT_BYTES;
 }
 
 /** The candidate a stored row's tags make (the row keeps its tags, city and position). */

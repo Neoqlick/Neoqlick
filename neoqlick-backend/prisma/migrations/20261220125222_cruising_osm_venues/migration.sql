@@ -35,6 +35,8 @@ CREATE TABLE "cruising_osm_venues" (
     "change" "CruisingOsmChange" NOT NULL DEFAULT 'NONE',
     "incoming_tags" JSONB,
     "incoming_version" INTEGER,
+    "incoming_lat" DECIMAL(8,5),
+    "incoming_lng" DECIMAL(8,5),
     "needs_city" BOOLEAN NOT NULL DEFAULT false,
     "near_school" BOOLEAN NOT NULL DEFAULT false,
     "website_hidden" BOOLEAN NOT NULL DEFAULT false,
@@ -86,6 +88,9 @@ CREATE UNIQUE INDEX "cruising_osm_venues_osm_type_osm_id_key" ON "cruising_osm_v
 
 -- CreateIndex
 CREATE INDEX "cruising_osm_import_runs_country_code_status_finished_at_idx" ON "cruising_osm_import_runs"("country_code", "status", "finished_at");
+
+-- One run at a time: at most one row is queued or running (the API maps the violation to 409)
+CREATE UNIQUE INDEX "cruising_osm_import_runs_one_active_idx" ON "cruising_osm_import_runs" ((true)) WHERE "status" IN ('QUEUED', 'RUNNING');
 
 -- AddForeignKey
 ALTER TABLE "cruising_osm_venues" ADD CONSTRAINT "cruising_osm_venues_spot_id_fkey" FOREIGN KEY ("spot_id") REFERENCES "cruising_spots"("id") ON DELETE SET NULL ON UPDATE CASCADE;

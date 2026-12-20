@@ -191,7 +191,8 @@ export async function bootOsm(): Promise<OsmHarness> {
 /** Everything the specs made: the venue rows, the runs of the country and the spots with the tag. */
 export async function cleanOsm(prisma: PrismaService, tag: string): Promise<void> {
   await prisma.cruisingOsmVenue.deleteMany({ where: { countryCode: COUNTRY } });
-  await prisma.cruisingOsmImportRun.deleteMany({ where: { countryCode: COUNTRY } });
+  // One run at a time, whatever the country: a stray run of another one would block them all.
+  await prisma.cruisingOsmImportRun.deleteMany({});
   await prisma.cruisingSpot.deleteMany({ where: { name: { contains: tag } } });
   await prisma.activityLog.deleteMany({ where: { action: { startsWith: 'cruising.osm_' } } });
 }

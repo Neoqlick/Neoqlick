@@ -1624,9 +1624,9 @@ Then the element's own tags decide the kind, in this order:
 
 **How it runs.**
 - **Admin-triggered, never on a request.** `POST /admin/cruising/osm/runs` creates a `CruisingOsmImportRun` row (`QUEUED`) and answers 202. An in-process timer ([Background work](#background-work)) checks once a minute, takes the oldest `QUEUED` run and does the download, the filter and the writes. Nothing runs on a page view, a map move or a member's request, and no schedule starts a run: re-running a country is the team's decision.
-- **One run at a time for the whole API**, enforced by the rows' status: a second `POST` while one is `QUEUED` or `RUNNING` is 409 `OSM_RUN_BUSY`. A run still `RUNNING` when the API boots (the process died) is marked `FAILED` (`RESTART`) at once, and a run `RUNNING` for more than 2 hours (a hung job) by the next sweep. The job is idempotent: a run that fails half-way leaves the rows it wrote valid, and the next run reconciles by OSM id.
+- **One run at a time for the whole API**, enforced by the rows' status: a second `POST` while one is `QUEUED` or `RUNNING` is 409 `OSM_RUN_BUSY`; the database enforces it with a partial unique index on the runs table (`WHERE status IN ('QUEUED','RUNNING')`), so two requests that pass the check together still cannot both insert. A run still `RUNNING` when the API boots (the process died) is marked `FAILED` (`RESTART`) at once, and a run `RUNNING` for more than 2 hours (a hung job) by the next sweep. The job is idempotent: a run that fails half-way leaves the rows it wrote valid, and the next run reconciles by OSM id.
 - **Dry run.** `dryRun: true` does everything except write venues and spots, and puts the counts and the first 50 candidates (name, kind, city, distance to a duplicate) in the run's `summary`, so the team sees a country before anything is created.
-- **A failure never flags data.** A download error, a timeout (20 minutes for the whole run), a bad file or an `osmium` exit code other than 0 ends the run `FAILED` with a short code in `error` (no stack, no path) and **flags nothing as gone**.
+- **A failure never flags data.** A download error, a timeout (60 minutes for the whole run: a 2 GB extract at a modest 1 MB/s takes about 35 minutes to download, and the filter and the reconcile come after), a bad file or an `osmium` exit code other than 0 ends the run `FAILED` with a short code in `error` (no stack, no path) and **flags nothing as gone**.
 
 ##### OSM import: licence and attribution
 
@@ -1758,6 +1758,9 @@ model CruisingOsmVenue {
   /// The newer allow-listed tags waiting for the team (change = CHANGED).
   incomingTags      Json?              @map("incoming_tags")
   incomingVersion   Int?               @map("incoming_version")
+  /// The newer position that came with `incomingTags`; the `position` field of `apply` takes this one.
+  incomingLat       Decimal?           @map("incoming_lat") @db.Decimal(8, 5)
+  incomingLng       Decimal?           @map("incoming_lng") @db.Decimal(8, 5)
   needsCity         Boolean            @default(false) @map("needs_city")
   nearSchool        Boolean            @default(false) @map("near_school")
   /// The team blanked the website; a run never restores it.
@@ -1794,7 +1797,7 @@ model CruisingOsmImportRun {
   extractAt   DateTime?            @map("extract_at") @db.Timestamptz(3)
   /// Counts (read, kept, created, duplicates, updated, flagged, skippedKind, skippedPrivate, skippedName, skippedRemoved) and, for a dry run, the first 50 candidates.
   summary     Json?
-  /// A short code (DOWNLOAD, TIMEOUT, BAD_FILE, OSMIUM, DISK, SHRUNK, RESTART); no stack, no path.
+  /// A short code (DOWNLOAD, TIMEOUT, BAD_FILE, OSMIUM, DISK, SHRUNK, RESTART, INTERNAL); no stack, no path.
   error       String?              @db.VarChar(40)
 
   @@index([countryCode, status, finishedAt])
@@ -1816,7 +1819,7 @@ Admin routes are under `/admin/cruising/osm/` (role `ADMIN`, JSON, problem-detai
 | `GET runs`, `GET runs/:id` | List (paged) and read one, with `summary` | 60 a minute | 200; 404 |
 | `GET venues?country&state&change&kind&needsCity&page` | The queue (paged, 50), each row with its spot (status, fields), the possible duplicate and the flags | 60 a minute | 200 |
 | `GET venues/:id` | One row with its tags, `incomingTags` and the spots within 75 m | 60 a minute | 200; 404 |
-| `POST venues/:id/resolve` `{ action: "merge" \| "skip" \| "create" }` | Decide a `DUPLICATE` | 60 a minute | 200; 404; 409 `OSM_NOT_DUPLICATE`; 409 `SPOT_REMOVED` (merging into a `REMOVED` spot) |
+| `POST venues/:id/resolve` `{ action: "merge" \| "skip" \| "create" }` | Decide a `DUPLICATE` | 60 a minute | 200; 404; 409 `OSM_NOT_DUPLICATE`; 409 `SPOT_REMOVED` (merging into a `REMOVED` spot); 409 `OSM_NO_CHANGE` (a `create` or `merge` for a venue whose stored tags no longer qualify) |
 | `POST venues/:id/apply` `{ fields: ("name" \| "type" \| "city" \| "position" \| "hours" \| "website" \| "tags")[] }` | Take the chosen OSM values of a flagged row | 60 a minute | 200; 404; 409 `OSM_NO_CHANGE` |
 | `POST venues/:id/keep` | Accept the OSM version as seen and lift `CHANGED`, `GONE` or `NO_LONGER_QUALIFIES` | 60 a minute | 200; 404; 409 `OSM_NO_CHANGE` |
 | `POST venues/bulk` `{ action: "approve" \| "reject" \| "keep", ids: string[], reason? }` | At most 50 ids; `reject` needs `reason` | 10 a minute | 200 `{ done: id[], refused: [{ id, reason }] }` (a refused row never stops the others; reasons `FLAGGED`, `NEEDS_CITY`, `NEAR_SCHOOL`, `DUPLICATE`, `CHANGED`, `NOT_PENDING`); 400 for more than 50 ids, an empty list or a missing reason |
@@ -1829,7 +1832,7 @@ The existing CSV and GeoJSON import (`POST /admin/cruising/spots/import`, [Cruis
 
 **Configuration.** `OSM_EXTRACT_BASE_URL` (default `https://download.geofabrik.de`, https only), `OSMIUM_BIN` (default `osmium`) and `OSM_WORK_DIR` (default a folder the API owns, mode 0700). None switches the feature on or off. They are in `.env.example` and `env.schema.ts`; `OSM_WORK_DIR` is the `osm-work` volume of both Compose files (disposable, never in the backups).
 
-**As built.** (1) The countries with an extract are the Spanish-speaking ones of the places list plus Belgium, Switzerland, Austria, Italy, Portugal, the Netherlands and Great Britain (Haiti and the Dominican Republic share one file); France, Germany, the United States and Brazil are left out until their extracts are split (each is over 4 GB or in sub-regions), and a run for a country with no extract is 400. (2) `force` and `acceptShrink` have no column: they are stored with the run in `summary.options`. (3) Merging into a spot that already has an OSM link is 409 `OSM_SPOT_LINKED`. (4) The venue's `tags` JSON carries, besides the allow-listed tags, the checked `website` and the resolved city under `_city`. (5) Approving one spot whose `needsCity` is still set is 409. (6) The public file's top level carries `license`, `attribution` and `attribution_url` next to `features`. (7) The spot page's answer has `osm` (`{ type, id, url, website }` or null); the list, city and map answers do not have it yet.
+**As built.** (1) The countries with an extract are the Spanish-speaking ones of the places list plus Belgium, Switzerland, Austria, Italy, Portugal, the Netherlands and Great Britain; the Dominican Republic is left out because Geofabrik publishes it in one file with Haiti, so an import would take Haiti's venues as the Dominican Republic's until a cut by country polygon exists; France, Germany, the United States and Brazil are left out until their extracts are split (each is over 4 GB or in sub-regions), and a run for a country with no extract is 400. (2) `force` and `acceptShrink` have no column: they are stored with the run in `summary.options`. (3) Merging into a spot that already has an OSM link is 409 `OSM_SPOT_LINKED`. (4) The venue's `tags` JSON carries, besides the allow-listed tags, the checked `website` and the resolved city under `_city`. (5) Approving one spot whose `needsCity` is still set is 409. (6) The public file's top level carries `license`, `attribution` and `attribution_url` next to `features`. (7) The spot page's answer has `osm` (`{ type, id, url, website }` or null); the list, city and map answers do not have it yet. (8) **The website** is public only when `website` is among the fields the import owns for the spot (a merge that did not fill one never shows one) and the team has not hidden it; a newer version's website is never taken by a run (it stays in `incomingTags`, flagged, until the team applies it), so a rejected or merged spot cannot gain an unreviewed link. (9) **The public file** publishes a field only while the spot still has the value OpenStreetMap gave (from the row's accepted tags): a created spot's team-added tags are never in it (only `wheelchair=yes` while `ACCESSIBLE` is still set), and an edited name, hours or pin leaves that field, or the geometry, out. (10) **A run locks the venue row, then the spot row, and decides from the spot row it reads under that lock**; the team's edit and approval are plain updates that wait behind it, so a team edit is flagged or written after the run, never overwritten. (11) An empty description is accepted only for a spot the import created, not for a merged one. (12) The download check counts the full 4 GB when the server sends no `Content-Length`. (13) Not covered: if a spot is deleted at the very moment a run updates it, Postgres can abort one of the two (a deadlock between the spot and its venue row) and the run ends `INTERNAL`; the next run reconciles again. (14) **Bulk** answers `refused` with `NOT_PENDING` when `approveSpot` or `rejectSpot` refuses a spot with a 409 or 404 (it changed since the row was read), and with the row's flag reason (`DUPLICATE`, `NEEDS_CITY`, `NEAR_SCHOOL`, `CHANGED`, `FLAGGED`) before calling it; any other error stops the request with its status.
 
 ##### OSM import: tests
 
@@ -1856,7 +1859,7 @@ The existing CSV and GeoJSON import (`POST /admin/cruising/spots/import`, [Cruis
 | Element absent after a `DONE` run; qualifying tag removed; lifecycle prefix | `GONE` or `NO_LONGER_QUALIFIES`; spot status unchanged |
 | Run whose qualifying count is under 50% of the last good run | `FAILED` `SHRUNK`; nothing flagged |
 | Download error, timeout, bad file, `osmium` failure, low disk | `FAILED` with the code; no flags; the extract file is deleted |
-| A `RUNNING` row when the API boots | `FAILED` (`RESTART`); a stray extract file is removed |
+| A `RUNNING` row when the API boots | `FAILED` (`RESTART`); a stray extract file is removed (only run folders named by a run id and `extract-*` files; anything else in the work folder is left) |
 | A dry run, then the real run on the same day | The real run is not `OSM_RUN_TOO_SOON`, its conditional request uses the last non-dry baseline, and it imports |
 | A `FAILED` run, then an immediate retry | Accepted; the failed run set no baseline |
 | A run under 50% of the last good count | `SHRUNK` before any write, so nothing changed; the same with `acceptShrink` goes on and is logged; `force` skips the 24-hour wait |
