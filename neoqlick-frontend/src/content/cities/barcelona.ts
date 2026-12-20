@@ -291,5 +291,53 @@ export const barcelona: CityContent = {
         },
       ],
     },
+    'pt-br': {
+      intro: [
+        'Barcelona, capital da Catalunha, fica na costa mediterrânica de Espanha. Aqui encontras os locais de Barcelona registrados na Neoqlick, inseridos pela equipe ou sugeridos por membros, ordenados por tipo e colocados no mapa.',
+        'É um diretório informativo para maiores de idade (18 anos ou mais), não um convite a nada ilegal. Quer vivas aqui, quer esteja de visita, veja primeiro a avaliação de cada local, tem presentes as regras do espaço e da cidade e pensa na sua segurança acima de tudo.',
+      ],
+      grouping:
+        'Os locais de Barcelona estão agrupados por tipo, e cada um tem apenas um. Você pode ficar com a lista completa ou carregar num tipo para ver só esses locais; é a mesma página, filtrada. Estes são os tipos que a cidade tem hoje, com o número de locais de cada um.',
+      safety: [
+        {
+          title: 'Planeje antes de saír',
+          text: 'Diga a alguém de confiança para onde você vai e quando você pensa voltar, e ative no Cruising o «Vigie-me» para que os seus contatos de confiança sejam avisados se não o terminar. Mantenha o celular carregado e o endereço de onde você está alojado à mão.',
+        },
+        {
+          title: 'Cuide dos seus você pertence e da cabeça',
+          text: 'Leve só o necessário, traz com você o celular, a carteira e as chaves e use um cacifo quando o espaço o ofereça. O álcool e as drogas turvam o discernimento e tornam mais difíceis tanto o consentimento como a segurança; modera o consumo.',
+        },
+        {
+          title: 'Lei, regras da casa e respeito',
+          text: 'Cada espaço tem a sua política de entrada e o seu regulamento; pergunta se tiver dúvidas. Sexo diante de terceiros pode ser crime ou infração administrativa, e ninguém deve ser levado a fazer o que não quer. Trate com cortesia o pessoal e os restantes clientes e sai quando te pedirem.',
+        },
+        {
+          title: 'Consentimento, idade e saúde sexual',
+          text: 'Um sim tem que ser claro e um não é definitivo. Menores de 18 anos não têm lugar aqui: sai e denuncia. Proteja-se, faz testes com regularidade e falem disso antes. Não filmes nem fotografe ninguém e guarda para você o que souber sobre outras pessoas.',
+        },
+      ],
+      faq: [
+        {
+          q: 'Posso propor um local de Barcelona que falta?',
+          a: 'Sim, quando tiver uma conta e entrar no Cruising: você pode propor até cinco locais por dia. Cada um aguarda a revisão da equipe antes de aparecer, e não se devem propor locais perto de escolas, parques infantis ou sites frequentados por crianças: na dúvida, a equipe recusa o local.',
+        },
+        {
+          q: 'A Neoqlick sabe onde estou quando uso o mapa?',
+          a: 'A sua posição exata, não. Se o permitir, a posição do seu dispositivo serve apenas para centrar o mapa na sua tela: não é enviada para os servidores da Neoqlick nem guardada. Para desenhar o mapa, os servidores da Neoqlick recebem só as grades grandes de uma grelha que cobrem a zona mostrada, e os do OpenStreetMap, que fornecem as imagens do mapa, recebem o seu endereço IP e a zona que você está vendo.',
+        },
+        {
+          q: 'Como vejo apenas um tipo de local?',
+          a: 'Escolha um tipo entre os links por cima do mapa. Cada uma abre esta mesma página filtrada, sem precisar de JavaScript, e «Todos» devolve a lista completa.',
+        },
+        {
+          q: 'O que faço se alguém me deixar desconfortável?',
+          a: 'Bloqueie e denuncie (para denunciar, você tem que ter entrado no Cruising). Um bloqueio vale nas três apps 18+ da Neoqlick. Se um local, uma avaliação, uma foto ou uma mensagem de um chat da cidade for denunciado por envolver menores ou conteúdo ilegal, fica oculto até a equipe o rever; a denúncia de uma pessoa chega à equipe.',
+        },
+        {
+          q: 'Como peço que um local seja retirado?',
+          a: 'Qualquer pessoa, com conta ou sem ela, pode enviar um pedido de remoção, respondido em 24 horas. Se o pedido envolver menores ou algo ilegal e indicar o link, o local é ocultado de imediato.',
+        },
+      ],
+    },
   },
 };

@@ -15,11 +15,14 @@ describe('languages per host', () => {
   it('reads the locale prefix and the section after it', () => {
     expect(localeOf('/fr/map')).toEqual({ locale: 'fr', section: 'map' });
     expect(localeOf('/pt')).toEqual({ locale: 'pt', section: '' });
+    expect(localeOf('/pt-br')).toEqual({ locale: 'pt-br', section: '' });
+    expect(localeOf('/pt-br/rules')).toEqual({ locale: 'pt-br', section: 'rules' });
+    expect(localeOf('/pt-brx/rules')).toBeNull();
     expect(localeOf('/nl/map')).toBeNull();
     expect(localeOf('/france')).toBeNull();
   });
 
-  it('serves the six languages on every host but the admin’s (two)', () => {
+  it('serves the seven languages on every host but the admin’s (two)', () => {
     expect(requestLocales('/de/map', 'cruising')).toEqual(routing.locales);
     expect(requestLocales('/de/cruising/map', null)).toEqual(routing.locales);
     expect(requestLocales('/de/about', null)).toEqual(SITE_LOCALES);
@@ -30,7 +33,7 @@ describe('languages per host', () => {
     expect(requestLocales('/de/terms', 'portal')).toEqual(routing.locales);
     expect(requestLocales('/de/security', 'account')).toEqual(routing.locales);
     expect(requestLocales('/de/users', 'admin')).toEqual(SITE_LOCALES);
-    expect(appLocales('cruising')).toHaveLength(6);
+    expect(appLocales('cruising')).toHaveLength(7);
     expect(appLocales('swipe')).toEqual(routing.locales);
     expect(appLocales('videochat')).toEqual(routing.locales);
     expect(appLocales('admin')).toEqual(['en', 'es']);
@@ -40,6 +43,8 @@ describe('languages per host', () => {
   it('gives each host the language of the page where it speaks it, English elsewhere', () => {
     expect(localeFor('swipe', 'fr')).toBe('fr');
     expect(localeFor('videochat', 'pt')).toBe('pt');
+    expect(localeFor('videochat', 'pt-br')).toBe('pt-br');
+    expect(localeFor('admin', 'pt-br')).toBe('en');
     expect(localeFor('cruising', 'de')).toBe('de');
     expect(localeFor('admin', 'it')).toBe('en');
     expect(localeFor('swipe', 'xx')).toBe('en');
@@ -56,6 +61,8 @@ describe('languages per host', () => {
     expect(localeRedirect('/de/videochat/stats', 'admin')).toBe('/en/videochat/stats');
     expect(localeRedirect('/it/cruising', 'admin')).toBe('/en/cruising');
     expect(localeRedirect('/pt/account', 'admin')).toBe('/en/account');
+    expect(localeRedirect('/pt-br/account', 'admin')).toBe('/en/account');
+    expect(localeRedirect('/pt-br/users', 'admin')).toBe('/en/users');
   });
 
   it("leaves Cruising's languages on Cruising, and the other hosts' two languages", () => {
@@ -68,6 +75,8 @@ describe('languages per host', () => {
     expect(localeRedirect('/en/room', 'videochat')).toBeNull();
     expect(localeRedirect('/pt/room', 'videochat')).toBeNull();
     expect(localeRedirect('/pt/deck', 'swipe')).toBeNull();
+    expect(localeRedirect('/pt-br/deck', 'swipe')).toBeNull();
+    expect(localeRedirect('/pt-br/room', 'videochat')).toBeNull();
     expect(localeRedirect('/fr/swipe/deck', null)).toBeNull();
     expect(localeRedirect('/about', null)).toBeNull();
   });

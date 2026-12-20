@@ -39,7 +39,7 @@ export const userUpdateSchema = z.object({
   name: requiredString(120),
   role: z.enum(ROLES, 'choice'),
   isActive: z.boolean(),
-  // The account's language, one of the six: an edit never turns a fr, de, it or pt into English.
+  // The account's language, one of the seven: an edit never turns a fr, de, it, pt or pt-br into English.
   locale: z.enum(routing.locales, 'choice'),
 });
 

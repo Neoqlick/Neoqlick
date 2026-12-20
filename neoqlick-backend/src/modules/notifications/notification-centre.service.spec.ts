@@ -186,12 +186,23 @@ describe('NotificationCentreService.list', () => {
 });
 
 describe('the push text', () => {
-  it('exists in the six languages, written apart and never empty', () => {
-    expect(Object.keys(PUSH_BODY).toSorted()).toEqual(['de', 'en', 'es', 'fr', 'it', 'pt']);
-    expect(new Set(Object.values(PUSH_BODY)).size).toBe(6);
+  it('exists in the seven languages, written apart and never empty', () => {
+    expect(Object.keys(PUSH_BODY).toSorted()).toEqual([
+      'de',
+      'en',
+      'es',
+      'fr',
+      'it',
+      'pt',
+      'pt-br',
+    ]);
+    expect(new Set(Object.values(PUSH_BODY)).size).toBe(7);
     for (const body of Object.values(PUSH_BODY)) expect(body.length).toBeGreaterThan(5);
     expect(PUSH_BODY.en).toBe('You have something new.');
     expect(PUSH_BODY.es).toBe('Tienes una novedad.');
+    // Brazil says você; Portugal tu.
+    expect(PUSH_BODY['pt-br']).toBe('Você tem uma novidade.');
+    expect(PUSH_BODY.pt).toBe('Tens uma novidade.');
   });
 });
 

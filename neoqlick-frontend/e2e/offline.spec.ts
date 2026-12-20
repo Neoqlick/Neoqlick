@@ -15,7 +15,7 @@ const APPS = [
   { app: 'videochat', script: '/videochat-sw.js', old: 'neoqlick-videochat-shell-' },
 ] as const;
 
-const SIX = ['en', 'es', 'fr', 'de', 'it', 'pt'];
+const SEVEN = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-BR'];
 
 async function install(page: Page, script: string) {
   await page.evaluate(async (path) => {
@@ -43,7 +43,7 @@ const cacheKeys = (page: Page) =>
 
 for (const { app, script, old } of APPS) {
   test.describe(app, () => {
-    test('the offline page is served when the network fails and lists six languages', async ({
+    test('the offline page is served when the network fails and lists seven languages', async ({
       page,
       context,
       baseURL,
@@ -55,10 +55,10 @@ for (const { app, script, old } of APPS) {
       await page.goto(home).catch(() => undefined);
       await expect(page.getByRole('heading', { level: 1, name: "You're offline" })).toBeVisible();
       const sections = page.locator('main section[lang]');
-      await expect(sections).toHaveCount(6);
+      await expect(sections).toHaveCount(7);
       expect(
         await sections.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('lang'))),
-      ).toEqual(SIX);
+      ).toEqual(SEVEN);
       await expect(page.getByRole('link', { name: 'Réessayer' })).toBeVisible();
       await context.setOffline(false);
     });

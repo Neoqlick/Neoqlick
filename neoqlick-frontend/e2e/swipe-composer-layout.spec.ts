@@ -12,7 +12,7 @@ import {
 } from './helpers';
 
 /*
- * The composer on phones in the six languages: the page never scrolls sideways and no control is
+ * The composer on phones in the seven languages: the page never scrolls sideways and no control is
  * cut off by the screen. With E2E_SHOTS_DIR set, every screen is also saved as a picture and the
  * sizes of the controls as a JSON file, for a person to look at.
  */
@@ -24,7 +24,7 @@ test.use({
   permissions: ['camera'],
 });
 
-const LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
+const LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'] as const;
 const SCREENS = [
   { name: '360', width: 360, height: 740 },
   { name: '390', width: 390, height: 844 },

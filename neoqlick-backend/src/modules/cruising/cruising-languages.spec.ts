@@ -34,6 +34,7 @@ describe("Cruising's languages", () => {
     ['de', 'ungelesene'],
     ['it', 'messaggio non letto'],
     ['pt', 'mensagem por ler'],
+    ['pt-br', 'mensagem não lida'],
   ] as const)('writes a notice in %s, linking Cruising in that language', (locale, words) => {
     const mail = cruisingNoticeEmail('a@example.com', locale, 'unread', null, CRUISING, SITE);
     expect(mail.subject).toContain(CRUISING_COPY[locale].notice.unread.subject);
@@ -46,7 +47,7 @@ describe("Cruising's languages", () => {
   });
 
   it('writes the removal, safety and push texts in each language', () => {
-    for (const locale of ['fr', 'de', 'it', 'pt'] as const) {
+    for (const locale of ['fr', 'de', 'it', 'pt', 'pt-br'] as const) {
       const copy = CRUISING_COPY[locale];
       expect(
         cruisingTakedownEmail('a@example.com', locale, 'received', 'abcdef12', null, SITE).subject,

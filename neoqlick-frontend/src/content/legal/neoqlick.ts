@@ -13,6 +13,7 @@ const TRADE_NAME_OF: Record<AppLocale, string> = {
   de: 'Handelsname von',
   it: 'nome commerciale di',
   pt: 'nome comercial de',
+  'pt-br': 'nome comercial de',
 };
 
 /**

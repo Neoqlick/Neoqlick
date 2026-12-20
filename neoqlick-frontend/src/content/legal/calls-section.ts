@@ -137,7 +137,28 @@ Quando inicias ou recebes uma chamada a partir de um match do Swipe ou de uma co
 - **Base jurídica e as tuas escolhas.** Prestar a chamada que pedes baseia-se no artigo 6.º, n.º 1, alínea b), do RGPD. Podes desativar as chamadas nas definições do teu perfil, e apagar a tua conta apaga as tuas chamadas.`,
 };
 
-const TEXTS: Record<AppLocale, Texts> = { en, es, fr, de, it, pt };
+const ptBr: Texts = {
+  terms: `## Videochamadas
+
+A partir de um match do Swipe ou de uma conversa do Cruising você pode ligar à outra pessoa: uma conversa de vídeo privada entre dois adultos, que nunca gravamos.
+
+- **Quem pode ligar.** Só quem já te escreveu num chat compartilhado, e só enquanto esse match ou essa conversa existir e nenhum dos dois tiver bloqueado o outro. A outra pessoa decide: pode aceitar, recusar ou não atender, e uma chamada toca durante 30 segundos. Você pode desativar as chamadas nas configurações do seu perfil. Ninguém é informado de por que razão uma chamada não foi atendida.
+- **Limites.** Uma chamada dura no máximo 2 horas, você só pode ter uma chamada de cada vez e há um limite de chamadas que você pode iniciar em cada hora e em cada dia.
+- **Sem gravação.** A Neoqlick não grava as chamadas. Você não deve gravar, fotografar, capturar nem divulgar uma chamada nem nada do que você vê nela: é ilegal e leva ao encerramento da sua conta, além das ações legais que couberem.
+- **As mesmas regras de sempre.** Só adultos, com pleno consentimento, e nada de ilegal, violento ou sem consentimento. Não use uma chamada para pedir dinheiro, ameaçar, chantagear ou pressionar ninguém.
+- **Denunciar e bloquear.** Durante ou depois de uma chamada você pode denunciar a outra pessoa ou bloqueá-la; um bloqueio termina a chamada de imediato. Uma denúncia guarda para a equipe uma cópia dos dados da chamada (quando começou, foi atendida e terminou, e como), e a equipe pode suspender uma conta pelo que acontecer numa chamada.`,
+  privacy: `## Videochamadas
+
+Quando você inicia ou você recebe uma chamada a partir de um match do Swipe ou de uma conversa do Cruising, tratamos isto:
+
+- **O registro de chamadas:** a app, quem ligou a quem, a partir de que match ou conversa, quando a chamada começou, foi atendida e terminou, e como terminou. Guarde-se **30 dias e depois se apaga** (interesse legítimo em prevenir abusos e aplicar os limites de chamadas, artigo 6.º, n.º 1, alínea f), do GDPR). A equipe só o lê através de uma denúncia ou de um caso sobre você, e cada leitura fica registrada. Uma denúncia sobre uma chamada guarda uma cópia desses dados enquanto a denúncia for conservada. A descarga dos seus dados lista as suas chamadas; mostre o nome da outra pessoa só enquanto a conta dela existir e nenhum dos dois tiver bloqueado o outro, e nunca diz por que razão uma chamada que você iniciou não foi atendida.
+- **Nada é gravado.** Nunca gravamos, guardamos nem analisamos o vídeo ou o áudio de uma chamada. Passam pelo servidor de multimídia da Neoqlick, cifrados entre o seu dispositivo e o servidor (não de ponta a ponta), pelo que a outra pessoa nunca vê o seu endereço IP nem você o dela.
+- **Câmera e microfone.** O seu navegador os pede, e só se usam na página da chamada, depois de iniciar ou aceitar uma chamada.
+- **Notificações.** Uma chamada recebida é anunciada por uma notificação push que, como as outras, nunca nomeia a pessoa; ignora as horas de silêncio e o limite diário. O centro de notificações guarda a entrada de uma chamada recebida, e a de uma chamada perdida, durante 30 dias no máximo.
+- **Base jurídica e as suas escolha.** Prestar a chamada que você pede se baseia no artigo 6.º, n.º 1, alínea b), do GDPR. Você pode desativar as chamadas nas configurações do seu perfil, e apagar a sua conta apaga as suas chamadas.`,
+};
+
+const TEXTS: Record<AppLocale, Texts> = { en, es, fr, de, it, pt, 'pt-br': ptBr };
 
 /** The section for one page, in the page's language, ready to put before the safety section. */
 export function callsSection(kind: CallsSectionKind, locale: AppLocale): string {

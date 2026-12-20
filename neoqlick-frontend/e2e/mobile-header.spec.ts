@@ -54,7 +54,7 @@ const HOME_LABEL: Record<string, string> = {
  * The headers on a phone (360 and 390 px wide): every menu a header opens lies inside the screen,
  * and the header is one row, with no label broken over two lines. It started from the portal's
  * "Neoqlick apps" panel, anchored to a button in the middle of the header, running off the left
- * edge. Checked on the portal in its six languages (German is the longest), on the account host
+ * edge. Checked on the portal in its seven languages (German is the longest), on the account host
  * and on each app's host.
  */
 test.use({
@@ -144,6 +144,7 @@ const PORTAL = [
   { locale: 'fr', switcher: 'Applis Neoqlick' },
   { locale: 'it', switcher: 'App di Neoqlick' },
   { locale: 'pt', switcher: 'Apps da Neoqlick' },
+  { locale: 'pt-br', switcher: 'Apps da Neoqlick' },
 ];
 
 // Just above the short label's breakpoint (30rem) and mid-width: the full label must still fit.

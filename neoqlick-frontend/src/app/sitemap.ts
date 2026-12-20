@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
-import { routing } from '@/i18n/routing';
+import { HTML_LANG, routing } from '@/i18n/routing';
 import { listCruisingSitemap } from '@/lib/api/cruising';
 import { env, legalOwner } from '@/lib/env';
 import { cruisingSitemapPaths } from '@/lib/cruising-indexing';
@@ -30,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...appPaths.map((path) => ({ path })),
       ...(app === 'cruising' ? await cruisingPaths() : []),
     ];
-    // Each app's host lists the languages it speaks (all six).
+    // Each app's host lists the languages it speaks (all seven).
     const locales = appLocales(app);
     return entries.flatMap(({ path, lastModified }) =>
       locales.map((locale) => ({
@@ -40,14 +40,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: path === '' ? 1 : 0.5,
         alternates: {
           languages: {
-            ...Object.fromEntries(locales.map((l) => [l, webappUrl(app, l, path)])),
+            ...Object.fromEntries(locales.map((l) => [HTML_LANG[l], webappUrl(app, l, path)])),
             'x-default': webappUrl(app, routing.defaultLocale, path),
           },
         },
       })),
     );
   }
-  // The portal: its home and legal pages in six languages.
+  // The portal: its home and legal pages in seven languages.
   const paths = legalOwner ? ['', '/legal', '/privacy', '/terms'] : [''];
   const url = (locale: string, path: string) => `${env.SITE_URL}/${locale}${path}`;
   return paths.flatMap((path) =>
@@ -56,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: path === '' ? 1 : 0.4,
       alternates: {
         languages: {
-          ...Object.fromEntries(routing.locales.map((l) => [l, url(l, path)])),
+          ...Object.fromEntries(routing.locales.map((l) => [HTML_LANG[l], url(l, path)])),
           'x-default': url(routing.defaultLocale, path),
         },
       },

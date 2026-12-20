@@ -292,5 +292,53 @@ export const madrid: CityContent = {
         },
       ],
     },
+    'pt-br': {
+      intro: [
+        'Madrid é a capital de Espanha. Esta página reúne os locais de Madrid presentes na Neoqlick, adicionados pela equipe da Neoqlick ou propostos por membros, para que os adultos vejam o que está no mapa antes de irem seja onde for.',
+        'Cada local tem um tipo, uma avaliação quando algum membro a deu e um ponto no mapa. Nada disto é um convite a infringir a lei: é informação para maiores de 18 anos, e as regras de cada espaço e do país vêm sempre primeiro.',
+      ],
+      grouping:
+        'Na Neoqlick cada local tem um único tipo, escolhido quando o local é adicionado. Alguns tipos são espaços com a sua própria porta e regras da casa, como saunas, bares e boates ou cinemas; os restantes abrangem tudo o resto. Abaixo ficam os tipos que Madrid tem neste momento e quantos locais reúne cada um; cada tipo abre essa parte da lista.',
+      safety: [
+        {
+          title: 'Conhece as regras antes de ir',
+          text: 'Saunas, bares, boates e cinemas definem as suas próprias regras e podem pedir identificação à porta. Cumpra-as e siga as indicações do pessoal. A atividade sexual à vista de outras pessoas pode ser uma infração legal em muitos países, por isso fica pelos espaços onde é permitida.',
+        },
+        {
+          title: 'O consentimento é um sim claro',
+          text: 'Só conta um sim claro, e pode mudar a qualquer momento. Pergunta, ouça e toma um não, ou um silêncio, como um não. Não pressione ninguém e te vai embora se alguém não respeitar a sua resposta.',
+        },
+        {
+          title: 'Só adultos, e com privacidade',
+          text: 'Todas as pessoas que encontrar devem ter 18 anos ou mais; à mínima dúvida, te afasta e denuncia. Não tire fotos nem faça vídeos de ninguém e não compartilhe nomes ou dados de outras pessoas sem o acordo delas.',
+        },
+        {
+          title: 'Cuide da saúde e dos seus planos',
+          text: 'Use preservativo, pergunta ao seu médico ou a um serviço de saúde sexual por testes regulares e opções de prevenção, e evita misturar álcool ou drogas com sexo, que dificultam o consentimento e o discernimento. Se você vai encontrar você com alguém, use no Cruising o temporizador «Vigie-me»: se não o terminar a tempo, os seus contatos de confiança recebem um email.',
+        },
+      ],
+      faq: [
+        {
+          q: 'Quem decide que locais de Madrid aparecem?',
+          a: 'A equipe da Neoqlick acrescenta locais por si e os membros podem propor outros; a equipe analisa cada proposta antes de a publicar. Não são aceite locais perto de escolas ou parques infantis nem pensados para crianças, e na dúvida a equipe recusa a proposta.',
+        },
+        {
+          q: 'Posso confiar nos dados de um local?',
+          a: 'As descrições vêm das importações da equipe e dos membros, e as coisas mudam, por isso vê-as como uma orientação, não como uma garantia. Se você entrou no Cruising, use «Sugerir uma correção» na seção «Algo errado?» da página do local; a equipe analisa o pedido. E é possível pedir-nos, com ou sem conta, que retiremos um local.',
+        },
+        {
+          q: 'Porque é que alguns locais têm avaliação e outros não?',
+          a: 'A avaliação aparece quando um membro avaliou o local; a página pública mostra a média e o número de avaliações em que se baseia. O texto das avaliações só é visível para os membros que entraram no Cruising.',
+        },
+        {
+          q: 'Preciso de uma conta para ver a lista?',
+          a: 'Não: a lista, o mapa e os filtros por tipo são públicos. Para ler avaliações, propor um local, denunciar algo ou usar a comunidade você precisa de uma conta e de entrar no Cruising, o que implica confirmar que você tem 18 anos ou mais. A sua data de nascimento é verificada no registro e só se guarda o ano.',
+        },
+        {
+          q: 'O que é o temporizador de segurança?',
+          a: 'É o temporizador «Vigie-me», na seção Segurança de O meu perfil, no Cruising. Primeiro indicas até dois contatos de confiança, que têm que aceitar um convite por email. Inicie-o antes de um encontro: se o terminar a tempo, ninguém é avisado; se se esgotar, recebem um email com a sua mensagem e, se assim decidir, o local.',
+        },
+      ],
+    },
   },
 };

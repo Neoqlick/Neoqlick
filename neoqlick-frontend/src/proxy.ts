@@ -31,6 +31,7 @@ import {
 } from './lib/account-host';
 import { routeAdmin } from './lib/admin-host';
 import { classifyHost } from './lib/hosts';
+import { negotiateLocale } from './lib/locale-negotiation';
 import { hostApp, LOCALE_PATTERN, localeOf, localeRedirect, requestLocales } from './lib/locales';
 import { routeProfile, type ProfileRoute } from './lib/profile-address';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
@@ -56,12 +57,23 @@ const siteI18nRouting = createMiddleware(
   }),
 );
 
-/** next-intl's routing for a request, by the languages its host and path speak. */
+/**
+ * next-intl's routing for a request, by the languages its host and path speak. The language of a
+ * visitor with no cookie comes from `negotiateLocale`, not from next-intl's own matcher, which
+ * sends `pt-PT` to the Brazilian pages: the request goes on with an `Accept-Language` that names
+ * exactly the language chosen (or none, for the default).
+ */
 function handleI18nRouting(request: NextRequest): NextResponse {
   const host =
     request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
-  const all = requestLocales(request.nextUrl.pathname, hostApp(host)).length > SITE_LOCALES.length;
-  return (all ? cruisingI18nRouting : siteI18nRouting)(request);
+  const spoken = requestLocales(request.nextUrl.pathname, hostApp(host));
+  const all = spoken.length > SITE_LOCALES.length;
+  const chosen = negotiateLocale(request.headers.get('accept-language'), spoken);
+  const headers = new Headers(request.headers);
+  if (chosen) headers.set('accept-language', chosen);
+  else headers.delete('accept-language');
+  const negotiated = new NextRequest(request, { headers });
+  return (all ? cruisingI18nRouting : siteI18nRouting)(negotiated);
 }
 
 /**
@@ -408,6 +420,6 @@ export const config = {
   // be buffered here before the route can answer 401.
   // `api` and the others are matched as whole segments: a username may start with one (`apiary`).
   matcher: [
-    '/((?!(?:api|site-draft|_next|_vercel)(?:/|$)|(?:en|es|fr|de|it|pt)/(?:cruising/api/media|swipe/api/flash)$|.*\\..*).*)',
+    '/((?!(?:api|site-draft|_next|_vercel)(?:/|$)|(?:en|es|fr|de|it|pt|pt-br)/(?:cruising/api/media|swipe/api/flash)$|.*\\..*).*)',
   ],
 };

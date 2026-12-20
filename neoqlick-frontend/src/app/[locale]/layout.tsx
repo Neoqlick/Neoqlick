@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { ErrorReporter } from '@/components/layout/ErrorReporter';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { OG_LOCALES } from '@/i18n/routing';
+import { HTML_LANG, OG_LOCALES } from '@/i18n/routing';
 import { BRAND } from '@/lib/brand';
 import { env } from '@/lib/env';
 import { localeAlternates } from '@/lib/seo';
@@ -14,7 +14,7 @@ import { fontVariables } from '../fonts';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
-/** Built ahead in English and Spanish; the other four languages render on demand. */
+/** Built ahead in English and Spanish; the other five languages render on demand. */
 export function generateStaticParams() {
   return [{ locale: 'en' }, { locale: 'es' }];
 }
@@ -53,7 +53,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} className={fontVariables}>
+    <html lang={HTML_LANG[locale]} className={fontVariables}>
       <body>
         <ClientMessages>{children}</ClientMessages>
         <ErrorReporter />

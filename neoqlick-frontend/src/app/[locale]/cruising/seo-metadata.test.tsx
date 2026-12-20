@@ -6,11 +6,15 @@ import es from '@/messages/es.json';
 import fr from '@/messages/fr.json';
 import itMessages from '@/messages/it.json';
 import pt from '@/messages/pt.json';
+import ptBr from '@/messages/pt-br.json';
 import { withFallback, type Messages } from '@/i18n/messages';
 import { PLACE_COUNTRIES } from '@/lib/countries';
 import { DESCRIPTION_MAX, TITLE_MAX } from '@/lib/seo-text';
 
-const LOCALES = { en, es, fr, de, it: itMessages, pt } as unknown as Record<string, Messages>;
+const LOCALES = { en, es, fr, de, it: itMessages, pt, 'pt-br': ptBr } as unknown as Record<
+  string,
+  Messages
+>;
 const MESSAGES = (locale: string) => withFallback(LOCALES[locale]!, en as unknown as Messages);
 
 const api = vi.hoisted(() => ({
@@ -84,9 +88,10 @@ const { generateMetadata: cruisingLayout } = await import('./layout');
 const { generateMetadata: swipeLayout } = await import('../swipe/layout');
 const { generateMetadata: videochatLayout } = await import('../videochat/layout');
 const { generateMetadata: portalHome } = await import('../neoqlick/page');
+const { generateMetadata: videochatHome } = await import('../videochat/page');
 
 type Meta = Awaited<ReturnType<typeof home>>;
-const LANGS = ['en', 'es', 'fr', 'de', 'it', 'pt'];
+const LANGS = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'];
 
 function titleOf(meta: Meta): string {
   const title = meta.title as { absolute: string };
@@ -135,7 +140,7 @@ function expectShared(meta: Meta, locale: string, path: string) {
   expect(og.title).toBe(title);
   expect(og.url).toBe(`/${locale}${path}`);
   expect(og.locale).toMatch(/^[a-z]{2}_[A-Z]{2}$/);
-  expect((og.alternateLocale as string[]).length).toBe(5);
+  expect((og.alternateLocale as string[]).length).toBe(6);
   expect(og.images[0]?.url).toBe(`/${locale}/og`);
   expect(og.images[0]?.alt).toBe(title);
   const twitter = twitterOf(meta);
@@ -143,6 +148,25 @@ function expectShared(meta: Meta, locale: string, path: string) {
   expect(twitter.title).toBe(title);
   expect(twitter.description).toBe(meta.description);
   expect(meta.alternates?.canonical).toBe(`https://cruising.neoqlick.com/${locale}${path}`);
+  expectHreflang(meta, path);
+}
+
+/** The hreflang of a page: the host's seven languages by their BCP 47 tags, and x-default in English. */
+function expectHreflang(meta: Meta, path: string) {
+  const languages = meta.alternates?.languages as Record<string, string>;
+  expect(Object.keys(languages).sort()).toEqual([
+    'de',
+    'en',
+    'es',
+    'fr',
+    'it',
+    'pt-BR',
+    'pt-PT',
+    'x-default',
+  ]);
+  expect(languages['pt-BR']).toBe(`https://cruising.neoqlick.com/pt-br${path}`);
+  expect(languages['pt-PT']).toBe(`https://cruising.neoqlick.com/pt${path}`);
+  expect(languages['x-default']).toBe(`https://cruising.neoqlick.com/en${path}`);
 }
 
 function expectLengths(meta: Meta, label: string) {
@@ -311,6 +335,7 @@ describe('the words of a country in a sentence, as the pages write them', () => 
     expect(await titleFor('de', 'CH')).toContain('in der Schweiz');
     expect(await titleFor('it', 'US')).toContain('negli Stati Uniti');
     expect(await titleFor('pt', 'GR')).toContain('na Grécia');
+    expect(await titleFor('pt-br', 'GR')).toContain('na Grécia');
     expect(await titleFor('es', 'ES')).toContain('en España');
   });
 
@@ -326,6 +351,7 @@ describe('the words of a country in a sentence, as the pages write them', () => 
     expect(await descriptionFor('fr', 'ES')).toContain('Les villes d’Espagne qui');
     expect(await descriptionFor('fr', 'PT')).toContain('Les villes du Portugal qui');
     expect(await descriptionFor('pt', 'GR')).toContain('Cidades da Grécia com');
+    expect(await descriptionFor('pt-br', 'GR')).toContain('Cidades da Grécia com');
     expect(await descriptionFor('it', 'ES')).toContain('Città della Spagna con');
     expect(await descriptionFor('de', 'CH')).toContain('Städte in der Schweiz mit');
     expect(await descriptionFor('en', 'ES')).toContain('Cities in Spain with');
@@ -341,8 +367,50 @@ describe('the words of a country in a sentence, as the pages write them', () => 
   });
 });
 
+describe.each(LANGS)('hreflang of the portal and of Videochat in %s', (locale) => {
+  it('lists both Portuguese by country on the portal, with x-default in English', async () => {
+    const languages = (await portalHome(params(locale))).alternates?.languages as Record<
+      string,
+      string
+    >;
+    expect(Object.keys(languages).sort()).toEqual([
+      'de',
+      'en',
+      'es',
+      'fr',
+      'it',
+      'pt-BR',
+      'pt-PT',
+      'x-default',
+    ]);
+    expect(languages['pt-BR']).toBe('/pt-br');
+    expect(languages['pt-PT']).toBe('/pt');
+    expect(languages['x-default']).toBe('/en');
+  });
+
+  it('lists both Portuguese by country on Videochat, on its own host', async () => {
+    const languages = (await videochatHome(params(locale))).alternates?.languages as Record<
+      string,
+      string
+    >;
+    expect(Object.keys(languages).sort()).toEqual([
+      'de',
+      'en',
+      'es',
+      'fr',
+      'it',
+      'pt-BR',
+      'pt-PT',
+      'x-default',
+    ]);
+    expect(languages['pt-BR']).toBe('https://videochat.neoqlick.com/pt-br');
+    expect(languages['pt-PT']).toBe('https://videochat.neoqlick.com/pt');
+    expect(languages['x-default']).toBe('https://videochat.neoqlick.com/en');
+  });
+});
+
 describe('the brand after a title and the portal’s cards', () => {
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'])(
     'is "· Neoqlick" in the title template of every app layout (%s)',
     async (locale) => {
       for (const layout of [cruisingLayout, swipeLayout, videochatLayout]) {
@@ -352,7 +420,7 @@ describe('the brand after a title and the portal’s cards', () => {
     },
   );
 
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'])(
     'gives the portal’s home the same title and image for Twitter as for Open Graph (%s)',
     async (locale) => {
       const meta = await portalHome({ params: Promise.resolve({ locale }) });

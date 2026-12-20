@@ -7,7 +7,7 @@ import type { Webapp } from '@/lib/webapps';
 export type Locale = 'en' | 'es';
 
 /** An account's language: the website's two plus Cruising's four. */
-export type AccountLocale = 'en' | 'es' | 'fr' | 'de' | 'it' | 'pt';
+export type AccountLocale = 'en' | 'es' | 'fr' | 'de' | 'it' | 'pt' | 'pt-br';
 
 export type Role = 'ADMIN' | 'CLIENT';
 

@@ -182,6 +182,32 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     until: 'Até',
     permanent: 'Até a equipa a levantar',
   },
+  'pt-br': {
+    notices: {
+      'verification-approved': {
+        subject: 'Você está verificado nas apps 18+ da Neoqlick',
+        body: 'A equipe verificou a sua foto: a partir de agora o seu perfil tem o selo «Verificado» nas três apps. A foto fica guardada em privado enquanto a verificação estiver ativa; só a equipe a vê.',
+      },
+      'verification-rejected': {
+        subject: 'A sua foto de verificação não foi aprovada',
+        body: 'A equipe não pôde aprovar a sua foto e a apagou. Você pode enviar outra seguindo as instruções da tela de verificação.',
+      },
+      'verification-withdrawn': {
+        subject: 'A sua verificação nas apps 18+ da Neoqlick foi retirada',
+        body: 'O seu perfil já não tem o selo «Verificado» nas três apps e a foto foi apagada. Você pode enviar outra seguindo as instruções da tela de verificação.',
+      },
+      suspended: {
+        subject: 'O seu acesso às apps 18+ da Neoqlick está suspenso',
+        body: 'A equipe suspendeu o seu acesso às apps 18+ da Neoqlick depois de analisar o que aconteceu.',
+      },
+    },
+    noteTitle: 'Nota da equipe',
+    reasonTitle: 'Motivo',
+    unconfirmed:
+      'A equipe não conseguiu confirmar que a pessoa na sua foto de verificação é maior de idade.',
+    until: 'Até',
+    permanent: 'Até a equipe revogar',
+  },
 };
 
 const DATE_LOCALES: Record<AccountLocale, string> = {
@@ -191,6 +217,7 @@ const DATE_LOCALES: Record<AccountLocale, string> = {
   de: 'de-DE',
   it: 'it-IT',
   pt: 'pt-PT',
+  'pt-br': 'pt-BR',
 };
 
 /**

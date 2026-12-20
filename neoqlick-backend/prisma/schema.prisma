@@ -24,6 +24,8 @@ enum Locale {
   DE
   IT
   PT
+  // Brazilian Portuguese, a language of its own: pt stays European.
+  PT_BR
 }
 
 model User {

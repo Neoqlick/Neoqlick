@@ -8,6 +8,7 @@ import es from '@/messages/es.json';
 import fr from '@/messages/fr.json';
 import it_ from '@/messages/it.json';
 import pt from '@/messages/pt.json';
+import ptBr from '@/messages/pt-br.json';
 import {
   cityRobots,
   faqJsonLd,
@@ -27,6 +28,7 @@ const MESSAGES: Record<AppLocale, Pick<typeof en, 'Cruising' | 'CruisingSafety'>
   de,
   it: it_,
   pt,
+  'pt-br': ptBr,
 };
 
 /** What the text must not say in each language: Cruising speaks to a person as tu, du and tu. */
@@ -34,6 +36,8 @@ const WRONG_REGISTER: Partial<Record<AppLocale, RegExp>> = {
   fr: /(?<![-\w])(vous|votre|vos|[Rr]espectez|[Dd]emandez)\b/,
   de: /\b(Sie|Ihre?[mnrs]?|Ihnen)\b/,
   pt: /\b(você|vocês|os seus contactos|o seu telemóvel|a sua conta|a sua mensagem|a sua resposta|a sua data)\b/,
+  // Brazilian Portuguese speaks to a person as você: never the European tu.
+  'pt-br': /\b(tu|teu|tua|teus|tuas|tens|estás|podes|queres|contigo|telemóvel|contactos)\b/,
 };
 
 /** The slugs Spain has in production today: a configured slug that is not here would never show. */

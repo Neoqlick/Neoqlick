@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { OG_LOCALES, routing, type AppLocale } from '@/i18n/routing';
+import { HTML_LANG, OG_LOCALES, routing, type AppLocale } from '@/i18n/routing';
 import { appLocales, localeFor } from '@/lib/locales';
 import { env } from '@/lib/env';
 import { hasAdultLabel } from '@/lib/adult-label';
@@ -42,7 +42,7 @@ export function webappAlternates(
 ): NonNullable<Metadata['alternates']> {
   const languages: Record<string, string> = {};
   // Every app lists the languages its host speaks (`locales.ts`).
-  for (const l of appLocales(app)) languages[l] = webappUrl(app, l, path);
+  for (const l of appLocales(app)) languages[HTML_LANG[l]] = webappUrl(app, l, path);
   languages['x-default'] = webappUrl(app, routing.defaultLocale, path);
   return { canonical: webappUrl(app, locale, path), languages };
 }

@@ -63,6 +63,14 @@ const SENTENCES: Record<
     device:
       '**O teu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou.**',
   },
+  'pt-br': {
+    keeps: 'o centro de notificações guarda',
+    days: '**durante 30 dias, lida ou não, e depois a apaga**',
+    who: 'e, quando foi causada por uma pessoa, quem,',
+    push: 'nunca nomeia a app, uma pessoa nem o conteúdo',
+    device:
+      '**O seu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou.**',
+  },
 };
 
 /** The languages Swipe's policy is served in: all six (the four translations and the two written). */

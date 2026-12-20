@@ -13,10 +13,10 @@ export const localeSchema = z.enum(['en', 'es']);
 export type ApiLocale = z.infer<typeof localeSchema>;
 
 /**
- * An account's language: the website's two plus four more. Every app's push links and screens use
- * all six; emails and the API's own copy stay English or Spanish (`siteLocale`).
+ * An account's language: the website's two plus five more. Every app's push links and screens use
+ * all seven; emails and the API's own copy stay English or Spanish (`siteLocale`).
  */
-export const ACCOUNT_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
+export const ACCOUNT_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'] as const;
 export const accountLocaleSchema = z.enum(ACCOUNT_LOCALES);
 export type AccountLocale = z.infer<typeof accountLocaleSchema>;
 
@@ -55,13 +55,14 @@ const DB_LOCALES: Record<AccountLocale, Locale> = {
   de: Locale.DE,
   it: Locale.IT,
   pt: Locale.PT,
+  'pt-br': Locale.PT_BR,
 };
 
 export function toDbLocale(locale: AccountLocale): Locale {
   return DB_LOCALES[locale];
 }
 
-/** An account's language as the API spells it, all six (Cruising's emails and push texts). */
+/** An account's language as the API spells it, all seven (Cruising's emails and push texts). */
 export function toAccountLocale(locale: Locale): AccountLocale {
   return (
     (Object.keys(DB_LOCALES) as AccountLocale[]).find((key) => DB_LOCALES[key] === locale) ?? 'en'
@@ -69,14 +70,14 @@ export function toAccountLocale(locale: Locale): AccountLocale {
 }
 
 /**
- * The email language for an account language: English and Spanish as they are, the four extra
+ * The email language for an account language: English and Spanish as they are, the five extra
  * languages fall back to English. Emails and the API's own copy use it; push links do not.
  */
 export function siteLocale(locale: AccountLocale): ApiLocale {
   return locale === 'es' ? 'es' : 'en';
 }
 
-/** A stored language as the website's (FR, DE, IT and PT fall back to English). */
+/** A stored language as the website's (FR, DE, IT, PT and PT_BR fall back to English). */
 export function toApiLocale(locale: Locale): ApiLocale {
   return siteLocale(toAccountLocale(locale));
 }

@@ -71,8 +71,8 @@ The VAPID public key for push notifications comes from the API, not from the env
 
 ## Rules of thumb
 
-- Every piece of copy is in `src/messages/{en,es,fr,de,it,pt}.json`; English and Spanish are
-  complete, the other four translate what the portal, the account site and Cruising show.
+- Every piece of copy is in `src/messages/{en,es,fr,de,it,pt,pt-br}.json`; English and Spanish are
+  complete, the other five translate what the portal, the account site and Cruising show.
 - Styles: CSS Modules and the tokens in `src/styles/tokens.css`; no Tailwind, no UI kits.
 - Neoqlick's brand only: `src/no-codeqlick.test.ts` fails if the word "codeqlick" is in the source,
   the messages, the public files or (after `next build`) the built output.

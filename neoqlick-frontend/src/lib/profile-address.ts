@@ -87,6 +87,7 @@ export const PAGE_ADDRESSES: readonly string[] = [
   'de',
   'it',
   'pt',
+  'pt-br',
   // Folders of `public/`.
   'email',
 ];

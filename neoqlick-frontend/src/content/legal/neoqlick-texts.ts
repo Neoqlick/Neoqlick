@@ -782,4 +782,139 @@ const pt: NeoqlickTexts = {
   },
 };
 
-export const NEOQLICK_TEXTS: Record<AppLocale, NeoqlickTexts> = { en, es, fr, de, it, pt };
+const ptBr: NeoqlickTexts = {
+  updated: '19 de dezembro de 2026',
+  owner: {
+    owner: 'Titular',
+    taxId: 'NIF',
+    address: 'Morada',
+    email: 'E-mail',
+    website: 'Site web',
+  },
+  legal: {
+    title: 'Aviso legal',
+    description: 'Quem é responsável pela Neoqlick e as condições de uso deste site.',
+    sections: [
+      [
+        'Titular',
+        'Em cumprimento do artigo 10.º da Lei espanhola 34/2002, relativa aos serviços da sociedade da informação e ao comércio eletrônico (LSSI-CE), estes são os dados do responsável por este site:\n\n{owner}\n\nNeoqlick é o nome comercial com que o seu titular oferece o Cruising, o Swipe e o Videochat. Não é uma sociedade.',
+      ],
+      [
+        'Objeto',
+        'Este site apresenta os aplicativos da Neoqlick, só para adultos (18+), e os textos legais que lhes são aplicáveis. Não há formulário de contato nem vendas: a forma de nos contatar é o e-mail.',
+      ],
+      [
+        'Condições de uso',
+        'Ao navegar no site você aceita usá-lo de boa-fé e de acordo com a lei. Não é permitido tentar você acessar a áreas privadas sem autorização, alterar o seu funcionamento nem usar os seus conteúdos para fins ilícitos.',
+      ],
+      [
+        'Propriedade intelectual',
+        'Os textos, o design, o logotipo e o código deste site pertencem ao seu titular ou são usados com licença. Você pode citar ou ligar os conteúdos indicando a origem; para qualquer outro uso, escreva-nos antes. Os nomes e você marca de terceiros pertencem aos respectivos proprietários.\n\nIP Geolocation by [DB-IP](https://db-ip.com). Este produto inclui dados IP to Country Lite criados por DB-IP.com, disponíveis ao abrigo da licença Creative Commons Atribuição 4.0.',
+      ],
+      [
+        'Responsabilidade',
+        'Cuidamos para que a informação seja correta e esteja atualizada, mas não podemos garantir que não tenha erros. O site pode ligar a páginas de terceiros, sobre cujos conteúdos não temos controlo.',
+      ],
+      [
+        'Legislação aplicável',
+        'Estas condições se regem pela legislação espanhola. Se tiver qualquer dúvida, escreva para {mail}.',
+      ],
+    ],
+  },
+  privacy: {
+    title: 'Política de privacidade',
+    description:
+      'Como a Neoqlick trata os dados da sua conta: o que guardamos, para quê, durante quanto tempo e os seus direitos.',
+    sections: [
+      [
+        'Quem é o responsável',
+        'O responsável pelo tratamento dos dados da sua conta Neoqlick é:\n\n{owner}\n\nEsta política abrange a conta e este site. Cada aplicativo (Cruising, Swipe, Videochat) tem a sua própria política de privacidade para o que você faz nela.',
+      ],
+      [
+        'O que guardamos',
+        '- **Conta:** o seu e-mail, a sua senha (apenas como um hash irreversível), o seu nome de usuário (o mesmo no Cruising, no Swipe e no Videochat; no Videochat, as pessoas com quem fala o veem, a não ser que esteja oculto na privacidade desse aplicativo), o seu gênero e país se os indicar, e a versão dos termos que você aceitou e quando. Uma conta anterior pode manter um nome do Cruising mais antigo até mudar de nome de usuário.\n- **Foto de verificação (opcional):** só se pedir o selo de «Verificado»: uma foto sua de corpo inteiro e sem roupa, enviada com o seu consentimento explícito e guardada em privado enquanto a conta e a verificação se mantiverem; só a veem membros da equipe com a função de administração e cada abertura fica registrada. Os detalhes estão nas condições e na política de privacidade de cada app 18+.\n- **Sessões e segurança:** os dispositivos com sessão iniciada (navegador, hora aproximada e endereço IP), as tentativas de início de sessão e os eventos de segurança da sua conta, para a proteger e te mostrar onde está aberta.\n- **Registros dos servidores:** cada pedido aos nossos servidores é registrado com o endereço IP, o endereço pedido (a página ou o conteúdo aberto), o navegador e a hora, por segurança e para evitar abusos, e conservado durante 14 dias; as senhas e o que você escreve ou você envia em formulários e mensagens nunca são escritos neles; uma pesquisa escrita no mapa faz parte do endereço pedido.\n- **Passkeys e verificação em dois passos:** a parte pública de cada passkey e os dados de que o segundo passo precisa.\n- **A sua idade:** você indica a sua data de nascimento uma só vez, ao registar você (e você pode corrigi-la no perfil da sua conta); verificamos que você tem 18 anos ou mais e **só guardamos o ano**. Depois, cada aplicativo só pede as suas regras e o seu consentimento. As contas anteriores a esta alteração a indicam uma vez, na página de conclusão da conta.\n- **Videochat:** as pessoas com quem fala veem o país a partir do qual você se liga, deduzido do seu link e não guardado.',
+      ],
+      [
+        'Para quê e com que base',
+        'Para criar e manter a sua conta (execução dos termos que você aceita), para a manter, e aos aplicativos, seguras e evitar abusos (o nosso interesse legítimo, artigo 6.º, n.º 1, alínea f, do GDPR) e para cumprir a lei quando o exige.',
+      ],
+      [
+        'Notificações push',
+        'O centro de notificações guarda, de cada uma, o tipo, a app, uma referência interna e, quando foi causada por uma pessoa, quem, quando chegou e quando foi lida, **durante 30 dias, lida ou não, e depois a apaga**. Se ativar as notificações push, a assinatura do seu dispositivo é guardada até a remover ou o serviço push indicar que já não existe; o fuso horário do seu navegador só é guardado para aplicar as horas de silêncio e o limite diário.\n\nO texto de uma notificação push nunca nomeia a app, uma pessoa nem o conteúdo: só diz que você tem algo novo. **O seu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou.** Num navegador compartilhado, um dispositivo push fica até ser removido ou até terminar a sessão do seu site. Você pode desativar as notificações por tipo e por app; por defeito se aplica um limite diário, podem ativar-se horas de silêncio e as decisões da equipe aparecem sempre no centro de notificações.',
+      ],
+      [
+        'Cookies e armazenamento',
+        'Só usamos os cookies de que a conta precisa para funcionar: os de sessão (httpOnly, apenas para o site em que você está, nunca compartilhados entre sites) e um de curta duração durante o início de sessão. Neste site não há cookies publicitários nem de seguimento; as suas estatísticas de visitas não usam cookies e são anônimas. Os aplicativos com anúncios (Swipe, Videochat) explicam nas suas próprias políticas o que faz o seu fornecedor de publicidade.',
+      ],
+      [
+        'Durante quanto tempo',
+        'Os dados da sua conta duram enquanto a conta existir. As sessões terminam quando expiram ou quando sais; os registros de segurança se guardam durante um tempo limitado e depois são apagados. Quando você exclui a conta, a apagamos juntamente com os seus dados nos aplicativos.',
+      ],
+      [
+        'Quem recebe os dados',
+        'Não vendemos dados. Os subcontratantes que usamos são a OVHcloud (alojamento e e-mail) e a Cloudflare (a verificação Turnstile que distingue pessoas de bots ao registar você ou iniciar sessão). Atuam segundo as nossas instruções.',
+      ],
+      [
+        'Os seus direitos',
+        'Você pode você acessar aos seus dados, corrigi-los, descarregá-los e apagá-los nas configurações da sua conta (exportação de dados e exclusão da conta), e você pode se opor ao tratamento ou pedir a sua limitação escrevendo para {mail}. Você pode também apresentar queixa à Agência Espanhola de Proteção de Dados (aepd.es) ou à CNPD.',
+      ],
+      [
+        'Perfis vinculados',
+        'Os interruptores dos perfis vinculados estão na sua conta, na página «Perfis vinculados», um para o Cruising e outro para o Swipe; os dois estão desligados até os ativar. Quando os dois estão ativados, qualquer pessoa que consiga ver o seu perfil do Cruising vê um link para o seu perfil do Swipe, e qualquer pessoa que consiga ver o seu perfil do Swipe vê um link para o seu perfil do Cruising, e fica a saber que você usa as duas apps. Não passa mais nada: nem foto, nem bio, nem distintivo. Guardamos o interruptor, a data e a versão do texto que você leu, só enquanto estiver ativado; desligá-lo ou apagar a sua conta os apaga, e não guardamos nenhum histórico da escolha. Cada interruptor é um consentimento explícito próprio (artigo 6.º, n.º 1, alínea a), e artigo 9.º, n.º 2, alínea a), do GDPR), separado dos termos, e você pode retirá-lo a qualquer momento.',
+      ],
+      [
+        'Videochamadas',
+        'A partir de um match do Swipe ou de uma conversa do Cruising você pode ligar à outra pessoa. Nunca gravamos uma chamada. Guardamos um **registro de chamadas** (a app, quem ligou a quem, a partir de que match ou conversa, quando a chamada começou, foi atendida e terminou, e como terminou) durante **30 dias, e depois o eliminamos**, para tratar denúncias; está incluído na exportação dos seus dados e é excluído de imediato se eliminar a sua conta. Os detalhes estão na política de privacidade de cada app.',
+      ],
+      [
+        'Só para adultos',
+        'A Neoqlick é para pessoas com 18 anos ou mais. Se descobrirmos que uma conta pertence a um menor, a fechamos e apagamos os seus dados.',
+      ],
+    ],
+  },
+  terms: {
+    title: 'Termos de uso',
+    description:
+      'As condições da conta Neoqlick que dá acesso ao Cruising, ao Swipe e ao Videochat.',
+    sections: [
+      [
+        'Quem pode usar a Neoqlick',
+        'A Neoqlick é só para adultos. Você tem que ter 18 anos ou mais para criar uma conta ou usar qualquer um dos seus aplicativos, e ao registar você confirmas que você os tem.',
+      ],
+      [
+        'A sua conta',
+        'Uma pessoa, uma conta. Indique um e-mail real que possa ler, escolha uma senha forte (uma passkey e a verificação em dois passos a tornam mais segura) e não compartilhe os seus dados de acesso. Você é responsável pelo que acontece com a sua conta. Se você acha que outra pessoa tem acesso a ela, mude a senha e saia em todo lugar nas configurações da conta.',
+      ],
+      [
+        'Como você se comporta',
+        'Trate as pessoas com respeito. Não use a Neoqlick para nada ilegal, para assediar ninguém, para te fazer passar por outra pessoa, para publicar conteúdo que envolva menores ou compartilhado sem consentimento, nem para enviar spam. Cada aplicativo tem as suas regras, que você aceita na primeira vez que você entra e que se aplicam além destes termos.',
+      ],
+      [
+        'Suspensão e encerramento',
+        'Se incumprir estes termos ou as regras de um aplicativo, podemos limitar ou suspender o seu acesso, em todos os aplicativos quando o motivo é grave. Você pode excluir a sua conta a qualquer momento nas configurações.',
+      ],
+      [
+        'Os aplicativos',
+        'O Cruising, o Swipe e o Videochat são oferecidos tal como estão, gratuitamente e sem garantias de disponibilidade. Podemos alterá-los ou deixar de os oferecer; quando uma alteração te afetar, avisamos com antecedência sempre que pudermos.',
+      ],
+      [
+        'Responsabilidade',
+        'Dentro do que a lei permite, não respondemos pelo que os membros fazem nem por perdas que não eram previsíveis quando você aceitou estes termos. Nada aqui limita os direitos que a lei te dá como consumidor.',
+      ],
+      [
+        'Alterações e legislação',
+        'Quando estes termos mudarem de forma relevante, publicamos uma nova versão e te pedimos que a aceite. Regem-se pela legislação espanhola. Dúvidas: {mail}.',
+      ],
+    ],
+  },
+};
+
+export const NEOQLICK_TEXTS: Record<AppLocale, NeoqlickTexts> = {
+  en,
+  es,
+  fr,
+  de,
+  it,
+  pt,
+  'pt-br': ptBr,
+};

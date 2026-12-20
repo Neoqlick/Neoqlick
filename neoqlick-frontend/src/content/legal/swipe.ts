@@ -7,6 +7,7 @@ import { de } from './swipe-texts/de';
 import { fr } from './swipe-texts/fr';
 import { it } from './swipe-texts/it';
 import { pt } from './swipe-texts/pt';
+import { ptBr } from './swipe-texts/pt-br';
 
 /** Swipe's own terms of use and privacy policy. */
 export type SwipeLegalPage = 'swipe-terms' | 'swipe-privacy';
@@ -23,7 +24,7 @@ export type SwipeLegalTexts = {
 };
 
 /** English and Spanish are written below; the other four languages translate the English text. */
-const TRANSLATED: Partial<Record<AppLocale, SwipeLegalTexts>> = { fr, de, it, pt };
+const TRANSLATED: Partial<Record<AppLocale, SwipeLegalTexts>> = { fr, de, it, pt, 'pt-br': ptBr };
 
 const UPDATED = { es: '19 de diciembre de 2026', en: '19 December 2026' } as const;
 /** The privacy policy has its own date: it changed with linked profiles before the terms did. */
