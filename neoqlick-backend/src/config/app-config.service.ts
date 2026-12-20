@@ -91,6 +91,16 @@ export class AppConfigService {
     return this.get('OSM_EXTRACT_BASE_URL');
   }
 
+  /** The IndexNow key (`INDEXNOW_KEY`); unset: no pings. */
+  get indexNowKey(): string | undefined {
+    return this.get('INDEXNOW_KEY');
+  }
+
+  /** The IndexNow endpoint (`INDEXNOW_ENDPOINT`, https). */
+  get indexNowEndpoint(): string {
+    return this.get('INDEXNOW_ENDPOINT');
+  }
+
   /** The `osmium` command (`OSMIUM_BIN`). */
   get osmiumBin(): string {
     return this.get('OSMIUM_BIN');

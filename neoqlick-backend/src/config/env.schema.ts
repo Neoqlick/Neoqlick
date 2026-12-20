@@ -242,11 +242,28 @@ export const envSchema = z
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       z.string().min(1).default('./osm-work'),
     ),
+    /**
+     * IndexNow ("IndexNow" under SEO in the architecture): the key proves the site owns its
+     * addresses and is served by the website as `/<key>.txt`. Unset: no pings and no key route,
+     * for there is nothing to send (not a feature switch). 8 to 128 hexadecimal characters.
+     */
+    INDEXNOW_KEY: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z
+        .string()
+        .regex(/^[0-9a-fA-F]{8,128}$/, '8 to 128 hexadecimal characters (openssl rand -hex 16)')
+        .optional(),
+    ),
+    /** The shared IndexNow endpoint (https only). */
+    INDEXNOW_ENDPOINT: urlWithDefault('https://api.indexnow.org/indexnow'),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
   })
   .superRefine((env, ctx) => {
+    if (!env.INDEXNOW_ENDPOINT.startsWith('https://')) {
+      ctx.addIssue({ code: 'custom', path: ['INDEXNOW_ENDPOINT'], message: 'must be https' });
+    }
     if (!env.OSM_EXTRACT_BASE_URL.startsWith('https://')) {
       ctx.addIssue({
         code: 'custom',

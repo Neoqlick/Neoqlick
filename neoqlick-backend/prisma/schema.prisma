@@ -2952,3 +2952,19 @@ model CruisingOsmImportRun {
   // Also in the migration, not expressible here: a unique index on ((true)) WHERE status IN (QUEUED, RUNNING).
   @@map("cruising_osm_import_runs")
 }
+
+/// The IndexNow job's memory: one row per public Cruising address (without language) that is listed
+/// in the sitemap or was and its removal is still to be sent. Public paths and days only.
+model IndexNowPage {
+  /// `/spots/<slug>`, `/places/<cc>` or `/places/<cc>/<city>`.
+  path     String    @id @db.VarChar(300)
+  /// The sitemap's content day (`YYYY-MM-DD`) when it was last read.
+  modified String    @db.VarChar(10)
+  /// False once the address left the sitemap: a removal waiting to be sent, then the row goes.
+  listed   Boolean
+  /// When a ping became due; null when everything about the row was sent.
+  queuedAt DateTime? @map("queued_at") @db.Timestamptz(3)
+
+  @@index([queuedAt])
+  @@map("indexnow_pages")
+}
