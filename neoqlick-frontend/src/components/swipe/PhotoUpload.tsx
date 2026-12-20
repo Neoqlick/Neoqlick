@@ -6,6 +6,7 @@ import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { UploadResult } from '@/app/[locale]/swipe/actions';
 import { compressPhoto } from './compress';
+import { FilePicker } from '@/components/ui/FilePicker';
 import { PhotoCropper } from './PhotoCropper';
 import { useCropPhoto } from './useCropPhoto';
 import styles from './Swipe.module.css';
@@ -75,16 +76,14 @@ export function PhotoUpload({
 
   return (
     <div className={styles.upload}>
-      <label htmlFor={id} className={styles.uploadLabel}>
-        {label}
-      </label>
-      <input
-        ref={input}
+      <FilePicker
         id={id}
-        type="file"
+        inputRef={input}
+        label={label}
+        buttonLabel={t('chooseButton')}
         accept="image/jpeg,image/png,image/webp"
-        onChange={(event) => pick(event.target.files?.[0])}
-        className={styles.fileInput}
+        fileName={file?.name}
+        onChange={(chosen) => pick(chosen)}
       />
       <p className={styles.hint}>
         {t.rich('declaration', {

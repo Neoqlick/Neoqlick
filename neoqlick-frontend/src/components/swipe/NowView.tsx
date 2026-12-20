@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { NowInterestActionResult, StartNowResult } from '@/app/[locale]/swipe/now/actions';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { NowCard, NowCity, NowList } from '@/lib/api/swipe-social';
 import {
@@ -436,14 +437,13 @@ export function NowView({
 
                     {reportingId === card.id ? (
                       <div className={styles.reportBlock}>
-                        <label className={styles.blockToggle}>
-                          <input
-                            type="checkbox"
-                            checked={reportBlock}
-                            onChange={(event) => setReportBlock(event.target.checked)}
-                          />
-                          <span>{t('card.alsoBlock')}</span>
-                        </label>
+                        <ChoiceRow
+                          name="alsoBlock"
+                          id="now-also-block"
+                          checked={reportBlock}
+                          onChange={(event) => setReportBlock(event.target.checked)}
+                          label={t('card.alsoBlock')}
+                        />
                         <ReportForm
                           reasons={NOW_REPORT_REASONS}
                           onSend={(reason, details) => handleReport(card, reason, details)}

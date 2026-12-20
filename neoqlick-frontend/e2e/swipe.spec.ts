@@ -1,4 +1,11 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type Route,
+} from '@playwright/test';
 import {
   accountId,
   adminHeaders,
@@ -31,6 +38,17 @@ function swipeUrl(baseURL: string | undefined): string {
 const open: BrowserContext[] = [];
 
 /**
+ * The accounts of the running test. They are deleted in a hook, which runs after a timeout too:
+ * an account left behind keeps its approved verification photo, and the next run's (or the retry's)
+ * same photo is then refused as another account's.
+ */
+const created: Parameters<typeof deleteNeoqlickUser>[1][] = [];
+
+test.afterEach(async ({ request }) => {
+  for (const user of created.splice(0)) await deleteNeoqlickUser(request, user);
+});
+
+/**
  * Picks a generated image in a Swipe upload that is already on screen (the photos' one is in the
  * dialog the plus tile opens: the caller opens it), confirms the tick when there is one (the verification's; a profile photo has none and says so), sends it and waits for `sent`.
  */
@@ -44,7 +62,7 @@ async function upload(
 ) {
   const input = page.getByLabel(pick, { exact: true });
   // The upload's own box: the photos page has two (public photos and the private album).
-  const box = input.locator('..');
+  const box = input.locator('xpath=ancestor::div[contains(@class,"upload")][1]');
   await input.setInputFiles({
     name: `photo-${seed}.png`,
     mimeType: 'image/png',
@@ -120,6 +138,7 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     email: `e2e-swipe-${name}-${tag}@neoqlick.test`,
     password: `swipe-pass-${tag}-0`,
   }));
+  created.push(...users);
   const ids: string[] = [];
   for (const user of users) {
     ids.push(await accountId(request, await createNeoqlickUser(request, user)));
@@ -212,13 +231,19 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(row).toContainText('Tú: Respuesta de Ben', { timeout: 15_000 });
     // The refresh that updates the list never holds the composer: with the refreshes of the page
     // slowed down to 4 s, the box is usable again at once after a send.
-    await ben.route(
-      (url) => url.searchParams.has('_rsc'),
-      async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 4_000));
-        await route.continue();
-      },
-    );
+    // A held refresh is let go when the 4 s are up or when the test is done with the slowdown,
+    // whichever is first, so taking the route off never waits for a request still being held.
+    // The app aborts a refresh that a newer one supersedes: the browser has then settled that
+    // request already and the route's `continue` says so. Anything else it throws is a real error.
+    let endSlowdown: () => void = () => undefined;
+    const slowdownEnded = new Promise<void>((resolve) => (endSlowdown = resolve));
+    const slowRefresh = async (route: Route) => {
+      await Promise.race([new Promise((resolve) => setTimeout(resolve, 4_000)), slowdownEnded]);
+      await route.continue().catch((error: Error) => {
+        if (!/already handled/i.test(error.message)) throw error;
+      });
+    };
+    await ben.route((url) => url.searchParams.has('_rsc'), slowRefresh);
     const box = ben.getByPlaceholder('Escribe un mensaje…');
     await box.fill('Otra más');
     await ben.getByRole('button', { name: 'Enviar', exact: true }).click();
@@ -228,6 +253,7 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(ben.getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled({
       timeout: 1_500,
     });
+    endSlowdown();
     await ben.unrouteAll({ behavior: 'wait' });
     const list = await matchList.boundingBox();
     const title = await ben.getByRole('heading', { level: 1 }).boundingBox();
@@ -258,6 +284,5 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(row).toHaveCount(0);
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));
-    for (const user of users) await deleteNeoqlickUser(request, user);
   }
 });

@@ -41,7 +41,7 @@ async function swipeMember(
   await page.goto('/es/me');
   await page.getByRole('button', { name: 'Añadir una foto' }).click();
   const input = page.getByLabel('Elige una foto', { exact: true });
-  const box = input.locator('..');
+  const box = input.locator('xpath=ancestor::div[contains(@class,"upload")][1]');
   await input.setInputFiles({
     name: `photo-${seed}.png`,
     mimeType: 'image/png',

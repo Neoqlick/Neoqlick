@@ -22,7 +22,12 @@ vi.mock('@/i18n/navigation', () => ({
 vi.mock('./actions', () => ({ onboardAction: vi.fn() }));
 vi.mock('@/components/app/ActionForm', () => ({
   ActionForm: ({ children }: { children: React.ReactNode }) => <form>{children}</form>,
-  FormCheckbox: () => null,
+  FormCheckbox: ({ details, hint }: { details?: React.ReactNode; hint?: React.ReactNode }) => (
+    <div>
+      <p>{hint}</p>
+      <details>{details}</details>
+    </div>
+  ),
 }));
 vi.mock('@/components/ui/SubmitButton', () => ({ SubmitButton: () => null }));
 
@@ -40,6 +45,13 @@ describe('the entry step of Swipe', () => {
     const status = { suspended: false, onboarded: false };
     const out = renderToStaticMarkup(await SwipeGate({ locale: 'en', status: status as never }));
     expect(out).toContain('rules.declaration');
+  });
+
+  it('keeps the way to withdraw consent in view and only the legal reference collapsed', async () => {
+    const status = { suspended: false, onboarded: false };
+    const out = renderToStaticMarkup(await SwipeGate({ locale: 'en', status: status as never }));
+    expect(out).toContain('<p>onboarding.consentWithdraw</p>');
+    expect(out).toContain('<details>onboarding.consentHint</details>');
   });
 
   it('tells how to report without accepting anything', async () => {

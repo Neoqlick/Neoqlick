@@ -122,27 +122,6 @@
   min-width: 0;
 }
 
-.upload label.fieldLabel {
-  font-weight: 600;
-}
-
-.file {
-  font: inherit;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.consent {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  line-height: 1.4;
-}
-
-.consent input {
-  margin-top: 0.2rem;
-}
-
 .preview {
   max-width: min(100%, 16rem);
   max-height: 16rem;
@@ -317,19 +296,9 @@
   min-width: 0;
 }
 
-.albumChoice legend {
+.albumLegend {
   padding: 0 var(--space-2);
-}
-
-.albumOption {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  line-height: 1.4;
-}
-
-.albumOption input {
-  margin-top: 0.25rem;
+  font-weight: 600;
 }
 
 .albumGroup {

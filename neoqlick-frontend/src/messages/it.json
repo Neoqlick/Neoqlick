@@ -23,7 +23,11 @@
     "dropFile": "o trascinalo qui",
     "confirmType": "Scrivi «{text}» per confermare",
     "showPassword": "Mostra password",
-    "loading": "Caricamento"
+    "loading": "Caricamento",
+    "chooseFile": "Scegli un file",
+    "noFileChosen": "Nessun file scelto",
+    "formErrors": "{count, plural, one {C’è # errore nel modulo.} other {Ci sono # errori nel modulo.}}",
+    "moreInfo": "Maggiori informazioni"
   },
   "Error": {
     "eyebrow": "Errore",
@@ -80,12 +84,12 @@
   },
   "Validation": {
     "required": "Questo campo è obbligatorio.",
-    "email": "Inserisci un indirizzo email valido.",
+    "email": "Inserisci un indirizzo email nel formato nome@esempio.com.",
     "tooShort": "È troppo corto.",
     "tooLong": "È troppo lungo.",
     "url": "Inserisci un URL valido che inizi con https://",
     "number": "Inserisci un numero intero.",
-    "password": "Usa almeno 12 caratteri.",
+    "password": "È ancora troppo corta: aggiungi altri caratteri.",
     "passwordMismatch": "Le due password non coincidono.",
     "privacy": "Devi accettare l’informativa sulla privacy.",
     "date": "Inserisci una data valida.",
@@ -95,8 +99,12 @@
     "terms": "Devi accettare le condizioni d’uso.",
     "adult": "Devi avere almeno 18 anni.",
     "username": "Usa da 3 a 20 lettere senza accenti, numeri o trattini bassi.",
-    "birthDate": "Inserisci una data di nascita valida.",
-    "birthYear": "Inserisci un anno di nascita valido: chi compie 18 anni quest’anno viene rifiutato, quindi l’ultimo anno è il precedente."
+    "birthDate": "Questa data di nascita non è valida. Controlla giorno, mese e anno.",
+    "birthYear": "Inserisci un anno di nascita valido: chi compie 18 anni quest’anno viene rifiutato, quindi l’ultimo anno è il precedente.",
+    "emailRequired": "Scrivi la tua email, per esempio nome@esempio.com.",
+    "passwordRequired": "Scrivi la tua password.",
+    "birthDateRequired": "Scegli la tua data di nascita: giorno, mese e anno.",
+    "usernameRequired": "Scegli un nome utente da 3 a 20 caratteri."
   },
   "Pagination": {
     "label": "Paginazione",
@@ -522,7 +530,8 @@
       "rulesChanged": "Le regole sono cambiate: ricarica la pagina e leggile.",
       "error": "Non siamo riusciti a salvarlo. Riprova.",
       "consent": "Acconsento al trattamento da parte di Neoqlick di dati che possono rivelare il mio orientamento sessuale o la mia vita sessuale, per usare la videochat, e che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgono in tutte le app 18+ di Neoqlick",
-      "consentHint": "Dati di categorie particolari (GDPR art. 9.2.a). Puoi revocare il consenso quando vuoi eliminando il tuo account.",
+      "consentHint": "Dati di categorie particolari (GDPR art. 9.2.a).",
+      "consentWithdraw": "Puoi revocare il consenso quando vuoi eliminando il tuo account.",
       "mustConsent": "Abbiamo bisogno del tuo consenso esplicito per entrare.",
       "notAllowed": "Questo account non può usare le app 18+ di Neoqlick; scrivi a hello@neoqlick.com",
       "usernameShown": "Le persone con cui parli, che non conosci, vedono il tuo nome utente. È lo stesso che hai in Cruising e Swipe, quindi potrebbero cercarti lì. Puoi nasconderlo in <link>Privacy</link>, dentro Il mio profilo, prima della tua prima chiamata o quando vuoi.",
@@ -1150,7 +1159,8 @@
       "rulesChanged": "Le regole sono cambiate: ricarica la pagina e leggile.",
       "error": "Non siamo riusciti a salvare. Riprova.",
       "consent": "Acconsento al trattamento da parte di Neoqlick di dati che possono rivelare il mio orientamento sessuale o la mia vita sessuale, per usare Swipe, e che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgano in tutte le app 18+ di Neoqlick",
-      "consentHint": "Dati di categoria particolare (GDPR art. 9.2.a). Puoi revocare il tuo consenso quando vuoi eliminando il tuo account.",
+      "consentHint": "Dati di categoria particolare (GDPR art. 9.2.a).",
+      "consentWithdraw": "Puoi revocare il tuo consenso quando vuoi eliminando il tuo account.",
       "mustConsent": "Ci serve il tuo consenso esplicito per entrare.",
       "notAllowed": "Questo account non può usare le app 18+ di Neoqlick; scrivi a hello@neoqlick.com",
       "reportWithout": "Per segnalare qualcosa senza accettare, usa <link>il modulo di rimozione</link> o scrivi a <email>hello@neoqlick.com</email>.",
@@ -1430,7 +1440,8 @@
       "rulesChanged": "Le regole sono cambiate: ricarica la pagina e accettale.",
       "declaration": "Caricando confermi la dichiarazione contenuta nelle <link>condizioni d’uso</link>.",
       "replaceGone": "Quella foto non c’è più. Ricarica la pagina.",
-      "replaceChanged": "Quella foto nel frattempo è cambiata. Ricarica la pagina per vederla com’è ora."
+      "replaceChanged": "Quella foto nel frattempo è cambiata. Ricarica la pagina per vederla com’è ora.",
+      "chooseButton": "Scegli una foto"
     },
     "matches": {
       "title": "Match",
@@ -2179,7 +2190,8 @@
       "leadAgain": "Le regole sono cambiate. Leggile e conferma di nuovo.",
       "accept": "Ho almeno 18 anni e accetto le regole e i termini d’uso di Cruising",
       "consent": "Acconsento al trattamento da parte di Neoqlick di dati che possono rivelare il mio orientamento sessuale o la mia vita sessuale, per usare Cruising, e che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgono in tutte le app 18+ di Neoqlick",
-      "consentHint": "Dati di categorie particolari (GDPR art. 9.2.a). Puoi revocare il consenso quando vuoi eliminando il tuo account.",
+      "consentHint": "Dati di categorie particolari (GDPR art. 9.2.a).",
+      "consentWithdraw": "Puoi revocare il consenso quando vuoi eliminando il tuo account.",
       "readRules": "Leggi le regole",
       "submit": "Continua",
       "submitting": "Salvataggio…",

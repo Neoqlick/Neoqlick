@@ -18,6 +18,7 @@ import { Page } from '@/components/ui/Page';
  */
 export async function SwipeGate({ locale, status }: { locale: AppLocale; status: SwipeStatus }) {
   const t = await getTranslations({ locale, namespace: 'Swipe' });
+  const tc = await getTranslations({ locale, namespace: 'Common' });
   if (status.suspended) {
     const reasonText = await getAdultReasonText(locale);
     const until = status.suspension?.until;
@@ -54,12 +55,19 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
       <ActionForm action={onboardAction} className={adult.form}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="termsVersion" value={SWIPE_TERMS_VERSION} />
-        <p className={adult.muted}>{t('rules.declaration')}</p>
-        <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
+        <FormCheckbox
+          name="acceptTerms"
+          label={t('onboarding.accept')}
+          details={t('rules.declaration')}
+          detailsLabel={tc('moreInfo')}
+          required
+        />
         <FormCheckbox
           name="consentSpecialData"
           label={t('onboarding.consent')}
-          hint={t('onboarding.consentHint')}
+          hint={t('onboarding.consentWithdraw')}
+          details={t('onboarding.consentHint')}
+          detailsLabel={tc('moreInfo')}
           required
         />
         <p>

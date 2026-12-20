@@ -76,6 +76,10 @@ describe('PhotoUpload', () => {
     vi.unstubAllGlobals();
   });
 
+  /** The send button; the first button is the picker's own. */
+  const send = () =>
+    [...container.querySelectorAll('button')].find((button) => button.textContent === 'Upload')!;
+
   async function upload() {
     const picker = container.querySelector('input')!;
     Object.defineProperty(picker, 'files', {
@@ -85,7 +89,7 @@ describe('PhotoUpload', () => {
     await act(async () => {
       picker!.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await act(async () => container.querySelector('button')!.click());
+    await act(async () => send().click());
   }
 
   it('says that the photo is live once it is uploaded, and empties the form', async () => {
@@ -94,7 +98,7 @@ describe('PhotoUpload', () => {
     expect(action).toHaveBeenCalledTimes(1);
     expect(container.querySelector('output')?.textContent).toBe('It is live');
     expect(container.querySelector('img')).toBeNull();
-    expect((container.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(send().disabled).toBe(true);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -126,7 +130,7 @@ describe('PhotoUpload', () => {
       // The line sits right under the file button, before the preview and the send button.
       const html = container.innerHTML;
       expect(html.indexOf('type="file"')).toBeLessThan(html.indexOf('declaration'));
-      expect(html.indexOf('declaration')).toBeLessThan(html.indexOf('<button'));
+      expect(html.indexOf('declaration')).toBeLessThan(html.indexOf('>Upload<'));
     });
 
     it('can be sent as soon as a photo is picked, and sends no consent', async () => {

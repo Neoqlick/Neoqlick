@@ -1,6 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FormRadioGroup } from './ActionForm';
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key} ${JSON.stringify(values)}` : key,
+}));
 
 const render = (defaultValue?: string) =>
   renderToStaticMarkup(
@@ -19,8 +24,8 @@ describe('FormRadioGroup', () => {
   it('names the choice with a fieldset legend and labels every radio', () => {
     const html = render('full');
     expect(html).toMatch(/^<fieldset[^>]*><legend>Access<\/legend>/);
-    expect(html).toContain('<label for="access-full"');
-    expect(html).toContain('<label for="access-readOnly"');
+    expect(html).toMatch(/<label class="[^"]*row[^"]*" for="access-full"/);
+    expect(html).toMatch(/<label class="[^"]*row[^"]*" for="access-readOnly"/);
     expect(html.match(/type="radio"/g)).toHaveLength(2);
     expect(html.match(/name="access"/g)).toHaveLength(2);
   });
