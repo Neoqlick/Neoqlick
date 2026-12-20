@@ -1,0 +1,362 @@
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  accountUrl,
+  adminUrl,
+  API_URL,
+  asAdmin,
+  createNeoqlickUser,
+  deleteNeoqlickUser,
+  neoqlickUrl,
+  runTag,
+  type NeoqlickUser,
+} from './helpers';
+import { overflow, smallTargets } from './touch-targets';
+
+/*
+ * The main pages on a phone (360 and 390 px wide, a coarse pointer): nothing scrolls sideways,
+ * every control is at least 44 x 44 px to a finger, the account and admin bars are one row, and the
+ * account's tab strip never leaves the current tab cut off.
+ */
+test.use({
+  isMobile: true,
+  hasTouch: true,
+  launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined },
+});
+
+const SIZES = [
+  { width: 360, height: 780 },
+  { width: 390, height: 844 },
+];
+
+const tag = runTag();
+const member: NeoqlickUser = {
+  name: `Polish ${tag}`,
+  email: `polish-${tag}@neoqlick.test`,
+  password: 'polish-pass-12345',
+};
+let token = '';
+
+test.beforeAll(async ({ request }) => {
+  token = await createNeoqlickUser(request, member);
+  const auth = { Authorization: `Bearer ${token}` };
+  for (const app of ['cruising', 'swipe', 'videochat']) {
+    const status = await request.get(`${API_URL}/${app}/me`, { headers: auth });
+    const { termsVersion } = (await status.json()) as { termsVersion: string };
+    await request.put(`${API_URL}/${app}/me`, {
+      headers: auth,
+      data: { acceptTerms: true, consentSpecialData: true, termsVersion },
+    });
+  }
+});
+
+test.afterAll(async ({ request }) => {
+  await deleteNeoqlickUser(request, member);
+});
+
+async function asMember(context: BrowserContext, baseURL: string | undefined) {
+  const hosts = ['', 'account', 'cruising', 'swipe', 'videochat'].map((name) =>
+    neoqlickUrl(name, baseURL),
+  );
+  await context.addCookies(
+    hosts.map((url) => ({ name: 'cq_at', value: token, url, httpOnly: true })),
+  );
+}
+
+type Case = {
+  name: string;
+  url: (base: string | undefined) => string;
+  who: 'anon' | 'member' | 'admin';
+};
+const app = (name: string, path: string) => (base: string | undefined) =>
+  `${neoqlickUrl(name, base)}/es${path}`;
+
+const PAGES: Case[] = [
+  { name: 'portal', url: (b) => `${neoqlickUrl('', b)}/es`, who: 'anon' },
+  { name: 'cruising landing', url: app('cruising', ''), who: 'anon' },
+  { name: 'cruising map', url: app('cruising', '/map'), who: 'member' },
+  { name: 'cruising places', url: app('cruising', '/places'), who: 'member' },
+  { name: 'cruising me', url: app('cruising', '/me'), who: 'member' },
+  { name: 'cruising messages', url: app('cruising', '/messages'), who: 'member' },
+  { name: 'swipe landing', url: app('swipe', ''), who: 'anon' },
+  { name: 'swipe deck', url: app('swipe', '/deck'), who: 'member' },
+  { name: 'swipe matches', url: app('swipe', '/matches'), who: 'member' },
+  { name: 'swipe me', url: app('swipe', '/me'), who: 'member' },
+  { name: 'swipe now', url: app('swipe', '/now'), who: 'member' },
+  { name: 'swipe live', url: app('swipe', '/live'), who: 'member' },
+  { name: 'videochat landing', url: app('videochat', ''), who: 'anon' },
+  { name: 'login', url: (b) => accountUrl('/es/login', b), who: 'anon' },
+  { name: 'register', url: (b) => accountUrl('/es/register', b), who: 'anon' },
+  { name: 'account summary', url: (b) => accountUrl('/es', b), who: 'member' },
+  { name: 'account inbox', url: (b) => accountUrl('/es/inbox', b), who: 'member' },
+  { name: 'account profile', url: (b) => accountUrl('/es/profile', b), who: 'member' },
+  { name: 'account security', url: (b) => accountUrl('/es/security', b), who: 'member' },
+  { name: 'account privacy', url: (b) => accountUrl('/es/privacy', b), who: 'member' },
+  { name: 'account notifications', url: (b) => accountUrl('/es/notifications', b), who: 'member' },
+  { name: 'account apps', url: (b) => accountUrl('/es/apps', b), who: 'member' },
+  { name: 'admin dashboard', url: (b) => adminUrl('/es', b), who: 'admin' },
+  { name: 'admin users', url: (b) => adminUrl('/es/users', b), who: 'admin' },
+];
+
+async function open(page: Page, context: BrowserContext, baseURL: string | undefined, item: Case) {
+  if (item.who === 'member') await asMember(context, baseURL);
+  if (item.who === 'admin') await asAdmin(context);
+  await page.goto(item.url(baseURL));
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+}
+
+for (const size of SIZES) {
+  test.describe(`${size.width} px`, () => {
+    test.use({ viewport: size });
+
+    for (const item of PAGES) {
+      test(`${item.name}: nothing scrolls sideways and every control is 44 px`, async ({
+        page,
+        context,
+        baseURL,
+      }) => {
+        await open(page, context, baseURL, item);
+        expect(await overflow(page), 'sideways overflow').toEqual([]);
+        expect(
+          (await smallTargets(page)).map(
+            (fault) => `${fault.target} ${fault.width}x${fault.height}`,
+          ),
+          'controls under 44 x 44 px',
+        ).toEqual([]);
+      });
+    }
+  });
+}
+
+/** The rect of an element, or fails the test with the element's name. */
+async function box(locator: Locator) {
+  const rect = await locator.boundingBox();
+  expect(rect, 'the element is on screen').not.toBeNull();
+  return rect!;
+}
+
+/*
+ * The account's tab strip (eight tabs) and the admin's (six) scroll sideways on a phone. At rest the
+ * current tab is whole and clear of the fade at the end of the row, and no tab is cut through the
+ * middle at the left edge: the first tab on screen starts where a tab starts (the row scrolls to
+ * its end only when the current tab is among the last ones, and then the fade says so).
+ */
+const TABS = [
+  { host: 'account', path: '/security', locale: 'es' },
+  { host: 'account', path: '/linked-profiles', locale: 'es' },
+  { host: 'account', path: '/notifications', locale: 'es' },
+  { host: 'account', path: '/apps', locale: 'es' },
+  { host: 'account', path: '/security', locale: 'de' },
+  { host: 'account', path: '/privacy', locale: 'de' },
+  { host: 'account', path: '/notifications', locale: 'fr' },
+  { host: 'account', path: '/linked-profiles', locale: 'it' },
+  { host: 'account', path: '/security', locale: 'pt' },
+  { host: 'account', path: '/profile', locale: 'en' },
+  { host: 'admin', path: '/swipe', locale: 'es' },
+  { host: 'admin', path: '/cruising', locale: 'en' },
+] as const;
+
+for (const size of SIZES) {
+  test.describe(`${size.width} px tab strip`, () => {
+    test.use({ viewport: size });
+
+    for (const { host, path, locale } of TABS) {
+      test(`${host}${path} in ${locale}: the current tab is whole and no tab is cut at the left`, async ({
+        page,
+        context,
+        baseURL,
+      }) => {
+        if (host === 'admin') await asAdmin(context);
+        else await asMember(context, baseURL);
+        const url =
+          host === 'admin'
+            ? adminUrl(`/${locale}${path}`, baseURL)
+            : accountUrl(`/${locale}${path}`, baseURL);
+        await page.goto(url);
+        await page.evaluate(() => document.fonts.ready);
+        const nav = page.locator('aside nav:has(a[aria-current="page"])');
+        const row = await box(nav);
+        const current = nav.locator('a[aria-current="page"]');
+        await expect(current).toHaveCount(1);
+        // Let the row settle on its starting scroll.
+        await page.waitForTimeout(300);
+        const mine = await box(current);
+        expect(mine.x, 'the current tab starts inside the row').toBeGreaterThanOrEqual(row.x);
+        expect(mine.x + mine.width, 'the current tab ends inside the row').toBeLessThanOrEqual(
+          row.x + row.width,
+        );
+        const atEnd = await nav.evaluate(
+          (el) => el.scrollLeft + el.clientWidth >= el.scrollWidth - 1,
+        );
+        // Not under the fade at the end that has more tabs.
+        if (!atEnd) {
+          expect(mine.x + mine.width).toBeLessThanOrEqual(row.x + row.width - 40 + 1);
+        }
+        // No tab straddles the left edge, but at the very end of the row.
+        if (!atEnd) {
+          for (const link of await nav.getByRole('link').all()) {
+            const tab = await box(link);
+            const edge = row.x + 15;
+            const straddles = tab.x < edge && tab.x + tab.width > edge;
+            expect(
+              straddles,
+              `a tab is cut through at the left edge (${await link.textContent()})`,
+            ).toBe(false);
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          size.width,
+        );
+      });
+    }
+  });
+}
+
+/*
+ * Cruising's map filters on a phone: every control is on screen (none cut by the edge, none
+ * scrolled out of sight) and 44 px, the tag list opens inside the screen, and the markers (26 px to
+ * the eye) are 44 px to a finger. The spots are made up, in the view the map opens on.
+ */
+const TILE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+for (const size of SIZES) {
+  test.describe(`${size.width} px map`, () => {
+    test.use({ viewport: size });
+
+    test('the filters are all on screen and 44 px, and the markers are 44 px to a finger', async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      await asMember(context, baseURL);
+      await page.addInitScript(() =>
+        sessionStorage.setItem(
+          'neoqlick.cruising.map-view',
+          JSON.stringify({ lat: 40.4, lng: -3.7, zoom: 12 }),
+        ),
+      );
+      await page.route('**/tile.openstreetmap.org/**', (route) =>
+        route.fulfill({ status: 200, contentType: 'image/png', body: TILE }),
+      );
+      const types = ['BEACH', 'PARK', 'FOREST', 'SAUNA'];
+      await page.route('**/api/spots?**', (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            truncated: false,
+            items: types.map((type, index) => ({
+              id: `spot-${index}`,
+              slug: `spot-${index}`,
+              name: `Spot ${index}`,
+              type,
+              lat: index % 2 === 0 ? 40.38 : 40.42,
+              lng: -3.73 + index * 0.025,
+              ratingAvg: 4,
+              ratingCount: 3,
+            })),
+          }),
+        }),
+      );
+      await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/map`);
+      await expect(page.getByRole('region', { name: /Mapa de cruising|Mapa/ })).toBeVisible();
+      await expect(page.locator('button[class*="marker"]').first()).toBeVisible();
+      await page.waitForTimeout(400);
+      // The onboarding tour floats over the map, and over its markers (it has its own spec).
+      await page.addStyleTag({ content: '[class*="tour"] { display: none !important; }' });
+
+      // Every control of the toolbar lies inside the screen, across.
+      const toolbar = page.locator('[class*="mapToolbar"]');
+      const controls = toolbar.locator(
+        'input:not([type=hidden]), select, button, summary, a[href]',
+      );
+      expect(await controls.count()).toBeGreaterThan(3);
+      for (const control of await controls.all()) {
+        if (!(await control.isVisible())) continue;
+        const rect = await box(control);
+        const name = (await control.getAttribute('aria-label')) ?? (await control.textContent());
+        expect(rect.x, `${name} starts inside the screen`).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.width, `${name} ends inside the screen`).toBeLessThanOrEqual(
+          size.width,
+        );
+      }
+
+      // The markers, 44 px or more to a finger: the corners of a 44 px square around the centre
+      // hit the marker itself.
+      const markers = page.locator('button[class*="marker"]');
+      expect(await markers.count()).toBe(types.length);
+      for (const marker of await markers.all()) {
+        const rect = await box(marker);
+        const reach = await marker.evaluate((el) => {
+          el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          const r = el.getBoundingClientRect();
+          const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+          return [
+            [-21, -21],
+            [21, -21],
+            [-21, 21],
+            [21, 21],
+          ].map(([dx, dy]) => {
+            const hit = document.elementFromPoint(cx + dx!, cy + dy!);
+            return hit !== null && el.contains(hit)
+              ? 'ok'
+              : `${hit?.className ?? 'off screen'} at ${Math.round(cx + dx!)},${Math.round(cy + dy!)}`;
+          });
+        });
+        expect(reach, `a marker of ${Math.round(rect.width)} px is reachable over 44 px`).toEqual([
+          'ok',
+          'ok',
+          'ok',
+          'ok',
+        ]);
+      }
+
+      expect(await overflow(page)).toEqual([]);
+      expect(
+        (await smallTargets(page)).map((fault) => `${fault.target} ${fault.width}x${fault.height}`),
+      ).toEqual([]);
+
+      // The tag list opens as a panel inside the screen, its rows 44 px.
+      await toolbar.locator('summary').click();
+      const list = toolbar.locator('fieldset');
+      await expect(list).toBeVisible();
+      const panel = await box(list);
+      expect(panel.x).toBeGreaterThanOrEqual(0);
+      expect(panel.x + panel.width).toBeLessThanOrEqual(size.width);
+      for (const row of await list.locator('label').all()) {
+        expect((await box(row)).height).toBeGreaterThanOrEqual(43.5);
+      }
+    });
+  });
+}
+
+/*
+ * Between a phone and a laptop (700 and 768 px, a coarse pointer: a small tablet), the account and
+ * admin bars keep the language and sign-out controls in their row, and every one is still 44 px.
+ */
+for (const width of [700, 768]) {
+  test.describe(`${width} px touch bar`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    for (const item of PAGES.filter((page) =>
+      ['admin dashboard', 'account summary', 'cruising landing'].includes(page.name),
+    )) {
+      test(`${item.name}: every control is 44 px and nothing scrolls sideways`, async ({
+        page,
+        context,
+        baseURL,
+      }) => {
+        await open(page, context, baseURL, item);
+        expect(await overflow(page), 'sideways overflow').toEqual([]);
+        expect(
+          (await smallTargets(page)).map(
+            (fault) => `${fault.target} ${fault.width}x${fault.height}`,
+          ),
+          'controls under 44 x 44 px',
+        ).toEqual([]);
+      });
+    }
+  });
+}

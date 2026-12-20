@@ -124,7 +124,9 @@ export default async function SwipeMyFlashesPage({
           {t('mine.title')}
         </h2>
         <p>
-          <Link href="/swipe/archive">{t('mine.archiveLink')} →</Link>
+          <Link href="/swipe/archive" className="link-alone">
+            {t('mine.archiveLink')} →
+          </Link>
         </p>
         {rows === null ? (
           <p role="alert">{t('mine.loadError')}</p>

@@ -158,6 +158,7 @@ const ALLOWED = new Set<string>([
   'components/swipe/composer/Composer.module.css | .bar | width: min(100vw, max(var(--frame-w), 22.5rem))',
   'components/swipe/composer/Composer.module.css | .sheet | width: min(100vw, 40rem)',
   'components/swipe/Highlights.module.css | .editor | width: min(32rem, calc(100vw - 2 * var(--space-4)))',
+  'components/swipe/PhotoCropper.module.css | .window | width: min(100%, 22rem, calc(55vh * var(--crop-w, 3) / var(--crop-h, 4)))',
   'components/swipe/PhotoCropper.module.css | .window | width: min(100%, 22rem, calc(55dvh * var(--crop-w, 3) / var(--crop-h, 4)))',
   'components/swipe/PhotoCropper.module.css | .controls | width: min(100%, 22rem)',
   'components/swipe/ProfileDialog.module.css | .dialog | width: min(32rem, calc(100% - 2 * var(--space-4)))',

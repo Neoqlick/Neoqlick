@@ -156,7 +156,9 @@ export default async function PortalHomePage({ params }: PageProps) {
             <p>{t('operator', { name: TRADE_NAME })}</p>
             {legalOwner ? (
               <p>
-                <Link href="/legal">{t('legalLink')}</Link>
+                <Link href="/legal" className="link-alone">
+                  {t('legalLink')}
+                </Link>
               </p>
             ) : null}
           </div>
@@ -164,7 +166,9 @@ export default async function PortalHomePage({ params }: PageProps) {
             <h2>{t('contactTitle')}</h2>
             <p>{t('contactBody', { email: CONTACT_EMAIL })}</p>
             <p>
-              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+              <a href={`mailto:${CONTACT_EMAIL}`} className="link-alone">
+                {CONTACT_EMAIL}
+              </a>
             </p>
           </div>
         </div>

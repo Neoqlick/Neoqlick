@@ -1,6 +1,7 @@
 /* Every web app's frame: header, the page at --wrap, the footer at the bottom. */
 
 .frame {
+  min-height: 100vh;
   min-height: 100dvh;
   background: var(--surface-app);
   color: var(--text);
@@ -71,6 +72,8 @@
 .link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   color: var(--text-muted);
   text-decoration: none;

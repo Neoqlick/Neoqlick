@@ -14,6 +14,33 @@ import {
   type NeoqlickUser,
 } from './helpers';
 
+const SIGN_OUT: Record<string, string> = {
+  es: es.App.logout,
+  en: en.App.logout,
+  de: de.App.logout,
+  fr: fr.App.logout,
+  it: it.App.logout,
+  pt: pt.App.logout,
+};
+
+const ALL_APPS: Record<string, string> = {
+  es: es.AppSwitcher.all,
+  en: en.AppSwitcher.all,
+  de: de.AppSwitcher.all,
+  fr: fr.AppSwitcher.all,
+  it: it.AppSwitcher.all,
+  pt: pt.AppSwitcher.all,
+};
+
+const LANGUAGE_LABEL: Record<string, string> = {
+  es: es.LocaleSwitcher.label,
+  en: en.LocaleSwitcher.label,
+  de: de.LocaleSwitcher.label,
+  fr: fr.LocaleSwitcher.label,
+  it: it.LocaleSwitcher.label,
+  pt: pt.LocaleSwitcher.label,
+};
+
 const HOME_LABEL: Record<string, string> = {
   es: es.Common.homeLabel,
   en: en.Common.homeLabel,
@@ -181,7 +208,7 @@ for (const size of [...SIZES, ...WIDER]) {
       });
 
       for (const { locale, switcher } of PORTAL) {
-        test(`the account host in ${locale}: a tidy bar, the apps panel and the language menu fit`, async ({
+        test(`the account host in ${locale}: a one-row bar, and a menu with the apps, the languages and signing out`, async ({
           page,
           context,
         }) => {
@@ -190,37 +217,33 @@ for (const size of [...SIZES, ...WIDER]) {
           ]);
           await open(page, accountUrl(`/${locale}`));
           const bar = page.locator('aside');
-          const button = bar.getByRole('button', { name: switcher });
-          const language = bar.locator('summary');
-          const signOut = bar.locator('form button');
-          await expectOneRow(bar, [button, language, signOut]);
-
-          // First row: the logo, the language and the sign-out share one vertical centre...
-          const centres = [];
-          // The logo and its small label are one block, centred on the controls.
-          for (const control of [
-            bar.getByRole('link', { name: HOME_LABEL[locale] }).locator('xpath=..'),
-            language,
-            signOut,
-          ]) {
-            const box = await control.boundingBox();
-            centres.push(box!.y + box!.height / 2);
-          }
-          expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(4);
-          // ...and the apps button has the row under it, not the same one.
-          const first = await signOut.boundingBox();
-          const apps = await button.boundingBox();
-          expect(apps!.y).toBeGreaterThanOrEqual(first!.y + first!.height - 1);
-          // Touch targets of 44 px.
-          for (const box of [first, apps, await language.boundingBox()]) {
-            expect(box!.height).toBeGreaterThanOrEqual(43.5);
-          }
+          const menu = bar.locator('button[aria-haspopup="dialog"]');
+          // The bar is one row: the logo (with its small label) and the menu button, centred on
+          // each other; the apps, the language and signing out are not in it.
+          await expect(menu).toBeVisible();
+          await expect(bar.getByRole('button', { name: switcher })).toBeHidden();
+          await expect(bar.locator('summary')).toBeHidden();
+          const signOutLabel = SIGN_OUT[locale]!;
+          await expect(bar.getByRole('button', { name: signOutLabel })).toBeHidden();
+          const brand = bar.getByRole('link', { name: HOME_LABEL[locale] }).locator('xpath=..');
+          const [brandBox, menuBox] = [await brand.boundingBox(), await menu.boundingBox()];
+          expect(
+            Math.abs(brandBox!.y + brandBox!.height / 2 - (menuBox!.y + menuBox!.height / 2)),
+            'the logo and the menu button share one row',
+          ).toBeLessThanOrEqual(4);
+          expect(menuBox!.width).toBeGreaterThanOrEqual(43.5);
+          expect(menuBox!.height).toBeGreaterThanOrEqual(43.5);
+          expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(size.width - 8);
+          // The tab row is the second and last: the whole bar is two rows tall.
+          const tabs = bar.getByRole('navigation').last();
+          const tabsBox = await tabs.boundingBox();
+          expect(tabsBox!.y).toBeGreaterThanOrEqual(menuBox!.y + menuBox!.height - 1);
+          expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(140);
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(size.width);
 
           // The last tab, focused by keyboard, is scrolled fully into the tab row, with its ring.
-          const tabs = bar.getByRole('navigation').last();
           const last = tabs.getByRole('link').last();
           await last.focus();
           await expect
@@ -250,13 +273,25 @@ for (const size of [...SIZES, ...WIDER]) {
           }
           await links.first().focus();
 
-          await button.click();
-          const panel = button.locator('xpath=following-sibling::div');
-          await expectInside(page, panel, size);
-          await expectBelow(page, panel, button);
+          // The menu: the apps, every language and signing out, inside the screen and 44 px high,
+          // and Escape closes it and gives the focus back to the button.
+          await menu.click();
+          const drawer = page.getByRole('dialog');
+          await expectInside(page, drawer, size);
+          await expect(drawer.getByRole('link', { name: ALL_APPS[locale]! })).toBeVisible();
+          const languages = drawer.getByRole('navigation', { name: LANGUAGE_LABEL[locale]! });
+          await expect(languages.getByRole('link')).toHaveCount(6);
+          const signOut = drawer.getByRole('button', { name: signOutLabel });
+          for (const control of [signOut, ...(await languages.getByRole('link').all())]) {
+            await control.scrollIntoViewIfNeeded();
+            const box = (await control.boundingBox())!;
+            expect(box.height).toBeGreaterThanOrEqual(43.5);
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+          }
           await page.keyboard.press('Escape');
-          await language.click();
-          await expectInside(page, bar.locator('details ul'), size);
+          await expect(drawer).toBeHidden();
+          await expect(menu).toBeFocused();
         });
       }
     });

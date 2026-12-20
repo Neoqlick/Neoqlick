@@ -107,7 +107,9 @@ describe('Swipe matches: the link to the inbox', () => {
       await SwipeMatchesPage({ params: Promise.resolve({ locale: 'en' }) } as never),
     );
     const link = html.match(/<a href="https:\/\/account\.example[^>]*>[^<]*<\/a>/)?.[0];
-    expect(link).toBe('<a href="https://account.example/en/inbox">Swipe.matches.inbox</a>');
+    expect(link).toBe(
+      '<a href="https://account.example/en/inbox" class="link-alone">Swipe.matches.inbox</a>',
+    );
     expect(link).not.toMatch(/cruising|allMessages/i);
   });
 });

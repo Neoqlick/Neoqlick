@@ -92,6 +92,7 @@
   right: 0;
   z-index: 30;
   width: min(20rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 6rem);
   max-height: calc(100dvh - 6rem);
   overflow-y: auto;
   padding: var(--space-3);

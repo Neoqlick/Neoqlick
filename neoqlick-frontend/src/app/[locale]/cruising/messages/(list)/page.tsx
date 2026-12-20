@@ -46,7 +46,9 @@ export default async function CruisingMessagesPage({ params, searchParams }: Pag
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <p>
-        <a href={inboxPageUrl(locale)}>{t('inbox')}</a>
+        <a href={inboxPageUrl(locale)} className="link-alone">
+          {t('inbox')}
+        </a>
       </p>
       {firstParam(query.left) ? <Alert tone="success">{t('left')}</Alert> : null}
       {firstParam(query.blocked) ? <Alert tone="success">{t('blockedDone')}</Alert> : null}

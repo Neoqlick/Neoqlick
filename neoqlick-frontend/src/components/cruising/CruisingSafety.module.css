@@ -94,6 +94,7 @@
   z-index: 0;
   isolation: isolate;
   width: 100%;
+  height: min(60vh, 32rem);
   height: min(60dvh, 32rem);
   min-height: 20rem;
   border: 1px solid var(--line-strong);

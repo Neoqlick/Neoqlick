@@ -7,8 +7,10 @@ import { Page, type PageWidth } from '@/components/ui/Page';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import type { AuthUser } from '@/lib/api/types';
 import { logoutAction } from '@/lib/auth/actions';
+import { AppMenuDrawer } from './AppMenuDrawer';
 import { AppNav, type AppNavItem } from './AppNav';
 import { LocaleSwitcher } from './LocaleSwitcher';
+import menu from './AppMenu.module.css';
 import styles from './AppShell.module.css';
 
 /** Dense app layout for the admin panel. */
@@ -19,6 +21,7 @@ export async function AppShell({
   items,
   locales,
   switcher,
+  menuSwitcher,
   width = 'default',
   children,
 }: {
@@ -30,12 +33,15 @@ export async function AppShell({
   locales?: readonly AppLocale[];
   /** The app switcher (the account site's; the admin panel is not an app and has none). */
   switcher?: ReactNode;
+  /** The same switcher as a list, for the menu a phone opens (given with `switcher`). */
+  menuSwitcher?: ReactNode;
   /** The content's container: `default` for the account, `wide` for the admin's tables. */
   width?: PageWidth;
   children: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: 'App' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
+  const tm = await getTranslations({ locale, namespace: 'AppMenu' });
 
   return (
     <div className={styles.shell}>
@@ -49,6 +55,31 @@ export async function AppShell({
             <span className={styles.area}>{areaLabel}</span>
           </div>
           {switcher ? <div className={styles.switcherRow}>{switcher}</div> : null}
+        </div>
+        {/* A phone: the bar is the logo and this button, and the apps, the language and signing
+            out are in the menu it opens. From 40rem the bar keeps them in its row. */}
+        <div className={styles.phoneMenu}>
+          <AppMenuDrawer
+            openLabel={tm('openFor', { name: user.name })}
+            closeLabel={tm('close')}
+            title={tm('title')}
+            avatar={<Avatar file={user.avatar} name={user.name} size="sm" />}
+          >
+            <div className={styles.menuUser}>
+              <Avatar file={user.avatar} name={user.name} size="md" />
+              <span className={styles.menuUserName}>{user.name}</span>
+            </div>
+            {menuSwitcher}
+            <div className={menu.footer}>
+              <LocaleSwitcher variant="inline" locales={locales} />
+              <form action={logoutAction}>
+                <input type="hidden" name="locale" value={locale} />
+                <SubmitButton variant="secondary" size="sm" menuRow>
+                  {t('logout')}
+                </SubmitButton>
+              </form>
+            </div>
+          </AppMenuDrawer>
         </div>
         <AppNav items={items} label={t('navLabel')} />
         <div className={styles.userBox}>

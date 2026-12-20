@@ -47,7 +47,9 @@ export default async function AccountAppsPage({ params }: { params: Promise<{ lo
             <li key={item.app}>
               <Card bordered>
                 <h2 className={styles.cardTitle}>
-                  <a href={shown.href}>{shown.name}</a>
+                  <a href={shown.href} className="link-alone">
+                    {shown.name}
+                  </a>
                 </h2>
                 <p className={styles.muted}>{shown.body}</p>
               </Card>
@@ -56,7 +58,9 @@ export default async function AccountAppsPage({ params }: { params: Promise<{ lo
         })}
       </ul>
       <p>
-        <a href={portalUrl(locale)}>{tapps('all')}</a>
+        <a href={portalUrl(locale)} className="link-alone">
+          {tapps('all')}
+        </a>
       </p>
     </div>
   );

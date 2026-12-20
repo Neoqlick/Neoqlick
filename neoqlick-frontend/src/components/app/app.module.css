@@ -590,6 +590,7 @@
 /* Login */
 .login {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   /* The card may shrink below its widest child: Turnstile's widget can't push the page wider. */
   grid-template-columns: minmax(0, 1fr);

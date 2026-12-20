@@ -1,0 +1,135 @@
+import type { Page } from '@playwright/test';
+
+/** One control that is too small to hit with a thumb, or that leaves the screen. */
+export type TargetFault = { target: string; width: number; height: number };
+
+/**
+ * Every interactive control on the page that is smaller than 44 x 44 px where a finger hits it
+ * (the control's own box, or the box of its label for a checkbox or a radio, or a transparent
+ * hit area that grows from it: the four corners of a 44 px square around its centre must land on
+ * it). A link inside a line of running text is exempt, as in WCAG 2.5.8; so is the skip link,
+ * which is off screen until it takes the focus. Run it with a coarse pointer.
+ */
+export async function smallTargets(page: Page): Promise<TargetFault[]> {
+  return page.evaluate(() => {
+    const MIN = 44;
+    const faults: { target: string; width: number; height: number }[] = [];
+    const selector = [
+      'a[href]',
+      'button',
+      'summary',
+      'select',
+      'textarea',
+      'input:not([type=hidden])',
+      '[role=button]',
+      '[role=tab]',
+      '[role=link]',
+      '[role=menuitem]',
+      '[role=switch]',
+      '[role=checkbox]',
+      '[role=radio]',
+    ].join(',');
+
+    const name = (el: Element) => {
+      const text = (el.getAttribute('aria-label') || el.textContent || '')
+        .trim()
+        .replace(/\s+/g, ' ');
+      return `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''} "${text.slice(0, 40)}"`;
+    };
+    const shown = (el: Element) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return false;
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true')
+          return false;
+        // What a closed <details> holds, but its summary, is not there to touch.
+        if (node instanceof HTMLDetailsElement && !node.open) {
+          const summary = node.querySelector(':scope > summary');
+          if (!summary || !summary.contains(el)) return false;
+        }
+      }
+      return true;
+    };
+    // A link in a sentence: inline, with text of its own parent around it.
+    const inRunningText = (el: Element) => {
+      if (getComputedStyle(el).display !== 'inline') return false;
+      const parent = el.parentElement;
+      if (!parent) return false;
+      return [...parent.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim().length > 0,
+      );
+    };
+    const hits = (el: Element, rect: DOMRect) => {
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const half = MIN / 2 - 1;
+      return [
+        [cx - half, cy - half],
+        [cx + half, cy - half],
+        [cx - half, cy + half],
+        [cx + half, cy + half],
+      ].every(([x, y]) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit !== null && el.contains(hit);
+      });
+    };
+
+    for (const el of document.querySelectorAll(selector)) {
+      if (el.closest('.skip-link') || el.classList.contains('skip-link')) continue;
+      if (!shown(el)) continue;
+      if (el instanceof HTMLInputElement && el.type === 'file') continue;
+      if (inRunningText(el)) continue;
+      // A checkbox, a radio or a switch is hit through its label (or the row it sits in).
+      let box: Element = el;
+      if (el instanceof HTMLInputElement && ['checkbox', 'radio'].includes(el.type)) {
+        const label = el.closest('label') ?? (el.labels ? el.labels[0] : null);
+        if (label) box = label;
+      }
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      const rect = box.getBoundingClientRect();
+      if (rect.width >= MIN - 0.5 && rect.height >= MIN - 0.5) continue;
+      if (hits(box, rect) && el === box) continue;
+      faults.push({
+        target: name(el),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      });
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return faults;
+  });
+}
+
+/** The page is no wider than the screen, and no visible box reaches past its right edge. */
+export async function overflow(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const view = document.documentElement.clientWidth;
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > view) {
+      out.push(`page ${document.documentElement.scrollWidth} > ${view}`);
+    }
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.closest('.skip-link')) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0) continue;
+      if (rect.right <= view + 1 && rect.left >= -1) continue;
+      // Inside something that scrolls sideways on purpose, or that is fixed off screen.
+      let scrolls = false;
+      for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) scrolls = true;
+        if (style.position === 'fixed') scrolls = true;
+        if (style.visibility === 'hidden' || style.display === 'none') scrolls = true;
+      }
+      if (getComputedStyle(el).position === 'fixed' || getComputedStyle(el).visibility === 'hidden')
+        continue;
+      if (!scrolls)
+        out.push(
+          `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)} ${Math.round(rect.left)}..${Math.round(rect.right)}`,
+        );
+    }
+    return out.slice(0, 5);
+  });
+}

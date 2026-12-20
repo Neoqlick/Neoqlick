@@ -12,6 +12,32 @@ export type AppNavItem = {
   exact?: boolean;
 };
 
+/** Room kept clear of the fade at the end of the row that has more tabs. */
+const FADE = 40;
+/** The gutter a tab stops at from the left edge (the row's padding, and the CSS's scroll padding). */
+const GUTTER = 16;
+
+/**
+ * Where the row starts scrolled so the current tab is whole and clear of the fade, and the left
+ * edge falls where a tab starts rather than through the middle of one: the leftmost tab start
+ * (a gutter in from the edge, where the CSS hides what is left of the tab before it) that still leaves the current tab fully in view (so it has its neighbours before it). Only when
+ * the current tab is among the last ones, and no tab starts that close to the end, does the row
+ * stop at its end with a faded tab at the left.
+ */
+export function startingOffset(bar: HTMLElement, current: HTMLElement): number {
+  const origin = bar.getBoundingClientRect().left - bar.scrollLeft;
+  const tabs = [...bar.querySelectorAll<HTMLElement>('li')];
+  const max = bar.scrollWidth - bar.clientWidth;
+  const end = current.getBoundingClientRect().right - origin;
+  const last = tabs[tabs.length - 1]?.contains(current) ?? false;
+  const room = last ? 8 : FADE;
+  for (const tab of tabs) {
+    const offset = Math.max(0, tab.getBoundingClientRect().left - origin - GUTTER);
+    if (offset <= max && offset + bar.clientWidth - room >= end) return offset;
+  }
+  return max;
+}
+
 export function AppNav({ items, label }: { items: AppNavItem[]; label: string }) {
   const pathname = usePathname();
   const nav = useRef<HTMLElement>(null);
@@ -25,16 +51,16 @@ export function AppNav({ items, label }: { items: AppNavItem[]; label: string })
       bar.dataset.fadeEnd = String(bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
     };
     const current = bar.querySelector<HTMLElement>('[aria-current="page"]');
-    if (current && bar.scrollWidth > bar.clientWidth) {
-      const at = current.getBoundingClientRect().left - bar.getBoundingClientRect().left;
-      bar.scrollLeft += at - (bar.clientWidth - current.offsetWidth) / 2;
-    }
+    if (current && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = startingOffset(bar, current);
     mark();
-    // A tab focused while half in view is brought fully in, clear of the fade (the browser's own
-    // scroll leaves it cut off).
+    // A tab focused while cut off, or under a fade, is brought in to the gutter, where the row
+    // snaps (the browser's own scroll would stop at the edge and the snap would then pull it back).
     const reveal = (event: FocusEvent) => {
       if (bar.scrollWidth <= bar.clientWidth) return;
-      (event.target as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const tab = event.target as HTMLElement;
+      const [row, at] = [bar.getBoundingClientRect(), tab.getBoundingClientRect()];
+      if (at.left >= row.left + GUTTER && at.right <= row.right - FADE) return;
+      tab.scrollIntoView({ block: 'nearest', inline: 'start' });
     };
     bar.addEventListener('scroll', mark, { passive: true });
     bar.addEventListener('focusin', reveal);

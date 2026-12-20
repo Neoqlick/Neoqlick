@@ -26,6 +26,7 @@
 /* 44 px to the touch; the desktop keeps its density. */
 @media (pointer: coarse), (max-width: 48rem) {
   .option {
+    min-width: 2.75rem;
     min-height: 2.75rem;
   }
 }

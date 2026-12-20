@@ -34,7 +34,9 @@ describe('Cruising messages: the link to the inbox', () => {
       }),
     );
     const link = html.match(/<a href="https:\/\/account\.example[^>]*>[^<]*<\/a>/)?.[0];
-    expect(link).toBe('<a href="https://account.example/es/inbox">Cruising.messages.inbox</a>');
+    expect(link).toBe(
+      '<a href="https://account.example/es/inbox" class="link-alone">Cruising.messages.inbox</a>',
+    );
     expect(link).not.toMatch(/swipe|allMessages/i);
   });
 });

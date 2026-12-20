@@ -10,7 +10,9 @@ export async function AccountSettingsLink({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: 'AccountSite' });
   return (
     <p>
-      <a href={accountUrl(locale)}>{t('settingsLink')} →</a>
+      <a href={accountUrl(locale)} className="link-alone">
+        {t('settingsLink')} →
+      </a>
     </p>
   );
 }

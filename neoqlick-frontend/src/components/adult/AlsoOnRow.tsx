@@ -55,7 +55,9 @@ export async function AlsoOnRow({ locale, page, alsoOn, mine = false }: AlsoOnRo
       ) : null}
       {mine ? (
         <p className={styles.manage}>
-          <a href={accountUrl(locale, '/linked-profiles')}>{t('manage')}</a>
+          <a href={accountUrl(locale, '/linked-profiles')} className="link-alone">
+            {t('manage')}
+          </a>
         </p>
       ) : null}
     </div>

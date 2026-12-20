@@ -23,6 +23,7 @@ import { createViewMemory, pickInitialView, readStoredView } from '@/lib/cruisin
 import type { SatelliteConfig } from '@/lib/cruising-satellite';
 import styles from './Cruising.module.css';
 import community from './CruisingCommunity.module.css';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { createMap, L, prefersReducedMotion, TYPE_GLYPH } from './leaflet-shared';
 import { MapSearch } from './MapSearch';
 import { createSpotLayer, type SpotLayer } from './spot-layer';
@@ -452,28 +453,24 @@ export default function LeafletMap({
             <fieldset className={styles.tagFilterList}>
               <legend className={styles.srOnly}>{t('tagsLegend')}</legend>
               {SPOT_TAGS.map((tag) => (
-                <div key={tag} className={styles.activeToggle}>
-                  <input
-                    id={`${tagsId}-${tag}`}
-                    type="checkbox"
-                    checked={tags.includes(tag)}
-                    onChange={(event) => toggleTag(tag, event.target.checked)}
-                  />
-                  <label htmlFor={`${tagsId}-${tag}`}>{tg(tag)}</label>
-                </div>
+                <ChoiceRow
+                  key={tag}
+                  id={`${tagsId}-${tag}`}
+                  label={tg(tag)}
+                  checked={tags.includes(tag)}
+                  onChange={(event) => toggleTag(tag, event.target.checked)}
+                />
               ))}
             </fieldset>
           </details>
           {activeEndpoint ? (
-            <div className={styles.activeToggle}>
-              <input
-                id={activeId}
-                type="checkbox"
-                checked={activeOnly}
-                onChange={(event) => setActiveOnly(event.target.checked)}
-              />
-              <label htmlFor={activeId}>{t('activeOnly')}</label>
-            </div>
+            <ChoiceRow
+              id={activeId}
+              className={styles.activeToggle}
+              label={t('activeOnly')}
+              checked={activeOnly}
+              onChange={(event) => setActiveOnly(event.target.checked)}
+            />
           ) : null}
           <button
             type="button"

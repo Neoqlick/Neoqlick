@@ -115,7 +115,7 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
             </li>
           </ul>
         </nav>
-        <Link href={href(start)} prefetch={false}>
+        <Link href={href(start)} prefetch={false} className="link-alone">
           {t('refresh')}
         </Link>
       </div>
@@ -137,7 +137,7 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
           body={t('errorBody')}
           icon={null}
           action={
-            <Link href={href(start)} prefetch={false}>
+            <Link href={href(start)} prefetch={false} className="link-alone">
               {filter.cursor ? t('newest') : t('refresh')}
             </Link>
           }
@@ -208,7 +208,7 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
       {page && (page.nextCursor || filter.cursor) ? (
         <nav className={inbox.more} aria-label={tp('label')}>
           {filter.cursor ? (
-            <Link href={href(start)} prefetch={false}>
+            <Link href={href(start)} prefetch={false} className="link-alone">
               {t('newest')}
             </Link>
           ) : null}

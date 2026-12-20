@@ -12,6 +12,7 @@
   padding: var(--space-4);
   list-style: none;
   min-height: 18rem;
+  max-height: 60vh;
   max-height: 60dvh;
   overflow-y: auto;
   background: var(--surface-raised);

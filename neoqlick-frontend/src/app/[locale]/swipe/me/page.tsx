@@ -205,10 +205,14 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
           base={(await requestWebapp()) === 'swipe' ? `/${locale}` : `/${locale}/swipe`}
         />
         <p>
-          <Link href="/swipe/my-flashes">{t('myFlashesLink')} →</Link>
+          <Link href="/swipe/my-flashes" className="link-alone">
+            {t('myFlashesLink')} →
+          </Link>
         </p>
         <p>
-          <Link href="/swipe/archive">{t('archiveLink')} →</Link>
+          <Link href="/swipe/archive" className="link-alone">
+            {t('archiveLink')} →
+          </Link>
         </p>
       </div>
 

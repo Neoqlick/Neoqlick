@@ -150,7 +150,7 @@ export async function NotificationsCentre({
           body={t('errorBody')}
           icon={null}
           action={
-            <Link href={href({ scope: filter.scope })} prefetch={false}>
+            <Link href={href({ scope: filter.scope })} prefetch={false} className="link-alone">
               {filter.cursor ? t('newest') : t('refresh')}
             </Link>
           }
@@ -204,7 +204,7 @@ export async function NotificationsCentre({
       {page && (page.nextCursor || filter.cursor) ? (
         <nav className={styles.more} aria-label={tp('label')}>
           {filter.cursor ? (
-            <Link href={href({ scope: filter.scope })} prefetch={false}>
+            <Link href={href({ scope: filter.scope })} prefetch={false} className="link-alone">
               {t('newest')}
             </Link>
           ) : null}
@@ -217,7 +217,9 @@ export async function NotificationsCentre({
       ) : null}
 
       <p className={styles.settings}>
-        <a href={accountUrl(locale, '/notifications')}>{t('settingsLink')}</a>
+        <a href={accountUrl(locale, '/notifications')} className="link-alone">
+          {t('settingsLink')}
+        </a>
       </p>
     </div>
   );

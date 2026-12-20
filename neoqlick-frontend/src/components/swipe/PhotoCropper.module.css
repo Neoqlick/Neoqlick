@@ -20,6 +20,7 @@
 .window {
   position: relative;
   /* Never taller than the screen allows, so the controls stay in reach. */
+  width: min(100%, 22rem, calc(55vh * var(--crop-w, 3) / var(--crop-h, 4)));
   width: min(100%, 22rem, calc(55dvh * var(--crop-w, 3) / var(--crop-h, 4)));
   aspect-ratio: var(--crop-w, 3) / var(--crop-h, 4);
   margin-inline: auto;
