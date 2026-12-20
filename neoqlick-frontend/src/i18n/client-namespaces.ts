@@ -30,7 +30,6 @@ export const APP_NAMESPACES = {
     'Cruising.tags',
     'Cruising.tour',
     'Cruising.types',
-    'Cruising.verification',
     'Cruising.verified',
     'Notifications',
   ],
@@ -38,6 +37,5 @@ export const APP_NAMESPACES = {
   swipe: ['Swipe', 'Videochat.interests', 'Notifications'],
   /** The composer's page hands the composer alone its words, and the parts of Swipe's it reuses. */
   swipeCompose: ['FlashComposer', 'Swipe.flash.errors', 'Swipe.flash.form', 'Swipe.upload'],
-  // The verification page reuses Swipe's photo upload.
-  videochat: ['Videochat', 'Swipe.upload', 'Notifications'],
+  videochat: ['Videochat', 'Notifications'],
 } as const;
