@@ -19,8 +19,8 @@
 
 .axisLabel {
   fill: var(--text-muted);
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-family: var(--font-family-mono);
+  font-size: var(--text-2xs);
 }
 
 .legend {
@@ -43,5 +43,5 @@
 .swatch {
   width: 0.75rem;
   height: 0.75rem;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
