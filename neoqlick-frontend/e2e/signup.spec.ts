@@ -67,7 +67,7 @@ test('a visitor signs up on the account host, confirms their email and uses an a
     buffer: testPng(900),
   });
   await expect(page.getByText('Foto de perfil guardada.')).toBeVisible();
-  await expect(page.locator('img[src^="/avatar/"]').first()).toBeVisible();
+  await expect(page.locator('img[src^="/avatar/"]:visible').first()).toBeVisible();
   await page.getByRole('button', { name: 'Quitar foto' }).click();
   await expect(page.locator('img[src^="/avatar/"]')).toHaveCount(0);
 });

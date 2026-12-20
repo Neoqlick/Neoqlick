@@ -44,8 +44,10 @@ async function expectMapInView(page: Page) {
     .boundingBox();
   expect(map && tour).toBeTruthy();
   expect(map!.y).toBeLessThan(viewport.height / 2);
-  // At least a quarter of the screen's height of map shows above the tour.
-  expect(tour!.y - map!.y).toBeGreaterThan(viewport.height / 4);
+  // At least a quarter of the screen's height of map shows above the tour; on a phone, where the
+  // filters wrap into rows so that every one is on screen (the toolbar is about 80 px taller than
+  // when a row of them scrolled out of sight), a seventh.
+  expect(tour!.y - map!.y).toBeGreaterThan(viewport.height / (viewport.width < 640 ? 7 : 4));
 }
 
 test('the tour floats over the map and leaves it in view (desktop and phone)', async ({

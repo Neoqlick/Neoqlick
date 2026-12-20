@@ -64,6 +64,15 @@
   color: var(--link-strong);
 }
 
+/* The country's name is the link: 44 px high to the touch. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .countryHead a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .countryCount {
   color: var(--text-muted);
   font-family: var(--font-family-body);

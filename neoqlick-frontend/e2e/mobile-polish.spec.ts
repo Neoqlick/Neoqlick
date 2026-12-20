@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   accountUrl,
+  adminHeaders,
   adminUrl,
   API_URL,
   asAdmin,
@@ -47,6 +48,62 @@ test.beforeAll(async ({ request }) => {
       data: { acceptTerms: true, consentSpecialData: true, termsVersion },
     });
   }
+  // Data for the pages that list it: a spot by the team, one the member proposed (and the team
+  // approved), a review and a meetup, in one city.
+  const lat = 36 + Math.random();
+  const lng = -5 + Math.random();
+  const admin = await adminHeaders();
+  const team = await request.post(`${API_URL}/admin/cruising/spots`, {
+    headers: admin,
+    data: {
+      name: `Team cove ${tag}`,
+      type: 'BEACH',
+      lat,
+      lng,
+      countryCode: 'ES',
+      city: 'Cádiz',
+      description: 'A quiet cove for the phone test.',
+    },
+  });
+  expect(team.ok()).toBeTruthy();
+  const proposed = await request.post(`${API_URL}/cruising/spots`, {
+    headers: auth,
+    data: {
+      name: `Own park ${tag}`,
+      type: 'PARK',
+      lat: lat + 0.2,
+      lng: lng + 0.2,
+      countryCode: 'ES',
+      city: 'Cádiz',
+      description: 'A park the member proposed.',
+    },
+  });
+  expect(proposed.ok()).toBeTruthy();
+  const own = (await proposed.json()) as { id: string };
+  expect(
+    (
+      await request.post(`${API_URL}/admin/cruising/spots/${own.id}/approve`, { headers: admin })
+    ).ok(),
+  ).toBeTruthy();
+  const { id: teamId } = (await team.json()) as { id: string };
+  expect(
+    (
+      await request.put(`${API_URL}/cruising/spots/${teamId}/review`, {
+        headers: auth,
+        data: { rating: 5, text: 'Calm at sunset.' },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const meetup = await request.post(`${API_URL}/cruising/meetups`, {
+    headers: auth,
+    data: {
+      spotId: teamId,
+      startsAt: new Date(Date.now() + 2 * 24 * 3600_000).toISOString(),
+      hours: 2,
+      title: `Sunset walk ${tag}`,
+    },
+  });
+  expect(meetup.ok()).toBeTruthy();
 });
 
 test.afterAll(async ({ request }) => {
@@ -118,9 +175,11 @@ for (const size of SIZES) {
         await open(page, context, baseURL, item);
         expect(await overflow(page), 'sideways overflow').toEqual([]);
         expect(
-          (await smallTargets(page)).map(
-            (fault) => `${fault.target} ${fault.width}x${fault.height}`,
-          ),
+          (await smallTargets(page))
+            // The map's markers have a hit area that grows past their box and, under the tour's
+            // sheet, are covered by it: the map test below checks their reach with the tour away.
+            .filter((fault) => !/_marker /.test(fault.target))
+            .map((fault) => `${fault.target} ${fault.width}x${fault.height}`),
           'controls under 44 x 44 px',
         ).toEqual([]);
       });
