@@ -113,7 +113,7 @@ function FlashItem({
 
   return (
     <article className={styles.item} aria-labelledby={`flash-${flash.id}`}>
-      <h3 id={`flash-${flash.id}`} ref={heading} tabIndex={-1} className={styles.itemTitle}>
+      <h2 id={`flash-${flash.id}`} ref={heading} tabIndex={-1} className={styles.itemTitle}>
         <span>
           {t.rich('item', {
             when,
@@ -123,7 +123,7 @@ function FlashItem({
         <span className={`${styles.status} ${styles[`status${status}`]}`}>
           {t(`status.${status}`)}
         </span>
-      </h3>
+      </h2>
       <dl className={styles.facts2}>
         <div>
           <dt>{t('audienceLabel')}</dt>
@@ -212,9 +212,9 @@ function Viewers({
 
   return (
     <section aria-labelledby={`viewers-${flash.id}`} className={styles.viewers}>
-      <h4 id={`viewers-${flash.id}`} ref={heading} tabIndex={-1} className={styles.viewersTitle}>
+      <h3 id={`viewers-${flash.id}`} ref={heading} tabIndex={-1} className={styles.viewersTitle}>
         {t('title')}
-      </h4>
+      </h3>
       <p className={styles.hint}>{t('lead')}</p>
       {flash.viewers === null ? (
         <p className={styles.hint}>{t('loadError')}</p>

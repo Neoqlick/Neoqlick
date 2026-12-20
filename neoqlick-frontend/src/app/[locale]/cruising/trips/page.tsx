@@ -43,11 +43,14 @@ export default async function CruisingTripsPage({ params }: PageProps) {
     <Page width="default" className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('pageTitle')}</h1>
       <p className={adult.muted}>{t('pageLead')}</p>
-      <p>
-        <Link href="/cruising/places" className={adult.inlineLink}>
-          {t('findCity')}
-        </Link>
-      </p>
+      {/* With no trip the empty state below has the same one action. */}
+      {trips.length > 0 ? (
+        <p>
+          <Button href="/cruising/places" variant="link">
+            {t('findCity')}
+          </Button>
+        </p>
+      ) : null}
       {trips.length === 0 ? (
         <EmptyState
           title={t('emptyTitle')}

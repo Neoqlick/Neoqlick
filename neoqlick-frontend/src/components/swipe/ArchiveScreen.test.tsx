@@ -10,7 +10,17 @@ const deleteSome = vi.hoisted(() => vi.fn());
 const deleteAllStep = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh }),
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={`/en${href}`} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
     `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
@@ -142,12 +152,47 @@ describe('the Archive grid', () => {
 
   it('says it is empty, and offers the first page when a later one is', async () => {
     await render({ items: [] });
-    expect(text()).toContain('Swipe.archive.empty');
+    // A title, one sentence and one action: the way to a first Flash.
+    expect(container.querySelector('h2')?.textContent).toBe('Swipe.archive.emptyTitle');
+    expect(container.querySelector('[data-empty-state] p')?.textContent).toBe(
+      'Swipe.archive.empty',
+    );
+    expect(container.querySelector('a[href="/en/swipe/create"]')?.textContent).toBe(
+      'Swipe.archive.emptyAction',
+    );
     expect(button('Swipe.archive.select')).toBeUndefined();
+    // A page past the last one: the one action is the way back, not a new Flash.
     await render({ items: [], page: 3, totalPages: 3 });
     expect(container.querySelector('a[href="/en/archive"]')?.textContent).toBe(
       'Swipe.archive.firstPage',
     );
+    expect(container.querySelector('a[href="/en/swipe/create"]')).toBeNull();
+  });
+});
+
+describe('the toolbar', () => {
+  const labels = () =>
+    [...container.querySelectorAll('button')]
+      .filter((one) => !one.closest('li') && !one.closest('[role="dialog"]'))
+      .map((one) => one.textContent?.trim());
+
+  it('orders the buttons as the spec does: primary, secondary, ghost, and the danger last', async () => {
+    await render();
+    expect(labels()).toEqual(['Swipe.archive.deleteAll', 'Swipe.archive.select']);
+    await click(button('Swipe.archive.select'));
+    await click(checkboxes()[0]);
+    expect(labels()).toEqual([
+      'Swipe.highlights.button',
+      'Swipe.archive.deleteAll',
+      'Swipe.archive.cancelSelect',
+      'Swipe.archive.delete',
+    ]);
+  });
+
+  it('has no "delete the whole archive" when the first page is empty', async () => {
+    await render({ items: [] });
+    expect(button('Swipe.archive.deleteAll')).toBeUndefined();
+    expect(button('Swipe.archive.select')).toBeUndefined();
   });
 });
 

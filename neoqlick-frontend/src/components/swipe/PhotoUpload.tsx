@@ -9,6 +9,7 @@ import { compressPhoto } from './compress';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { PhotoCropper } from './PhotoCropper';
 import { useCropPhoto } from './useCropPhoto';
+import { Button } from '@/components/ui/Button';
 import styles from './Swipe.module.css';
 
 type PhotoUploadProps = {
@@ -109,14 +110,13 @@ export function PhotoUpload({
         // oxlint-disable-next-line nextjs/no-img-element
         <img src={preview} alt={t('preview')} className={styles.preview} />
       ) : null}
-      <button
+      <Button
         type="button"
-        className={styles.primary}
         onClick={send}
         disabled={!file || pending || (crop && (!sizes || tooSmall))}
       >
         {pending ? t('sending') : submitLabel}
-      </button>
+      </Button>
       {message ? (
         <output className={message.ok ? styles.ok : styles.error}>{message.text}</output>
       ) : null}

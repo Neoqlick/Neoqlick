@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
-import { Link } from '@/i18n/navigation';
 import type { NowInterestActionResult, StartNowResult } from '@/app/[locale]/swipe/now/actions';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
@@ -18,6 +17,8 @@ import {
 } from '@/lib/swipe-now';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { ReportForm } from './ReportForm';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './Now.module.css';
 import { Page } from '@/components/ui/Page';
 
@@ -218,9 +219,7 @@ export function NowView({
       {match ? (
         <section className={styles.matchBanner} aria-live="polite">
           <p>{t('matched', { nickname: match.nickname })}</p>
-          <Link href={`/swipe/matches/${match.id}`} className={styles.primary}>
-            {t('openChat')}
-          </Link>
+          <Button href={`/swipe/matches/${match.id}`}>{t('openChat')}</Button>
         </section>
       ) : null}
 
@@ -229,15 +228,11 @@ export function NowView({
           <section className={styles.notice}>
             <p>{t('needsPhoto')}</p>
             <div>
-              <Link href="/swipe/me" className={styles.primary}>
-                {t('goToProfile')}
-              </Link>
+              <Button href="/swipe/me">{t('goToProfile')}</Button>
             </div>
           </section>
         ) : cities.length === 0 ? (
-          <section className={styles.notice}>
-            <p>{t('noCities')}</p>
-          </section>
+          <EmptyState title={t('noCitiesTitle')} body={t('noCities')} />
         ) : (
           <div className={styles.layout}>
             <form className={styles.form} onSubmit={handleStart}>
@@ -316,9 +311,9 @@ export function NowView({
               </fieldset>
 
               <div>
-                <button type="submit" className={styles.primary} disabled={pending || !cityId}>
+                <Button type="submit" disabled={pending || !cityId}>
                   {pending ? t('form.starting') : t('form.start')}
-                </button>
+                </Button>
               </div>
             </form>
 
@@ -345,22 +340,17 @@ export function NowView({
               <p className={styles.hint}>{t('active.remaining', { minutes: remaining })}</p>
             </div>
             <div className={styles.activeActions}>
-              <button
+              <Button
                 type="button"
-                className={styles.ghost}
+                variant="secondary"
                 disabled={pending || stopping}
                 onClick={handleRefresh}
               >
                 {t('active.refresh')}
-              </button>
-              <button
-                type="button"
-                className={styles.danger}
-                disabled={stopping}
-                onClick={handleStop}
-              >
+              </Button>
+              <Button type="button" variant="danger" disabled={stopping} onClick={handleStop}>
                 {stopping ? t('active.stopping') : t('active.stop')}
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -369,9 +359,7 @@ export function NowView({
               <p>{t('waiting')}</p>
             </section>
           ) : list.items.length === 0 ? (
-            <section className={styles.notice}>
-              <p>{t('empty')}</p>
-            </section>
+            <EmptyState title={t('emptyTitle')} body={t('empty')} />
           ) : (
             <ul className={styles.grid}>
               {list.items.map((card) => (
@@ -406,25 +394,24 @@ export function NowView({
                     </div>
 
                     <div className={styles.cardActions}>
-                      <button
+                      <Button
                         type="button"
-                        className={styles.primary}
                         disabled={pending || busyCardId === card.id}
                         onClick={() => handleInterest(card, true)}
                       >
                         {t('card.interested')}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className={styles.ghost}
+                        variant="secondary"
                         disabled={pending || busyCardId === card.id}
                         onClick={() => handleInterest(card, false)}
                       >
                         {t('card.pass')}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className={styles.ghost}
+                        variant="secondary"
                         disabled={pending}
                         onClick={() => {
                           setReportingId((current) => (current === card.id ? null : card.id));
@@ -432,7 +419,7 @@ export function NowView({
                         }}
                       >
                         {t('card.report')}
-                      </button>
+                      </Button>
                     </div>
 
                     {reportingId === card.id ? (

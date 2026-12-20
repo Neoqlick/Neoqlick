@@ -1690,7 +1690,7 @@
       },
       "mine": {
         "title": "Mes Flashes",
-        "empty": "Tu n’as pas encore publié de Flash. Ceux que tu publieras apparaîtront ici.",
+        "empty": "Les Flashes que tu publies apparaissent ici, avec les personnes qui les ont ouverts.",
         "loadError": "Nous n’avons pas pu charger tes Flashes. Recharge la page dans un instant.",
         "view": "Voir mon Flash",
         "viewLabel": "Voir mon Flash, qui se termine {when}",
@@ -1730,7 +1730,8 @@
         "deleted": "Flash supprimé.",
         "deleteError": "Nous n’avons pas pu le supprimer. Réessaie.",
         "archiveLink": "Ouvrir ton archive",
-        "newLink": "Publier un nouveau Flash"
+        "newLink": "Publier un nouveau Flash",
+        "emptyTitle": "Pas encore de Flashes"
       },
       "viewers": {
         "title": "Qui l’a ouvert",
@@ -1881,9 +1882,9 @@
       "lead": "Vois qui est disponible maintenant dans ta ville. Le GPS ou la position en direct ne sont jamais demandés.",
       "needsPhoto": "Il te faut au moins une photo publique en ligne sur ton profil pour utiliser Maintenant.",
       "goToProfile": "Aller à mon profil",
-      "noCities": "Aucune ville n’est ouverte pour Maintenant pour le moment.",
+      "noCities": "Reviens bientôt.",
       "waiting": "Tu es actif. Par souci de confidentialité, les cartes apparaissent dès qu’au moins 5 personnes compatibles sont actives dans cette ville.",
-      "empty": "Tu as vu toutes les personnes actuellement actives dans cette ville. Reviens dans quelques minutes.",
+      "empty": "Reviens dans quelques minutes.",
       "matched": "C’est un match avec {nickname}.",
       "openChat": "Ouvrir la conversation",
       "intentions": {
@@ -1936,7 +1937,9 @@
         "choiceLimit": "Tu as atteint le nombre maximal de choix pour cette session de Maintenant.",
         "gone": "Cette personne n’est plus active dans Maintenant.",
         "generic": "Une erreur s’est produite. Réessaie."
-      }
+      },
+      "emptyTitle": "Tu as tout vu pour l’instant",
+      "noCitiesTitle": "Aucune ville n’est encore ouverte pour « Maintenant »"
     },
     "live": {
       "title": "Direct",
@@ -2035,7 +2038,7 @@
       "newLabel": "Nouvelle sélection à la une",
       "pickerTitle": "Ajouter à une sélection à la une",
       "pickerLead": "{count, plural, one {Choisis une sélection à la une pour ce Flash, ou crées-en une nouvelle.} other {Choisis une sélection à la une pour ces # Flashes, ou crées-en une nouvelle.}}",
-      "none": "Tu n’as pas encore de sélection à la une. Crée la première avec Nouvelle.",
+      "none": "Crée la première avec Nouvelle.",
       "addTo": "Ajouter à {title}",
       "added": "Ajouté à {title}.",
       "created": "Sélection à la une {title} créée.",
@@ -2088,7 +2091,8 @@
         "error": "Nous n’avons pas pu le faire. Réessaie.",
         "load": "Nous n’avons pas pu charger tes sélections à la une.",
         "picture": "Nous n’avons pas pu charger l’image."
-      }
+      },
+      "noneTitle": "Pas encore de sélection à la une"
     },
     "archive": {
       "title": "Archive",
@@ -2101,7 +2105,7 @@
       "selected": "{count, plural, =0 {Rien de sélectionné} other {# sélectionnés}}",
       "delete": "Supprimer",
       "deleteAll": "Supprimer toute l’archive",
-      "empty": "Rien ici pour l’instant. Les Flashes qui se terminent sont enregistrés ici.",
+      "empty": "Les Flashes qui se terminent sont enregistrés ici.",
       "firstPage": "Retour à la première page.",
       "highlightMax": "Tu peux mettre jusqu’à {max} Flashes à la fois dans une sélection à la une.",
       "onceNoHighlight": "Un Flash qui pouvait être ouvert une seule fois ne peut pas être mis dans une sélection à la une. Désélectionne-le pour continuer.",
@@ -2125,7 +2129,9 @@
       "deletingAll": "{count, plural, one {# Flash supprimé jusqu’ici…} other {# Flashes supprimés jusqu’ici…}}",
       "deletedAll": "{count, plural, =0 {Ton archive est vide.} one {# Flash supprimé. Ton archive est vide.} other {# Flashes supprimés. Ton archive est vide.}}",
       "deleteAllStopped": "{count, plural, =0 {Rien n’a été supprimé.} one {Arrêt après la suppression de # Flash.} other {Arrêt après la suppression de # Flashes.}} Réessaie pour supprimer le reste.",
-      "deleteAllMore": "{count, plural, one {# Flash supprimé.} other {# Flashes supprimés.}} Il en reste : appuie à nouveau sur Supprimer toute l’archive."
+      "deleteAllMore": "{count, plural, one {# Flash supprimé.} other {# Flashes supprimés.}} Il en reste : appuie à nouveau sur Supprimer toute l’archive.",
+      "emptyTitle": "Ton archive est vide",
+      "emptyAction": "Publier un Flash"
     }
   },
   "Cruising": {
@@ -2281,7 +2287,8 @@
       "empty": "Aucun résultat pour « {text} ».",
       "places": "Villes",
       "spots": "Lieux",
-      "placeCount": "{count, plural, one {# lieu} other {# lieux}}"
+      "placeCount": "{count, plural, one {# lieu} other {# lieux}}",
+      "emptyHint": "Essaie un autre nom ou déplace la carte."
     },
     "spot": {
       "metaTitle": "{name} : drague gay à {city}",

@@ -70,7 +70,7 @@ export default async function PortalHomePage({ params }: PageProps) {
 
   return (
     <>
-      <section className={styles.hero} data-clip="decor" aria-labelledby="portal-title">
+      <section className={styles.hero} data-clip="decor" data-bleed aria-labelledby="portal-title">
         <Circles className={styles.circles} />
         <div className={styles.wrap}>
           <p className={styles.eyebrow}>{t('heroEyebrow')}</p>
@@ -135,7 +135,12 @@ export default async function PortalHomePage({ params }: PageProps) {
 
       <PortalCities locale={locale} />
 
-      <section className={styles.band} data-clip="decor" aria-labelledby="portal-account">
+      <section
+        className={styles.band}
+        data-clip="decor"
+        data-bleed
+        aria-labelledby="portal-account"
+      >
         <Circles className={`${styles.circles} ${styles.circlesLight}`} />
         <div className={styles.wrap}>
           <p className={styles.bandTagline} lang="en">

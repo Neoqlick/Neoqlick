@@ -3,13 +3,14 @@
 import { useTranslations } from 'next-intl';
 import { useState, useTransition, type ReactNode } from 'react';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
-import { Link, useRouter } from '@/i18n/navigation';
+import { useRouter } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import type { SwipePerson } from '@/lib/api/swipe';
 import { HighlightCircles } from './HighlightCircles';
 import { voteOutcome } from './logic';
 import { ProfileSafety } from './ProfileSafety';
 import { ProfileView } from './ProfileView';
+import { Button } from '@/components/ui/Button';
 import styles from './Swipe.module.css';
 import { Page } from '@/components/ui/Page';
 
@@ -123,44 +124,35 @@ export function PersonPage({
       >
         {person.mine ? (
           <div className={styles.profileActions}>
-            <Link href="/swipe/me/profile" className={styles.primary}>
-              {tp('edit')}
-            </Link>
+            <Button href="/swipe/me/profile">{tp('edit')}</Button>
           </div>
         ) : (
           <>
             <div className={styles.profileActions}>
               {person.matchId ? (
-                <Link href={`/swipe/matches/${person.matchId}`} className={styles.primary}>
-                  {tp('message')}
-                </Link>
+                <Button href={`/swipe/matches/${person.matchId}`}>{tp('message')}</Button>
               ) : null}
               {person.canVote ? (
                 <>
-                  <button
+                  <Button
                     type="button"
-                    className={styles.ghost}
+                    variant="secondary"
                     disabled={pending}
                     onClick={() => vote(false)}
                   >
                     {tp('pass')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={styles.ghost}
+                    variant="secondary"
                     disabled={pending || loves <= 0}
                     onClick={() => vote(true, true)}
                   >
                     {t('love', { count: loves })}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.primary}
-                    disabled={pending}
-                    onClick={() => vote(true)}
-                  >
+                  </Button>
+                  <Button type="button" disabled={pending} onClick={() => vote(true)}>
                     {t('like')}
-                  </button>
+                  </Button>
                 </>
               ) : null}
             </div>

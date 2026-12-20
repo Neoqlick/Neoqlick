@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { getAdultReasonText } from '@/lib/adult-reason';
 import { AdultVerificationQueue } from '@/components/adult/AdultVerificationQueue';
 import { AlsoReported } from '@/components/adult/AlsoReported';
@@ -45,6 +46,7 @@ const STATUSES: ReportStatus[] = ['OPEN', 'ACTIONED', 'DISMISSED'];
 export default async function AdminVideochatPage({ params, searchParams }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminVideochat' });
+  const nothing = (await getTranslations({ locale, namespace: 'Admin' }))('nothingHere');
   const reasonText = await getAdultReasonText(locale);
   const th = await getTranslations({ locale, namespace: 'AdminVideochat.personHistory' });
   const requested = firstParam((await searchParams).status);
@@ -103,7 +105,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{t(`tabs.${status}`)}</h2>
         {reports.length === 0 ? (
-          <p className={styles.muted}>{t('empty')}</p>
+          <EmptyState compact headingLevel={3} title={nothing} body={t('empty')} />
         ) : (
           <>
             {status === 'OPEN' ? (
@@ -283,7 +285,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{t('appealsTitle')}</h2>
         {appeals.length === 0 ? (
-          <p className={styles.muted}>{t('noAppeals')}</p>
+          <EmptyState compact headingLevel={3} title={nothing} body={t('noAppeals')} />
         ) : (
           <ul className={styles.updates}>
             {appeals.map((appeal) => (
@@ -326,7 +328,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{t('suspensionsTitle')}</h2>
         {suspensions.length === 0 ? (
-          <p className={styles.muted}>{t('noSuspensions')}</p>
+          <EmptyState compact headingLevel={3} title={nothing} body={t('noSuspensions')} />
         ) : (
           <ul className={styles.updates}>
             {suspensions.map((suspension) => (

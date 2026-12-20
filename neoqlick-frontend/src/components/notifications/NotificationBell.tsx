@@ -62,6 +62,7 @@ export function NotificationBell({ app, initial, endpoint }: NotificationBellPro
         href={notificationsHref(app)}
         prefetch={false}
         className={styles.bell}
+        data-testid="notification-bell"
         aria-label={
           count ? (unread > 99 ? t('bellMany') : t('bellUnread', { count: unread })) : t('bell')
         }

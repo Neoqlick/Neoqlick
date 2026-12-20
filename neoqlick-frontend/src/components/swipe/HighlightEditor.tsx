@@ -12,6 +12,7 @@ import {
 import type { AppLocale } from '@/i18n/routing';
 import { HIGHLIGHT_TITLE_MAX, type HighlightCircle } from '@/lib/swipe-highlights';
 import { HighlightCoverStep } from './HighlightCoverStep';
+import { Button } from '@/components/ui/Button';
 import styles from './Highlights.module.css';
 
 type HighlightEditorProps = {
@@ -153,21 +154,20 @@ export function HighlightEditor({ locale, highlight, base, onClose }: HighlightE
               onChange={(event) => setName(event.target.value)}
             />
             <div className={styles.pickerActions}>
-              <button
+              <Button
                 type="submit"
-                className={styles.primary}
                 disabled={pending || name.trim() === '' || name.trim() === highlight.title}
               >
                 {t('saveName')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={styles.ghost}
+                variant="secondary"
                 disabled={pending || !items || items.length === 0}
                 onClick={() => setMode('cover')}
               >
                 {t('changeCover')}
-              </button>
+              </Button>
             </div>
           </form>
 
@@ -193,15 +193,15 @@ export function HighlightEditor({ locale, highlight, base, onClose }: HighlightE
                     loading="lazy"
                     draggable={false}
                   />
-                  <button
+                  <Button
                     type="button"
-                    className={styles.ghost}
+                    variant="secondary"
                     disabled={pending}
                     aria-label={t('removeLabel', { number: index + 1 })}
                     onClick={() => remove(id, index)}
                   >
                     {t('remove')}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -215,17 +215,17 @@ export function HighlightEditor({ locale, highlight, base, onClose }: HighlightE
             </p>
           ) : null}
           <div className={styles.pickerActions}>
-            <button
+            <Button
               type="button"
-              className={styles.danger}
+              variant="danger"
               disabled={pending}
               onClick={() => setMode('delete')}
             >
               {t('delete')}
-            </button>
-            <button type="button" className={styles.ghost} onClick={onClose}>
+            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>
               {t('done')}
-            </button>
+            </Button>
           </div>
         </>
       ) : null}
@@ -252,17 +252,17 @@ export function HighlightEditor({ locale, highlight, base, onClose }: HighlightE
             </p>
           ) : null}
           <div className={styles.pickerActions}>
-            <button type="button" className={styles.danger} disabled={pending} onClick={destroy}>
+            <Button type="button" variant="danger" disabled={pending} onClick={destroy}>
               {t('deleteYes')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={styles.ghost}
+              variant="ghost"
               disabled={pending}
               onClick={() => setMode('main')}
             >
               {t('keep')}
-            </button>
+            </Button>
           </div>
         </>
       ) : null}

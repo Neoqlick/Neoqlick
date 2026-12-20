@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { verificationAction } from '@/app/[locale]/admin/adult/actions';
 import { ActionForm, FormInput } from '@/components/app/ActionForm';
 import appStyles from '@/components/app/app.module.css';
@@ -24,6 +25,7 @@ export function publicPhotoSrc(locale: string, photo: AdultPublicPhotoRef): stri
  */
 export async function AdultVerificationQueue({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: 'AdminAdult.queue' });
+  const nothing = (await getTranslations({ locale, namespace: 'Admin' }))('nothingHere');
   const items = await listAdultVerifications();
 
   return (
@@ -32,7 +34,9 @@ export async function AdultVerificationQueue({ locale }: { locale: AppLocale }) 
         {t('title')}
       </h2>
       <p className={appStyles.muted}>{t('lead')}</p>
-      {items.length === 0 ? <p className={appStyles.muted}>{t('empty')}</p> : null}
+      {items.length === 0 ? (
+        <EmptyState compact headingLevel={3} title={nothing} body={t('empty')} />
+      ) : null}
       {items.map((item) => {
         const names = [item.names.cruising, item.names.username].filter(
           (name): name is string => !!name,

@@ -38,9 +38,9 @@ export default async function CruisingRoomsPage({ params }: PageProps) {
       <h1 className={adult.pageTitle}>{t('pageTitle')}</h1>
       <p className={adult.muted}>{t('pageLead')}</p>
       <p>
-        <Link href="/cruising/places" className={adult.inlineLink}>
+        <Button href="/cruising/places" variant="link">
           {t('placesLink')}
-        </Link>
+        </Button>
       </p>
       {rooms.length === 0 ? (
         <EmptyState

@@ -6,6 +6,7 @@ const labels: SearchResultsLabels = {
   places: 'Cities',
   spots: 'Spots',
   empty: 'Nothing found for “zz”.',
+  emptyHint: 'Try another name or move the map.',
   placeCount: (count) => `${count} spots`,
 };
 

@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { ReportForm } from './ReportForm';
+import { Button } from '@/components/ui/Button';
 import styles from './Swipe.module.css';
 
 type ProfileSafetyProps = {
@@ -62,9 +63,9 @@ export function ProfileSafety({ nickname, onReport, onBlock }: ProfileSafetyProp
         <div className={styles.confirm}>
           <p>{t('blockLead', { nickname })}</p>
           <div className={styles.matchActions}>
-            <button
+            <Button
               type="button"
-              className={styles.danger}
+              variant="danger"
               disabled={pending}
               onClick={() =>
                 startTransition(async () => {
@@ -74,10 +75,10 @@ export function ProfileSafety({ nickname, onReport, onBlock }: ProfileSafetyProp
               }
             >
               {pending ? t('blocking') : t('blockConfirm')}
-            </button>
-            <button type="button" className={styles.ghost} onClick={() => setMode('none')}>
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setMode('none')}>
               {t('cancel')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

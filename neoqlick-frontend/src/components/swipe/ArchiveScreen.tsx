@@ -17,6 +17,8 @@ import {
   type ArchiveItem,
 } from '@/lib/swipe-highlights';
 import { HighlightPicker } from './HighlightPicker';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './Highlights.module.css';
 
 type ArchiveScreenProps = {
@@ -161,52 +163,56 @@ export function ArchiveScreen({
         </p>
       ) : null}
 
+      {/* The spec's order: the primary, the secondary, the ghost, and the danger last and apart. */}
       <div className={styles.toolbar}>
-        {items.length > 0 ? (
-          <button
-            type="button"
-            className={styles.ghost}
-            aria-pressed={selecting}
-            onClick={() => {
-              setSelecting((on) => !on);
-              setSelected([]);
-              setMessage(null);
-            }}
-          >
-            {selecting ? t('cancelSelect') : t('select')}
-          </button>
-        ) : null}
-        {selecting ? (
-          <>
+        <div className={styles.toolbarMain}>
+          {selecting ? (
             <output className={styles.count}>{t('selected', { count: selected.length })}</output>
-            {!termsNeeded ? (
-              <button
-                type="button"
-                className={styles.primary}
-                disabled={selected.length === 0 || tooManyToHighlight || hasOnce || pending}
-                onClick={() => setAsk('picker')}
-              >
-                {th('button')}
-              </button>
-            ) : null}
-            <button
+          ) : null}
+          {selecting && !termsNeeded ? (
+            <Button
               type="button"
-              className={styles.danger}
-              disabled={selected.length === 0 || pending}
-              onClick={() => setAsk('selected')}
+              disabled={selected.length === 0 || tooManyToHighlight || hasOnce || pending}
+              onClick={() => setAsk('picker')}
             >
-              {t('delete')}
-            </button>
-          </>
+              {th('button')}
+            </Button>
+          ) : null}
+          {items.length > 0 || page > 1 ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={pending}
+              onClick={() => setAsk('all')}
+            >
+              {t('deleteAll')}
+            </Button>
+          ) : null}
+          {items.length > 0 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              aria-pressed={selecting}
+              onClick={() => {
+                setSelecting((on) => !on);
+                setSelected([]);
+                setMessage(null);
+              }}
+            >
+              {selecting ? t('cancelSelect') : t('select')}
+            </Button>
+          ) : null}
+        </div>
+        {selecting ? (
+          <Button
+            type="button"
+            variant="danger"
+            disabled={selected.length === 0 || pending}
+            onClick={() => setAsk('selected')}
+          >
+            {t('delete')}
+          </Button>
         ) : null}
-        <button
-          type="button"
-          className={styles.ghost}
-          disabled={pending}
-          onClick={() => setAsk('all')}
-        >
-          {t('deleteAll')}
-        </button>
       </div>
       {selecting && tooManyToHighlight ? (
         <p className={styles.pickerLead}>{t('highlightMax', { max: HIGHLIGHT_ITEMS_MAX })}</p>
@@ -222,15 +228,19 @@ export function ArchiveScreen({
       ) : null}
 
       {items.length === 0 ? (
-        <p className={styles.pickerLead}>
-          {t('empty')}
-          {page > 1 ? (
-            <>
-              {' '}
-              <a href={pageHref(1)}>{t('firstPage')}</a>
-            </>
-          ) : null}
-        </p>
+        <EmptyState
+          title={t('emptyTitle')}
+          body={t('empty')}
+          action={
+            page > 1 ? (
+              <Button href={pageHref(1)} external>
+                {t('firstPage')}
+              </Button>
+            ) : (
+              <Button href="/swipe/create">{t('emptyAction')}</Button>
+            )
+          }
+        />
       ) : (
         <ul className={styles.grid}>
           {items.map((item) => {
@@ -298,17 +308,12 @@ export function ArchiveScreen({
           </h2>
           <p>{t('deleteText')}</p>
           <div className={styles.pickerActions}>
-            <button
-              type="button"
-              className={styles.danger}
-              disabled={pending}
-              onClick={deleteSelected}
-            >
+            <Button type="button" variant="danger" disabled={pending} onClick={deleteSelected}>
               {pending ? t('deleting') : t('deleteYes', { count: selected.length })}
-            </button>
-            <button type="button" className={styles.ghost} disabled={pending} onClick={closeAsk}>
+            </Button>
+            <Button type="button" variant="ghost" disabled={pending} onClick={closeAsk}>
               {t('keep')}
-            </button>
+            </Button>
           </div>
         </Modal>
       ) : null}
@@ -321,12 +326,12 @@ export function ArchiveScreen({
           <p>{t('deleteAllText')}</p>
           {message ? <output>{message}</output> : null}
           <div className={styles.pickerActions}>
-            <button type="button" className={styles.danger} disabled={pending} onClick={deleteAll}>
+            <Button type="button" variant="danger" disabled={pending} onClick={deleteAll}>
               {pending ? t('deleting') : t('deleteAllYes')}
-            </button>
-            <button type="button" className={styles.ghost} disabled={pending} onClick={closeAsk}>
+            </Button>
+            <Button type="button" variant="ghost" disabled={pending} onClick={closeAsk}>
               {t('keep')}
-            </button>
+            </Button>
           </div>
         </Modal>
       ) : null}

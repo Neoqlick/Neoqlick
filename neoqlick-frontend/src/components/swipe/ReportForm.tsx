@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { useId, useState, useTransition } from 'react';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
+import { Button } from '@/components/ui/Button';
 import styles from './Swipe.module.css';
 
 export const REPORT_REASONS = [
@@ -65,12 +66,12 @@ export function ReportForm({ onSend, onCancel, reasons = REPORT_REASONS }: Repor
       </label>
       <p className={styles.hint}>{t('hint')}</p>
       <div className={styles.matchActions}>
-        <button type="submit" className={styles.danger} disabled={!reason || pending}>
+        <Button type="submit" variant="danger" disabled={!reason || pending}>
           {pending ? t('sending') : t('send')}
-        </button>
-        <button type="button" className={styles.ghost} onClick={onCancel}>
+        </Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
     </form>
   );

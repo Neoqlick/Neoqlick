@@ -112,9 +112,9 @@ export default async function VideochatContactsPage({ params }: PageProps) {
         </ul>
       )}
       <p>
-        <Link href="/videochat/contacts" className={adult.inlineLink}>
+        <Button href="/videochat/contacts" variant="link">
           {t('refresh')}
-        </Link>
+        </Button>
       </p>
     </Page>
   );
