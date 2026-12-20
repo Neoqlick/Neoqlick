@@ -119,6 +119,16 @@ describe('Places: the map tiles (e2e)', () => {
       expect(h.fake.calls).toHaveLength(0);
     });
 
+    /**
+     * Changes one character of the signature. The second to last is used because the last one of
+     * a base64url signature carries padding bits a decoder may ignore, and the new character is
+     * always different from the old one, so the token is forged on every run.
+     */
+    const forge = (token: string) => {
+      const at = token.length - 2;
+      return token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
+    };
+
     it('answers the same 404 whatever is wrong with the token', async () => {
       const who = await h.member();
       const other = await h.member();
@@ -132,7 +142,7 @@ describe('Places: the map tiles (e2e)', () => {
       const bad: [string, string | undefined][] = [
         ['missing', undefined],
         ['garbage', 'garbage'],
-        ['forged', tokenOf(who).replace(/.$/, 'A')],
+        ['forged', forge(tokenOf(who))],
         ['expired', tokenOf(who, CENTRE, now - 31 * 60_000)],
         ['of another member', tokenOf(other)],
         ['of the Cruising map', cruising],
