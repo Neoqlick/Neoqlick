@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
-import { unblockAdult, uploadAdultVerification } from '@/lib/api/adult';
+import { unblockAdult } from '@/lib/api/adult';
+import { sendVerification, withdrawVerification } from '@/lib/verification-send';
 import { isApiError } from '@/lib/api/errors';
 import {
   GENDERS,
@@ -126,39 +127,19 @@ export async function notificationsSectionAction(
   );
 }
 
-/** The photo is shrunk in the browser first: anything bigger is not a phone photo. */
-const MAX_VERIFICATION_BYTES = 5 * 1024 * 1024;
-
-/**
- * Sends the verification photo (the person with a paper showing their nickname, "Neoqlick" and
- * the date): one verification for the three 18+ apps (POST /adult/verification?app=VIDEOCHAT).
- */
-export async function uploadVerificationAction(
+/** Sends the verification photo (POST /adult/verification?app=VIDEOCHAT): one for the three 18+ apps. */
+export async function sendVerificationAction(
   locale: AppLocale,
   formData: FormData,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const t = await getTranslations({ locale, namespace: 'Swipe.upload' });
-  const file = formData.get('file');
-  if (!(file instanceof File) || file.size === 0) return { ok: false, message: t('noFile') };
-  if (file.size > MAX_VERIFICATION_BYTES) return { ok: false, message: t('tooBig') };
-  if (formData.get('consent') !== 'on') return { ok: false, message: t('mustConsent') };
-  try {
-    await uploadAdultVerification('VIDEOCHAT', file);
-  } catch (error) {
-    const status = isApiError(error) ? error.status : 0;
-    if (status === 400) return { ok: false, message: t('notImage') };
-    if (status === 409 || status === 403) {
-      const tv = await getTranslations({ locale, namespace: 'Videochat.verification.errors' });
-      if (status === 403) return { ok: false, message: tv('notAllowed') };
-      // A 409 is either the rules that changed since they were accepted or a photo already sent.
-      const rules = isApiError(error) && /accept the rules/i.test(error.detail ?? '');
-      return { ok: false, message: tv(rules ? 'rulesFirst' : 'conflict') };
-    }
-    if (status === 429) return { ok: false, message: t('tooManyToday') };
-    return { ok: false, message: t('error') };
-  }
-  refreshMe(locale);
-  return { ok: true };
+  return sendVerification(locale, 'VIDEOCHAT', formData, `/${locale}/videochat/me`);
+}
+
+/** The member withdraws their verification (DELETE /adult/verification). */
+export async function withdrawVerificationAction(
+  locale: AppLocale,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  return withdrawVerification(locale, `/${locale}/videochat/me`);
 }
 
 /** Lifts a block in the three 18+ apps (DELETE /adult/blocks/:ref). */

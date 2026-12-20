@@ -97,6 +97,18 @@ export interface AdultAppStore {
   >;
   /** The people who blocked `userId` in this table. */
   blockersOf(userId: string): Promise<string[]>;
+  /** Perceptual hashes of removed images in this app's table: an upload near one is refused. */
+  blockedImageHashes(): Promise<string[]>;
+  /** Adds a hash to the app's blocked images (idempotent). */
+  blockImageHash(hash: string, reason: string): Promise<void>;
+  /** Removes a hash from the app's blocked images (idempotent); true when there was one. */
+  unblockImageHash(hash: string): Promise<boolean>;
+  /** The hashes of the person's own images still on record in this app (any status). */
+  ownImageHashes(userId: string): Promise<string[]>;
+  /** The person's public photos the review shows beside the verification photo (at most 6). */
+  publicPhotoRefs(
+    userId: string,
+  ): Promise<Array<{ app: AdultApp; kind: 'photo' | 'file'; id: string }>>;
   /** When the newest thing waiting for the team arrived (verification photos left out). */
   newestPendingAt(): Promise<Date | null>;
   /** What waits for the team in this app, for the one digest: [label, count] rows. */

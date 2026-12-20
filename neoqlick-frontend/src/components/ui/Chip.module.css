@@ -1,0 +1,43 @@
+/*
+ * A chip that is a toggle (aria-pressed): one choice among several, such as a filter. It is not a
+ * button of the page: it has no variant and is not an action.
+ */
+.chip {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: var(--font-family-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+.onDark {
+  background: color-mix(in srgb, var(--color-night) 72%, transparent);
+  color: var(--color-white);
+}
+
+.chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.onDark:focus-visible {
+  outline: 3px solid var(--color-white);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-night);
+}

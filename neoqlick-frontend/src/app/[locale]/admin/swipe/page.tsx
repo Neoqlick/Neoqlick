@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { ActionForm, FormCheckbox, FormSelect, FormTextarea } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { AdultVerificationQueue } from '@/components/adult/AdultVerificationQueue';
@@ -81,6 +82,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const tr = await getTranslations({ locale, namespace: 'Swipe.report.reasons' });
+  const reasonText = await getAdultReasonText(locale);
   const query = await searchParams;
   const requested = firstParam(query.tab);
   const tab: Tab = TABS.find((value) => value === requested) ?? 'queue';
@@ -502,7 +504,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   · {item.user.email}
                 </p>
                 <p className={styles.muted}>
-                  {item.reason ?? '—'} ·{' '}
+                  {item.reason ? reasonText(item.reason) : '—'} ·{' '}
                   {item.until ? formatDateTime(item.until, locale) : t('durations.permanent')}
                 </p>
                 <ActionForm action={liftAction.bind(null, locale, item.user.id)}>

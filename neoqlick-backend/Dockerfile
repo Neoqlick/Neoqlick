@@ -64,10 +64,11 @@ COPY --from=build --chown=node:node /app/prisma.config.ts ./prisma.config.ts
 # `prisma db seed` (first admin) runs prisma/seed.ts with tsx and imports the generated client.
 COPY --from=build --chown=node:node /app/src/generated ./src/generated
 
-# Uploaded images, Swipe's private photos, Cruising's private media and the place tiles' cache.
+# Uploaded images, Swipe's private photos, Cruising's private media, the safety files (verification
+# photos, never backed up) and the place tiles' cache.
 # Created here so the volumes mounted on them start out owned by `node`.
-RUN mkdir uploads swipe-uploads cruising-uploads swipe-tiles \
-  && chown node:node uploads swipe-uploads cruising-uploads swipe-tiles
+RUN mkdir uploads swipe-uploads cruising-uploads safety-uploads swipe-tiles \
+  && chown node:node uploads swipe-uploads cruising-uploads safety-uploads swipe-tiles
 # ffmpeg/ffprobe for Cruising's videos.
 RUN apk add --no-cache ffmpeg
 # The video chat's country database (GEOIP_DB_PATH default).

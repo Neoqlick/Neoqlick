@@ -218,6 +218,16 @@ export LIVEKIT_CONFIG
 log "Building images (the running containers keep serving)"
 $COMPOSE build
 
+# The verification photos live on the safety volume. Moved once before the API is recreated and
+# once more after the new containers are up (an upload that reached the old API in between); the
+# release fails, naming the files, if any is left in the Swipe volume.
+. deploy/verification-files.sh
+log "Moving the verification photos to the safety volume"
+verification_move || {
+  log "RELEASE FAILED: the verification photos could not be moved (deploy/README.md, \"Safety volume\")"
+  exit 1
+}
+
 log "Starting the new containers (the API migrates the database when it starts)"
 $COMPOSE up -d || true
 ensure_aliases
@@ -234,6 +244,13 @@ if ! verify; then
     exit 1
   fi
 fi
+
+log "Moving the verification photos again (an upload during the release)"
+verification_move || {
+  log "RELEASE FAILED: the verification photos could not be moved (deploy/README.md, \"Safety volume\")"
+  exit 1
+}
+verification_left_behind || exit 1
 
 # coturn must run as uid 62500: the host's OUTPUT rule (deploy/turn-firewall.sh) matches that uid. Read
 # it on the host, from our container's own process (other projects run their own turnserver here).

@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import sharp from 'sharp';
 import request from 'supertest';
 import webpush from 'web-push';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,6 +15,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { patternedPhoto } from './verification-fixtures.js';
 
 const tag = randomUUID().slice(0, 8);
 /** Nicknames are account usernames now: unique, lower-case, so each run gets its own. */
@@ -1126,21 +1126,17 @@ describe('Video chat (e2e)', () => {
     await request(server()).get('/v1/admin/videochat/suspicious').set(users.ana!.auth).expect(403);
   });
   it('verifies a person from a reviewed photo, shows the badge, and counts their week', async () => {
-    const photo = await sharp({
-      create: { width: 64, height: 64, channels: 3, background: { r: 200, g: 40, b: 120 } },
-    })
-      .jpeg()
-      .toBuffer();
+    const photo = await patternedPhoto(7);
     const upload = (key: string) =>
       request(server())
-        .post('/v1/videochat/verification')
+        .post('/v1/adult/verification?app=VIDEOCHAT')
         .set(users[key]!.auth)
+        .field('consent', 'true')
         .attach('file', photo, 'me.jpg');
     await onboard('kim');
     await onboard('lia');
-    // The paper carries the account's username, also while partners don't see it.
     const sentPhoto = await upload('kim').expect(201);
-    expect(sentPhoto.body.verification).toEqual({ status: 'PENDING', note: null });
+    expect(sentPhoto.body).toMatchObject({ status: 'PENDING', method: 'BODY' });
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.kim!.auth)
@@ -1152,7 +1148,8 @@ describe('Video chat (e2e)', () => {
       .send(nickProfile(nick('Lia')))
       .expect(200);
 
-    await request(server()).get('/v1/videochat/verification/file').set(users.kim!.auth).expect(200);
+    await request(server()).get('/v1/adult/verification/file').set(users.kim!.auth).expect(200);
+    await request(server()).get('/v1/videochat/verification/file').set(users.kim!.auth).expect(404);
     await request(server())
       .get('/v1/admin/videochat/verifications')
       .set(users.kim!.auth)
@@ -1162,10 +1159,10 @@ describe('Video chat (e2e)', () => {
       .set(users.admin!.auth)
       .expect(200);
     expect(queue.body.items).toContainEqual(
-      // The one queue of the 18+ apps: the name on the paper is the username.
+      // The one queue of the 18+ apps.
       expect.objectContaining({
         userId: users.kim!.id,
-        verifiedName: nick('Kim'),
+        method: 'BODY',
         sourceApp: 'VIDEOCHAT',
       }),
     );
@@ -1179,14 +1176,14 @@ describe('Video chat (e2e)', () => {
     await request(server())
       .post(`/v1/admin/videochat/verifications/${users.kim!.id}`)
       .set(users.admin!.auth)
-      .send({ approve: false, note: 'No se ve el papel' })
+      .send({ outcome: 'REJECT', note: 'No se ve el papel' })
       .expect(204);
     const rejected = await request(server())
       .get('/v1/videochat/me')
       .set(users.kim!.auth)
       .expect(200);
     expect(rejected.body.verification).toEqual({ status: 'REJECTED', note: 'No se ve el papel' });
-    await request(server()).get('/v1/videochat/verification/file').set(users.kim!.auth).expect(404);
+    await request(server()).get('/v1/adult/verification/file').set(users.kim!.auth).expect(404);
     expect(sent.map((message) => message.to)).toEqual([`e2e-videochat-kim-${tag}@neoqlick.test`]);
     expect(sent[0]!.text).toContain('No se ve el papel');
 
@@ -1194,7 +1191,7 @@ describe('Video chat (e2e)', () => {
     await request(server())
       .post(`/v1/admin/videochat/verifications/${users.kim!.id}`)
       .set(users.admin!.auth)
-      .send({ approve: true })
+      .send({ outcome: 'APPROVE' })
       .expect(204);
     const approved = await request(server())
       .get('/v1/videochat/me')

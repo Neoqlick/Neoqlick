@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import {
   ActionForm,
   FormCheckbox,
@@ -108,6 +109,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
   const query = await searchParams;
   const t = await getTranslations({ locale, namespace: 'AdminCruising' });
   const tr = await getTranslations({ locale, namespace: 'Cruising.report.reasons' });
+  const reasonText = await getAdultReasonText(locale);
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const ts = await getTranslations({ locale, namespace: 'Cruising.spotForm' });
   const tg = await getTranslations({ locale, namespace: 'Cruising.tags' });
@@ -986,7 +988,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                   · {item.email}
                 </p>
                 <p className={styles.muted}>
-                  {item.reason ?? '—'} ·{' '}
+                  {item.reason ? reasonText(item.reason) : '—'} ·{' '}
                   {item.until ? formatDateTime(item.until, locale) : t('durations.permanent')}
                   {item.suspendedAt ? ` · ${formatDate(item.suspendedAt, locale)}` : ''}
                 </p>

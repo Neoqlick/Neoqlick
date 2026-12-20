@@ -4,6 +4,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import type { SwipeStatus } from '@/lib/api/swipe';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { CONTACT_EMAIL } from '@/lib/brand';
 import { formatDateTime } from '@/lib/format';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
@@ -18,6 +19,7 @@ import { Page } from '@/components/ui/Page';
 export async function SwipeGate({ locale, status }: { locale: AppLocale; status: SwipeStatus }) {
   const t = await getTranslations({ locale, namespace: 'Swipe' });
   if (status.suspended) {
+    const reasonText = await getAdultReasonText(locale);
     const until = status.suspension?.until;
     return (
       <Page as="section" width="card" className={adult.panel}>
@@ -25,7 +27,11 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
         <p>{t('suspended.body')}</p>
         <dl>
           <dt>{t('suspended.reason')}</dt>
-          <dd>{status.suspension?.reason ?? t('suspended.noReason')}</dd>
+          <dd>
+            {status.suspension?.reason
+              ? reasonText(status.suspension.reason)
+              : t('suspended.noReason')}
+          </dd>
           <dt>{t('suspended.until')}</dt>
           <dd>{until ? formatDateTime(until, locale) : t('suspended.untilReviewed')}</dd>
         </dl>

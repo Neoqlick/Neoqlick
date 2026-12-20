@@ -42,13 +42,12 @@ describe('PhotoUpload', () => {
   let root: Root;
   const action = vi.fn<(form: FormData) => Promise<UploadResult>>();
 
-  async function mount(crop: boolean, tick = true) {
+  async function mount(crop: boolean) {
     await act(async () => {
       root.render(
         <PhotoUpload
           action={action}
           label="Photo"
-          consentLabel={tick ? 'I agree' : undefined}
           submitLabel="Upload"
           sentLabel="It is live"
           crop={crop}
@@ -66,13 +65,7 @@ describe('PhotoUpload', () => {
     root = createRoot(container);
     await act(async () => {
       root.render(
-        <PhotoUpload
-          action={action}
-          label="Photo"
-          consentLabel="I agree"
-          submitLabel="Upload"
-          sentLabel="It is live"
-        />,
+        <PhotoUpload action={action} label="Photo" submitLabel="Upload" sentLabel="It is live" />,
       );
     });
   });
@@ -84,7 +77,7 @@ describe('PhotoUpload', () => {
   });
 
   async function upload() {
-    const [picker, consent] = [...container.querySelectorAll('input')];
+    const picker = container.querySelector('input')!;
     Object.defineProperty(picker, 'files', {
       configurable: true,
       value: [new File(['x'], 'x.webp', { type: 'image/webp' })],
@@ -92,7 +85,6 @@ describe('PhotoUpload', () => {
     await act(async () => {
       picker!.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await act(async () => consent!.click());
     await act(async () => container.querySelector('button')!.click());
   }
 
@@ -114,31 +106,7 @@ describe('PhotoUpload', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  describe('the verification photo (it keeps its tick)', () => {
-    it('shows the tick, keeps the button off until it is ticked, and sends consent', async () => {
-      action.mockResolvedValue({ ok: true });
-      const tick = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-      expect(tick).not.toBeNull();
-      expect(container.querySelector('label')!.parentElement!.textContent).toContain('I agree');
-      expect(container.querySelector('a[href="/swipe/terms-of-use"]')).toBeNull();
-      const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
-      Object.defineProperty(picker, 'files', {
-        configurable: true,
-        value: [new File(['x'], 'x.webp', { type: 'image/webp' })],
-      });
-      await act(async () => {
-        picker.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      const button = container.querySelector('button')!;
-      expect(button.disabled).toBe(true);
-      await act(async () => tick.click());
-      expect(button.disabled).toBe(false);
-      await act(async () => button.click());
-      expect(action.mock.calls[0]![0].get('consent')).toBe('on');
-    });
-  });
-
-  describe('a profile photo (no tick: the terms carry the declaration)', () => {
+  describe('a profile photo (the terms carry the declaration, with no tick)', () => {
     async function pick() {
       const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
       Object.defineProperty(picker, 'files', {
@@ -151,7 +119,7 @@ describe('PhotoUpload', () => {
     }
 
     it('has no checkbox and says, with a link, that uploading confirms the declaration', async () => {
-      await mount(true, false);
+      await mount(true);
       expect(container.querySelector('input[type="checkbox"]')).toBeNull();
       expect(container.textContent).toContain('declaration');
       expect(container.querySelector('a[href="/swipe/terms-of-use"]')).not.toBeNull();
@@ -163,7 +131,7 @@ describe('PhotoUpload', () => {
 
     it('can be sent as soon as a photo is picked, and sends no consent', async () => {
       action.mockResolvedValue({ ok: true });
-      await mount(true, false);
+      await mount(true);
       await pick();
       const button = [...container.querySelectorAll('button')].at(-1)!;
       expect(button.disabled).toBe(false);
@@ -174,7 +142,7 @@ describe('PhotoUpload', () => {
   });
 
   describe('with a crop', () => {
-    async function pickAndConsent() {
+    async function pickPhoto() {
       const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
       Object.defineProperty(picker, 'files', {
         configurable: true,
@@ -183,9 +151,6 @@ describe('PhotoUpload', () => {
       await act(async () => {
         picker.dispatchEvent(new Event('change', { bubbles: true }));
       });
-      await act(async () =>
-        container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
-      );
     }
     const sendButton = () => [...container.querySelectorAll('button')].at(-1)!;
     const window = () => container.querySelector<HTMLElement>('[data-testid="crop-window"]')!;
@@ -193,7 +158,7 @@ describe('PhotoUpload', () => {
     it('shows a named 3:4 window with instructions and a labelled zoom slider', async () => {
       await mount(true);
       expect(container.querySelector('[data-testid="crop-window"]')).toBeNull();
-      await pickAndConsent();
+      await pickPhoto();
       expect(window().getAttribute('aria-label')).toBe('cropArea');
       expect(window().getAttribute('tabindex')).toBe('0');
       // A profile photo stays 3:4.
@@ -209,13 +174,13 @@ describe('PhotoUpload', () => {
       );
     });
 
-    it('sends the consent and the centred crop of the photo as it is shown', async () => {
+    it('sends the centred crop of the photo as it is shown', async () => {
       action.mockResolvedValue({ ok: true });
       await mount(true);
-      await pickAndConsent();
+      await pickPhoto();
       await act(async () => sendButton().click());
       const form = action.mock.calls[0]![0];
-      expect(form.get('consent')).toBe('on');
+      expect(form.has('consent')).toBe(false);
       const crop = JSON.parse(String(form.get('crop')));
       // 1600x1200: the 3:4 window is 900x1200, centred.
       expect(crop.w).toBeCloseTo(0.5625, 5);
@@ -227,7 +192,7 @@ describe('PhotoUpload', () => {
     it('sends where the arrow keys moved the photo to, and the zoom keys', async () => {
       action.mockResolvedValue({ ok: true });
       await mount(true);
-      await pickAndConsent();
+      await pickPhoto();
       await act(async () => {
         window().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
         window().dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
@@ -249,7 +214,7 @@ describe('PhotoUpload', () => {
       });
       try {
         await mount(true);
-        await pickAndConsent();
+        await pickPhoto();
         const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
         const max = Number(slider.max);
         expect(max).toBeCloseTo((1024 * 0.5625) / (300 * 1.02), 5);
@@ -278,7 +243,7 @@ describe('PhotoUpload', () => {
       });
       try {
         await mount(true);
-        await pickAndConsent();
+        await pickPhoto();
         expect(container.textContent).toContain('cropTooSmall');
         expect(sendButton().disabled).toBe(true);
       } finally {
@@ -293,13 +258,13 @@ describe('PhotoUpload', () => {
       action.mockResolvedValue({ ok: true });
       await mount(false);
       compressed.length = 0;
-      await pickAndConsent();
+      await pickPhoto();
       expect(compressed).toHaveLength(0);
       await act(async () => sendButton().click());
       expect(compressed).toHaveLength(1);
     });
 
-    it('sends no crop for a photo that is not a profile photo (the verification)', async () => {
+    it('sends no crop for a photo that is not a profile photo', async () => {
       action.mockResolvedValue({ ok: true });
       await mount(false);
       await upload();

@@ -11,11 +11,9 @@ import {
   mostSerious,
   nameAtBlock,
   NAME_AT_BLOCK_MAX,
-  nameStillHeld,
   normalizeEmail,
   PERMANENT_BAN_MS,
   SUSPENSION_CATEGORIES,
-  useVerificationTry,
 } from './adult.rules.js';
 
 const NOW = new Date('2026-11-17T12:00:00Z');
@@ -88,36 +86,13 @@ describe('suspensions in force', () => {
   });
 });
 
-describe('blocks and verification', () => {
+describe('blocks', () => {
   it('gives each block an opaque, stable reference', () => {
     const ref = blockRef('a', 'b');
     expect(ref).toMatch(/^[0-9a-f]{24}$/);
     expect(blockRef('a', 'b')).toBe(ref);
     expect(blockRef('b', 'a')).not.toBe(ref);
     expect(ref).not.toContain('a');
-  });
-
-  it('allows 5 verification photos a day', () => {
-    let state = useVerificationTry(0, null, NOW);
-    expect(state).toEqual({ tries: 1, since: NOW });
-    for (let i = 2; i <= 5; i += 1) {
-      state = useVerificationTry(state!.tries, state!.since, NOW);
-      expect(state?.tries).toBe(i);
-    }
-    expect(useVerificationTry(5, NOW, new Date(NOW.getTime() + HOUR))).toBeNull();
-    expect(useVerificationTry(5, NOW, new Date(NOW.getTime() + 24 * HOUR))).toEqual({
-      tries: 1,
-      since: new Date(NOW.getTime() + 24 * HOUR),
-    });
-  });
-
-  it('keeps a verification while the paper shows one of the account names', () => {
-    const names = { username: 'ana_l', cruising: 'pier_fan' };
-    expect(nameStillHeld('ana_l', names)).toBe(true);
-    expect(nameStillHeld('Pier_Fan', names)).toBe(true);
-    expect(nameStillHeld('old_name', names)).toBe(false);
-    expect(nameStillHeld('ana_l', { username: null, cruising: null })).toBe(false);
-    expect(nameStillHeld(null, names)).toBe(true);
   });
 });
 

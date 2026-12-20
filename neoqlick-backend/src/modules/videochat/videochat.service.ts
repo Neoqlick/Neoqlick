@@ -860,13 +860,21 @@ export class VideochatService {
     if (!appeal) throw new NotFoundException('Appeal not found');
     const now = new Date();
     const status = accepted ? 'ACCEPTED' : 'REJECTED';
+    // An appeal of a shared suspension is decided once, for the three apps.
+    let shared = false;
+    if (accepted) {
+      const profile = await this.repository.findProfile(appeal.userId);
+      shared =
+        !!profile && (await this.safety.isSharedInProfile(appeal.userId, profile.suspendedAt));
+      // A reported possible-minor case needs the confirmation this route cannot carry: refuse
+      // before the appeal is marked, so it stays open and the lift is made from the Adult route.
+      if (shared) await this.safety.assertLiftAllowed(appeal.userId);
+    }
     if (!(await this.repository.resolveAppeal(id, status, response ?? null, admin.id, now))) {
       throw new ConflictException('This appeal was already resolved');
     }
     if (accepted) {
-      // An appeal of a shared suspension is decided once, for the three apps.
-      const profile = await this.repository.findProfile(appeal.userId);
-      if (profile && (await this.safety.isSharedInProfile(appeal.userId, profile.suspendedAt))) {
+      if (shared) {
         await this.safety.lift(admin, appeal.userId, 'Appeal accepted');
       } else {
         await this.repository.unsuspend(appeal.userId, admin.id, 'Appeal accepted');

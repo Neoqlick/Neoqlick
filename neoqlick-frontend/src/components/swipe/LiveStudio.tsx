@@ -2,8 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
-import { Link } from '@/i18n/navigation';
 import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
@@ -727,17 +727,12 @@ export function LiveStudio({
             </p>
           ) : null}
           <div className={styles.choices}>
-            <button
-              type="button"
-              className={styles.danger}
-              disabled={ending}
-              onClick={handleEndExisting}
-            >
+            <Button variant="danger" size="sm" disabled={ending} onClick={handleEndExisting}>
               {ending ? t('studio.ending') : t('studio.end')}
-            </button>
-            <Link href="/swipe/live" prefetch={false} className={styles.ghost}>
+            </Button>
+            <Button href="/swipe/live" prefetch={false} variant="secondary" size="sm">
               {t('backToDirectory')}
-            </Link>
+            </Button>
           </div>
         </section>
       </Page>
@@ -750,9 +745,9 @@ export function LiveStudio({
         <section className={styles.notice}>
           <h1 className={styles.title}>{t('studio.endedTitle')}</h1>
           <p>{t('studio.endedBody')}</p>
-          <Link href="/swipe/live" prefetch={false} className={styles.primary}>
+          <Button href="/swipe/live" prefetch={false}>
             {t('backToDirectory')}
-          </Link>
+          </Button>
         </section>
       </Page>
     );
@@ -766,9 +761,9 @@ export function LiveStudio({
             <h1 className={styles.title}>{t('studio.title')}</h1>
             <p className={styles.lead}>{t('studio.lead')}</p>
           </div>
-          <Link href="/swipe/live" prefetch={false} className={styles.ghost}>
+          <Button href="/swipe/live" prefetch={false} variant="secondary" size="sm">
             {t('backToDirectory')}
-          </Link>
+          </Button>
         </header>
 
         {error ? (
@@ -786,14 +781,15 @@ export function LiveStudio({
               </div>
             ) : (
               <div className={styles.stageBottom}>
-                <button
-                  type="button"
-                  className={styles.stageControl}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onDark
                   disabled={switchingCam}
                   onClick={() => void flipCamera()}
                 >
                   {t('studio.flipCam')}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -862,13 +858,12 @@ export function LiveStudio({
             </label>
 
             <div>
-              <button
+              <Button
                 type="submit"
-                className={styles.primary}
                 disabled={pending || !cameraReady || !title.trim() || !consent || !ackScreenshots}
               >
                 {pending ? t('studio.starting') : t('studio.start')}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
@@ -916,24 +911,25 @@ export function LiveStudio({
 
           <div className={styles.stageBottom}>
             <div className={styles.stageControlsGroup}>
-              <button type="button" className={styles.stageControl} onClick={toggleMic}>
+              <Button variant="secondary" size="sm" onDark onClick={toggleMic}>
                 {micMuted ? t('studio.unmuteMic') : t('studio.muteMic')}
-              </button>
-              <button type="button" className={styles.stageControl} onClick={toggleCam}>
+              </Button>
+              <Button variant="secondary" size="sm" onDark onClick={toggleCam}>
                 {camOff ? t('studio.camOn') : t('studio.camOff')}
-              </button>
-              <button
-                type="button"
-                className={styles.stageControl}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onDark
                 disabled={switchingCam}
                 onClick={() => void flipCamera()}
               >
                 {t('studio.flipCam')}
-              </button>
+              </Button>
             </div>
-            <button type="button" className={styles.danger} disabled={ending} onClick={handleEnd}>
+            <Button variant="danger" size="sm" disabled={ending} onClick={handleEnd}>
               {ending ? t('studio.ending') : t('studio.end')}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -964,9 +960,9 @@ export function LiveStudio({
                 placeholder={t('commentPlaceholder')}
                 aria-label={t('commentPlaceholder')}
               />
-              <button type="submit" className={styles.primary} disabled={!commentText.trim()}>
+              <Button type="submit" disabled={!commentText.trim()}>
                 {t('send')}
-              </button>
+              </Button>
             </form>
 
             {viewers.length > 0 ? (
@@ -982,20 +978,20 @@ export function LiveStudio({
                         {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
                       </span>
                       <div className={styles.viewerActions}>
-                        <button
-                          type="button"
-                          className={styles.ghost}
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => handleKick(viewer.viewerId, false)}
                         >
                           {t('studio.kick')}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.danger}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
                           onClick={() => handleKick(viewer.viewerId, true)}
                         >
                           {t('studio.kickBlock')}
-                        </button>
+                        </Button>
                       </div>
                     </li>
                   ))}

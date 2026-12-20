@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in Spanish. */
 export const es: CruisingLegalTexts = {
-  updated: '18 de diciembre de 2026',
+  updated: '19 de diciembre de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -45,7 +45,7 @@ Necesitas una cuenta verificada por correo y entrar en Cruising con las normas y
 - Los miembros que han entrado y están **verificados** pueden subir a su perfil fotos y vídeos **de sí mismos**. Se permite el contenido sexual propio entre personas adultas, que solo ven los miembros que han entrado.
 - **Nadie menor de 18 años** puede aparecer, y nada que sea ilegal. No puede aparecer nadie que no haya dado su consentimiento ni imágenes que no sean tuyas. Marcas una casilla de consentimiento en cada subida.
 - Las fotos y los vídeos se **publican antes de que el equipo los revise**; el equipo los revisa después y retira lo que incumpla estas condiciones, bloqueando la imagen para que no vuelva a subirse. Podemos suspender la cuenta.
-- La **verificación** es una foto tuya con tu nombre de usuario, «Neoqlick» y la fecha, que revisa el equipo y se guarda en privado mientras la verificación siga vigente (véase «Seguridad entre las apps +18 de Neoqlick»). La insignia «Verificado» solo significa que el equipo comprobó esa foto: no que se haya comprobado un documento de identidad.
+- La **verificación** es opcional y Cruising no la necesita. Si quieres la insignia de «Verificado», envías una foto tuya que solo ve el equipo (qué foto, cuánto se guarda y quién la ve lo explican la política de privacidad y la pantalla de verificación). Es una sola verificación para las tres apps +18 de Neoqlick. La insignia «Verificado» solo significa que el equipo revisó esa foto: no que se haya comprobado un documento de identidad.
 - Sigues siendo autor de lo que subes y nos das permiso, no exclusivo y gratuito, para guardarlo y mostrarlo en Cruising mientras no lo borres.
 
 ## Cómo te comportas
@@ -88,7 +88,7 @@ Usar Cruising puede revelar aspectos de tu **vida sexual u orientación sexual**
 - **Lugares:** los que propones (nombre, tipo, ubicación, descripción, horas) con tu cuenta, para que puedas verlos y editarlos y para moderarlos.
 - **Opiniones y denuncias:** las que escribes y las que haces.
 - **Fotos y vídeos (datos de categoría especial):** los que subes a tu perfil, con tu **consentimiento explícito** en cada subida (artículo 9.2.a). Les quitamos los metadatos (ubicación, cámara). Se guardan en servidores de la Unión Europea (OVHcloud), **fuera de las copias de seguridad**, y los ven solo los miembros que han entrado, nunca los buscadores.
-- **Foto de verificación:** la que nos envías con tu nombre de usuario, «Neoqlick» y la fecha; solo la ve el equipo. Si se aprueba, se **guarda en privado mientras la verificación siga vigente** y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; una rechazada se borra al momento. La verificación se comparte con las otras apps +18 de Neoqlick (véase la última sección).
+- **Foto de verificación (opcional):** solo si quieres la insignia de «Verificado»: una foto tuya de cuerpo entero y sin ropa, enviada con tu consentimiento explícito, que puedes retirar cuando quieras. Se guarda en privado mientras tengas la cuenta y la verificación siga vigente; solo la ven miembros del equipo con el rol de administración y cada vez que la abren queda registrado. Se borra cuando retiras la verificación, cuando la retira o la rechaza el equipo, cuando la sustituyes o cuando borras tu cuenta (se conserva 24 horas, sin que nadie pueda abrirla, si el equipo ya la había abierto). Si el equipo ve que la persona puede ser menor de edad, la foto se aparta, nadie puede abrirla y se guarda hasta 90 días solo para entregarla a las autoridades, por nuestra obligación legal de comunicarlo, aunque borres tu cuenta. La verificación se comparte con las otras apps +18 de Neoqlick; el texto completo está en «Seguridad entre las apps +18 de Neoqlick».
 - **Salud sexual (datos de salud, categoría especial):** solo si la activas, con su **propio consentimiento explícito** (artículo 9.2.a), distinto del de la entrada: si tomas PrEP, el mes de tu última prueba y cada cuánto quieres que te recordemos la revisión. Por defecto solo los ves tú; si eliges mostrarlos, los ven los miembros que han entrado en tu perfil. Al desactivarla se **borran** en el momento. Los recordatorios solo dicen «Es hora de tu revisión».
 - **Contactos de confianza y temporizador de seguridad:** el correo y el nombre con el que te presentas a hasta 2 personas que eliges, y si han aceptado (interés legítimo en tu seguridad, artículo 6.1.f; cada contacto da su propio consentimiento al aceptar por correo y puede dejarlo cuando quiera). Del temporizador guardamos la hora de fin, tu mensaje y, solo si eliges compartirlo, el lugar. Si no lo terminas a tiempo, enviamos a tus contactos que aceptaron un único correo con ese nombre, tu mensaje, la hora y el lugar compartido; nunca tu nombre de usuario ni qué es Cruising.
 - **Notificaciones:** el centro de notificaciones guarda, de cada una, su tipo, la app, una referencia interna y, cuando la causó una persona, quién, cuándo llegó y cuándo se leyó, **durante 30 días, leída o no, y luego la borra**. Si activas las notificaciones push, la suscripción de tu dispositivo se guarda hasta que la quites o el servicio de push informe de que ya no existe; la zona horaria de tu navegador se guarda solo para aplicar las horas de silencio y el límite diario.
@@ -113,7 +113,7 @@ Los lugares publicados los ve cualquiera, sin tu nombre. Las opiniones solo las 
 
 ## Cuánto tiempo los guardamos
 
-Mientras tengas la cuenta. Tus fotos y vídeos, hasta que los borres tú o borres la cuenta; los archivos desaparecen del servidor en un máximo de 6 horas. La foto de verificación, si se aprueba, se guarda mientras la verificación siga vigente; una rechazada se borra al momento. Los temporizadores, 7 días después de terminar. Al borrar la cuenta se borran tu perfil, tus opiniones, tus denuncias, tus datos de salud, tus contactos de confianza y tus temporizadores; los lugares que propusiste siguen publicados sin tu nombre. Las copias de seguridad se eliminan a los 14 días.
+Mientras tengas la cuenta. Tus fotos y vídeos, hasta que los borres tú o borres la cuenta; los archivos desaparecen del servidor en un máximo de 6 horas. La foto de verificación se guarda mientras tengas la cuenta y la verificación siga vigente; se borra cuando la retiras, cuando se rechaza o se pierde, cuando la sustituyes o cuando borras tu cuenta (24 horas más si el equipo ya la había abierto; la foto de una posible persona menor de edad se aparta hasta 90 días para entregarla a las autoridades). Los temporizadores, 7 días después de terminar. Al borrar la cuenta se borran tu perfil, tus opiniones, tus denuncias, tus datos de salud, tus contactos de confianza y tus temporizadores; los lugares que propusiste siguen publicados sin tu nombre. Las copias de seguridad se eliminan a los 14 días.
 
 ## Tus derechos
 

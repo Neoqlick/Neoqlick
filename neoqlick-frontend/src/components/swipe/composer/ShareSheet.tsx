@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef } from 'react';
+import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import {
   FLASH_AUDIENCES,
@@ -79,9 +80,9 @@ export function ShareSheet({
   return (
     <section className={styles.sheet} aria-labelledby={`${id}-title`}>
       <div className={styles.sheetHeader}>
-        <button type="button" className={styles.pill} onClick={onBack} disabled={busy}>
+        <Button variant="secondary" size="sm" onDark onClick={onBack} disabled={busy}>
           {t('share.back')}
-        </button>
+        </Button>
         <h2 id={`${id}-title`} className={styles.sheetTitle}>
           {t('share.title')}
         </h2>
@@ -223,16 +224,16 @@ export function ShareSheet({
               </>
             )}
             {!state.sent ? (
-              <button type="button" className={styles.secondary} onClick={onCancel}>
+              <Button variant="secondary" size="sm" onDark onClick={onCancel}>
                 {t('share.cancel')}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
         {state.phase === 'checking' ? <output>{t('share.checking')}</output> : null}
-        <button
-          type="button"
-          className={styles.primary}
+        <Button
+          variant="publish"
+          className={styles.publishButton}
           onClick={onShare}
           disabled={
             busy ||
@@ -242,13 +243,14 @@ export function ShareSheet({
                 (!shownError.retry && shownError.field === null)))
           }
           aria-disabled={busy || undefined}
+          aria-busy={busy || undefined}
         >
           {shownError?.retry
             ? shownError.waitSeconds
               ? t('share.retryIn', { seconds: shownError.waitSeconds })
               : t('share.retry')
             : t('share.submit')}
-        </button>
+        </Button>
       </div>
     </section>
   );

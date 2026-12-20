@@ -92,8 +92,6 @@ export function stretching(css: string, everySelector = false): Finding[] {
 const ALLOWED: Record<string, string> = {
   'components/cruising/Cruising.module.css | button.marker | width: 100%':
     'a map pin fills the box of its Leaflet icon, it is not a button of the page',
-  'components/swipe/composer/Composer.module.css | .sheetFooter .primary | width: 100%':
-    "the Flash composer's own button set; it moves to Button in its own change",
   'components/cruising/Cruising.module.css | .searchItem | width: 100%':
     'a result of the map search is a row of a list, like a menu row',
   'components/swipe/MyPhotos.module.css | .tile | width: 100%':
@@ -276,5 +274,111 @@ describe('there is no block button', () => {
     expect(readFileSync(join(SRC, 'components/ui/Button.module.css'), 'utf8')).not.toMatch(
       /\.block\b/,
     );
+  });
+});
+
+/**
+ * The buttons of the Flash composer, Live, the chats, the match row, the Flash viewer and the
+ * calls are `Button`: their stylesheets keep no button look of their own. A class named here may
+ * come back only as a placement (not in this list), never as a second set of buttons.
+ */
+const MOVED: Record<string, string[]> = {
+  'components/swipe/composer/Composer.module.css': [
+    'round',
+    'pill',
+    'next',
+    'filter',
+    'primary',
+    'secondary',
+  ],
+  'components/swipe/Live.module.css': ['primary', 'ghost', 'danger', 'stageControl'],
+  'components/swipe/FlashViewer.module.css': [
+    'primary',
+    'secondary',
+    'ghost',
+    'danger',
+    'iconButton',
+    'replySend',
+    'rowBlock',
+    'rowCancel',
+    'rowMenuButton',
+  ],
+  'components/videochat/VideochatRoom.module.css': ['primary', 'secondary', 'danger', 'like'],
+  'components/cruising/Cruising.module.css': ['sendButton'],
+  'components/swipe/Swipe.module.css': ['matchProfile'],
+};
+
+/** The class names a stylesheet defines (every `.name` of every selector). */
+export function classesDefined(css: string): Set<string> {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const names = new Set<string>();
+  for (const block of source.matchAll(/([^{}]+)\{/g)) {
+    if (block[1]!.trim().startsWith('@')) continue;
+    for (const name of block[1]!.matchAll(/\.([A-Za-z_][\w-]*)/g)) names.add(name[1]!);
+  }
+  return names;
+}
+
+describe('the moved buttons keep no stylesheet of their own', () => {
+  for (const [sheet, names] of Object.entries(MOVED)) {
+    it(`${sheet} defines none of ${names.join(', ')}`, () => {
+      const defined = classesDefined(readFileSync(join(SRC, sheet), 'utf8'));
+      expect(names.filter((name) => defined.has(name))).toEqual([]);
+    });
+  }
+
+  it('the composer has one raw <button>, the shutter', () => {
+    const raw = files(join(SRC, 'components/swipe/composer'))
+      .filter((path) => path.endsWith('.tsx') && !path.includes('.test.'))
+      .flatMap((path) =>
+        [...readFileSync(path, 'utf8').matchAll(/<button\b/g)].map(() => rel(path)),
+      );
+    expect(raw).toEqual(['components/swipe/composer/CameraStep.tsx']);
+  });
+
+  it('the call controls and the chat send buttons are Button, not a raw <button>', () => {
+    const call = readFileSync(join(SRC, 'components/videochat/VideochatRoom.tsx'), 'utf8');
+    const group = readFileSync(join(SRC, 'components/videochat/GroupCall.tsx'), 'utf8');
+    for (const source of [call, group]) {
+      expect(source).not.toMatch(
+        /<button\b[^>]*\bclassName=\{(?:styles|room)\.(primary|secondary|danger|like)\}/,
+      );
+    }
+    for (const chat of [
+      'components/swipe/SwipeChat.tsx',
+      'components/cruising/CruisingChat.tsx',
+      'components/cruising/RoomChat.tsx',
+    ]) {
+      expect(readFileSync(join(SRC, chat), 'utf8'), chat).toMatch(/<Button\b[^>]*type="submit"/);
+    }
+  });
+
+  it('sound, camera and full screen are round icon buttons with a name and a tooltip', () => {
+    for (const [file, count] of [
+      ['components/videochat/VideochatRoom.tsx', 3],
+      ['components/videochat/GroupCall.tsx', 2],
+    ] as const) {
+      const source = readFileSync(join(SRC, file), 'utf8');
+      const icon = source
+        .split('<Button')
+        .slice(1)
+        .map((part) => part.split(/\n\s*>\n/)[0]!)
+        .filter((tag) => /\biconOnly\b/.test(tag));
+      expect(icon.length, file).toBeGreaterThanOrEqual(count);
+      for (const tag of icon) {
+        expect(tag, file).toMatch(/aria-label=/);
+        expect(tag, file).toMatch(/\btitle=/);
+      }
+    }
+  });
+
+  it('the class finder reads every class of every selector and leaves at-rules alone', () => {
+    expect(
+      [
+        ...classesDefined(
+          '.a, .b:hover { x: y; }\n@media (min-width: 40rem) { .c .d > .e { x: y; } }\n@keyframes k { from { x: y; } }',
+        ),
+      ].sort(),
+    ).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });

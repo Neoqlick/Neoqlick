@@ -1,4 +1,6 @@
-import { fetchSwipeImage } from '@/lib/api/swipe';
+import { fetchVerificationPhoto } from '@/lib/api/adult-photo';
+
+export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -6,5 +8,5 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function GET(_request: Request, { params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   if (!UUID.test(userId)) return new Response(null, { status: 404 });
-  return fetchSwipeImage(`/admin/videochat/verifications/${userId}/file`);
+  return fetchVerificationPhoto(`/admin/videochat/verifications/${userId}/file`);
 }

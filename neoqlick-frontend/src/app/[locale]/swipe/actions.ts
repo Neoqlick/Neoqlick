@@ -5,7 +5,8 @@ import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { siteLocale, type AppLocale } from '@/i18n/routing';
 import { entryRefusal } from '@/lib/adult-entry';
-import { uploadAdultVerification, unblockAdult } from '@/lib/api/adult';
+import { unblockAdult } from '@/lib/api/adult';
+import { sendVerification, withdrawVerification } from '@/lib/verification-send';
 import { isAccountIncomplete, isApiError, isNowActive } from '@/lib/api/errors';
 import { redirectToCompletion } from '@/lib/account-complete';
 import {
@@ -218,20 +219,13 @@ async function upload(
   formData: FormData,
   send: (file: File, crop?: string) => Promise<unknown>,
   fullMessage: 'tooMany' | 'albumFull' = 'tooMany',
-  /** The shared verification photo: its own refusals (no nickname yet, already sent, not allowed). */
-  verification = false,
   /** A replacement: a 404 or a 409 is about the photo being replaced, not about room. */
   replacing = false,
 ): Promise<UploadResult> {
   const t = await getTranslations({ locale, namespace: 'Swipe.upload' });
-  const tv = await getTranslations({ locale, namespace: 'Swipe.verification.errors' });
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: t('noFile') };
   if (file.size > MAX_FILE_BYTES) return { ok: false, message: t('tooBig') };
-  // Only the verification photo keeps its tick; a profile photo has none.
-  if (verification && formData.get('consent') !== 'on') {
-    return { ok: false, message: t('mustConsent') };
-  }
   // The 3:4 crop the person chose (JSON, fractions of the photo): the API checks and applies it.
   const chosen = formData.get('crop');
   const crop =
@@ -256,8 +250,6 @@ async function upload(
       refreshMe(locale);
       return { ok: false, message: t('replaceChanged') };
     }
-    if (verification && status === 403) return { ok: false, message: tv('notAllowed') };
-    if (verification && status === 409) return { ok: false, message: tv('conflict') };
     // One neutral text for "you cannot add photos right now": it never says why (a report, an
     // inactive account, no disk). An API from before the change also sends it for a person who
     // is not verified: the same text.
@@ -274,21 +266,17 @@ async function upload(
   return { ok: true };
 }
 
-/**
- * Sends the verification photo (the person with a paper showing their nickname, "Neoqlick" and
- * the date): one verification for the three 18+ apps (POST /adult/verification?app=SWIPE).
- */
-export async function uploadVerificationAction(
+/** Sends the verification photo (POST /adult/verification?app=SWIPE): one for the three 18+ apps. */
+export async function sendVerificationAction(
   locale: AppLocale,
   formData: FormData,
 ): Promise<UploadResult> {
-  return upload(
-    locale,
-    formData,
-    (file) => uploadAdultVerification('SWIPE', file),
-    'tooMany',
-    true,
-  );
+  return sendVerification(locale, 'SWIPE', formData, `/${locale}/swipe/me`);
+}
+
+/** The member withdraws their verification (DELETE /adult/verification). */
+export async function withdrawVerificationAction(locale: AppLocale): Promise<UploadResult> {
+  return withdrawVerification(locale, `/${locale}/swipe/me`);
 }
 
 /** Lifts a block in the three 18+ apps (DELETE /adult/blocks/:ref). */
@@ -341,7 +329,6 @@ export async function replacePhotoAction(
     formData,
     (file, crop) => uploadSwipePhoto(file, false, crop, id),
     'tooMany',
-    false,
     true,
   );
 }

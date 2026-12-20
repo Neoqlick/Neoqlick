@@ -71,6 +71,7 @@ export const APP_PRIVATE_SEGMENTS: Record<Webapp, readonly string[]> = {
     'rooms',
     'favorites',
     'notifications',
+    'verification-photo',
     // The map's data route is for the page, not for crawlers.
     'api',
     'media',

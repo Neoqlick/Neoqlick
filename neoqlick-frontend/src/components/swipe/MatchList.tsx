@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { AppLocale } from '@/i18n/routing';
 import type { SwipeMatch } from '@/lib/api/swipe';
@@ -77,13 +78,15 @@ export function MatchList({
           </MatchLink>
           {match.partner.nickname && !compact ? (
             // A plain link, never prefetched: opening a profile is the person's own act.
-            <a
+            <Button
               href={swipeProfileHref(locale, match.partner.nickname)}
-              className={styles.matchProfile}
+              external
+              variant="ghost"
+              size="sm"
               aria-label={labels.viewProfileOf(match.partner.nickname)}
             >
               {labels.profile}
-            </a>
+            </Button>
           ) : null}
         </li>
       ))}

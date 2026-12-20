@@ -816,34 +816,24 @@
 
 .matchRow {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--space-2);
+  padding-right: var(--space-2);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 
+.matchRow:hover {
+  border-color: var(--link);
+}
+
+/* The row is one card: the link to the chat inside it has no border of its own. */
 .matchRow > :first-child {
   flex: 1;
   min-width: 0;
-}
-
-.matchProfile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  color: var(--link-strong);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: center;
-  text-decoration: none;
-}
-
-.matchProfile:hover {
-  border-color: var(--link);
+  border: 0;
+  background: transparent;
 }
 
 .nameLink {

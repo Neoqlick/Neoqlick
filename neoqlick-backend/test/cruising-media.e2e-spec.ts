@@ -18,6 +18,7 @@ import { CruisingMediaService } from '../src/modules/cruising/cruising-media.ser
 import { CruisingMediaStorage } from '../src/modules/cruising/cruising-media.storage.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { patternedPhoto } from './verification-fixtures.js';
 
 const tag = randomUUID().slice(0, 8);
 const hasFfmpeg =
@@ -91,7 +92,6 @@ describe('Cruising media (e2e)', () => {
           userId: who.id,
           status: 'APPROVED',
           sourceApp: 'CRUISING',
-          verifiedName: who.nick,
           decidedAt: new Date(),
         },
       });
@@ -151,35 +151,45 @@ describe('Cruising media (e2e)', () => {
     await app?.close();
   });
 
-  it('verifies a member once: the team approves, the photo goes, the badge shows', async () => {
+  it('verifies a member once: the team approves, the photo is kept, the badge shows', async () => {
     const ana = await member('Ana');
-    const noNick = await member('Nonick', { nickname: false });
-
+    // Not a member of Cruising yet (no entry with the current terms): nothing is sent.
+    const outsider = await person('Outsider');
     await request(server())
-      .post('/v1/cruising/verification')
-      .set(noNick.auth)
-      .attach('file', await photo(1), 'me.jpg')
+      .post('/v1/adult/verification?app=CRUISING')
+      .set(outsider.auth)
+      .field('consent', 'true')
+      .attach('file', await patternedPhoto(1), 'me.jpg')
       .expect(409);
 
     const sentPhoto = await request(server())
-      .post('/v1/cruising/verification')
+      .post('/v1/adult/verification?app=CRUISING')
       .set(ana.auth)
-      .attach('file', await photo(2), 'me.jpg');
-    expect(sentPhoto.status).toBe(200);
-    expect(sentPhoto.body).toEqual({ status: 'PENDING' });
+      .field('consent', 'true')
+      .attach('file', await patternedPhoto(2), 'me.jpg')
+      .expect(201);
+    expect(sentPhoto.body).toMatchObject({ status: 'PENDING', method: 'BODY', hasPhoto: true });
     // Once: pending already.
     await request(server())
-      .post('/v1/cruising/verification')
+      .post('/v1/adult/verification?app=CRUISING')
       .set(ana.auth)
-      .attach('file', await photo(3), 'me.jpg')
+      .field('consent', 'true')
+      .attach('file', await patternedPhoto(3), 'me.jpg')
       .expect(409);
     // Not an image.
     const bea = await member('Bea');
     await request(server())
-      .post('/v1/cruising/verification')
+      .post('/v1/adult/verification?app=CRUISING')
       .set(bea.auth)
+      .field('consent', 'true')
       .attach('file', Buffer.from('<svg/>'), 'x.svg')
       .expect(400);
+    // The old per-app route is gone.
+    await request(server())
+      .post('/v1/cruising/verification')
+      .set(bea.auth)
+      .attach('file', await patternedPhoto(4), 'me.jpg')
+      .expect(404);
 
     const me = await request(server()).get('/v1/cruising/me').set(ana.auth).expect(200);
     expect(me.body.verification).toEqual({ status: 'PENDING', note: null });
@@ -198,15 +208,14 @@ describe('Cruising media (e2e)', () => {
     expect(image.headers['content-type']).toBe('image/webp');
     expect(image.headers['cache-control']).toBe('private, no-store');
 
-    // One verification for the three 18+ apps; the approved photo is kept privately while it
-    // stands, in the shared folder.
+    // The approved photo is kept privately while it stands, in the safety volume.
     const key = (await prisma.adultVerification.findUniqueOrThrow({ where: { userId: ana.id } }))
       .photoKey as string;
-    const dir = join(app.get(AppConfigService).swipeUploadsDir, 'verification');
+    const dir = join(app.get(AppConfigService).safetyUploadsDir, 'verification');
     await request(server())
       .post(`/v1/admin/cruising/verifications/${ana.id}`)
       .set(admin.auth)
-      .send({ approve: true })
+      .send({ outcome: 'APPROVE' })
       .expect(204);
     expect((await readFile(join(dir, key))).length).toBeGreaterThan(0);
     const after = await request(server()).get('/v1/cruising/me').set(ana.auth).expect(200);
@@ -389,9 +398,8 @@ describe('Cruising media (e2e)', () => {
     }
   });
 
-  it('loses the badge when the nickname changes', async () => {
+  it('keeps the badge when the name changes: the verification is the person, not the name', async () => {
     const nora = await member('Nora', { verified: true });
-    // The name is the account's username now: changing it there changes the Cruising name.
     await request(server())
       .put('/v1/auth/me/username')
       .set(nora.auth)
@@ -399,9 +407,8 @@ describe('Cruising media (e2e)', () => {
       .expect(200);
     const saved = await request(server()).get('/v1/cruising/me').set(nora.auth).expect(200);
     expect(saved.body.profile.nickname).toBe(`${nora.nick.slice(0, 15)}_new`);
-    expect(saved.body.verified).toBe(false);
-    expect(saved.body.verification.status).toBe('NONE');
-    // Without the badge they can still upload: verification is optional.
+    expect(saved.body.verified).toBe(true);
+    expect(saved.body.verification.status).toBe('APPROVED');
     await upload(nora, await photo(12)).expect(202);
   });
 

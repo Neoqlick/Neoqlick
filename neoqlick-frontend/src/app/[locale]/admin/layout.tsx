@@ -64,6 +64,7 @@ export default async function AdminLayout({ children, params }: LayoutProps) {
   // compared with the path the browser shows.
   const items = [
     { href: '/', label: t('nav.home'), exact: true },
+    { href: '/adult', label: t('nav.adult') },
     { href: '/users', label: t('nav.users') },
     { href: '/videochat', label: t('nav.videochat') },
     { href: '/swipe', label: t('nav.swipe') },

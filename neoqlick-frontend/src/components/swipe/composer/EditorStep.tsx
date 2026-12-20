@@ -2,6 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { PhotoCropper } from '@/components/swipe/PhotoCropper';
 import { cropOf, FLASH_CROP, maxZoomFor, type CropView } from '@/lib/photo-crop';
 import { CSS_APPROXIMATION, FLASH_FILTERS, type FlashFilter } from '@/lib/flash-composer/filters';
@@ -98,23 +100,24 @@ export function EditorStep({
   return (
     <section className={styles.editor} aria-label={t('editor.region')}>
       <div className={styles.bar}>
-        <button type="button" className={styles.round} onClick={onClose} aria-label={t('close')}>
+        <Button variant="ghost" onDark iconOnly onClick={onClose} aria-label={t('close')}>
           <span aria-hidden="true">×</span>
-        </button>
+        </Button>
         <span className={styles.spacer} />
-        <button type="button" className={styles.pill} onClick={onRetake}>
+        <Button variant="secondary" size="sm" onDark onClick={onRetake}>
           {t('editor.retake')}
-        </button>
-        <button
-          type="button"
-          className={styles.pill}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onDark
           onClick={() => {
             if (cropping) announce(t('editor.cropChanged'));
             setCropping(!cropping);
           }}
         >
           {cropping ? t('editor.cropDone') : t('editor.crop')}
-        </button>
+        </Button>
       </div>
 
       {cropping ? (
@@ -197,9 +200,11 @@ export function EditorStep({
               />
             ))}
           </fieldset>
-          <button type="button" className={styles.next} onClick={onNext}>
-            {t('editor.next')}
-          </button>
+          <div className={styles.nextBar}>
+            <Button onDark onClick={onNext}>
+              {t('editor.next')}
+            </Button>
+          </div>
         </div>
       ) : null}
     </section>
@@ -233,9 +238,9 @@ function FilterButton({
     drawFrame(element, photo.image, crop, filter, true);
   }, [photo, crop.x, crop.y, crop.w, crop.h, filter, readable]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <button type="button" className={styles.filter} aria-pressed={active} onClick={onPick}>
+    <Chip onDark pressed={active} onClick={onPick}>
       {readable ? <canvas ref={thumb} className={styles.thumb} aria-hidden="true" /> : null}
       <span>{label}</span>
-    </button>
+    </Chip>
   );
 }

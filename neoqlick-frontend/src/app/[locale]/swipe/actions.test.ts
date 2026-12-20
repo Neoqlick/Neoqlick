@@ -7,7 +7,6 @@ import {
   replacePhotoAction,
   uploadAlbumPhotoAction,
   uploadPhotoAction,
-  uploadVerificationAction,
   voteAction,
 } from './actions';
 
@@ -34,15 +33,6 @@ const api = vi.hoisted(() => ({
     return api.answer();
   },
   onboarded: [] as unknown[],
-  verified: [] as File[],
-  uploadAdultVerification: async (_app: string, file: File) => {
-    api.verified.push(file);
-    return api.answer();
-  },
-}));
-vi.mock('@/lib/api/adult', async (original) => ({
-  ...(await original<object>()),
-  uploadAdultVerification: api.uploadAdultVerification,
 }));
 vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
@@ -96,21 +86,6 @@ describe('the tick at an upload', () => {
     data.set('file', file());
     expect(await uploadPhotoAction('en', data)).toEqual({ ok: true });
     expect(await uploadAlbumPhotoAction('en', data)).toEqual({ ok: true });
-  });
-
-  it('is still needed for the verification photo', async () => {
-    api.answer = async () => ({});
-    api.verified.length = 0;
-    const data = new FormData();
-    data.set('file', file());
-    expect(await uploadVerificationAction('en', data)).toEqual({
-      ok: false,
-      message: 'Swipe.upload.mustConsent',
-    });
-    expect(api.verified).toHaveLength(0);
-    data.set('consent', 'on');
-    expect(await uploadVerificationAction('en', data)).toEqual({ ok: true });
-    expect(api.verified).toHaveLength(1);
   });
 });
 

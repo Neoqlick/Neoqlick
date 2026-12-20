@@ -341,7 +341,7 @@ export const photosQuerySchema = z.object({
 export type PhotosQuery = z.infer<typeof photosQuerySchema>;
 
 export const verificationDecisionSchema = z.object({
-  approve: z.boolean(),
+  outcome: z.enum(['APPROVE', 'REJECT']),
   note: z.string().trim().max(300).optional(),
 });
 export type VerificationDecision = z.infer<typeof verificationDecisionSchema>;

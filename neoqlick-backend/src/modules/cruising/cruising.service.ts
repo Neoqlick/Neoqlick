@@ -1725,6 +1725,19 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     }
   }
 
+  /** The team lifts the block on an image (its fingerprint), for example after an appeal. */
+  async unblockHash(actor: AuthUser, hash: string): Promise<void> {
+    const lower = hash.toLowerCase();
+    if (!(await this.repository.unblockImageHash(lower))) {
+      throw new NotFoundException('Blocked hash not found');
+    }
+    await this.activity.record(actor, {
+      action: 'cruising.hash_unblocked',
+      targetId: lower,
+      targetLabel: lower,
+    });
+  }
+
   // ---- Admin: removal requests -------------------------------------------------------------------
 
   async takedowns(status: 'OPEN' | 'REMOVED' | 'CLOSED') {

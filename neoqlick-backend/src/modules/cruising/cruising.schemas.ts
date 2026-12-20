@@ -463,7 +463,7 @@ export const removeMediaSchema = z.object({
 export type RemoveMediaInput = z.infer<typeof removeMediaSchema>;
 
 export const verificationDecisionSchema = z.object({
-  approve: z.boolean(),
+  outcome: z.enum(['APPROVE', 'REJECT']),
   /** Told to the member (the reason of a rejection). */
   note: z.string().trim().max(500).optional(),
 });
