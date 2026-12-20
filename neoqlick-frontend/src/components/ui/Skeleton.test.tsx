@@ -58,12 +58,12 @@ describe('SkeletonCards', () => {
   });
 });
 
-// A page with a form that works without JavaScript (a plain Server Action `<form>`, not one behind a
-// client dialog), and every indexed page, has no `loading.tsx`: a streamed
+// A page with a form that works without JavaScript (a plain Server Action `<form>`), and every indexed page, has no `loading.tsx`: a streamed
 // fallback is swapped for the page by a script, so without one it stays on screen. A `loading.tsx`
 // also covers every route under it (a bad id would answer 200, not 404): a list one sits in a
 // `(list)` route group. Cruising's favourites, spots, meetups, rooms and trips, Videochat's contacts,
-// room and `me` pages and Swipe's `me` pages are such pages.
+// room and `me` pages, Swipe's `me` pages and My Flashes (a `<details>` with a form), and Cruising's
+// messages (the safety timer's forms in the gate) are such pages.
 describe('the pages that work without JavaScript have no streamed fallback', () => {
   const APP = join(import.meta.dirname, '..', '..', 'app', '[locale]');
   it.each([
@@ -80,6 +80,8 @@ describe('the pages that work without JavaScript have no streamed fallback', () 
     'videochat/me',
     'videochat/room',
     'swipe/me',
+    'swipe/my-flashes',
+    'cruising/messages/(list)',
   ])('%s has no loading.tsx', (route) => {
     expect(existsSync(join(APP, route, 'loading.tsx'))).toBe(false);
   });
@@ -87,7 +89,8 @@ describe('the pages that work without JavaScript have no streamed fallback', () 
 
 describe('the lists that can be empty show a skeleton while they load', () => {
   const APP = join(import.meta.dirname, '..', '..', 'app', '[locale]');
-  it.each(['cruising/messages/(list)', 'swipe/matches/(list)', 'swipe/my-flashes'])(
+  // Their own content needs JavaScript, so the entry gate in its place is not a path without it.
+  it.each(['swipe/matches/(list)', 'swipe/create', 'swipe/deck', 'swipe/live', 'swipe/now'])(
     '%s has a loading.tsx',
     (route) => {
       expect(existsSync(join(APP, route, 'loading.tsx'))).toBe(true);
