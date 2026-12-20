@@ -514,7 +514,7 @@ export function GroupCall({
           iconOnly
           onClick={onToggleMic}
           aria-pressed={!micOn}
-          aria-label={tr('micSelect')}
+          aria-label={tr('mute')}
           title={micOn ? tr('mute') : tr('unmute')}
         >
           {micOn ? <MicIcon /> : <MicOffIcon />}
@@ -524,7 +524,7 @@ export function GroupCall({
           iconOnly
           onClick={onToggleCam}
           aria-pressed={!camOn}
-          aria-label={tr('cameraSelect')}
+          aria-label={tr('cameraOff')}
           title={camOn ? tr('cameraOff') : tr('cameraOn')}
         >
           {camOn ? <CameraIcon /> : <CameraOffIcon />}

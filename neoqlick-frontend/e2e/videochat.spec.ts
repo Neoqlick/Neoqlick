@@ -134,7 +134,7 @@ test('two people meet in the video chat, talk and move on', async ({
 
     // Before the camera is on only the start panel shows: no controls, reactions, chat or video.
     await expect(ana.getByRole('button', { name: 'Activar cámara y empezar' })).toBeVisible();
-    for (const control of ['Parar', 'Micrófono', 'Pantalla completa', 'Bloquear', 'Reportar']) {
+    for (const control of ['Parar', 'Silenciar', 'Pantalla completa', 'Bloquear', 'Reportar']) {
       await expect(ana.getByRole('button', { name: control, exact: true })).toHaveCount(0);
     }
     await expect(ana.getByRole('button', { name: 'Reaccionar con 🔥' })).toHaveCount(0);
@@ -150,6 +150,33 @@ test('two people meet in the video chat, talk and move on', async ({
     await ben.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await inCall(ana);
     await inCall(ben);
+    // The sound and camera toggles are named after what they do and are pressed when it is on:
+    // "Silenciar" pressed means muted, so a screen reader never says the mic is on when it is off.
+    for (const name of ['Silenciar', 'Apagar cámara']) {
+      const toggle = ana.getByRole('button', { name, exact: true });
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    }
+    // Full screen is a dark surface: a button reached with the keyboard has a white ring there.
+    const mute = ana.getByRole('button', { name: 'Silenciar', exact: true });
+    await ana.getByRole('button', { name: 'Pantalla completa' }).click();
+    await mute.focus();
+    await ana.keyboard.press('Shift+Tab');
+    await ana.keyboard.press('Tab');
+    await expect(mute).toBeFocused();
+    const ring = await mute.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        focusVisible: element.matches(':focus-visible'),
+        color: style.outlineColor,
+        width: style.outlineWidth,
+      };
+    });
+    expect(ring).toEqual({ focusVisible: true, color: 'rgb(255, 255, 255)', width: '3px' });
+    await ana.getByRole('button', { name: 'Pantalla completa' }).click();
     // Her name is on the tag over the video, and the chat opens with one system line. On CI the
     // connection is a private or loopback address, so there is no country: the line has no ", de".
     await expect(

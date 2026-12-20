@@ -2757,7 +2757,7 @@ export function VideochatRoom({
               onClick={toggleMic}
               disabled={!hasCamera}
               aria-pressed={!micOn}
-              aria-label={t('micSelect')}
+              aria-label={t('mute')}
               title={micOn ? t('mute') : t('unmute')}
             >
               {micOn ? <MicIcon /> : <MicOffIcon />}
@@ -2769,7 +2769,7 @@ export function VideochatRoom({
               onClick={toggleCam}
               disabled={!hasCamera}
               aria-pressed={!camOn}
-              aria-label={t('cameraSelect')}
+              aria-label={t('cameraOff')}
               title={camOn ? t('cameraOff') : t('cameraOn')}
             >
               {camOn ? <CameraIcon /> : <CameraOffIcon />}
