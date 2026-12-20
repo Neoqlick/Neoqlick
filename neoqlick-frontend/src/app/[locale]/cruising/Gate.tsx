@@ -115,6 +115,7 @@ export async function CruisingGate({
         <FormCheckbox
           name="consentSpecialData"
           label={t('onboarding.consent')}
+          hint={t('onboarding.consentWithdraw')}
           details={t('onboarding.consentHint')}
           detailsLabel={tc('moreInfo')}
           required

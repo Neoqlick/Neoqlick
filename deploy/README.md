@@ -961,6 +961,30 @@ also writes.
 No environment variable or switch controls Flash, Now or Live: they are always on.
 Nothing needs adding for an ordinary deploy.
 
+### Compression of the website's pages (owner step for the live sites)
+
+`deploy/nginx/gzip.conf.inc` holds the compression settings of the sites that proxy the website
+(`neoqlick.com`, `account.`, `admin.` and the three apps): `gzip on`, `gzip_vary on`, level 5 and the
+types `text/x-component` (the RSC payload), CSS, JS, JSON, XML and SVG (`text/html` is always compressed).
+`deploy/nginx-lib.sh` splices it at the `#@GZIP@` marker of each template, so `setup-nginx.sh` and
+`switch-to-neoqlick.sh` write it into any site they create. **It does not reach a live site by itself**:
+the Deploy workflow never edits an Nginx site that exists ("Nothing rewrites a live site").
+
+Next.js compresses its own responses (gzip), and Nginx leaves a response that already has
+`Content-Encoding` alone, so the block changes nothing the website sends today: it is the safety net for
+what Next.js does not compress, and the place where Brotli goes. To apply it to a live site, once, as
+root: save a copy of the site file, paste the contents of
+`deploy/nginx/gzip.conf.inc` inside the `server { ... }` block that has `proxy_pass`
+(after `client_max_body_size`), `sudo nginx -t` (on failure put the copy back and test again, no reload),
+then `sudo systemctl reload nginx`. Check with
+`curl -sI -H 'Accept-Encoding: gzip' https://neoqlick.com/es | grep -i 'content-encoding\|vary'`.
+
+**Brotli** needs a module that the repository cannot see. On the server:
+`nginx -V 2>&1 | grep -o brotli` and `ls /etc/nginx/modules-enabled | grep -i brotli`. If nothing shows,
+the Debian and Ubuntu package is `libnginx-mod-http-brotli-filter` (with `-static`); once installed, add
+`brotli on; brotli_comp_level 5; brotli_types` (the same list as `gzip_types`) to the same block, and
+only then consider `compress: false` in `next.config.ts` so Nginx compresses instead of Next.js.
+
 ### Place search and tiles (Swipe's location sticker)
 
 The API keeps the place tiles in a disk cache (`SWIPE_TILES_DIR=/app/swipe-tiles`, at most 1 GB, oldest
