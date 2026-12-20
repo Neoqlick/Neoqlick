@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readWoff2 } from '../../test/woff2';
 
 const SRC = join(import.meta.dirname, '..');
-const FONTS = join(SRC, 'assets', 'fonts');
+const FONTS_DIR = join(SRC, 'assets', 'fonts');
 const SOURCE = readFileSync(join(import.meta.dirname, 'fonts.ts'), 'utf8');
 
 /** The `localFont({ … })` call that loads `file`: its options, as text. */
@@ -14,11 +14,33 @@ function call(file: string): string {
   return SOURCE.slice(SOURCE.lastIndexOf('localFont(', at), SOURCE.indexOf('});', at));
 }
 
-const FILES = [
-  { file: 'montserrat-latin-wght.woff2', weights: [600, 800], preload: true },
-  { file: 'ibm-plex-sans-latin-wght.woff2', weights: [400, 700], preload: true },
-  { file: 'jetbrains-mono-latin-wght.woff2', weights: [400, 700], preload: false },
+/** Each font is two files under one family: `latin` (preloaded where it is) and `latin-ext`. */
+const FONTS = [
+  { name: 'montserrat', weights: [600, 800], preload: true },
+  { name: 'ibm-plex-sans', weights: [400, 700], preload: true },
+  { name: 'jetbrains-mono', weights: [400, 700], preload: false },
 ] as const;
+const FILES = FONTS.flatMap((font) => [
+  { ...font, subset: 'latin', file: `${font.name}-latin-wght.woff2` },
+  { ...font, subset: 'latin-ext', file: `${font.name}-latin-ext-wght.woff2`, preload: false },
+]);
+
+/** The code points of a `unicode-range` value (`U+0020-007E,U+00A0`). */
+function rangeOf(value: string): Set<number> {
+  const set = new Set<number>();
+  for (const part of value.split(',')) {
+    const [from, to = from] = part.trim().replace(/^U\+/i, '').split('-');
+    for (let code = parseInt(from!, 16); code <= parseInt(to!, 16); code++) set.add(code);
+  }
+  return set;
+}
+
+/** The `unicode-range` that `fonts.ts` gives the file. */
+function unicodeRange(file: string): Set<number> {
+  const match = call(file).match(/prop: 'unicode-range',\s*value:\s*'([^']+)'/);
+  if (!match) throw new Error(`${file} has no unicode-range in fonts.ts`);
+  return rangeOf(match[1]!);
+}
 
 function walk(dir: string, accept: (name: string) => boolean): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -28,43 +50,101 @@ function walk(dir: string, accept: (name: string) => boolean): string[] {
   });
 }
 
-/** Every message of the six languages, as one string. */
-const MESSAGES = ['en', 'es', 'fr', 'de', 'it', 'pt']
-  .map((locale) => readFileSync(join(SRC, 'messages', `${locale}.json`), 'utf8'))
-  .join('\n');
+/** Every message of the six languages and every legal text, as one string. */
+const TEXTS = [
+  ...['en', 'es', 'fr', 'de', 'it', 'pt'].map((locale) =>
+    readFileSync(join(SRC, 'messages', `${locale}.json`), 'utf8'),
+  ),
+  ...walk(join(SRC, 'content', 'legal'), (name) => !/\.test\.tsx?$/.test(name)).map((path) =>
+    readFileSync(path, 'utf8'),
+  ),
+].join('\n');
 
 /**
- * The characters a message may use that the brand fonts must draw: Latin letters and Latin-1,
- * the typographic punctuation (dashes, quotes, ellipsis, guillemets) and the euro, trade mark and
- * minus signs. Arrows, shapes and emoji are not in them: they come from the system's symbol fonts.
+ * Characters that no brand font draws, on purpose: the browser takes them from the system's
+ * symbol fonts, which is what an arrow, a bullet, a heart or a cross should look like anyway (a
+ * brand font has none of them, so there is nothing to subset). Anything else in a text must be in
+ * the files.
  */
-function mustBeDrawn(code: number): boolean {
-  return (
-    (code >= 0x20 && code <= 0x24f) ||
-    (code >= 0x2013 && code <= 0x2026) ||
-    code === 0x2039 ||
-    code === 0x203a ||
-    code === 0x20ac ||
-    code === 0x2122 ||
-    code === 0x2212
-  );
-}
+const SYSTEM_SYMBOLS: Record<number, string> = {
+  0x2190: 'left arrow: none of the three fonts has it',
+  0x2192: 'right arrow: none of the three fonts has it',
+  0x25cf: 'black circle (live dot in a label): not in the fonts',
+  0x2665: 'heart suit: not in the fonts',
+  0x2715: 'multiplication x (close): not in the fonts',
+};
 
-describe.each(FILES)('font file $file', ({ file, weights, preload }) => {
-  const info = readWoff2(join(FONTS, file));
+const hex = (code: number) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
 
-  it('draws every character of the six languages', () => {
-    const missing = [...new Set(MESSAGES)]
-      .map((char) => char.codePointAt(0)!)
-      .filter((code) => mustBeDrawn(code) && code !== 0x7f && code >= 0x20)
-      .filter((code) => !(code >= 0x7f && code <= 0x9f))
-      .filter((code) => !info.codePoints.has(code))
-      .map((code) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`);
+describe('what the texts need drawn', () => {
+  const needed = [...new Set(TEXTS)]
+    .map((char) => char.codePointAt(0)!)
+    .filter((code) => code >= 0x20 && !(code >= 0x7f && code <= 0x9f) && code !== 0xad);
+
+  it.each(FONTS)('is in a unicode-range of $name and in the file of that range', ({ name }) => {
+    const drawn = FILES.filter((file) => file.name === name).map((file) => ({
+      range: unicodeRange(file.file),
+      cmap: readWoff2(join(FONTS_DIR, file.file)).codePoints,
+    }));
+    const missing = needed
+      .filter((code) => !(code in SYSTEM_SYMBOLS))
+      .filter((code) => !drawn.some((face) => face.range.has(code) && face.cmap.has(code)))
+      .map(hex);
     expect(missing).toEqual([]);
   });
 
+  it('keeps every allow-listed symbol out of the fonts, so the list is true', () => {
+    const inAFont = Object.keys(SYSTEM_SYMBOLS)
+      .map(Number)
+      .filter((code) =>
+        FILES.some((file) => readWoff2(join(FONTS_DIR, file.file)).codePoints.has(code)),
+      )
+      .map(hex);
+    expect(inAFont).toEqual([]);
+  });
+
+  it('lists only symbols a text really uses', () => {
+    const used = new Set(needed);
+    expect(
+      Object.keys(SYSTEM_SYMBOLS)
+        .map(Number)
+        .filter((code) => !used.has(code))
+        .map(hex),
+    ).toEqual([]);
+  });
+});
+
+describe('the letters of names and places beyond the six languages', () => {
+  // Polish, Czech and Slovak, Turkish, Romanian, Hungarian, Croatian, Lithuanian, Latvian.
+  const letters = 'ĄąĆćĘęŁłŃńŚśŹźŻżĚěŠšŘřŽžŮůŇňŤťĎďĞğİıŞşȘșȚțŐőŰűĐđĀāĒēĪīŪūĖėĮįŲųĶķĻļŅņ';
+  it.each(FONTS)('are in $name, through the latin-ext file', ({ name }) => {
+    const ext = readWoff2(join(FONTS_DIR, `${name}-latin-ext-wght.woff2`)).codePoints;
+    const latin = readWoff2(join(FONTS_DIR, `${name}-latin-wght.woff2`)).codePoints;
+    const range = unicodeRange(`${name}-latin-wght.woff2`);
+    const extRange = unicodeRange(`${name}-latin-ext-wght.woff2`);
+    const missing = [...letters]
+      .map((char) => char.codePointAt(0)!)
+      .filter(
+        (code) => !((range.has(code) && latin.has(code)) || (extRange.has(code) && ext.has(code))),
+      )
+      .map(hex);
+    expect(missing).toEqual([]);
+  });
+});
+
+describe.each(FILES)('font file $file', ({ file, weights, preload, subset }) => {
+  const info = readWoff2(join(FONTS_DIR, file));
+
+  it('is promised nothing it lacks by its unicode-range', () => {
+    const lacking = [...unicodeRange(file)].filter(
+      (code) => !info.codePoints.has(code) && code >= 0x20 && code !== 0xa0 && code !== 0xad,
+    );
+    expect(lacking.map(hex)).toEqual([]);
+  });
+
   it('draws the letters of Spanish, French, German, Italian and Portuguese', () => {
-    const letters = 'áéíóúüñ¿¡àâçèêëîïôùûœÿäößÀÂÇÈÊËÎÏÔÙÛŒÄÖÜÁÉÍÓÚÑÃÕãõ';
+    if (subset !== 'latin') return;
+    const letters = 'áéíóúüñ¿¡àâçèêëîïôùûœäößÀÂÇÈÊËÎÏÔÙÛŒÄÖÜÁÉÍÓÚÑÃÕãõ';
     const missing = [...letters].filter((char) => !info.codePoints.has(char.codePointAt(0)!));
     expect(missing).toEqual([]);
   });
@@ -78,7 +158,9 @@ describe.each(FILES)('font file $file', ({ file, weights, preload }) => {
   it('swaps, has a metric-matched fallback and preloads only above-the-fold text', () => {
     const options = call(file);
     expect(options).toContain("display: 'swap'");
-    expect(options).toContain("adjustFontFallback: 'Arial'");
+    expect(options).toContain(
+      subset === 'latin' ? "adjustFontFallback: 'Arial'" : 'adjustFontFallback: false',
+    );
     expect(options.includes('preload: false')).toBe(!preload);
   });
 });
