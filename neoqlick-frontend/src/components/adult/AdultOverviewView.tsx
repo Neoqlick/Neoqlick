@@ -105,7 +105,7 @@ export function AdultOverviewView({
               {date(item.createdAt)} ·{' '}
               {item.until ? t('panel.until', { date: date(item.until) }) : t('durations.permanent')}
               {item.by ? ` · ${t('panel.by', { name: item.by.name })}` : ''}
-              {item.reason ? ` · ${item.reason}` : ''}
+              {item.reason ? ` · ${reasonText(item.reason)}` : ''}
               {item.liftedAt
                 ? ` · ${t('panel.liftedOn', {
                     date: date(item.liftedAt),

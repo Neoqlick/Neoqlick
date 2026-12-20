@@ -199,7 +199,7 @@ export default async function AdminVideochatUserPage({ params }: PageProps) {
                         : t('durations.permanent')
                     }`
                   : ''}
-                {sanction.reason ? ` · ${sanction.reason}` : ''}
+                {sanction.reason ? ` · ${reasonText(sanction.reason)}` : ''}
               </li>
             ))}
           </ul>

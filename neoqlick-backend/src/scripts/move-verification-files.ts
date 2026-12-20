@@ -5,12 +5,13 @@
 //
 // Run by `deploy/deploy.sh` before the API containers are recreated and again after the new ones
 // are up. It is idempotent (a file already moved is skipped), never overwrites, copies with mode
-// 0600 and fsync, checks size and SHA-256, and only then deletes the source. Exit code 1 when a
+// 0600 and fsync to a temporary name, checks size and SHA-256, links it into place and only then
+// deletes the source. Exit code 1 when a
 // file could not be moved (the names are printed), so the deploy fails loudly.
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { chown, mkdir, open, readdir, rm, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { chown, link, mkdir, open, readdir, rm, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isPrivateKey } from '../common/storage/private-storage.js';
 
@@ -38,38 +39,58 @@ async function listKeys(dir: string): Promise<string[]> {
   }
 }
 
-/** Moves one file: copy (never overwriting), flush, verify, delete the source. */
+/** True when the destination already holds the same bytes (an earlier run); throws when it differs. */
+async function sameAlready(to: string, size: number, digest: string): Promise<true> {
+  if ((await stat(to)).size === size && (await sha256(to)) === digest) return true;
+  throw new Error('a different file with that name is already in the destination');
+}
+
+/**
+ * Moves one file: copy to a temporary name in the destination folder (never a photo key, so
+ * nothing lists or serves it), flush, verify size and SHA-256, then `link` it into place (which
+ * fails instead of replacing an existing file), drop the temporary name and delete the source. A
+ * partly written file is never visible under the real key.
+ */
 async function moveOne(from: string, to: string): Promise<'moved' | 'there'> {
   const size = (await stat(from)).size;
   const digest = await sha256(from);
-  let handle;
-  try {
-    handle = await open(to, 'wx', 0o600);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  if (
+    await stat(to).then(
+      () => true,
+      () => false,
+    )
+  ) {
     // Already there (an earlier run, or an upload that took the same key): same bytes or stop.
-    if ((await stat(to)).size === size && (await sha256(to)) === digest) {
+    await sameAlready(to, size, digest);
+    await rm(from);
+    return 'there';
+  }
+  const temporary = join(dirname(to), `.moving-${basename(to)}`);
+  await rm(temporary, { force: true });
+  try {
+    const handle = await open(temporary, 'wx', 0o600);
+    try {
+      for await (const chunk of createReadStream(from)) await handle.write(chunk as Buffer);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    if ((await stat(temporary)).size !== size || (await sha256(temporary)) !== digest) {
+      throw new Error('the copy does not match the original');
+    }
+    if (process.getuid?.() === 0) await chown(temporary, SAFETY_UID, SAFETY_UID);
+    try {
+      await link(temporary, to);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      // Something took the key since the check: same bytes or stop, never replace it.
+      await sameAlready(to, size, digest);
       await rm(from);
       return 'there';
     }
-    throw new Error('a different file with that name is already in the destination', {
-      cause: error,
-    });
+  } finally {
+    await rm(temporary, { force: true });
   }
-  try {
-    for await (const chunk of createReadStream(from)) await handle.write(chunk as Buffer);
-    await handle.sync();
-  } catch (error) {
-    await handle.close();
-    await rm(to, { force: true });
-    throw error;
-  }
-  await handle.close();
-  if ((await stat(to)).size !== size || (await sha256(to)) !== digest) {
-    await rm(to, { force: true });
-    throw new Error('the copy does not match the original');
-  }
-  if (process.getuid?.() === 0) await chown(to, SAFETY_UID, SAFETY_UID);
   await rm(from);
   return 'moved';
 }

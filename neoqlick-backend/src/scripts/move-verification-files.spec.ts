@@ -69,6 +69,33 @@ describe('moving the verification photos to the safety volume', () => {
     expect(await files(from)).toEqual([name]);
   });
 
+  it('leaves no temporary file behind, and a stale one from a crash is replaced', async () => {
+    const name = key();
+    await mkdir(to, { recursive: true });
+    await writeFile(join(to, `.moving-${name}`), 'half a fi');
+    await writeFile(join(from, name), 'whole file');
+    const result = await moveFiles(from, to);
+    expect(result.moved).toEqual([name]);
+    expect(await files(to)).toEqual([name]);
+    expect(await readFile(join(to, name), 'utf8')).toBe('whole file');
+  });
+
+  it('never shows a partly written file under the real key', async () => {
+    const name = key();
+    await mkdir(to, { recursive: true });
+    await writeFile(join(from, name), 'x'.repeat(256 * 1024));
+    const seen: number[] = [];
+    const watcher = setInterval(() => {
+      void stat(join(to, name)).then(
+        (info) => seen.push(info.size),
+        () => undefined,
+      );
+    }, 0);
+    await moveFiles(from, to);
+    clearInterval(watcher);
+    expect(seen.every((size) => size === 256 * 1024)).toBe(true);
+  });
+
   it('catches an upload that reached the old folder during the first run, on the second', async () => {
     const early = key();
     await writeFile(join(from, early), 'early');

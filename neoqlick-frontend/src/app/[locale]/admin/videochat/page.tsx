@@ -260,7 +260,9 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                           <p className={moderation.historyNote}>
                             {th('last', {
                               date: formatDate(history.lastSuspension.createdAt, locale),
-                              reason: history.lastSuspension.reason ?? '—',
+                              reason: history.lastSuspension.reason
+                                ? reasonText(history.lastSuspension.reason)
+                                : '—',
                             })}
                           </p>
                         ) : null}
@@ -294,7 +296,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                 </p>
                 <p className={styles.muted}>
                   {t('appealFor', {
-                    reason: appeal.sanction.reason ?? '—',
+                    reason: appeal.sanction.reason ? reasonText(appeal.sanction.reason) : '—',
                     until: appeal.sanction.until
                       ? formatDateTime(appeal.sanction.until, locale)
                       : t('durations.permanent'),
