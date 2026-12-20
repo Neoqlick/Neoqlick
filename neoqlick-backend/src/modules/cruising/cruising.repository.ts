@@ -25,7 +25,7 @@ import { lockPair } from '../adult/pair-lock.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
 import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schemas.js';
-import { DESCRIPTION_LENGTH_SQL, SPOT_INDEXABLE_SQL } from './cruising-indexing.js';
+import { DESCRIPTION_LENGTH_SQL, OSM_FLAG_SQL, SPOT_INDEXABLE_SQL } from './cruising-indexing.js';
 import { pushStateSelect } from './cruising-push-state.js';
 
 const personSelect = { id: true, name: true, email: true } as const;
@@ -100,6 +100,7 @@ type SpotSearchRow = {
   lng: unknown;
   rating_avg: unknown;
   rating_count: number;
+  osm: boolean;
 };
 
 /** A review's author: the nickname and the counters their badges come from. */
@@ -441,7 +442,8 @@ export class CruisingRepository implements AdultAppStore {
       },
       orderBy: [{ ratingAvg: 'desc' }, { ratingCount: 'desc' }, { id: 'asc' }],
       take,
-      select: spotSummarySelect,
+      // The venue row is joined in the same query: only whether it exists is read.
+      select: { ...spotSummarySelect, osmVenue: { select: { id: true } } },
     });
   }
 
@@ -467,11 +469,12 @@ export class CruisingRepository implements AdultAppStore {
   /** LIVE spots whose name matches, like `searchCities`: those starting with it, then best rated. */
   searchSpots(contains: string, prefix: string, take: number): Promise<SpotSearchRow[]> {
     return this.prisma.$queryRaw<SpotSearchRow[]>`
-      SELECT id, slug, name, type::text AS type, lat, lng, rating_avg, rating_count
-      FROM cruising_spots
-      WHERE status = 'LIVE' AND unaccent(name) ILIKE unaccent(${contains})
-      ORDER BY (unaccent(name) ILIKE unaccent(${prefix})) DESC, rating_avg DESC,
-        rating_count DESC, id ASC
+      SELECT s.id, s.slug, s.name, s.type::text AS type, s.lat, s.lng, s.rating_avg,
+        s.rating_count, ${OSM_FLAG_SQL} AS osm
+      FROM cruising_spots s
+      WHERE s.status = 'LIVE' AND unaccent(s.name) ILIKE unaccent(${contains})
+      ORDER BY (unaccent(s.name) ILIKE unaccent(${prefix})) DESC, s.rating_avg DESC,
+        s.rating_count DESC, s.id ASC
       LIMIT ${take}`;
   }
 
@@ -517,10 +520,11 @@ export class CruisingRepository implements AdultAppStore {
         city: string;
         description_length: number;
         indexable_count: number;
+        osm: boolean;
       }[]
     >`SELECT s.id, s.slug, s.name, s.type::text AS type, s.lat, s.lng, s.rating_avg,
         s.rating_count, s.city,
-        ${DESCRIPTION_LENGTH_SQL} AS description_length,
+        ${DESCRIPTION_LENGTH_SQL} AS description_length, ${OSM_FLAG_SQL} AS osm,
         (count(*) FILTER (WHERE ${SPOT_INDEXABLE_SQL}) OVER ())::int AS indexable_count
       FROM cruising_spots s
       WHERE s.status = 'LIVE' AND s.country_code = ${countryCode} AND s.city_slug = ${citySlug}
@@ -538,6 +542,7 @@ export class CruisingRepository implements AdultAppStore {
       city: row.city,
       descriptionLength: row.description_length,
       indexableCount: row.indexable_count,
+      osm: row.osm,
     }));
   }
 

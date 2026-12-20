@@ -327,6 +327,7 @@ const mapRow = (n: number) => ({
   lng: '-3.5',
   ratingAvg: '4.5',
   ratingCount: 2,
+  osmVenue: n === 1 ? { id: 'venue' } : null,
 });
 
 describe('CruisingService', () => {
@@ -498,7 +499,9 @@ describe('CruisingService', () => {
         lng: -3.5,
         ratingAvg: 4.5,
         ratingCount: 2,
+        osm: false,
       });
+      expect(result.items[1]?.osm).toBe(true);
     });
 
     it('is not truncated at exactly 500', async () => {
