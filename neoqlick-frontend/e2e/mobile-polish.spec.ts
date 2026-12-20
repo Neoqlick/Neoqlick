@@ -38,6 +38,9 @@ const member: NeoqlickUser = {
 let token = '';
 let spotSlug = '';
 let citySlug = '';
+// A city of its own: the website keeps a city's data for five minutes, so a city another spec
+// also made spots in could be served as it was before this spec's spots (and be thin).
+const city = `Polishcity ${tag}`;
 
 test.beforeAll(async ({ request }) => {
   token = await createNeoqlickUser(request, member);
@@ -63,7 +66,7 @@ test.beforeAll(async ({ request }) => {
       lat,
       lng,
       countryCode: 'ES',
-      city: 'Cádiz',
+      city,
       description: 'A quiet cove for the phone test.',
     },
   });
@@ -76,7 +79,7 @@ test.beforeAll(async ({ request }) => {
       lat: lat + 0.2,
       lng: lng + 0.2,
       countryCode: 'ES',
-      city: 'Cádiz',
+      city,
       description: 'A park the member proposed.',
     },
   });
@@ -92,7 +95,7 @@ test.beforeAll(async ({ request }) => {
         lat: lat + 0.4 + index / 10,
         lng: lng + 0.4,
         countryCode: 'ES',
-        city: 'Cádiz',
+        city,
         description: 'A venue with a description long enough to be indexed by search.',
       },
     });
@@ -106,7 +109,7 @@ test.beforeAll(async ({ request }) => {
       lat,
       lng,
       countryCode: 'ES',
-      city: 'Cádiz',
+      city,
       free: true,
       anonymous: true,
       rapid: true,
@@ -127,7 +130,7 @@ test.beforeAll(async ({ request }) => {
   citySlug =
     places.countries
       .find((country) => country.countryCode === 'ES')
-      ?.cities.find((entry) => entry.city === 'Cádiz')?.citySlug ?? '';
+      ?.cities.find((entry) => entry.city === city)?.citySlug ?? '';
   expect(citySlug, 'the city of the spots is in the places').not.toBe('');
   expect(
     (
