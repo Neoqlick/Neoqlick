@@ -10,6 +10,21 @@ import {
  */
 export const CRUISING_PAGE_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'] as const;
 
+/** The languages that were sent before the stored set existed (the six before `pt-br`). */
+export const LEGACY_PAGE_LOCALES: readonly string[] = ['en', 'es', 'fr', 'de', 'it', 'pt'];
+
+/** The languages in `now` that `before` did not have. */
+export function addedLocales(before: readonly string[], now: readonly string[]): string[] {
+  return now.filter((locale) => !before.includes(locale));
+}
+
+/** Whether two language lists hold the same languages, in any order. */
+export function sameLocales(a: readonly string[], b: readonly string[]): boolean {
+  return (
+    a.length === b.length && addedLocales(a, b).length === 0 && addedLocales(b, a).length === 0
+  );
+}
+
 /** What the public sitemap says about a LIVE spot (`GET /cruising/sitemap`). */
 export interface SitemapSpot {
   slug: string;

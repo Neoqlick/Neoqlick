@@ -9,6 +9,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { CRUISING_PAGE_LOCALES as ACCOUNT_LOCALES } from '../src/modules/indexnow/indexnow.rules.js';
 import { IndexNowClient, type IndexNowRequest } from '../src/modules/indexnow/indexnow.client.js';
 import { IndexNowService } from '../src/modules/indexnow/indexnow.service.js';
+import { INDEXNOW_PAGE_LOCALES } from '../src/modules/indexnow/indexnow.tokens.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
@@ -20,11 +21,21 @@ const MINUTE = 60_000;
 const inEveryLanguage = (...paths: string[]) =>
   paths.flatMap((path) => ACCOUNT_LOCALES.map((locale) => `${ORIGIN}/${locale}${path}`)).toSorted();
 
+const only = (locale: string, ...paths: string[]) =>
+  paths.map((path) => `${ORIGIN}/${locale}${path}`).toSorted();
+
+/** The languages the job sends in; tests change it in place to add or remove one. */
+const testLocales: string[] = [...ACCOUNT_LOCALES];
+const setLocales = (next: readonly string[]) => testLocales.splice(0, testLocales.length, ...next);
+
 class FakeClient extends IndexNowClient {
   calls: { endpoint: string; body: IndexNowRequest }[] = [];
   answers: (number | Error)[] = [];
-  submit(endpoint: string, body: IndexNowRequest): Promise<number> {
+  /** Runs while a request is in flight: after the job read what to send, before it clears it. */
+  during: (() => Promise<void>) | undefined;
+  async submit(endpoint: string, body: IndexNowRequest): Promise<number> {
     this.calls.push({ endpoint, body });
+    await this.during?.();
     const answer = this.answers.shift() ?? 200;
     return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
   }
@@ -80,6 +91,7 @@ describe('IndexNow: which events queue which addresses (e2e)', () => {
   async function clean() {
     await prisma.cruisingSpot.deleteMany({ where: { slug: { startsWith: `${tag}-` } } });
     await prisma.indexNowPage.deleteMany({});
+    await prisma.indexNowState.deleteMany({});
   }
 
   /** One turn, a minute after the last, unless told otherwise; returns the first new call. */
@@ -95,6 +107,8 @@ describe('IndexNow: which events queue which addresses (e2e)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(IndexNowClient)
       .useValue(client)
+      .overrideProvider(INDEXNOW_PAGE_LOCALES)
+      .useValue(testLocales)
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
@@ -321,6 +335,127 @@ describe('IndexNow: which events queue which addresses (e2e)', () => {
       expect(
         client.calls.at(-1)!.body.urlList.filter((u) => u.endsWith(`/spots/${slug('refused')}`)),
       ).toHaveLength(ACCOUNT_LOCALES.length);
+    });
+  });
+
+  const pages = (...names: string[]) => names.map((name) => `/spots/${slug(name)}`);
+
+  describe('a language is added or removed', () => {
+    const NEW = 'xx';
+    const city = `/places/${COUNTRY.toLowerCase()}/${citySlug}`;
+    const country = `/places/${COUNTRY.toLowerCase()}`;
+
+    beforeAll(async () => {
+      await clean();
+      await spot('l1');
+      await spot('l2');
+      await spot('l3');
+      await spot('lthin', { description: 'Short.' });
+      setLocales(ACCOUNT_LOCALES);
+      await turn();
+    });
+    afterAll(() => {
+      setLocales(ACCOUNT_LOCALES);
+    });
+
+    it('sends every listed page once, in the added language only, then never again', async () => {
+      setLocales([...ACCOUNT_LOCALES, NEW]);
+      const first = await turn();
+      expect(first.result).toBe('sent');
+      expect(urlsSince(first.from)).toEqual(only(NEW, ...pages('l1', 'l2', 'l3'), city, country));
+      expect(await prisma.indexNowPage.count({ where: { owedLocales: { isEmpty: false } } })).toBe(
+        0,
+      );
+      expect((await prisma.indexNowState.findUnique({ where: { id: 1 } }))?.locales).toEqual(
+        testLocales,
+      );
+      const second = await turn();
+      expect(second.result).toBe('idle');
+      expect(urlsSince(second.from)).toEqual([]);
+    });
+
+    it('keeps what is owed through a failed send and sends it once when it works', async () => {
+      setLocales([...ACCOUNT_LOCALES, NEW, 'yy']);
+      client.answers = [503];
+      const failed = await turn();
+      expect(failed.result).toBe('failed');
+      clock += 2 * MINUTE;
+      const from = client.calls.length;
+      expect(await service.tick(t())).toBe('sent');
+      expect(urlsSince(from)).toEqual(only('yy', ...pages('l1', 'l2', 'l3'), city, country));
+      const after = await turn();
+      expect(after.result).toBe('idle');
+    });
+
+    it('sends nothing when a language is removed, and nothing is owed in it', async () => {
+      setLocales(ACCOUNT_LOCALES);
+      const { from, result } = await turn();
+      expect(result).toBe('idle');
+      expect(urlsSince(from)).toEqual([]);
+      expect((await prisma.indexNowState.findUnique({ where: { id: 1 } }))?.locales).toEqual(
+        testLocales,
+      );
+    });
+
+    it('a page that changes after that goes in the current languages only', async () => {
+      await prisma.cruisingSpot.update({
+        where: { slug: slug('l1') },
+        data: { contentUpdatedAt: new Date('2026-11-21T12:00:00Z') },
+      });
+      const { from } = await turn();
+      expect(urlsSince(from)).toEqual(inEveryLanguage(...pages('l1'), city, country));
+    });
+
+    it('with no stored set it counts as the six old languages and sends pt-br once', async () => {
+      await prisma.indexNowState.deleteMany({});
+      setLocales(ACCOUNT_LOCALES);
+      const first = await turn();
+      expect(urlsSince(first.from)).toEqual(
+        only('pt-br', ...pages('l1', 'l2', 'l3'), city, country),
+      );
+      const second = await turn();
+      expect(urlsSince(second.from)).toEqual([]);
+    });
+    it('a change queued while a request is in flight stays queued and is sent next', async () => {
+      const path = pages('l2')[0]!;
+      await prisma.indexNowPage.update({
+        where: { path },
+        data: { queuedAt: new Date(t().getTime() - MINUTE) },
+      });
+      client.during = async () => {
+        client.during = undefined;
+        await prisma.indexNowPage.update({
+          where: { path },
+          data: { queuedAt: new Date(t().getTime() + MINUTE) },
+        });
+      };
+      const first = await turn(0);
+      expect(first.result).toBe('sent');
+      expect(urlsSince(first.from)).toEqual(inEveryLanguage(path));
+      expect((await prisma.indexNowPage.findUnique({ where: { path } }))?.queuedAt).not.toBeNull();
+      const next = await turn();
+      expect(urlsSince(next.from)).toEqual(inEveryLanguage(path));
+      expect((await prisma.indexNowPage.findUnique({ where: { path } }))?.queuedAt).toBeNull();
+    });
+
+    it('a language owed while a request is in flight stays owed and is sent next', async () => {
+      // The stored set already has both languages, so no scan adds more to owe.
+      setLocales([...ACCOUNT_LOCALES, NEW, 'yy']);
+      await prisma.indexNowState.update({ where: { id: 1 }, data: { locales: testLocales } });
+      const path = pages('l3')[0]!;
+      await prisma.indexNowPage.update({ where: { path }, data: { owedLocales: [NEW] } });
+      client.during = async () => {
+        client.during = undefined;
+        await prisma.indexNowPage.update({ where: { path }, data: { owedLocales: [NEW, 'yy'] } });
+      };
+      const first = await turn(0);
+      expect(urlsSince(first.from)).toEqual(only(NEW, path));
+      expect((await prisma.indexNowPage.findUnique({ where: { path } }))?.owedLocales).toEqual([
+        'yy',
+      ]);
+      const next = await turn();
+      expect(urlsSince(next.from)).toEqual(only('yy', path));
+      expect((await prisma.indexNowPage.findUnique({ where: { path } }))?.owedLocales).toEqual([]);
     });
   });
 

@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   Logger,
   type OnApplicationBootstrap,
@@ -8,14 +9,18 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import { CruisingService } from '../cruising/cruising.service.js';
 import { IndexNowClient } from './indexnow.client.js';
 import { IndexNowRepository } from './indexnow.repository.js';
+import { INDEXNOW_PAGE_LOCALES } from './indexnow.tokens.js';
 import {
+  LEGACY_PAGE_LOCALES,
   SCAN_EVERY_MS,
+  addedLocales,
   changesBetween,
   chunk,
   listedPages,
   outcomeOf,
   pathsPerRequest,
   retryDelayMs,
+  sameLocales,
   urlsOf,
 } from './indexnow.rules.js';
 
@@ -44,6 +49,8 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
     private readonly cruising: CruisingService,
     private readonly client: IndexNowClient,
     private readonly config: AppConfigService,
+    /** The languages every page is sent in (the list can change between two turns in a test). */
+    @Inject(INDEXNOW_PAGE_LOCALES) private readonly localeList: readonly string[],
   ) {}
 
   onApplicationBootstrap(): void {
@@ -84,6 +91,19 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
     const { items } = await this.cruising.sitemap();
     const changes = changesBetween(listedPages(items), await this.repository.all());
     await this.repository.queue(changes, now);
+    await this.syncLocales();
+  }
+
+  /**
+   * When the languages differ from the ones last sent, every listed page owes the added ones (and
+   * nothing is owed for a removed one), then the new set is stored. Stored last and together with
+   * the owed languages, so a failure is repeated and a success is never repeated.
+   */
+  private async syncLocales(): Promise<void> {
+    const current = this.localeList;
+    const stored = (await this.repository.sentLocales()) ?? LEGACY_PAGE_LOCALES;
+    if (sameLocales(stored, current)) return;
+    await this.repository.applyLocales(current, addedLocales(stored, current));
   }
 
   /** Sends the queued addresses in requests of at most 10,000 URLs. */
@@ -94,8 +114,14 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
     const origin = this.config.webappUrl('cruising');
     const body = { host: new URL(origin).host, key, keyLocation: `${origin}/${key}.txt` };
     let result: IndexNowResult = 'sent';
-    for (const part of chunk(pending, pathsPerRequest())) {
-      const urlList = part.flatMap(({ path }) => urlsOf(origin, path));
+    const locales = this.localeList;
+    for (const part of chunk(pending, pathsPerRequest(locales))) {
+      const sends = part.map((page) => ({
+        path: page.path,
+        queuedAt: page.queuedAt,
+        locales: page.full ? locales : locales.filter((l) => page.owed.includes(l)),
+      }));
+      const urlList = sends.flatMap((send) => urlsOf(origin, send.path, send.locales));
       let status: number | undefined;
       try {
         status = await this.client.submit(this.config.indexNowEndpoint, { ...body, urlList });
@@ -104,7 +130,7 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
       }
       const outcome = status === undefined ? 'retry' : outcomeOf(status);
       if (outcome === 'sent') {
-        await this.repository.sent(part.map(({ path }) => path));
+        await this.repository.sent(sends);
         this.failures = 0;
         this.refusalLogged = false;
         this.retryAt = 0;

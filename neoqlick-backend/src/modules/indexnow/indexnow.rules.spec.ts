@@ -8,6 +8,9 @@ import {
 } from '../cruising/cruising-indexing.js';
 import {
   CRUISING_PAGE_LOCALES,
+  LEGACY_PAGE_LOCALES,
+  addedLocales,
+  sameLocales,
   MAX_URLS_PER_REQUEST,
   changesBetween,
   chunk,
@@ -201,3 +204,13 @@ describe.skipIf(!hasSite)(
     });
   },
 );
+
+describe('the language set that was sent', () => {
+  it('finds the added languages and compares sets in any order', () => {
+    expect(addedLocales(LEGACY_PAGE_LOCALES, CRUISING_PAGE_LOCALES)).toEqual(['pt-br']);
+    expect(addedLocales(CRUISING_PAGE_LOCALES, ['en'])).toEqual([]);
+    expect(sameLocales(['en', 'es'], ['es', 'en'])).toBe(true);
+    expect(sameLocales(['en'], ['en', 'es'])).toBe(false);
+    expect(sameLocales(['en', 'es'], ['en', 'fr'])).toBe(false);
+  });
+});
