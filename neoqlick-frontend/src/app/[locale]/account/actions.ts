@@ -138,7 +138,10 @@ export async function cruisingNotificationsAction(
       emailAlerts: formBoolean(formData, 'emailAlerts'),
       favoriteEmails: formBoolean(formData, 'favoriteEmails'),
     });
-    await setCruisingVisits(formBoolean(formData, 'showVisits'));
+    // Only when the form showed the switch: a read that failed must not be written back as "off".
+    if (formData.has('showVisitsShown')) {
+      await setCruisingVisits(formBoolean(formData, 'showVisits'));
+    }
   });
 }
 

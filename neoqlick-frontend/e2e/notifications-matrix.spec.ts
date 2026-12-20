@@ -123,6 +123,42 @@ for (const size of SIZES) {
       const column = (await cruising.boundingBox())!;
       expect(bar.x + bar.width).toBeGreaterThan(column.x + column.width - 48);
 
+      // Cards are spaced by the stack's gap alone: the save bar takes no room between two of them.
+      const cards = await page.evaluate(() =>
+        [...document.querySelectorAll('main section[aria-labelledby]')].map((el) => {
+          const box = el.getBoundingClientRect();
+          return { top: box.top + scrollY, bottom: box.bottom + scrollY };
+        }),
+      );
+      expect(cards.length).toBeGreaterThanOrEqual(4);
+      for (let i = 1; i < cards.length; i++) {
+        const gap = cards[i]!.top - cards[i - 1]!.bottom;
+        expect(gap, `gap between cards ${i - 1} and ${i}`).toBeGreaterThanOrEqual(0);
+        expect(gap, `gap between cards ${i - 1} and ${i}`).toBeLessThanOrEqual(40);
+      }
+
+      // Tabbing back to the daily limit (the last field, down by the bar) never leaves it under the
+      // bar.
+      // Start with the field half hidden behind the bar: a browser reveals only what is out of view,
+      // so without room kept for the bar the field would stay under it.
+      await page.evaluate(() => {
+        const input = document.getElementById('field-settings-dailyLimit')!;
+        const top = input.getBoundingClientRect().top + scrollY;
+        scrollTo({ top: top - innerHeight + 24, behavior: 'instant' });
+      });
+      await save.focus();
+      await page.keyboard.press('Shift+Tab');
+      const limit = page.getByLabel('Límite diario de push');
+      await expect(limit).toBeFocused();
+      // The page scrolls smoothly: wait for it to settle, then compare.
+      await expect
+        .poll(async () => {
+          const field = (await limit.boundingBox())!;
+          const foot = (await save.boundingBox())!;
+          return foot.y - 8 - (field.y + field.height);
+        })
+        .toBeGreaterThanOrEqual(0);
+
       // Toggle a centre switch and an email, set the limit, save, reload: it is all still there.
       await centre.uncheck();
       await cruising.getByLabel('Correos sobre mis mensajes y mis sitios').uncheck();

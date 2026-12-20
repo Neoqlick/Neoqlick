@@ -326,8 +326,9 @@
       "reasonNoPush": "N’envoie jamais de push",
       "emailsTitle": "E-mails",
       "pushAppsTitle": "Push par app",
-      "pushOffNote": "Le push de {app} est désactivé, ses interrupteurs de push sont donc verrouillés. Réactive-le depuis {app}, sur cet appareil.",
-      "rowLabel": "{event} : {column}"
+      "pushOffNote": "Le push de {app} est désactivé, ses interrupteurs de push sont donc verrouillés. Active-le depuis {app}, sur cet appareil.",
+      "rowLabel": "{event} : {column}",
+      "loadError": "Impossible de charger tes alertes pour le moment. Tes e-mails restent modifiables ; recharge la page pour réessayer."
     }
   },
   "LocaleSwitcher": {

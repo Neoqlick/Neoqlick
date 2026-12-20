@@ -326,8 +326,9 @@
       "reasonNoPush": "Non invia mai push",
       "emailsTitle": "Email",
       "pushAppsTitle": "Push per app",
-      "pushOffNote": "Il push di {app} è disattivato, quindi i suoi interruttori push sono bloccati. Riattivalo da {app}, su questo dispositivo.",
-      "rowLabel": "{event}: {column}"
+      "pushOffNote": "Il push di {app} è disattivato, quindi i suoi interruttori push sono bloccati. Attivalo da {app}, su questo dispositivo.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "Al momento non riusciamo a caricare i tuoi avvisi. Le email si possono comunque modificare; ricarica la pagina per riprovare."
     }
   },
   "LocaleSwitcher": {

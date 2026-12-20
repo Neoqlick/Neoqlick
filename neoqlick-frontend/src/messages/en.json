@@ -1593,8 +1593,9 @@
       "reasonNoPush": "Never sends a push",
       "emailsTitle": "Emails",
       "pushAppsTitle": "Push by app",
-      "pushOffNote": "Push is off for {app}, so its push switches are locked. Turn it on again from {app}, on this device.",
-      "rowLabel": "{event}: {column}"
+      "pushOffNote": "Push is off for {app}, so its push switches are locked. Turn it on from {app}, on this device.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "We can't load your alerts right now. Your emails can still be changed; reload the page to try again."
     }
   },
   "SwipeTabs": {

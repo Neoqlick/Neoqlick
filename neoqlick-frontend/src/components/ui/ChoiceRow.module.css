@@ -36,8 +36,6 @@
   margin: calc((1lh - 1.375rem) / 2) 0 0;
   accent-color: var(--color-brand);
   cursor: inherit;
-  /* Tab to a row of a long page stays clear of a bar fixed to the bottom. */
-  scroll-margin-block: 1rem 6rem;
 }
 
 .text {

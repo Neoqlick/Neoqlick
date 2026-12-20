@@ -326,8 +326,9 @@
       "reasonNoPush": "Sendet nie einen Push",
       "emailsTitle": "E-Mails",
       "pushAppsTitle": "Push je App",
-      "pushOffNote": "Der Push von {app} ist aus, deshalb sind seine Push-Schalter gesperrt. Schalte ihn in {app} auf diesem Gerät wieder ein.",
-      "rowLabel": "{event}: {column}"
+      "pushOffNote": "Der Push von {app} ist aus, deshalb sind seine Push-Schalter gesperrt. Schalte ihn in {app} auf diesem Gerät ein.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "Deine Hinweise lassen sich gerade nicht laden. Die E-Mails kannst du trotzdem ändern; lade die Seite neu, um es erneut zu versuchen."
     }
   },
   "LocaleSwitcher": {

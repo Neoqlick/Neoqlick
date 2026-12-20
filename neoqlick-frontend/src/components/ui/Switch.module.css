@@ -27,8 +27,6 @@
   margin: 0;
   opacity: 0;
   cursor: inherit;
-  /* A switch scrolled to (by Tab or a click) stays clear of the save bar fixed to the bottom. */
-  scroll-margin-block: 1rem 6rem;
 }
 
 .track {

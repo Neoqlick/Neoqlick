@@ -18,7 +18,8 @@ import matrix from './NotificationsMatrix.module.css';
 
 /** What the person has of each app that has its own emails (Cruising's and Swipe's). */
 export type AppEmails = {
-  cruising: { emailAlerts: boolean; favoriteEmails: boolean; showVisits: boolean } | null;
+  /** `showVisits` is null when the API did not answer: the switch is then not shown nor sent. */
+  cruising: { emailAlerts: boolean; favoriteEmails: boolean; showVisits: boolean | null } | null;
   swipe: { emailAlerts: boolean } | null;
 };
 
@@ -37,7 +38,8 @@ export async function NotificationsMatrix({
   emails,
 }: {
   locale: AppLocale;
-  preferences: NotificationPreferences;
+  /** Null when the centre's settings could not be loaded: the emails are still offered. */
+  preferences: NotificationPreferences | null;
   apps: readonly ApiApp[];
   emails: AppEmails;
 }) {
@@ -46,7 +48,7 @@ export async function NotificationsMatrix({
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const tapps = await getTranslations({ locale, namespace: 'AppSwitcher' });
   const appName = (app: ApiApp) => tapps(`apps.${webApp(app)}.name` as never);
-  const { settings } = preferences;
+  const settings = preferences?.settings ?? null;
   // Cruising and Swipe have their own emails even when the centre has no kind of theirs yet.
   const shown = (['CRUISING', 'SWIPE', 'VIDEOCHAT'] as const).filter(
     (app) =>
@@ -55,8 +57,8 @@ export async function NotificationsMatrix({
       (app === 'SWIPE' && emails.swipe),
   );
   const parts = [
-    'settings',
-    ...shown.filter((app) => apps.includes(app)).map((app) => `kinds:${app}`),
+    ...(preferences ? ['settings'] : []),
+    ...(preferences ? shown.filter((app) => apps.includes(app)).map((app) => `kinds:${app}`) : []),
     ...(emails.cruising ? ['cruising'] : []),
     ...(emails.swipe ? ['swipe'] : []),
   ];
@@ -71,15 +73,21 @@ export async function NotificationsMatrix({
         <input key={part} type="hidden" name="part" value={part} />
       ))}
 
+      {preferences ? null : <p className={styles.muted}>{t('loadError')}</p>}
+
       {shown.map((app) => {
-        const kinds = preferences.kinds.filter(
+        const kinds = (preferences?.kinds ?? []).filter(
           (kind) => kind.app === app && isKnownKind(app, kind.kind),
         );
-        const pushOn = preferences.apps[app].pushOn;
+        const pushOn = preferences?.apps[app].pushOn ?? false;
         const title = `centre-${app}`;
         const anyMandatory = kinds.some((kind) => kind.mandatory);
         return (
-          <section key={app} className={`${styles.panel} ${matrix.app}`} aria-labelledby={title}>
+          <section
+            key={app}
+            className={`${styles.panel} ${matrix.app} ${settings ? '' : app === shown[shown.length - 1] ? matrix.hasSaveBar : ''}`}
+            aria-labelledby={title}
+          >
             <h2 id={title} className={styles.panelTitle}>
               {t('appTitle', { app: appName(app) })}
             </h2>
@@ -97,11 +105,16 @@ export async function NotificationsMatrix({
                   label={ta('cruisingFavoriteEmails')}
                   defaultChecked={emails.cruising.favoriteEmails}
                 />
-                <FormCheckbox
-                  name="cruising/showVisits"
-                  label={ta('cruisingShowVisits')}
-                  defaultChecked={emails.cruising.showVisits}
-                />
+                {emails.cruising.showVisits !== null ? (
+                  <>
+                    <input type="hidden" name="cruising/showVisitsShown" value="on" />
+                    <FormCheckbox
+                      name="cruising/showVisits"
+                      label={ta('cruisingShowVisits')}
+                      defaultChecked={emails.cruising.showVisits}
+                    />
+                  </>
+                ) : null}
               </fieldset>
             ) : null}
             {app === 'SWIPE' && emails.swipe ? (
@@ -211,51 +224,58 @@ export async function NotificationsMatrix({
         );
       })}
 
-      <section className={`${styles.panel} ${matrix.quiet}`} aria-labelledby="centre-quiet">
-        <h2 id="centre-quiet" className={styles.panelTitle}>
-          {t('quietTitle')}
-        </h2>
-        <p className={styles.muted}>{t('quietLead')}</p>
-        <TimeZoneField name="settings/timeZone" stored={settings.timeZone} />
-        <FormCheckbox
-          name="settings/quietEnabled"
-          label={t('quietEnabled')}
-          defaultChecked={settings.quietEnabled}
-        />
-        <div className={matrix.times}>
+      {settings ? (
+        <section
+          className={`${styles.panel} ${matrix.quiet} ${matrix.hasSaveBar}`}
+          aria-labelledby="centre-quiet"
+        >
+          <h2 id="centre-quiet" className={styles.panelTitle}>
+            {t('quietTitle')}
+          </h2>
+          <p className={styles.muted}>{t('quietLead')}</p>
+          <TimeZoneField name="settings/timeZone" stored={settings.timeZone} />
+          <FormCheckbox
+            name="settings/quietEnabled"
+            label={t('quietEnabled')}
+            defaultChecked={settings.quietEnabled}
+          />
+          <div className={matrix.times}>
+            <FormInput
+              name="settings/quietFrom"
+              type="time"
+              label={t('quietFrom')}
+              defaultValue={settings.quietFrom}
+              required
+            />
+            <FormInput
+              name="settings/quietTo"
+              type="time"
+              label={t('quietTo')}
+              defaultValue={settings.quietTo}
+              required
+            />
+          </div>
           <FormInput
-            name="settings/quietFrom"
-            type="time"
-            label={t('quietFrom')}
-            defaultValue={settings.quietFrom}
+            name="settings/dailyLimit"
+            type="number"
+            inputMode="numeric"
+            min={5}
+            max={100}
+            label={t('limit')}
+            hint={t('limitHint')}
+            defaultValue={String(settings.dailyLimit)}
             required
           />
-          <FormInput
-            name="settings/quietTo"
-            type="time"
-            label={t('quietTo')}
-            defaultValue={settings.quietTo}
-            required
-          />
-        </div>
-        <FormInput
-          name="settings/dailyLimit"
-          type="number"
-          inputMode="numeric"
-          min={5}
-          max={100}
-          label={t('limit')}
-          hint={t('limitHint')}
-          defaultValue={String(settings.dailyLimit)}
-          required
-        />
-      </section>
+        </section>
+      ) : null}
 
-      <div className={matrix.saveBar}>
-        <div className={matrix.answer}>
-          <FormMessage />
+      <div className={matrix.saveSlot}>
+        <div className={matrix.saveBar}>
+          <div className={matrix.answer}>
+            <FormMessage />
+          </div>
+          <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
         </div>
-        <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
       </div>
     </ActionForm>
   );

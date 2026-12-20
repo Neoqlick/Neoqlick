@@ -241,6 +241,7 @@ describe('the whole page saved with one button', () => {
     ['kinds:CRUISING/push:MESSAGE', 'on'],
     ['kinds:SWIPE/centre:MATCH', 'on'],
     ['cruising/emailAlerts', 'on'],
+    ['cruising/showVisitsShown', 'on'],
   ];
 
   it('splits it into the parts the API always had, and each gets only its own fields', async () => {
@@ -267,6 +268,22 @@ describe('the whole page saved with one button', () => {
       favoriteEmails: false,
     });
     expect(api.setCruisingVisits).toHaveBeenCalledWith(false);
+  });
+
+  it('leaves "show my visits" alone when the page could not read it and so did not show it', async () => {
+    const without = ALL.filter(([key]) => key !== 'cruising/showVisitsShown');
+    expect((await accountNotificationsAction('es', idle, page(without))).status).toBe('success');
+    expect(api.updateCruisingProfile).toHaveBeenCalled();
+    expect(api.setCruisingVisits).not.toHaveBeenCalled();
+  });
+
+  it('writes only the parts the page carried: with the centre unread, only the emails', async () => {
+    const emailsOnly = page([
+      ['part', 'cruising'],
+      ['cruising/emailAlerts', 'on'],
+    ]);
+    expect((await accountNotificationsAction('es', idle, emailsOnly)).status).toBe('success');
+    expect(api.patchNotificationPreferences).not.toHaveBeenCalled();
   });
 
   it('writes nothing when the quiet hours are refused, and names the field as the form does', async () => {

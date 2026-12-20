@@ -42,12 +42,13 @@ export default async function AccountNotificationsPage({
       ? {
           emailAlerts: cruising.emailAlerts,
           favoriteEmails: cruising.favoriteEmails,
-          showVisits: visits?.showVisits ?? false,
+          showVisits: visits ? visits.showVisits : null,
         }
       : null,
     swipe: swipe?.profile ? { emailAlerts: swipe.profile.emailAlerts } : null,
   };
   const nothing = !cruising && !swipe?.profile && centreApps.length === 0;
+  const hasEmails = Boolean(emails.cruising || emails.swipe);
 
   return (
     <div className={styles.stack}>
@@ -57,7 +58,7 @@ export default async function AccountNotificationsPage({
       </PageHeader>
       {nothing ? <p className={styles.muted}>{t('notifications.none')}</p> : null}
 
-      {preferences ? (
+      {preferences || hasEmails ? (
         <>
           <NotificationsMatrix
             locale={locale}
@@ -65,12 +66,14 @@ export default async function AccountNotificationsPage({
             apps={centreApps}
             emails={emails}
           />
-          <PushDevices
-            locale={locale}
-            preferences={preferences}
-            apps={centreApps}
-            devices={push?.devices ?? null}
-          />
+          {preferences ? (
+            <PushDevices
+              locale={locale}
+              preferences={preferences}
+              apps={centreApps}
+              devices={push?.devices ?? null}
+            />
+          ) : null}
         </>
       ) : null}
     </div>

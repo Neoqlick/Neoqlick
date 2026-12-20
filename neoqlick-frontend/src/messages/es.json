@@ -1593,8 +1593,9 @@
       "reasonNoPush": "Nunca envía push",
       "emailsTitle": "Correos",
       "pushAppsTitle": "Push por app",
-      "pushOffNote": "El push de {app} está desactivado, así que sus interruptores de push están bloqueados. Vuelve a activarlo desde {app}, en este dispositivo.",
-      "rowLabel": "{event}: {column}"
+      "pushOffNote": "El push de {app} está desactivado, así que sus interruptores de push están bloqueados. Actívalo desde {app}, en este dispositivo.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "Ahora no podemos cargar tus avisos. Los correos se pueden cambiar igualmente; recarga la página para volver a intentarlo."
     }
   },
   "SwipeTabs": {

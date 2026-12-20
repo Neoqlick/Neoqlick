@@ -326,8 +326,9 @@
       "reasonNoPush": "Nunca envia push",
       "emailsTitle": "Emails",
       "pushAppsTitle": "Push por app",
-      "pushOffNote": "O push de {app} está desativado, por isso os seus interruptores de push estão bloqueados. Volta a ativá-lo a partir de {app}, neste dispositivo.",
-      "rowLabel": "{event}: {column}"
+      "pushOffNote": "O push de {app} está desativado, por isso os seus interruptores de push estão bloqueados. Ativa-o a partir de {app}, neste dispositivo.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "Neste momento não conseguimos carregar os teus avisos. Os emails continuam a poder ser alterados; recarrega a página para tentar de novo."
     }
   },
   "LocaleSwitcher": {

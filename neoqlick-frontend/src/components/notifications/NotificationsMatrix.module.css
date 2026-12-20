@@ -89,21 +89,46 @@
 }
 
 /*
- * One save for the whole page, stuck to the bottom of the screen while the page is long. The
- * button keeps its own width, on the right; the answer sits to its left.
+ * One save for the whole page, stuck to the bottom of the screen while the form is long. The slot
+ * takes no room in the page (it cancels the stack's gap above it) and the bar hangs from it
+ * upwards: at the end of the form the bar is the foot of the last card, which keeps its room for
+ * it, so no card is ever pushed away from the next. The button keeps its own width, on the right;
+ * the answer sits to its left.
  */
-.saveBar {
+.saveSlot {
+  --save-height: 4.5rem;
   position: sticky;
   bottom: 0;
   z-index: 5;
+  height: 0;
+  margin-top: calc(-1 * var(--space-6));
+}
+
+/* Whatever takes the focus on this page (a switch, a time, a link, a summary) is scrolled clear of
+   the bar. */
+:root:has(.saveSlot) {
+  scroll-padding-bottom: 6rem;
+}
+
+.saveBar {
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  min-height: var(--save-height);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
-  padding: var(--space-3) var(--gutter, var(--space-4));
-  border-top: 1px solid var(--line);
+  padding: var(--space-3) var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: var(--surface-raised);
+}
+
+/* The last card keeps the room the bar takes at its foot. */
+section.hasSaveBar {
+  padding-bottom: calc(var(--space-6) + 4.5rem);
 }
 
 .answer {

@@ -65,7 +65,36 @@ async function render() {
   ).replace(/_([a-zA-Z]+)_[0-9a-f]{6}/g, '$1');
 }
 
+describe('the notification matrix without what the API did not answer', () => {
+  it('still offers the emails, says the alerts could not load, and carries no centre part', async () => {
+    const html = await NotificationsMatrix({
+      locale: 'es',
+      preferences: null,
+      apps: [],
+      emails: {
+        cruising: { emailAlerts: true, favoriteEmails: false, showVisits: null },
+        swipe: { emailAlerts: true },
+      },
+    });
+    const out = renderToStaticMarkup(html).replace(/_([a-zA-Z]+)_[0-9a-f]{6}/g, '$1');
+    expect(out).toContain('loadError');
+    expect(out).toContain('name="part" value="cruising"');
+    expect(out).toContain('name="part" value="swipe"');
+    expect(out).not.toContain('value="settings"');
+    expect(out).not.toContain('<table');
+    expect(out).not.toContain('centre-quiet');
+    // Visits could not be read: no switch for them, and no marker that would write them back.
+    expect(out).not.toContain('cruising/showVisits');
+    expect(out.match(/type="submit"/g)).toHaveLength(1);
+  });
+});
+
 describe('the notification matrix', () => {
+  it('marks the visits switch as shown, so a save writes it', async () => {
+    const html = await render();
+    expect(html).toContain('name="cruising/showVisitsShown"');
+  });
+
   it('is one form with one save button, whatever the number of apps', async () => {
     const html = await render();
     expect(html.match(/<form/g)).toHaveLength(1);
