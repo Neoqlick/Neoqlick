@@ -323,7 +323,7 @@
       "lead": "Lo que guardamos sobre ti, en un archivo, y cerrar tu cuenta."
     },
     "notifications": {
-      "lead": "Cada correo opcional y cómo te llegan las notificaciones de cada app.",
+      "lead": "Elige qué correos recibes y qué avisos ves en cada app.",
       "none": "Ninguna de las apps que usas envía correos opcionales.",
       "cruisingEmailAlerts": "Correos sobre mis mensajes y mis sitios",
       "cruisingFavoriteEmails": "Un correo diario sobre mis sitios favoritos",

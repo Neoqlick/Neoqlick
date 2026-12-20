@@ -3558,7 +3558,7 @@
       "lead": "O que guardamos sobre ti, num ficheiro, e o encerramento da tua conta."
     },
     "notifications": {
-      "lead": "Cada email opcional e a forma como as notificações de cada app te chegam.",
+      "lead": "Escolhe que emails recebes e que avisos vês em cada app.",
       "none": "Nenhuma das apps que usas envia emails opcionais.",
       "cruisingEmailAlerts": "Emails sobre as minhas mensagens e os meus spots",
       "cruisingFavoriteEmails": "Um email diário sobre os meus spots favoritos",

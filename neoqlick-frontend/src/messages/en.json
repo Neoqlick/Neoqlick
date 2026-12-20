@@ -323,7 +323,7 @@
       "lead": "What we keep about you, as a file, and closing your account."
     },
     "notifications": {
-      "lead": "Every optional email, and how each app's notifications reach you.",
+      "lead": "Choose which emails you get and which alerts you see in each app.",
       "none": "None of the apps you use sends optional emails.",
       "cruisingEmailAlerts": "Emails about my messages and my spots",
       "cruisingFavoriteEmails": "A daily email about my favourite spots",

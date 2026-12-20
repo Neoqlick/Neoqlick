@@ -3558,7 +3558,7 @@
       "lead": "Ce que nous conservons sur toi, dans un fichier, et la fermeture de ton compte."
     },
     "notifications": {
-      "lead": "Chaque e-mail facultatif, et la façon dont les notifications de chaque app te parviennent.",
+      "lead": "Choisis les e-mails que tu reçois et les alertes que tu vois dans chaque app.",
       "none": "Aucune des applis que tu utilises n’envoie d’e-mails facultatifs.",
       "cruisingEmailAlerts": "E-mails sur mes messages et mes spots",
       "cruisingFavoriteEmails": "Un e-mail quotidien sur mes spots favoris",

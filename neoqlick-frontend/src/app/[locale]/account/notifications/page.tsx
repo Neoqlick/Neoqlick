@@ -51,10 +51,11 @@ export default async function AccountNotificationsPage({
 
   return (
     <div className={styles.stack}>
-      <PageHeader title={t('nav.notifications')} lead={t('notifications.lead')} />
-      {nothing ? <p className={styles.muted}>{t('notifications.none')}</p> : null}
       {/* Push, explained once: what it is, where it is turned on, what it never says. */}
-      <p className={styles.muted}>{t('notifications.push')}</p>
+      <PageHeader title={t('nav.notifications')} lead={t('notifications.lead')}>
+        <p className={styles.muted}>{t('notifications.push')}</p>
+      </PageHeader>
+      {nothing ? <p className={styles.muted}>{t('notifications.none')}</p> : null}
 
       {preferences ? (
         <>
