@@ -24,6 +24,7 @@ import {
   readShown,
   refusalKey,
   type BulkRefusal,
+  emptiedDescription,
   emptiedRequired,
   unchangedFields,
 } from '@/lib/osm-admin';
@@ -194,6 +195,9 @@ export async function editSpotAction(
     }
   }
   const data = keep(parsed.data);
+  // An emptied description is sent as empty (the partial read leaves an empty field out). The API
+  // takes it for a spot the import created and refuses it for a merged one; that refusal is shown.
+  if (shown && emptiedDescription(values, shown)) data.description = '';
   if (Object.keys(errors).length === 0 && Object.keys(data).length === 0) {
     return { status: 'error', message: t('nothingToSave') };
   }

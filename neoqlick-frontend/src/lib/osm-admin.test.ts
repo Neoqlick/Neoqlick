@@ -459,6 +459,20 @@ describe('what an edit form changed', () => {
     expect(same.has('description')).toBe(false);
   });
 
+  it('still reads inner spaces and an added blank line as changes', () => {
+    expect(unchangedFields({ ...shown, name: 'Sauna  Centro' }, shown).has('name')).toBe(false);
+    expect(
+      unchangedFields({ ...shown, description: 'First line\n\nSecond line' }, shown).has(
+        'description',
+      ),
+    ).toBe(false);
+  });
+
+  it('maps the API refusal of an empty description of a merged spot', () => {
+    const error = new ApiError(400, { title: 'Bad Request', detail: 'A description is required' });
+    expect(osmErrorKey(error)).toBe('descriptionNeeded');
+  });
+
   it('names the required fields shown with a value and now empty', () => {
     expect(emptiedRequired({ ...shown, name: '  ', lat: '' }, shown)).toEqual(['name', 'lat']);
     expect(emptiedRequired({ ...shown, description: '' }, shown)).toEqual([]);

@@ -298,6 +298,7 @@ export type OsmErrorKey =
   | 'spotLinked'
   | 'noChange'
   | 'cityMissing'
+  | 'descriptionNeeded'
   | 'tooMany'
   | 'reasonNeeded'
   | 'notFound'
@@ -334,6 +335,7 @@ export function osmErrorKey(error: unknown): OsmErrorKey | null {
     return 'cityMissing';
   }
   if (error.status === 400) {
+    if (/description is required/i.test(error.detail ?? '')) return 'descriptionNeeded';
     if (error.fieldErrors.acceptShrink !== undefined) return 'dryRunShrink';
     if (error.fieldErrors.countryCode !== undefined || /extract/i.test(error.detail ?? '')) {
       return 'noExtract';
@@ -490,6 +492,12 @@ export function unchangedFields(
   }
   return same;
 }
+
+/** The description was shown with text and the form now sends it empty. */
+export const emptiedDescription = (
+  values: Record<string, string>,
+  shown: Record<EditField, string>,
+): boolean => normalized(shown.description) !== '' && normalized(values.description ?? '') === '';
 
 /** The fields the page showed with a value that the form now sends empty, among those a spot needs. */
 export const REQUIRED_EDIT_FIELDS = ['name', 'type', 'lat', 'lng', 'city'] as const;

@@ -240,10 +240,11 @@ describe('editing an imported spot', () => {
     openingHours: '',
     tags: 'INDOOR\nNIGHT',
   };
-  const edit = (changes: Record<string, string>, tags?: string[]) => {
+  const edit = (changes: Record<string, string>, tags?: string[], description = '') => {
+    const was = { ...shown, description };
     const fields: [string, string][] = [
-      ...Object.entries({ ...shown, ...changes }).filter(([key]) => key !== 'tags'),
-      ['shown', JSON.stringify(shown)],
+      ...Object.entries({ ...was, ...changes }).filter(([key]) => key !== 'tags'),
+      ['shown', JSON.stringify(was)],
       ['tagsShown', '1'],
     ];
     const data = form(fields);
@@ -290,6 +291,23 @@ describe('editing an imported spot', () => {
       `Cruising.spotForm.errors.${{ name: 'nameRequired', city: 'cityRequired', type: 'typeRequired', lat: 'latInvalid', lng: 'lngInvalid' }[field]}`,
     );
     expect(api.editOsmSpot).not.toHaveBeenCalled();
+  });
+
+  it('sends an emptied description as empty and says it saved', async () => {
+    const state = await edit({ description: '' }, undefined, 'Some text here');
+    expect(state.status).toBe('success');
+    expect(api.editOsmSpot).toHaveBeenCalledWith(uuid(2), { description: '' });
+  });
+
+  it('shows the API refusal of an empty description, never "nothing to save"', async () => {
+    api.editOsmSpot.mockRejectedValue(
+      new ApiError(400, { title: 'Bad Request', detail: 'A description is required' }),
+    );
+    const state = await edit({ description: '' }, undefined, 'Some text here');
+    expect(state).toEqual({
+      status: 'error',
+      message: 'AdminCruisingOsm.errors.descriptionNeeded',
+    });
   });
 
   it('does not take CRLF line breaks or outer spaces for a change', async () => {
