@@ -54,7 +54,9 @@ export async function OnboardingTour({
           <p>{profile ? t('nicknameDone', { nickname: profile.nickname }) : t('nicknameLead')}</p>
           {/* The username and the country are the account's: this step only points there. */}
           <p>
-            <a href={accountUrl(locale, '/profile')}>{t('nicknameLink')}</a>
+            <a href={accountUrl(locale, '/profile')} className="link-alone">
+              {t('nicknameLink')}
+            </a>
           </p>
         </>
       ),
@@ -76,7 +78,9 @@ export async function OnboardingTour({
               {suggestions.map((spot) => (
                 <li key={spot.id} className={styles.suggestion}>
                   <h4 className={styles.suggestionName}>
-                    <Link href={spotHref(spot.slug)}>{spot.name}</Link>
+                    <Link href={spotHref(spot.slug)} className="link-alone">
+                      {spot.name}
+                    </Link>
                   </h4>
                   <p>
                     {tt(spot.type)} ·{' '}

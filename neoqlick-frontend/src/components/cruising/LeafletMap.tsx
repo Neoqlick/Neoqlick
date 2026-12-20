@@ -23,6 +23,7 @@ import { createViewMemory, pickInitialView, readStoredView } from '@/lib/cruisin
 import type { SatelliteConfig } from '@/lib/cruising-satellite';
 import styles from './Cruising.module.css';
 import community from './CruisingCommunity.module.css';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { createMap, L, prefersReducedMotion, TYPE_GLYPH } from './leaflet-shared';
 import { MapSearch } from './MapSearch';
 import { createSpotLayer, type SpotLayer } from './spot-layer';
@@ -84,6 +85,7 @@ export default function LeafletMap({
   const tagsId = useId();
   const ratingId = useId();
   const activeId = useId();
+  const filtersId = useId();
   const container = useRef<HTMLElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<SpotLayer | null>(null);
@@ -98,6 +100,8 @@ export default function LeafletMap({
   const [tags, setTags] = useState<CruisingSpotTag[]>([]);
   const tagsRef = useRef<CruisingSpotTag[]>([]);
   const [activeOnly, setActiveOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersCount = tags.length + (activeOnly ? 1 : 0);
   /** Spot id → people there now, for entered members only. */
   const [active, setActive] = useState<Map<string, number>>(() => new Map());
   /** Spot id → active safety alerts, for entered members only. */
@@ -445,36 +449,48 @@ export default function LeafletMap({
               ))}
             </select>
           </div>
-          <details className={styles.tagFilter}>
-            <summary>
-              {tags.length > 0 ? t('tagsChosen', { count: tags.length }) : t('tagsFilter')}
-            </summary>
-            <fieldset className={styles.tagFilterList}>
-              <legend className={styles.srOnly}>{t('tagsLegend')}</legend>
-              {SPOT_TAGS.map((tag) => (
-                <div key={tag} className={styles.activeToggle}>
-                  <input
+          <button
+            type="button"
+            className={styles.filtersToggle}
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            {filtersCount > 0 ? t('filtersChosen', { count: filtersCount }) : t('filtersButton')}
+          </button>
+          {/* On a phone the tags and "active now" are behind the Filters button; from 40rem up they
+              sit in the row as they always did. */}
+          <div
+            id={filtersId}
+            className={`${styles.filtersPanel} ${filtersOpen ? styles.filtersPanelOpen : ''}`}
+          >
+            <details className={styles.tagFilter}>
+              <summary>
+                {tags.length > 0 ? t('tagsChosen', { count: tags.length }) : t('tagsFilter')}
+              </summary>
+              <fieldset className={styles.tagFilterList}>
+                <legend className={styles.srOnly}>{t('tagsLegend')}</legend>
+                {SPOT_TAGS.map((tag) => (
+                  <ChoiceRow
+                    key={tag}
                     id={`${tagsId}-${tag}`}
-                    type="checkbox"
+                    label={tg(tag)}
                     checked={tags.includes(tag)}
                     onChange={(event) => toggleTag(tag, event.target.checked)}
                   />
-                  <label htmlFor={`${tagsId}-${tag}`}>{tg(tag)}</label>
-                </div>
-              ))}
-            </fieldset>
-          </details>
-          {activeEndpoint ? (
-            <div className={styles.activeToggle}>
-              <input
+                ))}
+              </fieldset>
+            </details>
+            {activeEndpoint ? (
+              <ChoiceRow
                 id={activeId}
-                type="checkbox"
+                className={styles.activeToggle}
+                label={t('activeOnly')}
                 checked={activeOnly}
                 onChange={(event) => setActiveOnly(event.target.checked)}
               />
-              <label htmlFor={activeId}>{t('activeOnly')}</label>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
           <button
             type="button"
             className={styles.mapButton}

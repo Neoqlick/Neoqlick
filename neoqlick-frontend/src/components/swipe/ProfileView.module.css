@@ -12,6 +12,7 @@
   width: 100%;
   margin-inline: auto;
   /* The dialog asks for a lower photo, so its buttons stay in reach. */
+  max-height: var(--profile-photo-max, min(70vh, 40rem));
   max-height: var(--profile-photo-max, min(70dvh, 40rem));
   overflow: hidden;
   border-radius: var(--radius-md);

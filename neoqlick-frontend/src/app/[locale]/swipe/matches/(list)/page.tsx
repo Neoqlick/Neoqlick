@@ -51,7 +51,9 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
         {photos === null || hasLivePhoto(photos) ? t('lead') : t('leadNoPhotos')}
       </p>
       <p>
-        <a href={inboxPageUrl(locale)}>{t('inbox')}</a>
+        <a href={inboxPageUrl(locale)} className="link-alone">
+          {t('inbox')}
+        </a>
       </p>
       {matches.length === 0 ? (
         <EmptyState

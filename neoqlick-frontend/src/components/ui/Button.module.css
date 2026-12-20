@@ -150,6 +150,7 @@
 
 /* Text only, for a quiet action next to a button; still 44 px high to the touch. */
 .link {
+  min-width: 44px;
   min-height: 44px;
   padding: 0 0.25rem;
   border: 0;

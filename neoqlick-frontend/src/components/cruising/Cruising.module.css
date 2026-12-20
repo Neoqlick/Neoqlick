@@ -61,6 +61,17 @@
   font-size: var(--text-sm);
 }
 
+/* On the narrowest phones the title and "how it works" share a row, so the map starts higher. */
+@media (max-width: 24rem) {
+  .mapHead {
+    column-gap: var(--space-3);
+  }
+
+  .mapTitle {
+    font-size: 1.25rem;
+  }
+}
+
 .mapHelp > summary {
   /* 44 px to the touch. */
   display: inline-flex;
@@ -136,7 +147,42 @@
   font-size: var(--text-sm);
 }
 
-/* Phones: the filters scroll sideways in one row instead of stacking above the map. */
+/* From 40rem up the panel is not a box: its controls sit in the toolbar's row, in the order of the
+   page (selects, tags, active now, locate, count), which is also the order of the Tab key. */
+.filtersToggle {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--link);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--link-strong);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filtersToggle[aria-expanded='true'] {
+  background: var(--surface-soft);
+}
+
+.filtersToggle:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.filtersPanel {
+  display: contents;
+}
+
+/*
+ * Phones: the filters wrap into rows under the search, every one of them on screen (a row that
+ * scrolled sideways kept the tags, "active now" and the locate button out of sight). The two
+ * selects share the first row exactly.
+ */
 @media (max-width: 40rem) {
   .mapToolbar > .search {
     flex-basis: 100%;
@@ -144,18 +190,9 @@
   }
 
   .mapControls {
-    flex-wrap: nowrap;
     width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
-  .mapControls > * {
-    flex: none;
-  }
-
-  /* The two selects share the first row exactly: none of them is cut by the edge. The rest
-     starts after them, and the row scrolls to it. */
   .mapControls > .mapFilter {
     flex: 0 0 calc((100% - var(--space-3)) / 2);
     min-width: 0;
@@ -165,12 +202,43 @@
     width: 100%;
     min-width: 0;
   }
+
+  /* The tags and "active now" wait behind the Filters button, so the toolbar stays three short
+     rows (the search, the two selects, the buttons) and the map stays in view. */
+  .filtersToggle {
+    display: inline-flex;
+  }
+
+  .filtersPanel {
+    display: none;
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .filtersPanelOpen {
+    display: flex;
+  }
+
+  .mapControls > .mapStatus {
+    flex: 1 1 4rem;
+    min-width: 0;
+    white-space: normal;
+  }
 }
 
 .mapControls .activeToggle,
-.mapControls .mapButton,
-.mapControls .mapStatus {
+.mapControls .mapButton {
   white-space: nowrap;
+}
+
+/* The count wraps inside the toolbar on a phone; on wider screens it stays on one line. */
+@media (min-width: 40.0625rem) {
+  .mapControls .mapStatus {
+    white-space: nowrap;
+  }
 }
 
 .mapFilter {
@@ -254,6 +322,7 @@
 
 /* Down to the fold under the header, the title row and the toolbar. */
 .map {
+  height: calc(100vh - 14.25rem);
   height: calc(100dvh - 14.25rem);
   min-height: 20rem;
   max-height: 56rem;
@@ -261,6 +330,7 @@
 
 @media (max-width: 40rem) {
   .map {
+    height: calc(100vh - 14.75rem);
     height: calc(100dvh - 14.75rem);
   }
 }
@@ -654,6 +724,15 @@ button.marker {
   color: var(--link-strong);
 }
 
+/* The conversation's name is the link to it: 44 px high to the touch. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .convName {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .convName:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -677,6 +756,7 @@ button.marker {
   padding: var(--space-4);
   list-style: none;
   min-height: 16rem;
+  max-height: 60vh;
   max-height: 60dvh;
   overflow-y: auto;
   background: var(--surface-raised);
@@ -778,6 +858,7 @@ button.marker {
 
 @media (max-width: 40rem) {
   .map {
+    height: 60vh;
     height: 60dvh;
   }
 }
@@ -821,8 +902,7 @@ button.marker {
 }
 
 .searchInput:focus-visible,
-.searchItem:focus-visible,
-.activeToggle input:focus-visible {
+.searchItem:focus-visible {
   outline: 3px solid var(--text);
   outline-offset: 2px;
 }
@@ -887,26 +967,10 @@ button.marker {
   font-size: var(--text-sm);
 }
 
+/* The "active now" box on the map's toolbar: a ChoiceRow, 44 px high, its whole row the label. */
 .activeToggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.5rem;
   font-size: var(--text-sm);
   font-weight: 600;
-}
-
-/* 44 px to the touch. */
-@media (pointer: coarse), (max-width: 48rem) {
-  .activeToggle {
-    min-height: 2.75rem;
-  }
-}
-
-.activeToggle input {
-  width: 1.15rem;
-  height: 1.15rem;
-  accent-color: var(--color-brand);
 }
 
 /* An active spot's marker: a ring around it and the count of people there now. */
@@ -1039,6 +1103,7 @@ button.marker {
   right: 0;
   z-index: 2;
   max-width: 40rem;
+  max-height: 50vh;
   max-height: 50dvh;
   overflow-y: auto;
   padding: var(--space-2) var(--space-3);

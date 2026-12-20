@@ -1,5 +1,6 @@
 .shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: 16rem minmax(0, 1fr);
   background: var(--surface-app);
@@ -9,6 +10,7 @@
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -117,6 +119,11 @@
   padding: 2rem var(--gutter) 4rem;
 }
 
+/* The phone's menu button and its drawer; from 40rem the bar has the controls in its row. */
+.phoneMenu {
+  display: none;
+}
+
 @media (max-width: 900px) {
   /* Bar, then the page; on short pages the extra height goes to the page, not the bar. */
   .shell {
@@ -190,26 +197,32 @@
   }
 }
 
-/* Phones: logo (area label under it) and account controls on one row, the tabs below. */
-@media (max-width: 520px) {
+/*
+ * Phones: the bar is one row, the logo (its small label under it) and the menu button (44 px),
+ * with the tabs in a row of their own below. The apps, the language and signing out are in the
+ * menu the button opens (`AppMenuDrawer`), so the row never grows with a language's longer words,
+ * and signing out is two taps away. The tabs scroll sideways in one row instead of wrapping into
+ * three: the end that has more fades out, the current tab is brought in by AppNav, and the ring
+ * of a tab reached by keyboard stays inside the row.
+ */
+@media (max-width: 40rem) {
   .sidebar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'brand user'
+      'brand menu'
       'nav nav';
+    align-items: center;
     gap: 0.5rem;
     padding-bottom: 0;
   }
 
   .brandRow {
-    grid-area: brand;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.15rem;
+    display: contents;
   }
 
   .brandMain {
+    grid-area: brand;
     flex-direction: column;
     align-items: flex-start;
     gap: 0.15rem;
@@ -219,50 +232,14 @@
     font-size: 0.65rem;
   }
 
-  /*
-   * With the search button (admin): the top row keeps the logo and the account controls, and the
-   * button (44 px) starts the tabs' row, so nothing overlaps the language switcher.
-   */
-  .sidebar:has(.search) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'logo logo user'
-      'area area user'
-      'search nav nav';
-    row-gap: 0.15rem;
-  }
-
-  .brandRow:has(.search) {
-    display: contents;
-  }
-
-  .brandRow:has(.search) > :first-child {
-    grid-area: logo;
-  }
-
-  .brandRow:has(.search) > .area {
-    grid-area: area;
-  }
-
-  .search {
-    grid-area: search;
-    align-self: start;
-    margin-top: 0.35rem;
-  }
-
-  .sidebar:has(.search) .nav {
-    margin: 0.35rem -1rem 0 0;
-    padding-left: 0;
-  }
-
+  .switcherRow,
   .userBox {
-    grid-area: user;
-    margin-left: 0;
+    display: none;
   }
 
-  .userActions {
-    flex-wrap: nowrap;
-    gap: 0.4rem;
+  .phoneMenu {
+    display: block;
+    grid-area: menu;
   }
 
   .nav {
@@ -271,98 +248,70 @@
     min-width: 0;
     margin: 0 -1rem;
     padding: 0 1rem 0.5rem;
-  }
-}
-
-/*
- * The account bar on a phone, in three tidy rows: the logo (its small label under it) with the
- * language and sign-out controls centred on it; the apps button on a row of its own, which is
- * what the apps panel hangs from (it drops right under the button, over the tabs); and the tabs
- * in one row that scrolls sideways (the current one is scrolled into view by AppNav), instead of
- * three wrapped rows that pushed the page down.
- */
-@media (max-width: 40rem) {
-  .sidebar:has(.switcherRow) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'brand user'
-      'apps apps'
-      'nav nav';
-    align-items: center;
-    gap: 0.5rem;
-    padding-bottom: 0;
-  }
-
-  .sidebar:has(.switcherRow) .brandRow {
-    display: contents;
-  }
-
-  .sidebar:has(.switcherRow) .brandMain {
-    grid-area: brand;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.15rem;
-  }
-
-  .sidebar:has(.switcherRow) .userBox {
-    grid-area: user;
-    margin-left: 0;
-  }
-
-  .sidebar:has(.switcherRow) .userActions {
-    flex-wrap: nowrap;
-    gap: 0.4rem;
-  }
-
-  /* Its padding box is the bar's width, so the panel's page gutters measure from the screen edge. */
-  .switcherRow {
-    grid-area: apps;
-    position: relative;
-    margin: 0 -1rem;
-    padding: 0 1rem;
-  }
-
-  .sidebar:has(.switcherRow) .nav {
-    grid-area: nav;
-    min-width: 0;
-    margin: 0 -1rem;
-    padding: 0 1rem 0.5rem;
     overflow-x: auto;
     scrollbar-width: none;
-    /* A tab reached by keyboard scrolls clear of the fades at the ends. */
-    scroll-padding-inline: 2.5rem;
+    scroll-snap-type: x proximity;
+    /* A tab reached by keyboard or by a snap stops a gutter in from the left edge and clear of
+       the fade at the end. */
+    scroll-padding-inline: 1rem 2.5rem;
   }
 
-  .sidebar:has(.switcherRow) .list {
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .list {
     flex-wrap: nowrap;
     /* The row is as wide as its tabs, so the nav's end padding follows the last tab. */
     width: max-content;
   }
 
+  .list > li {
+    scroll-snap-align: start;
+  }
+
   /* The ring sits inside the tab: the scrolling row would clip one drawn outside it. */
-  .sidebar:has(.switcherRow) .navLink:focus-visible {
+  .navLink:focus-visible {
     outline-offset: -3px;
   }
 
-  /* AppNav says which end has more tabs: that end fades out (only the colour's opacity counts). */
-  .sidebar:has(.switcherRow) .nav[data-fade-end='true'] {
+  /*
+   * AppNav says which end has more tabs (only the colour's opacity counts in a mask). The end fades
+   * out. At the start the first rem is hidden outright and the next half rem fades in: a tab that
+   * stops at the gutter (AppNav and the snap put it there) shows nothing of the tab before it, so
+   * no word is cut off at the left edge.
+   */
+  .nav[data-fade-end='true'] {
     mask-image: linear-gradient(to right, var(--text) calc(100% - 2.5rem), transparent);
   }
 
-  .sidebar:has(.switcherRow) .nav[data-fade-start='true'] {
-    mask-image: linear-gradient(to left, var(--text) calc(100% - 2.5rem), transparent);
+  .nav[data-fade-start='true'] {
+    mask-image: linear-gradient(to right, transparent 1rem, var(--text) 1.5rem);
   }
 
-  .sidebar:has(.switcherRow) .nav[data-fade-start='true'][data-fade-end='true'] {
+  .nav[data-fade-start='true'][data-fade-end='true'] {
     mask-image: linear-gradient(
       to right,
-      transparent,
-      var(--text) 2.5rem,
+      transparent 1rem,
+      var(--text) 1.5rem,
       var(--text) calc(100% - 2.5rem),
       transparent
     );
   }
+}
+
+.menuUser {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: var(--space-4) var(--space-3) var(--space-3);
+}
+
+.menuUserName {
+  font-family: var(--font-family-display);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 /* Printing (proposals, the review poster): only the page's content, from the page's corner. */
@@ -379,12 +328,14 @@
 }
 
 /* With the sections on two rows the bar is tall: on phones and tablets it scrolls away instead of covering
-   a third of the screen. */
+   a third of the screen. (Up to 40rem the sections are one row that scrolls.) */
 @media (max-width: 900px) {
   .sidebar {
-    position: relative; /* the apps panel hangs from the bar on a phone */
+    position: relative; /* the apps panel hangs from the bar on a tablet */
   }
+}
 
+@media (min-width: 40.0625rem) and (max-width: 900px) {
   .nav {
     overflow: visible;
   }

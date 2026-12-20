@@ -116,6 +116,7 @@
   width: 100%;
   height: auto;
   margin-inline: auto;
+  max-height: min(50vh, 28rem);
   max-height: min(50dvh, 28rem);
   object-fit: cover;
   border-radius: var(--radius-md);

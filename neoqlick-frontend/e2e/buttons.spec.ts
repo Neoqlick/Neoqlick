@@ -182,7 +182,16 @@ const CASES: Case[] = [
     min: 1,
   },
   { name: 'account profile', url: (b) => accountUrl('/es/profile', b), who: 'member', min: 2 },
-  { name: 'account summary', url: (b) => accountUrl('/es', b), who: 'entered' },
+  {
+    name: 'account summary',
+    url: (b) => accountUrl('/es', b),
+    who: 'entered',
+    // On a phone the bar's sign-out is in the menu its button opens: a menu row.
+    act: async (page) => {
+      const menu = page.locator('aside button[aria-haspopup="dialog"]');
+      if (await menu.isVisible()) await menu.click();
+    },
+  },
   { name: 'account security', url: (b) => accountUrl('/es/security', b), who: 'entered' },
   { name: 'account notifications', url: (b) => accountUrl('/es/notifications', b), who: 'entered' },
   { name: 'account privacy', url: (b) => accountUrl('/es/privacy', b), who: 'entered' },

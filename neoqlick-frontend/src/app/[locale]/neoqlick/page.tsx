@@ -70,7 +70,7 @@ export default async function PortalHomePage({ params }: PageProps) {
 
   return (
     <>
-      <section className={styles.hero} aria-labelledby="portal-title">
+      <section className={styles.hero} data-clip="decor" aria-labelledby="portal-title">
         <Circles className={styles.circles} />
         <div className={styles.wrap}>
           <p className={styles.eyebrow}>{t('heroEyebrow')}</p>
@@ -135,7 +135,7 @@ export default async function PortalHomePage({ params }: PageProps) {
 
       <PortalCities locale={locale} />
 
-      <section className={styles.band} aria-labelledby="portal-account">
+      <section className={styles.band} data-clip="decor" aria-labelledby="portal-account">
         <Circles className={`${styles.circles} ${styles.circlesLight}`} />
         <div className={styles.wrap}>
           <p className={styles.bandTagline} lang="en">
@@ -156,7 +156,9 @@ export default async function PortalHomePage({ params }: PageProps) {
             <p>{t('operator', { name: TRADE_NAME })}</p>
             {legalOwner ? (
               <p>
-                <Link href="/legal">{t('legalLink')}</Link>
+                <Link href="/legal" className="link-alone">
+                  {t('legalLink')}
+                </Link>
               </p>
             ) : null}
           </div>
@@ -164,7 +166,9 @@ export default async function PortalHomePage({ params }: PageProps) {
             <h2>{t('contactTitle')}</h2>
             <p>{t('contactBody', { email: CONTACT_EMAIL })}</p>
             <p>
-              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+              <a href={`mailto:${CONTACT_EMAIL}`} className="link-alone">
+                {CONTACT_EMAIL}
+              </a>
             </p>
           </div>
         </div>

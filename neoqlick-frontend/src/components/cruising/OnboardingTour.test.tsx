@@ -96,7 +96,7 @@ describe('the onboarding tour’s username step', () => {
   it('points to the account’s profile, with and without a name in Cruising', async () => {
     for (const html of [await render(), await render({ profile: null })]) {
       expect(nicknameStep(html)).toContain(
-        '<a href="https://account.test/es/profile">Cruising.tour.nicknameLink</a>',
+        '<a href="https://account.test/es/profile" class="link-alone">Cruising.tour.nicknameLink</a>',
       );
     }
   });

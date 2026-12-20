@@ -48,6 +48,7 @@ export default async function AccountLayout({ children, params }: LayoutProps) {
       switcher={
         <AppSwitcherSlot variant="panel" current={null} locale={locale} user={user} align="start" />
       }
+      menuSwitcher={<AppSwitcherSlot variant="list" current={null} locale={locale} user={user} />}
     >
       {children}
     </AppShell>

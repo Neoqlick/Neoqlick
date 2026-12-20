@@ -575,6 +575,7 @@
     grid-template-columns: minmax(21rem, 26rem) minmax(0, 1fr);
     gap: var(--space-5);
     align-items: stretch;
+    height: min(80vh, 48rem);
     height: min(80dvh, 48rem);
   }
 }
@@ -582,6 +583,7 @@
 .stage {
   position: relative;
   aspect-ratio: 9 / 16;
+  max-height: 60vh;
   max-height: 60dvh;
   width: 100%;
   margin: 0 auto;
@@ -595,12 +597,14 @@
 /* Setup preview is more compact on phones so the form is visible right away. */
 .setupStage {
   aspect-ratio: 4 / 5;
+  max-height: 44vh;
   max-height: 44dvh;
 }
 
 @media (min-width: 48rem) {
   .setupStage {
     aspect-ratio: 9 / 16;
+    max-height: 74vh;
     max-height: 74dvh;
     position: sticky;
     top: var(--space-5);

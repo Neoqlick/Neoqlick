@@ -217,6 +217,13 @@ html[data-app-menu-open] {
 
 /* Touch targets: 44 px on phones and touch screens (:where() keeps components' own sizes). */
 @media (pointer: coarse), (max-width: 48rem) {
+  /* A link on a line of its own, not inside a sentence (a "see all", a settings link). */
+  .link-alone {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   :where(summary) {
     min-height: 44px;
     padding-block: 0.6rem;

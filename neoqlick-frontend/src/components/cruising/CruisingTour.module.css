@@ -1,7 +1,7 @@
 /*
  * Cruising: the onboarding tour. Brand tokens only.
  * A compact panel that floats over the map instead of pushing it down: at the bottom left of the
- * content column on wider screens, a bottom sheet (at most 45% of the screen, foldable) on phones.
+ * content column on wider screens, a bottom sheet (at most 38% of the screen, folded to its header on a short phone, foldable) on phones.
  * Leaflet's panes stay under it (the map is isolated at z-index 0), the header's menus over it.
  */
 
@@ -16,6 +16,7 @@
   width: min(35rem, calc(100vw - 2 * var(--gutter) - 2 * var(--space-3)));
   /* At least a quarter of the screen of map stays in view above it (the header, the title row and
      the toolbar take about 14 rem, the card sits 4 rem above the bottom). */
+  max-height: min(calc(100vh - 12rem), max(16rem, calc(75vh - 19rem)));
   max-height: min(calc(100dvh - 12rem), max(16rem, calc(75dvh - 19rem)));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -33,12 +34,17 @@
 }
 
 @media (max-width: 40rem) {
+  .title {
+    font-size: var(--text-sm);
+  }
+
   .tour {
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
-    max-height: 45dvh;
+    max-height: 38vh;
+    max-height: 38dvh;
     padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
     border-width: 1px 0 0;
     border-top: 3px solid var(--link);

@@ -3022,6 +3022,8 @@
       "safetyLegend": "Safety alert",
       "tagsFilter": "What it’s like",
       "tagsChosen": "{count, plural, one {What it’s like · # chosen} other {What it’s like · # chosen}}",
+      "filtersButton": "Filters",
+      "filtersChosen": "Filters · {count}",
       "tagsLegend": "Show only spots with all of these",
       "groupLabel": "{count, plural, one {# spot, zoom in} other {# spots, zoom in}}",
       "groupDetails": "{count, plural, one {# spot} other {# spots}} ({details}), zoom in",

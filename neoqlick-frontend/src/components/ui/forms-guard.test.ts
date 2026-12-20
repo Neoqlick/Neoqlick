@@ -23,7 +23,6 @@ const OWN_CONTROLS: Record<string, string> = {
   'components/swipe/ArchiveScreen.tsx': 'a selection tick over each photo of the archive',
   'components/videochat/GroupCall.tsx': 'the call’s own controls, on a dark surface',
   'components/videochat/VideochatRoom.tsx': 'the call’s own controls, on a dark surface',
-  'components/cruising/LeafletMap.tsx': 'the map’s layer switches, inside the map',
   'components/app/AvatarUpload.tsx': 'a hidden input behind a button of its own (the avatar)',
   'components/adult/VerificationActions.tsx': 'the verification panel’s own picker',
   'app/[locale]/admin/videochat/ModerationKeys.tsx': 'a select-all tick in an admin table',
