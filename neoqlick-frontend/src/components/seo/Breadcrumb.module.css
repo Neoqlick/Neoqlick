@@ -1,7 +1,7 @@
 .list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.5rem;
+  gap: 0 var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -11,7 +11,7 @@
 .item + .item::before {
   content: '›';
   content: '›' / '';
-  margin-right: 0.5rem;
+  margin-right: var(--space-2);
 }
 
 /* A finger needs 44 px: the links of the trail get that height on phones and touch screens. */
