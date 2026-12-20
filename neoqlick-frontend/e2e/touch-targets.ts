@@ -59,7 +59,10 @@ export async function smallTargets(page: Page): Promise<TargetFault[]> {
     // link's wrapper (a name inside a `span`), so climb the inline-level ancestors up to the first
     // block and look for text among their siblings.
     const inRunningText = (el: Element) => {
-      if (getComputedStyle(el).display !== 'inline') return false;
+      // Inline itself, or the item of an inline-level flex box (the browser makes it a block).
+      const inlineLevel = (node: Element) => getComputedStyle(node).display.startsWith('inline');
+      const parentOfEl = el.parentElement;
+      if (!inlineLevel(el) && !(parentOfEl && inlineLevel(parentOfEl))) return false;
       let node: Element | null = el;
       while (node?.parentElement) {
         const parent: Element = node.parentElement;
@@ -70,7 +73,7 @@ export async function smallTargets(page: Page): Promise<TargetFault[]> {
             (child.textContent ?? '').trim().length > 0,
         );
         if (hasText) return true;
-        if (!getComputedStyle(parent).display.startsWith('inline')) return false;
+        if (!inlineLevel(parent)) return false;
         node = parent;
       }
       return false;
