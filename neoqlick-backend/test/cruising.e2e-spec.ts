@@ -610,12 +610,15 @@ describe('Cruising (e2e)', () => {
     expect(await item()).toMatchObject({ reviewCount: 0, updatedAt: '2026-03-04' });
 
     // The team's own change to the page does move it.
+    const dayBefore = new Date().toISOString().slice(0, 10);
     await request(server())
       .patch(`/v1/admin/cruising/spots/${spot.id}`)
       .set(admin.auth)
       .send({ description: 'Corrected again by the team.' })
       .expect(204);
-    expect((await item()).updatedAt).toBe(new Date().toISOString().slice(0, 10));
+    // Either day, so a run across midnight UTC cannot fail.
+    const dayAfter = new Date().toISOString().slice(0, 10);
+    expect([dayBefore, dayAfter]).toContain((await item()).updatedAt);
   });
 
   it('limits reviews to 10 a day, creating or editing', async () => {
