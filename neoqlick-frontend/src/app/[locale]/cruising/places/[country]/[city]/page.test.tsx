@@ -82,6 +82,7 @@ function city(slug: string, name: string) {
     countryCode: 'ES',
     city: name,
     citySlug: slug,
+    indexableCount: 3,
     items: [spot('1', 'SAUNA'), spot('2', 'BAR_CLUB'), spot('3', 'SAUNA')],
   };
 }
@@ -162,6 +163,7 @@ describe('the city page', () => {
   it('sends noindex, follow for a city below 3 spots, and keeps its canonical', async () => {
     api.cities['ES/vera'] = {
       ...city('vera', 'Vera'),
+      indexableCount: 2,
       items: [spot('1', 'SAUNA'), spot('2', 'BAR_CLUB')],
     };
     const meta = await generateMetadata({
@@ -181,6 +183,7 @@ describe('the city page', () => {
   it('counts only indexable spots: 3 LIVE spots of which 2 are indexable is noindex, follow', async () => {
     api.cities['ES/vera'] = {
       ...city('vera', 'Vera'),
+      indexableCount: 2,
       items: [
         spot('1', 'SAUNA'),
         spot('2', 'BAR_CLUB'),
@@ -196,6 +199,24 @@ describe('the city page', () => {
     expect(html).not.toContain('application/ld+json');
     // The visible list keeps the thin spot.
     expect(html).toContain('Place 3');
+  });
+
+  it('judges by the whole city: 250 indexable, only 2 of them among the spots listed, is indexed', async () => {
+    api.cities['ES/vera'] = {
+      ...city('vera', 'Vera'),
+      indexableCount: 250,
+      items: [
+        spot('1', 'SAUNA'),
+        spot('2', 'BAR_CLUB'),
+        spot('3', 'SAUNA', { descriptionLength: 0 }),
+      ],
+    };
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'vera' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(meta.robots).toBeUndefined();
+    expect(await render('vera')).toContain('application/ld+json');
   });
 
   it('lists only the indexable spots in the ItemList, and all of them on the page', async () => {

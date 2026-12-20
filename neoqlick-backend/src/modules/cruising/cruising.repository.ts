@@ -497,25 +497,48 @@ export class CruisingRepository implements AdultAppStore {
     }));
   }
 
-  /** The description length of each LIVE spot of a city, by id: what its page needs to count. */
-  async cityDescriptionLengths(
-    countryCode: string,
-    citySlug: string,
-  ): Promise<Map<string, number>> {
-    const rows = await this.prisma.$queryRaw<{ id: string; description_length: number }[]>`
-      SELECT s.id, ${DESCRIPTION_LENGTH_SQL} AS description_length
+  /**
+   * The best rated LIVE spots of a city, each with its description's length (not the text), and
+   * `indexableCount`, how many of the city's LIVE spots in all are indexable (the whole city, not
+   * only the `take` returned: the sitemap and the places list count the same way). One query: the
+   * window runs before the limit.
+   */
+  async citySpots(countryCode: string, citySlug: string, take: number) {
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        slug: string;
+        name: string;
+        type: CruisingSpotType;
+        lat: unknown;
+        lng: unknown;
+        rating_avg: unknown;
+        rating_count: number;
+        city: string;
+        description_length: number;
+        indexable_count: number;
+      }[]
+    >`SELECT s.id, s.slug, s.name, s.type::text AS type, s.lat, s.lng, s.rating_avg,
+        s.rating_count, s.city,
+        ${DESCRIPTION_LENGTH_SQL} AS description_length,
+        (count(*) FILTER (WHERE ${SPOT_INDEXABLE_SQL}) OVER ())::int AS indexable_count
       FROM cruising_spots s
-      WHERE s.status = 'LIVE' AND s.country_code = ${countryCode} AND s.city_slug = ${citySlug}`;
-    return new Map(rows.map((row) => [row.id, row.description_length]));
-  }
-
-  citySpots(countryCode: string, citySlug: string, take: number) {
-    return this.prisma.cruisingSpot.findMany({
-      where: { status: 'LIVE', countryCode, citySlug },
-      orderBy: [{ ratingAvg: 'desc' }, { ratingCount: 'desc' }, { id: 'asc' }],
-      take,
-      select: { ...spotSummarySelect, city: true },
-    });
+      WHERE s.status = 'LIVE' AND s.country_code = ${countryCode} AND s.city_slug = ${citySlug}
+      ORDER BY s.rating_avg DESC, s.rating_count DESC, s.id ASC
+      LIMIT ${take}`;
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      type: row.type,
+      lat: row.lat,
+      lng: row.lng,
+      ratingAvg: row.rating_avg,
+      ratingCount: row.rating_count,
+      city: row.city,
+      descriptionLength: row.description_length,
+      indexableCount: row.indexable_count,
+    }));
   }
 
   /**

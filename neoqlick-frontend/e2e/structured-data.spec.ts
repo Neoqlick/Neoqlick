@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { adminHeaders, API_URL, neoqlickUrl, runTag } from './helpers';
+import { cruisingSitemapPaths, type SitemapSpot } from '../src/lib/cruising-indexing';
 
 /*
  * Structured data (JSON-LD): every block of the portal, a country, a city, a spot and the video chat
@@ -221,4 +222,47 @@ test('a page that is not indexed carries no structured data', async ({ page, bas
   // The same pages when indexed do carry blocks (the tests above), so the count is the gate.
   await page.goto(`${cruising}/es/places/es/${fixture.citySlug}`);
   await expect(blocks(page).first()).toBeAttached();
+});
+
+test('a city of 3 LIVE spots with only 2 indexable is noindex, has no structured data and is not in the sitemap', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const tag = runTag();
+  const city = `Ldtwo ${tag}`;
+  const indexable = [
+    await createSpot(request, { name: `Ld a ${tag}`, type: 'SAUNA', city, description: LONG }),
+    await createSpot(request, { name: `Ld b ${tag}`, type: 'PARK', city, description: LONG }),
+  ];
+  const thin = await createSpot(request, {
+    name: `Ld c ${tag}`,
+    type: 'BAR_CLUB',
+    city,
+    description: 'Short.',
+  });
+  const citySlug = await citySlugOf(request, city);
+
+  // The API says what the page reads: 3 spots listed, 2 indexable.
+  const api = await request.get(`${API_URL}/cruising/places/es/${citySlug}`);
+  expect(await api.json()).toMatchObject({ indexableCount: 2 });
+
+  const cruising = neoqlickUrl('cruising', baseURL);
+  await page.goto(`${cruising}/es/places/es/${citySlug}`);
+  await expect(page.locator('h1')).toHaveCount(1);
+  expect(await robots(page)).toBe('noindex, follow');
+  await expect(blocks(page)).toHaveCount(0);
+
+  // The sitemap: the data the website builds it from, through the same rule, leaves the city out
+  // and keeps the two indexable spots (so the absence is not an empty list).
+  const data = (await (await request.get(`${API_URL}/cruising/sitemap`)).json()) as {
+    items: SitemapSpot[];
+  };
+  const paths = cruisingSitemapPaths(data.items).map((entry) => entry.path);
+  expect(paths).not.toContain(`/places/es/${citySlug}`);
+  expect(paths).not.toContain(`/spots/${thin}`);
+  for (const slug of indexable) expect(paths).toContain(`/spots/${slug}`);
+  // And the served file, which may hold a copy kept for a few minutes, does not list the city.
+  const served = await (await request.get(`${cruising}/sitemap.xml`)).text();
+  expect(served).not.toContain(`/places/es/${citySlug}<`);
 });

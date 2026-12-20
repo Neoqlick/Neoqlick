@@ -18,15 +18,26 @@ export function isCityIndexable(indexableCount: number): boolean {
 }
 
 /**
+ * The count to judge by: the indexable count when the API gave a number, else (a missing or odd
+ * value, such as an API older than the field) the LIVE count, the rule before indexable counts
+ * existed. Never `NaN`, never a string.
+ */
+export function usableCount(indexableCount: unknown, liveCount: unknown): number {
+  if (typeof indexableCount === 'number' && Number.isFinite(indexableCount)) return indexableCount;
+  return typeof liveCount === 'number' && Number.isFinite(liveCount) ? liveCount : 0;
+}
+
+/**
  * At least one indexed city, or at least 3 indexable spots in all. The counts are of indexable
  * spots only: a country of cities with 3 spots each, two of them indexable in all, is not indexed.
+ * A city without a usable `indexableCount` counts by its LIVE `count`.
  */
-export function isCountryIndexable(country: { cities: { indexableCount: number }[] }): boolean {
-  const total = country.cities.reduce((sum, city) => sum + city.indexableCount, 0);
-  return (
-    total >= MIN_COUNTRY_SPOTS ||
-    country.cities.some((city) => isCityIndexable(city.indexableCount))
-  );
+export function isCountryIndexable(country: {
+  cities: { indexableCount?: unknown; count?: unknown }[];
+}): boolean {
+  const counts = country.cities.map((city) => usableCount(city.indexableCount, city.count));
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return total >= MIN_COUNTRY_SPOTS || counts.some((count) => isCityIndexable(count));
 }
 
 /**

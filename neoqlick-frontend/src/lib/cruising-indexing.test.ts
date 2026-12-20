@@ -7,6 +7,7 @@ import {
   isSpotIndexable,
   MIN_SPOT_DESCRIPTION,
   thinPageRobots,
+  usableCount,
   type SitemapSpot,
 } from './cruising-indexing';
 
@@ -27,6 +28,21 @@ describe('the index threshold', () => {
     expect(isCountryIndexable(country())).toBe(false);
     // Cities of 3 LIVE spots each, 2 indexable in all: nothing to rank.
     expect(isCountryIndexable(country(1, 1, 0))).toBe(false);
+  });
+
+  it('falls back to the LIVE count when the indexable count is missing or not a number', () => {
+    expect(usableCount(2, 9)).toBe(2);
+    expect(usableCount(0, 9)).toBe(0);
+    for (const odd of [undefined, null, '3', Number.NaN, Infinity, {}]) {
+      expect(usableCount(odd, 5)).toBe(5);
+    }
+    expect(usableCount(undefined, undefined)).toBe(0);
+    // A country read from an API without the field counts by the LIVE spots, as before.
+    expect(isCountryIndexable({ cities: [{ count: 3 }] })).toBe(true);
+    expect(isCountryIndexable({ cities: [{ count: 1 }, { count: 1, indexableCount: '5' }] })).toBe(
+      false,
+    );
+    expect(isCountryIndexable({ cities: [{ count: 4, indexableCount: 2 }] })).toBe(false);
   });
 
   it('indexes a spot with a description of 40 characters, or with a review', () => {
