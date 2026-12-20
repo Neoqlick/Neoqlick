@@ -334,6 +334,7 @@ In-process timers (`setInterval`, unref'd), one API instance. They are idempoten
 | Adult: delete expired banned-email hashes, orphan verification photos, expired decision holds and quarantined files past their 90 days (logged first, one conditional delete per row); the file jobs run hourly with the first run a few minutes after boot, because a daily timer that every deploy resets might never fire | hourly |
 | Planned ([What the cleanup deletes](#what-the-cleanup-deletes)): delete notifications past their 30 days | hourly |
 | Calls ([Video calls from a conversation or a match](#video-calls-from-a-conversation-or-a-match)): delete call logs past their 30 days (hourly); end rings past their time, close hidden rings and fail calls with no room (the minute sweep, a backstop for the per-call ring timer) | hourly, every minute |
+| Planned ([Importing OpenStreetMap venues (planned)](#importing-openstreetmap-venues-planned)): take the oldest queued OpenStreetMap import run (one at a time), mark a run stuck for 2 hours failed | 1 minute |
 | Error log cleanup | daily |
 | Built ([Swipe social scheduled jobs and failure behaviour](#swipe-social-scheduled-jobs-and-failure-behaviour)): Flash expiry, file deletion and the held term; catch-up of stray files; social cleanup of Flash rows. Built: Now availability expiry and the end of those who lost good standing (every minute), and the start counters (hourly). Built: the views and the reactions of what ended, deleted in batches by `expireFlashes`. **Planned:** the watchdog; the rest of social cleanup (cases, notices, log entries, counters) | 5 minutes; 1 minute; hourly; twice a day |
 | Live ([Swipe Live (Directos)](#swipe-live-directos)): end streams older than 2 hours and sweep expired tickets; delete ended rows older than 30 days. The same minute job closes rooms with no active row, ends streams whose host is gone for more than the grace time or no longer allowed (standing, or an open MINOR report from another source), disconnects viewers out of standing and forgets what closed rooms kept after 30 minutes | 1 minute; 6 hours |
@@ -1554,7 +1555,7 @@ Worldwide, six languages: a directory of gay cruising spots on a map with member
 - **Places and spot pages:** `/places`, `/places/<country>/<city>`, `/spots/<slug>` are public and indexed (JSON-LD `Place`, canonical and hreflang on the app's host); `GET /cruising/sitemap` feeds the sitemap.
 - **Own content for some cities (Madrid and Barcelona first):** `src/content/cities` holds, per city (`es/madrid`, `es/barcelona`) and per language (all six), an introduction, a paragraph on how the places are grouped, four safety and respect notes and five frequently asked questions, all written by hand and general (no claim about a venue, hours, prices, crime or police). The shape is typed and complete in six languages, so a city is added by adding a file and one line to the index; a city without one renders as before. The page adds what only the data can say: the places by type with their counts (the type links are the page's own filter) and links to truly nearby cities (a configured slug list, kept to slugs the places list has; Barcelona: Sitges), or, when a city has none nearby (Madrid), to the country's largest cities by count; the section is skipped when there is nothing to link. The text never claims that the team checked every place (team imports skip the review queue), says the date of birth is checked at sign-up and only the year kept, and says the map's tiles come from OpenStreetMap's servers. Neither the text nor these sections describe outdoor spots or encourage anything unlawful: they remind of the law, consent, no minors, privacy, sexual health and the safety timer. The questions are also sent as `FAQPage` JSON-LD built from the very array that is rendered, so the markup equals the visible text. A filtered view (`?type=`) shows neither the long text nor the JSON-LD: it is `noindex` and canonical to the city, and repeating them there would only duplicate the page. The texts speak to the reader as the app does (tu in French and Portuguese, du in German) and use the app's own labels (the "Check on me" timer and its translations), which a test reads from the messages. Like the translations in [Languages](#languages), the Madrid and Barcelona texts are pending review by native speakers, and a new city's text needs that review before it ships.
 - **Search:** `GET /cruising/search?q=` returns up to 8 places and 8 spots (text only, nothing about the searcher's position). Map filters: type, tags, minimum rating.
-- **Seeding:** the team adds spots without the review queue: `POST /admin/cruising/spots` and `POST /admin/cruising/spots/import` (CSV or GeoJSON, ≤ 2 MB and 500 rows, dry run, duplicates within 100 m skipped (a sauna, bar/club or cinema is skipped as a duplicate only when one of the same type within 100 m also has a matching name (case, accents and punctuation ignored; one name containing the other counts), because several bars and saunas stand within 100 m on one street; outdoor spots keep one place per 100 m), one transaction).
+- **Seeding:** the team adds spots without the review queue: `POST /admin/cruising/spots` and `POST /admin/cruising/spots/import` (CSV or GeoJSON, ≤ 2 MB and 500 rows, dry run, duplicates within 100 m skipped (a sauna, bar/club or cinema is skipped as a duplicate only when one of the same type within 100 m also has a matching name (case, accents and punctuation ignored; one name containing the other counts), because several bars and saunas stand within 100 m on one street; outdoor spots keep one place per 100 m), one transaction). Venues from OpenStreetMap do not use this path: they have their own queue, notice and updates ([Importing OpenStreetMap venues (planned)](#importing-openstreetmap-venues-planned)).
 
 **Social.**
 - **Profile:** `nickname` (unique, 3 to 20 of `[a-z0-9_]`, reserved words refused), `bio` ≤ 160, `country`, `lookingFor` (CHAT · FRIENDS · DATES · FUN · GROUP), `showAge`. A nickname is needed for check-ins and messages; it can be changed at any time with no limit, and the old one stays reserved for its owner for 14 days (`CruisingNicknameChange`). It mirrors the account's username and is changed on the account ([One profile for the three apps](#one-profile-for-the-three-apps)); the pages call it "username". Conversations, blocks, reports and check-ins follow the account, not the nickname.
@@ -1579,6 +1580,327 @@ Worldwide, six languages: a directory of gay cruising spots on a map with member
 **Profile pages.** A member's profile (`cruising.neoqlick.com/<username>`, [Host table and routing](#host-table-and-routing); the route is `/members/:nickname`, which still answers for a username that equals a page address) is anchored sections under a sticky sub-nav (server-rendered, no JavaScript needed), `noindex`, with the short address as its canonical and no `hreflang` (the address has no language); every link to a member in the app, the emails and the pushes uses the short address (none carries a profile today). One's own is an overview (`/me`: a running "Check on me" timer as `#timer`, first; the member's card as others see it with Edit and See my profile; what is missing, as a meter and gaps (the username and the country lead to the account); the Verified badge, offered apart and never counted; the sections with the state of each; no sub-navigation of its own; a member with no name in Cruising has no profile for the API, so no card, no meter and no gaps, only the notice to choose a username in the account) plus one page per section (`/me/profile`, `/me/media`, `/me/verification`, `/me/notifications`, `/me/safety`, `/me/privacy`) with the list of sections at the left, all behind the same gate, `noindex`. The username and country shown on `/me/profile` are the account's, read from it. `/me/media` and `/me/verification` need a username (without one they go to `/me`). The emails keep linking to `/me#timer` (shown on the overview without JavaScript; any member can run a timer) and `/health`; the anchors of the old single page (`#health`, `#safety-contacts`, `#me-media`, `#me-verification`, `#me-visits`, `#me-favorites`…) are moved to their section's page by a small client script on the overview, which only follows sections the member can open (otherwise it would loop), and the overview links to every section as the fallback.
 
 **Privacy.** The date of birth is not stored; the device's position never reaches the API; the export includes the profile, spots proposed, reviews, reports made, check-ins, messages, favourites, alerts, meetups, trips, album grants, room messages. Deleting the account deletes the profile, reviews, reports made and conversations; spots stay with `createdById` null. The privacy policy names the special category data, what is kept and for how long, OVHcloud as the only processor, the rights, and that the map's tiles come from the OpenStreetMap Foundation's servers, which receive the visitor's IP and the tile requested.
+
+#### Importing OpenStreetMap venues (planned)
+
+Nothing here is built. The team imports the public OpenStreetMap record of gay venues (saunas, bars and clubs, cinemas) into Cruising so that city pages have real content. The import stores a venue's public coordinates and public tags and nothing about members. Every spot it creates starts PENDING, and the team publishes it one by one or in small bulk steps. The owner's decisions (2026-12-19): public data, attributed, reviewed by the team, Spanish-speaking countries first. Location data is decided feature by feature ([Principles](#principles)); this feature's answer is "OSM import: what is stored and what is not".
+
+##### OSM import: source, query and run
+
+**Source: country extracts from Geofabrik, not the Overpass API.**
+- The public Overpass instance's own wiki page says "This server is for use by the OSM community only" and that commercial use is against its policy in almost all cases (<https://wiki.openstreetmap.org/wiki/Overpass_API>, read 2026-12-20). Neoqlick shows ads ([Ads (ExoClick)](#ads-exoclick)), so it is not a clean use. The volume limits of the public instance (about 10,000 requests and about 1 GB a day, <https://dev.overpass-api.de/overpass-doc/en/preface/commons.html>) would not be the problem. Another public instance would need its own policy read, and a self-hosted Overpass is far too much for a few hundred rows a country.
+- Geofabrik publishes per-country extracts of the OSM database, "normally updated every day", marked "License: ODbL 1.0" and without user names, user ids or changeset ids (<https://download.geofabrik.de/>, read 2026-12-20). The page states no download limit. The job downloads one file per run, never in parallel; **the terms of the download server are to be checked again when the job is built**. The exact path of each country's extract (for example `europe/spain-latest.osm.pbf`) is **to be verified against the index then**. The code holds a fixed table from country code to one or more paths, and a country missing from it is refused. A large country is several sub-region files (the table lists them), run as one run: each file is downloaded, filtered and deleted in turn, elements are joined by OSM key, and the shrink rule below applies per file.
+- The cost is a heavier job. The API image gains the `osmium` command-line tool (the package of the image's base distribution; its version is noted in `deploy/README.md` when added, as for Cruising's `ffmpeg`), and the job needs disk for one extract at a time. It checks `Content-Length` first (an extract over 4 GB is refused) and refuses to start when the free disk after the download would be under `DISK_LOW_GB`. It deletes the file when it ends and removes strays at boot. The work folder `OSM_WORK_DIR` is a volume of its own in the Compose file (not the container's writable layer), mode 0700, so a large extract never fills the container's disk.
+- **Fetch rules.** Only `https://download.geofabrik.de/` (`OSM_EXTRACT_BASE_URL`, a setting and not a feature flag), redirects followed by hand, at most 3, and only to the same host or to a host on a fixed list of Geofabrik's own mirrors kept in code (https only, checked on every hop, so a redirect can never take the job to an arbitrary host). The `-latest` addresses are known to redirect (to dated files, and for at least one country to a mirror on another host): **that, and that the conditional request survives the redirect, is to be verified when the job is built**. The job sends `If-Modified-Since` on every hop and, if a hop drops it, compares the final file's `Last-Modified` before it downloads the body. The `User-Agent` `Neoqlick/1.0 (+https://neoqlick.com; hello@neoqlick.com)` (the product's contact address, no personal data, the string [Swipe](#swipe)'s place search already sends) and no other identifying header. A conditional request (`If-Modified-Since` with the `Last-Modified` of the country's baseline) skips an unchanged file: the run ends `UNCHANGED`. **The baseline is the last non-dry run that ended `DONE`.** A dry run never sets it, so a dry run followed by the real run on the same day imports normally, and a `FAILED` run never blocks a retry. A country is fetched for a real run at most once every 24 hours, counted from its last non-dry `DONE` or `UNCHANGED` run; `force` skips that wait and the conditional request (for a re-run after a fix).
+
+**What is extracted.** One `osmium tags-filter` over the extract (keeping the venue tags above, and `amenity=school`, `kindergarten`, `childcare` and `leisure=playground` for the school check below), an `osmium export` that keeps version and timestamp, then the rules in code. An element is a node, a way or a relation; a way or a relation gets the centre of its bounding box, rounded to 5 decimals.
+
+| Tag | Counts as a gay venue? |
+|---|---|
+| `lgbtq=primary` | Yes: the place mainly serves an LGBTQ+ audience |
+| `lgbtq=only` | Yes |
+| `gay=yes`, `gay=only`, `gay=primary` | Yes, as the legacy key. The OSM wiki calls `gay=*` obsolete and `lgbtq=*` its replacement (<https://wiki.openstreetmap.org/wiki/Key:lgbtq>) but does not list the values `gay` took, so **these three values are to be checked against taginfo when the job is built** |
+| `lgbtq=welcome` | No. It only says LGBTQ+ people are welcome (a flag, a statement), which a mainstream bar can say |
+| `lgbtq=yes`, `lgbtq=friendly` | No. The wiki lists both as tagging mistakes (`primary` and `welcome` were meant) and the import never guesses which |
+| `lgbtq=no`, `gay=no`, anything else | No |
+
+Then the element's own tags decide the kind, in this order:
+
+| OSM tags | Spot `type` | Spot `tags` added |
+|---|---|---|
+| `leisure=sauna` | `SAUNA` | `INDOOR` |
+| `amenity=bar`, `pub`, `nightclub` | `BAR_CLUB` | `INDOOR`, and `NIGHT` for a nightclub |
+| `amenity=cinema` | `CINEMA` | `INDOOR` |
+| anything else (a restaurant, a shop, a hotel, a beach) | not imported, counted as `skippedKind` | |
+
+`wheelchair=yes` adds `ACCESSIBLE`. `GLORY_HOLES` and `DARKROOM` are never taken from OSM: they claim what happens inside, which the team checks first-hand.
+
+**Outdoor spots are not imported.** OSM has no agreed tag for a cruising area (**the tags people use are to be checked on taginfo when the job is built; this spec trusts none**), and a point in a park or on a beach is where a mistake or a vandal's edit puts a place near children. Outdoor spots keep coming from members' proposals and the team's own knowledge, through the review queue. A `gay=*` or `lgbtq=*` tag on a park, a beach, a nature reserve or a `highway` is skipped as `skippedKind`.
+
+**Countries, in this order.** First Spain (`ES`), Mexico (`MX`), Argentina (`AR`), Colombia (`CO`), Chile (`CL`) and Peru (`PE`); then the other Spanish-speaking countries of `PLACE_COUNTRIES` (`VE`, `EC`, `GT`, `CU`, `BO`, `DO` and the rest of that list); then France, Belgium, Switzerland, Germany, Austria, Italy, Portugal and Brazil; then the United States, the United Kingdom and the Netherlands. The order is the team's choice and not enforced by code. What code enforces: **a country must be in `PLACE_COUNTRIES`**, because places accept only those countries ([Cruising](#cruising)); anything else is 400. Each country is its own run, started by hand. The team reads the counts and the first 20 candidates of a country's first run before approving any of them.
+
+**How it runs.**
+- **Admin-triggered, never on a request.** `POST /admin/cruising/osm/runs` creates a `CruisingOsmImportRun` row (`QUEUED`) and answers 202. An in-process timer ([Background work](#background-work)) checks once a minute, takes the oldest `QUEUED` run and does the download, the filter and the writes. Nothing runs on a page view, a map move or a member's request, and no schedule starts a run: re-running a country is the team's decision.
+- **One run at a time for the whole API**, enforced by the rows' status: a second `POST` while one is `QUEUED` or `RUNNING` is 409 `OSM_RUN_BUSY`. A run still `RUNNING` when the API boots (the process died) is marked `FAILED` (`RESTART`) at once, and a run `RUNNING` for more than 2 hours (a hung job) by the next sweep. The job is idempotent: a run that fails half-way leaves the rows it wrote valid, and the next run reconciles by OSM id.
+- **Dry run.** `dryRun: true` does everything except write venues and spots, and puts the counts and the first 50 candidates (name, kind, city, distance to a duplicate) in the run's `summary`, so the team sees a country before anything is created.
+- **A failure never flags data.** A download error, a timeout (20 minutes for the whole run), a bad file or an `osmium` exit code other than 0 ends the run `FAILED` with a short code in `error` (no stack, no path) and **flags nothing as gone**.
+
+##### OSM import: licence and attribution
+
+**What the licence says**, read from the Open Database License 1.0 text (<https://opendatacommons.org/licenses/odbl/1-0/>) on 2026-12-20. This spec cites nothing the text does not say.
+- **The notice (section 4.3).** Whoever publicly uses a Produced Work must include a notice that the content came from the database and is available under the ODbL, with the database name and the licence linked (the licence's example: "Contains information from DATABASE NAME, which is made available here under the Open Database License (ODbL)"). The OpenStreetMap Foundation's guidelines (<https://osmfoundation.org/wiki/Licence/Attribution_Guidelines>) say the credit names OpenStreetMap, makes clear the data is under the Open Database License, may link the word "OpenStreetMap" to `openstreetmap.org/copyright`, that "© OpenStreetMap contributors" is still acceptable, and that on an interactive map any corner is acceptable.
+- **Share-alike (section 4.4).** A Derivative Database that is publicly used must be under the ODbL or a later or compatible licence. The text defines extraction or re-utilisation of the whole or a Substantial part of the contents into a new database as a Derivative Database ("Substantial" is substantial in quantity or quality or both, and repeated, systematic extraction of insubstantial parts may amount to it). A Produced Work from a Derivative Database also brings the obligation. Section 4.5 says a Collective Database need not be under the ODbL, though the ODbL still applies to the part that came from OSM, and that internal use is not public use.
+- **Access (section 4.6).** Whoever publicly uses a Derivative Database, or a Produced Work from one, must offer recipients a machine-readable copy of it or a file of the alterations (or the method used to make them), free when distributed online.
+- **Conveying the database (section 4.2).** Whoever publicly conveys the database must include a copy of the licence (or a link to it) and keep intact the notices that refer to it.
+- **Produced Works (section 4.5).** Using the database to create a Produced Work does not by itself create a Derivative Database for the purposes of share-alike (section 4.4).
+- **No extra terms (sections 4.7 and 4.8).** The licence does not allow terms or technical measures that restrict its rights, and it forbids sublicensing.
+
+**What Neoqlick does about it.**
+1. **Imported data is identifiable.** Every imported venue has a `CruisingOsmVenue` row (below) with the OSM element's type, id and version, the time of its last edit in OSM and the allow-listed tags used. A spot with such a row is "from OpenStreetMap"; nothing else is.
+2. **The notice.** The page of an imported spot, the places list and a city page that show one, and the spot's panel on the map show "Venue data © OpenStreetMap contributors", with "OpenStreetMap" linking to `https://www.openstreetmap.org/copyright` and "ODbL" linking to the licence. The spot's own page also links the element (`https://www.openstreetmap.org/node/<id>`, `/way/<id>` or `/relation/<id>`), so a visitor can correct it at the source. The map keeps the tile layer's credit. **While Satellite is on, the layer's attribution replaces OpenStreetMap's** ([Cruising](#cruising)); a map that shows imported venues then still adds "Venue data © OpenStreetMap contributors" to its attribution control, so the credit never depends on the layer. The wording and links live in one place in the website and are translated into the six languages.
+3. **Share-alike is met with an open file.** Owner's decision (2026-12-20): the licence is read narrowly. Only the OSM-derived data of the imported venues (the fields that came from OSM, with the team's corrections to them) is a Derivative Database published under the ODbL, and the file covers only that. There is no legal-review step before the first import. The file is `GET /cruising/osm/data`, public, served on Cruising's host by the website ([OSM import: routes and limits](#osm-import-routes-and-limits)). It is a GeoJSON file whose top-level properties carry the licence URI (`https://opendatacommons.org/licenses/odbl/1-0/`) and the credit "© OpenStreetMap contributors" with its link (the notice that section 4.2 asks to keep), and the page that links to it repeats both. For each LIVE imported spot it holds the OSM type, id and version, and the fields that came from OSM as Neoqlick publishes them (name, kind, city, coordinates, opening hours, website). **For a spot that was merged into an existing one it holds the OSM id and version and only the fields that were filled from OSM, never a name, a pin or any text a member or the team wrote.** A merged spot whose position was not filled from OSM has `geometry: null` in its feature (GeoJSON allows it), so the member's pin is never put in the file. It holds nothing from members (no review, rating, check-in, report, note, author or tip) and no PENDING, REJECTED, HIDDEN or REMOVED spot. Every notice above and the footer of Cruising's places pages link to the file directly, at `/osm-data.geojson` on Cruising's host, and the licence URI and the OSM credit are repeated in the footer line next to that link.
+4. **Member content is not OSM-derived.** Spots, reviews, ratings and proposals share the `CruisingSpot` table with imported venues, but what members write is not taken from OSM's contents, so the file never takes it and the spots table is not offered. What is OSM-derived is tracked per spot: the `CruisingOsmVenue` row says which fields came from OSM (`osmFields`) and the file is built from exactly those. The site's terms never restrict reuse of the OSM-derived data (section 4.7): the terms of Cruising say that the data in this file is under the ODbL, and nothing in them (no no-scraping or no-reuse clause) applies to it.
+5. **Descriptions are not copied from anywhere.** The team writes them ([OSM import: SEO](#osm-import-seo)).
+
+##### OSM import: what is stored and what is not
+
+- **Stored:** the OSM element's type, id, version and edit time; its public coordinates (5 decimals, like every spot); and these public tags only: `name`, `lgbtq`, `gay`, `amenity`, `leisure`, `wheelchair`, `opening_hours`, `website`, `contact:website`, `addr:city`. Any other tag is dropped before the write.
+- **Never read or stored:** `phone`, `contact:phone`, `email`, `contact:email`, social-network keys, `description`, `note`, `operator`, `addr:street`, `addr:housenumber`, `addr:postcode` and any other `contact:*`. The city and the pin are enough for a place page; a street address is the line that Swipe's place search also never crosses ([Creating and editing a Flash](#creating-and-editing-a-flash)).
+- **Nothing about members.** The job reads one public extract and writes venues. It takes no member's input, uses no member's position, and its logs hold counts and OSM ids only.
+- **Residential places are excluded.** An element is dropped (counted in `skippedPrivate`) when it has `building=house`, `detached`, `semidetached_house`, `terrace`, `apartments`, `residential`, `bungalow` or `dormitory`, when `access=private` or `access=no`, when it has no `name`, or when its qualifying tags only appear behind a lifecycle prefix (`disused:`, `abandoned:`, `was:`, `demolished:`). The list is a constant in code with a test. A name that fails the members' `sharesContact` check (a phone number, an email or a handle written into a name) is dropped as `skippedName`.
+- **Phone and website: the phone is dropped, the website is shown.** A venue's phone adds nothing to finding a place, is the most stale tag in OSM, and is the kind of detail the members' contact filter keeps out of the app ([Cruising](#cruising)), so it is never stored. The website is the venue's own public page, not a member's contact detail, so the members' filter does not apply to it. It is stored only if it parses as an `http` or `https` URL with a host name (not an IP address), without credentials, at most 300 characters. The public page shows the host name as a link that opens in a new tab with `rel="nofollow noopener noreferrer"`. Owner's decision (2026-12-20): it is shown, as a plain link, after these checks. **Host checks:** an internationalised host name is shown and linked in punycode, and a host mixing scripts in one label is refused (a look-alike of a known name); a host on the code's fixed list of social-network and link-aggregator hosts is dropped, because those pages are personal profiles more often than a venue's site. The team can blank it in the edit form; a blanked website (`websiteHidden`) is not brought back by a later run. A website that changes in OSM is never applied by a run ([OSM import: updates](#osm-import-updates)).
+- **Mapping to the spot.**
+
+| Spot field | From | Rule |
+|---|---|---|
+| `name` | `name` | Trimmed, control and bidirectional-override characters removed, cut to 80 at a word; must pass `sharesContact` |
+| `type`, `tags` | The kind table above | |
+| `lat`, `lng` | The point, or the bounding-box centre | 5 decimals; the time zone is computed as for any spot |
+| `countryCode` | The run's country | Never read from tags |
+| `city` | `addr:city`; else the nearest `place=city`, `town` or `village` of the same extract within 15 km (read in the same pass) | None found: the row is imported with `needsCity`, the team types the city before approving, and bulk approval refuses it |
+| `citySlug`, `slug` | The existing rules | `-2`, `-3` on a clash |
+| `openingHours` | `opening_hours`, as free text | Not parsed in this version. Kept only if it is at most 200 characters, passes `sharesContact` and uses only the characters of hours: the day names `Mo Tu We Th Fr Sa Su`, `PH`, `off`, digits, spaces and `: - , ;`. Anything else (free text, a link, a phone number) is left empty and counted as `skippedHours`. The page shows OSM's own syntax and never an "open now" |
+| `description` | none | Empty string. OSM has none and none is generated |
+| `bestTimes`, `tips` | none | Empty. The notice is drawn from the OSM link row, so nobody can edit it out of a text field |
+| `status`, `createdById` | | `PENDING`, null (a team spot, not a member's) |
+
+A parser for `opening_hours` (an "open now" state, hours in structured data) is a possible later step and is not part of this one.
+
+##### OSM import: de-duplication
+
+An OSM key is the element's type and id. Each extracted venue is matched in this order.
+1. **By OSM key.** A `CruisingOsmVenue` row with the same key is the same venue: it is updated as in [OSM import: updates](#osm-import-updates) and never created again. A venue that OSM re-created under a new id is a new key and goes on to step 2.
+2. **By distance and name against the existing spots**, in every status except `REMOVED`. A match needs both: an existing spot within **75 m** (haversine; candidates are found with a bounding-box query on `lat` and `lng` that uses the existing index on `cruising_spots(status, lat)`) and a similar name. Names are compared as the existing import does (case, accents and punctuation ignored; one containing the other counts) and, when that fails, by the Dice coefficient over their letter pairs at 0.6 or more (a constant with tests, tuned once there is real data). Different `type` values never match, unless one is `OTHER`, because several venues of different kinds stand within a few metres (the existing import's own reason). A spot `REMOVED` by moderation is **never re-created**: a candidate that matches one is skipped as `skippedRemoved`.
+3. **No match:** a new `PENDING` spot.
+
+A candidate with a match is **not created**. Its row is stored with `state = DUPLICATE` and `duplicateOfSpotId`, and appears in the queue next to the existing spot (name, type, distance, both on the map). **The team chooses**, with `POST /admin/cruising/osm/venues/:id/resolve`:
+- **merge:** the OSM identity is linked to the existing spot (`state = LINKED`, `origin = MERGED`). Only the spot's **empty** fields are filled from OSM (`openingHours` if it passes the checks above, the website, `ACCESSIBLE`), and `osmFields` lists exactly those; a name, kind, position or description that a member or the team wrote is never overwritten, and the spot's status does not change. From then on the spot shows the OSM notice, because OSM-derived content is in it.
+- **skip:** `state = SKIPPED`. Later runs keep it skipped (refreshing its OSM version only) until the team reopens it.
+- **create:** a new `PENDING` spot, for when the team knows the two are different venues.
+
+Two new candidates within 75 m of each other are both created `PENDING`, each noted in the queue as "near" the other.
+
+##### OSM import: the review queue
+
+- **Always PENDING.** The run writes spots as `PENDING` and **never sets `LIVE`**; a test fails if any code of the run does. Publishing is the existing approval (`POST /admin/cruising/spots/:id/approve`, the route that publishes a member's proposal), and a bulk approve calls the same `approveSpot` once per spot, so the checks on publication stay in one place and each approval is logged.
+- **Who.** An account with role `ADMIN` can start a run, resolve, approve, reject and edit. There is no second approver: the team is small and every action is logged. The rule is revisited if the panel gets moderators who are not admins.
+- **The admin UI** (`/admin/cruising/osm`, a tab of the Cruising admin). Members' proposals keep their own queue and do not show imported spots, so a proposal is never buried under hundreds of venues.
+  - **Runs:** the list of runs (country, who, when, status, counts) and a form to start one (country, dry run).
+  - **The queue:** a list filtered by country, state (`PENDING` spots, `DUPLICATE` rows, flagged changes), kind and "no city", sorted by country, city and name, 50 a page. Each row shows the name, kind, city, the OSM tags used, a link to the OSM element and the flags (possible duplicate, `needsCity`, `nearSchool`). **Map preview:** one map of the page's rows with the selected row highlighted and the Satellite toggle where available ([Cruising](#cruising)), because checking a pin means seeing what is around it.
+  - **Per row:** approve, reject (a reason is required, as for any rejection), edit (the existing spot form; its description may be empty for an imported spot) and, for a `DUPLICATE`, merge, skip or create.
+  - **Bulk:** a checkbox on each row and approve, reject or keep on a selection of **at most 50** rows (checked by the API and by the page). Bulk refuses, row by row and with a reason, anything that has a flag: a possible duplicate not yet resolved, `needsCity`, `nearSchool`, or a change not yet seen. Flagged rows are decided one by one.
+- **`nearSchool`.** The same extract is searched for `amenity=school`, `kindergarten`, `childcare` or `leisure=playground` within 100 m of a candidate, measured to the nearest point of the area's bounding box (a school is a large polygon, and its centre can be far from its fence). The result is a flag in the queue, never a reason to exclude, and it keeps the row out of bulk approval. It repeats the rule that nothing is published near schools or places for children and that moderators reject when in doubt ([Cruising](#cruising)). It is no proof of safety: OSM may lack a school, and the moderator still looks at the map.
+- **The audit log.** Every step writes `ActivityLog` ([Admin and moderation](#admin-and-moderation)): `cruising.osm_run_started` and `cruising.osm_run_finished`, `cruising.osm_venue_resolved`, `cruising.osm_change_applied`, `cruising.osm_change_kept` and `cruising.osm_bulk` (one entry for the action, with the ids and each outcome). The new actions are added to `ACTIVITY_ACTIONS` in the activity module's schema, and a test checks each is there. The existing `cruising.spot_approved`, `cruising.spot_rejected` and `cruising.spot_edited` are written for each spot, with `{ source: "OSM", osmType, osmId }` added to their `details`. Entries hold ids, counts and kinds, and no tag text beyond the venue's name already used as the target label.
+- **Reports and removal requests** on an imported spot work as on any spot. A MINOR or ILLEGAL report hides it, and no later run brings it back ([OSM import: updates](#osm-import-updates)).
+
+##### OSM import: updates
+
+Re-running a country reconciles the extract with what Neoqlick holds, by OSM key.
+- **Same version:** only `lastSeenRunId` and `lastSeenAt` change.
+- **A newer version of a spot the team has not edited.** "Not edited" is a fact, not a flag: each row keeps `appliedHash`, the SHA-256 of the mapped fields (only the fields listed in `osmFields`: all of the mapped ones for a created spot, just the filled ones for a merged spot) as the import last wrote them, and the spot is unedited while its current fields hash to the same value. For a merged spot, a change in OSM to a field that merge did not fill is ignored. Then:
+  - **Applied without asking, and only these:** `ACCESSIBLE`, and a pin move of **at most 25 m measured from the position the team approved** (`anchorLat` and `anchorLng`: they start at the first imported position, and move only when the team approves the spot or by the team's own edit, `apply` or `keep`), not from the last position a run applied, so small moves cannot add up to a large one. `contentUpdatedAt` moves, the version and `appliedHash` are updated, and the status is untouched.
+  - **Flagged, not applied:** a change of name, of kind, of city, of **website**, or of **opening hours**, or a move of more than 25 m from the approved position. OSM text and links go live only after a person has seen them: one anonymous edit could otherwise put a link or a phone number on a public page. A new `opening_hours` is flagged even if it passes the checks of the mapping table; one that fails them is flagged too, and is never shown. The row gets `change = CHANGED` and `incomingTags`, and the queue shows old and new values side by side.
+- **A newer version of a spot the team edited** is never overwritten: the same flag, the spot untouched. The team chooses `apply` (take the OSM values of the fields it picks, `POST …/apply`) or `keep` (the OSM version is accepted as seen, `incomingTags` cleared, the flag lifted, `POST …/keep`).
+- **A venue that no longer qualifies or no longer exists.** If its key is absent from the extract of a trusted run, or is present without a qualifying tag, or only behind a lifecycle prefix, or is now excluded by a rule above (it became a house), the row gets `change = GONE` (key absent) or `NO_LONGER_QUALIFIES` (element present). **The job never removes, hides or rejects anything**: a LIVE spot stays LIVE, and the queue shows the row so that the team hides it (the existing hide) or keeps it.
+- **When "absent" is trusted.** Only after a run that ends `DONE` and whose count of qualifying elements is at least **50%** of the previous successful run's for that country. The check runs **before any write** (after the filter, with the count of qualifying elements per file), so a failing run changes nothing. A smaller one ends `FAILED` with `SHRUNK` and flags nothing, because a truncated or wrong file would otherwise flag a whole country. A country that really lost venues is accepted by running it again with `acceptShrink: true`, a deliberate team choice that is logged. A country run in several files is trusted only when every file passed.
+- **Never touched by a run:** the spot of a `REJECTED`, `HIDDEN` or `REMOVED` imported venue (only the row's OSM bookkeeping is refreshed), a `SKIPPED` row, and the decision on a `DUPLICATE` row (its OSM data is refreshed).
+- **A run changes nothing members wrote or did:** reviews, ratings, check-ins and favourites stay whatever OSM does.
+
+##### OSM import: SEO
+
+- **The thin-page rules do not change** ([SEO and installable apps](#seo-and-installable-apps)). An imported spot's description is empty, so **it stays `noindex, follow` and out of the sitemap** until a description of 40 characters or more is written (by the team in the edit form) or it has one LIVE review. The page is open and linked from its city and country lists, and shows its name, kind, map, hours, website and the notice. Descriptions are never generated from tags, a template or another site: the same sentence on hundreds of pages is duplicate content, and copying a listing is excluded ([Cruising](#cruising)).
+- **City pages: the threshold counts indexable spots.** Owner's decision (2026-12-20), for every city and not only for imports: a city is indexed when it has at least 3 LIVE spots that are themselves indexable (a description of 40 characters or more, or a LIVE review). Otherwise a city of three imported names would be indexable while none of its spots is, and its page would be a list of three names. The rule is in the paragraph "Thin pages are not indexed" of [SEO and installable apps](#seo-and-installable-apps). **It ships before the first imported batch goes live.** What it needs: (a) the city's spot list must carry each spot's `descriptionLength` and LIVE review count (the sitemap endpoint already computes both), so the page applies `isSpotIndexable` to the list it shows; the same filter makes the city's `ItemList` JSON-LD list only indexable spots. (b) `GET /cruising/places` (the list the country page reads) gains, per city, the count of its indexable LIVE spots, computed with the same rule (a description of 40 or more trimmed code points, or a LIVE review). The country page uses it for both of its conditions (one indexed city, or 3 indexable spots in all), so the page and the sitemap agree. A city that falls below the threshold keeps its page and its links and is `noindex, follow`, as any thin page.
+- **Order of work.** The team approves the cities with the most candidates first and writes the first descriptions there, which is what makes spots indexable. The queue can be sorted by "LIVE imported spots with no description" for that.
+- **The sitemap** lists only what qualifies, by the same module the pages use (`lib/cruising-indexing.ts`), so an imported spot without a description is not listed, and one that gains a description is listed with its `updatedAt`. Each spot is six URLs, so the planned split of `/sitemap.xml` into an index ([SEO and installable apps](#seo-and-installable-apps)) **is done before the first batch goes live**, like the city rule above. Approving many spots at once dates each by its own day.
+- **Data on the page.** `Place` JSON-LD is unchanged; the notice is visible text, not markup. There is no rating markup without a real rating, as now.
+
+##### OSM import: data model
+
+Additive only: two tables and five enums, no change to a `CruisingSpot` column, no backfill. Migration name `cruising_osm_venues`, applied by `prisma migrate deploy` like every migration ([Environments and deployment](#environments-and-deployment)).
+
+```prisma
+enum CruisingOsmElement { NODE WAY RELATION }
+enum CruisingOsmState { LINKED DUPLICATE SKIPPED }
+enum CruisingOsmOrigin { CREATED MERGED }
+enum CruisingOsmChange { NONE CHANGED GONE NO_LONGER_QUALIFIES }
+enum CruisingOsmRunStatus { QUEUED RUNNING DONE UNCHANGED FAILED }
+
+model CruisingOsmVenue {
+  id                String             @id @default(uuid()) @db.Uuid
+  osmType           CruisingOsmElement @map("osm_type")
+  osmId             BigInt             @map("osm_id")
+  osmVersion        Int                @map("osm_version")
+  /// The element's last edit in OSM.
+  osmEditedAt       DateTime           @map("osm_edited_at") @db.Timestamptz(3)
+  countryCode       String             @map("country_code") @db.VarChar(2)
+  lat               Decimal            @db.Decimal(8, 5)
+  lng               Decimal            @db.Decimal(8, 5)
+  /// Only the allow-listed tags.
+  tags              Json
+  state             CruisingOsmState
+  /// CREATED: the import made the spot. MERGED: it was linked to an existing spot and filled only its empty fields.
+  origin            CruisingOsmOrigin  @default(CREATED)
+  /// The spot fields that came from OSM (name, type, city, position, hours, website, tags): all of them for CREATED, the filled ones for MERGED. The public file is built from these only.
+  osmFields         String[]           @default([]) @map("osm_fields")
+  /// The position the team approved (or merged); the 25 m rule measures from here.
+  anchorLat         Decimal?           @map("anchor_lat") @db.Decimal(8, 5)
+  anchorLng         Decimal?           @map("anchor_lng") @db.Decimal(8, 5)
+  /// The spot made from it or merged into (LINKED).
+  spotId            String?            @unique @map("spot_id") @db.Uuid
+  /// The existing spot it may duplicate (DUPLICATE).
+  duplicateOfSpotId String?            @map("duplicate_of_spot_id") @db.Uuid
+  /// SHA-256 of the osmFields as the import last wrote them; a spot is unedited while those fields hash to this.
+  appliedHash       String?            @map("applied_hash") @db.VarChar(64)
+  change            CruisingOsmChange  @default(NONE)
+  /// The newer allow-listed tags waiting for the team (change = CHANGED).
+  incomingTags      Json?              @map("incoming_tags")
+  incomingVersion   Int?               @map("incoming_version")
+  needsCity         Boolean            @default(false) @map("needs_city")
+  nearSchool        Boolean            @default(false) @map("near_school")
+  /// The team blanked the website; a run never restores it.
+  websiteHidden     Boolean            @default(false) @map("website_hidden")
+  firstRunId        String             @map("first_run_id") @db.Uuid
+  lastSeenRunId     String             @map("last_seen_run_id") @db.Uuid
+  lastSeenAt        DateTime           @map("last_seen_at") @db.Timestamptz(3)
+  decidedById       String?            @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime?          @map("decided_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  spot        CruisingSpot? @relation("OsmSpot", fields: [spotId], references: [id], onDelete: SetNull)
+  duplicateOf CruisingSpot? @relation("OsmDuplicate", fields: [duplicateOfSpotId], references: [id], onDelete: SetNull)
+
+  @@unique([osmType, osmId])
+  @@index([countryCode, state])
+  @@index([change])
+  @@index([duplicateOfSpotId])
+  @@index([lat, lng])
+  @@map("cruising_osm_venues")
+}
+
+model CruisingOsmImportRun {
+  id          String               @id @default(uuid()) @db.Uuid
+  countryCode String               @map("country_code") @db.VarChar(2)
+  dryRun      Boolean              @default(false) @map("dry_run")
+  status      CruisingOsmRunStatus @default(QUEUED)
+  startedById String?              @map("started_by_id") @db.Uuid
+  queuedAt    DateTime             @default(now()) @map("queued_at") @db.Timestamptz(3)
+  startedAt   DateTime?            @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime?            @map("finished_at") @db.Timestamptz(3)
+  /// The extract's Last-Modified, for the conditional request of the next run.
+  extractAt   DateTime?            @map("extract_at") @db.Timestamptz(3)
+  /// Counts (read, kept, created, duplicates, updated, flagged, skippedKind, skippedPrivate, skippedName, skippedRemoved) and, for a dry run, the first 50 candidates.
+  summary     Json?
+  /// A short code (DOWNLOAD, TIMEOUT, BAD_FILE, OSMIUM, DISK, SHRUNK, RESTART); no stack, no path.
+  error       String?              @db.VarChar(40)
+
+  @@index([countryCode, status, finishedAt])
+  @@map("cruising_osm_import_runs")
+}
+```
+
+`CruisingSpot` gains two back-relations (`osmVenue` and `osmDuplicates`) and no column. The spot edit route must not demand a description for a spot that has an OSM link, and the public pages must render an empty description without an empty heading. `osmId` is a `BigInt` and travels as a string in JSON. The only account ids are `decidedById` and `startedById`, team accounts, with no foreign key so that deleting an account never touches the log of what was imported. The `lat`/`lng` index serves the duplicate search; `change` serves the flagged tab, `duplicateOfSpotId` the deletion of a spot's duplicates and the queue's join, and the spot-side box search uses `cruising_spots(status, lat)`, which exists.
+
+**Public reads.** A spot's public answer gains `osm`: null for any other spot, else `{ type, id, url, website }` (`website` null when `websiteHidden`).
+
+##### OSM import: routes and limits
+
+Admin routes are under `/admin/cruising/osm/` (role `ADMIN`, JSON, problem-details errors, every action logged as above). This feature's own order of answers: 429, 401, 403, then 400, 404, 409.
+
+| Method and path | What | Limit (per account) | Answers |
+|---|---|---|---|
+| `POST runs` `{ countryCode, dryRun?, force?, acceptShrink? }` | Queue a run. `force` skips the 24-hour wait and the conditional request; `acceptShrink` lets a run that finds under half of the last good count go on (logged) | 3 an hour | 202 `{ runId }`; 400 a country not in `PLACE_COUNTRIES` or not in the extract table, or `dryRun` with `acceptShrink`; 409 `OSM_RUN_BUSY` (one is queued or running); 409 `OSM_RUN_TOO_SOON` (that country's last non-dry `DONE` or `UNCHANGED` run is under 24 hours old; dry and `FAILED` runs do not count); 503 when `osmium` is not installed |
+| `GET runs`, `GET runs/:id` | List (paged) and read one, with `summary` | 60 a minute | 200; 404 |
+| `GET venues?country&state&change&kind&needsCity&page` | The queue (paged, 50), each row with its spot (status, fields), the possible duplicate and the flags | 60 a minute | 200 |
+| `GET venues/:id` | One row with its tags, `incomingTags` and the spots within 75 m | 60 a minute | 200; 404 |
+| `POST venues/:id/resolve` `{ action: "merge" \| "skip" \| "create" }` | Decide a `DUPLICATE` | 60 a minute | 200; 404; 409 `OSM_NOT_DUPLICATE`; 409 `SPOT_REMOVED` (merging into a `REMOVED` spot) |
+| `POST venues/:id/apply` `{ fields: ("name" \| "type" \| "city" \| "position" \| "hours" \| "website" \| "tags")[] }` | Take the chosen OSM values of a flagged row | 60 a minute | 200; 404; 409 `OSM_NO_CHANGE` |
+| `POST venues/:id/keep` | Accept the OSM version as seen and lift `CHANGED`, `GONE` or `NO_LONGER_QUALIFIES` | 60 a minute | 200; 404; 409 `OSM_NO_CHANGE` |
+| `POST venues/bulk` `{ action: "approve" \| "reject" \| "keep", ids: string[], reason? }` | At most 50 ids; `reject` needs `reason` | 10 a minute | 200 `{ done: id[], refused: [{ id, reason }] }` (a refused row never stops the others; reasons `FLAGGED`, `NEEDS_CITY`, `NEAR_SCHOOL`, `DUPLICATE`, `CHANGED`, `NOT_PENDING`); 400 for more than 50 ids, an empty list or a missing reason |
+| `PATCH /admin/cruising/spots/:id` (existing) | Edit an imported spot; `website: null` hides the website; `description` may be empty | as now | as now |
+| `POST /admin/cruising/spots/:id/approve`, `…/reject` (existing) | Publish or reject one spot | as now | as now |
+| `GET /cruising/osm/data` (**public**) | The ODbL file of the LIVE imported spots (the OSM-derived fields only, [OSM import: licence and attribution](#osm-import-licence-and-attribution)) | 10 a minute per IP; `Cache-Control: public, max-age=3600`; built at most once an hour | 200 `application/geo+json`, an empty `FeatureCollection` (with the licence properties) when there is no imported spot |
+| `GET https://cruising.neoqlick.com/osm-data.geojson` (the website, **public**) | A Next.js route handler outside `[locale]` that fetches the API's file server-side (the browser never calls the API) and passes the status, `Content-Type` and `Cache-Control` through, with `X-Robots-Tag: noindex`. Every notice and the footer link here. `proxy.ts` must leave the path alone (no language redirect, no host redirect) | as the API's, counted for the website's address by `forwardClientIp` | as the API's |
+
+The existing CSV and GeoJSON import (`POST /admin/cruising/spots/import`, [Cruising](#cruising)) is unchanged and stays for the team's own lists. It takes no OSM ids, and its spots are not "from OpenStreetMap" in the sense above.
+
+**Configuration.** `OSM_EXTRACT_BASE_URL` (default `https://download.geofabrik.de`, https only), `OSMIUM_BIN` (default `osmium`) and `OSM_WORK_DIR` (default a folder the API owns, mode 0700). None switches the feature on or off. They go into `.env.example` and `env.schema.ts` when built.
+
+##### OSM import: tests
+
+| Case | Expected |
+|---|---|
+| `lgbtq=primary`, `lgbtq=only`, `gay=yes` on `leisure=sauna`, `amenity=bar`, `nightclub`, `cinema` | Each is imported with the right `type` and tags |
+| `lgbtq=welcome`, `lgbtq=yes`, `lgbtq=friendly`, `lgbtq=no` | Not imported |
+| `lgbtq=primary` on a restaurant, a beach, a park, a `highway` | Not imported, `skippedKind` |
+| `building=house`, `access=private`, or no `name` | Dropped; the counts say which rule |
+| A name carrying a phone number or a handle | Dropped as `skippedName` |
+| Tags `phone`, `email`, `description`, `addr:street` present | None reaches the row or the spot |
+| A way and a relation | The position is the bounding-box centre at 5 decimals |
+| No `addr:city`: a town within 15 km, none within 15 km | The town's name; `needsCity` set and bulk approval refuses it |
+| `opening_hours` of 201 characters | Left empty and counted |
+| A website with `javascript:`, credentials, an IP host or 301 characters | Not stored |
+| Any run | Every created spot is `PENDING` with `createdById` null and an empty description; no code path sets `LIVE` |
+| The same extract run twice | The second creates and updates nothing |
+| Newer version, unedited spot, hours changed | Applied; `contentUpdatedAt` moves; status unchanged |
+| Newer version, unedited spot, name or kind changed, or a pin moved 26 m | `CHANGED`; spot untouched; old and new in the queue |
+| Pin moved 25 m on an unedited spot | Applied |
+| Newer version on a spot the team edited | `CHANGED`, never overwritten; `apply` takes the chosen fields; `keep` lifts the flag |
+| Website blanked by the team, later run | Not restored |
+| Element absent after a `DONE` run; qualifying tag removed; lifecycle prefix | `GONE` or `NO_LONGER_QUALIFIES`; spot status unchanged |
+| Run whose qualifying count is under 50% of the last good run | `FAILED` `SHRUNK`; nothing flagged |
+| Download error, timeout, bad file, `osmium` failure, low disk | `FAILED` with the code; no flags; the extract file is deleted |
+| A `RUNNING` row when the API boots | `FAILED` (`RESTART`); a stray extract file is removed |
+| A dry run, then the real run on the same day | The real run is not `OSM_RUN_TOO_SOON`, its conditional request uses the last non-dry baseline, and it imports |
+| A `FAILED` run, then an immediate retry | Accepted; the failed run set no baseline |
+| A run under 50% of the last good count | `SHRUNK` before any write, so nothing changed; the same with `acceptShrink` goes on and is logged; `force` skips the 24-hour wait |
+| A sub-region country, one file shrunk | The run fails `SHRUNK`; nothing is flagged |
+| A redirect to a host outside the list, a fourth hop, an `http` hop | Refused; `FAILED` `DOWNLOAD` |
+| A newer version with a changed website | `CHANGED`; never applied |
+| A newer `opening_hours` that passes the character set / that has a link or a phone number | `CHANGED` / `CHANGED` and never shown |
+| First import with `opening_hours` of `Mo-Fr 09:00-18:00; PH off` / `call 555 123 456` | Kept / left empty, `skippedHours` |
+| Five moves of 10 m in five runs (50 m from the approved position) | The first two are applied, the next is flagged |
+| A merge | `origin = MERGED`, `osmFields` lists only the filled fields; the data file holds the OSM id and version and those fields, never the member's name or pin |
+| An IDN website host; a mixed-script host; a social-network host | Punycode shown; refused; dropped |
+| A school's polygon whose centre is 130 m away and whose edge is 60 m away; a playground within 100 m | `nearSchool` set |
+| Bulk approve of 10 rows | `approveSpot` runs once per spot and each approval is logged |
+| The new action names | Each is in `ACTIVITY_ACTIONS` |
+| Extract not modified since the last run | `UNCHANGED`; no work |
+| Existing spot within 75 m, similar name, same type | `DUPLICATE`, nothing created; `merge` fills empty fields only and links; `skip` persists across runs; `create` makes a `PENDING` spot |
+| Same name 76 m away; 74 m with another type; 74 m with `OTHER` | New spot; new spot; `DUPLICATE` |
+| A candidate matching a `REMOVED` spot | `skippedRemoved`, never re-created |
+| A `REJECTED` or `HIDDEN` imported spot, later run | Not touched and not re-created |
+| Two new candidates 30 m apart | Both `PENDING`, each noted |
+| A `nearSchool` candidate | Flag set; bulk approval refuses it; single approval works |
+| Bulk with 51 ids, an empty list, a reject with no reason | 400 |
+| Bulk of 50 with 3 flagged rows | 200; 47 done, 3 refused with reasons |
+| A non-admin; no session | 403; 401. The public data file needs neither |
+| A second run while one is queued or running; the same country within 24 hours | 409 `OSM_RUN_BUSY`; 409 `OSM_RUN_TOO_SOON` |
+| A country outside `PLACE_COUNTRIES` | 400 |
+| The process dies mid-run | The sweep marks it `FAILED` after 2 hours; the next run continues by OSM key |
+| A dry run | Nothing is written but the run; `summary` holds up to 50 candidates |
+| Audit | Run start and end, resolve, apply, keep and bulk each write an `ActivityLog` row; the spot actions carry `source: "OSM"` |
+| The spot page, list, city page and map panel of an imported spot | Notice and both links in six languages, also while Satellite is on |
+| A spot that is not imported | No notice; `osm` is null |
+| `GET /cruising/osm/data` | Only LIVE imported spots; no review, rating, member id, PENDING or REMOVED spot; the licence URI and the credit in its top-level properties; an empty `FeatureCollection` with 200 when there is none; 10 a minute |
+| `GET /osm-data.geojson` on Cruising's host | Same body and `Cache-Control` as the API; not redirected by `proxy.ts`; `X-Robots-Tag: noindex` |
+| An imported LIVE spot with an empty description and no review | `noindex, follow`, not in the sitemap; with 40 characters or a LIVE review: indexed and listed |
+| A city with 3 LIVE spots of which 2 are indexable / 3 are | `noindex, follow` and not in the sitemap / indexed and listed; the same for a city of members' spots only |
+| A city's `ItemList` JSON-LD | Lists only the indexable spots |
+| A country whose cities have 3 LIVE spots each, but only 2 indexable in all | `noindex, follow` and not in the sitemap; `GET /cruising/places` carries each city's indexable count |
+| The city's spot list from the API | Carries `descriptionLength` and the LIVE review count of each spot |
+| A sitemap of 20,000 listed spots | Served as an index of files of under 50,000 URLs each |
+| Static checks | No other product's name, no spec number in the new code, comments or messages; the `User-Agent` string holds no personal data |
+
+##### OSM import: build order
+
+1. **This spec**, documentation only.
+2. **API:** the migration and models; the extract job with `osmium`; the rules (kinds, exclusions, mapping, matching) as pure functions with their tests; the admin routes and the public file; `osmium` in the image.
+3. **Website:** the admin tab, the notice on spot, list, city and map, the empty-description rendering, the data file's route, the city and country rules that count only indexable spots (with `descriptionLength` in the city's spot list and the indexable count per city in `GET /cruising/places`) and the sitemap split. The last two ship before the first imported batch goes live.
+4. **Before the first real run:** a dry run of Spain, read by the team.
+5. **The first batch,** country by country in the order above: one run, a read of the first 20 rows, then the rest, and a production check of the public pages and the data file after each merge.
+
+**Decided by the owner (2026-12-20):** the ODbL is read narrowly (only the imported venues' OSM-derived data is published, no legal-review step); a venue's website is shown as a plain link after the checks; a city counts only indexable spots towards its three.
 
 ## Adult verification and shared safety
 
@@ -2239,7 +2561,7 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 | Swipe | `/admin/swipe/`: `overview`, `verifications` (+ file, decide), `photos` (`?status=` `LIVE` by default, `HIDDEN`, `REJECTED`), `photos/:id/approve` (only a HIDDEN photo; 409 `PHOTO_CHANGED` otherwise), `…/reject`, `…/hide`, `reports`, `reports/:id/dismiss`, `…/action`, `takedowns`, `takedowns/:id`, `suspensions`, `users/:userId/suspend`, `users/:userId/suspension` (DELETE; on a reported possible-minor case 400 and nothing changes, lift it from the Adult row); `photos` items carry `deletedAt` and `hiddenByTeam`, `reports` and `takedowns` items carry `copies` (other people's photos of the same image) and the owner's `hasVerificationPhoto`; `…/approve` and `…/hide` answer 409 with `code` `PHOTO_DELETED`, `PHOTO_CASE_OPEN` (a case about the photo or its group is open) or `PHOTO_CHANGED`; `reports` items carry the photo's `deletedAt`; `overview.pendingPhotos` is always 0 (kept for an old panel) |
 | Swipe social | `/admin/swipe/social/`, ADMIN, 60 a minute, logged as `swipe.social_city`: `stats` and `health` (the anonymous daily counters and the health numbers of [Swipe social admin and anonymous metrics](#swipe-social-admin-and-anonymous-metrics)), `cities` (GET `{ items: [{ id, countryCode, name, createdAt }] }`; POST `{ countryCode, name }` returns 201 the city with id `<countryCode>-<slug>`, 409 for a repeat, 400 for a name with no letters or digits; `POST cities/import` `{ items: [{ countryCode, name }] }`, 500 at most, returns `{ created, skipped, invalid }`). There is no switch and no invitation route |
 | Swipe social ([Swipe social: Flash, Now and Live](#swipe-social-flash-now-and-live)) | `/admin/swipe/social/`: `stats`, `health`; `/admin/swipe/flashes` (GET `?status=new\|hidden\|held`), `flashes/:id/file` (logged first, fail closed), `flashes/:id/reviewed`, `…/hide`, `…/restore` (guards of [Swipe social state machines](#swipe-social-state-machines)), `…/remove` (`{ reason, blockImage }`), `…/release` (HELD to EXPIRED), `…/preserve` (`{ on, note }`); `DELETE /admin/swipe/blocked-hashes/:hash`; `/admin/swipe/now` (GET live), `now/:id/reviewed`, `now/:id/end`; `/admin/swipe/live` (GET active), `live/:id/reviewed`, `live/:id/end` (`{ reason? }`; [Swipe Live (Directos)](#swipe-live-directos)); `/admin/swipe/appeals` (GET), `appeals/:id/accept`, `…/reject`; `/admin/swipe/held-cases` (GET), `held-cases/:id/file` (logged first, fail closed), `held-cases/:id/decide` (`{ decision: 'NO_ACTION' \| 'REMOVE', blockImage }`: the terms are set here; no action deletes the file at once, a serious removal keeps it 30 days), `held-cases/:id/preserve` (`{ on, note }`); `reports/:id/confirm` (keeps the 24-hour block); `reports/:id/authorities` (POST, records the notification); `takedowns/:id/open-case`. Reports, takedowns and suspensions reuse the Swipe routes above; `GET /admin/swipe/reports` items carry **`reporter: null`** when the reporter's account is gone (Flash and Now reports; photo and chat reports follow in a separate change) |
-| Cruising | `/admin/cruising/`: `overview`, `stats`, `spots` (GET, POST), `spots/import`, `spots/:id` (PATCH), `spots/:id/approve`, `…/hide`, `…/reject`, `reports`, `reports/:id/dismiss`, `…/action`, `takedowns`, `takedowns/:id`, `suspensions`, `users/:userId/suspend`, `users/:userId/suspension` (DELETE; on a reported possible-minor case 400 and nothing changes, lift it from the Adult row), `media`, `media/:id/reviewed`, `…/remove`, `verifications` (+ file, decide), `users/:userId/verification` (DELETE), `room-messages/:id` (DELETE), `users/:userId/room-mute` (POST/DELETE), `health-centers` (GET, POST, import, PATCH, DELETE) |
+| Cruising | `/admin/cruising/`: `overview`, `stats`, `spots` (GET, POST), `spots/import`, `spots/:id` (PATCH), `spots/:id/approve`, `…/hide`, `…/reject`, `reports`, `reports/:id/dismiss`, `…/action`, `takedowns`, `takedowns/:id`, `suspensions`, `users/:userId/suspend`, `users/:userId/suspension` (DELETE; on a reported possible-minor case 400 and nothing changes, lift it from the Adult row), `media`, `media/:id/reviewed`, `…/remove`, `verifications` (+ file, decide), `users/:userId/verification` (DELETE), `room-messages/:id` (DELETE), `users/:userId/room-mute` (POST/DELETE), `health-centers` (GET, POST, import, PATCH, DELETE), and, planned, `osm/runs`, `osm/venues` (+ `resolve`, `apply`, `keep`, `bulk`) ([Importing OpenStreetMap venues (planned)](#importing-openstreetmap-venues-planned)) |
 
 ### Rules that apply to the contract
 
@@ -2312,11 +2634,11 @@ Public pages carry metadata, canonical, hreflang, JSON-LD where useful (`FAQPage
 
 | Page | Indexed when |
 |---|---|
-| City | it has at least 3 published (LIVE) spots |
-| Country | it has at least one indexed city, or at least 3 published spots in all |
+| City | it has at least 3 LIVE spots that are themselves indexable (the Spot rule below) |
+| Country | it has at least one indexed city, or at least 3 indexable spots in all |
 | Spot | it is LIVE (the API serves no other: a hidden, pending, rejected or removed spot is a 404) and its description has at least 40 characters once edge blanks are trimmed, or it has at least one LIVE review. The bar is low on purpose: a venue page carries its name, type, place on the map and hours, and people search venues by name. Spots have no public photos, so a photo is not a way in |
 
-A page below its threshold stays open to everyone and is still linked from the pages above and beside it, but it sends `robots: noindex, follow` (as the filtered city views already do), is left out of the sitemap, and keeps its own canonical and hreflang. Cities with hand-written content are not an exception: they qualify by their spots like any other. The count a page uses is the one it shows, so a page and its sitemap entry agree.
+A page below its threshold stays open to everyone and is still linked from the pages above and beside it, but it sends `robots: noindex, follow` (as the filtered city views already do), is left out of the sitemap, and keeps its own canonical and hreflang. Cities with hand-written content are not an exception: they qualify by their spots like any other. The count a page uses is the one it shows, so a page and its sitemap entry agree. A city's list of spots therefore carries each spot's `descriptionLength` and LIVE review count (the sitemap endpoint already computes both), so the page applies `isSpotIndexable` to count, and the city's `ItemList` JSON-LD lists only indexable spots; this ships before the first batch of imported venues goes live ([OSM import: SEO](#osm-import-seo)). Until it is built the city rule counts every LIVE spot. Spots imported from OpenStreetMap have no description and so stay out of the index until one is written ([OSM import: SEO](#osm-import-seo)).
 
 **The sitemap lists only indexable URLs, dated by their content.** `GET /v1/cruising/sitemap` is public and exposes nothing private: for each LIVE spot its slug, country, city slug, the length of its description (not the text), its count of LIVE reviews (the count the page shows) and `updatedAt`, a day (`YYYY-MM-DD`). That day is the later of the spot's `content_updated_at` and the latest change of one of its LIVE reviews. `content_updated_at` is set by the writes that change what the page says (a spot's creation, including an import, the proposer's and the team's edits, a change of status) and by nothing else; `updated_at` moves with every write, including a check-in counting into the busiest hours, the rating counters and the time-zone backfill, so using it would let anyone read from the public sitemap, to the millisecond, when people check in at a spot, and through it at a city or a country. A review that is hidden or deleted is no content and no longer counts for the date. The website applies the rule above and writes `lastModified` as the real maximum of those days: a spot's own, and for a city or a country the latest of all its published spots, including the ones too thin to be listed, because a new spot changes the city's page. It is never the build time, and the static pages of an app carry no date. Every entry lists the host's languages and `x-default` (the English page). The robots `Sitemap:` line of each host is still `/sitemap.xml` of that host. A sitemap file may hold 50,000 URLs and each spot is six of them (one per language), so one file is enough up to about 6,500 listed spots (40,000 URLs, the margin we keep); the API's list is also capped at 50,000 spots. Before the venue import reaches that size, `/sitemap.xml` becomes a sitemap index over files cut by type and by chunk of spots, and `robots.ts` keeps pointing at the index; `cruisingSitemapPaths` is already separate from the XML, so only the cutting is left to do. `generateSitemaps` is not used yet because it cannot see the host asking, and the sitemap of each host depends on it.
 
@@ -2326,11 +2648,11 @@ A page below its threshold stays open to everyone and is still linked from the p
 |---|---|
 | Portal home | `WebSite` (its address is the localised home, the page's canonical) and `Organization` (name, url, logo, contact email). There is **one Organization**: its `@id` (`/#org`) is on the portal's origin and every block that names the operator uses it (the video chat's block repeats a minimal node with that `@id` and its `publisher` refers to it); addresses are joined with `URL`, so a trailing slash in `SITE_URL` makes no `//`. No `SearchAction`: no search address exists (the map's search runs in the browser). No `sameAs`: Neoqlick has no social profile yet; it is added with the first one |
 | Country, city, spot | `BreadcrumbList` Places › country › city › spot, built from the same list as the visible breadcrumb (an ordered list, the separator drawn by CSS), which now ends with the current page (not a link, `aria-current="page"`) so the two cannot differ |
-| City | `ItemList` of the spots the page lists, in the visible order (position, url, name), plus the `FAQPage` of the cities with own content |
+| City | `ItemList` of the indexable spots the page lists, in the visible order (position, url, name), plus the `FAQPage` of the cities with own content |
 | Spot | `Place`, or a business subtype where the kind is a business (bar or club `BarOrPub`, sauna `DaySpa`, cinema `MovieTheater`; beach `Beach`, park `Park`; forest, rest area and other stay `Place`), with `geo` (the page shows the spot on a map), `address` (city and country only), `containedInPlace` (the city in its country) and `amenityFeature` named in the page's language. No `aggregateRating`: the public page shows only the average and the count, the reviews themselves are for members, Google's review snippets do not cover `Place`, and rich results are not given to pages labelled adult, so the markup would claim reviews a visitor cannot see. No `openingHoursSpecification`: the hours are free text, not structured |
 | Videochat landing | `WebApplication` (`applicationCategory` `CommunicationApplication`, `operatingSystem` `Web`, free `Offer` of price 0), the portal's `Organization` and the `FAQPage` shown below |
 
-The city's `ItemList` lists every LIVE spot the page shows: the list the API gives a city has no description length, so it cannot tell a thin spot page from an indexed one, and the links are real and open. An end-to-end test reads every block of the portal, a city, a spot and the video chat, checks it parses and has the expected `@type`, that the breadcrumb names equal the visible ones, and that a thin spot, a thin city and a filtered city carry none.
+The city's `ItemList` lists only the indexable spots of the page, by `isSpotIndexable` on the city list's `descriptionLength` and LIVE review count ([OSM import: SEO](#osm-import-seo)); until that ships, every LIVE spot the page shows, since the list the API gives a city has no description length yet. An end-to-end test reads every block of the portal, a city, a spot and the video chat, checks it parses and has the expected `@type`, that the breadcrumb names equal the visible ones, and that a thin spot, a thin city and a filtered city carry none.
 
 **Titles, headings and descriptions.** What people type is "sitios cruising", "cruising {city}", "cruising webchat", "videochat aleatorio", "web chat random" and their equivalents in the six languages, so each page type names that intent in its own words and in plain sentences, never a list of keywords. A title has 60 characters or fewer and a description 155 or fewer, counted on what the page writes (the brand "· Neoqlick" is added to a title only when it still fits). A wording that is too long falls to a shorter one that the messages carry (`lib/seo-text.ts`: `fitTitle`, `fitDescription`), so a city with a long name still gets a title. **Only generic terms:** no page, title, heading or description ever names another service (Omegle, Chatroulette or any other); `messages/no-competitors.test.ts` stays. The patterns, with Spanish as the example:
 
