@@ -98,8 +98,10 @@ async function makeFixture(request: APIRequestContext): Promise<Fixture> {
 
 /** The visible breadcrumb's names, from the navigation that ends in the current page. */
 async function visibleCrumbs(page: Page): Promise<string[]> {
-  const items = page.locator('main nav:has(ol > li > [aria-current="page"])').first().locator('li');
-  return (await items.allInnerTexts()).map((text) => text.trim());
+  // The one breadcrumb of the page, by its name ("Dónde estás" / "Dónde está" in Spanish).
+  const nav = page.getByRole('navigation', { name: /^Dónde está/ });
+  await expect(nav).toHaveCount(1);
+  return (await nav.locator('li').allInnerTexts()).map((text) => text.trim());
 }
 
 let fixture: Fixture;

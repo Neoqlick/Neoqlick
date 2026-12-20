@@ -13,3 +13,19 @@
   content: '›' / '';
   margin-right: 0.5rem;
 }
+
+/* A finger needs 44 px: the links of the trail get that height on phones and touch screens. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .item {
+    display: flex;
+    align-items: center;
+  }
+
+  .item a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+}

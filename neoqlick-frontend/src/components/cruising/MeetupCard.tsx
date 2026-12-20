@@ -60,7 +60,7 @@ export async function MeetupCard({
       <p className={styles.meta}>
         {t('hostedBy')}{' '}
         <MemberName locale={locale} member={{ ...meetup.host, coverId: null }}>
-          <MemberLink nickname={meetup.host.nickname} className={adult.inlineLink}>
+          <MemberLink nickname={meetup.host.nickname} className={`${adult.inlineLink} link-alone`}>
             {meetup.host.nickname}
           </MemberLink>
         </MemberName>
@@ -77,7 +77,10 @@ export async function MeetupCard({
           {meetup.attendees.map((attendee) => (
             <li key={attendee.nickname}>
               <MemberName locale={locale} member={{ ...attendee, coverId: null }}>
-                <MemberLink nickname={attendee.nickname} className={adult.inlineLink}>
+                <MemberLink
+                  nickname={attendee.nickname}
+                  className={`${adult.inlineLink} link-alone`}
+                >
                   {attendee.nickname}
                 </MemberLink>
               </MemberName>

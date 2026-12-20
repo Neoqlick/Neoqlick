@@ -276,7 +276,10 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
       ) : null}
       {status?.allowed ? (
         <p>
-          <Link href={roomHref(city.countryCode, city.citySlug)} className={adult.inlineLink}>
+          <Link
+            href={roomHref(city.countryCode, city.citySlug)}
+            className={`${adult.inlineLink} link-alone`}
+          >
             {t('roomLink', { city: city.city })}
           </Link>
         </p>

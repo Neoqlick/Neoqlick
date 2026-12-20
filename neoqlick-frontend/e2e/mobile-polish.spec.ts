@@ -36,6 +36,8 @@ const member: NeoqlickUser = {
   password: 'polish-pass-12345',
 };
 let token = '';
+let spotSlug = '';
+let citySlug = '';
 
 test.beforeAll(async ({ request }) => {
   token = await createNeoqlickUser(request, member);
@@ -85,7 +87,16 @@ test.beforeAll(async ({ request }) => {
       await request.post(`${API_URL}/admin/cruising/spots/${own.id}/approve`, { headers: admin })
     ).ok(),
   ).toBeTruthy();
-  const { id: teamId } = (await team.json()) as { id: string };
+  const { id: teamId, slug: teamSlug } = (await team.json()) as { id: string; slug: string };
+  spotSlug = teamSlug;
+  const places = (await (await request.get(`${API_URL}/cruising/places`)).json()) as {
+    countries: { countryCode: string; cities: { city: string; citySlug: string }[] }[];
+  };
+  citySlug =
+    places.countries
+      .find((country) => country.countryCode === 'ES')
+      ?.cities.find((entry) => entry.city === 'Cádiz')?.citySlug ?? '';
+  expect(citySlug, 'the city of the spots is in the places').not.toBe('');
   expect(
     (
       await request.put(`${API_URL}/cruising/spots/${teamId}/review`, {
@@ -132,6 +143,16 @@ const PAGES: Case[] = [
   { name: 'cruising landing', url: app('cruising', ''), who: 'anon' },
   { name: 'cruising map', url: app('cruising', '/map'), who: 'member' },
   { name: 'cruising places', url: app('cruising', '/places'), who: 'member' },
+  {
+    name: 'cruising city',
+    url: (b) => `${neoqlickUrl('cruising', b)}/es/places/es/${citySlug}`,
+    who: 'member',
+  },
+  {
+    name: 'cruising spot',
+    url: (b) => `${neoqlickUrl('cruising', b)}/es/spots/${spotSlug}`,
+    who: 'member',
+  },
   { name: 'cruising me', url: app('cruising', '/me'), who: 'member' },
   { name: 'cruising messages', url: app('cruising', '/messages'), who: 'member' },
   { name: 'swipe landing', url: app('swipe', ''), who: 'anon' },

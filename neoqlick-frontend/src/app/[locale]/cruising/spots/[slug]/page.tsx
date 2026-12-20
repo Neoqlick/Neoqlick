@@ -193,7 +193,7 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
             label={t('mapLabel', { name: spot.name })}
           />
           <p className={adult.muted}>
-            <Link href={mapHref(spot.lat, spot.lng)} className={adult.inlineLink}>
+            <Link href={mapHref(spot.lat, spot.lng)} className={`${adult.inlineLink} link-alone`}>
               {t('openMap')}
             </Link>
           </p>

@@ -88,7 +88,10 @@ export async function CityCommunity({
             {visitors.map((visitor) => (
               <li key={`${visitor.nickname}-${visitor.from}`} className={styles.visitor}>
                 <MemberName locale={locale} member={{ ...visitor, coverId: null }}>
-                  <MemberLink nickname={visitor.nickname} className={adult.inlineLink}>
+                  <MemberLink
+                    nickname={visitor.nickname}
+                    className={`${adult.inlineLink} link-alone`}
+                  >
                     {visitor.nickname}
                   </MemberLink>
                 </MemberName>
