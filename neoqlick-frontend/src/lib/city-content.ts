@@ -14,24 +14,24 @@ export function showsCityContent(typeParam: string | string[] | undefined): bool
 
 /**
  * A filtered view of a city is not indexed (its canonical stays the city's); neither is a city
- * with fewer published spots than the index threshold. The plain page of any other is.
+ * with fewer indexable spots than the index threshold. The plain page of any other is.
  */
 export function cityRobots(
   typeParam: string | string[] | undefined,
-  spotCount: number,
+  indexableCount: number,
 ): ReturnType<typeof thinPageRobots> {
-  return thinPageRobots(isCityPageIndexed(typeParam, spotCount));
+  return thinPageRobots(isCityPageIndexed(typeParam, indexableCount));
 }
 
 /**
- * Whether the city page is indexed: the plain page of a city with enough spots. The same answer
+ * Whether the city page is indexed: the plain page of a city with enough indexable spots. The same answer
  * decides its `robots` and whether it carries structured data (a `noindex` page carries none).
  */
 export function isCityPageIndexed(
   typeParam: string | string[] | undefined,
-  spotCount: number,
+  indexableCount: number,
 ): boolean {
-  return showsCityContent(typeParam) && isCityIndexable(spotCount);
+  return showsCityContent(typeParam) && isCityIndexable(indexableCount);
 }
 
 /** FAQPage structured data built from the very questions the page renders, so they cannot differ. */

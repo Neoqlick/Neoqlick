@@ -625,6 +625,22 @@ describe('CruisingService', () => {
       });
     });
 
+    it("gives the city page each spot's description length beside its review count", async () => {
+      (t.repo as Record<string, unknown>).citySpots = vi.fn().mockResolvedValue([
+        { ...spotRow(), id: 'a', city: 'Madrid' },
+        { ...spotRow(), id: 'b', city: 'Madrid' },
+      ]);
+      (t.repo as Record<string, unknown>).cityDescriptionLengths = vi
+        .fn()
+        .mockResolvedValue(new Map([['a', 40]]));
+      const page = await t.service.cityPage('ES', 'madrid');
+      expect(page.items.map((item) => [item.id, item.descriptionLength])).toEqual([
+        ['a', 40],
+        ['b', 0],
+      ]);
+      expect(page.items[0]).toHaveProperty('ratingCount');
+    });
+
     it('shows only LIVE spots by slug', async () => {
       t.repo.findSpotBySlug.mockResolvedValue(spotRow());
       expect(await t.service.spotBySlug('secret-cove-of-dreams')).toMatchObject({

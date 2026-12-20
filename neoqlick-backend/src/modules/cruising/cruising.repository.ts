@@ -25,6 +25,7 @@ import { lockPair } from '../adult/pair-lock.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
 import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schemas.js';
+import { DESCRIPTION_LENGTH_SQL, SPOT_INDEXABLE_SQL } from './cruising-indexing.js';
 import { pushStateSelect } from './cruising-push-state.js';
 
 const personSelect = { id: true, name: true, email: true } as const;
@@ -474,19 +475,38 @@ export class CruisingRepository implements AdultAppStore {
       LIMIT ${take}`;
   }
 
-  /** LIVE spots by country and city, for the place lists. */
+  /**
+   * LIVE spots by country and city, for the place lists, with how many of them are indexable (the
+   * rule of `cruising-indexing.ts`: the website's city and country thresholds count those).
+   */
   async liveCityCounts() {
-    const rows = await this.prisma.cruisingSpot.groupBy({
-      by: ['countryCode', 'citySlug', 'city'],
-      where: { status: 'LIVE' },
-      _count: { _all: true },
-    });
+    const rows = await this.prisma.$queryRaw<
+      { country_code: string; city_slug: string; city: string; count: number; indexable: number }[]
+    >`SELECT s.country_code, s.city_slug, s.city,
+        count(*)::int AS count,
+        (count(*) FILTER (WHERE ${SPOT_INDEXABLE_SQL}))::int AS indexable
+      FROM cruising_spots s
+      WHERE s.status = 'LIVE'
+      GROUP BY s.country_code, s.city_slug, s.city`;
     return rows.map((row) => ({
-      countryCode: row.countryCode,
-      citySlug: row.citySlug,
+      countryCode: row.country_code,
+      citySlug: row.city_slug,
       city: row.city,
-      count: row._count._all,
+      count: row.count,
+      indexableCount: row.indexable,
     }));
+  }
+
+  /** The description length of each LIVE spot of a city, by id: what its page needs to count. */
+  async cityDescriptionLengths(
+    countryCode: string,
+    citySlug: string,
+  ): Promise<Map<string, number>> {
+    const rows = await this.prisma.$queryRaw<{ id: string; description_length: number }[]>`
+      SELECT s.id, ${DESCRIPTION_LENGTH_SQL} AS description_length
+      FROM cruising_spots s
+      WHERE s.status = 'LIVE' AND s.country_code = ${countryCode} AND s.city_slug = ${citySlug}`;
+    return new Map(rows.map((row) => [row.id, row.description_length]));
   }
 
   citySpots(countryCode: string, citySlug: string, take: number) {
@@ -516,7 +536,7 @@ export class CruisingRepository implements AdultAppStore {
         updated_at: Date;
       }[]
     >`SELECT s.slug, s.country_code, s.city_slug,
-        char_length(btrim(s.description))::int AS description_length,
+        ${DESCRIPTION_LENGTH_SQL} AS description_length,
         s.rating_count AS review_count,
         GREATEST(s.content_updated_at, COALESCE(
           (SELECT max(r.updated_at) FROM cruising_reviews r

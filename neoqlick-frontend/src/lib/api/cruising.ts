@@ -132,7 +132,13 @@ export type CruisingPlaces = {
   countries: {
     countryCode: string;
     count: number;
-    cities: { city: string; citySlug: string; count: number }[];
+    cities: {
+      city: string;
+      citySlug: string;
+      count: number;
+      /** Its LIVE spots that are indexable: a description of 40 characters or more, or a review. */
+      indexableCount: number;
+    }[];
   }[];
 };
 
@@ -140,7 +146,8 @@ export type CruisingCity = {
   countryCode: string;
   city: string;
   citySlug: string;
-  items: CruisingSpotSummary[];
+  /** `ratingCount` is the LIVE reviews; `descriptionLength` is of the trimmed text, not the text. */
+  items: (CruisingSpotSummary & { descriptionLength: number })[];
 };
 
 export type CruisingSitemapItem = {

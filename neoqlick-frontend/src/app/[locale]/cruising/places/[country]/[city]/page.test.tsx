@@ -52,9 +52,9 @@ vi.mock('@/lib/api/cruising', () => ({
           countryCode: 'ES',
           count: 9,
           cities: [
-            { city: 'Madrid', citySlug: 'madrid', count: 3 },
-            { city: 'Sevilla', citySlug: 'sevilla', count: 4 },
-            { city: 'Bilbao', citySlug: 'bilbao', count: 2 },
+            { city: 'Madrid', citySlug: 'madrid', count: 3, indexableCount: 3 },
+            { city: 'Sevilla', citySlug: 'sevilla', count: 4, indexableCount: 4 },
+            { city: 'Bilbao', citySlug: 'bilbao', count: 2, indexableCount: 2 },
           ],
         },
       ],
@@ -64,7 +64,7 @@ vi.mock('@/lib/api/cruising', () => ({
 
 import CruisingCityPage, { generateMetadata } from './page';
 
-const spot = (id: string, type: string) => ({
+const spot = (id: string, type: string, over: Record<string, unknown> = {}) => ({
   id,
   slug: `s-${id}`,
   name: `Place ${id}`,
@@ -73,6 +73,8 @@ const spot = (id: string, type: string) => ({
   lng: -3.7,
   ratingAvg: 0,
   ratingCount: 0,
+  descriptionLength: 100,
+  ...over,
 });
 
 function city(slug: string, name: string) {
@@ -174,6 +176,45 @@ describe('the city page', () => {
       searchParams: Promise.resolve({}),
     });
     expect(three.robots).toBeUndefined();
+  });
+
+  it('counts only indexable spots: 3 LIVE spots of which 2 are indexable is noindex, follow', async () => {
+    api.cities['ES/vera'] = {
+      ...city('vera', 'Vera'),
+      items: [
+        spot('1', 'SAUNA'),
+        spot('2', 'BAR_CLUB'),
+        spot('3', 'SAUNA', { descriptionLength: 39 }),
+      ],
+    };
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'vera' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    const html = await render('vera');
+    expect(html).not.toContain('application/ld+json');
+    // The visible list keeps the thin spot.
+    expect(html).toContain('Place 3');
+  });
+
+  it('lists only the indexable spots in the ItemList, and all of them on the page', async () => {
+    api.cities['ES/vera'] = {
+      ...city('vera', 'Vera'),
+      items: [
+        spot('1', 'SAUNA'),
+        spot('2', 'BAR_CLUB'),
+        spot('3', 'SAUNA', { descriptionLength: 0, ratingCount: 1 }),
+        spot('4', 'SAUNA', { descriptionLength: 39 }),
+      ],
+    };
+    const html = await render('vera');
+    const lists = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)];
+    const json = lists.map((m) => m[1]).join('');
+    expect(json).toContain('ItemList');
+    for (const slug of ['s-1', 's-2', 's-3']) expect(json).toContain(`/spots/${slug}`);
+    expect(json).not.toContain('/spots/s-4');
+    expect(html).toContain('Place 4');
   });
 
   it('answers 404 for a city with no places', async () => {

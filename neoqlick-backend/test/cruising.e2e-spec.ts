@@ -467,6 +467,83 @@ describe('Cruising (e2e)', () => {
     expect(sixth.status).toBe(429);
   });
 
+  it('counts only indexable spots per city, with the description length on the city list', async () => {
+    const slug = `idx-${tag}`;
+    const slugOf = (label: string) => `${label}-${tag}`;
+    const make = (label: string, description: string, city = slug) =>
+      prisma.cruisingSpot.create({
+        data: {
+          slug: slugOf(label),
+          name: `Idx ${label} ${tag}`,
+          type: 'BEACH',
+          lat: 20.5,
+          lng: -140.5,
+          countryCode: 'ES',
+          city: `Idx ${tag}`,
+          citySlug: city,
+          description,
+          status: 'LIVE',
+          createdById: ana.id,
+        },
+      });
+    await make('plain39', 'x'.repeat(39));
+    await make('plain40', 'x'.repeat(40));
+    // Code points, not UTF-16 units: 39 emoji are 78 units, and still one short.
+    await make('emoji39', '\u{1F600}'.repeat(39));
+    await make('emoji40', '\u{1F600}'.repeat(40));
+    // Edge blanks do not count: 39 letters between spaces are 39.
+    await make('padded39', `   ${'x'.repeat(39)}   `);
+    const short = await make('short-reviewed', 'short');
+    await request(server())
+      .put(`/v1/cruising/spots/${short.id}/review`)
+      .set(bea.auth)
+      .send({ rating: 4 })
+      .expect(200);
+
+    const city = await request(server()).get(`/v1/cruising/places/es/${slug}`).expect(200);
+    const byslug = Object.fromEntries(
+      city.body.items.map((item: { slug: string }) => [item.slug, item]),
+    );
+    expect(city.body.items).toHaveLength(6);
+    expect(byslug[slugOf('plain39')].descriptionLength).toBe(39);
+    expect(byslug[slugOf('plain40')].descriptionLength).toBe(40);
+    expect(byslug[slugOf('emoji39')].descriptionLength).toBe(39);
+    expect(byslug[slugOf('emoji40')].descriptionLength).toBe(40);
+    expect(byslug[slugOf('padded39')].descriptionLength).toBe(39);
+    expect(byslug[slugOf('short-reviewed')]).toMatchObject({
+      descriptionLength: 5,
+      ratingCount: 1,
+    });
+
+    // The places list counts the same: plain40, emoji40 and the reviewed short one.
+    const places = await request(server()).get('/v1/cruising/places').expect(200);
+    const entry = places.body.countries
+      .find((c: { countryCode: string }) => c.countryCode === 'ES')
+      .cities.find((c: { citySlug: string }) => c.citySlug === slug);
+    expect(entry).toMatchObject({ citySlug: slug, count: 6, indexableCount: 3 });
+
+    // And the sitemap hands out the same facts, from the same definition.
+    const sitemap = await request(server()).get('/v1/cruising/sitemap').expect(200);
+    const mine = sitemap.body.items.filter((i: { citySlug: string }) => i.citySlug === slug);
+    expect(mine).toHaveLength(6);
+    for (const item of mine as { slug: string; descriptionLength: number }[]) {
+      expect(item.descriptionLength).toBe(byslug[item.slug].descriptionLength);
+    }
+
+    // A city of 3 LIVE spots with 2 indexable is 3 and 2; a hidden spot is in neither count.
+    const other = `idx2-${tag}`;
+    await make('o1', 'y'.repeat(40), other);
+    await make('o2', 'y'.repeat(41), other);
+    await make('o3', 'y', other);
+    const hidden = await make('o4', 'y'.repeat(60), other);
+    await prisma.cruisingSpot.update({ where: { id: hidden.id }, data: { status: 'HIDDEN' } });
+    const again = await request(server()).get('/v1/cruising/places').expect(200);
+    const second = again.body.countries
+      .find((c: { countryCode: string }) => c.countryCode === 'ES')
+      .cities.find((c: { citySlug: string }) => c.citySlug === other);
+    expect(second).toMatchObject({ count: 3, indexableCount: 2 });
+  });
+
   it('keeps one review per member, recomputes the rating and filters contact details', async () => {
     const spot = await liveSpot('Reviewed', 5, ana);
     const review = (who: Person, body: object) =>

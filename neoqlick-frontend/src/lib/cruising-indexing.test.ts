@@ -3,6 +3,7 @@ import {
   cruisingSitemapPaths,
   isCityIndexable,
   isCountryIndexable,
+  indexableListed,
   isSpotIndexable,
   MIN_SPOT_DESCRIPTION,
   thinPageRobots,
@@ -10,20 +11,22 @@ import {
 } from './cruising-indexing';
 
 describe('the index threshold', () => {
-  it('indexes a city from 3 spots, not from 2', () => {
+  it('indexes a city from 3 indexable spots, not from 2', () => {
     expect(isCityIndexable(2)).toBe(false);
     expect(isCityIndexable(3)).toBe(true);
     expect(isCityIndexable(0)).toBe(false);
   });
 
-  it('indexes a country from 3 spots in all, or from one indexed city', () => {
-    expect(isCountryIndexable({ count: 2, cities: [{ count: 2 }] })).toBe(false);
-    expect(
-      isCountryIndexable({ count: 3, cities: [{ count: 1 }, { count: 1 }, { count: 1 }] }),
-    ).toBe(true);
-    expect(isCountryIndexable({ count: 3, cities: [{ count: 3 }] })).toBe(true);
-    // A city of 3 makes the country (the count of a list that disagrees still counts the city).
-    expect(isCountryIndexable({ count: 0, cities: [{ count: 3 }] })).toBe(true);
+  it('indexes a country from 3 indexable spots in all, or from one indexed city', () => {
+    const country = (...counts: number[]) => ({
+      cities: counts.map((indexableCount) => ({ indexableCount })),
+    });
+    expect(isCountryIndexable(country(2))).toBe(false);
+    expect(isCountryIndexable(country(1, 1, 1))).toBe(true);
+    expect(isCountryIndexable(country(3))).toBe(true);
+    expect(isCountryIndexable(country())).toBe(false);
+    // Cities of 3 LIVE spots each, 2 indexable in all: nothing to rank.
+    expect(isCountryIndexable(country(1, 1, 0))).toBe(false);
   });
 
   it('indexes a spot with a description of 40 characters, or with a review', () => {
@@ -33,6 +36,15 @@ describe('the index threshold', () => {
     expect(isSpotIndexable({ descriptionLength: MIN_SPOT_DESCRIPTION, reviewCount: 0 })).toBe(true);
     expect(isSpotIndexable({ descriptionLength: 10, reviewCount: 1 })).toBe(true);
     expect(isSpotIndexable({ descriptionLength: 0, reviewCount: 0 })).toBe(false);
+  });
+
+  it('keeps the indexable spots of a city list, by its review count', () => {
+    const items = [
+      { slug: 'short', descriptionLength: 39, ratingCount: 0 },
+      { slug: 'long', descriptionLength: 40, ratingCount: 0 },
+      { slug: 'reviewed', descriptionLength: 0, ratingCount: 1 },
+    ];
+    expect(indexableListed(items).map((item) => item.slug)).toEqual(['long', 'reviewed']);
   });
 
   it('sends noindex, follow for a thin page and nothing for a good one', () => {
@@ -62,22 +74,43 @@ describe('the pages of the sitemap', () => {
     expect(list).toEqual(['/spots/thin-2']);
   });
 
-  it('lists a city of 3 and its country, and every good spot', () => {
+  it('lists a city of 3 indexable spots and its country, and every good spot', () => {
     const list = paths([
       spot({ slug: 'a' }),
       spot({ slug: 'b' }),
-      spot({ slug: 'c', descriptionLength: 3 }),
+      spot({ slug: 'c', descriptionLength: 3, reviewCount: 1 }),
     ]);
-    expect(list).toEqual(['/spots/a', '/spots/b', '/places/es', '/places/es/madrid']);
+    expect(list).toEqual(['/spots/a', '/spots/b', '/spots/c', '/places/es', '/places/es/madrid']);
   });
 
-  it('lists a country of 3 one-spot cities but none of the cities', () => {
+  it('leaves out a city of 3 LIVE spots of which only 2 are indexable, and its country', () => {
     const list = paths([
-      spot({ slug: 'a', citySlug: 'x', descriptionLength: 1 }),
-      spot({ slug: 'b', citySlug: 'y', descriptionLength: 1 }),
-      spot({ slug: 'c', citySlug: 'z', descriptionLength: 1 }),
+      spot({ slug: 'a' }),
+      spot({ slug: 'b' }),
+      spot({ slug: 'c', descriptionLength: 39 }),
     ]);
-    expect(list).toEqual(['/places/es']);
+    expect(list).toEqual(['/spots/a', '/spots/b']);
+  });
+
+  it('leaves out a country whose cities have 3 LIVE spots each but only 2 indexable in all', () => {
+    const list = paths([
+      spot({ slug: 'a', citySlug: 'x' }),
+      spot({ slug: 'b', citySlug: 'x', descriptionLength: 1 }),
+      spot({ slug: 'c', citySlug: 'x', descriptionLength: 1 }),
+      spot({ slug: 'd', citySlug: 'y' }),
+      spot({ slug: 'e', citySlug: 'y', descriptionLength: 1 }),
+      spot({ slug: 'f', citySlug: 'y', descriptionLength: 1 }),
+    ]);
+    expect(list).toEqual(['/spots/a', '/spots/d']);
+  });
+
+  it('lists a country of 3 indexable one-spot cities but none of the cities', () => {
+    const list = paths([
+      spot({ slug: 'a', citySlug: 'x' }),
+      spot({ slug: 'b', citySlug: 'y' }),
+      spot({ slug: 'c', citySlug: 'z' }),
+    ]);
+    expect(list).toEqual(['/spots/a', '/spots/b', '/spots/c', '/places/es']);
   });
 
   it('dates each page by the latest change under it, not by the order or the build', () => {
@@ -103,11 +136,12 @@ describe('the pages of the sitemap', () => {
     for (const { lastModified } of result) expect(lastModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('counts a thin spot for its city and the date, as it is published there', () => {
+  it("counts a thin spot for its city's date, as it is published there, but not its threshold", () => {
     const result = cruisingSitemapPaths([
       spot({ slug: 'a' }),
-      spot({ slug: 'b', descriptionLength: 1, updatedAt: '2026-12-20T00:00:00.000Z' }),
-      spot({ slug: 'c', descriptionLength: 1 }),
+      spot({ slug: 'b' }),
+      spot({ slug: 'c' }),
+      spot({ slug: 'd', descriptionLength: 1, updatedAt: '2026-12-20T00:00:00.000Z' }),
     ]);
     expect(result.find((p) => p.path === '/places/es/madrid')?.lastModified).toBe('2026-12-20');
   });

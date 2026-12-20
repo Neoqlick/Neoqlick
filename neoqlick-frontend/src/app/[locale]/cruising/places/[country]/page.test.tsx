@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/messages/en.json';
 
 const api = vi.hoisted(() => ({
-  countries: [] as { countryCode: string; count: number; cities: { count: number }[] }[],
+  countries: [] as {
+    countryCode: string;
+    count: number;
+    cities: { count: number; indexableCount: number }[];
+  }[],
 }));
 
 vi.mock('react', async (importOriginal) => ({
@@ -53,22 +57,45 @@ describe('the country page’s index rule', () => {
     api.countries = [];
   });
 
-  it('is noindex, follow below 3 spots and with no indexed city', async () => {
-    api.countries = [{ countryCode: 'ES', count: 2, cities: [{ count: 2 }] }];
+  it('is noindex, follow below 3 indexable spots and with no indexed city', async () => {
+    api.countries = [{ countryCode: 'ES', count: 2, cities: [{ count: 2, indexableCount: 2 }] }];
     expect(await robotsOf()).toEqual({ index: false, follow: true });
   });
 
-  it('is indexed from 3 spots, or from one indexed city', async () => {
+  it('is noindex, follow when cities have 3 LIVE spots each but only 2 are indexable in all', async () => {
     api.countries = [
-      { countryCode: 'ES', count: 3, cities: [{ count: 1 }, { count: 1 }, { count: 1 }] },
+      {
+        countryCode: 'ES',
+        count: 6,
+        cities: [
+          { count: 3, indexableCount: 1 },
+          { count: 3, indexableCount: 1 },
+        ],
+      },
+    ];
+    expect(await robotsOf()).toEqual({ index: false, follow: true });
+    expect(await pageData()).toEqual([]);
+  });
+
+  it('is indexed from 3 indexable spots in all, or from one indexed city', async () => {
+    api.countries = [
+      {
+        countryCode: 'ES',
+        count: 9,
+        cities: [
+          { count: 3, indexableCount: 1 },
+          { count: 3, indexableCount: 1 },
+          { count: 3, indexableCount: 1 },
+        ],
+      },
     ];
     expect(await robotsOf()).toBeUndefined();
-    api.countries = [{ countryCode: 'ES', count: 0, cities: [{ count: 3 }] }];
+    api.countries = [{ countryCode: 'ES', count: 5, cities: [{ count: 5, indexableCount: 3 }] }];
     expect(await robotsOf()).toBeUndefined();
   });
 
   it('carries the breadcrumb as structured data when indexed, and none when it is not', async () => {
-    api.countries = [{ countryCode: 'ES', count: 3, cities: [{ count: 3 }] }];
+    api.countries = [{ countryCode: 'ES', count: 3, cities: [{ count: 3, indexableCount: 3 }] }];
     const [data] = await pageData();
     expect(data).toMatchObject({
       '@graph': [
@@ -81,7 +108,7 @@ describe('the country page’s index rule', () => {
         },
       ],
     });
-    api.countries = [{ countryCode: 'ES', count: 2, cities: [{ count: 2 }] }];
+    api.countries = [{ countryCode: 'ES', count: 2, cities: [{ count: 2, indexableCount: 0 }] }];
     expect(await pageData()).toEqual([]);
   });
 });
