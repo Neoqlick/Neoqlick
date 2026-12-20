@@ -194,6 +194,11 @@ export function spotSummary(spot: {
   };
 }
 
+/** A spot of the list, the city and the map: its summary and whether it came from the OSM import. */
+export interface CruisingSpotListed extends CruisingSpotSummary {
+  osm: boolean;
+}
+
 /** A city a search found: the map fits itself to `bbox`. */
 export interface CruisingPlaceMatch {
   countryCode: string;
@@ -672,20 +677,26 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     return spotSummary(spot);
   }
 
+  private listed(spot: Parameters<typeof spotSummary>[0] & { osm: boolean }): CruisingSpotListed {
+    return { ...spotSummary(spot), osm: spot.osm };
+  }
+
   /** Up to 500 LIVE spots in the box; `truncated` when there were more. */
   async spotsInBox(
     box: Bbox,
     type?: SpotType,
     minRating?: number,
     tags?: SpotTag[],
-  ): Promise<{ items: CruisingSpotSummary[]; truncated: boolean }> {
+  ): Promise<{ items: CruisingSpotListed[]; truncated: boolean }> {
     const spots = await this.repository.spotsInBox(
       box,
       { type, minRating, tags },
       MAX_SPOTS_IN_BOX + 1,
     );
     return {
-      items: spots.slice(0, MAX_SPOTS_IN_BOX).map((spot) => this.summary(spot)),
+      items: spots
+        .slice(0, MAX_SPOTS_IN_BOX)
+        .map((spot) => this.listed({ ...spot, osm: spot.osmVenue !== null })),
       truncated: spots.length > MAX_SPOTS_IN_BOX,
     };
   }
@@ -696,7 +707,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
    */
   async search(
     text: string,
-  ): Promise<{ places: CruisingPlaceMatch[]; spots: CruisingSpotSummary[] }> {
+  ): Promise<{ places: CruisingPlaceMatch[]; spots: CruisingSpotListed[] }> {
     const { contains, prefix } = searchPatterns(text);
     const [cities, spots] = await Promise.all([
       this.repository.searchCities(contains, prefix, SEARCH_LIMIT),
@@ -716,10 +727,11 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
         }),
       })),
       spots: spots.map((row) =>
-        this.summary({
+        this.listed({
           ...row,
           ratingAvg: row.rating_avg,
           ratingCount: Number(row.rating_count),
+          osm: row.osm,
         }),
       ),
     };
@@ -761,7 +773,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       citySlug,
       indexableCount: first.indexableCount,
       items: spots.map((spot) => ({
-        ...this.summary(spot),
+        ...this.listed(spot),
         descriptionLength: spot.descriptionLength,
       })),
     };
