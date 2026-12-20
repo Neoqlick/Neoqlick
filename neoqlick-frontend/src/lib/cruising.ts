@@ -51,35 +51,6 @@ export function parseTagsFilter(value: string | null | undefined): CruisingSpotT
   return cleanTags((value ?? '').split(',').map((tag) => tag.trim().toUpperCase()));
 }
 
-/**
- * The tags as schema.org `amenityFeature`: English names, the same for both
- * languages (they describe the place, not the page).
- */
-export const TAG_AMENITY: Record<CruisingSpotTag, string> = {
-  NUDIST: 'Nudist',
-  DAY: 'Daytime',
-  NIGHT: 'Night-time',
-  PARKING: 'Parking',
-  PUBLIC_TRANSPORT: 'Public transport',
-  HARD_ACCESS: 'Hard to reach',
-  LIT: 'Lit at night',
-  SECLUDED: 'Secluded',
-  INDOOR: 'Indoors',
-  ACCESSIBLE: 'Wheelchair accessible',
-  GLORY_HOLES: 'Glory holes',
-  DARKROOM: 'Darkroom',
-};
-
-export function spotAmenities(
-  tags: readonly CruisingSpotTag[],
-): { '@type': 'LocationFeatureSpecification'; name: string; value: true }[] {
-  return tags.map((tag) => ({
-    '@type': 'LocationFeatureSpecification',
-    name: TAG_AMENITY[tag],
-    value: true,
-  }));
-}
-
 /** The contributor badges (`Cruising.badges` names them). */
 export const CONTRIBUTOR_BADGES = ['EXPLORER', 'GUIDE', 'HELPFUL', 'LOCAL'] as const;
 export type ContributorBadge = (typeof CONTRIBUTOR_BADGES)[number];

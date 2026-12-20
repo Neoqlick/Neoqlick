@@ -147,7 +147,10 @@ export async function SpotReviews({ locale, spot, signedIn, status, page }: Spot
                       badges={cleanBadges(review.author.badges)}
                     >
                       {status.profile ? (
-                        <MemberLink nickname={review.author.nickname} className={adult.inlineLink}>
+                        <MemberLink
+                          nickname={review.author.nickname}
+                          className={`${adult.inlineLink} link-alone`}
+                        >
                           {review.author.nickname}
                         </MemberLink>
                       ) : (

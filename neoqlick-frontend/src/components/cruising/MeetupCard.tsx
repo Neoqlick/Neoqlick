@@ -77,7 +77,10 @@ export async function MeetupCard({
           {meetup.attendees.map((attendee) => (
             <li key={attendee.nickname}>
               <MemberName locale={locale} member={{ ...attendee, coverId: null }}>
-                <MemberLink nickname={attendee.nickname} className={adult.inlineLink}>
+                <MemberLink
+                  nickname={attendee.nickname}
+                  className={`${adult.inlineLink} link-alone`}
+                >
                   {attendee.nickname}
                 </MemberLink>
               </MemberName>

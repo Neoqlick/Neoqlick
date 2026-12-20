@@ -2,14 +2,17 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { cache } from 'react';
-import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CityTiles } from '@/components/cruising/CityTiles';
+import { Breadcrumb } from '@/components/seo/Breadcrumb';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { getCruisingPlaces } from '@/lib/api/cruising';
 import { isCountryIndexable, thinPageRobots } from '@/lib/cruising-indexing';
-import { countryFromParam, countryWords } from '@/lib/cruising';
+import { countryFromParam, countryName, countryWords } from '@/lib/cruising';
+import { placesTrail, trailCrumbs, trailItems } from '@/lib/cruising-trail';
+import { breadcrumbJsonLd, graph } from '@/lib/structured-data';
 import { sortPlaces } from '@/lib/cruising-places';
-import { webappMetadata, webappMissingMetadata } from '@/lib/webapp-seo';
+import { webappMetadata, webappMissingMetadata, webappUrl } from '@/lib/webapp-seo';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
 import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
@@ -52,14 +55,18 @@ export default async function CruisingCountryPage({ params }: PageProps) {
   if (!country) notFound();
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
   const sorted = sortPlaces([country], locale)[0]?.cities ?? [];
+  const url = (path: string) => webappUrl('cruising', locale, path);
+  const trail = placesTrail({
+    places: t('title'),
+    country: { code: country.countryCode, name: countryName(country.countryCode, locale) },
+  });
 
   return (
     <>
-      <nav aria-label={t('breadcrumb')} className={adult.muted}>
-        <Link href="/cruising/places" className={adult.inlineLink}>
-          {t('title')}
-        </Link>
-      </nav>
+      {isCountryIndexable(country) ? (
+        <JsonLd data={graph(breadcrumbJsonLd(trailCrumbs(trail, url)))} />
+      ) : null}
+      <Breadcrumb label={t('breadcrumb')} items={trailItems(trail)} />
       <h1 className={adult.pageTitle}>
         {t('countryTitle', countryWords(country.countryCode, locale))}
       </h1>

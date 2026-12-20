@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getTranslations } from 'next-intl/server';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { BRAND } from '@/lib/brand';
+import { env } from '@/lib/env';
+import { videochatJsonLd } from '@/lib/structured-data';
 import { Button } from '@/components/ui/Button';
 import { LandingAccountButtons } from '@/components/adult/LandingAccountButtons';
 import { OnlineNow } from '@/components/videochat/OnlineNow';
@@ -10,7 +13,7 @@ import { InstallApp } from '@/components/videochat/InstallApp';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatOnline } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
-import { webappMetadata, webappOrigin, webappUrl } from '@/lib/webapp-seo';
+import { webappMetadata, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 import { VideochatArt } from '@/components/landing/VideochatArt';
 import {
@@ -40,47 +43,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-/** What search engines read about the video chat: the app, who runs it, and the FAQ shown below. */
-function structuredData(locale: string, name: string, description: string, faq: Question[]) {
-  const url = webappUrl('videochat', locale);
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'WebApplication',
-        '@id': `${url}#app`,
-        name,
-        description,
-        url,
-        inLanguage: locale,
-        applicationCategory: 'SocialNetworkingApplication',
-        operatingSystem: 'Web, Android, iOS, Windows, macOS',
-        browserRequirements: 'A camera and a modern browser (WebRTC)',
-        isFamilyFriendly: false,
-        audience: { '@type': 'PeopleAudience', suggestedMinAge: 18 },
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
-        publisher: { '@id': `${webappOrigin('videochat')}#org` },
-      },
-      {
-        '@type': 'Organization',
-        '@id': `${webappOrigin('videochat')}#org`,
-        name: 'Neoqlick',
-        url: webappOrigin('videochat'),
-      },
-      {
-        '@type': 'FAQPage',
-        '@id': `${url}#faq`,
-        inLanguage: locale,
-        mainEntity: faq.map(({ q, a }) => ({
-          '@type': 'Question',
-          name: q,
-          acceptedAnswer: { '@type': 'Answer', text: a },
-        })),
-      },
-    ],
-  };
-}
-
 /** videochat.neoqlick.com: what it is, the adult-content notice, and the way in. */
 export default async function VideochatLandingPage({ params }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
@@ -99,7 +61,17 @@ export default async function VideochatLandingPage({ params }: PageProps) {
 
   return (
     <LandingPage>
-      <JsonLd data={structuredData(locale, meta('metaSuffix'), meta('metaDescription'), faq)} />
+      <JsonLd
+        data={videochatJsonLd({
+          site: env.SITE_URL,
+          url: webappUrl('videochat', locale),
+          locale,
+          name: meta('metaSuffix'),
+          description: meta('metaDescription'),
+          organization: BRAND.name,
+          faq,
+        })}
+      />
       <LandingHero art={<VideochatArt />}>
         <PageHeader
           variant="hero"

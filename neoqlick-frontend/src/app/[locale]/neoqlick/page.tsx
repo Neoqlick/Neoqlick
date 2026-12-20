@@ -5,12 +5,14 @@ import { NeoqlickIcon } from '@/components/brand/NeoqlickIcon';
 import type { NeoqlickIconName } from '@/components/brand/neoqlick-icons';
 import styles from '@/components/neoqlick/neoqlick.module.css';
 import { PortalCities } from '@/components/neoqlick/PortalCities';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { BRAND, CONTACT_EMAIL } from '@/lib/brand';
 import { NEOQLICK_TAGLINE } from '@/lib/neoqlick-tagline';
-import { TRADE_NAME, legalOwner } from '@/lib/env';
+import { TRADE_NAME, env, legalOwner } from '@/lib/env';
+import { portalJsonLd } from '@/lib/structured-data';
 import { pageMetadata } from '@/lib/seo';
 import { neoqlickAccountUrl } from '@/lib/portal-links';
 import { webappUrl } from '@/lib/webapp-seo';
@@ -70,6 +72,15 @@ export default async function PortalHomePage({ params }: PageProps) {
 
   return (
     <>
+      <JsonLd
+        data={portalJsonLd({
+          site: env.SITE_URL,
+          locale,
+          name: BRAND.name,
+          logoPath: '/neoqlick/png/neoqlick-symbol-512.png',
+          email: CONTACT_EMAIL,
+        })}
+      />
       <section className={styles.hero} data-clip="decor" data-bleed aria-labelledby="portal-title">
         <Circles className={styles.circles} />
         <div className={styles.wrap}>

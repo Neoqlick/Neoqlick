@@ -20,7 +20,18 @@ export function cityRobots(
   typeParam: string | string[] | undefined,
   spotCount: number,
 ): ReturnType<typeof thinPageRobots> {
-  return thinPageRobots(showsCityContent(typeParam) && isCityIndexable(spotCount));
+  return thinPageRobots(isCityPageIndexed(typeParam, spotCount));
+}
+
+/**
+ * Whether the city page is indexed: the plain page of a city with enough spots. The same answer
+ * decides its `robots` and whether it carries structured data (a `noindex` page carries none).
+ */
+export function isCityPageIndexed(
+  typeParam: string | string[] | undefined,
+  spotCount: number,
+): boolean {
+  return showsCityContent(typeParam) && isCityIndexable(spotCount);
 }
 
 /** FAQPage structured data built from the very questions the page renders, so they cannot differ. */
