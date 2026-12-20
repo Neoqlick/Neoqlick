@@ -227,3 +227,28 @@ describe('fonts in the stylesheets and the pages', () => {
     ).toEqual([]);
   });
 });
+
+describe('the licences', () => {
+  const FAMILIES: Record<string, string> = {
+    montserrat: 'Montserrat',
+    'ibm-plex-sans': 'IBMPlexSans',
+    'jetbrains-mono': 'JetBrainsMono',
+  };
+  const woff2 = readdirSync(FONTS_DIR).filter((name) => name.endsWith('.woff2'));
+
+  it.each(woff2)('ship with %s: the family’s OFL text, with its copyright line', (name) => {
+    const family = Object.keys(FAMILIES).find((key) => name.startsWith(`${key}-`));
+    expect(family, `${name} is of no known family`).toBeDefined();
+    const licence = readFileSync(join(FONTS_DIR, `OFL-${FAMILIES[family!]}.txt`), 'utf8');
+    expect(licence).toMatch(/^Copyright \d{4} /);
+    expect(licence).toContain('SIL OPEN FONT LICENSE Version 1.1');
+  });
+
+  it('also sit next to the WOFF copies the share image reads', () => {
+    for (const family of Object.values(FAMILIES)) {
+      expect(readFileSync(join(SRC, '..', 'public', 'og-fonts', `OFL-${family}.txt`), 'utf8')).toBe(
+        readFileSync(join(FONTS_DIR, `OFL-${family}.txt`), 'utf8'),
+      );
+    }
+  });
+});

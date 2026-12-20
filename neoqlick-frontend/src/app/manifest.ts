@@ -11,6 +11,14 @@ type AppManifest = Omit<
 >;
 
 /**
+ * The identity of the installed app: the portal, the account host and the admin host shared one
+ * manifest with no `id`, which browsers read as the start URL (`/en`) and installs keep under
+ * that id. Changing it would turn an installed app into a second one, so it stays (an id belongs
+ * to its origin, so the three hosts do not clash). The app hosts keep the ids they had.
+ */
+const PORTAL_ID = '/en';
+
+/**
  * What each host installs as. The names and descriptions are English (a manifest is one file per
  * host) and the pages negotiate the person's own language, so `start_url` is the host's root and
  * the proxy adds the language. Every app is "Neoqlick <app>" for the long name and the app's own
@@ -44,7 +52,7 @@ const APPS: Record<Webapp, AppManifest> = {
 };
 
 const ACCOUNT: AppManifest = {
-  id: '/account',
+  id: PORTAL_ID,
   name: 'Neoqlick Account',
   short_name: 'Account',
   description: 'Your Neoqlick account: profile, security, notifications and privacy.',
@@ -52,7 +60,7 @@ const ACCOUNT: AppManifest = {
 };
 
 const ADMIN: AppManifest = {
-  id: '/admin',
+  id: PORTAL_ID,
   name: 'Neoqlick Admin',
   short_name: 'Admin',
   description: 'The Neoqlick moderation panel.',
@@ -60,7 +68,7 @@ const ADMIN: AppManifest = {
 };
 
 const PORTAL: AppManifest = {
-  id: '/',
+  id: PORTAL_ID,
   name: 'Neoqlick',
   short_name: 'Neoqlick',
   description: `Apps for adults (18+). ${NEOQLICK_TAGLINE}`,

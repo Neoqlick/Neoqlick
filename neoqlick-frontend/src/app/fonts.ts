@@ -40,6 +40,7 @@ const display = localFont({
     },
   ],
 });
+// Exported only because the loader needs an assigned const: importing this module emits the face.
 export const displayExt = localFont({
   src: '../assets/fonts/montserrat-latin-ext-wght.woff2',
   weight: '600 800',
@@ -70,6 +71,7 @@ const body = localFont({
     },
   ],
 });
+// Exported only because the loader needs an assigned const: importing this module emits the face.
 export const bodyExt = localFont({
   src: '../assets/fonts/ibm-plex-sans-latin-ext-wght.woff2',
   weight: '400 700',
@@ -101,6 +103,7 @@ const mono = localFont({
     },
   ],
 });
+// Exported only because the loader needs an assigned const: importing this module emits the face.
 export const monoExt = localFont({
   src: '../assets/fonts/jetbrains-mono-latin-ext-wght.woff2',
   weight: '400 700',

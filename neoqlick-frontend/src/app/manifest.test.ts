@@ -29,15 +29,15 @@ afterEach(() => {
 
 /** Each host, and what it installs as. */
 const HOSTS = [
-  { host: 'neoqlick.com', id: '/', name: 'Neoqlick', short: 'Neoqlick', start: '/' },
+  { host: 'neoqlick.com', id: '/en', name: 'Neoqlick', short: 'Neoqlick', start: '/' },
   {
     host: 'account.neoqlick.com',
-    id: '/account',
+    id: '/en',
     name: 'Neoqlick Account',
     short: 'Account',
     start: '/',
   },
-  { host: 'admin.neoqlick.com', id: '/admin', name: 'Neoqlick Admin', short: 'Admin', start: '/' },
+  { host: 'admin.neoqlick.com', id: '/en', name: 'Neoqlick Admin', short: 'Admin', start: '/' },
   {
     host: 'cruising.neoqlick.com',
     id: '/cruising',
@@ -80,13 +80,21 @@ describe('the web app manifest', () => {
     expect(JSON.stringify(result)).not.toMatch(/codeqlick/i);
   });
 
-  it('gives every host an id of its own', async () => {
-    const ids: string[] = [];
+  it('keeps the id every installed app already has', async () => {
+    // An id is the app's identity: a new one installs a second app next to the first.
+    const ids: Record<string, string | undefined> = {};
     for (const { host } of HOSTS) {
       onHost(host);
-      ids.push((await manifest()).id!);
+      ids[host] = (await manifest()).id;
     }
-    expect(new Set(ids).size).toBe(HOSTS.length);
+    expect(ids).toEqual({
+      'neoqlick.com': '/en',
+      'account.neoqlick.com': '/en',
+      'admin.neoqlick.com': '/en',
+      'cruising.neoqlick.com': '/cruising',
+      'swipe.neoqlick.com': '/swipe',
+      'videochat.neoqlick.com': '/videochat',
+    });
   });
 
   it('keeps the portal’s tagline, and only the portal’s', async () => {
