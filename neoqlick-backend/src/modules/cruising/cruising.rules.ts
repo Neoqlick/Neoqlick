@@ -92,25 +92,37 @@ export function placeBbox(row: {
 export interface PlaceCountry {
   countryCode: string;
   count: number;
-  cities: { city: string; citySlug: string; count: number }[];
+  cities: { city: string; citySlug: string; count: number; indexableCount?: number }[];
 }
 
 /**
  * Countries with their cities from per-spelling counts, most first (the spots' places and, from
- * The testing centres'). A city is named as most of its rows spell it.
+ * The testing centres'). A city is named as most of its rows spell it. When the rows carry
+ * `indexableCount` (the spots' places do), each city sums it; the testing centres' have none.
  */
 export function groupPlaces(
-  rows: readonly { countryCode: string; citySlug: string; city: string; count: number }[],
+  rows: readonly {
+    countryCode: string;
+    citySlug: string;
+    city: string;
+    count: number;
+    indexableCount?: number;
+  }[],
 ): PlaceCountry[] {
   const countries = new Map<
     string,
-    { count: number; cities: Map<string, { names: Map<string, number>; count: number }> }
+    {
+      count: number;
+      cities: Map<string, { names: Map<string, number>; count: number; indexable?: number }>;
+    }
   >();
   for (const row of rows) {
     const country = countries.get(row.countryCode) ?? { count: 0, cities: new Map() };
     country.count += row.count;
     const city = country.cities.get(row.citySlug) ?? { names: new Map(), count: 0 };
     city.count += row.count;
+    if (row.indexableCount !== undefined)
+      city.indexable = (city.indexable ?? 0) + row.indexableCount;
     city.names.set(row.city, (city.names.get(row.city) ?? 0) + row.count);
     country.cities.set(row.citySlug, city);
     countries.set(row.countryCode, country);
@@ -124,6 +136,7 @@ export function groupPlaces(
           city: [...city.names.entries()].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? citySlug,
           citySlug,
           count: city.count,
+          ...(city.indexable === undefined ? {} : { indexableCount: city.indexable }),
         }))
         .toSorted((a, b) => b.count - a.count || a.city.localeCompare(b.city)),
     }))

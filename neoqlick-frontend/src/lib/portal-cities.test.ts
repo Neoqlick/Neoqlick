@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { CruisingPlaces } from './api/cruising';
 import { PORTAL_CITIES, topCities } from './portal-cities';
 
-const city = (name: string, count: number) => ({ city: name, citySlug: name.toLowerCase(), count });
+const city = (name: string, count: number) => ({
+  city: name,
+  citySlug: name.toLowerCase(),
+  count,
+  indexableCount: count,
+});
 
 describe('topCities', () => {
   const places: CruisingPlaces = {

@@ -9,17 +9,17 @@ describe('sortPlaces', () => {
           countryCode: 'FR',
           count: 3,
           cities: [
-            { city: 'Nice', citySlug: 'nice', count: 1 },
-            { city: 'Lyon', citySlug: 'lyon', count: 1 },
-            { city: 'Paris', citySlug: 'paris', count: 1 },
+            { city: 'Nice', citySlug: 'nice', count: 1, indexableCount: 1 },
+            { city: 'Lyon', citySlug: 'lyon', count: 1, indexableCount: 1 },
+            { city: 'Paris', citySlug: 'paris', count: 1, indexableCount: 1 },
           ],
         },
         {
           countryCode: 'ES',
           count: 9,
           cities: [
-            { city: 'Ávila', citySlug: 'avila', count: 1 },
-            { city: 'Madrid', citySlug: 'madrid', count: 8 },
+            { city: 'Ávila', citySlug: 'avila', count: 1, indexableCount: 1 },
+            { city: 'Madrid', citySlug: 'madrid', count: 8, indexableCount: 8 },
           ],
         },
       ],

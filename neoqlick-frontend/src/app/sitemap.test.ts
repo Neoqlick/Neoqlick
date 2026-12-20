@@ -18,10 +18,15 @@ const spot = (slug: string, over: Record<string, unknown> = {}) => ({
 
 vi.mock('@/lib/api/cruising', () => ({
   listCruisingSitemap: async () => [
-    // Madrid: 3 spots, one of them thin and the latest changed
+    // Madrid: 4 spots, 3 indexable and one thin that changed last but one
     spot('el-parque'),
+    spot('la-ermita'),
     spot('la-playa', { updatedAt: '2026-12-10T00:00:00.000Z' }),
     spot('sin-texto', { descriptionLength: 4, updatedAt: '2026-11-20T00:00:00.000Z' }),
+    // Sevilla: 3 LIVE spots but only 2 indexable, so no city page
+    spot('sevilla-a', { citySlug: 'sevilla' }),
+    spot('sevilla-b', { citySlug: 'sevilla' }),
+    spot('sevilla-thin', { citySlug: 'sevilla', descriptionLength: 39 }),
     // Vera: 2 spots, so no city page; one is thin and one has a review
     spot('vera-thin', { citySlug: 'vera', descriptionLength: 4 }),
     spot('vera-review', { citySlug: 'vera', descriptionLength: 4, reviewCount: 1 }),
@@ -59,6 +64,9 @@ describe('an app’s sitemap', () => {
     expect(urls).not.toContain('https://cruising.neoqlick.com/en/spots/sin-texto');
     expect(urls).not.toContain('https://cruising.neoqlick.com/en/spots/vera-thin');
     expect(urls).not.toContain('https://cruising.neoqlick.com/en/places/es/vera');
+    // Three LIVE spots are not enough when only two are indexable.
+    expect(urls).not.toContain('https://cruising.neoqlick.com/en/places/es/sevilla');
+    expect(urls).toContain('https://cruising.neoqlick.com/en/spots/sevilla-a');
     expect(urls).toContain('https://cruising.neoqlick.com/en/spots/vera-review');
     expect(urls).toContain('https://cruising.neoqlick.com/en/places/es/madrid');
     const at = (url: string) => entries.find((entry) => entry.url === url)?.lastModified;
