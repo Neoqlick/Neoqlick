@@ -22,6 +22,16 @@ const KEY = 'AAPK-tiles-e2e-key-0123456789-do-not-leak';
 const path = (layer: string, x = CENTRE.x, y = CENTRE.y, t?: string, z = '15') =>
   `${layer}/${z}/${x}/${y}.png${t === undefined ? '' : `?t=${encodeURIComponent(t)}`}`;
 
+/**
+ * Changes one character of the signature. The second to last is used because the last one of
+ * a base64url signature carries padding bits a decoder may ignore, and the new character is
+ * always different from the old one, so the token is forged on every run.
+ */
+const forge = (token: string) => {
+  const at = token.length - 2;
+  return token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
+};
+
 describe('Places: the map tiles (e2e)', () => {
   let h: PlacesHarness;
   const realFetch = globalThis.fetch;
@@ -118,16 +128,6 @@ describe('Places: the map tiles (e2e)', () => {
       expect(res.status).toBe(404);
       expect(h.fake.calls).toHaveLength(0);
     });
-
-    /**
-     * Changes one character of the signature. The second to last is used because the last one of
-     * a base64url signature carries padding bits a decoder may ignore, and the new character is
-     * always different from the old one, so the token is forged on every run.
-     */
-    const forge = (token: string) => {
-      const at = token.length - 2;
-      return token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
-    };
 
     it('answers the same 404 whatever is wrong with the token', async () => {
       const who = await h.member();
