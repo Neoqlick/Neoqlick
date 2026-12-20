@@ -21,6 +21,8 @@ const api = vi.hoisted(() => ({
   cities: {} as Record<string, unknown>,
   spots: {} as Record<string, unknown>,
   countries: [] as unknown[],
+  user: null as unknown,
+  status: null as unknown,
 }));
 
 vi.mock('@/lib/env', () => ({ env: { SITE_URL: 'https://neoqlick.com' } }));
@@ -40,7 +42,7 @@ vi.mock('next-intl/server', () => ({
   setRequestLocale: () => undefined,
 }));
 vi.mock('@/i18n/navigation', () => ({ Link: () => null }));
-vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => null }));
+vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => api.user }));
 vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => 'cruising' }));
 vi.mock('@/lib/api/cruising-community', () => ({ listCruisingSafetyInBox: async () => [] }));
 vi.mock('@/lib/api/cruising-map', () => ({ getSatelliteConfig: async () => null }));
@@ -53,7 +55,7 @@ vi.mock('@/lib/api/cruising', () => ({
     api.cities[`${country}/${slug}`] ?? null,
   getCruisingSpot: async (slug: string) => api.spots[slug] ?? null,
   getCruisingPlaces: async () => ({ countries: api.countries }),
-  getCruisingStatus: async () => null,
+  getCruisingStatus: async () => api.status,
   getCruisingOverview: async () => null,
   listCruisingActive: async () => [],
 }));
@@ -129,6 +131,8 @@ beforeEach(() => {
   api.cities = {};
   api.spots = {};
   api.countries = [];
+  api.user = null;
+  api.status = null;
 });
 
 /** What every inner page owes Open Graph and Twitter: the site name, language, image and its own title. */
@@ -198,14 +202,32 @@ describe.each(LANGS)('Cruising metadata in %s', (locale) => {
     expect(titles.size).toBe(pages.length);
   });
 
-  it('takes `rating: adult` off the pages that are not explicit and keeps it on the places', async () => {
+  it('takes `rating: adult` off the pages that are not explicit and keeps it on the map and the spots', async () => {
     const rating = (meta: Meta) => meta.other?.rating;
     expect(rating(await home(params(locale)))).toBe('');
     expect(rating(await health(params(locale)))).toBe('');
     expect(rating(await rules(params(locale)))).toBe('');
     expect(rating(await takedown(params(locale)))).toBe('');
-    expect(rating(await places(params(locale)))).toBe('adult');
+    // The places show names, counts and ratings of venues, no member's media or words.
+    expect(rating(await places(params(locale)))).toBe('');
     expect(rating(await map(params(locale)))).toBe('adult');
+  });
+
+  it('keeps the label on a city page for a member who has entered, and takes it off for anyone else', async () => {
+    api.cities['ES/madrid'] = cityData('Madrid', 'madrid', 3);
+    const meta = () =>
+      city({
+        params: Promise.resolve({ locale, country: 'es', city: 'madrid' }),
+        searchParams: Promise.resolve({}),
+      });
+    expect((await meta()).other?.rating).toBe('');
+    api.user = { id: 'u1' };
+    api.status = { onboarded: false };
+    expect((await meta()).other?.rating).toBe('');
+    api.status = { onboarded: true };
+    expect((await meta()).other?.rating).toBe('adult');
+    api.user = null;
+    api.status = null;
   });
 
   it('writes the city title and description with the real count, however long the name', async () => {
@@ -227,7 +249,7 @@ describe.each(LANGS)('Cruising metadata in %s', (locale) => {
         // A short name keeps the number in the title; the description always has it.
         if (name === 'Madrid') expect(titleOf(meta)).toContain(String(count));
         expect(String(meta.description)).toContain(String(count));
-        expect(meta.other?.rating).toBe('adult');
+        expect(meta.other?.rating).toBe('');
       }
     }
   });
@@ -255,6 +277,7 @@ describe.each(LANGS)('Cruising metadata in %s', (locale) => {
       expectLengths(meta, `${locale} ${code}`);
       expectShared(meta, locale, `/places/${code.toLowerCase()}`);
       expect(titleOf(meta)).toContain('29');
+      expect(meta.other?.rating).toBe('');
     }
   });
 

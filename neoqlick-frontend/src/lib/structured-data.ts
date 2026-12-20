@@ -252,3 +252,35 @@ export function videochatPageJsonLd(input: {
     },
   );
 }
+
+/**
+ * A health city page: a `WebPage`, its breadcrumb (the same list the page shows) and the one
+ * Organization. No list of clinics: the data has no type of centre, no hours and no postal parts,
+ * so a `MedicalClinic` would claim more than is known.
+ */
+export function healthCityJsonLd(input: {
+  /** The portal's address: the organization is the portal's. */
+  site: string;
+  url: string;
+  locale: string;
+  name: string;
+  description: string;
+  organization: string;
+  crumbs: readonly Crumb[];
+}): JsonLdNode {
+  const { site, url, locale, name, description, organization, crumbs } = input;
+  return graph(
+    {
+      '@type': 'WebPage',
+      '@id': `${url}#page`,
+      name,
+      description,
+      url,
+      inLanguage: htmlLangOf(locale),
+      breadcrumb: { '@id': `${url}#breadcrumb` },
+      publisher: { '@id': joinUrl('/#org', site) },
+    },
+    { ...breadcrumbJsonLd(crumbs), '@id': `${url}#breadcrumb` },
+    organizationNode(site, organization),
+  );
+}

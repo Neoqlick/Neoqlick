@@ -278,6 +278,25 @@ describe('the city page', () => {
     expect(html).toContain('Where can I get tested for HIV and other STIs in Valencia?');
   });
 
+  it('links to the city’s own health page from two centres, in the list and in the summary', async () => {
+    const centre = (id: string) => ({
+      id,
+      name: `Centro ${id}`,
+      address: 'Calle 1',
+      countryCode: 'ES',
+      citySlug: 'valencia',
+      free: true,
+      anonymous: false,
+      rapid: true,
+    });
+    api.centers = [centre('a'), centre('b')];
+    const html = await render('valencia');
+    expect(html).toContain('href="/cruising/health/es/valencia"');
+    // Both the summary's count and the list's link go to the page, not to the anchor.
+    expect(html).not.toContain('/cruising/health#es-valencia');
+    expect(html.match(/href="\/cruising\/health\/es\/valencia"/g)).toHaveLength(2);
+  });
+
   it('says nothing about centres it cannot read, and links to the health page', async () => {
     api.centersFail = true;
     const html = await render('valencia');

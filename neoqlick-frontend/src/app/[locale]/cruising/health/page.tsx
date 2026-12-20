@@ -10,6 +10,8 @@ import { indexedOnly } from '@/lib/city-data';
 import { getCruisingPlaces } from '@/lib/api/cruising';
 import { countryName, placeHref } from '@/lib/cruising';
 import { Link } from '@/i18n/navigation';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { healthCityPath, isHealthCityIndexed } from '@/lib/health-city';
 import { boundsOf } from '@/lib/cruising-map';
 import { satelliteBox } from '@/lib/cruising-satellite';
 import { requestWebapp } from '@/lib/webapp-request';
@@ -75,9 +77,9 @@ export default async function CruisingHealthPage({ params }: PageProps) {
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={`${adult.muted} ${cruising.pageLead}`}>{t('lead')}</p>
       {failed ? (
-        <p>{t('loadError')}</p>
+        <EmptyState title={t('loadError')} />
       ) : centers.length === 0 ? (
-        <p>{t('empty')}</p>
+        <EmptyState title={t('empty')} />
       ) : (
         <>
           <HealthCentersMap
@@ -121,6 +123,16 @@ export default async function CruisingHealthPage({ params }: PageProps) {
                       ({t('count', { count: city.items.length })})
                     </span>
                   </h3>
+                  {isHealthCityIndexed(city.items.length) ? (
+                    <p>
+                      <Link
+                        href={`/cruising${healthCityPath(group.countryCode, city.citySlug)}`}
+                        className={`${adult.inlineLink} link-alone`}
+                      >
+                        {t('cityGuide', { city: city.city })}
+                      </Link>
+                    </p>
+                  ) : null}
                   {pages.has(`${group.countryCode}/${city.citySlug}`) ? (
                     <p>
                       <Link

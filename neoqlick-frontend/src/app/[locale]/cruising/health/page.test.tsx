@@ -36,14 +36,18 @@ const center = (id: string, citySlug: string, city: string) => ({
   rapid: false,
 });
 vi.mock('@/lib/api/cruising-safety', () => ({
-  listHealthCenters: async () => [center('1', 'madrid', 'Madrid'), center('2', 'vera', 'Vera')],
+  listHealthCenters: async () => [
+    center('1', 'madrid', 'Madrid'),
+    center('2', 'vera', 'Vera'),
+    center('3', 'madrid', 'Madrid'),
+  ],
   getHealthCenterPlaces: async () => ({
     countries: [
       {
         countryCode: 'ES',
-        count: 2,
+        count: 3,
         cities: [
-          { city: 'Madrid', citySlug: 'madrid', count: 1 },
+          { city: 'Madrid', citySlug: 'madrid', count: 2 },
           { city: 'Vera', citySlug: 'vera', count: 1 },
         ],
       },
@@ -87,6 +91,16 @@ describe('the health page', () => {
     expect(html).toContain('Gay cruising spots in Madrid');
     expect(html).not.toContain('places/es/vera');
     expect(html).not.toContain('Gay cruising spots in Vera');
+  });
+
+  it('links a city to its own health page from two centres, and a city with one to none', async () => {
+    const html = await render();
+    // Madrid has two centres: a page of its own (indexed); Vera has one: only its place on this list.
+    expect(html).toContain('href="/cruising/health/es/madrid"');
+    expect(html).toContain('Guide to testing in Madrid');
+    expect(html).not.toContain('health/es/vera');
+    expect(html).not.toContain('Guide to testing in Vera');
+    expect(html).toContain('id="es-vera"');
   });
 
   it('still lists the centres when the places list cannot be read, with no link back', async () => {

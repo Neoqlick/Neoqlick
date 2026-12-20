@@ -81,11 +81,22 @@ describe('the metadata of an inner page of a web app', () => {
     expect((await meta('cruising', 'fr', '/spots/sauna-paraiso')).other).toEqual({
       rating: 'adult',
     });
-    expect((await meta('cruising', 'fr', '/places/es/madrid')).other).toEqual({ rating: 'adult' });
+    expect((await meta('cruising', 'fr', '/map')).other).toEqual({ rating: 'adult' });
+    // The places and the health pages show no member's media or words.
+    expect((await meta('cruising', 'fr', '/places/es/madrid')).other).toEqual({ rating: '' });
+    expect((await meta('cruising', 'fr', '/places')).other).toEqual({ rating: '' });
+    expect((await meta('cruising', 'fr', '/health/es/madrid')).other).toEqual({ rating: '' });
     expect((await meta('cruising', 'fr', '/rules')).other).toEqual({ rating: '' });
     expect((await meta('cruising', 'fr', '')).other).toEqual({ rating: '' });
     expect((await meta('swipe', 'fr', '/rules')).other).toEqual({ rating: 'adult' });
     expect((await meta('videochat', 'fr', '/rules')).other).toEqual({ rating: '' });
+  });
+
+  it('keeps the label on a page that shows members their own content, whatever the list says', async () => {
+    const member = (path: string) =>
+      webappMetadata({ app: 'cruising', locale: 'fr', path, title: 'T', memberContent: true });
+    expect((await member('/places/es/madrid')).other).toEqual({ rating: 'adult' });
+    expect((await member('/rules')).other).toEqual({ rating: 'adult' });
   });
 
   it('leaves its robots to the layout unless the page sets its own', async () => {

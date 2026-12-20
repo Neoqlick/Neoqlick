@@ -14,6 +14,31 @@ const spot = (slug: string, over: Record<string, unknown> = {}) => ({
 
 const fetched = vi.hoisted(() => ({ calls: 0 }));
 
+// The testing centres per city: Madrid has two (a health page), Vera one (none), Paris five.
+const health = vi.hoisted(() => ({
+  fail: false,
+  places: {
+    countries: [
+      {
+        countryCode: 'ES',
+        count: 3,
+        cities: [
+          { city: 'Madrid', citySlug: 'madrid', count: 2 },
+          { city: 'Vera', citySlug: 'vera', count: 1 },
+        ],
+      },
+      { countryCode: 'FR', count: 5, cities: [{ city: 'Paris', citySlug: 'paris', count: 5 }] },
+    ],
+  },
+}));
+
+vi.mock('@/lib/api/cruising-safety', () => ({
+  getHealthCenterPlaces: async () => {
+    if (health.fail) throw new Error('API down');
+    return health.places;
+  },
+}));
+
 vi.mock('@/lib/api/cruising', () => ({
   listCruisingSitemap: async () => [
     // Madrid: 4 spots, 3 indexable and one thin that changed last but one
@@ -179,6 +204,42 @@ describe('Cruising’s sitemap index', () => {
     expect(urls('pages-1')?.some((url) => url.includes('/spots/'))).toBe(false);
     expect(urls('pages-1')).toContain('https://cruising.neoqlick.com/en/map');
     expect(urls('pages-1')).toContain('https://cruising.neoqlick.com/en/places/es/madrid');
+  });
+
+  it('lists the health city pages at the threshold in every language, and not the others', async () => {
+    host.value = 'cruising.neoqlick.com';
+    const { files } = await hostSitemap(host.value);
+    const urls = files.flatMap((f) => f.entries.map((e) => e.url));
+    for (const l of ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br']) {
+      expect(urls, l).toContain(`https://cruising.neoqlick.com/${l}/health/es/madrid`);
+      expect(urls, l).toContain(`https://cruising.neoqlick.com/${l}/health/fr/paris`);
+    }
+    // One centre is a noindex page: not listed. Nor is the health city page among the spots.
+    expect(urls.some((url) => url.includes('/health/es/vera'))).toBe(false);
+    const spots = files.find((f) => f.name === 'spots-1')!;
+    expect(spots.entries.some((e) => e.url.includes('/health/'))).toBe(false);
+    const madrid = files
+      .flatMap((f) => f.entries)
+      .find((e) => e.url === 'https://cruising.neoqlick.com/pt-br/health/es/madrid')!;
+    expect(madrid.alternates?.languages?.['pt-PT']).toBe(
+      'https://cruising.neoqlick.com/pt/health/es/madrid',
+    );
+    expect(madrid.alternates?.languages?.['x-default']).toBe(
+      'https://cruising.neoqlick.com/en/health/es/madrid',
+    );
+  });
+
+  it('leaves out the health pages and nothing else when their list can not be read', async () => {
+    host.value = 'cruising.neoqlick.com';
+    health.fail = true;
+    try {
+      const urls = (await hostSitemapEntries(host.value)).map((e) => e.url);
+      expect(urls.some((url) => url.includes('/health/'))).toBe(false);
+      expect(urls).toContain('https://cruising.neoqlick.com/en/health');
+      expect(urls).toContain('https://cruising.neoqlick.com/en/places/es/madrid');
+    } finally {
+      health.fail = false;
+    }
   });
 
   it('is cut into more files when there are more spots than one file holds', async () => {

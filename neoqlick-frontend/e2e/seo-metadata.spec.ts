@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { MUST_CARRY_THE_LABEL, MUST_NOT_CARRY_THE_LABEL } from './adult-label-pages';
 import { adminHeaders, API_URL, neoqlickUrl, runTag } from './helpers';
 
 /*
@@ -103,37 +104,26 @@ test('the city page says what it is, with its real count', async ({ page, reques
 
 test('the label `rating: adult` is on the explicit pages and off the others', async ({
   page,
-  request,
   baseURL,
 }) => {
-  const { citySlug, spotSlug } = await makeCity(request);
-  const cruising = neoqlickUrl('cruising', baseURL);
-  const labelled = [
-    `${cruising}/es/map`,
-    `${cruising}/es/places`,
-    `${cruising}/es/places/es/${citySlug}`,
-    `${cruising}/es/spots/${spotSlug}`,
-    `${neoqlickUrl('swipe', baseURL)}/es`,
-    `${neoqlickUrl('swipe', baseURL)}/es/rules`,
-  ];
-  const unlabelled = [
-    `${cruising}/es`,
-    `${cruising}/es/health`,
-    `${cruising}/es/rules`,
-    `${cruising}/es/takedown`,
-    `${cruising}/es/terms-of-use`,
-    `${neoqlickUrl('videochat', baseURL)}/es`,
-    `${neoqlickUrl('videochat', baseURL)}/es/rules`,
-    `${neoqlickUrl('', baseURL)}/es`,
-    `${neoqlickUrl('', baseURL)}/es/terms`,
-  ];
-  for (const url of labelled) {
-    await page.goto(url);
-    await expect(page.locator('meta[name="rating"]'), url).toHaveAttribute('content', 'adult');
+  // The lists are `e2e/adult-label-pages.ts`, which the unit test of the label reads too; the
+  // Cruising ones use Madrid and its spots, seeded before the website starts.
+  const origin = (app: string) => neoqlickUrl(app === 'portal' ? '' : app, baseURL);
+  for (const [app, paths] of Object.entries(MUST_CARRY_THE_LABEL)) {
+    for (const path of paths) {
+      const url = `${origin(app)}/es${path}`;
+      const response = await page.goto(url);
+      expect(response?.status(), url).toBe(200);
+      await expect(page.locator('meta[name="rating"]'), url).toHaveAttribute('content', 'adult');
+    }
   }
-  for (const url of unlabelled) {
-    await page.goto(url);
-    await expect(page.locator('meta[name="rating"]'), url).toHaveCount(0);
+  for (const [app, paths] of Object.entries(MUST_NOT_CARRY_THE_LABEL)) {
+    for (const path of paths) {
+      const url = `${origin(app)}/es${path}`;
+      const response = await page.goto(url);
+      expect(response?.status(), url).toBe(200);
+      await expect(page.locator('meta[name="rating"]'), url).toHaveCount(0);
+    }
   }
 });
 

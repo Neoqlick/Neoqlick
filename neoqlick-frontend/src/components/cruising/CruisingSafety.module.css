@@ -166,6 +166,32 @@ div.centerMarker {
   list-style: none;
 }
 
+/* The country links are targets for a finger: 44 px tall. */
+.jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* Leaflet's zoom buttons are 30 px, and a marker 26: 44 px to a finger, as on the other maps. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .centerMap :global(.leaflet-bar.leaflet-control a) {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+    font-size: var(--text-title-lg);
+  }
+}
+
+/* Leaflet's icon box is already positioned, so the reach grows from it. */
+@media (pointer: coarse) {
+  div.centerMarker::before {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
+}
+
 /* Leaflet's own widgets take the surfaces' colours (the tiles stay light). */
 .centerMap :global(.leaflet-bar a) {
   background-color: var(--surface-raised);
@@ -218,4 +244,29 @@ div.centerMarker {
 div.centerMarker:focus-visible {
   outline: 3px solid var(--color-ink);
   outline-offset: 2px;
+}
+
+/* A testing centre as a Card on a city's health page, and the short guide under the list. */
+.cardTitle {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-family-display);
+  font-size: var(--text-h3);
+}
+
+.cardLine {
+  margin: 0 0 var(--space-2);
+}
+
+.guideItem {
+  margin: 0;
+}
+
+.guideItem h3 {
+  margin: var(--space-4) 0 var(--space-1);
+  font-family: var(--font-family-display);
+  font-size: var(--text-h3);
+}
+
+.guideItem p {
+  margin: 0;
 }
