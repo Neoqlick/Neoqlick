@@ -132,6 +132,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
           <FormCheckbox
             name="consentSpecialData"
             label={t('onboarding.consent')}
+            hint={t('onboarding.consentWithdraw')}
             details={t('onboarding.consentHint')}
             detailsLabel={tc('moreInfo')}
             required

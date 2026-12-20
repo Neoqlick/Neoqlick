@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import styles from './Swipe.module.css';
 
@@ -24,6 +24,7 @@ type ReportFormProps = {
 /** Why a photo or a person is reported, with optional details. */
 export function ReportForm({ onSend, onCancel, reasons = REPORT_REASONS }: ReportFormProps) {
   const t = useTranslations('Swipe.report');
+  const uid = useId();
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [pending, startTransition] = useTransition();
@@ -45,7 +46,7 @@ export function ReportForm({ onSend, onCancel, reasons = REPORT_REASONS }: Repor
             key={value}
             kind="radio"
             name="reason"
-            id={`report-reason-${value}`}
+            id={`${uid}-reason-${value}`}
             value={value}
             checked={reason === value}
             onChange={() => setReason(value)}
