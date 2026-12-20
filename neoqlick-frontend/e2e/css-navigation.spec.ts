@@ -14,7 +14,15 @@ type Snapshot = { button: Look; page: Look };
 
 /** The computed styles that a missing or misplaced stylesheet changes. */
 async function look(page: Page): Promise<Snapshot> {
-  await page.waitForLoadState('networkidle');
+  // Ready is what the page says it is, not a quiet network: a client-side navigation fires no
+  // `load`, and `networkidle` never comes while anything on the page (a prefetch, a poll) keeps a
+  // request open. Every stylesheet the page links is parsed (a link has no `sheet` until then)
+  // and the fonts are in.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('link[rel="stylesheet"]')].every(
+      (link) => (link as HTMLLinkElement).sheet !== null,
+    ),
+  );
   await page.evaluate(() => document.fonts.ready);
   return page.evaluate(() => {
     const pick = (el: Element | null, names: string[]): Record<string, string> | null => {
