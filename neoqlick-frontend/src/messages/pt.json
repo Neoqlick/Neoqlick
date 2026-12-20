@@ -1882,7 +1882,7 @@
       "lead": "Vê quem está disponível agora mesmo na tua cidade. Nunca se pede GPS nem localização em direto.",
       "needsPhoto": "Precisas de pelo menos uma foto pública visível no teu perfil para usares o Agora.",
       "goToProfile": "Ir para o meu perfil",
-      "noCities": "Neste momento não há cidades abertas para o Agora.",
+      "noCities": "Volta em breve.",
       "waiting": "Estás ativo. Por privacidade, os cartões aparecem quando há pelo menos 5 pessoas compatíveis ativas nesta cidade.",
       "empty": "Volta daqui a alguns minutos.",
       "matched": "Há match com {nickname}.",
@@ -1939,7 +1939,7 @@
         "generic": "Algo correu mal. Tenta novamente."
       },
       "emptyTitle": "Por agora já viste toda a gente",
-      "noCitiesTitle": "O Agora ainda não está aberto"
+      "noCitiesTitle": "Ainda não há cidades abertas para o «Agora»"
     },
     "live": {
       "title": "Direto",

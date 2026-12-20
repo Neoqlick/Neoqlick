@@ -412,3 +412,8 @@
 
 @media (prefers-reduced-motion: reduce) {
 }
+
+/* A danger button is last in its group and 24 px from the others. */
+.apart {
+  margin-inline-start: var(--space-6);
+}

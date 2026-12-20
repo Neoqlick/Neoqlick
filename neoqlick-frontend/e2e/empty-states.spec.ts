@@ -91,10 +91,16 @@ const PAGES: Case[] = [
   { name: 'cruising my spots', url: app('cruising', '/my-spots') },
   { name: 'cruising meetups', url: app('cruising', '/meetups') },
   { name: 'cruising trips', url: app('cruising', '/trips') },
+  { name: 'cruising rooms', url: app('cruising', '/rooms') },
   { name: 'cruising notifications', url: app('cruising', '/notifications') },
   { name: 'videochat contacts', url: app('videochat', '/contacts') },
   { name: 'videochat notifications', url: app('videochat', '/notifications') },
   { name: 'account inbox', url: (b) => accountUrl('/es/inbox', b) },
+  {
+    name: 'admin videochat, the suspicious accounts queue',
+    url: (b) => adminUrl('/es/videochat/suspicious', b),
+    admin: true,
+  },
   {
     name: 'admin users, a search with no result',
     url: (b) => adminUrl('/es/users?q=zz-nobody-here', b),
@@ -109,6 +115,26 @@ async function open(page: Page, context: BrowserContext, baseURL: string | undef
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
 }
+
+test('the map search with no result shows the empty state', async ({ page, context, baseURL }) => {
+  await asMember(context, baseURL);
+  await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/map`);
+  await page.getByRole('searchbox').first().fill(`zzzz${tag}`);
+  const empty = page.locator('[data-empty-state]');
+  await expect(empty).toHaveCount(1);
+  await expect(empty.getByRole('heading')).toContainText(`zzzz${tag}`);
+  expect(await empty.innerText()).not.toMatch(/[!¡]/);
+  expect(await empty.locator('a[href], button').count()).toBe(0);
+});
+
+test('a bad id answers 404, not a streamed 200', async ({ context, baseURL }) => {
+  await asMember(context, baseURL);
+  const base = `${neoqlickUrl('cruising', baseURL)}/es`;
+  const spot = await context.request.get(`${base}/my-spots/00000000-0000-4000-8000-000000000000`);
+  expect(spot.status()).toBe(404);
+  const room = await context.request.get(`${base}/rooms/ES/no-such-city-${tag}`);
+  expect(room.status()).toBe(404);
+});
 
 for (const size of [
   { width: 360, height: 780 },

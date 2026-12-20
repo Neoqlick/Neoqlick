@@ -1882,7 +1882,7 @@
       "lead": "Sieh, wer gerade in deiner Stadt verfügbar ist. Es werden nie GPS oder der Live-Standort abgefragt.",
       "needsPhoto": "Du brauchst mindestens ein online veröffentlichtes öffentliches Foto in deinem Profil, um Jetzt zu nutzen.",
       "goToProfile": "Zu meinem Profil",
-      "noCities": "Im Moment sind keine Städte für Jetzt geöffnet.",
+      "noCities": "Schau bald wieder vorbei.",
       "waiting": "Du bist aktiv. Aus Datenschutzgründen erscheinen Karten erst, wenn mindestens 5 passende Personen in dieser Stadt aktiv sind.",
       "empty": "Schau in ein paar Minuten wieder vorbei.",
       "matched": "Es ist ein Match mit {nickname}.",
@@ -1939,7 +1939,7 @@
         "generic": "Etwas ist schiefgelaufen. Versuch es noch einmal."
       },
       "emptyTitle": "Du hast vorerst alle gesehen",
-      "noCitiesTitle": "Jetzt ist noch nicht geöffnet"
+      "noCitiesTitle": "Noch keine Stadt für „Jetzt“ geöffnet"
     },
     "live": {
       "title": "Live",

@@ -165,7 +165,7 @@ describe('My Flashes', () => {
     it('LIVE: named by when it ends, reference as metadata, who opened it, and the way to delete it', async () => {
       await render([live('a', [person('ana_88')])]);
       const a = item('a');
-      const heading = a.querySelector('h3')!;
+      const heading = a.querySelector('h2')!;
       expect(heading.querySelector('time')?.getAttribute('datetime')).toBe(FAR);
       expect(text(heading)).not.toContain('REFa');
       expect(text(a)).toContain('mine.refLabel');

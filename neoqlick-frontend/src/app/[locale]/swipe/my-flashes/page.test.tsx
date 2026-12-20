@@ -185,13 +185,14 @@ describe('the page when Flash is on for the person', () => {
     // One empty state: a title, a sentence, and the one way to a new Flash (no second button).
     expect(html).toContain('Swipe.flash.mine.emptyTitle');
     expect(html.match(/<a href="\/swipe\/create"/g)).toHaveLength(1);
-    expect(html).toContain('Swipe.flash.mine.empty');
+    expect(html).toMatch(/<h2[^>]*>Swipe\.flash\.mine\.emptyTitle<\/h2>/);
+    expect(html).toMatch(/<p[^>]*>Swipe\.flash\.mine\.empty<\/p>/);
     expect(html).not.toContain('<form');
   });
 
   it('keeps the list of a person with no username: the composer is where that is asked', async () => {
     state.nickname = null;
-    expect(await render()).toContain('Swipe.flash.mine.empty');
+    expect(await render()).toMatch(/<p[^>]*>Swipe\.flash\.mine\.empty<\/p>/);
   });
 
   it('says so, and nothing else, when the list cannot be read', async () => {

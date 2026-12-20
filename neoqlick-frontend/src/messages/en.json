@@ -2445,7 +2445,7 @@
       "lead": "See who is available right now in your city. No GPS or live location is ever asked.",
       "needsPhoto": "You need at least one live public photo on your profile to use Now.",
       "goToProfile": "Go to my profile",
-      "noCities": "No cities are open for Now at the moment.",
+      "noCities": "Check back soon.",
       "waiting": "You are on. For privacy, cards appear once at least 5 compatible people are active in this city.",
       "empty": "Check back in a few minutes.",
       "matched": "It is a match with {nickname}.",
@@ -2502,7 +2502,7 @@
         "generic": "Something went wrong. Try again."
       },
       "emptyTitle": "You have seen everyone for now",
-      "noCitiesTitle": "Now is not open yet"
+      "noCitiesTitle": "No city is open for “Now” yet"
     },
     "live": {
       "title": "Live",

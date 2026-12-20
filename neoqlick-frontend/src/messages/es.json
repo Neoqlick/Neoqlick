@@ -2445,7 +2445,7 @@
       "lead": "Descubre quién está disponible ahora mismo en tu ciudad. Nunca pedimos GPS ni tu ubicación exacta.",
       "needsPhoto": "Necesitas al menos una foto pública activa en tu perfil para usar Ahora.",
       "goToProfile": "Ir a mi perfil",
-      "noCities": "No hay ciudades abiertas para Ahora en este momento.",
+      "noCities": "Vuelve pronto.",
       "waiting": "Ya estás activo. Por privacidad, las tarjetas aparecen cuando hay al menos 5 personas compatibles activas en esta ciudad.",
       "empty": "Vuelve en unos minutos.",
       "matched": "Hay match con {nickname}.",
@@ -2502,7 +2502,7 @@
         "generic": "Algo salió mal. Inténtalo de nuevo."
       },
       "emptyTitle": "Ya has visto a todo el mundo por ahora",
-      "noCitiesTitle": "Ahora aún no está abierto"
+      "noCitiesTitle": "Aún no hay ninguna ciudad abierta para «Ahora»"
     },
     "live": {
       "title": "Directos",

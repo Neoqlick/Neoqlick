@@ -1882,7 +1882,7 @@
       "lead": "Vois qui est disponible maintenant dans ta ville. Le GPS ou la position en direct ne sont jamais demandés.",
       "needsPhoto": "Il te faut au moins une photo publique en ligne sur ton profil pour utiliser Maintenant.",
       "goToProfile": "Aller à mon profil",
-      "noCities": "Aucune ville n’est ouverte pour Maintenant pour le moment.",
+      "noCities": "Reviens bientôt.",
       "waiting": "Tu es actif. Par souci de confidentialité, les cartes apparaissent dès qu’au moins 5 personnes compatibles sont actives dans cette ville.",
       "empty": "Reviens dans quelques minutes.",
       "matched": "C’est un match avec {nickname}.",
@@ -1939,7 +1939,7 @@
         "generic": "Une erreur s’est produite. Réessaie."
       },
       "emptyTitle": "Tu as tout vu pour l’instant",
-      "noCitiesTitle": "Maintenant n’est pas encore ouvert"
+      "noCitiesTitle": "Aucune ville n’est encore ouverte pour « Maintenant »"
     },
     "live": {
       "title": "Direct",

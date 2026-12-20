@@ -1882,7 +1882,7 @@
       "lead": "Guarda chi è disponibile adesso nella tua città. Non viene mai chiesto il GPS né la posizione in tempo reale.",
       "needsPhoto": "Per usare «Adesso» ti serve almeno una foto pubblica visibile sul tuo profilo.",
       "goToProfile": "Vai al mio profilo",
-      "noCities": "Al momento non ci sono città aperte per «Adesso».",
+      "noCities": "Ricontrolla presto.",
       "waiting": "Sei attivo/a. Per la privacy, le schede compaiono quando ci sono almeno 5 persone compatibili attive in questa città.",
       "empty": "Ricontrolla tra qualche minuto.",
       "matched": "È un match con {nickname}.",
@@ -1939,7 +1939,7 @@
         "generic": "Qualcosa è andato storto. Riprova."
       },
       "emptyTitle": "Per ora hai visto tutti",
-      "noCitiesTitle": "Adesso non è ancora aperto"
+      "noCitiesTitle": "Nessuna città ancora aperta per «Adesso»"
     },
     "live": {
       "title": "Diretta",

@@ -163,7 +163,30 @@ export function ArchiveScreen({
         </p>
       ) : null}
 
+      {/* The spec's order: the primary, the secondary, the ghost, and the danger last and apart. */}
       <div className={styles.toolbar}>
+        {selecting ? (
+          <output className={styles.count}>{t('selected', { count: selected.length })}</output>
+        ) : null}
+        {selecting && !termsNeeded ? (
+          <Button
+            type="button"
+            disabled={selected.length === 0 || tooManyToHighlight || hasOnce || pending}
+            onClick={() => setAsk('picker')}
+          >
+            {th('button')}
+          </Button>
+        ) : null}
+        {items.length > 0 || page > 1 ? (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => setAsk('all')}
+          >
+            {t('deleteAll')}
+          </Button>
+        ) : null}
         {items.length > 0 ? (
           <Button
             type="button"
@@ -179,30 +202,16 @@ export function ArchiveScreen({
           </Button>
         ) : null}
         {selecting ? (
-          <>
-            <output className={styles.count}>{t('selected', { count: selected.length })}</output>
-            {!termsNeeded ? (
-              <Button
-                type="button"
-                disabled={selected.length === 0 || tooManyToHighlight || hasOnce || pending}
-                onClick={() => setAsk('picker')}
-              >
-                {th('button')}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="danger"
-              disabled={selected.length === 0 || pending}
-              onClick={() => setAsk('selected')}
-            >
-              {t('delete')}
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="danger"
+            className={styles.apart}
+            disabled={selected.length === 0 || pending}
+            onClick={() => setAsk('selected')}
+          >
+            {t('delete')}
+          </Button>
         ) : null}
-        <Button type="button" variant="secondary" disabled={pending} onClick={() => setAsk('all')}>
-          {t('deleteAll')}
-        </Button>
       </div>
       {selecting && tooManyToHighlight ? (
         <p className={styles.pickerLead}>{t('highlightMax', { max: HIGHLIGHT_ITEMS_MAX })}</p>

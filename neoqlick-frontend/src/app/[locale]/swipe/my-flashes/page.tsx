@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { buttonClassName } from '@/components/ui/buttonStyles';
 import { MeShell } from '@/components/app/MeShell';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -84,10 +83,7 @@ export default async function SwipeMyFlashesPage({
             ),
           })}
         </p>
-        <section className={meStyles.panel} aria-labelledby="flash-mine">
-          <h2 id="flash-mine" className="visually-hidden">
-            {t('mine.title')}
-          </h2>
+        <section className={meStyles.panel}>
           <MyFlashes
             locale={locale}
             flashes={rows}
@@ -124,16 +120,10 @@ export default async function SwipeMyFlashesPage({
       ) : (
         <>
           <p>
-            <Link href="/swipe/create" className={buttonClassName({ variant: 'primary' })}>
-              {t('mine.newLink')}
-            </Link>
+            <Button href="/swipe/create">{t('mine.newLink')}</Button>
           </p>
 
-          <section className={meStyles.panel} aria-labelledby="flash-mine">
-            {/* The page's own title says "My Flashes": the panel's is for screen readers. */}
-            <h2 id="flash-mine" className="visually-hidden">
-              {t('mine.title')}
-            </h2>
+          <section className={meStyles.panel}>
             <p>
               <Link href="/swipe/archive" className="link-alone">
                 {t('mine.archiveLink')} →
