@@ -63,4 +63,11 @@ describe('where the tab row starts', () => {
     // Fully in view at the end of the row.
     expect(bar.scrollWidth - offset).toBeLessThanOrEqual(390 + 0.5);
   });
+
+  it('ends the row for a last tab when a tab start falls a pixel or two short of its end', () => {
+    // 360 px row: the tabs from the third on are 330 px, so that start is 2 px before the end.
+    const { bar, current } = row([120, 120, 100, 100, 122], 4, 0, 360);
+    const max = bar.scrollWidth - bar.clientWidth;
+    expect(startingOffset(bar, current)).toBe(max);
+  });
 });

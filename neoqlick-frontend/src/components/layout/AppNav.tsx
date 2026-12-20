@@ -33,7 +33,9 @@ export function startingOffset(bar: HTMLElement, current: HTMLElement): number {
   const room = last ? 8 : FADE;
   for (const tab of tabs) {
     const offset = Math.max(0, tab.getBoundingClientRect().left - origin - GUTTER);
-    if (offset <= max && offset + bar.clientWidth - room >= end) return offset;
+    // The last tab ends the row: a start a pixel or two short of its end would leave the fade over
+    // the tab's own end.
+    if (offset <= max && offset + bar.clientWidth - room >= end) return last ? max : offset;
   }
   return max;
 }
