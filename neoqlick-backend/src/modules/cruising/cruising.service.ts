@@ -77,6 +77,8 @@ import {
   type VerificationState,
 } from './cruising-media.service.js';
 import { CruisingRepository } from './cruising.repository.js';
+import { OsmRepository } from './osm/osm.repository.js';
+import { osmUrl } from './osm/osm.rules.js';
 import {
   NICKNAME_PATTERN,
   HIDE_AT_ONCE,
@@ -91,6 +93,7 @@ import {
   suspensionEnd,
   TRANSCRIPT_LINES,
   type AdminSpotInput,
+  type AdminSpotPatch,
   type ImportSpotsInput,
   type LookingFor,
   type OnboardingInput,
@@ -211,6 +214,8 @@ export interface CruisingSpotPublic extends CruisingSpotSummary {
   openingHours: string | null;
   tips: string | null;
   createdAt: string;
+  /** Null for any spot that is not from OpenStreetMap. */
+  osm: { type: string; id: string; url: string; website: string | null } | null;
 }
 
 /** A review's author: the member's name, badge and cover, and their contributor badges. */
@@ -240,6 +245,38 @@ export function countersOf(
     helpfulReceived: profile?.helpfulReceived ?? 0,
     reviewsWritten: profile?.reviewsWritten ?? 0,
   };
+}
+
+/**
+ * The public `osm` of a spot: where it comes from and the venue's website. The website shows only
+ * when OSM's website is one of the fields the import owns for this spot (a merge that did not fill
+ * it never shows one) and the team has not hidden it.
+ */
+export function publicOsm(
+  venue: {
+    osmType: 'NODE' | 'WAY' | 'RELATION';
+    osmId: bigint;
+    tags: unknown;
+    websiteHidden: boolean;
+    osmFields: string[];
+  } | null,
+): CruisingSpotPublic['osm'] {
+  if (!venue) return null;
+  const website = (venue.tags as Record<string, unknown> | null)?.['website'];
+  return {
+    type: venue.osmType.toLowerCase(),
+    id: String(venue.osmId),
+    url: osmUrl(venue.osmType, venue.osmId),
+    website:
+      !venue.websiteHidden && venue.osmFields.includes('website') && typeof website === 'string'
+        ? website
+        : null,
+  };
+}
+
+/** What the team's spot entries of the activity log add for an imported spot. */
+function osmDetails(venue: { osmType: string; osmId: bigint } | null): Record<string, unknown> {
+  return venue ? { source: 'OSM', osmType: venue.osmType, osmId: String(venue.osmId) } : {};
 }
 
 /** What a spot's fields become in the database: rounded coordinates and the city's slug. */
@@ -371,6 +408,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     private readonly accounts: AccountProfileService,
     private readonly preferences: NotificationPreferencesRepository,
     private readonly adultEvents: AdultEvents,
+    private readonly osm: OsmRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -690,6 +728,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   async spotBySlug(slug: string): Promise<CruisingSpotPublic> {
     const spot = await this.repository.findSpotBySlug(slug);
     if (!spot || spot.status !== 'LIVE') throw new NotFoundException('Spot not found');
+    const venue = await this.osm.venueOfSpot(spot.id);
     return {
       ...this.summary(spot),
       countryCode: spot.countryCode,
@@ -701,6 +740,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       openingHours: spot.openingHours,
       tips: spot.tips,
       createdAt: spot.createdAt.toISOString(),
+      osm: publicOsm(venue),
     };
   }
 
@@ -1393,22 +1433,64 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     return { created: accepted.length, skipped, items };
   }
 
-  /** The team corrects a spot's fields. The slug stays. */
-  async correctSpot(actor: AuthUser, spotId: string, patch: SpotPatch): Promise<void> {
+  /**
+   * The team corrects a spot's fields. The slug stays. An imported spot may have no description,
+   * and `website: null` hides its website for good. Moving an imported spot moves the position
+   * the 25 m rule measures from; typing its city clears `needsCity`. The two writes are separate
+   * statements, not one transaction, and take no lock of their own. What keeps a run from writing
+   * over this edit is on the job's side: it locks the venue row and then the spot row, and decides
+   * from the spot row it reads under that lock, so an edit committed before it is seen (and
+   * flagged), and one that waits behind it is written after it, the team's value last.
+   */
+  async correctSpot(actor: AuthUser, spotId: string, patch: AdminSpotPatch): Promise<void> {
     const spot = await this.anySpot(spotId);
-    await this.repository.updateSpot(spot.id, spotChangesAt(patch, spot));
+    const venue = await this.osm.venueOfSpot(spot.id);
+    const { website, ...fields } = patch;
+    if (website === null && !venue) {
+      throw new BadRequestException('Only an imported spot has a website');
+    }
+    // Only a spot the import created may have no description: a merged spot is a member's.
+    if (fields.description === '' && venue?.origin !== 'CREATED') {
+      throw new BadRequestException('A description is required');
+    }
+    if (venue) {
+      const data: Prisma.CruisingOsmVenueUncheckedUpdateInput = {};
+      if (website === null) data.websiteHidden = true;
+      if (fields.lat !== undefined || fields.lng !== undefined) {
+        data.anchorLat = roundCoordinate(fields.lat ?? Number(spot.lat));
+        data.anchorLng = roundCoordinate(fields.lng ?? Number(spot.lng));
+      }
+      if (fields.city !== undefined && fields.city !== '' && venue.needsCity) {
+        data.needsCity = false;
+      }
+      if (Object.keys(data).length > 0) await this.osm.updateVenue(venue.id, data);
+    }
+    if (Object.keys(fields).length > 0) {
+      await this.repository.updateSpot(spot.id, spotChangesAt(fields, spot));
+    }
     await this.activity.record(actor, {
       action: 'cruising.spot_edited',
       targetId: spot.id,
       targetLabel: spot.slug,
-      details: { fields: Object.keys(patch) },
+      details: { fields: Object.keys(patch), ...osmDetails(venue) },
     });
   }
 
   /** Publishes a spot; its proposer is told (unless they turned those emails off). */
   async approveSpot(actor: AuthUser, spotId: string, now = new Date()): Promise<void> {
     const spot = await this.anySpot(spotId);
+    const venue = await this.osm.venueOfSpot(spot.id);
+    if (venue?.needsCity) throw new ConflictException('The city is still missing');
     if (!nextSpotStatus(spot.status, 'approve')) throw new ConflictException('Already live');
+    // The position the team approves is the one later OSM moves are measured from.
+    if (venue) {
+      await this.osm.updateVenue(venue.id, {
+        anchorLat: Number(spot.lat),
+        anchorLng: Number(spot.lng),
+        decidedById: actor.id,
+        decidedAt: now,
+      });
+    }
     await this.repository.updateSpot(spot.id, {
       status: 'LIVE',
       rejectReason: null,
@@ -1418,6 +1500,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       action: 'cruising.spot_approved',
       targetId: spot.id,
       targetLabel: spot.slug,
+      ...(venue ? { details: osmDetails(venue) } : {}),
     });
     // Putting a hidden spot back is not news to the proposer.
     if (spot.createdById && spot.status !== 'HIDDEN') {
@@ -1458,6 +1541,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     now: Date,
   ): Promise<void> {
     if (!nextSpotStatus(spot.status, 'reject')) throw new ConflictException('Already rejected');
+    const venue = await this.osm.venueOfSpot(spot.id);
     await this.repository.updateSpot(spot.id, {
       status: 'REJECTED',
       rejectReason: reason,
@@ -1467,7 +1551,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       action: 'cruising.spot_rejected',
       targetId: spot.id,
       targetLabel: spot.slug,
-      details: { reason },
+      details: { reason, ...osmDetails(venue) },
     });
     if (spot.createdById) {
       await this.notifyMember(spot.createdById, 'spot-rejected', reason);

@@ -16,24 +16,24 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import {
+  adminSpotPatchSchema,
   adminSpotSchema,
   adminSpotsQuerySchema,
   importSpotsSchema,
   rejectSpotSchema,
   reportActionSchema,
   reportsQuerySchema,
-  spotPatchSchema,
   suspendUserSchema,
   takedownDecisionSchema,
   takedownsQuerySchema,
   userIdParamSchema,
   type AdminSpotInput,
+  type AdminSpotPatch,
   type AdminSpotsQuery,
   type ImportSpotsInput,
   type RejectSpotInput,
   type ReportActionInput,
   type ReportsQuery,
-  type SpotPatch,
   type SuspendUserInput,
   type TakedownDecision,
   type TakedownsQuery,
@@ -83,7 +83,7 @@ export class CruisingAdminController {
   correct(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
-    @Body({ schema: spotPatchSchema }) body: SpotPatch,
+    @Body({ schema: adminSpotPatchSchema }) body: AdminSpotPatch,
   ): Promise<void> {
     return this.cruising.correctSpot(user, params.id, body);
   }

@@ -57,6 +57,10 @@ export default defineConfig({
       PLACES_SEARCH_URL: env('PLACES_SEARCH_URL', 'http://127.0.0.1:1'),
       TILES_URL: env('TILES_URL', 'http://127.0.0.1:1'),
       SWIPE_TILES_DIR: env('SWIPE_TILES_DIR', join(tmpdir(), `neoqlick-e2e-tiles-${run}`)),
+      // The OpenStreetMap import: a work folder of this run, and an address that never resolves (the
+      // downloader is replaced in the specs, and no test reaches the real server).
+      OSM_WORK_DIR: env('OSM_WORK_DIR', join(tmpdir(), `neoqlick-e2e-osm-${run}`)),
+      OSM_EXTRACT_BASE_URL: env('OSM_EXTRACT_BASE_URL', 'https://osm-extracts.invalid'),
       LOG_LEVEL: env('LOG_LEVEL', 'silent'),
     },
   },

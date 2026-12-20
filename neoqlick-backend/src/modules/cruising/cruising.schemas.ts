@@ -175,6 +175,25 @@ export const spotPatchSchema = z
   .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to change' });
 export type SpotPatch = z.infer<typeof spotPatchSchema>;
 
+/**
+ * The team's correction of a spot: the proposer's fields, a description that may be empty (the
+ * service refuses that for a spot that is not from OpenStreetMap) and `website: null`, which hides
+ * an imported spot's website.
+ */
+export const adminSpotPatchSchema = z
+  .object({
+    ...spotShape,
+    description: z.string().trim().max(1000),
+    bestTimes: bestTimesField,
+    tags: spotTagsField,
+    openingHours: openingHoursField,
+    tips: tipsField,
+    website: z.null(),
+  })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to change' });
+export type AdminSpotPatch = z.infer<typeof adminSpotPatchSchema>;
+
 /** `minLng,minLat,maxLng,maxLat`, checked by `parseBbox`. */
 const bboxField = z.string().transform((value, ctx) => {
   const box = parseBbox(value);
