@@ -6,7 +6,40 @@ import { hasAdultLabel, matchesPage, UNLABELLED_PAGES } from './adult-label';
 import type { Webapp } from './webapps';
 
 vi.mock('@/lib/env', () => ({ env: { SITE_URL: 'https://neoqlick.com' } }));
+// What the Cruising sitemap emits from the API: a city of three indexable spots (so its country is
+// indexed too) and a city with two testing centres.
+const mocked = vi.hoisted(() => ({ extra: [] as string[] }));
+vi.mock('@/lib/api/cruising', () => ({
+  listCruisingSitemap: async () =>
+    ['a', 'b', 'c'].map((slug) => ({
+      slug: `seed-madrid-${slug}`,
+      countryCode: 'ES',
+      citySlug: 'madrid',
+      descriptionLength: 120,
+      reviewCount: 0,
+      updatedAt: '2026-11-01T00:00:00.000Z',
+    })),
+}));
+vi.mock('@/lib/api/cruising-safety', () => ({
+  getHealthCenterPlaces: async () => ({
+    countries: [
+      { countryCode: 'ES', count: 2, cities: [{ city: 'Madrid', citySlug: 'madrid', count: 2 }] },
+    ],
+  }),
+}));
+vi.mock('@/lib/cruising-indexing', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./cruising-indexing')>();
+  return {
+    ...real,
+    // A test adds a page kind the sitemap would emit, to prove the check below notices it.
+    cruisingSitemapPaths: (spots: Parameters<typeof real.cruisingSitemapPaths>[0]) => [
+      ...real.cruisingSitemapPaths(spots),
+      ...mocked.extra.map((path) => ({ path })),
+    ],
+  };
+});
 const { WEBAPP_PUBLIC_PATHS } = await import('./webapp-seo');
+const { hostSitemapEntries } = await import('./sitemap');
 
 const root = join(import.meta.dirname, '..', '..');
 const source = (path: string) => readFileSync(join(root, path), 'utf8');
@@ -88,6 +121,48 @@ describe('where `rating: adult` goes', () => {
           !listedOff.includes(path),
         );
       }
+    }
+  });
+
+  // A path's kind: a spot, a place or a health city page is one page type whatever its slugs.
+  const kindOf = (path: string): string => {
+    const [, first, ...rest] = path.split('/');
+    return first && ['spots', 'places', 'health'].includes(first) && rest.length > 0
+      ? `/${first}/${rest.map(() => '*').join('/')}`
+      : path;
+  };
+  const cruisingSitemapPaths = async () =>
+    (await hostSitemapEntries('cruising.neoqlick.com')).map((entry) =>
+      new URL(entry.url).pathname.replace(/^\/[a-z-]+/, ''),
+    );
+
+  it('decides every path the Cruising sitemap emits from the API, whatever its slugs', async () => {
+    const off = new Set(MUST_NOT_CARRY_THE_LABEL.cruising.map(kindOf));
+    const on = new Set(MUST_CARRY_THE_LABEL.cruising.map(kindOf));
+    const paths = await cruisingSitemapPaths();
+    // The mock makes one of each dynamic kind: a spot, a city, a country and a health city.
+    const kinds = new Set(paths.map(kindOf));
+    for (const kind of ['/spots/*', '/places/*', '/places/*/*', '/health/*/*']) {
+      expect(kinds, kind).toContain(kind);
+    }
+    for (const path of new Set(paths)) {
+      const kind = kindOf(path);
+      expect(off.has(kind) || on.has(kind), `${path} is on neither list`).toBe(true);
+      expect(hasAdultLabel('cruising', path), path).toBe(!off.has(kind));
+    }
+  });
+
+  it('fails for a new dynamic page kind in the sitemap that is on neither list', async () => {
+    mocked.extra = ['/trips/ibiza'];
+    try {
+      const off = new Set(MUST_NOT_CARRY_THE_LABEL.cruising.map(kindOf));
+      const on = new Set(MUST_CARRY_THE_LABEL.cruising.map(kindOf));
+      const unknown = [...new Set(await cruisingSitemapPaths())].filter(
+        (path) => !off.has(kindOf(path)) && !on.has(kindOf(path)),
+      );
+      expect(unknown).toEqual(['/trips/ibiza']);
+    } finally {
+      mocked.extra = [];
     }
   });
 

@@ -219,6 +219,17 @@ describe('the health page of a city', () => {
     expect(html).toContain('72');
   });
 
+  it.each(LOCALES)('never says in %s that HIV is cured, only that bacterial STIs are', (l) => {
+    const text = (CATALOGUES[l] as unknown as Record<string, Record<string, string>>)
+      .CruisingHealthCenters!.guidanceTreatText!;
+    const bacterial = text.search(/batteri|bacteri|bactéri|Bakteri/i);
+    expect(bacterial, l).toBeGreaterThan(0);
+    // What is said about HIV (before the bacterial STIs) names no cure, except to deny one.
+    const about = text.slice(0, bacterial).replace('non si guarisce', '');
+    expect(about, l).not.toMatch(/guar|cura|curan|curam|cure|guér|guéri|heil|curable/i);
+    expect(text.slice(bacterial), l).toMatch(/cur|guar|guér|heil/i);
+  });
+
   it('has every new text in all seven languages, and Brazilian Portuguese in its own words', () => {
     const keys = Object.keys(
       (en as unknown as Record<string, Record<string, string>>).CruisingHealthCenters,

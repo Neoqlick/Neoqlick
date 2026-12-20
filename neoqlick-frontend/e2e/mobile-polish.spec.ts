@@ -237,14 +237,51 @@ for (const size of SIZES) {
           (await smallTargets(page))
             // The map's markers have a hit area that grows past their box and, under the tour's
             // sheet, are covered by it: the map test below checks their reach with the tour away.
-            // The testing centres' markers (a plain Leaflet icon box) have the same reach but
-            // overlap when centres stand a street apart: each centre is also a card in the list.
-            .filter((fault) => !/_marker |leaflet-marker-icon/.test(fault.target))
+            // The testing centres' markers (a Leaflet icon box with a "+") overlap when centres
+            // stand a street apart, so the guard skips them: each centre is also a card in the
+            // list, and the test below checks the reach of one that stands alone.
+            .filter((fault) => !/_marker |leaflet-marker-icon "\+"/.test(fault.target))
             .map((fault) => `${fault.target} ${fault.width}x${fault.height}`),
           'controls under 44 x 44 px',
         ).toEqual([]);
       });
     }
+  });
+}
+
+/** A testing centre's marker, alone on the map, is 44 px to a finger (a coarse pointer). */
+for (const size of SIZES) {
+  test(`${size.width} px: the marker of a testing centre is reachable over 44 px`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/health`);
+    await page.waitForLoadState('networkidle');
+    // Vera's only centre (seeded) stands far from Madrid's, so nothing covers its marker.
+    const marker = page.locator('.leaflet-marker-icon[title="Seed lone testing centre"]');
+    await expect(marker).toHaveCount(1);
+    const reach = await marker.evaluate((el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+      return {
+        coarse: window.matchMedia('(pointer: coarse)').matches,
+        size: Math.round(r.width),
+        corners: [
+          [-21, -21],
+          [21, -21],
+          [-21, 21],
+          [21, 21],
+        ].map(([dx, dy]) => {
+          const hit = document.elementFromPoint(cx + dx!, cy + dy!);
+          return hit !== null && el.contains(hit) ? 'ok' : 'miss';
+        }),
+      };
+    });
+    expect(reach.coarse).toBe(true);
+    expect(reach.size).toBeLessThan(44);
+    expect(reach.corners).toEqual(['ok', 'ok', 'ok', 'ok']);
   });
 }
 
