@@ -107,7 +107,7 @@
 /* Whatever takes the focus on this page (a switch, a time, a link, a summary) is scrolled clear of
    the bar. */
 :root:has(.saveSlot) {
-  scroll-padding-bottom: 6rem;
+  scroll-padding-bottom: calc(var(--save-bar-height, 4.5rem) + var(--space-6));
 }
 
 .saveBar {
@@ -128,12 +128,17 @@
 
 /* The last card keeps the room the bar takes at its foot. */
 section.hasSaveBar {
-  padding-bottom: calc(var(--space-6) + 4.5rem);
+  padding-bottom: calc(var(--space-6) + var(--save-bar-height, 4.5rem));
 }
 
 .answer {
   flex: 1 1 14rem;
   min-width: 0;
+}
+
+/* No answer: the bar is the button alone, on one row. */
+.answer:empty {
+  display: none;
 }
 
 .pushApps {

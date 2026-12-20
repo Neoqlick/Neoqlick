@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/lib/videochat-terms';
 import {
   accountUrl,
@@ -65,6 +65,54 @@ const middle = async (page: Page, selector: ReturnType<Page['locator']>) => {
   const box = (await selector.boundingBox())!;
   return box.y + box.height / 2;
 };
+
+/** The daily limit's box ends above the bar's top, once the page has stopped scrolling. */
+async function expectAboveBar(page: Page, save: Locator) {
+  const limit = page.getByLabel('Límite diario de push');
+  // The page scrolls smoothly: wait until it has stopped, then compare once (a poll on the
+  // comparison itself would pass on a sample taken on the way).
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const now = await page.evaluate(() => scrollY);
+      const settled = now === last;
+      last = now;
+      return settled;
+    })
+    .toBe(true);
+  const field = (await limit.boundingBox())!;
+  const bar = (await save.locator('xpath=..').boundingBox())!;
+  expect(field.y + field.height, 'the limit ends above the save bar').toBeLessThanOrEqual(bar.y);
+}
+
+/** With the bar at the foot of the last card, the card's last control ends above the bar. */
+async function expectLastCardAboveBar(page: Page, save: Locator) {
+  await page.evaluate(() => {
+    const card = document.getElementById('centre-quiet')!.closest('section')!;
+    scrollTo({
+      top: card.getBoundingClientRect().bottom + scrollY - innerHeight,
+      behavior: 'instant',
+    });
+  });
+  await expectAboveBar(page, save);
+}
+
+/**
+ * Start with the limit straddling the edge of the room a fixed 6rem would keep (a browser reveals only what is out of that room, so
+ * without room kept for the bar the field would stay under it), then Shift+Tab to it from the save
+ * button: it must end up above the bar.
+ */
+async function limitClearsBar(page: Page, save: Locator) {
+  await page.evaluate(() => {
+    const input = document.getElementById('field-settings-dailyLimit')!;
+    const top = input.getBoundingClientRect().top + scrollY;
+    scrollTo({ top: top - innerHeight + 116, behavior: 'instant' });
+  });
+  await save.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByLabel('Límite diario de push')).toBeFocused();
+  await expectAboveBar(page, save);
+}
 
 for (const size of SIZES) {
   test.describe(`${size.width} px`, () => {
@@ -137,27 +185,22 @@ for (const size of SIZES) {
         expect(gap, `gap between cards ${i - 1} and ${i}`).toBeLessThanOrEqual(40);
       }
 
-      // Tabbing back to the daily limit (the last field, down by the bar) never leaves it under the
-      // bar.
-      // Start with the field half hidden behind the bar: a browser reveals only what is out of view,
-      // so without room kept for the bar the field would stay under it.
-      await page.evaluate(() => {
-        const input = document.getElementById('field-settings-dailyLimit')!;
-        const top = input.getBoundingClientRect().top + scrollY;
-        scrollTo({ top: top - innerHeight + 24, behavior: 'instant' });
-      });
-      await save.focus();
-      await page.keyboard.press('Shift+Tab');
-      const limit = page.getByLabel('Límite diario de push');
-      await expect(limit).toBeFocused();
-      // The page scrolls smoothly: wait for it to settle, then compare.
-      await expect
-        .poll(async () => {
-          const field = (await limit.boundingBox())!;
-          const foot = (await save.boundingBox())!;
-          return foot.y - 8 - (field.y + field.height);
-        })
-        .toBeGreaterThanOrEqual(0);
+      // Tabbing back to the daily limit (the last field, down by the bar) never leaves it under it.
+      await limitClearsBar(page, save);
+
+      // A refused submit shows its error in the bar and moves the focus to the field that is wrong:
+      // the bar grows with the error, and the room kept for it with it.
+      await page
+        .locator('form')
+        .first()
+        .evaluate((form) => ((form as HTMLFormElement).noValidate = true));
+      await page.getByLabel('Límite diario de push').fill('500');
+      await save.click();
+      await expect(
+        page.getByText('Escribe un número del 5 al 100.', { exact: true }).first(),
+      ).toBeVisible();
+      await expect(page.getByLabel('Límite diario de push')).toBeFocused();
+      await expectAboveBar(page, save);
 
       // Toggle a centre switch and an email, set the limit, save, reload: it is all still there.
       await centre.uncheck();
@@ -165,6 +208,10 @@ for (const size of SIZES) {
       await page.getByLabel('Límite diario de push').fill('30');
       await save.click();
       await expect(page.getByText('Guardado.').first()).toBeVisible();
+      // With "Guardado." in the bar (taller than before), the last card still ends above it and the
+      // limit still clears it.
+      await expectLastCardAboveBar(page, save);
+      await limitClearsBar(page, save);
       await page.reload();
       const after = page
         .getByRole('region', { name: /Cruising/ })

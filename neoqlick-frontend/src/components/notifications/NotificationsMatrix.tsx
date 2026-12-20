@@ -13,6 +13,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { accountNotificationsAction } from '@/app/[locale]/account/actions';
 import type { NotificationPreferences } from '@/lib/api/notifications';
 import { isKnownKind, kindPushes, webApp, type ApiApp } from '@/lib/notifications';
+import { SaveBar } from './SaveBar';
 import { TimeZoneField } from './TimeZoneField';
 import matrix from './NotificationsMatrix.module.css';
 
@@ -269,14 +270,12 @@ export async function NotificationsMatrix({
         </section>
       ) : null}
 
-      <div className={matrix.saveSlot}>
-        <div className={matrix.saveBar}>
-          <div className={matrix.answer}>
-            <FormMessage />
-          </div>
-          <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
+      <SaveBar>
+        <div className={matrix.answer}>
+          <FormMessage />
         </div>
-      </div>
+        <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
+      </SaveBar>
     </ActionForm>
   );
 }
