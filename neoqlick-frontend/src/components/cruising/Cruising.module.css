@@ -1408,3 +1408,37 @@ button.marker {
 .layerNotice:empty {
   padding: 0;
 }
+
+/* Venue data from OpenStreetMap: the credit its licence asks for, and the links that go with it. */
+.osmNotice {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-app);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.osmNotice p {
+  margin: 0;
+}
+
+.osmWebsite {
+  margin: 0;
+}
+
+.popupCredit {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.searchCredit {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

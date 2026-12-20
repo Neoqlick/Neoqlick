@@ -8,6 +8,7 @@ const labels: SearchResultsLabels = {
   empty: 'Nothing found for “zz”.',
   emptyHint: 'Try another name or move the map.',
   placeCount: (count) => `${count} spots`,
+  osmCredit: 'Venue data © {osm} contributors · {odbl}',
 };
 
 const spot = {
@@ -45,6 +46,24 @@ describe('SearchResults', () => {
     expect(html).toContain('href="/en/spots/faro-nandu"');
     expect(html).toContain('>Faro Ñandú</a>');
     expect(html).not.toContain('Nothing found');
+  });
+
+  it('credits OpenStreetMap only when a spot found has its data', () => {
+    const render = (spots: (typeof spot & { osm?: boolean })[]) =>
+      renderToStaticMarkup(
+        <SearchResults
+          result={{ places: [], spots }}
+          locale="en"
+          spotBase="/en/spots/"
+          labels={labels}
+          onPlace={() => undefined}
+        />,
+      );
+    const imported = render([{ ...spot, osm: true }]);
+    expect(imported).toContain('Venue data ©');
+    expect(imported).toContain('href="https://www.openstreetmap.org/copyright"');
+    expect(render([{ ...spot, osm: false }])).not.toContain('Venue data');
+    expect(render([spot])).not.toContain('Venue data');
   });
 
   it('says when nothing was found', () => {

@@ -4,6 +4,7 @@ import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import { clientHeaders } from '@/lib/auth/refresh';
 import { env } from '@/lib/env';
 import type { AlsoOnEntry } from '@/lib/linked-profiles';
+import type { SpotOsm } from '@/lib/osm';
 import {
   forwardableRange,
   mediaResponseHeaders,
@@ -55,9 +56,13 @@ export type CruisingSpotSummary = {
   lng: number;
   ratingAvg: number;
   ratingCount: number;
+  /** The spot has OpenStreetMap data in it. An older API leaves it out: no data. */
+  osm?: boolean;
 };
 
-export type CruisingSpotPublic = CruisingSpotSummary & {
+export type CruisingSpotPublic = Omit<CruisingSpotSummary, 'osm'> & {
+  /** Where it came from and the venue's website; null for any other spot. */
+  osm?: SpotOsm | null;
   countryCode: string;
   city: string;
   citySlug: string;

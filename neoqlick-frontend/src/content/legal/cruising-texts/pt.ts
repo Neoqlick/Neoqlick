@@ -55,6 +55,10 @@ Respeita os outros, o local e a lei do sítio onde estás. Nada de venda de sexo
 
 Podes denunciar qualquer local, avaliação, perfil, foto ou vídeo. Uma denúncia por menor, falta de consentimento, imagens roubadas ou conteúdo ilegal oculta-o de imediato até o revermos. Qualquer pessoa, mesmo sem conta, pode pedir-nos que removamos um local em [cruising.neoqlick.com/${c.locale}/takedown](/${c.locale}/cruising/takedown); quando se trata de um menor ou de algo ilegal e indica a ligação, ocultamo-lo de imediato, e respondemos sempre no prazo de 24 horas. Um local removido pela moderação não pode ser enviado novamente. Se removermos algo teu ou suspendermos a tua conta, enviamos-te o motivo por e-mail e podes responder a pedir-nos que o revejamos (Regulamento dos Serviços Digitais).
 
+## Dados de locais do OpenStreetMap
+
+Alguns locais vêm do OpenStreetMap, cujos dados são © colaboradores do OpenStreetMap e estão disponíveis sob a [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Os dados desses locais são publicados num ficheiro aberto, [osm-data.geojson](https://cruising.neoqlick.com/osm-data.geojson), sob a mesma licença. Nada nestes termos limita o que a licença te permite fazer com ele. O ficheiro não contém nada escrito pelos membros.
+
 ## O que não garantimos
 
 O Cruising é gratuito e oferecido tal como está. A informação vem dos membros: pode estar errada, desatualizada ou ter mudado, e um local pode ser perigoso ou vigiado. Ir a algum sítio é decisão e responsabilidade tua. Não somos responsáveis pelo que está fora do nosso controlo, exceto quando a lei não permita excluir essa responsabilidade.

@@ -21,5 +21,8 @@ describe("Cruising's legal texts in its six languages", () => {
     const terms = cruisingLegalDocument('cruising-terms', OWNER, locale).markdown;
     expect(terms).toContain(`/${locale}/cruising/rules`);
     expect(terms).toContain(`/${locale}/cruising/takedown`);
+    // The OpenStreetMap data is under the ODbL and the terms point to its open file.
+    expect(terms).toContain('https://opendatacommons.org/licenses/odbl/1-0/');
+    expect(terms).toContain('https://cruising.neoqlick.com/osm-data.geojson');
   });
 });

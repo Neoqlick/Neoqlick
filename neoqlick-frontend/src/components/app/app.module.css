@@ -96,6 +96,9 @@
 
 /* Tables */
 .tableWrap {
+  /* A visually-hidden caption or header inside the table is positioned: keep it in this box, so it
+     cannot widen the page past the scrolling table. */
+  position: relative;
   background: var(--surface-raised);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);

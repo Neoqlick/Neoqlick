@@ -16,6 +16,7 @@ const text: SpotLayerText = {
   stackDetails: (count, details) => `${count} spots at this point (${details})`,
   stackTitle: (count) => `${count} spots here`,
   typeName: (type) => type,
+  osmCredit: 'Venue data © {osm} contributors · {odbl}',
 };
 
 const spot = (id: string, lat: number, lng: number): CruisingSpotSummary => ({
@@ -162,5 +163,52 @@ describe('the edges of the map', () => {
     document.dispatchEvent(new Event('keydown'));
     second?.focus();
     expect(pans).toHaveLength(1);
+  });
+});
+
+describe('the credit of OpenStreetMap data', () => {
+  const imported = { ...spot('osm', 40.4, -3.7), osm: true };
+  const member = { ...spot('member', 41.4, -3.7), osm: false };
+  const attribution = (element: HTMLElement) =>
+    element.querySelector('.leaflet-control-attribution')?.textContent ?? '';
+
+  it('is in the attribution while a place with OpenStreetMap data is on the map, and only then', () => {
+    const { layer, element } = mapAt(40.4, -3.7, 9);
+    layer.update({ spots: [member] });
+    expect(attribution(element)).not.toContain('Venue data');
+    layer.update({ spots: [member, imported] });
+    expect(attribution(element)).toContain('Venue data © OpenStreetMap contributors · ODbL');
+    const links = [...element.querySelectorAll('.leaflet-control-attribution a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(links).toContain('https://www.openstreetmap.org/copyright');
+    expect(links).toContain('https://opendatacommons.org/licenses/odbl/1-0/');
+    layer.update({ spots: [member] });
+    expect(attribution(element)).not.toContain('Venue data');
+  });
+
+  it('stays when another attribution is added and removed (the layer swap)', () => {
+    const { map, layer, element } = mapAt(40.4, -3.7, 9);
+    layer.update({ spots: [imported] });
+    map.attributionControl.addAttribution('Powered by Esri');
+    map.attributionControl.removeAttribution('Powered by Esri');
+    expect(attribution(element)).toContain('Venue data');
+  });
+
+  it('is in the popup of an imported place and not in a member’s', () => {
+    const { layer, element } = mapAt(40.4, -3.7, 12);
+    layer.update({ spots: [imported] });
+    buttons(element)[0]?.click();
+    expect(element.querySelector('.leaflet-popup')?.textContent).toContain('Venue data ©');
+    layer.update({ spots: [{ ...member, lat: 40.4, lng: -3.7 }] });
+    buttons(element)[0]?.click();
+    expect(element.querySelector('.leaflet-popup')?.textContent).not.toContain('Venue data');
+  });
+
+  it('is in the list of places at one point when one of them has it', () => {
+    const { layer, element } = mapAt(40.4, -3.7, 12);
+    layer.update({ spots: [imported, { ...member, lat: 40.4, lng: -3.7 }] });
+    buttons(element)[0]?.click();
+    expect(element.querySelector('.leaflet-popup')?.textContent).toContain('Venue data ©');
   });
 });

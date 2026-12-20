@@ -23,6 +23,7 @@ export const APP_NAMESPACES = {
     'Cruising.install',
     'Cruising.map',
     'Cruising.media',
+    'Cruising.osm',
     'Cruising.push',
     'Cruising.report',
     'Cruising.rooms',

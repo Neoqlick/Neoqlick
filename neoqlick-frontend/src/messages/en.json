@@ -4037,6 +4037,14 @@
       "savedOn": "Profile visits are on.",
       "savedOff": "Profile visits are off and your visits were deleted.",
       "error": "Something went wrong. Try again."
+    },
+    "osm": {
+      "credit": "Venue data © {osm} contributors · {odbl}",
+      "elementLink": "View or correct this venue on OpenStreetMap",
+      "website": "Website",
+      "dataFile": "Open data file of the OpenStreetMap venues",
+      "noticeLabel": "Data source",
+      "footerNote": "Venues taken from OpenStreetMap are published as an open file under the ODbL."
     }
   },
   "AdminCruising": {
@@ -4067,7 +4075,8 @@
       "suspended": "Suspended",
       "media": "New media",
       "verifications": "Verifications",
-      "add": "Add spots"
+      "add": "Add spots",
+      "osm": "OpenStreetMap"
     },
     "queue": {
       "title": "Spots to review",
@@ -4838,5 +4847,287 @@
   },
   "AdultReasons": {
     "ADULT_UNCONFIRMED": "The team could not confirm that the person in your verification photo is an adult."
+  },
+  "AdminCruisingOsm": {
+    "title": "OpenStreetMap venues",
+    "lead": "Saunas, bars, clubs and cinemas imported from OpenStreetMap. Every venue starts as pending: you publish it, one by one or in small groups.",
+    "back": "Back to Cruising",
+    "views": {
+      "queue": "Queue",
+      "runs": "Runs"
+    },
+    "never": "Never",
+    "runs": {
+      "startTitle": "Start a run",
+      "startLead": "One run at a time for the whole site. Start with a dry run: it changes nothing and lists what would be created.",
+      "country": "Country",
+      "chooseCountry": "Choose a country",
+      "dryRun": "Dry run (change nothing)",
+      "dryRunHint": "Counts the venues and shows the first 50 candidates. A dry run never counts for the 24-hour wait.",
+      "force": "Force",
+      "forceHint": "Skips the 24-hour wait and the check for an unchanged file. Use it to run again after a fix.",
+      "acceptShrink": "Accept a smaller file",
+      "acceptShrinkHint": "A run that finds under half of the last good count stops. Tick this when the country really lost venues. Not for a dry run.",
+      "start": "Start the run",
+      "starting": "Starting…",
+      "queued": "The run is queued. It starts within a minute.",
+      "queuedDry": "The dry run is queued. It starts within a minute.",
+      "listTitle": "Runs ({count})",
+      "emptyTitle": "No runs yet",
+      "empty": "Start a dry run for a country to see what OpenStreetMap has there.",
+      "kind": "Kind",
+      "status": "Status",
+      "queuedAt": "Queued",
+      "counts": "Result",
+      "details": "Details",
+      "dry": "Dry run",
+      "real": "Import",
+      "statuses": {
+        "QUEUED": "Queued",
+        "RUNNING": "Running",
+        "DONE": "Done",
+        "UNCHANGED": "File unchanged",
+        "FAILED": "Failed"
+      },
+      "errors": {
+        "DOWNLOAD": "The file could not be downloaded.",
+        "TIMEOUT": "The run took too long.",
+        "BAD_FILE": "The downloaded file was not valid.",
+        "OSMIUM": "The filtering tool failed.",
+        "DISK": "There was not enough disk space.",
+        "SHRUNK": "The file had under half of the last good count, so nothing was changed.",
+        "RESTART": "The server restarted during the run.",
+        "INTERNAL": "An internal error stopped the run."
+      }
+    },
+    "countries": {
+      "title": "Countries",
+      "lead": "The countries with an extract. A real run of a country is allowed once every 24 hours unless you force it.",
+      "country": "Country",
+      "lastReal": "Last import",
+      "result": "Created · possible duplicates · flagged",
+      "nextReal": "Next import",
+      "counts": "{created} · {duplicates} · {flagged}",
+      "waitUntil": "From {date}",
+      "now": "Now"
+    },
+    "run": {
+      "title": "Run: {country}",
+      "dryLead": "A dry run: nothing was written.",
+      "realLead": "An import run.",
+      "back": "Back to the runs",
+      "failed": "This run failed.",
+      "facts": "The run",
+      "started": "Started",
+      "finished": "Finished",
+      "extractAt": "File dated",
+      "options": "Options",
+      "counts": "Counts",
+      "count": {
+        "read": "Elements read",
+        "kept": "Venues that qualify",
+        "created": "Created",
+        "duplicates": "Possible duplicates",
+        "updated": "Updated",
+        "flagged": "Flagged",
+        "skippedKind": "Skipped: not a sauna, bar, club or cinema",
+        "skippedPrivate": "Skipped: private or a home",
+        "skippedName": "Skipped: no name or a contact detail in it",
+        "skippedRemoved": "Skipped: removed by moderation",
+        "skippedHours": "Opening hours left out"
+      },
+      "candidates": "First candidates ({count})",
+      "candidatesLead": "What the run would create or hold back as a possible duplicate.",
+      "noCandidates": "No candidates.",
+      "outcome": "Outcome",
+      "willCreate": "Would be created",
+      "duplicateOf": "Possible duplicate, {meters} m from an existing spot",
+      "noCity": "No city found"
+    },
+    "queue": {
+      "title": "Queue",
+      "lead": "The imported venues. Open one to see it, or tick rows and decide up to {max} at once.",
+      "filters": "Filter the queue",
+      "filter": "Filter",
+      "country": "Country",
+      "state": "State",
+      "change": "Change in OpenStreetMap",
+      "kind": "Kind",
+      "needsCity": "Only venues with no city",
+      "any": "Any",
+      "noMatchTitle": "No venues match",
+      "noMatch": "Try another filter.",
+      "emptyTitle": "The queue is empty",
+      "empty": "Run an import for a country to fill it.",
+      "count": "{count} venues",
+      "venue": "Venue",
+      "city": "City",
+      "flagsTitle": "Flags",
+      "stateTitle": "State",
+      "open": "Open",
+      "selected": "{count} of {max} selected",
+      "selectedOver": "{count} selected: untick {extra}, the most is {max}"
+    },
+    "states": {
+      "PENDING": "Waiting to be published",
+      "DUPLICATE": "Possible duplicate",
+      "LINKED": "Linked to a spot",
+      "SKIPPED": "Skipped"
+    },
+    "changes": {
+      "NONE": "No change",
+      "FLAGGED": "Any change to look at",
+      "CHANGED": "Changed in OpenStreetMap",
+      "GONE": "No longer in OpenStreetMap",
+      "NO_LONGER_QUALIFIES": "No longer qualifies"
+    },
+    "kinds": {
+      "SAUNA": "Sauna",
+      "BAR_CLUB": "Bar or club",
+      "CINEMA": "Cinema"
+    },
+    "flags": {
+      "nearSchool": "Near a school or play area",
+      "needsCity": "City missing",
+      "possibleDuplicate": "Possible duplicate",
+      "changed": "Changed in OpenStreetMap",
+      "nearOthers": "{count} other imported venues close by"
+    },
+    "spotStatus": {
+      "PENDING": "Pending",
+      "LIVE": "Published",
+      "REJECTED": "Rejected",
+      "HIDDEN": "Hidden",
+      "REMOVED": "Removed"
+    },
+    "origins": {
+      "CREATED": "created by the import",
+      "MERGED": "merged into an existing spot"
+    },
+    "bulk": {
+      "reason": "Reason (to reject)",
+      "reasonHint": "At least 5 characters. Only used to reject.",
+      "approve": "Publish selected",
+      "reject": "Reject selected",
+      "keep": "Mark changes as seen",
+      "note": "Rows with a flag are refused here, with the reason: decide those one by one. The most is {max} rows.",
+      "done": "Done: {count} rows.",
+      "partly": "Done: {done} rows. Refused: {refused} ({because}).",
+      "errors": {
+        "action": "Choose what to do with the selection.",
+        "none": "Tick at least one row.",
+        "tooMany": "Too many rows: 50 at most at once.",
+        "reason": "To reject, write a reason of at least 5 characters."
+      },
+      "refusal": {
+        "FLAGGED": "have a change to look at",
+        "NEEDS_CITY": "need a city",
+        "NEAR_SCHOOL": "are near a school or play area",
+        "DUPLICATE": "are possible duplicates to decide first",
+        "CHANGED": "changed in OpenStreetMap",
+        "NOT_PENDING": "are no longer pending"
+      }
+    },
+    "venue": {
+      "lead": "Check the position on the map before you publish.",
+      "back": "Back to the queue",
+      "nearSchoolNote": "A school, nursery or play area is within 100 m. Nothing is published near places for children: look at the map and reject if in doubt.",
+      "needsCityNote": "No city was found for this venue. Type it in the edit form before you publish.",
+      "facts": "The venue",
+      "element": "OpenStreetMap",
+      "elementLink": "{type} {id}",
+      "types": {
+        "NODE": "Node",
+        "WAY": "Way",
+        "RELATION": "Relation"
+      },
+      "version": "version {version}",
+      "edited": "edited {date}",
+      "spot": "Spot",
+      "noCity": "no city",
+      "position": "Position",
+      "onMap": "See it on the map",
+      "hours": "Opening hours",
+      "description": "Description",
+      "noDescription": "None yet. Imported venues have no description until the team writes one.",
+      "website": "Website",
+      "websiteHidden": "Hidden by the team",
+      "websiteInvalid": "Not a valid address",
+      "tags": "Tags used",
+      "duplicateTitle": "Possible duplicate",
+      "duplicateOf": "Close to {name} ({type}, {status}), {meters} m away.",
+      "nearby": "{name} ({type}), {meters} m",
+      "resolveHint": "Merge fills only the empty fields of the existing spot and links it to OpenStreetMap. Create makes a new pending spot. Skip leaves it out for good.",
+      "merge": "Merge into that spot",
+      "create": "Create a new spot",
+      "skip": "Skip",
+      "changeTitle": "Change in OpenStreetMap",
+      "changeLead": {
+        "CHANGED": "OpenStreetMap now says something else. Take the values you trust, or keep what we have.",
+        "GONE": "This venue is no longer in OpenStreetMap. Nothing was changed here. Hide the spot if it has closed, or keep it.",
+        "NO_LONGER_QUALIFIES": "This element is still in OpenStreetMap but no longer qualifies. Nothing was changed here. Hide the spot or keep it."
+      },
+      "field": "Field",
+      "current": "Now on Neoqlick",
+      "incoming": "OpenStreetMap now",
+      "take": "Take",
+      "takeField": "Take {field}",
+      "same": "Same",
+      "moved": "moved {meters} m",
+      "fields": {
+        "name": "Name",
+        "type": "Kind",
+        "city": "City",
+        "position": "Position",
+        "hours": "Opening hours",
+        "website": "Website",
+        "tags": "Accessibility"
+      },
+      "apply": "Take the ticked values",
+      "keep": "Keep what we have",
+      "keepHint": "Keeping accepts this version of OpenStreetMap as seen and clears the flag.",
+      "decideTitle": "Publish or edit",
+      "reasonHint": "At least 5 characters. Only used to reject.",
+      "publish": "Publish",
+      "reject": "Reject",
+      "publishBlocked": "Type the city in the edit form first.",
+      "notPending": "Status of this spot: {status}.",
+      "edit": "Edit the spot",
+      "descriptionHint": "May stay empty for an imported venue. With 40 characters or more it can be indexed.",
+      "save": "Save the changes",
+      "hideWebsiteHint": "Hide the venue’s website from the public page. A later import never brings it back.",
+      "hideWebsiteConfirm": "Hide this website for good?",
+      "hideWebsite": "Hide the website",
+      "publicPage": "See the public page"
+    },
+    "resolved": {
+      "merge": "Merged into the existing spot.",
+      "skip": "Skipped.",
+      "create": "A new pending spot was created."
+    },
+    "kept": "Marked as seen.",
+    "applied": "The chosen values were taken.",
+    "published": "Published.",
+    "rejected": "Rejected.",
+    "edited": "Saved.",
+    "websiteHidden": "The website is hidden.",
+    "errors": {
+      "runBusy": "A run is already queued or running. Wait for it to finish.",
+      "runTooSoon": "This country was imported in the last 24 hours. Tick Force to run it again now.",
+      "noExtract": "There is no file for this country yet, so it cannot be imported.",
+      "dryRunShrink": "A dry run cannot accept a smaller file: untick one of the two.",
+      "osmiumMissing": "The filtering tool is not installed on the server.",
+      "notDuplicate": "This venue is no longer a possible duplicate.",
+      "spotRemoved": "That spot was removed by moderation, so it cannot be merged into.",
+      "spotLinked": "That spot is already linked to an OpenStreetMap venue.",
+      "noChange": "There is nothing to do here: the venue changed since the page was loaded. Reload it.",
+      "cityMissing": "The city is still missing. Type it in the edit form first.",
+      "tooMany": "Too many rows: 50 at most at once.",
+      "reasonNeeded": "Write a reason of at least 5 characters.",
+      "notFound": "That venue or run no longer exists.",
+      "busy": "Too many requests. Wait a moment and try again.",
+      "unavailable": "The service is not available right now. Try again in a moment.",
+      "pickFields": "Tick at least one value to take."
+    }
   }
 }

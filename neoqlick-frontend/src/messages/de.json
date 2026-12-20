@@ -3277,6 +3277,14 @@
       "savedOn": "Profilbesuche sind eingeschaltet.",
       "savedOff": "Profilbesuche sind ausgeschaltet und deine Besuche wurden gelöscht.",
       "error": "Etwas ist schiefgelaufen. Versuch es noch einmal."
+    },
+    "osm": {
+      "credit": "Ortsdaten © {osm}-Mitwirkende · {odbl}",
+      "elementLink": "Diesen Ort auf OpenStreetMap ansehen oder korrigieren",
+      "website": "Website",
+      "dataFile": "Offene Datendatei der OpenStreetMap-Orte",
+      "noticeLabel": "Datenquelle",
+      "footerNote": "Von OpenStreetMap übernommene Orte werden als offene Datei unter der ODbL veröffentlicht."
     }
   },
   "CruisingSafety": {
