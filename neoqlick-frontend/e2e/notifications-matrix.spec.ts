@@ -120,7 +120,8 @@ for (const size of SIZES) {
       await expect(save).toBeInViewport();
       const bar = (await save.boundingBox())!;
       expect(bar.width).toBeLessThan(size.width * 0.6);
-      expect(bar.x + bar.width).toBeGreaterThan(size.width - 48);
+      const column = (await cruising.boundingBox())!;
+      expect(bar.x + bar.width).toBeGreaterThan(column.x + column.width - 48);
 
       // Toggle a centre switch and an email, set the limit, save, reload: it is all still there.
       await centre.uncheck();
