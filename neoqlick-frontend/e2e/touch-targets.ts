@@ -109,12 +109,15 @@ export async function smallTargets(page: Page): Promise<TargetFault[]> {
 const CLIPPED_ON_PURPOSE: string[] = [
   // The map clips its tiles to its box.
   '.leaflet-container',
-  // The portal's hero and band cut their decorative circles at the section's edge.
-  'section[class*="_hero"]',
-  'section[class*="_band"]',
+  // Decorations that the page cuts at its edge on purpose (the portal's hero and band).
+  '[data-clip="decor"]',
 ];
 
-/** The page is no wider than the screen, and no visible box reaches past its right edge. */
+/**
+ * The page is no wider than the screen, and no visible box reaches past its right edge or past the
+ * content box of the page's container (the `main` element's box less its padding): a count that
+ * runs 8 px past the map is as much a fault as one that runs off the screen.
+ */
 export async function overflow(page: Page): Promise<string[]> {
   return page.evaluate((CLIPPED) => {
     const view = document.documentElement.clientWidth;
@@ -122,29 +125,60 @@ export async function overflow(page: Page): Promise<string[]> {
     if (document.documentElement.scrollWidth > view) {
       out.push(`page ${document.documentElement.scrollWidth} > ${view}`);
     }
-    for (const el of document.querySelectorAll('body *')) {
-      if (el.closest('.skip-link')) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0) continue;
-      if (rect.right <= view + 1 && rect.left >= -1) continue;
-      // Inside something that scrolls sideways on purpose, or that is fixed off screen.
-      let scrolls = false;
+    const main = document.querySelector('main');
+    let from = -Infinity;
+    let to = Infinity;
+    if (main) {
+      const box = main.getBoundingClientRect();
+      const style = getComputedStyle(main);
+      from = box.left + parseFloat(style.paddingLeft);
+      to = box.right - parseFloat(style.paddingRight);
+    }
+    // Inside something that scrolls sideways on purpose, one clipped on purpose (listed: `hidden`
+    // and `clip` do not pass silently), or fixed; or itself such a box.
+    const excused = (el: Element) => {
+      if (CLIPPED.some((name) => el.matches(name))) return true;
       for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
         const style = getComputedStyle(node);
-        // A strip that scrolls on purpose, or one clipped on purpose (listed): `hidden` and
-        // `clip` do not pass silently.
-        if (/(auto|scroll)/.test(style.overflowX)) scrolls = true;
+        if (/(auto|scroll)/.test(style.overflowX)) return true;
         if (/(hidden|clip)/.test(style.overflowX) && CLIPPED.some((name) => node.matches(name)))
-          scrolls = true;
-        if (style.position === 'fixed') scrolls = true;
-        if (style.visibility === 'hidden' || style.display === 'none') scrolls = true;
+          return true;
+        if (style.position === 'fixed') return true;
+        if (style.visibility === 'hidden' || style.display === 'none') return true;
       }
-      if (getComputedStyle(el).position === 'fixed' || getComputedStyle(el).visibility === 'hidden')
-        continue;
-      if (!scrolls)
-        out.push(
-          `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)} ${Math.round(rect.left)}..${Math.round(rect.right)}`,
-        );
+      return false;
+    };
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.closest('.skip-link')) continue;
+      const box = el.getBoundingClientRect();
+      if (box.width === 0) continue;
+      // The text a box holds may run past the box itself (a nowrap line in a narrow box).
+      let right = box.right;
+      let left = box.left;
+      // (not a 1 px box that clips its text, as the visually-hidden class does)
+      if (
+        box.width > 1 &&
+        [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
+      ) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        if (text.width > 0) {
+          right = Math.max(right, text.right);
+          left = Math.min(left, text.left);
+        }
+      }
+      const rect = { left, right };
+      const style = getComputedStyle(el);
+      if (style.position === 'fixed' || style.visibility === 'hidden') continue;
+      const inMain = main?.contains(el) && el !== main;
+      const pastScreen = rect.right > view + 1 || rect.left < -1;
+      const pastContainer = inMain && (rect.right > to + 1 || rect.left < from - 1);
+      if (!pastScreen && !pastContainer) continue;
+      if (excused(el)) continue;
+      out.push(
+        `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)} ${Math.round(rect.left)}..${Math.round(rect.right)} (${pastScreen ? 'screen' : 'container'} ${Math.round(from)}..${Math.round(to)})`,
+      );
     }
     return out.slice(0, 5);
   }, CLIPPED_ON_PURPOSE);

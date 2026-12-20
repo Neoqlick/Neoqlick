@@ -102,7 +102,9 @@
   font-weight: 600;
 }
 
-@media (max-width: 22rem) {
+/* The app's name leaves the bar where the logo, the badge, the bell and the menu button do not fit
+   in a row without touching (a 360 px phone). */
+@media (max-width: 24rem) {
   .brandApp {
     display: none;
   }

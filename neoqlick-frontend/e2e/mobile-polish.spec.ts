@@ -326,6 +326,11 @@ for (const size of SIZES) {
       // The onboarding tour floats over the map, and over its markers (it has its own spec).
       await page.addStyleTag({ content: '[class*="tour"] { display: none !important; }' });
 
+      // The header keeps a gap between the 18+ badge and the bell: nothing touches.
+      const badge = await box(page.locator('header [class*="adultBadge"]'));
+      const bell = await box(page.locator('header [class*="bell"]').first());
+      expect(bell.x - (badge.x + badge.width), 'the badge and the bell').toBeGreaterThanOrEqual(8);
+
       // Every control of the toolbar lies inside the screen, across.
       const toolbar = page.locator('[class*="mapToolbar"]');
       const controls = toolbar.locator(
@@ -377,6 +382,13 @@ for (const size of SIZES) {
         (await smallTargets(page)).map((fault) => `${fault.target} ${fault.width}x${fault.height}`),
       ).toEqual([]);
 
+      // A two-digit count wraps if it must inside the toolbar, past neither the
+      // screen nor the map's edge.
+      await toolbar.locator('output').evaluate((el) => {
+        el.textContent = '24 lugares a la vista';
+      });
+      expect(await overflow(page)).toEqual([]);
+
       // The tags and "active now" are behind the Filters button, which is 44 px and opens them.
       const filters = toolbar.getByRole('button', { name: 'Filtros' });
       await expect(filters).toHaveAttribute('aria-expanded', 'false');
@@ -384,6 +396,11 @@ for (const size of SIZES) {
       expect((await box(filters)).height).toBeGreaterThanOrEqual(43.5);
       await filters.click();
       await expect(filters).toHaveAttribute('aria-expanded', 'true');
+      // The panel that just opened is the next thing the Tab key reaches.
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toMatch(
+        /^Cómo es/,
+      );
       await expect(toolbar.getByRole('checkbox', { name: 'Activos ahora' })).toBeVisible();
       expect(await overflow(page)).toEqual([]);
       expect(
@@ -403,6 +420,36 @@ for (const size of SIZES) {
     });
   });
 }
+
+/* From 40rem the Tab key follows what the eye sees: the selects, the tags, "active now", "locate". */
+test.describe('1280 px map', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('Tab goes from the selects to the tags, "active now" and "locate", left to right', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await asMember(context, baseURL);
+    await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/map`);
+    const toolbar = page.locator('[class*="mapToolbar"]');
+    await expect(toolbar.getByRole('checkbox', { name: 'Activos ahora' })).toBeVisible();
+    await toolbar.locator('select').nth(1).focus();
+    const seen: string[] = [];
+    for (let step = 0; step < 3; step += 1) {
+      await page.keyboard.press('Tab');
+      seen.push(
+        await page.evaluate(() => {
+          const el = document.activeElement as HTMLInputElement | null;
+          return (el?.labels?.[0]?.textContent ?? el?.textContent ?? '').trim();
+        }),
+      );
+    }
+    expect(seen[0]).toMatch(/^Cómo es/);
+    expect(seen[1]).toBe('Activos ahora');
+    expect(seen[2]).toBe('Localizarme');
+  });
+});
 
 /*
  * Between a phone and a laptop (700 and 768 px, a coarse pointer: a small tablet), the account and

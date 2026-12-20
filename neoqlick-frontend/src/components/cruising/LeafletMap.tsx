@@ -458,25 +458,6 @@ export default function LeafletMap({
           >
             {filtersCount > 0 ? t('filtersChosen', { count: filtersCount }) : t('filtersButton')}
           </button>
-          <button
-            type="button"
-            className={styles.mapButton}
-            onClick={locateMe}
-            disabled={locate === 'busy'}
-          >
-            {locate === 'busy' ? t('locating') : t('locate')}
-          </button>
-          <output className={styles.mapStatus}>
-            {load.status === 'loading' ? t('loading') : null}
-            {load.status === 'error' ? t('loadError') : null}
-            {load.status === 'ready' && load.truncated ? t('truncated') : null}
-            {load.status === 'ready' && !load.truncated && !activeOnly
-              ? t('count', { count: spots.length })
-              : null}
-            {load.status === 'ready' && !load.truncated && activeOnly
-              ? t('activeCount', { count: shown.length })
-              : null}
-          </output>
           {/* On a phone the tags and "active now" are behind the Filters button; from 40rem up they
               sit in the row as they always did. */}
           <div
@@ -510,6 +491,25 @@ export default function LeafletMap({
               />
             ) : null}
           </div>
+          <button
+            type="button"
+            className={styles.mapButton}
+            onClick={locateMe}
+            disabled={locate === 'busy'}
+          >
+            {locate === 'busy' ? t('locating') : t('locate')}
+          </button>
+          <output className={styles.mapStatus}>
+            {load.status === 'loading' ? t('loading') : null}
+            {load.status === 'error' ? t('loadError') : null}
+            {load.status === 'ready' && load.truncated ? t('truncated') : null}
+            {load.status === 'ready' && !load.truncated && !activeOnly
+              ? t('count', { count: spots.length })
+              : null}
+            {load.status === 'ready' && !load.truncated && activeOnly
+              ? t('activeCount', { count: shown.length })
+              : null}
+          </output>
         </div>
       </div>
       {locate === 'denied' || locate === 'unsupported' ? (

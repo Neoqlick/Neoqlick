@@ -147,7 +147,8 @@
   font-size: var(--text-sm);
 }
 
-/* From 40rem up the panel is not a box: its controls sit in the toolbar's row, in this order. */
+/* From 40rem up the panel is not a box: its controls sit in the toolbar's row, in the order of the
+   page (selects, tags, active now, locate, count), which is also the order of the Tab key. */
 .filtersToggle {
   display: none;
   align-items: center;
@@ -175,26 +176,6 @@
 
 .filtersPanel {
   display: contents;
-}
-
-.mapControls .mapFilter {
-  order: 0;
-}
-
-.mapControls .tagFilter {
-  order: 1;
-}
-
-.mapControls .activeToggle {
-  order: 2;
-}
-
-.mapControls .mapButton {
-  order: 3;
-}
-
-.mapControls .mapStatus {
-  order: 4;
 }
 
 /*
@@ -230,6 +211,7 @@
 
   .filtersPanel {
     display: none;
+    order: 1;
     flex: 1 0 100%;
     flex-wrap: wrap;
     align-items: center;
@@ -248,9 +230,15 @@
 }
 
 .mapControls .activeToggle,
-.mapControls .mapButton,
-.mapControls .mapStatus {
+.mapControls .mapButton {
   white-space: nowrap;
+}
+
+/* The count wraps inside the toolbar on a phone; on wider screens it stays on one line. */
+@media (min-width: 40.0625rem) {
+  .mapControls .mapStatus {
+    white-space: nowrap;
+  }
 }
 
 .mapFilter {
