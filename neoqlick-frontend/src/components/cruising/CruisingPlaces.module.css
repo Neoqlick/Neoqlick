@@ -163,6 +163,10 @@ li.tile {
 }
 
 .moreCities {
+  /* A link alone on its line is a target of its own: 44 px to the touch. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   color: var(--link-strong);
   font-size: var(--text-ui);
   font-weight: 600;
@@ -251,4 +255,15 @@ li.tile {
   color: var(--warning);
   font-size: var(--text-ui);
   font-weight: 600;
+}
+
+/* The city in numbers: the counters under the introduction. */
+.summary {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-6) 0;
+}
+
+.summary > h2 {
+  margin: 0;
 }

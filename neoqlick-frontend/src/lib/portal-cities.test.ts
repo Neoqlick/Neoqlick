@@ -48,4 +48,28 @@ describe('topCities', () => {
     expect(topCities({ countries: [] }, 'en')).toEqual([]);
     expect(topCities({} as CruisingPlaces, 'en')).toEqual([]);
   });
+
+  it("lists only indexed cities: the sitemap's rule, by the indexable count", () => {
+    const mixed: CruisingPlaces = {
+      countries: [
+        {
+          countryCode: 'ES',
+          count: 0,
+          cities: [
+            // Many places, but only 2 of them indexable: not indexed, so not linked.
+            { city: 'Thin', citySlug: 'thin', count: 30, indexableCount: 2 },
+            { city: 'Edge', citySlug: 'edge', count: 3, indexableCount: 3 },
+            { city: 'Small', citySlug: 'small', count: 2, indexableCount: 2 },
+            // An API with no indexable count judges by the places, as the sitemap does.
+            {
+              city: 'Old',
+              citySlug: 'old',
+              count: 4,
+            } as CruisingPlaces['countries'][0]['cities'][0],
+          ],
+        },
+      ],
+    };
+    expect(topCities(mixed, 'en').map((c) => c.city)).toEqual(['Old', 'Edge']);
+  });
 });

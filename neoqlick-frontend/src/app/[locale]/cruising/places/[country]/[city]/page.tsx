@@ -14,6 +14,7 @@ import {
   CityNotes,
   cityContentStyles,
 } from '@/components/cruising/CityContent';
+import { CityCenters, CitySummary } from '@/components/cruising/CityData';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { cityContent } from '@/content/cities';
 import {
@@ -23,6 +24,16 @@ import {
   relatedCities,
   showsCityContent,
 } from '@/lib/city-content';
+import {
+  CITY_CENTERS_SHOWN,
+  CITY_ELSEWHERE,
+  centersInCity,
+  cityFacts,
+  generatedFaq,
+  indexedOnly,
+} from '@/lib/city-data';
+import { listCityHealthCenters } from '@/lib/api/cruising-safety';
+import { healthAnchor, type HealthCenter } from '@/lib/cruising-safety';
 import { OsmFooter, OsmNotice } from '@/components/cruising/OsmNotice';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { anyOsmSpot } from '@/lib/osm';
@@ -54,7 +65,7 @@ import {
   SLUG,
   spotHref,
 } from '@/lib/cruising';
-import { cityFilterHref, cityTypeFilter, typeCounts } from '@/lib/cruising-places';
+import { cityFilterHref, cityTypeFilter } from '@/lib/cruising-places';
 import { alertCounts } from '@/lib/cruising-community';
 import { listCruisingSafetyInBox } from '@/lib/api/cruising-community';
 import { roomHref } from '@/lib/cruising-rooms';
@@ -89,7 +100,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
   const country = countryName(city.countryCode, locale);
   // The count is the live spots the page lists. A long city name takes the shorter wording.
-  const values = { city: city.city, country, count: city.items.length };
+  const values = { city: city.city, country, count: cityFacts(city.items, 0, city).total };
   // A filtered list is the same page: its canonical stays the city's, and it isn't indexed.
   return webappMetadata({
     app: 'cruising',
@@ -160,10 +171,13 @@ async function cityAlerts(
 
 const RELATED_WAIT_MS = 1500;
 
-/** The cities to link under the text, from the places list; none when it can't be read. */
+/**
+ * The cities to link under the text, from the places list; none when it can't be read. Only cities
+ * that are indexed themselves: a page never recommends a `noindex` one.
+ */
 async function relatedFor(
   city: CruisingCity,
-  content: NonNullable<ReturnType<typeof cityContent>>,
+  content: { nearby: readonly string[]; elsewhere?: number },
 ) {
   const none = { kind: 'nearby' as const, cities: [] };
   try {
@@ -173,9 +187,25 @@ async function relatedFor(
       new Promise<null>((resolve) => setTimeout(resolve, RELATED_WAIT_MS, null)),
     ]);
     const country = list?.countries.find((entry) => entry.countryCode === city.countryCode);
-    return country ? relatedCities(content, country.cities, city.citySlug) : none;
+    return country ? relatedCities(content, indexedOnly(country.cities), city.citySlug) : none;
   } catch {
     return none;
+  }
+}
+
+/**
+ * The city's testing centres from the health data, waiting at most as long as the places list;
+ * null when they can't be read in time (the page then only links to the health page).
+ */
+async function centersFor(city: CruisingCity): Promise<HealthCenter[] | null> {
+  try {
+    const all = await Promise.race([
+      listCityHealthCenters(city.countryCode, city.citySlug),
+      new Promise<null>((resolve) => setTimeout(resolve, RELATED_WAIT_MS, null)),
+    ]);
+    return all ? centersInCity(all, city.countryCode, city.citySlug) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -199,7 +229,6 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const typeParam = (await searchParams).type;
   const type = cityTypeFilter(typeParam);
   const spots = type ? city.items.filter((spot) => spot.type === type) : city.items;
-  const types = typeCounts(city.items);
   const unrated = spots.filter((spot) => spot.ratingCount === 0);
   const onHost = (await requestWebapp()) === 'cruising';
   // The map token (null draws no toggle), asked beside the page's other calls, not in the JSX.
@@ -216,16 +245,32 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   // The long text is for the city's own page: a filtered view is noindex and would repeat it.
   const own = showsCityContent(typeParam) ? cityContent(city.countryCode, city.citySlug) : null;
   const text = own?.text[locale] ?? null;
-  const [presence, safety, related] = await Promise.all([
+  // One answer for the page's robots and its structured data: a noindex page carries none.
+  const indexed = isCityPageIndexed(typeParam, city);
+  // What an indexed city adds from the data: its testing centres, nearby cities and a generated FAQ.
+  const [presence, safety, related, centers] = await Promise.all([
     cityPresence(city, status),
     cityAlerts(city, status),
-    own ? relatedFor(city, own) : null,
+    own || indexed ? relatedFor(city, own ?? { nearby: [], elsewhere: CITY_ELSEWHERE }) : null,
+    indexed ? centersFor(city) : null,
   ]);
   const active = presence ? activeSpots(city.items, presence) : [];
   const base = placeHref(city.countryCode, city.citySlug);
-  // One answer for the page's robots and its structured data: a noindex page carries none.
-  const indexed = isCityPageIndexed(typeParam, city);
   const url = (path: string) => webappUrl('cruising', locale, path);
+  const tc = await getTranslations({ locale, namespace: 'CruisingHealthCenters' });
+  const facts = cityFacts(city.items, centers?.length ?? 0, city);
+  const types = facts.types;
+  const faq =
+    indexed && !text
+      ? generatedFaq(facts, city.city, {
+          // The key is one of this namespace's: the generator names it, the page's translator reads it.
+          text: (key, values) => t(key as Parameters<typeof t>[0], values),
+          type: (type) => tt(type),
+          list: (items) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(items),
+          rating: formatRating,
+        })
+      : [];
+  const pageUrl = url(`/places/${countryParam.toLowerCase()}/${city.citySlug}`);
   const trail = placesTrail({
     places: t('title'),
     country: { code: city.countryCode, name: country },
@@ -247,19 +292,31 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
           )}
         />
       ) : null}
-      {indexed && text ? (
-        <JsonLd
-          data={faqJsonLd(
-            text.faq,
-            locale,
-            url(`/places/${countryParam.toLowerCase()}/${city.citySlug}`),
-          )}
-        />
-      ) : null}
+      {/* Only the hand-written FAQ is markup: a generated one is visible text and nothing more. */}
+      {indexed && text ? <JsonLd data={faqJsonLd(text.faq, locale, pageUrl)} /> : null}
       <Breadcrumb label={t('breadcrumb')} items={trailItems(trail)} />
       <h1 className={adult.pageTitle}>{t('cityTitle', { city: city.city, country })}</h1>
-      <p className={adult.muted}>{t('spots', { count: city.items.length })}</p>
+      <p className={adult.muted}>{t('spots', { count: facts.total })}</p>
       {text ? <CityIntro paragraphs={text.intro} /> : null}
+      {indexed ? (
+        <section className={places.summary} aria-labelledby="city-summary">
+          <h2 id="city-summary" className={adult.sectionTitle}>
+            {t('summaryTitle', { city: city.city })}
+          </h2>
+          <CitySummary
+            facts={facts}
+            words={{
+              spots: t('statSpots'),
+              reviews: t('statReviews'),
+              centers: t('statCenters'),
+              centersHref: `/cruising/health#${healthAnchor(city.countryCode, city.citySlug)}`,
+              label: t('summaryTitle', { city: city.city }),
+              type: (type) => tt(type),
+              typeHref: (type) => cityFilterHref(base, type),
+            }}
+          />
+        </section>
+      ) : null}
       {presence ? (
         <section className={styles.activeSection} aria-labelledby="active-now-title">
           <h2 id="active-now-title" className={adult.sectionTitle}>
@@ -310,7 +367,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
                 aria-current={type ? undefined : 'page'}
               >
                 {t('filterAll')}
-                <FilterCount count={city.items.length} />
+                <FilterCount count={facts.total} />
               </Link>
             </li>
             {types.map((entry) => (
@@ -393,6 +450,32 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
         </ul>
       )}
       {anyOsmSpot(spots) ? <OsmNotice locale={locale} /> : <OsmFooter locale={locale} />}
+      {indexed ? (
+        <CityBlock id="city-centers" title={t('centersTitle', { city: city.city })}>
+          <CityCenters
+            lead={
+              centers && centers.length > 0
+                ? t('centersLead', { count: centers.length, city: city.city })
+                : null
+            }
+            centers={(centers ?? []).slice(0, CITY_CENTERS_SHOWN).map((center) => ({
+              id: center.id,
+              name: center.name,
+              address: center.address,
+              tags: [
+                center.free ? tc('free') : null,
+                center.anonymous ? tc('anonymous') : null,
+                center.rapid ? tc('rapid') : null,
+              ].filter((value): value is string => value !== null),
+            }))}
+            link={t('centersLink', { city: city.city })}
+            none={centers ? t('centersNone', { city: city.city }) : null}
+            all={t('centersAll')}
+            countryCode={city.countryCode}
+            citySlug={city.citySlug}
+          />
+        </CityBlock>
+      ) : null}
       {text ? (
         <>
           <CityBlock id="city-grouping" title={t('contentGroupingTitle')}>
@@ -411,33 +494,35 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
           <CityBlock id="city-safety" title={t('contentSafetyTitle')}>
             <CityNotes notes={text.safety} />
           </CityBlock>
-          <CityBlock id="city-faq" title={t('contentFaqTitle')}>
-            <CityFaq faq={text.faq} />
-          </CityBlock>
-          {related && related.cities.length > 0 ? (
-            <CityBlock
-              id="city-nearby"
-              title={
-                related.kind === 'nearby'
-                  ? t('contentNearbyTitle')
-                  : t('contentOthersTitle', countryWords(city.countryCode, locale))
-              }
-            >
-              <CityChips>
-                {related.cities.map((entry) => (
-                  <li key={entry.citySlug}>
-                    <Link
-                      href={placeHref(city.countryCode, entry.citySlug)}
-                      className={cityContentStyles.chip}
-                    >
-                      {entry.city}
-                    </Link>
-                  </li>
-                ))}
-              </CityChips>
-            </CityBlock>
-          ) : null}
         </>
+      ) : null}
+      {text || (indexed && faq.length > 0) ? (
+        <CityBlock id="city-faq" title={t('contentFaqTitle')}>
+          <CityFaq faq={text?.faq ?? faq} />
+        </CityBlock>
+      ) : null}
+      {related && related.cities.length > 0 ? (
+        <CityBlock
+          id="city-nearby"
+          title={
+            related.kind === 'nearby'
+              ? t('contentNearbyTitle')
+              : t('contentOthersTitle', countryWords(city.countryCode, locale))
+          }
+        >
+          <CityChips>
+            {related.cities.map((entry) => (
+              <li key={entry.citySlug}>
+                <Link
+                  href={placeHref(city.countryCode, entry.citySlug)}
+                  className={cityContentStyles.chip}
+                >
+                  {entry.city}
+                </Link>
+              </li>
+            ))}
+          </CityChips>
+        </CityBlock>
       ) : null}
     </>
   );

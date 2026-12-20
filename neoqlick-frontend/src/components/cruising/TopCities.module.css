@@ -1,0 +1,63 @@
+/* The main cities as plain text links: chips like the city page's, 44 px tall to the touch. */
+.section {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-h2);
+  line-height: 1.2;
+}
+
+.lead {
+  margin: 0;
+  max-width: var(--measure);
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.link:hover {
+  border-color: var(--link-strong);
+  color: var(--link-strong);
+}
+
+.count {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.all {
+  margin: 0;
+}
+
+.all a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--link-strong);
+}

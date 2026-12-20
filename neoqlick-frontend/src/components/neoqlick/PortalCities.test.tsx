@@ -51,7 +51,8 @@ describe('PortalCities', () => {
           count: 10,
           cities: [
             { city: 'Barcelona', citySlug: 'barcelona', count: 9 },
-            { city: 'Sitges', citySlug: 'sitges', count: 1 },
+            // Indexed by its indexable count; the one place is only to hear the singular.
+            { city: 'Sitges', citySlug: 'sitges', count: 1, indexableCount: 3 },
           ],
         },
       ],
@@ -66,6 +67,26 @@ describe('PortalCities', () => {
     const pt = renderToStaticMarkup(await PortalCities({ locale: 'pt' }));
     expect(pt).toContain('Cruising em Barcelona');
     expect(pt).toContain('Encontra lugares');
+  });
+
+  it('links no city that is not indexed', async () => {
+    state.result = {
+      countries: [
+        {
+          countryCode: 'ES',
+          count: 12,
+          cities: [
+            { city: 'Barcelona', citySlug: 'barcelona', count: 9, indexableCount: 9 },
+            { city: 'Vera', citySlug: 'vera', count: 2, indexableCount: 2 },
+            { city: 'Thin', citySlug: 'thin', count: 30, indexableCount: 1 },
+          ],
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(await PortalCities({ locale: 'es' }));
+    expect(html).toContain('es/barcelona');
+    expect(html).not.toContain('vera');
+    expect(html).not.toContain('thin');
   });
 
   it.each([null, { countries: [] }])('renders nothing for %j', async (result) => {

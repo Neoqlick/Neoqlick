@@ -29,6 +29,19 @@ export async function listHealthCenters(): Promise<HealthCenter[]> {
   ).items;
 }
 
+/** The testing centres of one city (the API filters on the country and the city slug). */
+export async function listCityHealthCenters(
+  countryCode: string,
+  citySlug: string,
+): Promise<HealthCenter[]> {
+  return (
+    await apiFetch<{ items: HealthCenter[] }>('/cruising/health-centers', {
+      query: { countryCode, citySlug },
+      revalidate: 300,
+    })
+  ).items;
+}
+
 export function getHealthCenterPlaces() {
   return apiFetch<HealthCenterPlaces>('/cruising/health-centers/places', { revalidate: 300 });
 }

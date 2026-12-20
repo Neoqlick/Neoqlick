@@ -3342,7 +3342,25 @@
       "heading": "Cruising spots by city",
       "cityMetaTitleShort": "Cruising in {city}: {count, plural, one {# spot} other {# spots}}",
       "cityMetaTitleMin": "Cruising in {city}",
-      "cityMetaDescriptionShort": "{count, plural, one {# gay cruising spot} other {# gay cruising spots}} in {city}, on a map and rated by other adults. Adults only (18+)."
+      "cityMetaDescriptionShort": "{count, plural, one {# gay cruising spot} other {# gay cruising spots}} in {city}, on a map and rated by other adults. Adults only (18+).",
+      "summaryTitle": "{city} in numbers",
+      "statSpots": "Spots",
+      "statReviews": "Reviews",
+      "statCenters": "Testing centres",
+      "centersTitle": "Testing centres in {city}",
+      "centersLead": "{count, plural, one {# testing centre is listed in {city}.} other {# testing centres are listed in {city}.}}",
+      "centersLink": "Testing centres in {city}: addresses and details",
+      "centersNone": "No testing centres are listed in {city} yet.",
+      "centersAll": "Find a testing centre in another city",
+      "faqCountQ": "How many cruising spots are there in {city}?",
+      "faqCountA": "Neoqlick lists {count, plural, one {# cruising spot} other {# cruising spots}} in {city}.",
+      "faqCountReviewsA": "Neoqlick lists {count, plural, one {# cruising spot} other {# cruising spots}} in {city}, with {reviews, plural, one {# review} other {# reviews}} from members.",
+      "faqTypesQ": "Which types of cruising places are there in {city}?",
+      "faqTypesA": "{count, plural, one {The type listed in {city} is: {types}.} other {The types listed in {city} are: {types}.}}",
+      "faqBestQ": "Which is the best rated cruising spot in {city}?",
+      "faqBestA": "{name} has the highest rating: {rating} out of 5 from {count, plural, one {# review} other {# reviews}}.",
+      "faqCentersQ": "Where can I get tested for HIV and other STIs in {city}?",
+      "faqCentersA": "{count, plural, one {# testing centre is} other {# testing centres are}} listed in {city}, with their addresses and whether they are free, anonymous or offer rapid tests."
     },
     "new": {
       "title": "Propose a spot",
@@ -4557,7 +4575,8 @@
     "rapid": "Rapid tests",
     "phone": "Phone:",
     "website": "Website:",
-    "note": "Know a centre that should be here, or see something wrong? Tell us at hello@neoqlick.com."
+    "note": "Know a centre that should be here, or see something wrong? Tell us at hello@neoqlick.com.",
+    "cityPage": "Gay cruising spots in {city}"
   },
   "SafetyContact": {
     "metaTitle": "Neoqlick safety alerts",

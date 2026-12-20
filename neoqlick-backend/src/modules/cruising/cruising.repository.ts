@@ -503,8 +503,8 @@ export class CruisingRepository implements AdultAppStore {
   /**
    * The best rated LIVE spots of a city, each with its description's length (not the text), and
    * `indexableCount`, how many of the city's LIVE spots in all are indexable (the whole city, not
-   * only the `take` returned: the sitemap and the places list count the same way). One query: the
-   * window runs before the limit.
+   * only the `take` returned: the sitemap and the places list count the same way), with the whole
+   * city's LIVE spots, LIVE reviews and spots per type. One query: the windows run before the limit.
    */
   async citySpots(countryCode: string, citySlug: string, take: number) {
     const rows = await this.prisma.$queryRaw<
@@ -520,12 +520,21 @@ export class CruisingRepository implements AdultAppStore {
         city: string;
         description_length: number;
         indexable_count: number;
+        total_count: number;
+        review_total: number;
+        type_counts: Record<string, number> | null;
         osm: boolean;
       }[]
     >`SELECT s.id, s.slug, s.name, s.type::text AS type, s.lat, s.lng, s.rating_avg,
         s.rating_count, s.city,
         ${DESCRIPTION_LENGTH_SQL} AS description_length, ${OSM_FLAG_SQL} AS osm,
-        (count(*) FILTER (WHERE ${SPOT_INDEXABLE_SQL}) OVER ())::int AS indexable_count
+        (count(*) FILTER (WHERE ${SPOT_INDEXABLE_SQL}) OVER ())::int AS indexable_count,
+        (count(*) OVER ())::int AS total_count,
+        (COALESCE(sum(s.rating_count) OVER (), 0))::int AS review_total,
+        (SELECT jsonb_object_agg(g.type, g.n) FROM (
+          SELECT c.type::text AS type, count(*)::int AS n FROM cruising_spots c
+          WHERE c.status = 'LIVE' AND c.country_code = ${countryCode} AND c.city_slug = ${citySlug}
+          GROUP BY c.type) g) AS type_counts
       FROM cruising_spots s
       WHERE s.status = 'LIVE' AND s.country_code = ${countryCode} AND s.city_slug = ${citySlug}
       ORDER BY s.rating_avg DESC, s.rating_count DESC, s.id ASC
@@ -542,6 +551,9 @@ export class CruisingRepository implements AdultAppStore {
       city: row.city,
       descriptionLength: row.description_length,
       indexableCount: row.indexable_count,
+      totalCount: row.total_count,
+      reviewTotal: row.review_total,
+      typeCounts: row.type_counts ?? {},
       osm: row.osm,
     }));
   }

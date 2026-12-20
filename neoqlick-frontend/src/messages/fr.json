@@ -2582,7 +2582,25 @@
       "heading": "Lieux de drague par ville",
       "cityMetaTitleShort": "Drague à {city} : {count, plural, one {# lieu} other {# lieux}}",
       "cityMetaTitleMin": "Drague à {city}",
-      "cityMetaDescriptionShort": "{count, plural, one {# lieu de drague gay} other {# lieux de drague gay}} à {city}, sur une carte et notés par d’autres adultes. Adultes (18+)."
+      "cityMetaDescriptionShort": "{count, plural, one {# lieu de drague gay} other {# lieux de drague gay}} à {city}, sur une carte et notés par d’autres adultes. Adultes (18+).",
+      "summaryTitle": "{city} en chiffres",
+      "statSpots": "Lieux",
+      "statReviews": "Avis",
+      "statCenters": "Centres de dépistage",
+      "centersTitle": "Centres de dépistage à {city}",
+      "centersLead": "{count, plural, one {# centre de dépistage est répertorié à {city}.} other {# centres de dépistage sont répertoriés à {city}.}}",
+      "centersLink": "Centres de dépistage à {city} : adresses et détails",
+      "centersNone": "Aucun centre de dépistage n’est encore répertorié à {city}.",
+      "centersAll": "Trouve un centre de dépistage dans une autre ville",
+      "faqCountQ": "Combien de lieux de cruising y a-t-il à {city} ?",
+      "faqCountA": "Neoqlick répertorie {count, plural, one {# lieu de cruising} other {# lieux de cruising}} à {city}.",
+      "faqCountReviewsA": "Neoqlick répertorie {count, plural, one {# lieu de cruising} other {# lieux de cruising}} à {city}, avec {reviews, plural, one {# avis} other {# avis}} de membres.",
+      "faqTypesQ": "Quels types de lieux de cruising y a-t-il à {city} ?",
+      "faqTypesA": "{count, plural, one {Le type de lieu répertorié à {city} est : {types}.} other {Les types de lieux répertoriés à {city} sont : {types}.}}",
+      "faqBestQ": "Quel est le lieu de cruising le mieux noté à {city} ?",
+      "faqBestA": "{name} a la meilleure note : {rating} sur 5 d’après {count, plural, one {# avis} other {# avis}}.",
+      "faqCentersQ": "Où se faire dépister du VIH et des autres IST à {city} ?",
+      "faqCentersA": "{count, plural, one {# centre de dépistage est répertorié} other {# centres de dépistage sont répertoriés}} à {city}, avec leur adresse et l’indication s’ils sont gratuits, anonymes ou proposent des tests rapides."
     },
     "new": {
       "title": "Proposer un lieu",
@@ -3584,7 +3602,8 @@
     "rapid": "Tests rapides",
     "phone": "Téléphone :",
     "website": "Site web :",
-    "note": "Tu connais un centre qui devrait figurer ici, ou tu vois une erreur ? Écris-nous à hello@neoqlick.com."
+    "note": "Tu connais un centre qui devrait figurer ici, ou tu vois une erreur ? Écris-nous à hello@neoqlick.com.",
+    "cityPage": "Lieux de cruising à {city}"
   },
   "Account": {
     "nav": "Compte",

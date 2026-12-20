@@ -772,6 +772,10 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       city: first.city,
       citySlug,
       indexableCount: first.indexableCount,
+      // The whole city, not only the `items` listed: LIVE spots, LIVE reviews, spots per type.
+      count: first.totalCount,
+      reviewCount: first.reviewTotal,
+      typeCounts: first.typeCounts,
       items: spots.map((spot) => ({
         ...this.listed(spot),
         descriptionLength: spot.descriptionLength,

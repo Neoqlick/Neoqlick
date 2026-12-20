@@ -8,6 +8,9 @@ import de from '@/messages/de.json';
 const api = vi.hoisted(() => ({
   cities: {} as Record<string, unknown>,
   placesFails: false,
+  centers: [] as Record<string, unknown>[],
+  centersFail: false,
+  centerCalls: 0,
 }));
 
 vi.mock('react', async (importOriginal) => ({
@@ -44,6 +47,13 @@ vi.mock('@/components/cruising/CityCommunity', () => ({ CityCommunity: () => nul
 vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => null }));
 vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => 'cruising' }));
 vi.mock('@/lib/api/cruising-community', () => ({ listCruisingSafetyInBox: async () => [] }));
+vi.mock('@/lib/api/cruising-safety', () => ({
+  listCityHealthCenters: async () => {
+    api.centerCalls += 1;
+    if (api.centersFail) throw new Error('API down');
+    return api.centers;
+  },
+}));
 vi.mock('@/lib/api/cruising', () => ({
   getCruisingCity: async (country: string, slug: string) =>
     api.cities[`${country}/${slug}`] ?? null,
@@ -60,6 +70,7 @@ vi.mock('@/lib/api/cruising', () => ({
             { city: 'Madrid', citySlug: 'madrid', count: 3, indexableCount: 3 },
             { city: 'Sevilla', citySlug: 'sevilla', count: 4, indexableCount: 4 },
             { city: 'Bilbao', citySlug: 'bilbao', count: 2, indexableCount: 2 },
+            { city: 'Valencia', citySlug: 'valencia', count: 3, indexableCount: 3 },
           ],
         },
       ],
@@ -103,6 +114,9 @@ async function render(slug: string, locale = 'en', type?: string): Promise<strin
 describe('the city page', () => {
   beforeEach(() => {
     api.placesFails = false;
+    api.centersFail = false;
+    api.centerCalls = 0;
+    api.centers = [];
     api.cities = {
       'ES/madrid': city('madrid', 'Madrid'),
       'ES/barcelona': city('barcelona', 'Barcelona'),
@@ -119,9 +133,14 @@ describe('the city page', () => {
     // The types and their counts come from the data.
     expect(html).toContain('/places/es/madrid?type=SAUNA');
     expect(html).toContain('Other cities in Spain');
-    // Madrid is excluded and the largest come first.
-    expect(html.indexOf('es/sevilla')).toBeLessThan(html.indexOf('es/bilbao'));
-    expect(html.slice(html.indexOf('Other cities in Spain'))).not.toContain('es/madrid');
+    // Madrid is excluded, the largest come first and a noindex city (Bilbao, 2) is never linked.
+    const others = html.slice(html.indexOf('Other cities in Spain'));
+    expect(others.indexOf('es/sevilla')).toBeLessThan(others.indexOf('es/valencia'));
+    expect(others).toContain('es/valencia');
+    expect(others).not.toContain('es/madrid');
+    expect(others).not.toContain('es/bilbao');
+    // The hand-written FAQ is the one that is rendered: the generated questions are not added.
+    expect(html).not.toContain('How many cruising spots are there in Madrid');
   });
 
   it('credits OpenStreetMap on a city that shows an imported spot, and only then', async () => {
@@ -167,12 +186,141 @@ describe('the city page', () => {
     expect(plain.alternates?.canonical).toContain('/en/places/es/madrid');
   });
 
-  it('leaves another city as it was', async () => {
+  it('gives an indexed city without text its numbers, a generated FAQ and nearby cities, and no long text', async () => {
     const html = await render('valencia');
-    expect(html).not.toContain('FAQPage');
-    expect(html).not.toContain('<details');
     expect(html).not.toContain('Safety and respect');
     expect(html).toContain('Place 1');
+    expect(html).toContain('Valencia in numbers');
+    // 3 spots: 2 saunas and a bar; each type links to the page's own filter.
+    expect(html).toMatch(/<span[^>]*>3<\/span><span[^>]*>Spots<\/span>/);
+    expect(html).toContain('/places/es/valencia?type=SAUNA');
+    expect(html).toContain('Neoqlick lists 3 cruising spots in Valencia.');
+    expect(html.match(/<details/g)?.length).toBe(2);
+    // The country's other indexed cities, never the city itself or a noindex one.
+    const others = html.slice(html.indexOf('Other cities in Spain'));
+    expect(others).toContain('es/madrid');
+    expect(others).not.toContain('es/valencia');
+    expect(others).not.toContain('es/bilbao');
+    // Public data only: nothing about people.
+    expect(html).not.toMatch(/here now|Active now/i);
+  });
+
+  it('shows a generated FAQ as text only, with no FAQPage markup', async () => {
+    api.cities['ES/valencia'] = {
+      ...city('valencia', 'Valencia'),
+      items: [
+        spot('1', 'SAUNA', { ratingAvg: 4.2, ratingCount: 5 }),
+        spot('2', 'BAR_CLUB'),
+        spot('3', 'SAUNA'),
+      ],
+    };
+    const html = await render('valencia');
+    expect(html.match(/<details/g)).toHaveLength(3);
+    expect(html).toContain('Place 1 has the highest rating: 4.2 out of 5 from 5 reviews.');
+    expect(html).not.toContain('FAQPage');
+    // The hand-written one of Madrid is the markup, and it is the visible text.
+    const madrid = await render('madrid');
+    expect(madrid).toContain('"@type":"FAQPage"');
+  });
+
+  it('counts the whole city, not the spots listed, in the line, the summary and the FAQ', async () => {
+    api.cities['ES/valencia'] = {
+      ...city('valencia', 'Valencia'),
+      count: 250,
+      reviewCount: 40,
+      typeCounts: { SAUNA: 200, PARK: 50 },
+    };
+    const html = await render('valencia');
+    expect(html).toContain('250 spots');
+    expect(html).toMatch(/<span[^>]*>250<\/span><span[^>]*>Spots<\/span>/);
+    expect(html).toMatch(/<span[^>]*>40<\/span><span[^>]*>Reviews<\/span>/);
+    expect(html).toMatch(/<span[^>]*>200<\/span><span[^>]*>Sauna<\/span>/);
+    expect(html).toMatch(/<span[^>]*>50<\/span><span[^>]*>Park<\/span>/);
+    expect(html).toContain('Neoqlick lists 250 cruising spots in Valencia, with 40 reviews');
+    expect(html).toContain('Park (50) and Sauna (200)');
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'valencia' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(JSON.stringify([meta.title, meta.description])).toContain('250');
+  });
+
+  it('lists the testing centres of the city and links to the health page at its anchor', async () => {
+    api.centers = [
+      {
+        id: 'c1',
+        name: 'Centro V',
+        address: 'Calle 1',
+        countryCode: 'ES',
+        citySlug: 'valencia',
+        free: true,
+        anonymous: false,
+        rapid: true,
+      },
+      {
+        id: 'c2',
+        name: 'Centro M',
+        address: 'Calle 2',
+        countryCode: 'ES',
+        citySlug: 'madrid',
+        free: true,
+        anonymous: true,
+        rapid: true,
+      },
+    ];
+    const html = await render('valencia');
+    expect(html).toContain('Testing centres in Valencia');
+    expect(html).toContain('1 testing centre is listed in Valencia.');
+    expect(html).toContain('Centro V');
+    expect(html).toContain('Free · Rapid tests');
+    expect(html).not.toContain('Centro M');
+    expect(html).toContain('href="/cruising/health#es-valencia"');
+    expect(html).toContain('Where can I get tested for HIV and other STIs in Valencia?');
+  });
+
+  it('says nothing about centres it cannot read, and links to the health page', async () => {
+    api.centersFail = true;
+    const html = await render('valencia');
+    expect(html).not.toContain('are listed in Valencia');
+    expect(html).not.toContain('No testing centres are listed');
+    expect(html).not.toContain('Where can I get tested');
+    expect(html).toContain('href="/cruising/health"');
+    // And a city that has none says so, with the same link.
+    api.centersFail = false;
+    const none = await render('valencia');
+    expect(none).toContain('No testing centres are listed in Valencia yet.');
+    expect(none).toContain('href="/cruising/health"');
+  });
+
+  it('adds none of it to a noindex city or to a filtered view', async () => {
+    api.centers = [
+      {
+        id: 'c1',
+        name: 'Centro V',
+        address: 'Calle 1',
+        countryCode: 'ES',
+        citySlug: 'vera',
+        free: true,
+        anonymous: false,
+        rapid: false,
+      },
+    ];
+    api.cities['ES/vera'] = {
+      ...city('vera', 'Vera'),
+      indexableCount: 2,
+      items: [spot('1', 'SAUNA'), spot('2', 'BAR_CLUB')],
+    };
+    const htmls = [await render('vera'), await render('valencia', 'en', 'SAUNA')];
+    // Nor is the health data asked for.
+    expect(api.centerCalls).toBe(0);
+    for (const html of htmls) {
+      expect(html).not.toContain('in numbers');
+      expect(html).not.toContain('Testing centres in');
+      expect(html).not.toContain('Centro V');
+      expect(html).not.toContain('<details');
+      expect(html).not.toContain('FAQPage');
+      expect(html).not.toContain('Other cities in Spain');
+    }
   });
 
   it('still renders the text when the places list fails', async () => {

@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CityFaq } from '@/components/cruising/CityContent';
+import { createTranslator } from 'use-intl';
+import { formatRating } from '@/lib/cruising';
+import { generatedFaq, type CityFacts } from '@/lib/city-data';
 import { HTML_LANG, routing, type AppLocale } from '@/i18n/routing';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
@@ -296,4 +299,54 @@ describe('filtered views and nearby cities', () => {
     ]);
     expect(nearbyCities(['girona'], cities)).toEqual([]);
   });
+});
+
+describe('the generated FAQ of a city without text', () => {
+  const FACTS: CityFacts = {
+    total: 7,
+    reviews: 12,
+    types: [
+      { type: 'SAUNA', count: 4 },
+      { type: 'BAR_CLUB', count: 3 },
+    ],
+    best: { name: 'Sauna Norte', ratingAvg: 4.46, ratingCount: 9 },
+    centers: 2,
+  };
+
+  for (const locale of routing.locales) {
+    it(`does not repeat the hand-written texts in ${locale}`, () => {
+      const messages = MESSAGES[locale];
+      const text = createTranslator({ locale, messages, namespace: 'Cruising.places' } as never);
+      const types = createTranslator({ locale, messages, namespace: 'Cruising.types' } as never);
+      const faq = generatedFaq(FACTS, 'Valencia', {
+        text: (key, values) => (text as (k: string, v: object) => string)(key, values),
+        type: (type) => (types as (k: string) => string)(type),
+        list: (items) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(items),
+        rating: formatRating,
+      });
+      const generated = faq.flatMap((item) => [item.q, item.a]);
+      const runs = (values: string[]) => {
+        const found = new Set<string>();
+        for (const value of values) {
+          const words = value
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}\s]/gu, '')
+            .split(/\s+/);
+          for (let i = 0; i + 6 <= words.length; i += 1) found.add(words.slice(i, i + 6).join(' '));
+        }
+        return found;
+      };
+      for (const key of KEYS) {
+        const [country, slug] = key.split('/') as [string, string];
+        const written = cityContent(country, slug)?.text[locale];
+        if (!written) throw new Error('missing');
+        const own = new Set(strings(written).map(squash));
+        for (const value of generated) expect(own.has(squash(value)), value).toBe(false);
+        const shared = [...runs(generated.map(squash))].filter((run) =>
+          runs(strings(written).map(squash)).has(run),
+        );
+        expect(shared.length, shared.join(' | ')).toBeLessThanOrEqual(2);
+      }
+    });
+  }
 });

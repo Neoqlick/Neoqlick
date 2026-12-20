@@ -81,6 +81,38 @@ test.beforeAll(async ({ request }) => {
     },
   });
   expect(proposed.ok()).toBeTruthy();
+  // Two more with a real description, so the city has 3 indexable spots, is indexed and shows
+  // what an indexed city adds (its numbers, a testing centre and a FAQ): the guards cover it.
+  for (const [index, type] of (['SAUNA', 'BAR_CLUB'] as const).entries()) {
+    const more = await request.post(`${API_URL}/admin/cruising/spots`, {
+      headers: admin,
+      data: {
+        name: `Team ${type.toLowerCase()} ${tag}`,
+        type,
+        lat: lat + 0.4 + index / 10,
+        lng: lng + 0.4,
+        countryCode: 'ES',
+        city: 'Cádiz',
+        description: 'A venue with a description long enough to be indexed by search.',
+      },
+    });
+    expect(more.ok(), await more.text()).toBeTruthy();
+  }
+  const centre = await request.post(`${API_URL}/admin/cruising/health-centers`, {
+    headers: admin,
+    data: {
+      name: `Polish centre ${tag}`,
+      address: 'Calle de la Prueba 1',
+      lat,
+      lng,
+      countryCode: 'ES',
+      city: 'Cádiz',
+      free: true,
+      anonymous: true,
+      rapid: true,
+    },
+  });
+  expect(centre.ok(), await centre.text()).toBeTruthy();
   const own = (await proposed.json()) as { id: string };
   expect(
     (
@@ -210,6 +242,21 @@ for (const size of SIZES) {
     }
   });
 }
+
+/** The guards above are not vacuous: the city page and the home really have the data blocks. */
+test('the city page and the Cruising home carry the blocks of an indexed city', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await asMember(context, baseURL);
+  await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/places/es/${citySlug}`);
+  await expect(page.locator('#city-summary')).toHaveCount(1);
+  await expect(page.locator('#city-centers')).toHaveCount(1);
+  await expect(page.locator('#city-faq')).toHaveCount(1);
+  await page.goto(`${neoqlickUrl('cruising', baseURL)}/es`);
+  await expect(page.locator('[data-top-cities] a').first()).toBeVisible();
+});
 
 /** The rect of an element, or fails the test with the element's name. */
 async function box(locator: Locator) {

@@ -22,7 +22,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function refresh(locale: AppLocale): void {
   revalidatePath(`/${locale}/admin/cruising/health`);
-  for (const each of routing.locales) revalidatePath(`/${each}/cruising/health`);
+  for (const each of routing.locales) {
+    revalidatePath(`/${each}/cruising/health`);
+    // A city page lists the centres of its city and the health page links back to it.
+    revalidatePath(`/${each}/cruising/places`, 'layout');
+  }
 }
 
 async function invalid(locale: AppLocale, form: ReturnType<typeof parseCenterForm>) {
