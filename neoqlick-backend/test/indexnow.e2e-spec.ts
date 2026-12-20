@@ -5,8 +5,8 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { ACCOUNT_LOCALES } from '../src/common/schemas/common.schemas.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
+import { CRUISING_PAGE_LOCALES as ACCOUNT_LOCALES } from '../src/modules/indexnow/indexnow.rules.js';
 import { IndexNowClient, type IndexNowRequest } from '../src/modules/indexnow/indexnow.client.js';
 import { IndexNowService } from '../src/modules/indexnow/indexnow.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -283,16 +283,21 @@ describe('IndexNow: which events queue which addresses (e2e)', () => {
       expect(await service.tick(t())).toBe('idle');
     });
 
-    it('does not retry a refusal before the next read, and keeps the queue', async () => {
+    it('waits longer after each refusal too, and keeps the queue', async () => {
       await spot('refused');
-      client.answers = [403];
+      client.answers = [403, 422];
       const first = await turn();
       expect(first.result).toBe('failed');
-      clock += 2 * MINUTE;
+      clock += 59_000;
       expect(await service.tick(t())).toBe('waiting');
-      expect(client.calls.length).toBe(first.from + 1);
-      clock += 9 * MINUTE;
+      clock += 1_000;
+      expect(await service.tick(t())).toBe('failed');
+      // The second refusal doubled the wait to 2 minutes.
+      clock += 119_000;
+      expect(await service.tick(t())).toBe('waiting');
+      clock += 1_000;
       expect(await service.tick(t())).toBe('sent');
+      expect(client.calls.length).toBe(first.from + 3);
       expect(urlsSince(first.from)).toContain(`${ORIGIN}/en/spots/${slug('refused')}`);
     });
 

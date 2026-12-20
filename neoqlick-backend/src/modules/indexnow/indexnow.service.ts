@@ -37,6 +37,7 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
   private nextScanAt = 0;
   private retryAt = 0;
   private failures = 0;
+  private refusalLogged = false;
 
   constructor(
     private readonly repository: IndexNowRepository,
@@ -98,30 +99,30 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
       let status: number | undefined;
       try {
         status = await this.client.submit(this.config.indexNowEndpoint, { ...body, urlList });
-      } catch (error) {
-        // The address and the key are not in the message: only what went wrong.
-        this.logger.warn(
-          `IndexNow: no answer for ${urlList.length} URLs (${error instanceof Error ? error.name : 'error'})`,
-        );
+      } catch {
+        // Only that there was no answer is logged below: never the address or the key.
       }
       const outcome = status === undefined ? 'retry' : outcomeOf(status);
       if (outcome === 'sent') {
         await this.repository.sent(part.map(({ path }) => path));
         this.failures = 0;
+        this.refusalLogged = false;
         this.retryAt = 0;
         this.logger.log(`IndexNow: sent ${urlList.length} URLs (${status})`);
         continue;
       }
-      if (outcome === 'retry') {
-        this.failures += 1;
-        this.retryAt = now.getTime() + retryDelayMs(this.failures);
-        if (status !== undefined) {
-          this.logger.warn(`IndexNow: ${status} for ${urlList.length} URLs, trying again later`);
-        }
+      // Both a bad answer and a refusal wait longer each time, up to an hour. The error is logged
+      // once per run of failures (the first refusal); every other attempt is a warning that says which.
+      this.failures += 1;
+      this.retryAt = now.getTime() + retryDelayMs(this.failures);
+      const what = status === undefined ? 'no answer' : `answer ${status}`;
+      const message = `IndexNow: ${what} for ${urlList.length} URLs, attempt ${this.failures}, trying again later`;
+      if (outcome === 'refused' && !this.refusalLogged) {
+        this.refusalLogged = true;
+        // A refusal (a wrong key file, an address of another host) is not fixed by waiting alone.
+        this.logger.error(message);
       } else {
-        // A refusal (a wrong key file, an address of another host) will not change by waiting.
-        this.retryAt = now.getTime() + SCAN_EVERY_MS;
-        this.logger.error(`IndexNow: refused with ${status} for ${urlList.length} URLs`);
+        this.logger.warn(message);
       }
       result = 'failed';
       break;

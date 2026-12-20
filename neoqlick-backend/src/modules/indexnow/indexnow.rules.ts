@@ -1,9 +1,14 @@
-import { ACCOUNT_LOCALES } from '../../common/schemas/common.schemas.js';
 import {
   isCityIndexable,
   isCountryIndexable,
   isSpotIndexable,
 } from '../cruising/cruising-indexing.js';
+
+/**
+ * The languages of Cruising's pages (the website's `routing.locales`; a test keeps them equal), the
+ * ones every address is sent in. A new language is one line here.
+ */
+export const CRUISING_PAGE_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
 
 /** What the public sitemap says about a LIVE spot (`GET /cruising/sitemap`). */
 export interface SitemapSpot {
@@ -107,13 +112,13 @@ export function changesBetween(
 export function urlsOf(
   origin: string,
   path: string,
-  locales: readonly string[] = ACCOUNT_LOCALES,
+  locales: readonly string[] = CRUISING_PAGE_LOCALES,
 ): string[] {
   return locales.map((locale) => `${origin}/${locale}${path}`);
 }
 
 /** How many paths go in one request, so that their URLs (a path in every language) fit. */
-export function pathsPerRequest(locales: readonly string[] = ACCOUNT_LOCALES): number {
+export function pathsPerRequest(locales: readonly string[] = CRUISING_PAGE_LOCALES): number {
   return Math.max(1, Math.floor(MAX_URLS_PER_REQUEST / locales.length));
 }
 

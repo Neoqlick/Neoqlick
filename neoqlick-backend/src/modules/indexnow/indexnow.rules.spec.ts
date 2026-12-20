@@ -1,8 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT_LOCALES } from '../../common/schemas/common.schemas.js';
 import {
+  MIN_CITY_SPOTS,
+  MIN_COUNTRY_SPOTS,
+  MIN_SPOT_DESCRIPTION,
+} from '../cruising/cruising-indexing.js';
+import {
+  CRUISING_PAGE_LOCALES,
   MAX_URLS_PER_REQUEST,
   changesBetween,
   chunk,
@@ -126,12 +131,14 @@ describe('changesBetween (what is to be sent)', () => {
 describe('urls, batches and waits', () => {
   it('writes an address in every language of the account', () => {
     expect(urlsOf('https://cruising.neoqlick.com', '/spots/a')).toEqual(
-      ACCOUNT_LOCALES.map((locale) => `https://cruising.neoqlick.com/${locale}/spots/a`),
+      CRUISING_PAGE_LOCALES.map((locale) => `https://cruising.neoqlick.com/${locale}/spots/a`),
     );
   });
 
   it('keeps a request within 10,000 URLs whatever the number of languages', () => {
-    expect(pathsPerRequest() * ACCOUNT_LOCALES.length).toBeLessThanOrEqual(MAX_URLS_PER_REQUEST);
+    expect(pathsPerRequest() * CRUISING_PAGE_LOCALES.length).toBeLessThanOrEqual(
+      MAX_URLS_PER_REQUEST,
+    );
     expect(pathsPerRequest(['en'])).toBe(10_000);
     expect(pathsPerRequest(Array.from({ length: 20_000 }, String))).toBe(1);
   });
@@ -160,24 +167,30 @@ describe('urls, batches and waits', () => {
   });
 });
 
-/** A file of the website, from the same tree. */
-const site = (file: string) =>
-  readFileSync(join(import.meta.dirname, '../../../../neoqlick-frontend/src', file), 'utf8');
+/**
+ * The website's source, in the same repository. `npm test` inside the API's container sees only
+ * `neoqlick-backend/`, so these checks are skipped there (and say why); CI has the whole tree.
+ */
+const SITE_SRC = join(import.meta.dirname, '../../../../neoqlick-frontend/src');
+const hasSite = existsSync(join(SITE_SRC, 'i18n/routing.ts'));
+const site = (file: string) => readFileSync(join(SITE_SRC, file), 'utf8');
 
-describe('what the website holds too', () => {
-  // The repository is one tree: the numbers and the languages must be the website's.
-  it('uses the website routing languages, so a new language is covered', () => {
-    const match = /locales:\s*\[([^\]]+)\]/.exec(site('i18n/routing.ts'));
-    const locales = [...(match?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    expect([...ACCOUNT_LOCALES]).toEqual(locales);
-  });
+describe.skipIf(!hasSite)(
+  'what the website holds too (skipped: neoqlick-frontend/src is not next to the API)',
+  () => {
+    it('sends in the website routing languages, so a new language fails here until added', () => {
+      const match = /locales:\s*\[([^\]]+)\]/.exec(site('i18n/routing.ts'));
+      const locales = [...(match?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+      expect([...CRUISING_PAGE_LOCALES]).toEqual(locales);
+    });
 
-  it('uses the website thresholds', () => {
-    const text = site('lib/cruising-indexing.ts');
-    const number = (name: string) =>
-      Number(new RegExp(`export const ${name} = (\\d+);`).exec(text)?.[1]);
-    expect(number('MIN_CITY_SPOTS')).toBe(3);
-    expect(number('MIN_COUNTRY_SPOTS')).toBe(3);
-    expect(number('MIN_SPOT_DESCRIPTION')).toBe(40);
-  });
-});
+    it("uses the website's thresholds, as the API's constants have them", () => {
+      const text = site('lib/cruising-indexing.ts');
+      const number = (name: string) =>
+        Number(new RegExp(`export const ${name} = (\\d+);`).exec(text)?.[1]);
+      expect(number('MIN_CITY_SPOTS')).toBe(MIN_CITY_SPOTS);
+      expect(number('MIN_COUNTRY_SPOTS')).toBe(MIN_COUNTRY_SPOTS);
+      expect(number('MIN_SPOT_DESCRIPTION')).toBe(MIN_SPOT_DESCRIPTION);
+    });
+  },
+);

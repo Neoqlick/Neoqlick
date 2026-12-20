@@ -1037,8 +1037,9 @@ gone ("IndexNow" under SEO in `docs/architecture.md`). Google does not take part
    else, and `curl -s -o /dev/null -w '%{http_code}' https://cruising.neoqlick.com/abcdef12.txt` answers 404.
 5. The first run, within 10 minutes of the API's start, queues every indexable Cruising page once (the first
    submission, in requests of at most 10,000 URLs). The API's log then has lines `IndexNow: sent N URLs (200)`
-   (without the key or any address); 429 and 5xx are retried with a growing delay, and a 4xx other than 429 is
-   logged as an error (a wrong key file or an address of another host) and tried again at the next read.
+   (without the key or any address); a failure of any kind (429, 5xx, no answer, or a refusal such as a
+   wrong key file or an address of another host) is retried after a growing wait of up to an hour, and the first
+   refusal is logged as an error.
 
 To rotate the key, set a new value and deploy: the old file stops being served and the new one starts, in the
 same release. Removing the value turns the pings and the file off; nothing else changes. The only data sent to

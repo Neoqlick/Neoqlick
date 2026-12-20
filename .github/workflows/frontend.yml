@@ -139,6 +139,9 @@ jobs:
       E2E_BASE_URL: http://neoqlick.localhost:3000
       E2E_API_URL: http://localhost:4000/v1
       E2E_MAIL_OUTBOX: /tmp/nq-e2e/mail-outbox
+      # The website serves this as /<key>.txt on Cruising's host. The API is started without it, so no
+      # job of the run can send a ping to the real IndexNow endpoint.
+      E2E_INDEXNOW_KEY: 0123456789abcdef0123456789abcdef
 
     steps:
       - uses: actions/checkout@v7
@@ -225,6 +228,7 @@ jobs:
           PUBLIC_API_URL: http://localhost:4000/v1
           VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
           LEGAL_OWNER_NAME: Neoqlick E2E
+          INDEXNOW_KEY: ${{ env.E2E_INDEXNOW_KEY }}
         run: |
           nohup npx next start --port 3000 > /tmp/nq-e2e/web.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3000/en
