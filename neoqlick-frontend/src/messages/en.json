@@ -323,7 +323,7 @@
       "lead": "What we keep about you, as a file, and closing your account."
     },
     "notifications": {
-      "lead": "Every optional email, and how each app's notifications reach you. Push is turned on for a device inside each app.",
+      "lead": "Choose which emails you get and which alerts you see in each app.",
       "none": "None of the apps you use sends optional emails.",
       "cruisingEmailAlerts": "Emails about my messages and my spots",
       "cruisingFavoriteEmails": "A daily email about my favourite spots",
@@ -1584,7 +1584,18 @@
           "INCOMING_CALL": "Incoming calls",
           "GROUP_INVITE": "Group call invitations"
         }
-      }
+      },
+      "eventColumn": "Event",
+      "centreColumn": "Centre",
+      "pushColumn": "Push",
+      "reasonRequired": "Required",
+      "reasonPushOff": "Push is off",
+      "reasonNoPush": "Never sends a push",
+      "emailsTitle": "Emails",
+      "pushAppsTitle": "Push by app",
+      "pushOffNote": "Push is off for {app}, so its push switches are locked. Turn it on from {app}, on this device.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "We can't load your alerts right now. Your emails can still be changed; reload the page to try again."
     }
   },
   "SwipeTabs": {

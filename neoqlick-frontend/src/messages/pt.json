@@ -317,7 +317,18 @@
           "INCOMING_CALL": "Chamadas recebidas",
           "GROUP_INVITE": "Convites para chamadas em grupo"
         }
-      }
+      },
+      "eventColumn": "Evento",
+      "centreColumn": "Centro",
+      "pushColumn": "Push",
+      "reasonRequired": "Obrigatório",
+      "reasonPushOff": "Desativado",
+      "reasonNoPush": "Nunca envia push",
+      "emailsTitle": "Emails",
+      "pushAppsTitle": "Push por app",
+      "pushOffNote": "O push de {app} está desativado, por isso os seus interruptores de push estão bloqueados. Ativa-o a partir de {app}, neste dispositivo.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "Neste momento não conseguimos carregar os teus avisos. Os emails continuam a poder ser alterados; recarrega a página para tentar de novo."
     }
   },
   "LocaleSwitcher": {
@@ -3551,7 +3562,7 @@
       "lead": "O que guardamos sobre ti, num ficheiro, e o encerramento da tua conta."
     },
     "notifications": {
-      "lead": "Cada email opcional e a forma como as notificações de cada app te chegam. O push de um dispositivo ativa-se dentro de cada app.",
+      "lead": "Escolhe que emails recebes e que avisos vês em cada app.",
       "none": "Nenhuma das apps que usas envia emails opcionais.",
       "cruisingEmailAlerts": "Emails sobre as minhas mensagens e os meus spots",
       "cruisingFavoriteEmails": "Um email diário sobre os meus spots favoritos",

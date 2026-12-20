@@ -156,36 +156,32 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     await expect(plain.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
     await quiet.close();
 
-    // The account host: quiet hours and the daily limit save.
+    // The account host: one form, one save. Quiet hours, the daily limit and a kind's two switches
+    // go in the same save. Ana's push is off, so the push switches are locked with their reason and
+    // a save keeps what they held.
+    const before = await request.get(`${API_URL}/notifications/preferences`, { headers: anaAuth });
+    const held = (
+      (await before.json()) as { kinds: { app: string; kind: string; push: boolean }[] }
+    ).kinds.find((k) => k.app === 'CRUISING' && k.kind === 'FAVORITE_ACTIVITY')!.push;
     await page.goto(accountUrl('/en/notifications'));
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await page.getByLabel('Turn on quiet hours').check();
     await page.getByLabel('From', { exact: true }).fill('22:00');
     await page.getByLabel('To', { exact: true }).fill('07:00');
     await page.getByLabel('Daily push limit').fill('20');
-    await page
-      .locator('form')
-      .filter({ has: page.getByLabel('Daily push limit') })
-      .getByRole('button', { name: 'Save' })
-      .click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    const favourites = page.getByRole('row', { name: /Activity at your favourite spots/ });
+    await expect(favourites.getByLabel('Activity at your favourite spots: Push')).toBeDisabled();
+    await expect(favourites.getByText('Push is off')).toBeVisible();
+    await favourites.getByLabel('Activity at your favourite spots: Centre').uncheck();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(page.getByText('Saved.').first()).toBeVisible();
     await page.reload();
     await expect(page.getByLabel('Daily push limit')).toHaveValue('20');
     await expect(page.getByRole('heading', { name: 'Devices' })).toBeVisible();
-
-    // A kind's switches save, and Cruising's favourite alerts still follow the push switch of
-    // "Activity at your favourite spots" (the old setting is written back by the API).
-    const favourites = page.getByRole('group', { name: 'Activity at your favourite spots' });
-    const form = page.locator('form').filter({ has: favourites });
-    await favourites.getByLabel('Send a push to my devices').uncheck();
-    await favourites.getByLabel('Show in the notification centre').uncheck();
-    await form.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.').first()).toBeVisible();
-    await page.reload();
     await expect(
       page
-        .getByRole('group', { name: 'Activity at your favourite spots' })
-        .getByLabel('Show in the notification centre'),
+        .getByRole('row', { name: /Activity at your favourite spots/ })
+        .getByLabel('Activity at your favourite spots: Centre'),
     ).not.toBeChecked();
     const preferences = await request.get(`${API_URL}/notifications/preferences`, {
       headers: anaAuth,
@@ -194,11 +190,11 @@ test('the bell, the centre page and the account settings', async ({ browser, req
       kinds: { app: string; kind: string; centre: boolean; push: boolean }[];
     };
     const favourite = kinds.find((k) => k.app === 'CRUISING' && k.kind === 'FAVORITE_ACTIVITY');
-    expect(favourite).toMatchObject({ centre: false, push: false });
+    expect(favourite).toMatchObject({ centre: false, push: held });
     // Another kind of the same form was not touched by the save.
     expect(kinds.find((k) => k.app === 'CRUISING' && k.kind === 'MESSAGE')?.centre).toBe(true);
     const status = await request.get(`${API_URL}/cruising/me`, { headers: anaAuth });
-    expect(((await status.json()) as { favoriteAlerts: boolean }).favoriteAlerts).toBe(false);
+    expect(((await status.json()) as { favoriteAlerts: boolean }).favoriteAlerts).toBe(held);
   } finally {
     await context.close();
     for (const person of people) await deleteNeoqlickUser(request, person);

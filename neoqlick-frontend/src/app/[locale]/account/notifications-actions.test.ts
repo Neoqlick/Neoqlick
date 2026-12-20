@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import {
+  accountNotificationsAction,
   appPushOffAction,
   cruisingNotificationsAction,
   notificationKindsAction,
@@ -219,5 +220,97 @@ describe('Cruising’s emails on the same page', () => {
       emailAlerts: true,
       favoriteEmails: false,
     });
+  });
+});
+
+describe('the whole page saved with one button', () => {
+  function page(fields: [string, string][]): FormData {
+    const data = new FormData();
+    for (const [key, value] of fields) data.append(key, value);
+    return data;
+  }
+  const ALL: [string, string][] = [
+    ['part', 'settings'],
+    ['part', 'kinds:CRUISING'],
+    ['part', 'kinds:SWIPE'],
+    ['part', 'cruising'],
+    ['settings/quietFrom', '22:00'],
+    ['settings/quietTo', '07:00'],
+    ['settings/dailyLimit', '20'],
+    ['kinds:CRUISING/centre:MESSAGE', 'on'],
+    ['kinds:CRUISING/push:MESSAGE', 'on'],
+    ['kinds:SWIPE/centre:MATCH', 'on'],
+    ['cruising/emailAlerts', 'on'],
+    ['cruising/showVisitsShown', 'on'],
+  ];
+
+  it('splits it into the parts the API always had, and each gets only its own fields', async () => {
+    const state = await accountNotificationsAction('es', idle, page(ALL));
+    expect(state).toEqual({ status: 'success', message: `${SETTINGS}.saved` });
+    const patches = api.patchNotificationPreferences.mock.calls.map((call) => call[0]);
+    expect(patches[0]).toEqual({
+      settings: { quietEnabled: false, quietFrom: '22:00', quietTo: '07:00', dailyLimit: 20 },
+    });
+    expect(patches[1].kinds.map((k: { app: string }) => k.app)).toEqual([
+      'CRUISING',
+      'CRUISING',
+      'CRUISING',
+    ]);
+    expect(patches[1].kinds[0]).toEqual({
+      app: 'CRUISING',
+      kind: 'MESSAGE',
+      centre: true,
+      push: true,
+    });
+    expect(patches[2].kinds).toEqual([{ app: 'SWIPE', kind: 'MATCH', centre: true, push: false }]);
+    expect(api.updateCruisingProfile).toHaveBeenCalledWith({
+      emailAlerts: true,
+      favoriteEmails: false,
+    });
+    expect(api.setCruisingVisits).toHaveBeenCalledWith(false);
+  });
+
+  it('leaves "show my visits" alone when the page could not read it and so did not show it', async () => {
+    const without = ALL.filter(([key]) => key !== 'cruising/showVisitsShown');
+    expect((await accountNotificationsAction('es', idle, page(without))).status).toBe('success');
+    expect(api.updateCruisingProfile).toHaveBeenCalled();
+    expect(api.setCruisingVisits).not.toHaveBeenCalled();
+  });
+
+  it('writes only the parts the page carried: with the centre unread, only the emails', async () => {
+    const emailsOnly = page([
+      ['part', 'cruising'],
+      ['cruising/emailAlerts', 'on'],
+    ]);
+    expect((await accountNotificationsAction('es', idle, emailsOnly)).status).toBe('success');
+    expect(api.patchNotificationPreferences).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the quiet hours are refused, and names the field as the form does', async () => {
+    const bad = ALL.map(([key, value]): [string, string] =>
+      key === 'settings/dailyLimit' ? [key, '500'] : [key, value],
+    );
+    const state = await accountNotificationsAction('es', idle, page(bad));
+    expect(state.status).toBe('error');
+    expect(state.fieldErrors).toEqual({ 'settings/dailyLimit': `${SETTINGS}.limitInvalid` });
+    // What was typed comes back, so the form keeps it.
+    expect(state.values?.['settings/dailyLimit']).toBe('500');
+    expect(api.patchNotificationPreferences).not.toHaveBeenCalled();
+    expect(api.updateCruisingProfile).not.toHaveBeenCalled();
+  });
+
+  it('stops at the first part the API refuses and says so', async () => {
+    api.patchNotificationPreferences
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new ApiError(500));
+    const state = await accountNotificationsAction('es', idle, page(ALL));
+    expect(state).toMatchObject({ status: 'error', message: `${SETTINGS}.error` });
+    expect(api.updateCruisingProfile).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for a part the form did not name', async () => {
+    await accountNotificationsAction('es', idle, page([['cruising/emailAlerts', 'on']]));
+    expect(api.updateCruisingProfile).not.toHaveBeenCalled();
+    expect(api.patchNotificationPreferences).not.toHaveBeenCalled();
   });
 });

@@ -317,7 +317,18 @@
           "INCOMING_CALL": "Eingehende Anrufe",
           "GROUP_INVITE": "Einladungen zu Gruppenanrufen"
         }
-      }
+      },
+      "eventColumn": "Ereignis",
+      "centreColumn": "Center",
+      "pushColumn": "Push",
+      "reasonRequired": "Pflicht",
+      "reasonPushOff": "Push aus",
+      "reasonNoPush": "Sendet nie einen Push",
+      "emailsTitle": "E-Mails",
+      "pushAppsTitle": "Push je App",
+      "pushOffNote": "Der Push von {app} ist aus, deshalb sind seine Push-Schalter gesperrt. Schalte ihn in {app} auf diesem Gerät ein.",
+      "rowLabel": "{event}: {column}",
+      "loadError": "Deine Hinweise lassen sich gerade nicht laden. Die E-Mails kannst du trotzdem ändern; lade die Seite neu, um es erneut zu versuchen."
     }
   },
   "LocaleSwitcher": {
@@ -3551,7 +3562,7 @@
       "lead": "Was wir über dich speichern, als Datei, und das Schließen deines Kontos."
     },
     "notifications": {
-      "lead": "Jede optionale E-Mail und wie dich die Benachrichtigungen jeder App erreichen. Push wird für ein Gerät in der jeweiligen App eingeschaltet.",
+      "lead": "Wähle, welche E-Mails du bekommst und welche Hinweise du in jeder App siehst.",
       "none": "Keine der Apps, die du nutzt, verschickt optionale E-Mails.",
       "cruisingEmailAlerts": "E-Mails zu meinen Nachrichten und meinen Spots",
       "cruisingFavoriteEmails": "Eine tägliche E-Mail zu meinen Lieblingsspots",

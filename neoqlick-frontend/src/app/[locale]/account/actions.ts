@@ -20,7 +20,7 @@ import {
 } from '@/lib/api/notifications';
 import { API_APPS, isKnownKind, kindPushes } from '@/lib/notifications';
 import { deviceIdSchema, kindsInputSchema, settingsInputSchema } from '@/lib/notifications-input';
-import { formBoolean, formString, type FormState } from '@/lib/forms';
+import { formBoolean, formString, formValues, type FormState } from '@/lib/forms';
 import { z } from 'zod';
 
 /**
@@ -138,7 +138,10 @@ export async function cruisingNotificationsAction(
       emailAlerts: formBoolean(formData, 'emailAlerts'),
       favoriteEmails: formBoolean(formData, 'favoriteEmails'),
     });
-    await setCruisingVisits(formBoolean(formData, 'showVisits'));
+    // Only when the form showed the switch: a read that failed must not be written back as "off".
+    if (formData.has('showVisitsShown')) {
+      await setCruisingVisits(formBoolean(formData, 'showVisits'));
+    }
   });
 }
 
@@ -239,6 +242,56 @@ export async function notificationKindsAction(
   revalidatePath(`/${locale}`, 'layout');
   return { status: 'success', message: t('saved') };
 }
+
+/**
+ * The account's notification page, saved with one button: the form names each part's fields
+ * `part/field` and lists the parts it carries (`part`: `settings`, `kinds:CRUISING`,
+ * `cruising`, `swipe`…), and each part goes through the action that always saved it (the same
+ * API calls, the same parsing). The quiet hours and the limit go first: if they are refused,
+ * nothing was written. The first part the API refuses stops the rest and says so; what was saved
+ * before it stays saved, and the page shows what the server holds.
+ */
+export async function accountNotificationsAction(
+  locale: AppLocale,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'Notifications.settings' });
+  const parts = formData.getAll('part').filter((part): part is string => typeof part === 'string');
+  const sub = (name: string) => {
+    const own = new FormData();
+    for (const [key, value] of formData.entries()) {
+      if (typeof value === 'string' && key.startsWith(`${name}/`)) {
+        own.append(key.slice(name.length + 1), value);
+      }
+    }
+    return own;
+  };
+  const values = formValues(formData);
+  const order = ['settings', ...API_APPS.map((app) => `kinds:${app}`), 'cruising', 'swipe'];
+  for (const part of order.filter((name) => parts.includes(name))) {
+    let state: FormState;
+    if (part === 'settings') state = await notificationSettingsAction(locale, idle, sub(part));
+    else if (part === 'cruising')
+      state = await cruisingNotificationsAction(locale, idle, sub(part));
+    else if (part === 'swipe') state = await swipeNotificationsAction(locale, idle, sub(part));
+    else
+      state = await notificationKindsAction(locale, part.slice('kinds:'.length), idle, sub(part));
+    if (state.status !== 'success') {
+      const fieldErrors = Object.fromEntries(
+        Object.entries(state.fieldErrors ?? {}).map(([key, message]) => [
+          `${part}/${key}`,
+          message,
+        ]),
+      );
+      return { ...state, fieldErrors, values };
+    }
+  }
+  revalidatePath(`/${locale}`, 'layout');
+  return { status: 'success', message: t('saved') };
+}
+
+const idle: FormState = { status: 'idle' };
 
 /**
  * Turns an app's push off for the account (`PATCH /notifications/preferences`, `apps`): its

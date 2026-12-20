@@ -23,6 +23,7 @@ import {
   type SelectProps,
   type TextareaProps,
 } from '@/components/ui/Field';
+import { Switch, type SwitchProps } from '@/components/ui/Switch';
 import fieldStyles from '@/components/ui/Field.module.css';
 import { initialFormState, type FormState } from '@/lib/forms';
 
@@ -43,6 +44,7 @@ export function ActionForm({
   id,
   className,
   leavesPage,
+  hideMessage,
   children,
 }: {
   action: FormAction;
@@ -51,6 +53,8 @@ export function ActionForm({
   className?: string;
   /** Submitting it takes the person to another page: a `LeaveGuard` asks first about unsaved changes. */
   leavesPage?: boolean;
+  /** The page shows the answer itself (a save bar), so the form does not repeat it on top. */
+  hideMessage?: boolean;
   children: ReactNode;
 }) {
   const [state, formAction] = useActionState(
@@ -87,7 +91,7 @@ export function ActionForm({
       data-leaves-page={leavesPage ? '' : undefined}
       noValidate
     >
-      {state.message ? (
+      {state.message && !hideMessage ? (
         <Alert tone={state.status === 'success' ? 'success' : 'error'}>{state.message}</Alert>
       ) : null}
       {/* What a screen reader hears besides the focused field: how many are wrong. */}
@@ -283,4 +287,23 @@ export function FormCheckbox(props: Omit<CheckboxProps, 'error'>) {
   // Unchecked boxes are absent from FormData, so "values exist" decides which default applies.
   const defaultChecked = values ? submitted !== undefined : props.defaultChecked;
   return <Checkbox {...props} error={error} defaultChecked={defaultChecked} />;
+}
+
+/**
+ * A switch of a settings matrix. Unchecked boxes are absent from FormData, so after a refused
+ * submit "values exist" decides the default, as for FormCheckbox; a disabled one is never sent, so
+ * it keeps the page's own state.
+ */
+export function FormSwitch(props: SwitchProps) {
+  const { submitted, values } = useField(props.name);
+  const defaultChecked = values && !props.disabled ? submitted !== undefined : props.defaultChecked;
+  return <Switch {...props} defaultChecked={defaultChecked} />;
+}
+
+/** The answer of the surrounding form, for a page that shows it next to its own save button. */
+export function FormMessage() {
+  const state = useFormState();
+  return state.message ? (
+    <Alert tone={state.status === 'success' ? 'success' : 'error'}>{state.message}</Alert>
+  ) : null;
 }
