@@ -119,6 +119,42 @@ describe('an app’s sitemap', () => {
   });
 });
 
+describe('the Videochat’s supporting pages in its sitemap', () => {
+  const PAGES = ['/random-video-chat', '/safe-video-chat', '/gay-video-chat'];
+  const LANGS = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'];
+
+  it('lists each page in the seven languages with the seven alternates, pt-PT and pt-BR apart', async () => {
+    host.value = 'videochat.neoqlick.com';
+    const entries = await sitemap();
+    for (const path of PAGES) {
+      for (const locale of LANGS) {
+        const entry = entries.find(
+          (e) => e.url === `https://videochat.neoqlick.com/${locale}${path}`,
+        );
+        expect(entry, `${locale}${path}`).toBeDefined();
+        const languages = entry!.alternates!.languages!;
+        expect(languages['pt-PT']).toBe(`https://videochat.neoqlick.com/pt${path}`);
+        expect(languages['pt-BR']).toBe(`https://videochat.neoqlick.com/pt-br${path}`);
+        expect(languages['x-default']).toBe(`https://videochat.neoqlick.com/en${path}`);
+      }
+    }
+    // The landing and the rules are still there.
+    expect(entries.map((e) => e.url)).toContain('https://videochat.neoqlick.com/es');
+    expect(entries.map((e) => e.url)).toContain('https://videochat.neoqlick.com/es/rules');
+  });
+
+  it('lists them on no other host', async () => {
+    for (const other of ['swipe.neoqlick.com', 'cruising.neoqlick.com', 'neoqlick.com']) {
+      host.value = other;
+      const urls = (await sitemap()).map((e) => e.url);
+      expect(
+        urls.some((url) => PAGES.some((path) => url.endsWith(path))),
+        other,
+      ).toBe(false);
+    }
+  });
+});
+
 describe('Cruising’s sitemap index', () => {
   it('is an index over files of 10,000 URLs at most', async () => {
     host.value = 'cruising.neoqlick.com';

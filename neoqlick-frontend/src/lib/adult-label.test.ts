@@ -14,7 +14,7 @@ describe('where `rating: adult` goes', () => {
     // The list in "SEO and installable apps" of the architecture.
     expect(UNLABELLED_PAGES).toEqual({
       cruising: ['', '/health', '/rules', '/takedown', '/terms-of-use', '/privacy-policy'],
-      videochat: ['', '/rules'],
+      videochat: ['', '/rules', '/random-video-chat', '/safe-video-chat', '/gay-video-chat'],
       swipe: [],
     });
     for (const path of ['/map', '/places', '/places/es', '/places/es/madrid', '/spots/x']) {
@@ -23,6 +23,10 @@ describe('where `rating: adult` goes', () => {
     expect(hasAdultLabel('cruising', '/health')).toBe(false);
     expect(hasAdultLabel('videochat', '')).toBe(false);
     expect(hasAdultLabel('videochat', '/room')).toBe(true);
+    // The supporting pages are plain text for people who search: no label.
+    for (const path of ['/random-video-chat', '/safe-video-chat', '/gay-video-chat']) {
+      expect(hasAdultLabel('videochat', path), path).toBe(false);
+    }
     for (const path of ['', '/rules', '/takedown', '/deck']) {
       expect(hasAdultLabel('swipe', path), path).toBe(true);
     }
@@ -73,6 +77,23 @@ describe('where `rating: adult` goes', () => {
       // No page decides the label on its own: the path it passes does.
       expect(text, file).not.toMatch(/\badult:/);
       expect(text.replace(/\/\/[^\n]*/g, ''), file).not.toMatch(/rating: ['"]/);
+    }
+  });
+
+  it('gives the video chat’s supporting pages their label by the same helper', () => {
+    // The pages share one component that passes the page’s real path to the helper.
+    const shared = source('src/components/videochat/SupportPage.tsx');
+    expect(shared).toContain('webappMetadata(');
+    expect(shared).toContain('path: VIDEOCHAT_PAGE_PATH[page]');
+    expect(shared.replace(/\/\/[^\n]*/g, '')).not.toMatch(/rating|adult:/);
+    for (const [key, folder] of [
+      ['random', 'random-video-chat'],
+      ['safe', 'safe-video-chat'],
+      ['gay', 'gay-video-chat'],
+    ]) {
+      expect(source(`src/app/[locale]/videochat/${folder}/page.tsx`), folder).toContain(
+        `supportPageMetadata('${key}'`,
+      );
     }
   });
 });

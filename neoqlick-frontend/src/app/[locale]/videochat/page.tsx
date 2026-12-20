@@ -10,6 +10,7 @@ import { LandingAccountButtons } from '@/components/adult/LandingAccountButtons'
 import { OnlineNow } from '@/components/videochat/OnlineNow';
 import { AdZone } from '@/components/videochat/AdZone';
 import { InstallApp } from '@/components/videochat/InstallApp';
+import { VideochatGuides } from '@/components/videochat/SupportPage';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatOnline } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
@@ -109,6 +110,7 @@ export default async function VideochatLandingPage({ params }: PageProps) {
       <LandingPoints title={t('safetyTitle')} points={safety} />
       <LandingFeatures title={t('featuresTitle')} features={features} />
       <LandingFaq title={t('faqTitle')} questions={faq} />
+      <VideochatGuides locale={locale} />
       <AdZone zone="pages" />
     </LandingPage>
   );

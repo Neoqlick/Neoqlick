@@ -206,3 +206,49 @@ export function videochatJsonLd(input: {
     },
   );
 }
+
+/**
+ * One of the video chat's supporting pages: a `WebPage` about the landing's app, its breadcrumb
+ * (the same list the page shows), the one Organization and the page's FAQ. Nothing else: no
+ * rating or review markup.
+ */
+export function videochatPageJsonLd(input: {
+  /** The portal's address: the organization is the portal's. */
+  site: string;
+  /** The page's own address, and the landing's (whose `WebApplication` the page is about). */
+  url: string;
+  landingUrl: string;
+  locale: string;
+  name: string;
+  description: string;
+  organization: string;
+  crumbs: readonly Crumb[];
+  faq: readonly { q: string; a: string }[];
+}): JsonLdNode {
+  const { site, url, landingUrl, locale, name, description, organization, crumbs, faq } = input;
+  return graph(
+    {
+      '@type': 'WebPage',
+      '@id': `${url}#page`,
+      name,
+      description,
+      url,
+      inLanguage: htmlLangOf(locale),
+      about: { '@id': `${landingUrl}#app` },
+      breadcrumb: { '@id': `${url}#breadcrumb` },
+      publisher: { '@id': joinUrl('/#org', site) },
+    },
+    { ...breadcrumbJsonLd(crumbs), '@id': `${url}#breadcrumb` },
+    organizationNode(site, organization),
+    {
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      inLanguage: htmlLangOf(locale),
+      mainEntity: faq.map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    },
+  );
+}

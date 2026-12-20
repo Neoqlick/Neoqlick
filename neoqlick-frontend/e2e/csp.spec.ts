@@ -11,7 +11,7 @@ const PAGES: Record<string, string[]> = {
   '': ['/en', '/es', '/en/terms', '/en/safety-contact'],
   account: ['/en/login', '/en/register'],
   admin: ['/en/login'],
-  videochat: ['/en', '/en/rules'],
+  videochat: ['/en', '/en/rules', '/en/random-video-chat'],
   swipe: ['/en', '/en/rules'],
   cruising: ['/en', '/en/map', '/en/places'],
 };

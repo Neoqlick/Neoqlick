@@ -10,6 +10,7 @@ import {
   SPOT_SCHEMA_TYPE,
   spotJsonLd,
   videochatJsonLd,
+  videochatPageJsonLd,
   type SpotLd,
 } from './structured-data';
 import { faqJsonLd } from './city-content';
@@ -192,6 +193,71 @@ describe('videochatJsonLd', () => {
       '@type': 'FAQPage',
       mainEntity: [{ name: 'Q?', acceptedAnswer: { text: 'A.' } }],
     });
+  });
+});
+
+describe('videochatPageJsonLd', () => {
+  const crumbs = [
+    { name: 'Videochat', url: 'https://videochat.neoqlick.com/es' },
+    { name: 'Seguridad', url: 'https://videochat.neoqlick.com/es/safe-video-chat' },
+  ];
+  const data = videochatPageJsonLd({
+    site: 'https://neoqlick.com/',
+    url: 'https://videochat.neoqlick.com/es/safe-video-chat',
+    landingUrl: 'https://videochat.neoqlick.com/es',
+    locale: 'pt-br',
+    name: 'Seguro?',
+    description: 'Como fica seguro.',
+    organization: 'Neoqlick',
+    crumbs,
+    faq: [{ q: 'Q?', a: 'A.' }],
+  }) as { '@graph': Record<string, unknown>[] };
+  const [page, trail, org, faq] = data['@graph'] as [
+    Record<string, unknown>,
+    Record<string, unknown>,
+    Record<string, unknown>,
+    Record<string, unknown>,
+  ];
+
+  it('is a web page about the landing’s app, its breadcrumb, the one Organization and the FAQ', () => {
+    expect(data['@graph'].map((node) => node['@type'])).toEqual([
+      'WebPage',
+      'BreadcrumbList',
+      'Organization',
+      'FAQPage',
+    ]);
+    expect(page).toMatchObject({
+      name: 'Seguro?',
+      description: 'Como fica seguro.',
+      url: 'https://videochat.neoqlick.com/es/safe-video-chat',
+      inLanguage: 'pt-BR',
+      about: { '@id': 'https://videochat.neoqlick.com/es#app' },
+      breadcrumb: { '@id': trail['@id'] },
+      publisher: { '@id': org['@id'] },
+    });
+    expect(org['@id']).toBe('https://neoqlick.com/#org');
+    expect(faq).toMatchObject({
+      inLanguage: 'pt-BR',
+      mainEntity: [{ '@type': 'Question', name: 'Q?', acceptedAnswer: { text: 'A.' } }],
+    });
+  });
+
+  it('lists the breadcrumb as given, the page itself last', () => {
+    expect(trail).toMatchObject({
+      '@id': 'https://videochat.neoqlick.com/es/safe-video-chat#breadcrumb',
+      itemListElement: [
+        { position: 1, name: 'Videochat', item: 'https://videochat.neoqlick.com/es' },
+        {
+          position: 2,
+          name: 'Seguridad',
+          item: 'https://videochat.neoqlick.com/es/safe-video-chat',
+        },
+      ],
+    });
+  });
+
+  it('claims no rating and no review', () => {
+    expect(JSON.stringify(data)).not.toMatch(/aggregateRating|"Review"|"Rating"/);
   });
 });
 
