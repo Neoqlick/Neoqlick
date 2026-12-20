@@ -254,13 +254,21 @@ export async function accountId(request: APIRequestContext, token: string): Prom
 /** Deletes an account through its own deletion. */
 export async function deleteNeoqlickUser(request: APIRequestContext, user: NeoqlickUser) {
   const headers = anonymousIp();
-  const login = await request.post(`${API_URL}/auth/login`, { headers, data: user });
-  if (!login.ok()) return;
+  // Only the credentials: the login refuses a body with other fields (a spec's user may carry a
+  // nickname or a username), and a refused login left the account behind with its photos.
+  const login = await request.post(`${API_URL}/auth/login`, {
+    headers,
+    data: { email: user.email, password: user.password },
+  });
+  // Already gone (a spec that deleted the account itself): nothing to do.
+  if (login.status() === 401) return;
+  expect(login.ok(), `login of ${user.email} to delete it: ${login.status()}`).toBeTruthy();
   const { accessToken } = (await login.json()) as { accessToken: string };
-  await request.delete(`${API_URL}/auth/me`, {
+  const removed = await request.delete(`${API_URL}/auth/me`, {
     headers: { ...headers, Authorization: `Bearer ${accessToken}` },
     data: { password: user.password },
   });
+  expect(removed.status(), `deletion of ${user.email}`).toBe(204);
 }
 
 /** Where the API writes the emails it sends (MAIL_OUTBOX_DIR, tests only). */
