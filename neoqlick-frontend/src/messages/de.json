@@ -23,7 +23,11 @@
     "dropFile": "oder hier ablegen",
     "confirmType": "Gib „{text}“ ein, um zu bestätigen",
     "showPassword": "Passwort anzeigen",
-    "loading": "Wird geladen"
+    "loading": "Wird geladen",
+    "chooseFile": "Datei auswählen",
+    "noFileChosen": "Keine Datei ausgewählt",
+    "formErrors": "{count, plural, one {Im Formular ist # Fehler.} other {Im Formular sind # Fehler.}}",
+    "moreInfo": "Mehr erfahren"
   },
   "Error": {
     "eyebrow": "Fehler",
@@ -80,12 +84,12 @@
   },
   "Validation": {
     "required": "Dieses Feld ist erforderlich.",
-    "email": "Gib eine gültige E-Mail-Adresse ein.",
+    "email": "Gib eine E-Mail-Adresse im Format name@beispiel.de ein.",
     "tooShort": "Das ist zu kurz.",
     "tooLong": "Das ist zu lang.",
     "url": "Gib eine gültige URL ein, die mit https:// beginnt.",
     "number": "Gib eine ganze Zahl ein.",
-    "password": "Verwende mindestens 12 Zeichen.",
+    "password": "Noch zu kurz: füge weitere Zeichen hinzu.",
     "passwordMismatch": "Die beiden Passwörter stimmen nicht überein.",
     "privacy": "Du musst die Datenschutzerklärung akzeptieren.",
     "date": "Gib ein gültiges Datum ein.",
@@ -95,8 +99,12 @@
     "terms": "Du musst die Nutzungsbedingungen akzeptieren.",
     "adult": "Du musst mindestens 18 Jahre alt sein.",
     "username": "Nutze 3 bis 20 Buchstaben ohne Akzente, Zahlen oder Unterstriche.",
-    "birthDate": "Gib ein gültiges Geburtsdatum ein.",
-    "birthYear": "Gib ein gültiges Geburtsjahr ein: Wer dieses Jahr 18 wird, wird abgelehnt, das späteste Jahr liegt also ein Jahr früher."
+    "birthDate": "Dieses Geburtsdatum ist ungültig. Prüfe Tag, Monat und Jahr.",
+    "birthYear": "Gib ein gültiges Geburtsjahr ein: Wer dieses Jahr 18 wird, wird abgelehnt, das späteste Jahr liegt also ein Jahr früher.",
+    "emailRequired": "Gib deine E-Mail-Adresse ein, zum Beispiel name@beispiel.de.",
+    "passwordRequired": "Gib dein Passwort ein.",
+    "birthDateRequired": "Wähle dein Geburtsdatum: Tag, Monat und Jahr.",
+    "usernameRequired": "Wähle einen Benutzernamen mit 3 bis 20 Zeichen."
   },
   "Pagination": {
     "label": "Seitennavigation",
@@ -1430,7 +1438,8 @@
       "rulesChanged": "Die Regeln haben sich geändert: Lade die Seite neu und akzeptiere sie.",
       "declaration": "Mit dem Hochladen bestätigst du die Erklärung in <link>den Nutzungsbedingungen</link>.",
       "replaceGone": "Dieses Foto ist nicht mehr da. Lade die Seite neu.",
-      "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um es so zu sehen, wie es jetzt ist."
+      "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um es so zu sehen, wie es jetzt ist.",
+      "chooseButton": "Foto auswählen"
     },
     "matches": {
       "title": "Matches",

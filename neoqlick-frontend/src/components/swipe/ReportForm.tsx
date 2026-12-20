@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import styles from './Swipe.module.css';
 
 export const REPORT_REASONS = [
@@ -40,16 +41,16 @@ export function ReportForm({ onSend, onCancel, reasons = REPORT_REASONS }: Repor
       <fieldset className={styles.reasons}>
         <legend className={styles.srOnly}>{t('reason')}</legend>
         {reasons.map((value) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="reason"
-              value={value}
-              checked={reason === value}
-              onChange={() => setReason(value)}
-            />
-            <span>{t(`reasons.${value}`)}</span>
-          </label>
+          <ChoiceRow
+            key={value}
+            kind="radio"
+            name="reason"
+            id={`report-reason-${value}`}
+            value={value}
+            checked={reason === value}
+            onChange={() => setReason(value)}
+            label={t(`reasons.${value}`)}
+          />
         ))}
       </fieldset>
       <label className={styles.detailsLabel}>

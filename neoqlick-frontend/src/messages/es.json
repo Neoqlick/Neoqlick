@@ -30,7 +30,11 @@
     "dropFile": "o arrástralo aquí",
     "confirmType": "Escribe «{text}» para confirmar",
     "showPassword": "Mostrar contraseña",
-    "loading": "Cargando"
+    "loading": "Cargando",
+    "chooseFile": "Elegir archivo",
+    "noFileChosen": "Ningún archivo elegido",
+    "formErrors": "{count, plural, one {Hay # error en el formulario.} other {Hay # errores en el formulario.}}",
+    "moreInfo": "Más información"
   },
   "Pagination": {
     "label": "Paginación",
@@ -45,12 +49,12 @@
   },
   "Validation": {
     "required": "Este campo es obligatorio.",
-    "email": "Introduce un correo electrónico válido.",
+    "email": "Escribe un correo con este formato: nombre@ejemplo.com.",
     "tooShort": "Es demasiado corto.",
     "tooLong": "Es demasiado largo.",
     "url": "Introduce una URL válida que empiece por https://",
     "number": "Introduce un número entero.",
-    "password": "Usa al menos 12 caracteres.",
+    "password": "Todavía es demasiado corta: añade más caracteres.",
     "passwordMismatch": "Las dos contraseñas no coinciden.",
     "privacy": "Tienes que aceptar la política de privacidad.",
     "date": "Introduce una fecha válida.",
@@ -60,8 +64,12 @@
     "terms": "Tienes que aceptar las condiciones de uso.",
     "adult": "Debes tener 18 años o más.",
     "username": "Usa de 3 a 20 letras sin tildes, números o guiones bajos.",
-    "birthDate": "Introduce una fecha de nacimiento válida.",
-    "birthYear": "Introduce un año de nacimiento válido: quien cumple 18 este año se rechaza, así que el último año es el anterior."
+    "birthDate": "Esa fecha de nacimiento no es válida. Revisa el día, el mes y el año.",
+    "birthYear": "Introduce un año de nacimiento válido: quien cumple 18 este año se rechaza, así que el último año es el anterior.",
+    "emailRequired": "Escribe tu correo, por ejemplo nombre@ejemplo.com.",
+    "passwordRequired": "Escribe tu contraseña.",
+    "birthDateRequired": "Elige tu fecha de nacimiento: día, mes y año.",
+    "usernameRequired": "Elige un nombre de usuario de 3 a 20 caracteres."
   },
   "Login": {
     "metaTitle": "Iniciar sesión",
@@ -1992,7 +2000,8 @@
       "rulesChanged": "Las normas han cambiado: recarga la página y acéptalas.",
       "declaration": "Al subir confirmas la declaración de <link>las condiciones</link>.",
       "replaceGone": "Esa foto ya no está. Recarga la página.",
-      "replaceChanged": "Esa foto ha cambiado mientras tanto. Recarga la página para verla como está ahora."
+      "replaceChanged": "Esa foto ha cambiado mientras tanto. Recarga la página para verla como está ahora.",
+      "chooseButton": "Elegir foto"
     },
     "matches": {
       "title": "Matches",

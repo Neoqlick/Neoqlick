@@ -23,7 +23,11 @@
     "dropFile": "o trascinalo qui",
     "confirmType": "Scrivi «{text}» per confermare",
     "showPassword": "Mostra password",
-    "loading": "Caricamento"
+    "loading": "Caricamento",
+    "chooseFile": "Scegli un file",
+    "noFileChosen": "Nessun file scelto",
+    "formErrors": "{count, plural, one {C’è # errore nel modulo.} other {Ci sono # errori nel modulo.}}",
+    "moreInfo": "Maggiori informazioni"
   },
   "Error": {
     "eyebrow": "Errore",
@@ -80,12 +84,12 @@
   },
   "Validation": {
     "required": "Questo campo è obbligatorio.",
-    "email": "Inserisci un indirizzo email valido.",
+    "email": "Inserisci un indirizzo email nel formato nome@esempio.com.",
     "tooShort": "È troppo corto.",
     "tooLong": "È troppo lungo.",
     "url": "Inserisci un URL valido che inizi con https://",
     "number": "Inserisci un numero intero.",
-    "password": "Usa almeno 12 caratteri.",
+    "password": "È ancora troppo corta: aggiungi altri caratteri.",
     "passwordMismatch": "Le due password non coincidono.",
     "privacy": "Devi accettare l’informativa sulla privacy.",
     "date": "Inserisci una data valida.",
@@ -95,8 +99,12 @@
     "terms": "Devi accettare le condizioni d’uso.",
     "adult": "Devi avere almeno 18 anni.",
     "username": "Usa da 3 a 20 lettere senza accenti, numeri o trattini bassi.",
-    "birthDate": "Inserisci una data di nascita valida.",
-    "birthYear": "Inserisci un anno di nascita valido: chi compie 18 anni quest’anno viene rifiutato, quindi l’ultimo anno è il precedente."
+    "birthDate": "Questa data di nascita non è valida. Controlla giorno, mese e anno.",
+    "birthYear": "Inserisci un anno di nascita valido: chi compie 18 anni quest’anno viene rifiutato, quindi l’ultimo anno è il precedente.",
+    "emailRequired": "Scrivi la tua email, per esempio nome@esempio.com.",
+    "passwordRequired": "Scrivi la tua password.",
+    "birthDateRequired": "Scegli la tua data di nascita: giorno, mese e anno.",
+    "usernameRequired": "Scegli un nome utente da 3 a 20 caratteri."
   },
   "Pagination": {
     "label": "Paginazione",
@@ -1430,7 +1438,8 @@
       "rulesChanged": "Le regole sono cambiate: ricarica la pagina e accettale.",
       "declaration": "Caricando confermi la dichiarazione contenuta nelle <link>condizioni d’uso</link>.",
       "replaceGone": "Quella foto non c’è più. Ricarica la pagina.",
-      "replaceChanged": "Quella foto nel frattempo è cambiata. Ricarica la pagina per vederla com’è ora."
+      "replaceChanged": "Quella foto nel frattempo è cambiata. Ricarica la pagina per vederla com’è ora.",
+      "chooseButton": "Scegli una foto"
     },
     "matches": {
       "title": "Match",

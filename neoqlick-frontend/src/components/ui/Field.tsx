@@ -1,4 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { ChoiceRow, type ChoiceRowProps } from './ChoiceRow';
+import { controlId } from './controlId';
 import styles from './Field.module.css';
 
 /**
@@ -17,10 +19,7 @@ type FieldBaseProps = {
   className?: string;
 };
 
-export function controlId(id: string | undefined, name: string | undefined): string {
-  if (id) return id;
-  return `field-${(name ?? 'control').replace(/[^a-zA-Z0-9_-]+/g, '-')}`;
-}
+export { controlId };
 
 function describedBy(baseId: string, hint: ReactNode, error: string | undefined) {
   const ids = [hint ? `${baseId}-hint` : '', error ? `${baseId}-error` : ''].filter(Boolean);
@@ -202,40 +201,9 @@ export function Select({
   );
 }
 
-export type CheckboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | 'className'> & {
-  label: ReactNode;
-  hint?: ReactNode;
-  error?: string;
-  className?: string;
-};
+export type CheckboxProps = Omit<ChoiceRowProps, 'kind'>;
 
-export function Checkbox({ label, hint, error, className, id, ...rest }: CheckboxProps) {
-  const fieldId = controlId(id, rest.name);
-  return (
-    <div className={[styles.field, className ?? ''].filter(Boolean).join(' ')}>
-      <div className={styles.checkboxRow}>
-        <input
-          {...rest}
-          type="checkbox"
-          id={fieldId}
-          className={styles.checkbox}
-          aria-describedby={describedBy(fieldId, hint, error)}
-          aria-invalid={error ? true : undefined}
-        />
-        <label htmlFor={fieldId} className={styles.label}>
-          {label}
-        </label>
-      </div>
-      {hint ? (
-        <p id={`${fieldId}-hint`} className={styles.hint}>
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${fieldId}-error`} className={styles.error}>
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
+/** A checkbox row: the whole row is the label, 44 px high at least ({@link ChoiceRow}). */
+export function Checkbox(props: CheckboxProps) {
+  return <ChoiceRow {...props} kind="checkbox" />;
 }

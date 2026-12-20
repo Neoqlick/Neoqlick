@@ -30,7 +30,11 @@
     "dropFile": "or drop it here",
     "confirmType": "Type “{text}” to confirm",
     "showPassword": "Show password",
-    "loading": "Loading"
+    "loading": "Loading",
+    "chooseFile": "Choose a file",
+    "noFileChosen": "No file chosen",
+    "formErrors": "{count, plural, one {There is # error in the form.} other {There are # errors in the form.}}",
+    "moreInfo": "More information"
   },
   "Pagination": {
     "label": "Pagination",
@@ -45,12 +49,12 @@
   },
   "Validation": {
     "required": "This field is required.",
-    "email": "Enter a valid email address.",
+    "email": "Enter an email in this format: name@example.com.",
     "tooShort": "This is too short.",
     "tooLong": "This is too long.",
     "url": "Enter a valid URL starting with https://",
     "number": "Enter a whole number.",
-    "password": "Use at least 12 characters.",
+    "password": "Still too short: add more characters.",
     "passwordMismatch": "The two passwords don't match.",
     "privacy": "You need to accept the privacy policy.",
     "date": "Enter a valid date.",
@@ -60,8 +64,12 @@
     "terms": "You need to accept the terms of use.",
     "adult": "You must be 18 or older.",
     "username": "Use 3 to 20 letters without accents, numbers or underscores.",
-    "birthDate": "Enter a valid date of birth.",
-    "birthYear": "Enter a valid year of birth: someone who turns 18 this year is refused, so the latest year is one earlier."
+    "birthDate": "That date of birth is not valid. Check the day, month and year.",
+    "birthYear": "Enter a valid year of birth: someone who turns 18 this year is refused, so the latest year is one earlier.",
+    "emailRequired": "Enter your email, like name@example.com.",
+    "passwordRequired": "Enter your password.",
+    "birthDateRequired": "Choose your date of birth: day, month and year.",
+    "usernameRequired": "Choose a username of 3 to 20 characters."
   },
   "Login": {
     "metaTitle": "Sign in",
@@ -1992,7 +2000,8 @@
       "rulesChanged": "The rules changed: reload the page and accept them.",
       "declaration": "By uploading you confirm the declaration in <link>the terms</link>.",
       "replaceGone": "That photo is no longer there. Reload the page.",
-      "replaceChanged": "That photo changed meanwhile. Reload the page to see it as it is now."
+      "replaceChanged": "That photo changed meanwhile. Reload the page to see it as it is now.",
+      "chooseButton": "Choose a photo"
     },
     "matches": {
       "title": "Matches",

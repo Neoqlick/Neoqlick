@@ -8,7 +8,7 @@ export const passwordSchema = z.string().min(12, 'password').max(256, 'tooLong')
 
 export const userCreateSchema = z.object({
   name: requiredString(120),
-  email: z.string().trim().min(1, 'required').pipe(z.email('email')),
+  email: z.string().trim().min(1, 'emailRequired').pipe(z.email('email')),
   role: z.enum(ROLES, 'choice'),
   password: passwordSchema,
   // The account's language, one of the six.

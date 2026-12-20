@@ -22,7 +22,7 @@ vi.mock('@/i18n/navigation', () => ({
 vi.mock('./actions', () => ({ onboardAction: vi.fn() }));
 vi.mock('@/components/app/ActionForm', () => ({
   ActionForm: ({ children }: { children: React.ReactNode }) => <form>{children}</form>,
-  FormCheckbox: () => null,
+  FormCheckbox: ({ details }: { details?: React.ReactNode }) => <div>{details}</div>,
 }));
 vi.mock('@/components/ui/SubmitButton', () => ({ SubmitButton: () => null }));
 
