@@ -21,8 +21,10 @@ import {
   osmErrorKey,
   parseApplyFields,
   parseBulk,
+  readShown,
   refusalKey,
   type BulkRefusal,
+  unchangedFields,
 } from '@/lib/osm-admin';
 import type { FormState } from '@/lib/forms';
 
@@ -172,7 +174,19 @@ export async function editSpotAction(
     return done(locale, t('websiteHidden'), true);
   }
   const ts = await getTranslations({ locale, namespace: 'Cruising.spotForm' });
-  const { values, errors, data } = parseSpotForm(formData, true);
+  const parsed = parseSpotForm(formData, true);
+  const { values } = parsed;
+  // Only what the person changed from what the page showed is sent, so a save that changes
+  // nothing writes nothing (no new content date, no moved anchor, no audit entry).
+  const shown = readShown(formData.get('shown'));
+  const same = shown ? unchangedFields(values, shown) : new Set<string>();
+  const keep = <T extends object>(row: T) =>
+    Object.fromEntries(Object.entries(row).filter(([key]) => !same.has(key))) as Partial<T>;
+  const errors = keep(parsed.errors);
+  const data = keep(parsed.data);
+  if (Object.keys(errors).length === 0 && Object.keys(data).length === 0) {
+    return { status: 'error', message: t('nothingToSave') };
+  }
   if (Object.keys(errors).length > 0) {
     return {
       status: 'error',

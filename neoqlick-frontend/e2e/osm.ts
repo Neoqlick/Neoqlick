@@ -37,9 +37,24 @@ export function sql(statement: string): string {
   }
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL (or E2E_DB_CONTAINER) is needed to seed the import');
-  return execFileSync('psql', [url, '-v', 'ON_ERROR_STOP=1', '-At', '-c', statement], {
+  // The connection goes in the environment, not on the command line: a failure of `psql` repeats
+  // its arguments in the message, and the password must not be in it.
+  return execFileSync('psql', ['-v', 'ON_ERROR_STOP=1', '-At', '-c', statement], {
     encoding: 'utf8',
+    env: { ...process.env, ...pgEnvironment(url) },
   }).trim();
+}
+
+/** The parts of a `postgresql://user:password@host:port/database` address, as `psql` reads them. */
+export function pgEnvironment(url: string): Record<string, string> {
+  const parsed = new URL(url);
+  return {
+    PGHOST: parsed.hostname,
+    PGPORT: parsed.port || '5432',
+    PGUSER: decodeURIComponent(parsed.username),
+    PGPASSWORD: decodeURIComponent(parsed.password),
+    PGDATABASE: decodeURIComponent(parsed.pathname.replace(/^\//, '')),
+  };
 }
 
 /** A string as an SQL literal. */
@@ -134,6 +149,25 @@ export async function seedVenue(
       `${lit(run)}, ${lit(run)}, now(), now())`,
   );
   return { id, spotId, slug, name: options.name, osmId };
+}
+
+/**
+ * A finished real run of Spain (not a dry run, `DONE`, finished now), so that the API refuses a
+ * real run of Spain for the next 24 hours: the specs of the queue never queue a real import. The
+ * run's id is returned for `removeRun`.
+ */
+export function seedFinishedRun(countryCode = 'ES'): string {
+  const id = randomUUID();
+  sql(
+    `INSERT INTO cruising_osm_import_runs (id, country_code, dry_run, status, queued_at, started_at, finished_at, summary) VALUES (` +
+      `${lit(id)}, ${lit(countryCode)}, false, 'DONE', now(), now(), now(), ${lit(JSON.stringify({ options: {}, counts: { created: 0, duplicates: 0, flagged: 0 } }))}::jsonb)`,
+  );
+  return id;
+}
+
+/** Removes a run `seedFinishedRun` made. */
+export function removeRun(id: string) {
+  sql(`DELETE FROM cruising_osm_import_runs WHERE id = ${lit(id)}`);
 }
 
 /** Removes the venue rows and their spots (and what hangs from them). */

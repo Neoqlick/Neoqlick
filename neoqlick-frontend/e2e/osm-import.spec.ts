@@ -8,7 +8,15 @@ import {
   neoqlickUrl,
   runTag,
 } from './helpers';
-import { removeVenues, seedVenue, sql, venueCount, type SeededVenue } from './osm';
+import {
+  removeRun,
+  removeVenues,
+  seedFinishedRun,
+  seedVenue,
+  sql,
+  venueCount,
+  type SeededVenue,
+} from './osm';
 import { overflow, smallTargets } from './touch-targets';
 
 /*
@@ -21,9 +29,11 @@ test.use({ launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || und
 
 const tag = runTag();
 const made: SeededVenue[] = [];
+const runs: string[] = [];
 
 test.afterAll(() => {
   removeVenues(made);
+  for (const run of runs) removeRun(run);
 });
 
 /*
@@ -376,19 +386,75 @@ test.describe('the queue', () => {
     );
   });
 
-  test('a run that cannot start is said in plain words', async ({ page, context }) => {
+  test('saving the edit form with nothing changed writes nothing, and a change writes only itself', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const spot = await venue(request, { name: `Edit ${tag}`, status: 'PENDING' });
+    const stamp = () =>
+      sql(`SELECT content_updated_at, name, city FROM cruising_spots WHERE id = '${spot.spotId}'`);
+    const before = stamp();
+    await asAdmin(context);
+    await page.goto(adminUrl(`/en/cruising/osm/venues/${spot.id}`));
+    await page.getByText('Edit the spot').click();
+    await page.getByRole('button', { name: 'Save the changes' }).click();
+    await expect(page.getByText('Nothing to save: no field was changed.')).toBeVisible();
+    expect(stamp(), 'nothing was written').toBe(before);
+
+    await page.getByLabel('City or town', { exact: true }).fill('Getafe');
+    await page.getByRole('button', { name: 'Save the changes' }).click();
+    await expect.poll(stamp).not.toBe(before);
+    expect(stamp()).toContain(`|Edit ${tag}|Getafe`);
+  });
+
+  /*
+   * No test of the file may queue a real import (it would download a country's extract and write
+   * rows). A real run of Spain is refused because a finished one is seeded, and a dry run that
+   * accepts a smaller file is refused by the page before the API is asked.
+   */
+  const runCount = () => Number(sql('SELECT count(*) FROM cruising_osm_import_runs'));
+
+  test('a real run of a country imported today is refused in plain words, and queues nothing', async ({
+    page,
+    context,
+  }) => {
+    const seeded = seedFinishedRun('ES');
+    runs.push(seeded);
+    // The guard: the click below must be refused, so a finished real run of Spain must be there
+    // now. Without it the test stops here, before anything can be queued.
+    expect(
+      Number(
+        sql(
+          "SELECT count(*) FROM cruising_osm_import_runs WHERE country_code = 'ES' AND NOT dry_run AND status = 'DONE' AND finished_at > now() - interval '23 hours'",
+        ),
+      ),
+      'a finished real run of Spain is seeded, so a real start is refused',
+    ).toBeGreaterThan(0);
+    const before = runCount();
     await asAdmin(context);
     await page.goto(adminUrl('/en/cruising/osm?view=runs'));
     await expect(page.getByRole('heading', { level: 2, name: 'Countries' })).toBeVisible();
     await page.getByLabel('Country', { exact: true }).selectOption('ES');
+    // A real run: the dry-run box is unticked, and nothing forces it.
+    await page.getByLabel('Dry run (change nothing)').uncheck();
     await page.getByRole('button', { name: 'Start the run' }).click();
-    // Either it is queued or it is refused in words; never a raw error.
-    const alert = page.getByRole('alert').or(page.getByRole('status')).first();
-    await expect(alert).toBeVisible();
-    await expect(alert).not.toContainText(/Error|undefined|\{/);
+    // Where the API has `osmium` it refuses on the 24 hours; where it has not (CI) it refuses the
+    // tool first. Both are plain words and neither queues anything.
+    await expect(
+      page.getByRole('alert').filter({
+        hasText:
+          /^(This country was imported in the last 24 hours\. Tick Force to run it again now\.|The filtering tool is not installed on the server\.)$/,
+      }),
+    ).toBeVisible();
+    expect(runCount(), 'the refused start queued no run').toBe(before);
   });
 
-  test('a dry run cannot accept a smaller file', async ({ page, context }) => {
+  test('a dry run cannot accept a smaller file, and the API is not asked', async ({
+    page,
+    context,
+  }) => {
+    const before = runCount();
     await asAdmin(context);
     await page.goto(adminUrl('/en/cruising/osm?view=runs'));
     await page.getByLabel('Country', { exact: true }).selectOption('ES');
@@ -397,6 +463,7 @@ test.describe('the queue', () => {
     await expect(
       page.getByText('A dry run cannot accept a smaller file: untick one of the two.'),
     ).toBeVisible();
+    expect(runCount()).toBe(before);
   });
 });
 

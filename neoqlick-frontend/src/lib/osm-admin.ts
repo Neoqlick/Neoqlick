@@ -424,3 +424,61 @@ export function selectionText(
     ? fill(overTemplate, { count, max, extra: count - max })
     : fill(template, { count, max });
 }
+
+// ---- The edit form: only what changed ---------------------------------------------------------------
+
+/** The fields of the edit form, as the page shows them (the hidden `shown` field holds them). */
+export const EDIT_FIELDS = [
+  'name',
+  'type',
+  'lat',
+  'lng',
+  'city',
+  'description',
+  'openingHours',
+  'tags',
+] as const;
+export type EditField = (typeof EDIT_FIELDS)[number];
+
+/** The shown values as JSON, for the hidden field (tags one per line, as the form reads them). */
+export function shownJson(shown: Record<EditField, string>): string {
+  return JSON.stringify(shown);
+}
+
+/** The shown values read back; null when the field is missing or is not what the page wrote. */
+export function readShown(value: FormDataEntryValue | null): Record<EditField, string> | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const row = parsed as Record<string, unknown>;
+    const out = {} as Record<EditField, string>;
+    for (const field of EDIT_FIELDS) {
+      if (typeof row[field] !== 'string') return null;
+      out[field] = row[field];
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+const sameTags = (a: string, b: string) =>
+  [...new Set(a.split('\n').filter(Boolean))].toSorted().join() ===
+  [...new Set(b.split('\n').filter(Boolean))].toSorted().join();
+
+/** The fields whose value in the form is the one the page showed (so they are not sent). */
+export function unchangedFields(
+  values: Record<string, string>,
+  shown: Record<EditField, string>,
+): Set<string> {
+  const same = new Set<string>();
+  for (const field of EDIT_FIELDS) {
+    const now = values[field] ?? '';
+    if (field === 'tags' ? sameTags(now, shown.tags) : now === shown[field]) same.add(field);
+  }
+  return same;
+}
+
+/** Whether an address segment is a UUID, before it is sent to the API or used in a path. */
+export const isUuid = (value: string): boolean => UUID.test(value);

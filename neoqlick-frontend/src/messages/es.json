@@ -5128,6 +5128,7 @@
       "busy": "Demasiadas peticiones. Espera un momento e inténtalo de nuevo.",
       "unavailable": "El servicio no está disponible ahora. Inténtalo en un momento.",
       "pickFields": "Marca al menos un valor que tomar."
-    }
+    },
+    "nothingToSave": "Nada que guardar: no se cambió ningún campo."
   }
 }

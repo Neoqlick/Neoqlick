@@ -10,7 +10,7 @@ import { isNotFound } from '@/lib/api/errors';
 import { loadAdmin } from '@/lib/admin-load';
 import { countryName } from '@/lib/cruising';
 import { formatDateTime } from '@/lib/format';
-import { readCandidate } from '@/lib/osm-admin';
+import { isUuid, readCandidate } from '@/lib/osm-admin';
 
 type PageProps = { params: Promise<{ locale: string; id: string }> };
 
@@ -32,6 +32,8 @@ const COUNTS: (keyof OsmRunCounts)[] = [
 export default async function AdminOsmRunPage({ params }: PageProps) {
   const { locale: rawLocale, id } = await params;
   const locale = resolveLocale(rawLocale);
+  // An address that is not an id is no run or venue: no call to the API.
+  if (!isUuid(id)) notFound();
   const t = await getTranslations({ locale, namespace: 'AdminCruisingOsm' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const loaded = await loadAdmin(

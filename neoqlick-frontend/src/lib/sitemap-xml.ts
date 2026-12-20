@@ -6,8 +6,11 @@
 
 /** Most URLs of one sitemap file (the protocol's own limit). */
 export const SITEMAP_LIMIT = 50_000;
-/** What a file is cut at: the limit less a margin, so a language more or a spot more never breaks it. */
-export const SITEMAP_FILE_URLS = 40_000;
+/**
+ * What a file is cut at: far under the limit, so a language more or a spot more never breaks it and
+ * a file is cheap to build and to read.
+ */
+export const SITEMAP_FILE_URLS = 10_000;
 
 export type SitemapEntry = {
   url: string;
@@ -71,4 +74,13 @@ export function latestDate(dates: readonly (string | undefined)[]): string | und
   let latest: string | undefined;
   for (const date of dates) if (date && (!latest || date > latest)) latest = date;
   return latest;
+}
+
+/**
+ * The file name an address of `/sitemap-files/` asks for (`spots-2.xml` gives `spots-2`), or null
+ * when it is not one: only `pages-<n>.xml` and `spots-<n>.xml` with a plain number exist.
+ */
+export function sitemapFileName(segment: string): string | null {
+  const match = /^((?:pages|spots)-[1-9]\d{0,5})\.xml$/.exec(segment);
+  return match?.[1] ?? null;
 }

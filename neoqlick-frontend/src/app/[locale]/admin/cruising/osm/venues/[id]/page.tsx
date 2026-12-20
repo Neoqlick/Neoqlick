@@ -21,7 +21,7 @@ import { isNotFound } from '@/lib/api/errors';
 import { loadAdmin } from '@/lib/admin-load';
 import { countryName, LIMITS, osmLink, SPOT_TAGS, SPOT_TYPES, TAGS_FIELD } from '@/lib/cruising';
 import { formatDateTime } from '@/lib/format';
-import { activeFlags, incomingDiff, incomingMove } from '@/lib/osm-admin';
+import { activeFlags, incomingDiff, incomingMove, isUuid, shownJson } from '@/lib/osm-admin';
 import { changeAction, editSpotAction, resolveAction, spotDecisionAction } from '../../actions';
 import admin from '../../../cruising-admin.module.css';
 
@@ -31,6 +31,8 @@ type PageProps = { params: Promise<{ locale: string; id: string }> };
 export default async function AdminOsmVenuePage({ params }: PageProps) {
   const { locale: rawLocale, id } = await params;
   const locale = resolveLocale(rawLocale);
+  // An address that is not an id is no run or venue: no call to the API.
+  if (!isUuid(id)) notFound();
   const t = await getTranslations({ locale, namespace: 'AdminCruisingOsm' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const tg = await getTranslations({ locale, namespace: 'Cruising.tags' });
@@ -365,6 +367,20 @@ export default async function AdminOsmVenuePage({ params }: PageProps) {
                 defaultValue={spot.description}
               />
               <input type="hidden" name={TAGS_FIELD} value="1" />
+              <input
+                type="hidden"
+                name="shown"
+                value={shownJson({
+                  name: spot.name,
+                  type: spot.type,
+                  lat: String(spot.lat),
+                  lng: String(spot.lng),
+                  city: spot.city,
+                  description: spot.description,
+                  openingHours: spot.openingHours ?? '',
+                  tags: spot.tags.join('\n'),
+                })}
+              />
               <FormCheckboxGroup
                 name="tags"
                 idPrefix="edit-tags"

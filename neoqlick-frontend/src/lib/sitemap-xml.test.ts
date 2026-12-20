@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunk, latestDate, sitemapIndexXml, urlsetXml } from './sitemap-xml';
+import { chunk, latestDate, sitemapFileName, sitemapIndexXml, urlsetXml } from './sitemap-xml';
 
 describe('urlsetXml', () => {
   it('writes the page, its alternates and its date, with the characters of a URL escaped', () => {
@@ -47,5 +47,25 @@ describe('chunk and latestDate', () => {
   it('takes the latest day, or none', () => {
     expect(latestDate(['2026-11-01', undefined, '2026-12-10', '2026-12-09'])).toBe('2026-12-10');
     expect(latestDate([undefined])).toBeUndefined();
+  });
+});
+
+describe('sitemapFileName', () => {
+  it('accepts only the names the index lists the shape of', () => {
+    expect(sitemapFileName('spots-2.xml')).toBe('spots-2');
+    expect(sitemapFileName('pages-1.xml')).toBe('pages-1');
+    for (const bad of [
+      'spots-0.xml',
+      'spots-02.xml',
+      'spots-2',
+      'spots-2.xml.bak',
+      'x-1.xml',
+      '..%2Fa.xml',
+      'spots-1234567.xml',
+      'SPOTS-1.xml',
+      '',
+    ]) {
+      expect(sitemapFileName(bad), bad).toBeNull();
+    }
   });
 });

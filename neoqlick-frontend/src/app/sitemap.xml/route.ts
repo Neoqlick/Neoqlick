@@ -10,7 +10,7 @@ import { sitemapIndexXml, urlsetXml } from '@/lib/sitemap-xml';
 export const dynamic = 'force-dynamic';
 
 export async function GET(): Promise<Response> {
-  const sitemap = await hostSitemap((await headers()).get('host'));
+  const sitemap = await hostSitemap((await headers()).get('host'), 'none');
   const body = sitemap.index
     ? sitemapIndexXml(indexEntries(sitemap))
     : urlsetXml(sitemap.files[0]?.entries ?? []);

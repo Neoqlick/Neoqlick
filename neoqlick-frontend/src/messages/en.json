@@ -5128,6 +5128,7 @@
       "busy": "Too many requests. Wait a moment and try again.",
       "unavailable": "The service is not available right now. Try again in a moment.",
       "pickFields": "Tick at least one value to take."
-    }
+    },
+    "nothingToSave": "Nothing to save: no field was changed."
   }
 }

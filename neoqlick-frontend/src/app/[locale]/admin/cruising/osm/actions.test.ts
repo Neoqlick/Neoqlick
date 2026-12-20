@@ -230,21 +230,50 @@ describe('approving and rejecting one spot', () => {
 });
 
 describe('editing an imported spot', () => {
-  it('sends the fields and leaves the tips alone when the form has none', async () => {
-    await editSpotAction(
-      'en',
-      uuid(2),
-      idle,
-      form([
-        ['name', 'Sauna Centro'],
-        ['city', 'Madrid'],
-        ['description', ''],
-      ]),
-    );
-    expect(api.editOsmSpot).toHaveBeenCalledWith(uuid(2), {
-      name: 'Sauna Centro',
-      city: 'Madrid',
-    });
+  const shown = {
+    name: 'Sauna Centro',
+    type: 'SAUNA',
+    lat: '40.41234',
+    lng: '-3.70123',
+    city: 'Madrid',
+    description: '',
+    openingHours: '',
+    tags: 'INDOOR\nNIGHT',
+  };
+  const edit = (changes: Record<string, string>, tags?: string[]) => {
+    const fields: [string, string][] = [
+      ...Object.entries({ ...shown, ...changes }).filter(([key]) => key !== 'tags'),
+      ['shown', JSON.stringify(shown)],
+      ['tagsShown', '1'],
+    ];
+    const data = form(fields);
+    for (const tag of tags ?? shown.tags.split('\n')) data.append('tags', tag);
+    return editSpotAction('en', uuid(2), idle, data);
+  };
+
+  it('sends only the fields that changed from what the page showed', async () => {
+    const state = await edit({ city: 'Getafe' });
+    expect(state.status).toBe('success');
+    expect(api.editOsmSpot).toHaveBeenCalledWith(uuid(2), { city: 'Getafe' });
+  });
+
+  it('does nothing and says so when nothing changed (tags in another order included)', async () => {
+    const state = await edit({}, ['NIGHT', 'INDOOR']);
+    expect(state).toEqual({ status: 'error', message: 'AdminCruisingOsm.nothingToSave' });
+    expect(api.editOsmSpot).not.toHaveBeenCalled();
+    expect(cache.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('sends the tags when they changed, and leaves a short unchanged field out of the checks', async () => {
+    await edit({ description: '' }, ['INDOOR']);
+    expect(api.editOsmSpot).toHaveBeenCalledWith(uuid(2), { tags: ['INDOOR'] });
+  });
+
+  it('still refuses a changed field that is not valid', async () => {
+    const state = await edit({ name: 'x' });
+    expect(state.status).toBe('error');
+    expect(state.fieldErrors?.name).toBeTruthy();
+    expect(api.editOsmSpot).not.toHaveBeenCalled();
   });
 
   it('hides the website with `website: null` and nothing else', async () => {
