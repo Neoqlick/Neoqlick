@@ -80,6 +80,7 @@ export default function LeafletMap({
   const t = useTranslations('Cruising.map');
   const satelliteRef = useSatelliteSetup(satellite);
   const tt = useTranslations('Cruising.types');
+  const tosm = useTranslations('Cruising.osm');
   const tg = useTranslations('Cruising.tags');
   const filterId = useId();
   const tagsId = useId();
@@ -125,6 +126,7 @@ export default function LeafletMap({
     stackDetails: (count: number, details: string) => t('stackDetails', { count, details }),
     stackTitle: (count: number) => t('stackTitle', { count }),
     typeName: (type: CruisingSpotType) => tt(type),
+    osmCredit: tosm.raw('credit') as string,
   };
   const labelsRef = useRef(labels);
   useEffect(() => {

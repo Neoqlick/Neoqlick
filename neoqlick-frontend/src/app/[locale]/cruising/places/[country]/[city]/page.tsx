@@ -23,7 +23,9 @@ import {
   relatedCities,
   showsCityContent,
 } from '@/lib/city-content';
+import { OsmFooter, OsmNotice } from '@/components/cruising/OsmNotice';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
+import { anyOsmSpot } from '@/lib/osm';
 import { indexableListed } from '@/lib/cruising-indexing';
 import { placesTrail, trailCrumbs, trailItems } from '@/lib/cruising-trail';
 import { breadcrumbJsonLd, graph, itemListJsonLd } from '@/lib/structured-data';
@@ -390,6 +392,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
           ))}
         </ul>
       )}
+      {anyOsmSpot(spots) ? <OsmNotice locale={locale} /> : <OsmFooter locale={locale} />}
       {text ? (
         <>
           <CityBlock id="city-grouping" title={t('contentGroupingTitle')}>

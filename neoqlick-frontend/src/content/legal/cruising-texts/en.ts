@@ -55,6 +55,10 @@ Respect others, the place and the law where you are. No selling sex or drugs, ha
 
 You can report any place, review, profile, photo or video. A report for a minor, a missing consent, stolen pictures or illegal content hides it at once until we review it. Anyone, even without an account, can ask us to remove a place at [cruising.neoqlick.com/${c.locale}/takedown](/${c.locale}/cruising/takedown); when it is about a minor or something illegal and they give the link, we hide it at once, and we always answer within 24 hours. A place removed by moderation can't be sent again. If we remove something of yours or suspend your account, we email you the reason and you can reply to ask us to review it (Digital Services Act).
 
+## Venue data from OpenStreetMap
+
+Some places come from OpenStreetMap, whose data is © OpenStreetMap contributors and available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). The data of those places is published as an open file, [osm-data.geojson](https://cruising.neoqlick.com/osm-data.geojson), under the same licence. Nothing in these terms limits what the licence lets you do with it. The file holds nothing written by members.
+
 ## What we don't guarantee
 
 Cruising is free and offered as is. The information comes from members: it can be wrong, out of date or changed, and a place can be dangerous or watched. Going somewhere is your decision and your responsibility. We are not liable for what is beyond our control, except where the law does not allow it to be excluded.

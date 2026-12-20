@@ -35,6 +35,11 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('@/components/cruising/CityMap', () => ({ CityMap: () => null }));
+// The notices are async Server Components; what is asked here is which one the page chooses.
+vi.mock('@/components/cruising/OsmNotice', () => ({
+  OsmNotice: () => <aside data-osm-notice="" />,
+  OsmFooter: () => <aside data-osm-footer="" />,
+}));
 vi.mock('@/components/cruising/CityCommunity', () => ({ CityCommunity: () => null }));
 vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => null }));
 vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => 'cruising' }));
@@ -117,6 +122,24 @@ describe('the city page', () => {
     // Madrid is excluded and the largest come first.
     expect(html.indexOf('es/sevilla')).toBeLessThan(html.indexOf('es/bilbao'));
     expect(html.slice(html.indexOf('Other cities in Spain'))).not.toContain('es/madrid');
+  });
+
+  it('credits OpenStreetMap on a city that shows an imported spot, and only then', async () => {
+    api.cities['ES/madrid'] = {
+      ...city('madrid', 'Madrid'),
+      items: [spot('1', 'SAUNA', { osm: true }), spot('2', 'BAR_CLUB'), spot('3', 'SAUNA')],
+    };
+    const imported = await render('madrid');
+    expect(imported).toContain('data-osm-notice');
+    expect(imported).not.toContain('data-osm-footer');
+    // The same city filtered to a kind with no imported spot: the notice goes, the footer stays.
+    const filtered = await render('madrid', 'en', 'BAR_CLUB');
+    expect(filtered).not.toContain('data-osm-notice');
+    expect(filtered).toContain('data-osm-footer');
+    // Members' places only (or an API that does not send the flag yet): the footer line alone.
+    const members = await render('barcelona');
+    expect(members).not.toContain('data-osm-notice');
+    expect(members).toContain('data-osm-footer');
   });
 
   it('writes the German page in German', async () => {

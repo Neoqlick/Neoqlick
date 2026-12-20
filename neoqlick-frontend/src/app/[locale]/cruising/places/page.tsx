@@ -5,6 +5,7 @@ import { resolveCruisingLocale } from '@/i18n/locale';
 import styles from '@/components/cruising/Cruising.module.css';
 import places from '@/components/cruising/CruisingPlaces.module.css';
 import { CityTiles } from '@/components/cruising/CityTiles';
+import { OsmFooter } from '@/components/cruising/OsmNotice';
 import { getCruisingPlaces } from '@/lib/api/cruising';
 import { countryName, countryWords, placeHref } from '@/lib/cruising';
 import { CITIES_PER_COUNTRY, sortPlaces, WIDE_FROM } from '@/lib/cruising-places';
@@ -77,6 +78,7 @@ export default async function CruisingPlacesPage({ params }: PageProps) {
           })}
         </ul>
       )}
+      <OsmFooter locale={locale} />
     </>
   );
 }

@@ -34,6 +34,7 @@ export default function LeafletCityMap({
   const t = useTranslations('Cruising.map');
   const satelliteRef = useSatelliteSetup(satellite);
   const tt = useTranslations('Cruising.types');
+  const tosm = useTranslations('Cruising.osm');
   const container = useRef<HTMLElement>(null);
   const layerRef = useRef<SpotLayer | null>(null);
   const text = {
@@ -48,6 +49,7 @@ export default function LeafletCityMap({
     stackDetails: (count: number, details: string) => t('stackDetails', { count, details }),
     stackTitle: (count: number) => t('stackTitle', { count }),
     typeName: (type: CruisingSpotType) => tt(type),
+    osmCredit: tosm.raw('credit') as string,
   };
   const textRef = useRef(text);
   useEffect(() => {

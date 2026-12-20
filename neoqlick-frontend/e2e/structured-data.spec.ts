@@ -262,7 +262,14 @@ test('a city of 3 LIVE spots with only 2 indexable is noindex, has no structured
   expect(paths).not.toContain(`/places/es/${citySlug}`);
   expect(paths).not.toContain(`/spots/${thin}`);
   for (const slug of indexable) expect(paths).toContain(`/spots/${slug}`);
-  // And the served file, which may hold a copy kept for a few minutes, does not list the city.
-  const served = await (await request.get(`${cruising}/sitemap.xml`)).text();
-  expect(served).not.toContain(`/places/es/${citySlug}<`);
+  // And the served files, which may hold a copy kept for a few minutes, do not list the city: the
+  // address is a sitemap index now, so follow it to every file it names.
+  const index = await (await request.get(`${cruising}/sitemap.xml`)).text();
+  const files = [...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  expect(files.length, 'the index names files').toBeGreaterThan(0);
+  for (const file of files) {
+    const served = await (await request.get(file.replace(/^https?:\/\/[^/]+/, cruising))).text();
+    expect(served).toContain('<urlset');
+    expect(served).not.toContain(`/places/es/${citySlug}<`);
+  }
 });
