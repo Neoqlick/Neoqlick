@@ -51,6 +51,22 @@ describe('proxy: languages per host', () => {
     expect(response.headers.get('location')).toBe('http://cruising.neoqlick.com/pt-br/rules?x=1');
   });
 
+  it('leaves the body of a POST (a Server Action) unread for the page', async () => {
+    const request = new NextRequest('http://cruising.neoqlick.com/pt-br/rules', {
+      method: 'POST',
+      body: 'a=1',
+      headers: {
+        host: 'cruising.neoqlick.com',
+        'accept-language': 'pt-BR',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+    });
+    const response = await proxy(request);
+    expect(response.status).toBe(200);
+    expect(request.bodyUsed).toBe(false);
+    expect(await request.text()).toBe('a=1');
+  });
+
   it('sends /pt-br on the admin host to English', async () => {
     const admin = await visit('admin.neoqlick.com', '/pt-br/users');
     expect(admin.status).toBe(308);

@@ -68,12 +68,16 @@ function handleI18nRouting(request: NextRequest): NextResponse {
     request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
   const spoken = requestLocales(request.nextUrl.pathname, hostApp(host));
   const all = spoken.length > SITE_LOCALES.length;
+  const handle = all ? cruisingI18nRouting : siteI18nRouting;
+  // Only a page load has a language to pick; a request with a body (a Server Action's POST) goes
+  // on as it came, since copying it would take the body out of the request the page still reads.
+  if (request.method !== 'GET' && request.method !== 'HEAD') return handle(request);
+
   const chosen = negotiateLocale(request.headers.get('accept-language'), spoken);
   const headers = new Headers(request.headers);
   if (chosen) headers.set('accept-language', chosen);
   else headers.delete('accept-language');
-  const negotiated = new NextRequest(request, { headers });
-  return (all ? cruisingI18nRouting : siteI18nRouting)(negotiated);
+  return handle(new NextRequest(request, { headers }));
 }
 
 /**
