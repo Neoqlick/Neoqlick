@@ -5122,6 +5122,7 @@
       "spotLinked": "That spot is already linked to an OpenStreetMap venue.",
       "noChange": "There is nothing to do here: the venue changed since the page was loaded. Reload it.",
       "cityMissing": "The city is still missing. Type it in the edit form first.",
+      "descriptionNeeded": "A description is required for this spot: it was merged into a member's spot, so only the import's own spots can have none.",
       "tooMany": "Too many rows: 50 at most at once.",
       "reasonNeeded": "Write a reason of at least 5 characters.",
       "notFound": "That venue or run no longer exists.",

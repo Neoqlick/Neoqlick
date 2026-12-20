@@ -240,10 +240,11 @@ describe('editing an imported spot', () => {
     openingHours: '',
     tags: 'INDOOR\nNIGHT',
   };
-  const edit = (changes: Record<string, string>, tags?: string[]) => {
+  const edit = (changes: Record<string, string>, tags?: string[], description = '') => {
+    const was = { ...shown, description };
     const fields: [string, string][] = [
-      ...Object.entries({ ...shown, ...changes }).filter(([key]) => key !== 'tags'),
-      ['shown', JSON.stringify(shown)],
+      ...Object.entries({ ...was, ...changes }).filter(([key]) => key !== 'tags'),
+      ['shown', JSON.stringify(was)],
       ['tagsShown', '1'],
     ];
     const data = form(fields);
@@ -273,6 +274,52 @@ describe('editing an imported spot', () => {
     const state = await edit({ name: 'x' });
     expect(state.status).toBe('error');
     expect(state.fieldErrors?.name).toBeTruthy();
+    expect(api.editOsmSpot).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['name', 'name'],
+    ['city', 'city'],
+    ['type', 'type'],
+    ['lat', 'lat'],
+    ['lng', 'lng'],
+  ])('says %s is required when it is emptied, and sends nothing', async (field, errorField) => {
+    const state = await edit({ [field]: '' });
+    expect(state.status).toBe('error');
+    expect(state.message).toBeUndefined();
+    expect(state.fieldErrors?.[errorField]).toBe(
+      `Cruising.spotForm.errors.${{ name: 'nameRequired', city: 'cityRequired', type: 'typeRequired', lat: 'latInvalid', lng: 'lngInvalid' }[field]}`,
+    );
+    expect(api.editOsmSpot).not.toHaveBeenCalled();
+  });
+
+  it('sends an emptied description as empty and says it saved', async () => {
+    const state = await edit({ description: '' }, undefined, 'Some text here');
+    expect(state.status).toBe('success');
+    expect(api.editOsmSpot).toHaveBeenCalledWith(uuid(2), { description: '' });
+  });
+
+  it('shows the API refusal of an empty description, never "nothing to save"', async () => {
+    api.editOsmSpot.mockRejectedValue(
+      new ApiError(400, { title: 'Bad Request', detail: 'A description is required' }),
+    );
+    const state = await edit({ description: '' }, undefined, 'Some text here');
+    expect(state).toEqual({
+      status: 'error',
+      message: 'AdminCruisingOsm.errors.descriptionNeeded',
+    });
+  });
+
+  it('does not take CRLF line breaks or outer spaces for a change', async () => {
+    const stored = { ...shown, description: ' One\nTwo ' };
+    const data = form([
+      ...Object.entries({ ...stored, description: 'One\r\nTwo' }).filter(([k]) => k !== 'tags'),
+      ['shown', JSON.stringify(stored)],
+      ['tagsShown', '1'],
+    ]);
+    for (const tag of ['NIGHT', 'INDOOR']) data.append('tags', tag);
+    const state = await editSpotAction('en', uuid(2), idle, data);
+    expect(state.message).toBe('AdminCruisingOsm.nothingToSave');
     expect(api.editOsmSpot).not.toHaveBeenCalled();
   });
 

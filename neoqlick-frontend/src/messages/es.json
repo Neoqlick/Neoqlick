@@ -5122,6 +5122,7 @@
       "spotLinked": "Ese sitio ya está enlazado con un local de OpenStreetMap.",
       "noChange": "No hay nada que hacer aquí: el local cambió desde que se cargó la página. Recárgala.",
       "cityMissing": "Aún falta la ciudad. Escríbela antes en el formulario de edición.",
+      "descriptionNeeded": "Este lugar necesita descripción: se fusionó con el lugar de un miembro, y solo los lugares creados por la importación pueden no tenerla.",
       "tooMany": "Demasiadas filas: 50 como máximo a la vez.",
       "reasonNeeded": "Escribe un motivo de al menos 5 caracteres.",
       "notFound": "Ese local o esa importación ya no existe.",
