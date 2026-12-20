@@ -90,7 +90,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       t('cityMetaDescription', values),
       t('cityMetaDescriptionShort', values),
     ]),
-    ...cityRobots((await searchParams).type),
+    ...cityRobots((await searchParams).type, city.items.length),
   });
 }
 

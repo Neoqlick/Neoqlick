@@ -14,6 +14,7 @@ import cruising from '@/components/cruising/Cruising.module.css';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
+import { isSpotIndexable, thinPageRobots } from '@/lib/cruising-indexing';
 import { getCruisingSpot, getCruisingStatus, type CruisingStatus } from '@/lib/api/cruising';
 import { getCurrentUser } from '@/lib/auth/session';
 import {
@@ -62,6 +63,10 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
     // The team's text when there is one; otherwise what the data says, so no description is empty.
     description: fitDescription(
       written ? [clip(written, DESCRIPTION_MAX)] : [t('metaDescriptionFallback', values)],
+    ),
+    // A spot with no real description and no review is open to members but not worth ranking.
+    ...thinPageRobots(
+      isSpotIndexable({ descriptionLength: written?.length ?? 0, reviewCount: spot.ratingCount }),
     ),
   });
 }

@@ -496,13 +496,39 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  sitemapSpots() {
-    return this.prisma.cruisingSpot.findMany({
-      where: { status: 'LIVE' },
-      orderBy: { createdAt: 'asc' },
-      take: 50_000,
-      select: { slug: true, countryCode: true, citySlug: true, updatedAt: true },
-    });
+  /**
+   * The LIVE spots with what decides whether a page is worth indexing: the description's length
+   * (not the text) and the count of LIVE reviews, and the last change of the spot or of any of its
+   * LIVE reviews. Spots have no public photos, so there is nothing else to count.
+   */
+  async sitemapSpots() {
+    const rows = await this.prisma.$queryRaw<
+      {
+        slug: string;
+        country_code: string;
+        city_slug: string;
+        description_length: number;
+        review_count: number;
+        updated_at: Date;
+      }[]
+    >`SELECT s.slug, s.country_code, s.city_slug,
+        char_length(btrim(s.description))::int AS description_length,
+        count(r.id)::int AS review_count,
+        GREATEST(s.updated_at, COALESCE(max(r.updated_at), s.updated_at)) AS updated_at
+      FROM cruising_spots s
+      LEFT JOIN cruising_reviews r ON r.spot_id = s.id AND r.status = 'LIVE'
+      WHERE s.status = 'LIVE'
+      GROUP BY s.id
+      ORDER BY s.created_at ASC
+      LIMIT 50000`;
+    return rows.map((row) => ({
+      slug: row.slug,
+      countryCode: row.country_code,
+      citySlug: row.city_slug,
+      descriptionLength: row.description_length,
+      reviewCount: row.review_count,
+      updatedAt: row.updated_at,
+    }));
   }
 
   // ---- Reviews -----------------------------------------------------------------------------------

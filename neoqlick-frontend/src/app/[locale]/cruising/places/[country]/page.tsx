@@ -6,6 +6,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CityTiles } from '@/components/cruising/CityTiles';
 import { getCruisingPlaces } from '@/lib/api/cruising';
+import { isCountryIndexable, thinPageRobots } from '@/lib/cruising-indexing';
 import { countryFromParam, countryWords } from '@/lib/cruising';
 import { sortPlaces } from '@/lib/cruising-places';
 import { webappMetadata, webappMissingMetadata } from '@/lib/webapp-seo';
@@ -39,6 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     path: `/places/${param.toLowerCase()}`,
     title: fitTitle([t('countryMetaTitle', values)], BRAND.name),
     description: fitDescription([t('countryMetaDescription', values)]),
+    ...thinPageRobots(isCountryIndexable(country)),
   });
 }
 

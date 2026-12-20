@@ -4,24 +4,15 @@ import { connection } from 'next/server';
 import { routing } from '@/i18n/routing';
 import { listCruisingSitemap } from '@/lib/api/cruising';
 import { env, legalOwner } from '@/lib/env';
+import { cruisingSitemapPaths } from '@/lib/cruising-indexing';
 import { appLocales } from '@/lib/locales';
 import { webappForHost } from '@/lib/webapps';
 import { WEBAPP_PUBLIC_PATHS, webappUrl } from '@/lib/webapp-seo';
 
-/** Cruising's spots, and the country and city pages that list them (short addresses on its host). */
+/** Cruising's pages worth ranking (see `cruising-indexing`), with their real last change. */
 async function cruisingPaths(): Promise<{ path: string; lastModified?: string }[]> {
   try {
-    const items = await listCruisingSitemap();
-    const places = new Map<string, string>();
-    for (const item of items) {
-      const country = `/places/${item.countryCode.toLowerCase()}`;
-      places.set(country, item.updatedAt);
-      places.set(`${country}/${item.citySlug}`, item.updatedAt);
-    }
-    return [
-      ...items.map((item) => ({ path: `/spots/${item.slug}`, lastModified: item.updatedAt })),
-      ...[...places].map(([path, lastModified]) => ({ path, lastModified })),
-    ];
+    return cruisingSitemapPaths(await listCruisingSitemap());
   } catch {
     return [];
   }
@@ -48,7 +39,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: 'weekly' as const,
         priority: path === '' ? 1 : 0.5,
         alternates: {
-          languages: Object.fromEntries(locales.map((l) => [l, webappUrl(app, l, path)])),
+          languages: {
+            ...Object.fromEntries(locales.map((l) => [l, webappUrl(app, l, path)])),
+            'x-default': webappUrl(app, routing.defaultLocale, path),
+          },
         },
       })),
     );
@@ -61,7 +55,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: url(locale, path),
       priority: path === '' ? 1 : 0.4,
       alternates: {
-        languages: Object.fromEntries(routing.locales.map((l) => [l, url(l, path)])),
+        languages: {
+          ...Object.fromEntries(routing.locales.map((l) => [l, url(l, path)])),
+          'x-default': url(routing.defaultLocale, path),
+        },
       },
     })),
   );

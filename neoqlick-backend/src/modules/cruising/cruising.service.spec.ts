@@ -600,6 +600,31 @@ describe('CruisingService', () => {
       expect(t.repo.setSpotTimeZone).toHaveBeenCalledWith('b', 'Atlantic/Canary');
     });
 
+    it('gives the sitemap the facts of the index rule and the last change, as ISO', async () => {
+      (t.repo as Record<string, unknown>).sitemapSpots = vi.fn().mockResolvedValue([
+        {
+          slug: 'a',
+          countryCode: 'ES',
+          citySlug: 'madrid',
+          descriptionLength: 120,
+          reviewCount: 2,
+          updatedAt: new Date('2026-12-01T10:00:00Z'),
+        },
+      ]);
+      expect(await t.service.sitemap()).toEqual({
+        items: [
+          {
+            slug: 'a',
+            countryCode: 'ES',
+            citySlug: 'madrid',
+            descriptionLength: 120,
+            reviewCount: 2,
+            updatedAt: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+      });
+    });
+
     it('shows only LIVE spots by slug', async () => {
       t.repo.findSpotBySlug.mockResolvedValue(spotRow());
       expect(await t.service.spotBySlug('secret-cove-of-dreams')).toMatchObject({

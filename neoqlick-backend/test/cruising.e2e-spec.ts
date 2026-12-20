@@ -528,6 +528,24 @@ describe('Cruising (e2e)', () => {
       .send({ rating: 3 })
       .expect(404);
 
+    // The sitemap counts the LIVE reviews and dates the page by the latest change of the spot or
+    // of a review; a spot that is not live is not listed.
+    const later = new Date(Date.now() + 3_600_000);
+    await prisma.cruisingReview.updateMany({
+      where: { spotId: spot.id, userId: carla.id },
+      data: { updatedAt: later },
+    });
+    const sitemapItem = async (slug: string) =>
+      (await request(server()).get('/v1/cruising/sitemap').expect(200)).body.items.find(
+        (item: { slug: string }) => item.slug === slug,
+      );
+    expect(await sitemapItem(spot.slug)).toMatchObject({
+      reviewCount: 2,
+      descriptionLength: 'A quiet place at the end of the beach.'.length,
+      updatedAt: later.toISOString(),
+    });
+    expect(await sitemapItem(pending.slug)).toBeUndefined();
+
     await request(server())
       .delete(`/v1/cruising/spots/${spot.id}/review`)
       .set(bea.auth)

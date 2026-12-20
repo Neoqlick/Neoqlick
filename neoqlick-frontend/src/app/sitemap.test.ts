@@ -6,14 +6,25 @@ vi.mock('next/headers', () => ({
   headers: async () => new Headers({ host: host.value }),
 }));
 vi.mock('next/server', () => ({ connection: async () => undefined }));
+const spot = (slug: string, over: Record<string, unknown> = {}) => ({
+  slug,
+  countryCode: 'ES',
+  citySlug: 'madrid',
+  descriptionLength: 120,
+  reviewCount: 0,
+  updatedAt: '2026-11-01T00:00:00.000Z',
+  ...over,
+});
+
 vi.mock('@/lib/api/cruising', () => ({
   listCruisingSitemap: async () => [
-    {
-      slug: 'el-parque',
-      countryCode: 'ES',
-      citySlug: 'madrid',
-      updatedAt: '2026-11-01T00:00:00.000Z',
-    },
+    // Madrid: 3 spots, one of them thin and the latest changed
+    spot('el-parque'),
+    spot('la-playa', { updatedAt: '2026-12-10T00:00:00.000Z' }),
+    spot('sin-texto', { descriptionLength: 4, updatedAt: '2026-11-20T00:00:00.000Z' }),
+    // Vera: 2 spots, so no city page; one is thin and one has a review
+    spot('vera-thin', { citySlug: 'vera', descriptionLength: 4 }),
+    spot('vera-review', { citySlug: 'vera', descriptionLength: 4, reviewCount: 1 }),
   ],
 }));
 
@@ -25,7 +36,8 @@ describe('the portal’s sitemap', () => {
     expect(entries.map((entry) => entry.url).toSorted()).toEqual(
       ['de', 'en', 'es', 'fr', 'it', 'pt'].map((l) => `https://neoqlick.com/${l}`),
     );
-    expect(Object.keys(entries[0]!.alternates!.languages!)).toHaveLength(6);
+    expect(Object.keys(entries[0]!.alternates!.languages!)).toHaveLength(7);
+    expect(entries[0]!.alternates!.languages!['x-default']).toBe('https://neoqlick.com/en');
   });
 });
 
@@ -37,6 +49,26 @@ describe('an app’s sitemap', () => {
     expect(urls).toContain('https://cruising.neoqlick.com/fr/spots/el-parque');
     expect(urls).toContain('https://cruising.neoqlick.com/de/places/es/madrid');
     expect(urls.every((url) => url.startsWith('https://cruising.neoqlick.com/'))).toBe(true);
+  });
+
+  it('lists only the pages worth ranking, each with its real last change', async () => {
+    host.value = 'cruising.neoqlick.com';
+    const entries = await sitemap();
+    const urls = entries.map((entry) => entry.url);
+    // The thin spot and the 2-spot city are out; the spot with a review and the 3-spot city are in.
+    expect(urls).not.toContain('https://cruising.neoqlick.com/en/spots/sin-texto');
+    expect(urls).not.toContain('https://cruising.neoqlick.com/en/spots/vera-thin');
+    expect(urls).not.toContain('https://cruising.neoqlick.com/en/places/es/vera');
+    expect(urls).toContain('https://cruising.neoqlick.com/en/spots/vera-review');
+    expect(urls).toContain('https://cruising.neoqlick.com/en/places/es/madrid');
+    const at = (url: string) => entries.find((entry) => entry.url === url)?.lastModified;
+    expect(at('https://cruising.neoqlick.com/en/spots/el-parque')).toBe('2026-11-01T00:00:00.000Z');
+    expect(at('https://cruising.neoqlick.com/en/places/es/madrid')).toBe(
+      '2026-12-10T00:00:00.000Z',
+    );
+    expect(at('https://cruising.neoqlick.com/en/places/es')).toBe('2026-12-10T00:00:00.000Z');
+    // Static pages carry no date: they have none worth claiming.
+    expect(at('https://cruising.neoqlick.com/en/map')).toBeUndefined();
   });
 
   it.each(['swipe', 'videochat'])('is in the six languages on %s', async (app) => {
@@ -56,7 +88,9 @@ describe('an app’s sitemap', () => {
         'fr',
         'it',
         'pt',
+        'x-default',
       ]);
+      expect(entry.alternates?.languages?.['x-default']).toBe(entry.alternates?.languages?.en);
     }
   });
 });
