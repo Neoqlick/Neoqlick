@@ -582,7 +582,8 @@
       "birthYearHint": "Optional. Corrects the account’s age in the three apps; the birth year of someone who turns 18 this year is refused. The change is logged.",
       "born": "born {year}",
       "noBirthYear": "This account has no year of birth yet: the member gives it on the completion page, an admin only corrects it."
-    }
+    },
+    "nothingHere": "Nothing here right now"
   },
   "Sessions": {
     "title": "Where you're signed in",
@@ -2252,7 +2253,7 @@
       },
       "mine": {
         "title": "My Flashes",
-        "empty": "You haven’t published a Flash yet. The ones you publish will appear here.",
+        "empty": "The Flashes you publish appear here, with who opened them.",
         "loadError": "We couldn’t load your Flashes. Reload the page in a moment.",
         "view": "View my Flash",
         "viewLabel": "View my Flash, ending {when}",
@@ -2292,7 +2293,8 @@
         "deleted": "Flash deleted.",
         "deleteError": "We couldn’t delete it. Try again.",
         "archiveLink": "Open your archive",
-        "newLink": "Publish a new Flash"
+        "newLink": "Publish a new Flash",
+        "emptyTitle": "No Flashes yet"
       },
       "viewers": {
         "title": "Who has opened it",
@@ -2445,7 +2447,7 @@
       "goToProfile": "Go to my profile",
       "noCities": "No cities are open for Now at the moment.",
       "waiting": "You are on. For privacy, cards appear once at least 5 compatible people are active in this city.",
-      "empty": "You have seen everyone currently active in this city. Check back in a few minutes.",
+      "empty": "Check back in a few minutes.",
       "matched": "It is a match with {nickname}.",
       "openChat": "Open chat",
       "intentions": {
@@ -2498,7 +2500,9 @@
         "choiceLimit": "You have reached the maximum choices for this Now session.",
         "gone": "That person is no longer active in Now.",
         "generic": "Something went wrong. Try again."
-      }
+      },
+      "emptyTitle": "You have seen everyone for now",
+      "noCitiesTitle": "Now is not open yet"
     },
     "live": {
       "title": "Live",
@@ -2597,7 +2601,7 @@
       "newLabel": "New Highlight",
       "pickerTitle": "Add to a Highlight",
       "pickerLead": "{count, plural, one {Choose a Highlight for this Flash, or make a new one.} other {Choose a Highlight for these # Flashes, or make a new one.}}",
-      "none": "You have no Highlights yet. Make the first one with New.",
+      "none": "Make the first one with New.",
       "addTo": "Add to {title}",
       "added": "Added to {title}.",
       "created": "Highlight {title} created.",
@@ -2650,7 +2654,8 @@
         "error": "We could not do that. Try again.",
         "load": "We could not load your Highlights.",
         "picture": "We could not load the picture."
-      }
+      },
+      "noneTitle": "No Highlights yet"
     },
     "archive": {
       "title": "Archive",
@@ -2663,7 +2668,7 @@
       "selected": "{count, plural, =0 {Nothing selected} other {# selected}}",
       "delete": "Delete",
       "deleteAll": "Delete whole archive",
-      "empty": "Nothing here yet. Flashes that end are saved here.",
+      "empty": "Flashes that end are saved here.",
       "firstPage": "Back to the first page.",
       "highlightMax": "You can put up to {max} Flashes in a Highlight at once.",
       "onceNoHighlight": "A Flash that could be opened once cannot be put in a Highlight. Unselect it to continue.",
@@ -2687,7 +2692,9 @@
       "deletingAll": "{count, plural, one {# Flash deleted so far…} other {# Flashes deleted so far…}}",
       "deletedAll": "{count, plural, =0 {Your archive is empty.} one {# Flash deleted. Your archive is empty.} other {# Flashes deleted. Your archive is empty.}}",
       "deleteAllStopped": "{count, plural, =0 {Nothing was deleted.} one {Stopped after deleting # Flash.} other {Stopped after deleting # Flashes.}} Try again to delete the rest.",
-      "deleteAllMore": "{count, plural, one {# Flash deleted.} other {# Flashes deleted.}} There are more: press Delete whole archive again."
+      "deleteAllMore": "{count, plural, one {# Flash deleted.} other {# Flashes deleted.}} There are more: press Delete whole archive again.",
+      "emptyTitle": "Your archive is empty",
+      "emptyAction": "Publish a Flash"
     }
   },
   "AdminSwipe": {
@@ -3040,7 +3047,8 @@
       "empty": "Nothing found for “{text}”.",
       "places": "Cities",
       "spots": "Spots",
-      "placeCount": "{count, plural, one {# spot} other {# spots}}"
+      "placeCount": "{count, plural, one {# spot} other {# spots}}",
+      "emptyHint": "Try another name or move the map."
     },
     "spot": {
       "metaTitle": "{name}: gay cruising in {city}",

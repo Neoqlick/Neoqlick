@@ -144,6 +144,7 @@ describe('the picker: the list', () => {
   it('with none yet says so and offers New; with a failed read, a retry', async () => {
     listMine.mockResolvedValueOnce({ ok: true, items: [] });
     await render();
+    expect(container.querySelector('h3')?.textContent).toBe('Swipe.highlights.noneTitle');
     expect(container.textContent).toContain('Swipe.highlights.none');
     expect(button('Swipe.highlights.newLabel')).toBeDefined();
     await act(async () => root.unmount());

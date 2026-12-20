@@ -17,7 +17,10 @@ vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
     `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock('@/app/[locale]/swipe/actions', () => ({
   deletePhotoAction: async (locale: string, id: string) => {
     actions.deleted.push(id);

@@ -8,6 +8,7 @@ import type { AppLocale } from '@/i18n/routing';
 import type { SwipeNotice } from '@/lib/api/swipe-social';
 import { formatDateTime } from '@/lib/format';
 import { initialFormState } from '@/lib/forms';
+import { Button } from '@/components/ui/Button';
 import styles from './Flash.module.css';
 
 type SwipeNoticesProps = {
@@ -117,9 +118,9 @@ function NoticeItem({
             <Alert tone={state.status === 'success' ? 'success' : 'error'}>{state.message}</Alert>
           ) : null}
           <div>
-            <button type="submit" className={styles.primaryButton} disabled={pending}>
+            <Button type="submit" disabled={pending}>
               {pending ? t('submitting') : t('submit')}
-            </button>
+            </Button>
           </div>
           <p className={styles.reactionsNote}>
             {t('appealUntil', { when: formatDateTime(notice.appealUntil, locale) })}

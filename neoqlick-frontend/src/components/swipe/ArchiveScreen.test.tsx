@@ -10,7 +10,17 @@ const deleteSome = vi.hoisted(() => vi.fn());
 const deleteAllStep = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh }),
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={`/en${href}`} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
     `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
@@ -142,12 +152,19 @@ describe('the Archive grid', () => {
 
   it('says it is empty, and offers the first page when a later one is', async () => {
     await render({ items: [] });
+    // A title, one sentence and one action: the way to a first Flash.
+    expect(container.querySelector('h2')?.textContent).toBe('Swipe.archive.emptyTitle');
     expect(text()).toContain('Swipe.archive.empty');
+    expect(container.querySelector('a[href="/en/swipe/create"]')?.textContent).toBe(
+      'Swipe.archive.emptyAction',
+    );
     expect(button('Swipe.archive.select')).toBeUndefined();
+    // A page past the last one: the one action is the way back, not a new Flash.
     await render({ items: [], page: 3, totalPages: 3 });
     expect(container.querySelector('a[href="/en/archive"]')?.textContent).toBe(
       'Swipe.archive.firstPage',
     );
+    expect(container.querySelector('a[href="/en/swipe/create"]')).toBeNull();
   });
 });
 

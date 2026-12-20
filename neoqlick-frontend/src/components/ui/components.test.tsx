@@ -86,6 +86,19 @@ describe('Card interactive', () => {
   });
 });
 
+describe('Card sizes and tones', () => {
+  it('is the page card by default, a compact one among others, and soft on request', () => {
+    expect(renderToStaticMarkup(<Card>x</Card>)).toBe('<div class="card">x</div>');
+    expect(
+      renderToStaticMarkup(
+        <Card as="li" compact tone="blush" className="mine">
+          x
+        </Card>,
+      ),
+    ).toBe('<li class="card compact blush mine">x</li>');
+  });
+});
+
 describe('FilterBar', () => {
   it('is a GET form in a search landmark, the actions last', () => {
     const html = renderToStaticMarkup(
@@ -111,6 +124,30 @@ describe('FilterBar', () => {
   });
 });
 
+describe('EmptyState compact', () => {
+  it('has no icon and no frame of its own, for a list inside a panel or a dropdown', () => {
+    const html = renderToStaticMarkup(
+      <EmptyState
+        compact
+        headingLevel={3}
+        title="Nothing here right now"
+        body="No open appeals."
+      />,
+    );
+    expect(html).toBe(
+      '<div class="empty compact" data-empty-state=""><h3 class="title">Nothing here right now</h3><p class="body">No open appeals.</p></div>',
+    );
+  });
+
+  it('takes an icon even when compact, and never more than one action', () => {
+    const html = renderToStaticMarkup(
+      <EmptyState compact title="t" icon={<i />} action={<button type="button">Go</button>} />,
+    );
+    expect(html).toContain('<span class="icon" aria-hidden="true"><i></i></span>');
+    expect(html.match(/<button /g)).toHaveLength(1);
+  });
+});
+
 describe('EmptyState', () => {
   it('shows the brand symbol, title, text and one action', () => {
     const html = renderToStaticMarkup(
@@ -129,7 +166,9 @@ describe('EmptyState', () => {
 
   it('leaves the icon out with null, uses another, and an h3 when asked', () => {
     const none = renderToStaticMarkup(<EmptyState title="Nothing" icon={null} headingLevel={3} />);
-    expect(none).toBe('<div class="empty"><h3 class="title">Nothing</h3></div>');
+    expect(none).toBe(
+      '<div class="empty" data-empty-state=""><h3 class="title">Nothing</h3></div>',
+    );
     const own = renderToStaticMarkup(<EmptyState title="Nothing" icon={<b>!</b>} />);
     expect(own).toContain('<span class="icon" aria-hidden="true"><b>!</b></span>');
   });

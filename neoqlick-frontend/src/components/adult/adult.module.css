@@ -88,18 +88,17 @@ p + .warning {
   /* As wide as the column (a grid would shrink it to its content); the page container sets the width. */
   width: 100%;
   margin-block: var(--space-6);
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
+  padding: var(--card-padding);
+  border-radius: var(--card-radius);
   background: var(--surface-raised);
   color: var(--text);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-md);
+  border: var(--card-border);
+  box-shadow: var(--card-shadow);
 }
 
 @media (max-width: 40rem) {
   .panel {
     margin-block: var(--space-4);
-    padding: var(--space-4);
   }
 }
 

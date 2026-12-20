@@ -114,72 +114,99 @@ const CLIPPED_ON_PURPOSE: string[] = [
 ];
 
 /**
+ * A block that runs from edge to edge of the screen inside `main` on purpose (the portal's hero and
+ * closing band): it is excused from the container check, never from the screen one. The page marks
+ * it with `data-bleed`; no class name is ever a reason.
+ */
+const FULL_BLEED = '[data-bleed]';
+
+/**
  * The page is no wider than the screen, and no visible box reaches past its right edge or past the
  * content box of the page's container (the `main` element's box less its padding): a count that
- * runs 8 px past the map is as much a fault as one that runs off the screen.
+ * runs 8 px past the map is as much a fault as one that runs off the screen. A box that cuts its
+ * own text on purpose (`overflow-x: hidden` or `clip` with `text-overflow: ellipsis`) is measured
+ * by its own box: the text it hides is not past anything.
  */
 export async function overflow(page: Page): Promise<string[]> {
-  return page.evaluate((CLIPPED) => {
-    const view = document.documentElement.clientWidth;
-    const out: string[] = [];
-    if (document.documentElement.scrollWidth > view) {
-      out.push(`page ${document.documentElement.scrollWidth} > ${view}`);
-    }
-    const main = document.querySelector('main');
-    let from = -Infinity;
-    let to = Infinity;
-    if (main) {
-      const box = main.getBoundingClientRect();
-      const style = getComputedStyle(main);
-      from = box.left + parseFloat(style.paddingLeft);
-      to = box.right - parseFloat(style.paddingRight);
-    }
-    // Inside something that scrolls sideways on purpose, one clipped on purpose (listed: `hidden`
-    // and `clip` do not pass silently), or fixed; or itself such a box.
-    const excused = (el: Element) => {
-      if (CLIPPED.some((name) => el.matches(name))) return true;
-      for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        if (/(auto|scroll)/.test(style.overflowX)) return true;
-        if (/(hidden|clip)/.test(style.overflowX) && CLIPPED.some((name) => node.matches(name)))
-          return true;
-        if (style.position === 'fixed') return true;
-        if (style.visibility === 'hidden' || style.display === 'none') return true;
+  return page.evaluate(
+    ([CLIPPED, BLEED]) => {
+      const view = document.documentElement.clientWidth;
+      const out: string[] = [];
+      if (document.documentElement.scrollWidth > view) {
+        out.push(`page ${document.documentElement.scrollWidth} > ${view}`);
       }
-      return false;
-    };
-    for (const el of document.querySelectorAll('body *')) {
-      if (el.closest('.skip-link')) continue;
-      const box = el.getBoundingClientRect();
-      if (box.width === 0) continue;
-      // The text a box holds may run past the box itself (a nowrap line in a narrow box).
-      let right = box.right;
-      let left = box.left;
-      // (not a 1 px box that clips its text, as the visually-hidden class does)
-      if (
-        box.width > 1 &&
-        [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
-      ) {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const text = range.getBoundingClientRect();
-        if (text.width > 0) {
-          right = Math.max(right, text.right);
-          left = Math.min(left, text.left);
+      const main = document.querySelector('main');
+      let from = -Infinity;
+      let to = Infinity;
+      if (main) {
+        const box = main.getBoundingClientRect();
+        const style = getComputedStyle(main);
+        from = box.left + parseFloat(style.paddingLeft);
+        to = box.right - parseFloat(style.paddingRight);
+      }
+      // Inside something that scrolls sideways on purpose, one clipped on purpose (listed: `hidden`
+      // and `clip` do not pass silently), or fixed; or itself such a box.
+      const excused = (el: Element) => {
+        if (CLIPPED.some((name) => el.matches(name))) return true;
+        for (
+          let node = el.parentElement;
+          node && node !== document.body;
+          node = node.parentElement
+        ) {
+          const style = getComputedStyle(node);
+          if (/(auto|scroll)/.test(style.overflowX)) return true;
+          if (/(hidden|clip)/.test(style.overflowX) && CLIPPED.some((name) => node.matches(name)))
+            return true;
+          if (style.position === 'fixed') return true;
+          if (style.visibility === 'hidden' || style.display === 'none') return true;
         }
+        return false;
+      };
+      for (const el of document.querySelectorAll('body *')) {
+        if (el.closest('.skip-link')) continue;
+        const box = el.getBoundingClientRect();
+        if (box.width === 0) continue;
+        // The text a box holds may run past the box itself (a nowrap line in a narrow box).
+        let right = box.right;
+        let left = box.left;
+        // (not a 1 px box that clips its text, as the visually-hidden class does)
+        if (
+          box.width > 1 &&
+          [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
+        ) {
+          // Its own text only: what a child holds (a visually-hidden label, clipped to a pixel)
+          // is measured by that child.
+          for (const node of el.childNodes) {
+            if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+            const range = document.createRange();
+            range.selectNode(node);
+            const text = range.getBoundingClientRect();
+            if (text.width > 0) {
+              right = Math.max(right, text.right);
+              left = Math.min(left, text.left);
+            }
+          }
+        }
+        const style = getComputedStyle(el);
+        // A box that ends its text with an ellipsis clips it on purpose: its own box is what counts.
+        if (/(hidden|clip)/.test(style.overflowX) && style.textOverflow === 'ellipsis') {
+          right = box.right;
+          left = box.left;
+        }
+        const rect = { left, right };
+        if (style.position === 'fixed' || style.visibility === 'hidden') continue;
+        const inMain = main?.contains(el) && el !== main;
+        const pastScreen = rect.right > view + 1 || rect.left < -1;
+        const bleeding = el.closest(BLEED) !== null;
+        const pastContainer = inMain && !bleeding && (rect.right > to + 1 || rect.left < from - 1);
+        if (!pastScreen && !pastContainer) continue;
+        if (excused(el)) continue;
+        out.push(
+          `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)} ${Math.round(rect.left)}..${Math.round(rect.right)} (${pastScreen ? 'screen' : 'container'} ${Math.round(from)}..${Math.round(to)})`,
+        );
       }
-      const rect = { left, right };
-      const style = getComputedStyle(el);
-      if (style.position === 'fixed' || style.visibility === 'hidden') continue;
-      const inMain = main?.contains(el) && el !== main;
-      const pastScreen = rect.right > view + 1 || rect.left < -1;
-      const pastContainer = inMain && (rect.right > to + 1 || rect.left < from - 1);
-      if (!pastScreen && !pastContainer) continue;
-      if (excused(el)) continue;
-      out.push(
-        `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)} ${Math.round(rect.left)}..${Math.round(rect.right)} (${pastScreen ? 'screen' : 'container'} ${Math.round(from)}..${Math.round(to)})`,
-      );
-    }
-    return out.slice(0, 5);
-  }, CLIPPED_ON_PURPOSE);
+      return out.slice(0, 5);
+    },
+    [CLIPPED_ON_PURPOSE, FULL_BLEED] as const,
+  );
 }

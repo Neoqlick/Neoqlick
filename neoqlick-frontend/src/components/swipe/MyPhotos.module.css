@@ -174,44 +174,6 @@
   font-weight: 600;
 }
 
-.secondary,
-.danger {
-  min-height: 44px;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.secondary {
-  border: 1.5px solid var(--line-strong);
-  background: var(--surface-raised);
-  color: var(--text);
-}
-
-.secondary:hover {
-  border-color: var(--link);
-}
-
-.danger {
-  border: 1.5px solid var(--danger);
-  background: var(--danger);
-  color: var(--color-white);
-}
-
-.secondary:focus-visible,
-.danger:focus-visible {
-  outline: 3px solid var(--text);
-  outline-offset: 2px;
-}
-
-.secondary:disabled,
-.danger:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 /* The old mark: a quiet notice above the grid, a badge on each marked photo, a Replace section. */
 
 .oldMarkNotice {

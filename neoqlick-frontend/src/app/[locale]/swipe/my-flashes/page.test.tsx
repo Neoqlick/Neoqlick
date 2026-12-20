@@ -182,7 +182,9 @@ describe('the page when Flash is on for the person', () => {
   it('shows the empty list and the way to a new Flash, never a form', async () => {
     const html = await render();
     expect(html).toContain('data-title="Swipe.flash.mine.title"');
-    expect(html).toContain('<a href="/swipe/create"');
+    // One empty state: a title, a sentence, and the one way to a new Flash (no second button).
+    expect(html).toContain('Swipe.flash.mine.emptyTitle');
+    expect(html.match(/<a href="\/swipe\/create"/g)).toHaveLength(1);
     expect(html).toContain('Swipe.flash.mine.empty');
     expect(html).not.toContain('<form');
   });

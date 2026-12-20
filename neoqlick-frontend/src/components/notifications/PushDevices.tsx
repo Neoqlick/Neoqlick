@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { getTranslations } from 'next-intl/server';
 import { ActionForm } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
@@ -60,9 +61,9 @@ export async function PushDevices({
                       </SubmitButton>
                     </ActionForm>
                   ) : (
-                    <a href={appSettingsUrl(app, locale)}>
+                    <Button href={appSettingsUrl(app, locale)} variant="link">
                       {t('pushTurnOnIn', { app: appName(app) })}
-                    </a>
+                    </Button>
                   )}
                 </li>
               );

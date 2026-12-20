@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
-import { LoadingRegion, Skeleton } from './Skeleton';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { LoadingRegion, Skeleton, SkeletonCards } from './Skeleton';
 
 type Messages = Record<string, Record<string, unknown>>;
 
@@ -38,5 +40,52 @@ describe('Skeleton', () => {
     const html = renderToStaticMarkup(<Skeleton width="4rem" height="2rem" shape="pill" />);
     expect(html).toContain('width:4rem');
     expect(html).toContain('height:2rem');
+  });
+});
+
+describe('a region that is loading', () => {
+  it('says it is busy', async () => {
+    expect(await render(en as Messages)).toMatch(/<div class="[^"]*region[^"]*" aria-busy="true">/);
+  });
+});
+
+describe('SkeletonCards', () => {
+  it('draws the cards of a list with the shape of the real ones, one list item each', () => {
+    const html = renderToStaticMarkup(<SkeletonCards count={3} lines={2} />);
+    expect(html.match(/<li class="[^"]*card[^"]*bordered[^"]*compact[^"]*">/g)).toHaveLength(3);
+    // A title line and two lines under it, in each card.
+    expect(html.match(/<span class="[^"]*block/g)).toHaveLength(9);
+  });
+});
+
+// The inbox and the notification centres work without JavaScript (their filters are links and
+// "mark all as read" is a form): a streamed fallback is swapped for the page by a script, so
+// without one it would stay on screen. They have no `loading.tsx`.
+describe('the pages that work without JavaScript have no streamed fallback', () => {
+  const APP = join(import.meta.dirname, '..', '..', 'app', '[locale]');
+  it.each([
+    'account/inbox',
+    'cruising/notifications',
+    'swipe/notifications',
+    'videochat/notifications',
+  ])('%s has no loading.tsx', (route) => {
+    expect(existsSync(join(APP, route, 'loading.tsx'))).toBe(false);
+  });
+});
+
+describe('the lists that can be empty show a skeleton while they load', () => {
+  const APP = join(import.meta.dirname, '..', '..', 'app', '[locale]');
+  it.each([
+    'cruising/favorites',
+    'cruising/my-spots',
+    'cruising/meetups',
+    'cruising/rooms',
+    'cruising/trips',
+    'cruising/messages/(list)',
+    'swipe/matches/(list)',
+    'swipe/my-flashes',
+    'videochat/contacts',
+  ])('%s has a loading.tsx', (route) => {
+    expect(existsSync(join(APP, route, 'loading.tsx'))).toBe(true);
   });
 });

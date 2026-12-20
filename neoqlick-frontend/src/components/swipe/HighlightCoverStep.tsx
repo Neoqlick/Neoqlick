@@ -14,6 +14,7 @@ import {
 import { COVER_CROP } from '@/lib/swipe-highlights';
 import { readPhotoSize } from './compress';
 import { PhotoCropper } from './PhotoCropper';
+import { Button } from '@/components/ui/Button';
 import styles from './Highlights.module.css';
 
 type Source =
@@ -158,25 +159,24 @@ export function HighlightCoverStep({
         </p>
       ) : null}
       <div className={styles.pickerActions}>
-        <button
+        <Button
           type="button"
-          className={styles.primary}
           disabled={busy || source.state !== 'ready' || tooSmall}
           onClick={submitCrop}
         >
           {busy ? t('saving') : submitLabel}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={styles.ghost}
+          variant="secondary"
           disabled={busy}
           onClick={() => onSubmit(coverId, undefined)}
         >
           {t('useWhole')}
-        </button>
-        <button type="button" className={styles.ghost} disabled={busy} onClick={onBack}>
+        </Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onBack}>
           {t('back')}
-        </button>
+        </Button>
       </div>
     </div>
   );

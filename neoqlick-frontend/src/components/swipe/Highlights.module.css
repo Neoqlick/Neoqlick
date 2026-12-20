@@ -2,64 +2,6 @@
    Brand tokens only. The picker lives inside the viewer's light bottom sheet; the grid and the
    circles live on the app's own pages. */
 
-/* ---- Buttons --------------------------------------------------------------------------------- */
-
-.primary,
-.ghost,
-.danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 var(--space-5);
-  border: 2px solid transparent;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: var(--text-ui);
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.primary {
-  background: var(--color-brand);
-  color: var(--color-white);
-}
-
-.primary:hover:not(:disabled) {
-  background: var(--color-brand-dark);
-}
-
-.ghost {
-  background: transparent;
-  border-color: var(--line-hover);
-  color: var(--text);
-}
-
-.ghost:hover:not(:disabled) {
-  background: var(--surface-soft);
-}
-
-.danger {
-  background: var(--color-danger);
-  color: var(--color-white);
-}
-
-.danger:hover:not(:disabled) {
-  background: var(--color-danger-hover);
-}
-
-.primary:disabled,
-.ghost:disabled,
-.danger:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.primary:focus-visible,
-.ghost:focus-visible,
-.danger:focus-visible,
 .circleButton:focus-visible,
 .circleLink:focus-visible,
 .circleMenu:focus-visible,
@@ -469,9 +411,4 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .primary,
-  .ghost,
-  .danger {
-    transition: none;
-  }
 }

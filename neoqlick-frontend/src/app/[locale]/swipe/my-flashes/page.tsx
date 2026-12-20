@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { MeShell } from '@/components/app/MeShell';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import meStyles from '@/components/app/MeSections.module.css';
 import { MyFlashes, type FlashRow } from '@/components/swipe/MyFlashes';
 import styles from '@/components/swipe/Flash.module.css';
@@ -113,34 +115,43 @@ export default async function SwipeMyFlashesPage({
 
   return (
     <MeShell title={t('mine.title')}>
-      <p>
-        <Link href="/swipe/create" className={buttonClassName({ variant: 'primary' })}>
-          {t('mine.newLink')}
-        </Link>
-      </p>
+      {rows !== null && rows.length === 0 ? (
+        <EmptyState
+          title={t('mine.emptyTitle')}
+          body={t('mine.empty')}
+          action={<Button href="/swipe/create">{t('mine.newLink')}</Button>}
+        />
+      ) : (
+        <>
+          <p>
+            <Link href="/swipe/create" className={buttonClassName({ variant: 'primary' })}>
+              {t('mine.newLink')}
+            </Link>
+          </p>
 
-      <section className={meStyles.panel} aria-labelledby="flash-mine">
-        <h2 id="flash-mine" className={meStyles.panelTitle}>
-          {t('mine.title')}
-        </h2>
-        <p>
-          <Link href="/swipe/archive" className="link-alone">
-            {t('mine.archiveLink')} →
-          </Link>
-        </p>
-        {rows === null ? (
-          <p role="alert">{t('mine.loadError')}</p>
-        ) : rows.length === 0 ? (
-          <p className={meStyles.muted}>{t('mine.empty')}</p>
-        ) : (
-          <MyFlashes
-            locale={locale}
-            flashes={rows}
-            endsAt={nextEnd(rows, now)}
-            viewBaseHref={viewBaseHref}
-          />
-        )}
-      </section>
+          <section className={meStyles.panel} aria-labelledby="flash-mine">
+            {/* The page's own title says "My Flashes": the panel's is for screen readers. */}
+            <h2 id="flash-mine" className="visually-hidden">
+              {t('mine.title')}
+            </h2>
+            <p>
+              <Link href="/swipe/archive" className="link-alone">
+                {t('mine.archiveLink')} →
+              </Link>
+            </p>
+            {rows === null ? (
+              <p role="alert">{t('mine.loadError')}</p>
+            ) : (
+              <MyFlashes
+                locale={locale}
+                flashes={rows}
+                endsAt={nextEnd(rows, now)}
+                viewBaseHref={viewBaseHref}
+              />
+            )}
+          </section>
+        </>
+      )}
     </MeShell>
   );
 }

@@ -256,17 +256,11 @@
 .item {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  padding: var(--card-padding);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
-}
-
-@media (min-width: 48rem) {
-  .item {
-    padding: var(--space-5);
-  }
+  box-shadow: var(--card-shadow);
 }
 
 .itemTitle {
@@ -679,38 +673,6 @@
   background: var(--surface-soft);
   color: var(--link-strong);
   font-weight: 600;
-}
-
-/* The notices page's button (the viewer has its own file, FlashViewer.module.css). */
-.primaryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 var(--space-5);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand);
-  color: var(--color-white);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--transition-fast);
-}
-
-.primaryButton:hover:not(:disabled) {
-  background: var(--color-brand-dark);
-}
-
-.primaryButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.primaryButton:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .errorText {

@@ -40,9 +40,9 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <p>
-        <Link href={meHref('notifications', 'me-favorites')} className={adult.inlineLink}>
+        <Button href={meHref('notifications', 'me-favorites')} variant="link">
           {t('alertsLink')}
-        </Link>
+        </Button>
       </p>
       {favorites.length === 0 ? (
         <EmptyState

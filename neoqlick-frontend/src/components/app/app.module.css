@@ -45,9 +45,10 @@
 
 .panel {
   background: var(--surface-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: var(--card-padding);
 }
 
 /* Text in a panel, then what follows it (buttons, a form, a list): give the group some air. */
@@ -71,7 +72,7 @@
 }
 
 .panelTitle {
-  font-size: var(--text-h3);
+  font-size: var(--card-title-size);
   letter-spacing: -0.02em;
   margin-bottom: var(--space-4);
 }
@@ -367,7 +368,7 @@
 }
 
 .cardTitle {
-  font-size: 1.2rem;
+  font-size: var(--card-title-size);
   letter-spacing: -0.02em;
 }
 

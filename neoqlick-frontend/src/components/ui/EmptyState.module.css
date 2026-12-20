@@ -5,7 +5,7 @@
   gap: var(--space-3);
   padding: var(--space-8);
   border: 1.5px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--card-radius);
   background: var(--surface-raised);
 }
 
@@ -13,6 +13,14 @@
   .empty {
     padding: var(--space-6) var(--space-5);
   }
+}
+
+/* A list inside a panel or a dropdown: the panel is the frame. */
+.compact {
+  padding: var(--space-3) 0;
+  border: 0;
+  background: transparent;
+  gap: var(--space-1);
 }
 
 .icon {
@@ -30,8 +38,13 @@
 
 .title {
   margin: 0;
-  font-size: 1.25rem;
+  font-family: var(--font-family-display);
+  font-size: var(--card-title-size);
   letter-spacing: -0.02em;
+}
+
+.compact .title {
+  font-size: var(--text-body);
 }
 
 .body {
