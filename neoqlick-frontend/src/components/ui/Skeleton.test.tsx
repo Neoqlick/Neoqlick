@@ -58,10 +58,12 @@ describe('SkeletonCards', () => {
   });
 });
 
-// A page whose forms are Server Actions, and every indexed page, has no `loading.tsx`: a streamed
+// A page with a form that works without JavaScript (a plain Server Action `<form>`, not one behind a
+// client dialog), and every indexed page, has no `loading.tsx`: a streamed
 // fallback is swapped for the page by a script, so without one it stays on screen. A `loading.tsx`
 // also covers every route under it (a bad id would answer 200, not 404): a list one sits in a
-// `(list)` route group. Cruising's favourites, spots, meetups, rooms and trips are such pages.
+// `(list)` route group. Cruising's favourites, spots, meetups, rooms and trips, Videochat's contacts,
+// room and `me` pages and Swipe's `me` pages are such pages.
 describe('the pages that work without JavaScript have no streamed fallback', () => {
   const APP = join(import.meta.dirname, '..', '..', 'app', '[locale]');
   it.each([
@@ -74,6 +76,10 @@ describe('the pages that work without JavaScript have no streamed fallback', () 
     'cruising/meetups',
     'cruising/rooms',
     'cruising/trips',
+    'videochat/contacts',
+    'videochat/me',
+    'videochat/room',
+    'swipe/me',
   ])('%s has no loading.tsx', (route) => {
     expect(existsSync(join(APP, route, 'loading.tsx'))).toBe(false);
   });
@@ -81,12 +87,10 @@ describe('the pages that work without JavaScript have no streamed fallback', () 
 
 describe('the lists that can be empty show a skeleton while they load', () => {
   const APP = join(import.meta.dirname, '..', '..', 'app', '[locale]');
-  it.each([
-    'cruising/messages/(list)',
-    'swipe/matches/(list)',
-    'swipe/my-flashes',
-    'videochat/contacts',
-  ])('%s has a loading.tsx', (route) => {
-    expect(existsSync(join(APP, route, 'loading.tsx'))).toBe(true);
-  });
+  it.each(['cruising/messages/(list)', 'swipe/matches/(list)', 'swipe/my-flashes'])(
+    '%s has a loading.tsx',
+    (route) => {
+      expect(existsSync(join(APP, route, 'loading.tsx'))).toBe(true);
+    },
+  );
 });
