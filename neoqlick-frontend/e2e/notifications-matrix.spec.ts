@@ -1,0 +1,157 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { VIDEOCHAT_TERMS_VERSION } from '../src/lib/videochat-terms';
+import {
+  accountUrl,
+  API_URL,
+  createNeoqlickUser,
+  deleteNeoqlickUser,
+  neoqlickUrl,
+  runTag,
+  type NeoqlickUser,
+} from './helpers';
+
+/*
+ * The account's notification page is a matrix: one row per event, grouped by app, with two
+ * switches (Centre and Push), one save for the whole page and a reason under every switch that is
+ * locked. At 390 and 1280 px: the page is short, each row keeps its two switches on its line, the
+ * save bar is on screen, and a toggle that is saved is still there after a reload.
+ */
+
+const SIZES = [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+];
+
+const tag = runTag();
+const member: NeoqlickUser = {
+  name: `Matrix ${tag}`,
+  email: `matrix-${tag}@neoqlick.test`,
+  password: 'matrix-pass-12345',
+};
+let token = '';
+
+test.beforeAll(async ({ request }) => {
+  token = await createNeoqlickUser(request, member);
+  const auth = { Authorization: `Bearer ${token}` };
+  for (const app of ['cruising', 'swipe', 'videochat']) {
+    const status = await request.get(`${API_URL}/${app}/me`, { headers: auth });
+    const told = ((await status.json()) as { termsVersion?: string }).termsVersion;
+    const entered = await request.put(`${API_URL}/${app}/me`, {
+      headers: auth,
+      data: {
+        acceptTerms: true,
+        consentSpecialData: true,
+        termsVersion: told || VIDEOCHAT_TERMS_VERSION,
+      },
+    });
+    expect(entered.ok(), `${app} entered`).toBeTruthy();
+  }
+  // Swipe's emails belong to a profile: a date and a gender are enough for it to exist.
+  await request.patch(`${API_URL}/cruising/profile`, { headers: auth, data: {} });
+});
+
+test.afterAll(async ({ request }) => {
+  await deleteNeoqlickUser(request, member);
+});
+
+async function signedIn(context: BrowserContext, baseURL: string | undefined) {
+  await context.addCookies([
+    { name: 'cq_at', value: token, url: neoqlickUrl('account', baseURL), httpOnly: true },
+  ]);
+}
+
+/** The vertical middle of an element, to see two controls on one line. */
+const middle = async (page: Page, selector: ReturnType<Page['locator']>) => {
+  const box = (await selector.boundingBox())!;
+  return box.y + box.height / 2;
+};
+
+for (const size of SIZES) {
+  test.describe(`${size.width} px`, () => {
+    test.use({ viewport: size, isMobile: size.width < 600, hasTouch: size.width < 600 });
+
+    test('is a short matrix with one save, locked switches say why, and a save persists', async ({
+      page,
+      request,
+      baseURL,
+    }) => {
+      await signedIn(page.context(), baseURL);
+      await page.goto(accountUrl('/es/notifications', baseURL));
+      const cruising = page.getByRole('region', { name: /Cruising/ });
+      await expect(cruising.getByRole('table')).toBeVisible();
+
+      // One save button for the page, not one per app.
+      await expect(page.getByRole('button', { name: 'Guardar cambios', exact: true })).toHaveCount(
+        1,
+      );
+      // Each event is a row with the two columns, and the page is no longer a wall of checkboxes.
+      await expect(cruising.getByRole('columnheader', { name: 'Centro' })).toBeVisible();
+      await expect(cruising.getByRole('columnheader', { name: 'Push' })).toBeVisible();
+
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(
+        size.width < 600 ? 5200 : 4000,
+      );
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        size.width,
+      );
+
+      // Both switches of a row sit on the row's own line, and each is a 44 px target.
+      const messages = cruising.getByRole('row', { name: /Mensajes/ });
+      const centre = messages.getByLabel('Mensajes: Centro');
+      const push = messages.getByLabel('Mensajes: Push');
+      const line = await middle(page, messages.getByRole('rowheader'));
+      expect(Math.abs((await middle(page, centre)) - line)).toBeLessThan(24);
+      expect(Math.abs((await middle(page, push)) - line)).toBeLessThan(24);
+      const hit = (await centre.boundingBox())!;
+      expect(hit.width).toBeGreaterThanOrEqual(44);
+      expect(hit.height).toBeGreaterThanOrEqual(44);
+
+      // A mandatory event's centre switch is locked and says so; the push of an app whose push is
+      // off is locked and says so, once per switch.
+      const published = cruising.getByRole('row', { name: /Tu sitio se ha publicado/ });
+      await expect(published.getByLabel('Tu sitio se ha publicado: Centro')).toBeDisabled();
+      await expect(published.getByText('Obligatorio')).toBeVisible();
+      await expect(messages.getByText('Desactivado', { exact: true })).toBeVisible();
+      await expect(push).toBeDisabled();
+
+      // The save bar is on the screen from the top of a long page, at the button's own width, on
+      // the right.
+      const save = page.getByRole('button', { name: 'Guardar cambios', exact: true });
+      await expect(save).toBeInViewport();
+      const bar = (await save.boundingBox())!;
+      expect(bar.width).toBeLessThan(size.width * 0.6);
+      expect(bar.x + bar.width).toBeGreaterThan(size.width - 48);
+
+      // Toggle a centre switch and an email, set the limit, save, reload: it is all still there.
+      await centre.uncheck();
+      await cruising.getByLabel('Correos sobre mis mensajes y mis sitios').uncheck();
+      await page.getByLabel('Límite diario de push').fill('30');
+      await save.click();
+      await expect(page.getByText('Guardado.').first()).toBeVisible();
+      await page.reload();
+      const after = page
+        .getByRole('region', { name: /Cruising/ })
+        .getByRole('row', { name: /Mensajes/ });
+      await expect(after.getByLabel('Mensajes: Centro')).not.toBeChecked();
+      await expect(page.getByLabel('Correos sobre mis mensajes y mis sitios')).not.toBeChecked();
+      await expect(page.getByLabel('Límite diario de push')).toHaveValue('30');
+
+      // And it is what the API holds; a save never touched the kinds it did not show.
+      const preferences = await request.get(`${API_URL}/notifications/preferences`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const { kinds, settings } = (await preferences.json()) as {
+        kinds: { app: string; kind: string; centre: boolean }[];
+        settings: { dailyLimit: number };
+      };
+      expect(settings.dailyLimit).toBe(30);
+      expect(kinds.find((k) => k.app === 'CRUISING' && k.kind === 'MESSAGE')?.centre).toBe(false);
+      expect(kinds.find((k) => k.app === 'CRUISING' && k.kind === 'WINK')?.centre).toBe(true);
+
+      // Put it back for the other size.
+      await after.getByLabel('Mensajes: Centro').check();
+      await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+      await expect(page.getByText('Guardado.').first()).toBeVisible();
+    });
+  });
+}

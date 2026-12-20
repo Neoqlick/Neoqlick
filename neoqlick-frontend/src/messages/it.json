@@ -317,7 +317,17 @@
           "INCOMING_CALL": "Chiamate in arrivo",
           "GROUP_INVITE": "Inviti a chiamate di gruppo"
         }
-      }
+      },
+      "eventColumn": "Evento",
+      "centreColumn": "Centro",
+      "pushColumn": "Push",
+      "reasonRequired": "Obbligatorio",
+      "reasonPushOff": "Disattivato",
+      "reasonNoPush": "Non invia mai push",
+      "emailsTitle": "Email",
+      "pushAppsTitle": "Push per app",
+      "pushOffNote": "Il push di {app} è disattivato, quindi i suoi interruttori push sono bloccati. Riattivalo da {app}, su questo dispositivo.",
+      "rowLabel": "{event}: {column}"
     }
   },
   "LocaleSwitcher": {
@@ -3548,7 +3558,7 @@
       "lead": "Ciò che conserviamo su di te, in un file, e la chiusura del tuo account."
     },
     "notifications": {
-      "lead": "Ogni email facoltativa e il modo in cui ti arrivano le notifiche di ogni app. Il push di un dispositivo si attiva dentro ogni app.",
+      "lead": "Ogni email facoltativa e il modo in cui ti arrivano le notifiche di ogni app.",
       "none": "Nessuna delle app che usi invia email facoltative.",
       "cruisingEmailAlerts": "Email sui miei messaggi e sui miei spot",
       "cruisingFavoriteEmails": "Un’email al giorno sui miei spot preferiti",

@@ -7,7 +7,13 @@ import { useEffect, useRef } from 'react';
  * only ever what the browser says, never taken from the IP or a position, and without JavaScript
  * the field stays at the zone already stored.
  */
-export function TimeZoneField({ stored }: { stored: string | null }) {
+export function TimeZoneField({
+  stored,
+  name = 'timeZone',
+}: {
+  stored: string | null;
+  name?: string;
+}) {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     try {
@@ -17,5 +23,5 @@ export function TimeZoneField({ stored }: { stored: string | null }) {
       // The stored zone, if any, stays.
     }
   }, []);
-  return <input ref={field} type="hidden" name="timeZone" defaultValue={stored ?? ''} />;
+  return <input ref={field} type="hidden" name={name} defaultValue={stored ?? ''} />;
 }

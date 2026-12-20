@@ -317,7 +317,17 @@
           "INCOMING_CALL": "Appels entrants",
           "GROUP_INVITE": "Invitations à un appel de groupe"
         }
-      }
+      },
+      "eventColumn": "Événement",
+      "centreColumn": "Centre",
+      "pushColumn": "Push",
+      "reasonRequired": "Obligatoire",
+      "reasonPushOff": "Désactivé",
+      "reasonNoPush": "N’envoie jamais de push",
+      "emailsTitle": "E-mails",
+      "pushAppsTitle": "Push par app",
+      "pushOffNote": "Le push de {app} est désactivé, ses interrupteurs de push sont donc verrouillés. Réactive-le depuis {app}, sur cet appareil.",
+      "rowLabel": "{event} : {column}"
     }
   },
   "LocaleSwitcher": {
@@ -3548,7 +3558,7 @@
       "lead": "Ce que nous conservons sur toi, dans un fichier, et la fermeture de ton compte."
     },
     "notifications": {
-      "lead": "Chaque e-mail facultatif, et la façon dont les notifications de chaque app te parviennent. Le push d’un appareil s’active dans chaque app.",
+      "lead": "Chaque e-mail facultatif, et la façon dont les notifications de chaque app te parviennent.",
       "none": "Aucune des applis que tu utilises n’envoie d’e-mails facultatifs.",
       "cruisingEmailAlerts": "E-mails sur mes messages et mes spots",
       "cruisingFavoriteEmails": "Un e-mail quotidien sur mes spots favoris",

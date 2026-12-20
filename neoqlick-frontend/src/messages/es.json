@@ -323,7 +323,7 @@
       "lead": "Lo que guardamos sobre ti, en un archivo, y cerrar tu cuenta."
     },
     "notifications": {
-      "lead": "Cada correo opcional y cómo te llegan las notificaciones de cada app. El push se activa para un dispositivo dentro de cada app.",
+      "lead": "Cada correo opcional y cómo te llegan las notificaciones de cada app.",
       "none": "Ninguna de las apps que usas envía correos opcionales.",
       "cruisingEmailAlerts": "Correos sobre mis mensajes y mis sitios",
       "cruisingFavoriteEmails": "Un correo diario sobre mis sitios favoritos",
@@ -1583,7 +1583,17 @@
           "INCOMING_CALL": "Llamadas entrantes",
           "GROUP_INVITE": "Invitaciones a llamadas en grupo"
         }
-      }
+      },
+      "eventColumn": "Evento",
+      "centreColumn": "Centro",
+      "pushColumn": "Push",
+      "reasonRequired": "Obligatorio",
+      "reasonPushOff": "Desactivado",
+      "reasonNoPush": "Nunca envía push",
+      "emailsTitle": "Correos",
+      "pushAppsTitle": "Push por app",
+      "pushOffNote": "El push de {app} está desactivado, así que sus interruptores de push están bloqueados. Vuelve a activarlo desde {app}, en este dispositivo.",
+      "rowLabel": "{event}: {column}"
     }
   },
   "SwipeTabs": {
