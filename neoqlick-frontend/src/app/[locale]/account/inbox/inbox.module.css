@@ -52,9 +52,10 @@
   grid-template-columns: 1fr auto;
   gap: var(--space-1) var(--space-4);
   align-items: center;
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--card-padding);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
   background: var(--surface-raised);
   color: var(--text);
   text-decoration: none;

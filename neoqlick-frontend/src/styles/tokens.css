@@ -104,6 +104,16 @@
   --radius-lg: 24px;
   --radius-pill: 999px;
 
+  /* The one card (Card, and every list row and panel that looks like one): radius, hairline border,
+     padding (a card that is the whole page, and one among others), shadow, gap and heading. */
+  --card-radius: var(--radius-lg);
+  --card-border: 1px solid var(--line);
+  --card-padding-page: 1.75rem;
+  --card-padding: var(--space-5);
+  --card-gap: var(--space-3);
+  --card-shadow: var(--shadow-sm);
+  --card-title-size: var(--text-h3);
+
   /* Layout */
   /* Page containers (Page): one card, one column, the usual page, what needs room. */
   --page-card: 30rem;
@@ -127,4 +137,11 @@
   /* Motion */
   --transition-fast: 0.15s;
   --transition-base: 0.22s ease;
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --card-padding: var(--space-4);
+    --card-padding-page: var(--space-5);
+  }
 }

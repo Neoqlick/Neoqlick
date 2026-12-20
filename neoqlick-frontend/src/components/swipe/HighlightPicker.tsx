@@ -17,6 +17,8 @@ import {
 } from '@/lib/swipe-highlights';
 import { HighlightCover } from './HighlightCover';
 import { HighlightCoverStep } from './HighlightCoverStep';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './Highlights.module.css';
 
 type HighlightPickerProps = {
@@ -129,16 +131,16 @@ export function HighlightPicker({
           {loadFailed ? (
             <div role="alert" className={styles.pickerError}>
               <p>{t('errors.load')}</p>
-              <button
+              <Button
                 type="button"
-                className={styles.ghost}
+                variant="secondary"
                 onClick={() => {
                   setLoadFailed(false);
                   setReload((n) => n + 1);
                 }}
               >
                 {t('retry')}
-              </button>
+              </Button>
             </div>
           ) : null}
           {mine ? (
@@ -180,16 +182,18 @@ export function HighlightPicker({
               </li>
             </ul>
           ) : null}
-          {mine && mine.length === 0 ? <p className={styles.pickerLead}>{t('none')}</p> : null}
+          {mine && mine.length === 0 ? (
+            <EmptyState compact headingLevel={3} title={t('noneTitle')} body={t('none')} />
+          ) : null}
           {error ? (
             <p role="alert" className={styles.pickerError}>
               {error}
             </p>
           ) : null}
           <div className={styles.pickerActions}>
-            <button type="button" className={styles.ghost} onClick={onClose}>
+            <Button type="button" variant="ghost" onClick={onClose}>
               {t('cancel')}
-            </button>
+            </Button>
           </div>
         </>
       ) : null}
@@ -221,12 +225,10 @@ export function HighlightPicker({
             {t('titleHint', { max: HIGHLIGHT_TITLE_MAX })}
           </p>
           <div className={styles.pickerActions}>
-            <button type="submit" className={styles.primary}>
-              {t('next')}
-            </button>
-            <button type="button" className={styles.ghost} onClick={() => setStep('list')}>
+            <Button type="submit">{t('next')}</Button>
+            <Button type="button" variant="ghost" onClick={() => setStep('list')}>
               {t('back')}
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}

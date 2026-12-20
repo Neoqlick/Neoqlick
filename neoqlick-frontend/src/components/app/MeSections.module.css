@@ -6,26 +6,21 @@
 
 .panel {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--card-gap);
   align-content: start;
   min-width: 0;
-  padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  padding: var(--card-padding);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
   background: var(--surface-raised);
   color: var(--text);
-}
-
-@media (max-width: 40rem) {
-  .panel {
-    padding: var(--space-4);
-  }
 }
 
 .panelTitle {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: var(--text-h3);
+  font-size: var(--card-title-size);
 }
 
 .muted {

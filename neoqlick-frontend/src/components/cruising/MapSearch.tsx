@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import type { CruisingPlaceMatch, CruisingSearch } from '@/lib/api/cruising';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { countryName, SEARCH_MAX_LENGTH, searchText } from '@/lib/cruising';
 import styles from './Cruising.module.css';
 
@@ -11,6 +12,7 @@ export type SearchResultsLabels = {
   places: string;
   spots: string;
   empty: string;
+  emptyHint: string;
   placeCount: (count: number) => string;
 };
 
@@ -26,7 +28,11 @@ type SearchResultsProps = {
 /** What a search found: cities (a button fits the map to them) and spots (links to their page). */
 export function SearchResults({ result, locale, spotBase, labels, onPlace }: SearchResultsProps) {
   if (result.places.length === 0 && result.spots.length === 0) {
-    return <p className={styles.searchEmpty}>{labels.empty}</p>;
+    return (
+      <div className={styles.searchEmpty}>
+        <EmptyState compact headingLevel={3} title={labels.empty} body={labels.emptyHint} />
+      </div>
+    );
   }
   return (
     <div className={styles.searchResults}>
@@ -153,6 +159,7 @@ export function MapSearch({
               places: t('places'),
               spots: t('spots'),
               empty: t('empty', { text: current.text }),
+              emptyHint: t('emptyHint'),
               placeCount: (count) => t('placeCount', { count }),
             }}
             onPlace={(place) => {

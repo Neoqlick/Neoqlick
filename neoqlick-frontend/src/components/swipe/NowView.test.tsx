@@ -98,6 +98,42 @@ describe('NowView', () => {
     expect(out).toContain('Swipe.now.waiting');
   });
 
+  it('says there is no one new, and that no city is open, each as an empty state with a title', () => {
+    const view = (cityList: typeof cities, active: boolean) =>
+      renderToStaticMarkup(
+        <NowView
+          locale="es"
+          cities={cityList}
+          initial={{
+            mine: active
+              ? {
+                  id: 'a1',
+                  cityId: 'ES-madrid',
+                  intention: 'CHAT',
+                  line: null,
+                  expiresAt: new Date(Date.now() + 45 * 60_000).toISOString(),
+                }
+              : null,
+            waiting: false,
+            items: [],
+          }}
+          hasLivePhoto
+          blur={false}
+          startAction={noop}
+          stopAction={noop}
+          refreshAction={noop}
+          interestAction={noop}
+          reportAction={noop}
+        />,
+      );
+    const seen = view(cities, true);
+    expect(seen).toMatch(/<h2 class="[^"]*">Swipe\.now\.emptyTitle<\/h2>/);
+    expect(seen).toContain('Swipe.now.empty<');
+    const closed = view([], false);
+    expect(closed).toMatch(/<h2 class="[^"]*">Swipe\.now\.noCitiesTitle<\/h2>/);
+    expect(closed).toContain('Swipe.now.noCities<');
+  });
+
   it('renders active Now cards with photo, profile link, verified badge and actions', () => {
     const future = new Date(Date.now() + 45 * 60_000).toISOString();
     const out = renderToStaticMarkup(

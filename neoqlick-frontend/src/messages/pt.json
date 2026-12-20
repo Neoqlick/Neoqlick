@@ -1690,7 +1690,7 @@
       },
       "mine": {
         "title": "Os meus Flashes",
-        "empty": "Ainda não publicaste nenhum Flash. Os que publicares aparecerão aqui.",
+        "empty": "Os Flashes que publicares aparecem aqui, com quem os abriu.",
         "loadError": "Não foi possível carregar os teus Flashes. Recarrega a página daqui a pouco.",
         "view": "Ver o meu Flash",
         "viewLabel": "Ver o meu Flash, que termina {when}",
@@ -1730,7 +1730,8 @@
         "deleted": "Flash eliminado.",
         "deleteError": "Não foi possível eliminá-lo. Tenta novamente.",
         "archiveLink": "Abrir o teu arquivo",
-        "newLink": "Publicar um novo Flash"
+        "newLink": "Publicar um novo Flash",
+        "emptyTitle": "Ainda não tens Flashes"
       },
       "viewers": {
         "title": "Quem o abriu",
@@ -1881,9 +1882,9 @@
       "lead": "Vê quem está disponível agora mesmo na tua cidade. Nunca se pede GPS nem localização em direto.",
       "needsPhoto": "Precisas de pelo menos uma foto pública visível no teu perfil para usares o Agora.",
       "goToProfile": "Ir para o meu perfil",
-      "noCities": "Neste momento não há cidades abertas para o Agora.",
+      "noCities": "Volta em breve.",
       "waiting": "Estás ativo. Por privacidade, os cartões aparecem quando há pelo menos 5 pessoas compatíveis ativas nesta cidade.",
-      "empty": "Já viste todas as pessoas ativas nesta cidade neste momento. Volta daqui a alguns minutos.",
+      "empty": "Volta daqui a alguns minutos.",
       "matched": "Há match com {nickname}.",
       "openChat": "Abrir conversa",
       "intentions": {
@@ -1936,7 +1937,9 @@
         "choiceLimit": "Chegaste ao máximo de escolhas desta sessão do Agora.",
         "gone": "Essa pessoa já não está ativa no Agora.",
         "generic": "Algo correu mal. Tenta novamente."
-      }
+      },
+      "emptyTitle": "Por agora já viste toda a gente",
+      "noCitiesTitle": "Ainda não há cidades abertas para o «Agora»"
     },
     "live": {
       "title": "Direto",
@@ -2035,7 +2038,7 @@
       "newLabel": "Novo Destaque",
       "pickerTitle": "Adicionar a um Destaque",
       "pickerLead": "{count, plural, one {Escolhe um Destaque para este Flash, ou cria um novo.} other {Escolhe um Destaque para estes # Flashes, ou cria um novo.}}",
-      "none": "Ainda não tens Destaques. Cria o primeiro com Novo.",
+      "none": "Cria o primeiro com Novo.",
       "addTo": "Adicionar a {title}",
       "added": "Adicionado a {title}.",
       "created": "Destaque {title} criado.",
@@ -2088,7 +2091,8 @@
         "error": "Não foi possível fazê-lo. Tenta novamente.",
         "load": "Não foi possível carregar os teus Destaques.",
         "picture": "Não foi possível carregar a imagem."
-      }
+      },
+      "noneTitle": "Ainda não tens Destaques"
     },
     "archive": {
       "title": "Arquivo",
@@ -2101,7 +2105,7 @@
       "selected": "{count, plural, =0 {Nada selecionado} other {# selecionados}}",
       "delete": "Eliminar",
       "deleteAll": "Eliminar todo o arquivo",
-      "empty": "Ainda nada aqui. Os Flashes que terminam são guardados aqui.",
+      "empty": "Os Flashes que terminam são guardados aqui.",
       "firstPage": "Voltar à primeira página.",
       "highlightMax": "Podes pôr até {max} Flashes de uma vez num Destaque.",
       "onceNoHighlight": "Um Flash que se podia abrir uma só vez não pode ser posto num Destaque. Desmarca-o para continuar.",
@@ -2125,7 +2129,9 @@
       "deletingAll": "{count, plural, one {# Flash eliminado até agora…} other {# Flashes eliminados até agora…}}",
       "deletedAll": "{count, plural, =0 {O teu arquivo está vazio.} one {# Flash eliminado. O teu arquivo está vazio.} other {# Flashes eliminados. O teu arquivo está vazio.}}",
       "deleteAllStopped": "{count, plural, =0 {Não foi eliminado nada.} one {Parou depois de eliminar # Flash.} other {Parou depois de eliminar # Flashes.}} Tenta novamente para eliminar o resto.",
-      "deleteAllMore": "{count, plural, one {# Flash eliminado.} other {# Flashes eliminados.}} Há mais: carrega outra vez em Eliminar todo o arquivo."
+      "deleteAllMore": "{count, plural, one {# Flash eliminado.} other {# Flashes eliminados.}} Há mais: carrega outra vez em Eliminar todo o arquivo.",
+      "emptyTitle": "O teu arquivo está vazio",
+      "emptyAction": "Publicar um Flash"
     }
   },
   "Cruising": {
@@ -2281,7 +2287,8 @@
       "empty": "Nada encontrado para «{text}».",
       "places": "Cidades",
       "spots": "Locais",
-      "placeCount": "{count, plural, one {# local} other {# locais}}"
+      "placeCount": "{count, plural, one {# local} other {# locais}}",
+      "emptyHint": "Tenta outro nome ou move o mapa."
     },
     "spot": {
       "metaTitle": "{name}: cruising gay em {city}",

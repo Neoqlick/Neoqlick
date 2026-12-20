@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { EmptyState } from '@/components/ui/EmptyState';
 import {
   holdQuarantineAction,
   reportQuarantineAction,
@@ -27,6 +28,7 @@ export function daysLeft(iso: string, now = Date.now()): number {
  */
 export async function AdultQuarantineList({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: 'AdminAdult.quarantine' });
+  const nothing = (await getTranslations({ locale, namespace: 'Admin' }))('nothingHere');
   const items = await listAdultQuarantine();
 
   return (
@@ -35,7 +37,9 @@ export async function AdultQuarantineList({ locale }: { locale: AppLocale }) {
         {t('title')}
       </h2>
       <p className={appStyles.muted}>{t('lead')}</p>
-      {items.length === 0 ? <p className={appStyles.muted}>{t('empty')}</p> : null}
+      {items.length === 0 ? (
+        <EmptyState compact headingLevel={3} title={nothing} body={t('empty')} />
+      ) : null}
       {items.map((item) => (
         <article key={item.id} className={styles.item} data-state={item.state}>
           <div className={styles.body}>

@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
-import { Link } from '@/i18n/navigation';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import type { SwipeCard } from '@/lib/api/swipe';
 import { countryName } from '@/lib/cruising';
@@ -398,9 +397,9 @@ export function SwipeDeck({
     canUndo || !hasPhotos ? (
       <span className={styles.emptyActions}>
         {canUndo ? (
-          <button type="button" className={styles.ghost} onClick={takeBack}>
+          <Button type="button" variant="ghost" onClick={takeBack}>
             {t('undo')}
-          </button>
+          </Button>
         ) : null}
         {hasPhotos ? null : (
           <Button href="/swipe/me" variant="link">
@@ -417,12 +416,10 @@ export function SwipeDeck({
           <strong>{t('matchTitle', { nickname: match.nickname })}</strong>
           <span>{t('matchBody')}</span>
           <div className={styles.matchActions}>
-            <Link href={`/swipe/matches/${match.id}`} className={styles.primary}>
-              {t('matchChat')}
-            </Link>
-            <button type="button" className={styles.ghost} onClick={() => setMatch(null)}>
+            <Button href={`/swipe/matches/${match.id}`}>{t('matchChat')}</Button>
+            <Button type="button" variant="ghost" onClick={() => setMatch(null)}>
               {t('matchKeep')}
-            </button>
+            </Button>
           </div>
         </output>
       ) : null}
@@ -630,24 +627,20 @@ export function SwipeDeck({
             onReveal={setRevealed}
           >
             <div className={styles.profileActions}>
-              <button type="button" className={styles.ghost} onClick={() => voteFromProfile(false)}>
+              <Button type="button" variant="secondary" onClick={() => voteFromProfile(false)}>
                 {tp('pass')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={styles.ghost}
+                variant="secondary"
                 onClick={() => voteFromProfile(true, true)}
                 disabled={loves <= 0}
               >
                 {t('love', { count: loves })}
-              </button>
-              <button
-                type="button"
-                className={styles.primary}
-                onClick={() => voteFromProfile(true)}
-              >
+              </Button>
+              <Button type="button" onClick={() => voteFromProfile(true)}>
                 {t('like')}
-              </button>
+              </Button>
             </div>
             <ProfileSafety nickname={card.nickname} onReport={sendReport} onBlock={sendBlock} />
           </ProfileView>

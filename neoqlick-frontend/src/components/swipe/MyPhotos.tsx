@@ -18,6 +18,7 @@ import { initialFormState, type FormState } from '@/lib/forms';
 import { focusAfterRemoval, hasOldMark, REFUSED_IMAGE, showsImage } from '@/lib/swipe-me';
 import { PhotoUpload } from './PhotoUpload';
 import { ProfileDialog } from './ProfileDialog';
+import { Button } from '@/components/ui/Button';
 import styles from './MyPhotos.module.css';
 
 /** The tallest the large photo of the dialog may be (the same cap as `.large`'s max-height). */
@@ -311,21 +312,21 @@ function PhotoDetails({
               crop
               onSent={() => onIntent('replaced')}
             />
-            <button
+            <Button
               type="button"
-              className={styles.secondary}
+              variant="ghost"
               onClick={() => {
                 replaceFocus.current = 'button';
                 setReplacing(false);
               }}
             >
               {t('cancel')}
-            </button>
+            </Button>
           </section>
         ) : (
-          <button
+          <Button
             type="button"
-            className={styles.secondary}
+            variant="secondary"
             ref={replaceButton}
             onClick={() => {
               replaceFocus.current = 'heading';
@@ -334,7 +335,7 @@ function PhotoDetails({
             aria-label={t('replaceFor', { number })}
           >
             {t('replace')}
-          </button>
+          </Button>
         )
       ) : null}
       {photo.status === 'REJECTED' ? null : (
@@ -374,31 +375,31 @@ function PhotoDetails({
               onSubmit={() => onIntent('deleted')}
               onDone={onGone}
             />
-            <button
+            <Button
               ref={cancelButton}
               type="button"
-              className={styles.secondary}
+              variant="ghost"
               onClick={() => {
                 focusAfter.current = 'delete';
                 setConfirming(false);
               }}
             >
               {t('cancel')}
-            </button>
+            </Button>
           </div>
         </fieldset>
       ) : (
-        <button
+        <Button
           ref={deleteButton}
           type="button"
-          className={styles.secondary}
+          variant="secondary"
           onClick={() => {
             focusAfter.current = 'cancel';
             setConfirming(true);
           }}
         >
           {t('delete')}
-        </button>
+        </Button>
       )}
     </>
   );
@@ -434,13 +435,9 @@ function PhotoAction({
       {state.status === 'error' && state.message ? (
         <Alert tone="error">{state.message}</Alert>
       ) : null}
-      <button
-        type="submit"
-        className={danger ? styles.danger : styles.secondary}
-        disabled={isPending}
-      >
+      <Button type="submit" variant={danger ? 'danger' : 'secondary'} disabled={isPending}>
         {isPending ? pending : label}
-      </button>
+      </Button>
     </form>
   );
 }

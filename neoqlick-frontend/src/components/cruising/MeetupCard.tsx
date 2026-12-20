@@ -60,7 +60,7 @@ export async function MeetupCard({
       <p className={styles.meta}>
         {t('hostedBy')}{' '}
         <MemberName locale={locale} member={{ ...meetup.host, coverId: null }}>
-          <MemberLink nickname={meetup.host.nickname} className={`${adult.inlineLink} link-alone`}>
+          <MemberLink nickname={meetup.host.nickname} className={adult.inlineLink}>
             {meetup.host.nickname}
           </MemberLink>
         </MemberName>

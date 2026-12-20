@@ -8,14 +8,8 @@
 }
 
 .card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   height: 100%;
-  padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
+  gap: var(--space-2);
 }
 
 .name {

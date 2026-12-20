@@ -963,7 +963,6 @@ button.marker {
 
 .searchEmpty {
   margin: 0;
-  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 

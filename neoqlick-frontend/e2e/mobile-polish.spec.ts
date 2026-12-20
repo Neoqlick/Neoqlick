@@ -348,8 +348,8 @@ for (const size of SIZES) {
       await page.addStyleTag({ content: '[class*="tour"] { display: none !important; }' });
 
       // The header keeps a gap between the 18+ badge and the bell: nothing touches.
-      const badge = await box(page.locator('header [class*="adultBadge"]'));
-      const bell = await box(page.locator('header [class*="bell"]').first());
+      const badge = await box(page.locator('header').getByTestId('adult-badge'));
+      const bell = await box(page.locator('header').getByTestId('notification-bell').first());
       expect(bell.x - (badge.x + badge.width), 'the badge and the bell').toBeGreaterThanOrEqual(8);
 
       // Every control of the toolbar lies inside the screen, across.

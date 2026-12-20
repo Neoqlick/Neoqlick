@@ -44,51 +44,6 @@
   color: var(--link-strong);
 }
 
-/* Buttons */
-
-.primary,
-.ghost,
-.danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  border: 1.5px solid transparent;
-}
-
-.primary {
-  background: var(--color-brand);
-  color: var(--color-white);
-}
-
-.primary:hover {
-  background: var(--color-brand-dark);
-}
-
-.ghost {
-  background: var(--surface-raised);
-  color: var(--text);
-  border-color: var(--line);
-}
-
-.danger {
-  background: var(--inverse);
-  color: var(--on-inverse);
-}
-
-.primary:disabled,
-.ghost:disabled,
-.danger:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .reportLink {
   background: none;
   border: none;
@@ -429,8 +384,9 @@
   gap: var(--space-3);
   padding: var(--space-3);
   background: var(--surface-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
   color: var(--text);
   text-decoration: none;
 }
@@ -814,8 +770,9 @@
   gap: var(--space-2);
   padding-right: var(--space-2);
   background: var(--surface-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
 }
 
 .matchRow:hover {

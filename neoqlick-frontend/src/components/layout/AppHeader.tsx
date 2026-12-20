@@ -52,7 +52,11 @@ export async function AppHeader({
       <div className={styles.brand}>
         <Logo href={`/${app}`} size="sm" label={t('homeLabel')} />
         <span className={styles.brandApp}>{t('brand')}</span>
-        {adult ? <span className={styles.adultBadge}>{t('adultBadge')}</span> : null}
+        {adult ? (
+          <span className={styles.adultBadge} data-testid="adult-badge">
+            {t('adultBadge')}
+          </span>
+        ) : null}
       </div>
       {config.main.length > 0 ? (
         <nav className={styles.mainNav} aria-label={intl('AppMenu.mainLabel')}>

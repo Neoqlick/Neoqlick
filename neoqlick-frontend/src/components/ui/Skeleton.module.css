@@ -86,3 +86,12 @@
     margin-bottom: var(--space-8);
   }
 }
+
+/* The cards of a list that is loading: one column, the gap the real lists use. */
+.cards {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import styles from '@/components/app/app.module.css';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import { Card } from '@/components/ui/Card';
 import type { AppLocale } from '@/i18n/routing';
 import { profileCards } from '@/lib/account-profiles';
 import type { AccountApp } from '@/lib/api/types';
@@ -43,7 +44,7 @@ export async function YourProfilesSection({
           {entered.map((card) => {
             const app = tapps(`apps.${card.app}.name`);
             return (
-              <li key={card.app} className={own.card}>
+              <Card as="li" compact tone="blush" key={card.app} className={own.card}>
                 <h3 className={own.name}>{app}</h3>
                 <p className={own.body}>{tapps(`apps.${card.app}.body`)}</p>
                 <div className={own.links}>
@@ -57,7 +58,7 @@ export async function YourProfilesSection({
                     </a>
                   ) : null}
                 </div>
-              </li>
+              </Card>
             );
           })}
         </ul>

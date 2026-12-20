@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionForm, FormCheckbox, FormInput, FormSelect } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { PageHeader } from '@/components/app/PageHeader';
@@ -138,6 +139,7 @@ export default async function AdminCruisingHealthPage({ params, searchParams }: 
   const locale: AppLocale = resolveLocale((await params).locale);
   const q = (firstParam((await searchParams).q) ?? '').trim();
   const t = await getTranslations({ locale, namespace: 'AdminCruisingHealth' });
+  const nothing = (await getTranslations({ locale, namespace: 'Admin' }))('nothingHere');
   const centers = await listAdminHealthCenters(q);
   const countries = PLACE_COUNTRIES.map((code) => ({
     value: code,
@@ -168,7 +170,7 @@ export default async function AdminCruisingHealthPage({ params, searchParams }: 
           <SubmitButton variant="secondary">{t('searchButton')}</SubmitButton>
         </FilterBar>
         {centers.length === 0 ? (
-          <p className={styles.muted}>{t('empty')}</p>
+          <EmptyState compact headingLevel={3} title={nothing} body={t('empty')} />
         ) : (
           centers.map((center) => (
             <article key={center.id} className={admin.item}>

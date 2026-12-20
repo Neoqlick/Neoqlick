@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionForm } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { PageHeader } from '@/components/app/PageHeader';
@@ -17,6 +18,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 export default async function AdminVideochatSuspiciousPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminVideochat.suspicious' });
+  const nothing = (await getTranslations({ locale, namespace: 'Admin' }))('nothingHere');
   const accounts = await listSuspiciousVideochatAccounts();
 
   return (
@@ -33,7 +35,7 @@ export default async function AdminVideochatSuspiciousPage({ params }: PageProps
 
       <section className={styles.panel}>
         {accounts.length === 0 ? (
-          <p className={styles.muted}>{t('empty')}</p>
+          <EmptyState compact headingLevel={3} title={nothing} body={t('empty')} />
         ) : (
           <ul className={styles.updates}>
             {accounts.map((account) => (
