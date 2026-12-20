@@ -22,6 +22,16 @@ const KEY = 'AAPK-tiles-e2e-key-0123456789-do-not-leak';
 const path = (layer: string, x = CENTRE.x, y = CENTRE.y, t?: string, z = '15') =>
   `${layer}/${z}/${x}/${y}.png${t === undefined ? '' : `?t=${encodeURIComponent(t)}`}`;
 
+/**
+ * Changes one character of the signature. The second to last is used because the last one of
+ * a base64url signature carries padding bits a decoder may ignore, and the new character is
+ * always different from the old one, so the token is forged on every run.
+ */
+const forge = (token: string) => {
+  const at = token.length - 2;
+  return token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1);
+};
+
 describe('Places: the map tiles (e2e)', () => {
   let h: PlacesHarness;
   const realFetch = globalThis.fetch;
@@ -132,7 +142,7 @@ describe('Places: the map tiles (e2e)', () => {
       const bad: [string, string | undefined][] = [
         ['missing', undefined],
         ['garbage', 'garbage'],
-        ['forged', tokenOf(who).replace(/.$/, 'A')],
+        ['forged', forge(tokenOf(who))],
         ['expired', tokenOf(who, CENTRE, now - 31 * 60_000)],
         ['of another member', tokenOf(other)],
         ['of the Cruising map', cruising],
