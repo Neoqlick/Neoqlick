@@ -2,11 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PageChange, StoredPage } from './indexnow.rules.js';
 
+/** An address a request carried: what it was queued as when read, and the languages sent. */
+export interface SentPage {
+  path: string;
+  queuedAt: Date | null;
+  locales: readonly string[];
+}
+
 /** An address with a ping due. */
 export interface PendingPage {
   path: string;
   listed: boolean;
   /** Queued: goes in every language. */
+  /** When it was queued, as read: sending clears only a mark that is still this one. */
+  queuedAt: Date | null;
   full: boolean;
   /** The languages it owes when it is not `full`. */
   owed: string[];
@@ -54,6 +63,7 @@ export class IndexNowRepository {
     return rows.map((row) => ({
       path: row.path,
       listed: row.listed,
+      queuedAt: row.queuedAt,
       full: row.queuedAt !== null,
       owed: row.owedLocales,
     }));
@@ -87,15 +97,26 @@ export class IndexNowRepository {
     ]);
   }
 
-  /** The ping of these addresses was accepted: a removal's row goes, the rest are no longer due. */
-  async sent(paths: readonly string[]): Promise<void> {
-    if (paths.length === 0) return;
+  /**
+   * The ping of these addresses was accepted, in the languages given: a removal's row goes, and
+   * from the rest only what was read is cleared: the queue mark if it is still the one read (a
+   * change queued since keeps its mark) and the sent languages (a language owed since stays owed).
+   */
+  async sent(sends: readonly SentPage[]): Promise<void> {
+    if (sends.length === 0) return;
+    const paths = sends.map((s) => s.path);
+    const marks = sends.map((s) => s.queuedAt?.toISOString() ?? null);
+    const locales = sends.map((s) => s.locales.join(','));
     await this.prisma.$transaction([
-      this.prisma.indexNowPage.deleteMany({ where: { path: { in: [...paths] }, listed: false } }),
-      this.prisma.indexNowPage.updateMany({
-        where: { path: { in: [...paths] }, listed: true },
-        data: { queuedAt: null, owedLocales: [] },
-      }),
+      this.prisma.$executeRaw`
+        DELETE FROM indexnow_pages p USING unnest(${paths}::text[], ${marks}::timestamptz[]) AS t(path, mark)
+        WHERE p.path = t.path AND NOT p.listed AND p.queued_at IS NOT DISTINCT FROM t.mark`,
+      this.prisma.$executeRaw`
+        UPDATE indexnow_pages p SET
+          queued_at = CASE WHEN p.queued_at IS NOT DISTINCT FROM t.mark THEN NULL ELSE p.queued_at END,
+          owed_locales = array(SELECT unnest(p.owed_locales) EXCEPT SELECT unnest(string_to_array(t.sent, ',')))
+        FROM unnest(${paths}::text[], ${marks}::timestamptz[], ${locales}::text[]) AS t(path, mark, sent)
+        WHERE p.path = t.path AND p.listed`,
     ]);
   }
 }
