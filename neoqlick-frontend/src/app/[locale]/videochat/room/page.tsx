@@ -44,6 +44,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
   const callContactId = typeof call === 'string' && UUID.test(call) ? call : undefined;
   const groupContactId = typeof group === 'string' && UUID.test(group) ? group : undefined;
   const t = await getTranslations({ locale, namespace: 'Videochat' });
+  const tc = await getTranslations({ locale, namespace: 'Common' });
   const status = await getVideochatStatus();
 
   if (status.suspended) {
@@ -131,7 +132,9 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
           <FormCheckbox
             name="consentSpecialData"
             label={t('onboarding.consent')}
-            hint={t('onboarding.consentHint')}
+            hint={t('onboarding.consentWithdraw')}
+            details={t('onboarding.consentHint')}
+            detailsLabel={tc('moreInfo')}
             required
           />
           <p>

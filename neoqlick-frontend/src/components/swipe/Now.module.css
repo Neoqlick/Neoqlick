@@ -381,11 +381,3 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
-
-.blockToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--text);
-}

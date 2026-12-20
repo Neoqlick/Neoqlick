@@ -158,7 +158,7 @@ const CASES: Case[] = [
     min: 1,
     act: async (page) => {
       await page.locator('form button[type=submit]').first().click();
-      await expect(page.getByText('Este campo es obligatorio.').first()).toBeVisible();
+      await expect(page.getByText(/Elige un nombre de usuario de 3 a 20/).first()).toBeVisible();
     },
   },
   {
@@ -259,7 +259,10 @@ async function swipeMember(browser: Browser, baseURL: string | undefined, n: 0 |
   await page.getByRole('button', { name: 'Añadir una foto' }).click();
   const input = page.getByLabel('Elige una foto', { exact: true });
   await input.setInputFiles({ name: `p${n}.png`, mimeType: 'image/png', buffer: testPng(n + 40) });
-  await input.locator('..').getByRole('button', { name: 'Subir', exact: true }).click();
+  await input
+    .locator('xpath=ancestor::div[contains(@class,"upload")][1]')
+    .getByRole('button', { name: 'Subir', exact: true })
+    .click();
   await expect(page.getByText('Hecho: tu foto ya está publicada').first()).toBeVisible({
     timeout: 20_000,
   });

@@ -58,6 +58,7 @@ export async function CruisingGate({
   // trusted contact would get a false alarm (a person who never entered has no timer).
   const timer = await getMyTimer().catch(() => null);
   const tt = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
+  const tc = await getTranslations({ locale, namespace: 'Common' });
   const running = timer ? (
     <GatePanel inline={inline} id={inline ? undefined : 'timer'}>
       <h2 className={adult.sectionTitle}>{tt('title')}</h2>
@@ -114,7 +115,9 @@ export async function CruisingGate({
         <FormCheckbox
           name="consentSpecialData"
           label={t('onboarding.consent')}
-          hint={t('onboarding.consentHint')}
+          hint={t('onboarding.consentWithdraw')}
+          details={t('onboarding.consentHint')}
+          detailsLabel={tc('moreInfo')}
           required
         />
         <p>

@@ -1,0 +1,98 @@
+/*
+ * A checkbox or radio row: the whole row is the label, at least 44 px high, the text in regular
+ * weight. Every form's boxes use it (the `ChoiceRow` component); nothing styles its own.
+ */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding-block: 0.6rem;
+  box-sizing: border-box;
+  font-size: var(--text-ui);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.row:has(:disabled) {
+  cursor: not-allowed;
+  color: var(--text-muted);
+}
+
+.input {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  /* Centred on the first line of the text, however many lines it takes. */
+  margin: calc((1lh - 1.375rem) / 2) 0 0;
+  accent-color: var(--color-brand);
+  cursor: inherit;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 0;
+  padding-left: calc(1.375rem + 0.75rem);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: calc(1.375rem + 0.75rem);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* A small "!" badge, so the error does not rely on colour alone. */
+.error::before {
+  content: '!' / '';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.1rem;
+  border-radius: 50%;
+  background: var(--color-danger);
+  color: var(--color-white);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+
+/* Long legal text behind a link: the full text stays one tap away, never dropped. */
+.more {
+  padding-left: calc(1.375rem + 0.75rem);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--link-strong);
+  text-decoration: underline;
+}
+
+.more > div {
+  padding-bottom: var(--space-2);
+}

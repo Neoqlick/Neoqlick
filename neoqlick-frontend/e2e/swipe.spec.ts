@@ -44,7 +44,7 @@ async function upload(
 ) {
   const input = page.getByLabel(pick, { exact: true });
   // The upload's own box: the photos page has two (public photos and the private album).
-  const box = input.locator('..');
+  const box = input.locator('xpath=ancestor::div[contains(@class,"upload")][1]');
   await input.setInputFiles({
     name: `photo-${seed}.png`,
     mimeType: 'image/png',
@@ -216,7 +216,8 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
       (url) => url.searchParams.has('_rsc'),
       async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 4_000));
-        await route.continue();
+        // A refresh the page already gave up on (a navigation) is handled by then: nothing to continue.
+        await route.continue().catch(() => undefined);
       },
     );
     const box = ben.getByPlaceholder('Escribe un mensaje…');

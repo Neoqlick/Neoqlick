@@ -1,8 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { createContext, useActionState, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useActionState,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Alert } from '@/components/ui/Alert';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import {
   Checkbox,
   controlId,
@@ -52,8 +61,26 @@ export function ActionForm({
     { ...initialFormState, submission: 0 },
   );
 
+  const t = useTranslations('Common');
+  const form = useRef<HTMLFormElement>(null);
+  const failed = state.status === 'error' ? state.submission : 0;
+  const errorCount = Object.keys(state.fieldErrors ?? {}).length;
+  // After a refused submit the focus goes to the first control that is wrong (or, with only a
+  // message for the whole form, to that message): a keyboard or screen reader user lands on the
+  // problem instead of staying on a button above which something changed.
+  useEffect(() => {
+    if (!failed || !form.current) return;
+    const target =
+      form.current.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      form.current.querySelector<HTMLElement>('[role="alert"]');
+    if (!target) return;
+    if (!target.matches('input, select, textarea, button')) target.tabIndex = -1;
+    target.focus();
+  }, [failed]);
+
   return (
     <form
+      ref={form}
       id={id}
       action={formAction}
       className={className}
@@ -63,6 +90,10 @@ export function ActionForm({
       {state.message ? (
         <Alert tone={state.status === 'success' ? 'success' : 'error'}>{state.message}</Alert>
       ) : null}
+      {/* What a screen reader hears besides the focused field: how many are wrong. */}
+      <div className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {errorCount > 0 && failed ? t('formErrors', { count: errorCount }) : ''}
+      </div>
       <FormStateContext value={state}>
         <SubmissionContext value={state.submission}>{children}</SubmissionContext>
       </FormStateContext>
@@ -224,32 +255,20 @@ export function FormRadioGroup({
       aria-describedby={error ? `${prefix}-error` : undefined}
     >
       <legend>{legend}</legend>
-      {options.map((option) => {
-        const id = `${prefix}-${option.value}`;
-        return (
-          <div key={option.value} className={fieldStyles.field}>
-            <div className={fieldStyles.checkboxRow}>
-              <input
-                type="radio"
-                id={id}
-                name={name}
-                value={option.value}
-                defaultChecked={chosen === option.value}
-                className={fieldStyles.checkbox}
-                aria-describedby={option.hint ? `${id}-hint` : undefined}
-              />
-              <label htmlFor={id} className={fieldStyles.label}>
-                {option.label}
-              </label>
-            </div>
-            {option.hint ? (
-              <p id={`${id}-hint`} className={fieldStyles.hint}>
-                {option.hint}
-              </p>
-            ) : null}
-          </div>
-        );
-      })}
+      {options.map((option, index) => (
+        <ChoiceRow
+          key={option.value}
+          kind="radio"
+          id={`${prefix}-${option.value}`}
+          name={name}
+          value={option.value}
+          defaultChecked={chosen === option.value}
+          label={option.label}
+          hint={option.hint}
+          // The group's refusal is on its first radio, where focus goes after the submit.
+          aria-invalid={error && index === 0 ? true : undefined}
+        />
+      ))}
       {error ? (
         <p id={`${prefix}-error`} role="alert" className={fieldStyles.error}>
           {error}

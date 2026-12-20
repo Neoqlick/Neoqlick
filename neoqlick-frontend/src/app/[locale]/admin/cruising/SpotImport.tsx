@@ -5,7 +5,8 @@ import { startTransition, useActionState, useState, type FormEvent } from 'react
 import styles from '@/components/app/app.module.css';
 import { Alert } from '@/components/ui/Alert';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import { Checkbox, Input, Select } from '@/components/ui/Field';
+import { Checkbox, Select } from '@/components/ui/Field';
+import { FilePicker } from '@/components/ui/FilePicker';
 import {
   SPOT_IMPORT_MAX_BYTES,
   spotImportFormat,
@@ -66,19 +67,18 @@ export function SpotImport({ action, typeLabels, kind = 'spots' }: Props) {
         <Alert tone={state.status === 'success' ? 'success' : 'error'}>{state.message}</Alert>
       ) : null}
       <p className={styles.muted}>{health ? t('healthLead') : t('importLead')}</p>
-      <Input
+      <FilePicker
         id={`${id}-file`}
         name="file"
-        type="file"
+        fileName={fileName}
         accept=".csv,.geojson,.json,text/csv,application/geo+json,application/json"
         label={t('file')}
         hint={t('fileHint')}
         error={fileError}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
+        onChange={(file, input) => {
           if (file && file.size > SPOT_IMPORT_MAX_BYTES) {
             setFileError(t('tooBig'));
-            event.currentTarget.value = '';
+            input.value = '';
             setFileName('');
             return;
           }
