@@ -1011,22 +1011,22 @@ model SwipeFlash {
   /// The place the author chose (the location sticker): an OSM place (`placeKey`, `placeLat`, `placeLon`,
   /// `placeKind`) or a plain label (only `placeName`), and the label's box in the frame. All of them are
   /// cleared by a trigger when the file goes (`storage_key` becomes null).
-  placeKey  String? @map("place_key") @db.VarChar(24)
-  placeName String? @map("place_name") @db.VarChar(80)
-  placeKind String? @map("place_kind") @db.VarChar(40)
-  placeLat  Float?  @map("place_lat")
-  placeLon  Float?  @map("place_lon")
-  placeX    Float?  @map("place_x")
-  placeY    Float?  @map("place_y")
-  placeW    Float?  @map("place_w")
-  placeH    Float?  @map("place_h")
-  placeRot  Float?  @map("place_rot")
+  placeKey      String?                @map("place_key") @db.VarChar(24)
+  placeName     String?                @map("place_name") @db.VarChar(80)
+  placeKind     String?                @map("place_kind") @db.VarChar(40)
+  placeLat      Float?                 @map("place_lat")
+  placeLon      Float?                 @map("place_lon")
+  placeX        Float?                 @map("place_x")
+  placeY        Float?                 @map("place_y")
+  placeW        Float?                 @map("place_w")
+  placeH        Float?                 @map("place_h")
+  placeRot      Float?                 @map("place_rot")
   /// The interactive stickers and the mentions (a validated array, a mention holds the person's id). SQL
   /// NULL, never the JSON null: written with `Prisma.DbNull`. Cleared by triggers when the Flash expires
   /// and when the file goes.
-  stickers  Json?
+  stickers      Json?
   /// What the author says the picture shows; cleared with the file.
-  altText   String? @map("alt_text") @db.VarChar(200)
+  altText       String?                @map("alt_text") @db.VarChar(200)
 
   owner          User                 @relation("SwipeFlashOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   reviewedBy     User?                @relation("SwipeFlashReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -1738,39 +1738,43 @@ model CruisingProfile {
 /// A place on the map. Every spot starts PENDING and only the team publishes it. It stays when the
 /// account that proposed it is deleted (createdById becomes null).
 model CruisingSpot {
-  id             String             @id @default(uuid()) @db.Uuid
+  id               String             @id @default(uuid()) @db.Uuid
   /// From the name, lower-case ASCII, -2, -3 on a clash; never changes.
-  slug           String             @unique @db.VarChar(100)
-  name           String             @db.VarChar(80)
-  type           CruisingSpotType
+  slug             String             @unique @db.VarChar(100)
+  name             String             @db.VarChar(80)
+  type             CruisingSpotType
   /// Rounded to 5 decimals.
-  lat            Decimal            @db.Decimal(8, 5)
-  lng            Decimal            @db.Decimal(8, 5)
+  lat              Decimal            @db.Decimal(8, 5)
+  lng              Decimal            @db.Decimal(8, 5)
   /// ISO 3166-1 alpha-2.
-  countryCode    String             @map("country_code") @db.VarChar(2)
-  city           String             @db.VarChar(80)
-  citySlug       String             @map("city_slug") @db.VarChar(100)
-  description    String             @db.VarChar(1000)
-  bestTimes      String?            @map("best_times") @db.VarChar(200)
+  countryCode      String             @map("country_code") @db.VarChar(2)
+  city             String             @db.VarChar(80)
+  citySlug         String             @map("city_slug") @db.VarChar(100)
+  description      String             @db.VarChar(1000)
+  bestTimes        String?            @map("best_times") @db.VarChar(200)
   /// Structured information.
-  tags           CruisingSpotTag[]  @default([])
-  openingHours   String?            @map("opening_hours") @db.VarChar(200)
-  tips           String?            @db.VarChar(500)
+  tags             CruisingSpotTag[]  @default([])
+  openingHours     String?            @map("opening_hours") @db.VarChar(200)
+  tips             String?            @db.VarChar(500)
   /// The IANA time zone of the coordinates, set on create and move.
-  timeZone       String?            @map("time_zone") @db.VarChar(64)
+  timeZone         String?            @map("time_zone") @db.VarChar(64)
   /// Check-ins ever counted into the busiest hours (the chart shows from 10).
-  hourCheckIns   Int                @default(0) @map("hour_check_ins")
+  hourCheckIns     Int                @default(0) @map("hour_check_ins")
   /// When the hours' weights were last multiplied by 0.98 (the nightly decay).
-  hoursDecayedAt DateTime?          @map("hours_decayed_at") @db.Timestamptz(3)
-  status         CruisingSpotStatus @default(PENDING)
-  rejectReason   String?            @map("reject_reason") @db.VarChar(500)
-  createdById    String?            @map("created_by_id") @db.Uuid
-  reviewedAt     DateTime?          @map("reviewed_at") @db.Timestamptz(3)
+  hoursDecayedAt   DateTime?          @map("hours_decayed_at") @db.Timestamptz(3)
+  status           CruisingSpotStatus @default(PENDING)
+  rejectReason     String?            @map("reject_reason") @db.VarChar(500)
+  createdById      String?            @map("created_by_id") @db.Uuid
+  reviewedAt       DateTime?          @map("reviewed_at") @db.Timestamptz(3)
   /// Of the LIVE reviews, 2 decimals; recomputed with every review change.
-  ratingAvg      Decimal            @default(0) @map("rating_avg") @db.Decimal(3, 2)
-  ratingCount    Int                @default(0) @map("rating_count")
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ratingAvg        Decimal            @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount      Int                @default(0) @map("rating_count")
+  /// The last change of what the page says (the fields, the status): set by the content writes
+  /// only, never by check-ins, counters, ratings or the hours, so the public sitemap's date
+  /// cannot follow what members do there. `updatedAt` moves with every write.
+  contentUpdatedAt DateTime           @default(now()) @map("content_updated_at") @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   createdBy    User?                 @relation(fields: [createdById], references: [id], onDelete: SetNull)
   reviews      CruisingReview[]
@@ -2534,23 +2538,23 @@ enum AdultCallSide {
 /// check in the migration) and `tieId` is a plain id: the match or conversation may be deleted while
 /// the log stays. The length of a call is `endedAt - answeredAt`, never stored.
 model AdultCall {
-  id             String          @id @default(uuid()) @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
   app            AdultApp
-  callerId       String          @map("caller_id") @db.Uuid
-  calleeId       String          @map("callee_id") @db.Uuid
-  tieId          String          @map("tie_id") @db.Uuid
-  state          AdultCallState  @default(RINGING)
-  endReason      AdultCallEnd?   @map("end_reason")
-  endedBy        AdultCallSide?  @map("ended_by")
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  callerId       String         @map("caller_id") @db.Uuid
+  calleeId       String         @map("callee_id") @db.Uuid
+  tieId          String         @map("tie_id") @db.Uuid
+  state          AdultCallState @default(RINGING)
+  endReason      AdultCallEnd?  @map("end_reason")
+  endedBy        AdultCallSide? @map("ended_by")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   /// `createdAt` + 30 seconds.
-  ringExpiresAt  DateTime        @map("ring_expires_at") @db.Timestamptz(3)
-  answeredAt     DateTime?       @map("answered_at") @db.Timestamptz(3)
-  endedAt        DateTime?       @map("ended_at") @db.Timestamptz(3)
+  ringExpiresAt  DateTime       @map("ring_expires_at") @db.Timestamptz(3)
+  answeredAt     DateTime?      @map("answered_at") @db.Timestamptz(3)
+  endedAt        DateTime?      @map("ended_at") @db.Timestamptz(3)
   /// When the caller's own view of the ring ended (their cancel or the timer); only the caller-side reads use it.
-  callerClosedAt DateTime?       @map("caller_closed_at") @db.Timestamptz(3)
+  callerClosedAt DateTime?      @map("caller_closed_at") @db.Timestamptz(3)
   /// `createdAt` + 30 days.
-  expiresAt      DateTime        @map("expires_at") @db.Timestamptz(3)
+  expiresAt      DateTime       @map("expires_at") @db.Timestamptz(3)
 
   caller User @relation("AdultCallCaller", fields: [callerId], references: [id], onDelete: Cascade)
   callee User @relation("AdultCallCallee", fields: [calleeId], references: [id], onDelete: Cascade)
@@ -2679,35 +2683,35 @@ model AdultLinkSetting {
 /// name in the app they send it from, "Neoqlick" and the date. APPROVED gives the badge in the
 /// three apps; the approved photo is kept privately while the verification stands.
 model AdultVerification {
-  userId          String                  @id @map("user_id") @db.Uuid
-  status          AdultVerificationStatus @default(NONE)
-  sourceApp       AdultApp?               @map("source_app")
+  userId          String                   @id @map("user_id") @db.Uuid
+  status          AdultVerificationStatus  @default(NONE)
+  sourceApp       AdultApp?                @map("source_app")
   /// The name on the paper: the account's username or its Cruising nickname.
-  verifiedName    String?                 @map("verified_name") @db.VarChar(40)
+  verifiedName    String?                  @map("verified_name") @db.VarChar(40)
   /// How the photo was made: the paper with the name (until the release of the body photo) or one
   /// full-body photo. Null while nothing was ever sent.
   method          AdultVerificationMethod?
   /// File of the photo in `SAFETY_UPLOADS_DIR/verification/` (private), while pending or approved.
-  photoKey        String?                 @map("photo_key")
+  photoKey        String?                  @map("photo_key")
   /// dHash of the photo (16 hex digits), kept only with the photo; compared with other photos.
-  photoHash       String?                 @map("photo_hash") @db.VarChar(16)
+  photoHash       String?                  @map("photo_hash") @db.VarChar(16)
   /// The version of the consent text the person ticked when sending the photo.
-  consentVersion  String?                 @map("consent_version") @db.VarChar(40)
+  consentVersion  String?                  @map("consent_version") @db.VarChar(40)
   /// When a team member first opened the photo (set with the logged opening).
-  openedAt        DateTime?               @map("opened_at") @db.Timestamptz(3)
+  openedAt        DateTime?                @map("opened_at") @db.Timestamptz(3)
   /// The team lets the member see their own photo again until this time (7 days).
-  accessUntil     DateTime?               @map("access_until") @db.Timestamptz(3)
-  note            String?                 @db.VarChar(500)
-  sentAt          DateTime?               @map("sent_at") @db.Timestamptz(3)
-  decidedAt       DateTime?               @map("decided_at") @db.Timestamptz(3)
-  decidedById     String?                 @map("decided_by_id") @db.Uuid
+  accessUntil     DateTime?                @map("access_until") @db.Timestamptz(3)
+  note            String?                  @db.VarChar(500)
+  sentAt          DateTime?                @map("sent_at") @db.Timestamptz(3)
+  decidedAt       DateTime?                @map("decided_at") @db.Timestamptz(3)
+  decidedById     String?                  @map("decided_by_id") @db.Uuid
   /// Photos sent in the day that began at triesSince (5 a day).
-  tries           Int                     @default(0)
-  triesSince      DateTime?               @map("tries_since") @db.Timestamptz(3)
-  withdrawnAt     DateTime?               @map("withdrawn_at") @db.Timestamptz(3)
-  withdrawnReason String?                 @map("withdrawn_reason") @db.VarChar(500)
-  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tries           Int                      @default(0)
+  triesSince      DateTime?                @map("tries_since") @db.Timestamptz(3)
+  withdrawnAt     DateTime?                @map("withdrawn_at") @db.Timestamptz(3)
+  withdrawnReason String?                  @map("withdrawn_reason") @db.VarChar(500)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user      User  @relation("AdultVerified", fields: [userId], references: [id], onDelete: Cascade)
   decidedBy User? @relation("AdultVerificationDecider", fields: [decidedById], references: [id], onDelete: SetNull)

@@ -42,17 +42,24 @@ const SPOTS = [
 ];
 vi.mock('@/lib/api/cruising', () => ({
   listCruisingSitemap: async () => [
-    // every city has a spot, and Madrid has the ones that start like a private page
-    ...CITIES.map(([countryCode, citySlug]) => ({
-      slug: `${citySlug}-sauna`,
-      countryCode,
-      citySlug,
-      updatedAt: '2026-11-01T00:00:00.000Z',
-    })),
+    // every city has 3 good spots (the index threshold), and Madrid has the ones that start like
+    // a private page
+    ...CITIES.flatMap(([countryCode, citySlug]) =>
+      ['sauna', 'park', 'beach'].map((kind) => ({
+        slug: `${citySlug}-${kind}`,
+        countryCode,
+        citySlug,
+        descriptionLength: 120,
+        reviewCount: 0,
+        updatedAt: '2026-11-01T00:00:00.000Z',
+      })),
+    ),
     ...SPOTS.map((slug) => ({
       slug,
       countryCode: 'ES',
       citySlug: 'madrid',
+      descriptionLength: 120,
+      reviewCount: 0,
       updatedAt: '2026-11-01T00:00:00.000Z',
     })),
   ],
