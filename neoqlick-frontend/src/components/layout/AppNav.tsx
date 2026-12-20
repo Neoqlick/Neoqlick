@@ -51,8 +51,25 @@ export function AppNav({ items, label }: { items: AppNavItem[]; label: string })
       bar.dataset.fadeEnd = String(bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
     };
     const current = bar.querySelector<HTMLElement>('[aria-current="page"]');
-    if (current && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = startingOffset(bar, current);
-    mark();
+    const place = () => {
+      if (current && bar.scrollWidth > bar.clientWidth)
+        bar.scrollLeft = startingOffset(bar, current);
+      mark();
+    };
+    place();
+    // The brand fonts load after the first paint and change the tabs' widths by a pixel or two (a
+    // row that fitted can now overflow): place it again once they are in, unless the person has
+    // already moved it.
+    const moved = new Set<string>();
+    const move = () => {
+      moved.add('by hand');
+    };
+    for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart']) {
+      bar.addEventListener(type, move, { passive: true });
+    }
+    void document.fonts?.ready.then(() => {
+      if (moved.size === 0) place();
+    });
     // A tab focused while cut off, or under a fade, is brought in to the gutter, where the row
     // snaps (the browser's own scroll would stop at the edge and the snap would then pull it back).
     const reveal = (event: FocusEvent) => {
@@ -69,6 +86,9 @@ export function AppNav({ items, label }: { items: AppNavItem[]; label: string })
     sizes.observe(bar);
     if (bar.firstElementChild) sizes.observe(bar.firstElementChild);
     return () => {
+      for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart']) {
+        bar.removeEventListener(type, move);
+      }
       bar.removeEventListener('scroll', mark);
       bar.removeEventListener('focusin', reveal);
       sizes.disconnect();
