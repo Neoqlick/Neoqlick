@@ -12,6 +12,7 @@ import ptBr from '@/messages/pt-br.json';
 import { withFallback, type Messages } from '@/i18n/messages';
 import { DESCRIPTION_MAX, TITLE_MAX } from '@/lib/seo-text';
 import { VIDEOCHAT_PAGES, VIDEOCHAT_PAGE_PATH } from '@/lib/videochat-pages';
+import { namedService } from '@/lib/competitor-names';
 
 const CATALOGUES = { en, es, fr, de, it: itMessages, pt, 'pt-br': ptBr } as unknown as Record<
   string,
@@ -107,8 +108,12 @@ describe.each(['en', 'es', 'pt-br'])('a supporting page in %s', (locale) => {
     for (const { q } of text.pages[page]!.faq) expect(decode(html)).toContain(q);
     // The 18+ notice is in the page.
     expect(html).toContain('role="note"');
-    // The page is not full of buttons: the two ways in, twice at most.
-    expect(html.match(/\/register\?next=/g)!.length).toBeLessThanOrEqual(2);
+    // One call to action, after the FAQ: one "Create an account" and one "Sign in" in the page,
+    // and the closing section comes after the last question.
+    expect(html.match(/\/register\?next=/g)).toHaveLength(1);
+    expect(html.match(/\/login\?next=/g)).toHaveLength(1);
+    expect(html.indexOf('id="videochat-cta"')).toBeGreaterThan(html.lastIndexOf('</details>'));
+    expect(html.indexOf('/register?next=')).toBeGreaterThan(html.lastIndexOf('</details>'));
   });
 
   it.each(VIDEOCHAT_PAGES)(
@@ -136,6 +141,7 @@ describe.each(['en', 'es', 'pt-br'])('a supporting page in %s', (locale) => {
     const links = hrefs(await markup('random', locale));
     expect(links).toContain('/videochat/room');
     expect(links.some((link) => link.startsWith('/register'))).toBe(false);
+    expect(links.filter((link) => link === '/videochat/room')).toHaveLength(1);
   });
 });
 
@@ -204,7 +210,7 @@ describe('no page names another service', () => {
   it.each(LOCALES)('in %s, not in the text of any of the three pages', async (locale) => {
     for (const page of VIDEOCHAT_PAGES) {
       const html = await markup(page, locale);
-      expect(html).not.toMatch(/omegle|chatroulette/i);
+      expect(namedService(html)).toBeNull();
     }
   });
 });

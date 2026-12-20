@@ -9,6 +9,7 @@ import ptBr from './pt-br.json';
 import { DESCRIPTION_MAX, TITLE_MAX } from '@/lib/seo-text';
 import { VIDEOCHAT_PAGES, VIDEOCHAT_PAGE_PATH } from '@/lib/videochat-pages';
 import { ptBrViolations } from '@/lib/pt-br-style';
+import { namedService } from '@/lib/competitor-names';
 
 /*
  * The text of the Videochat's supporting pages, in the seven languages: complete, long enough,
@@ -56,9 +57,8 @@ function content(page: Page): string {
 }
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 
-/** The brands this site never names: the two the owner banned, in any case and inside any word. */
-export const BANNED = /omegle|chatroulette|chat ?roulette|o\s?m\s?e\s?g\s?l\s?e/i;
-export const bannedIn = (texts: string[]) => texts.filter((text) => BANNED.test(text));
+/** The texts that name a service the site never names (the shared list in `lib/`). */
+const bannedIn = (texts: string[]) => texts.filter((text) => namedService(text) !== null);
 
 describe('the detector of other services’ names', () => {
   it.each([
@@ -163,6 +163,47 @@ describe.each(LOCALES)('the supporting pages in %s', (locale) => {
     const text = strings(pages).join('\n');
     expect(text).not.toMatch(/codeqlick/i);
     expect(text).not.toMatch(/neoQlick|NEOQLICK/);
+  });
+});
+
+/** The word each language uses for a suspension (the account is suspended, not blocked). */
+const SUSPEND: Record<string, RegExp> = {
+  en: /suspend/i,
+  es: /suspender/i,
+  fr: /suspendre/i,
+  de: /sperren/i,
+  it: /sospendere/i,
+  pt: /suspender/i,
+  'pt-br': /suspender/i,
+};
+const CATALOGUE_OF: Record<string, { Videochat: { suspended: { appealTitle: string } } }> = {
+  en,
+  es,
+  fr,
+  de,
+  it: itMessages,
+  pt,
+  'pt-br': ptBr,
+};
+
+describe.each(LOCALES)('what the safety and random pages say about the account in %s', (locale) => {
+  const pages = CATALOGUES[locale]!;
+
+  it('sends a suspended person to the in-app appeal, by the label the form has', () => {
+    const label = CATALOGUE_OF[locale]!.Videochat.suspended.appealTitle;
+    const answer = pages.safe.faq[3]!.a;
+    expect(answer).toContain(label);
+    expect(answer).toMatch(/2[ .,\u00a0\u202f]?000/);
+    expect(answer).toContain('hello@neoqlick.com');
+  });
+
+  it('says a report makes a suspension, not a block, and that the date of birth is checked', () => {
+    // The first paragraph is about the age rule and what a report does to the account; the second
+    // names the person-to-person block, which is a block.
+    const body = pages.random.sections[4]!.body.split('\n\n')[0]!;
+    expect(body).toMatch(SUSPEND[locale]!);
+    expect(body).not.toMatch(/\bblock(s|ed)?\b|bloque|bloqu|blockier|bloccare|bloccato/i);
+    expect(body).toMatch(/birth|nacimiento|naissance|Geburtsdatum|nascita|nascimento/i);
   });
 });
 

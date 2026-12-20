@@ -1073,7 +1073,7 @@
           },
           {
             "title": "A regra dos 18+",
-            "body": "O Videochat é um serviço para adultos. Ele pede que você confirme que tem 18 anos ou mais, e quem parecer mais novo pode ser denunciado: basta essa denúncia para bloquear a conta imediatamente, até a equipe olhar o caso.\n\nConversas entre adultos que consentem podem ser de natureza adulta; se não é o que você procura, toque em Próximo ou saia. A página das regras diz o que não é permitido e a página sobre segurança explica como denunciar e bloquear."
+            "body": "O Videochat é um serviço para adultos. Sua data de nascimento é verificada no cadastro e nunca é armazenada, e quem parecer mais novo pode ser denunciado: basta essa denúncia para suspender a conta imediatamente, até a equipe olhar o caso.\n\nConversas entre adultos que consentem podem ser de natureza adulta; se não é o que você procura, toque em Próximo ou saia. A página das regras diz o que não é permitido e a página sobre segurança explica como denunciar e bloquear."
           }
         ],
         "faq": [
@@ -1140,7 +1140,7 @@
           },
           {
             "q": "Como contesto uma suspensão?",
-            "a": "Escreva para hello@neoqlick.com. O mesmo endereço serve para avisar sobre qualquer coisa que não caiba no formulário de denúncia."
+            "a": "Se sua conta estiver suspensa, abra o Videochat e você verá o formulário de Recurso. Você pode recorrer uma vez por suspensão, com até 2.000 caracteres. A equipe aceita o recurso, e a suspensão é levantada, ou o rejeita, e você recebe a resposta por e-mail. Para qualquer outra coisa, escreva para hello@neoqlick.com."
           }
         ]
       },

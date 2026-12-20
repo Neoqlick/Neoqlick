@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { neoqlickUrl } from './helpers';
 import { overflow, smallTargets } from './touch-targets';
+import { namedService } from '../src/lib/competitor-names';
 
 /*
  * The video chat's three supporting pages, in each language and at the two widths people read them
@@ -22,7 +23,7 @@ const SIZES = [
 
 async function noOtherService(page: Page) {
   const text = await page.evaluate(() => document.documentElement.outerHTML);
-  expect(text).not.toMatch(/omegle|chatroulette/i);
+  expect(namedService(text)).toBeNull();
 }
 
 for (const size of SIZES) {
@@ -77,6 +78,8 @@ for (const size of SIZES) {
           // The notice for adults is in the page.
           await expect(page.getByRole('note').first()).toBeVisible();
           await noOtherService(page);
+          // One call to action in the page, not two.
+          await expect(page.locator('main a[href*="/register?next="]')).toHaveCount(1);
           expect(await overflow(page), 'sideways overflow').toEqual([]);
         });
       }

@@ -145,7 +145,7 @@ export async function SupportPage({ page, rawLocale }: { page: VideochatPage; ra
         })}
       />
       <Breadcrumb label={shared('breadcrumbLabel')} items={crumbs} />
-      <PageHeader title={t('title')} lead={t('lead')} actions={ways}>
+      <PageHeader title={t('title')} lead={t('lead')}>
         <AdultNotice badge={meta('adultBadge')} title={shared('adultTitle')}>
           {shared('adultBody')}
         </AdultNotice>

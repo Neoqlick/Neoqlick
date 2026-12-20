@@ -1247,7 +1247,7 @@
           },
           {
             "title": "The 18+ rule",
-            "body": "Videochat is a service for adults. It asks you to confirm that you are 18 or older, and anyone who looks younger can be reported: that report alone is enough to block the account straight away until the team has looked at it.\n\nConversations between consenting adults can be of an adult nature, so if that is not what you are looking for, press Next or leave. The rules page lists what is not allowed, and the page about safety explains reporting and blocking."
+            "body": "Videochat is a service for adults. Your date of birth is checked when you sign up and is never stored, and anyone who looks younger can be reported: that report alone is enough to suspend the account straight away until the team has looked at it.\n\nConversations between consenting adults can be of an adult nature, so if that is not what you are looking for, press Next or leave. The rules page lists what is not allowed, and the page about safety explains reporting and blocking."
           }
         ],
         "faq": [
@@ -1314,7 +1314,7 @@
           },
           {
             "q": "How do I appeal a suspension?",
-            "a": "Write to hello@neoqlick.com. The same address is for reporting anything that does not fit in the report form."
+            "a": "If your account is suspended, open Videochat and you will see the Appeal form. You can appeal once per suspension, in up to 2,000 characters. The team accepts the appeal, which lifts the suspension, or rejects it, and you get the answer by email. For anything else, write to hello@neoqlick.com."
           }
         ]
       },
