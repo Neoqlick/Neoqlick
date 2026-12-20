@@ -26,7 +26,7 @@ describe('the index threshold', () => {
     expect(isCountryIndexable({ count: 0, cities: [{ count: 3 }] })).toBe(true);
   });
 
-  it('indexes a spot with a description of 80 characters, or with a review', () => {
+  it('indexes a spot with a description of 40 characters, or with a review', () => {
     expect(isSpotIndexable({ descriptionLength: MIN_SPOT_DESCRIPTION - 1, reviewCount: 0 })).toBe(
       false,
     );
