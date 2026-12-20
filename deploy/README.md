@@ -1020,3 +1020,26 @@ The Cruising team's import of OpenStreetMap venues runs inside the API, only whe
 
 `OSM_EXTRACT_BASE_URL` (default `https://download.geofabrik.de`, https only) is optional in `/srv/neoqlick/.env`.
 Nothing is downloaded until an admin starts a run, and the image never reaches Geofabrik at build or boot.
+
+## Set up IndexNow
+
+IndexNow tells Bing, Yandex, Seznam and the others that share it when a public Cruising page is new, changed or
+gone ("IndexNow" under SEO in `docs/architecture.md`). Google does not take part. It needs one secret-like value,
+`INDEXNOW_KEY`, and nothing else: with it empty the API sends nothing and the website serves no key file.
+
+1. Generate the key once, on the server (16 random bytes as 32 hexadecimal characters; 8 to 128 are allowed):
+   `openssl rand -hex 16`.
+2. Put it in `/srv/neoqlick/.env` as `INDEXNOW_KEY=<the key>`. The same variable feeds the API (the pings) and the
+   website (the key file), so there is one place to set it. Keep it out of the repository and of chats.
+3. Deploy (or `docker compose -f docker-compose.prod.yml up -d api web` in `/srv/neoqlick`). The API refuses to start
+   with a value that is not 8 to 128 hexadecimal characters.
+4. Check the key file: `curl -s https://cruising.neoqlick.com/<the key>.txt` answers 200 with the key and nothing
+   else, and `curl -s -o /dev/null -w '%{http_code}' https://cruising.neoqlick.com/abcdef12.txt` answers 404.
+5. The first run, within 10 minutes of the API's start, queues every indexable Cruising page once (the first
+   submission, in requests of at most 10,000 URLs). The API's log then has lines `IndexNow: sent N URLs (200)`
+   (without the key or any address); 429 and 5xx are retried with a growing delay, and a 4xx other than 429 is
+   logged as an error (a wrong key file or an address of another host) and tried again at the next read.
+
+To rotate the key, set a new value and deploy: the old file stops being served and the new one starts, in the
+same release. Removing the value turns the pings and the file off; nothing else changes. The only data sent to
+IndexNow is public page addresses, the host and the key.

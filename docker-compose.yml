@@ -72,6 +72,9 @@ services:
       ESRI_DAILY_TILE_CAP: ${ESRI_DAILY_TILE_CAP:-}
       ESRI_MONTHLY_TILE_CAP: ${ESRI_MONTHLY_TILE_CAP:-}
       PLACE_TOKEN_SECRET: ${PLACE_TOKEN_SECRET:-}
+      # IndexNow: leave empty locally (a key would send this stack's localhost addresses to the
+      # shared endpoint); empty means no pings and no key file.
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # The place tiles' disk cache: a named volume (the folder is bind-mounted over by the source).
       SWIPE_TILES_DIR: /app/swipe-tiles
       # The OpenStreetMap import's work folder (one extract at a time): its own volume.
@@ -125,6 +128,7 @@ services:
       NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:${WEB_PORT:-3000}
       # The API as people reach it: the site's host is not `localhost`, so it is not inferred.
       PUBLIC_API_URL: http://localhost:${API_PORT:-4000}/v1
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # The video chat's browsers open the API's WebSocket directly in development.
       VIDEOCHAT_WS_URL: ws://localhost:${API_PORT:-4000}/v1/videochat/ws
     command:

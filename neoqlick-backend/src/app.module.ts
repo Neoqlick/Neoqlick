@@ -14,6 +14,7 @@ import { AppConfigModule } from './config/config.module.js';
 import { buildLoggerParams } from './config/logger.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CallsModule } from './modules/calls/calls.module.js';
+import { IndexNowModule } from './modules/indexnow/indexnow.module.js';
 import { InboxModule } from './modules/inbox/inbox.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
@@ -42,6 +43,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     VideochatModule,
     SwipeModule,
     CruisingModule,
+    IndexNowModule,
     AdultModule,
     InboxModule,
     CallsModule,

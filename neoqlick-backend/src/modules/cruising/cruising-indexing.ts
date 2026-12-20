@@ -31,3 +31,20 @@ export const SPOT_INDEXABLE_SQL = Prisma.sql`(${DESCRIPTION_LENGTH_SQL} >= ${MIN
  * by it. An `EXISTS`, so the flag comes with the rows and costs no lookup per spot.
  */
 export const OSM_FLAG_SQL = Prisma.sql`EXISTS (SELECT 1 FROM cruising_osm_venues v WHERE v.spot_id = s.id)`;
+
+/** A city page is indexed from this many indexable spots. The website holds the same number. */
+export const MIN_CITY_SPOTS = 3;
+
+/** A country page is indexed from this many indexable spots in all (or from one indexed city). */
+export const MIN_COUNTRY_SPOTS = 3;
+
+/** A city is indexed when it has at least `MIN_CITY_SPOTS` LIVE spots that are themselves indexable. */
+export function isCityIndexable(indexableCount: number): boolean {
+  return indexableCount >= MIN_CITY_SPOTS;
+}
+
+/** A country is indexed with one indexed city or `MIN_COUNTRY_SPOTS` indexable spots in all. */
+export function isCountryIndexable(cityIndexableCounts: readonly number[]): boolean {
+  const total = cityIndexableCounts.reduce((sum, count) => sum + count, 0);
+  return total >= MIN_COUNTRY_SPOTS || cityIndexableCounts.some(isCityIndexable);
+}

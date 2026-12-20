@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { INDEXNOW_FILE_SOURCE } from './src/lib/indexnow-source';
 import { CALL_APPS, LOCATING_APPS, securityHeaders } from './src/lib/security-headers';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
@@ -35,6 +36,12 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: '6mb' },
     // The proxy buffers request bodies up to this size and cuts the rest.
     proxyClientMaxBodySize: '26mb',
+  },
+  // The IndexNow key file is `/<key>.txt` at the root of the host, where no route can have a
+  // dynamic name beside `[locale]`: a rewrite sends the key-shaped names to its route, which
+  // answers 404 to anything but the configured key.
+  async rewrites() {
+    return [{ source: INDEXNOW_FILE_SOURCE, destination: '/indexnow-key/:file' }];
   },
   async headers() {
     return [

@@ -156,6 +156,8 @@ services:
       # one extract at a time, emptied when a run ends and at boot; never in the backups).
       OSM_EXTRACT_BASE_URL: ${OSM_EXTRACT_BASE_URL:-https://download.geofabrik.de}
       OSM_WORK_DIR: /app/osm-work
+      # IndexNow: empty means nothing is sent (deploy/README.md, "Set up IndexNow").
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Place search and tile upstreams; empty means the defaults (Photon and OpenStreetMap's tile server).
       PLACES_SEARCH_URL: ${PLACES_SEARCH_URL:-}
       TILES_URL: ${TILES_URL:-}
@@ -207,6 +209,8 @@ services:
       NEXT_PUBLIC_SITE_URL: ${SITE_URL}
       ACCOUNT_URL: ${ACCOUNT_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.neoqlick.com/v1}
+      # IndexNow: the website serves the key at /<key>.txt on Cruising's host; empty means no file.
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Analytics: the site proxies the tracker to this stack's own Umami (the `umami` service);
       # off while UMAMI_URL or UMAMI_WEBSITE_ID is empty (deploy/README.md, "Analytics").
       UMAMI_URL: ${UMAMI_URL:-}
