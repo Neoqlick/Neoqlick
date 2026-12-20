@@ -16,7 +16,16 @@ import {
 } from '@/components/cruising/CityContent';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { cityContent } from '@/content/cities';
-import { cityRobots, faqJsonLd, relatedCities, showsCityContent } from '@/lib/city-content';
+import {
+  cityRobots,
+  faqJsonLd,
+  isCityPageIndexed,
+  relatedCities,
+  showsCityContent,
+} from '@/lib/city-content';
+import { Breadcrumb } from '@/components/seo/Breadcrumb';
+import { placesTrail, trailCrumbs, trailItems } from '@/lib/cruising-trail';
+import { breadcrumbJsonLd, graph, itemListJsonLd } from '@/lib/structured-data';
 import places from '@/components/cruising/CruisingPlaces.module.css';
 import styles from '@/components/cruising/Cruising.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
@@ -211,27 +220,37 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   ]);
   const active = presence ? activeSpots(city.items, presence) : [];
   const base = placeHref(city.countryCode, city.citySlug);
+  // One answer for the page's robots and its structured data: a noindex page carries none.
+  const indexed = isCityPageIndexed(typeParam, city.items.length);
+  const url = (path: string) => webappUrl('cruising', locale, path);
+  const trail = placesTrail({
+    places: t('title'),
+    country: { code: city.countryCode, name: country },
+    city: { slug: city.citySlug, name: city.city },
+  });
 
   return (
     <>
-      {text ? (
+      {indexed ? (
+        <JsonLd
+          data={graph(
+            breadcrumbJsonLd(trailCrumbs(trail, url)),
+            itemListJsonLd(
+              spots.map((spot) => ({ name: spot.name, url: url(`/spots/${spot.slug}`) })),
+            ),
+          )}
+        />
+      ) : null}
+      {indexed && text ? (
         <JsonLd
           data={faqJsonLd(
             text.faq,
             locale,
-            webappUrl('cruising', locale, `/places/${countryParam.toLowerCase()}/${city.citySlug}`),
+            url(`/places/${countryParam.toLowerCase()}/${city.citySlug}`),
           )}
         />
       ) : null}
-      <nav aria-label={t('breadcrumb')} className={adult.muted}>
-        <Link href="/cruising/places" className={adult.inlineLink}>
-          {t('title')}
-        </Link>
-        {' › '}
-        <Link href={placeHref(city.countryCode)} className={adult.inlineLink}>
-          {country}
-        </Link>
-      </nav>
+      <Breadcrumb label={t('breadcrumb')} items={trailItems(trail)} />
       <h1 className={adult.pageTitle}>{t('cityTitle', { city: city.city, country })}</h1>
       <p className={adult.muted}>{t('spots', { count: city.items.length })}</p>
       {text ? <CityIntro paragraphs={text.intro} /> : null}
@@ -258,7 +277,10 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
       ) : null}
       {status?.allowed ? (
         <p>
-          <Link href={roomHref(city.countryCode, city.citySlug)} className={adult.inlineLink}>
+          <Link
+            href={roomHref(city.countryCode, city.citySlug)}
+            className={`${adult.inlineLink} link-alone`}
+          >
             {t('roomLink', { city: city.city })}
           </Link>
         </p>

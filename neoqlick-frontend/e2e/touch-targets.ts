@@ -55,14 +55,28 @@ export async function smallTargets(page: Page): Promise<TargetFault[]> {
       }
       return true;
     };
-    // A link in a sentence: inline, with text of its own parent around it.
+    // A link in a sentence: inline, with text of its own around it. The text may sit beside the
+    // link's wrapper (a name inside a `span`), so climb the inline-level ancestors up to the first
+    // block and look for text among their siblings.
     const inRunningText = (el: Element) => {
-      if (getComputedStyle(el).display !== 'inline') return false;
-      const parent = el.parentElement;
-      if (!parent) return false;
-      return [...parent.childNodes].some(
-        (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim().length > 0,
-      );
+      // Inline itself, or the item of an inline-level flex box (the browser makes it a block).
+      const inlineLevel = (node: Element) => getComputedStyle(node).display.startsWith('inline');
+      const parentOfEl = el.parentElement;
+      if (!inlineLevel(el) && !(parentOfEl && inlineLevel(parentOfEl))) return false;
+      let node: Element | null = el;
+      while (node?.parentElement) {
+        const parent: Element = node.parentElement;
+        const hasText = [...parent.childNodes].some(
+          (child) =>
+            child !== node &&
+            child.nodeType === Node.TEXT_NODE &&
+            (child.textContent ?? '').trim().length > 0,
+        );
+        if (hasText) return true;
+        if (!inlineLevel(parent)) return false;
+        node = parent;
+      }
+      return false;
     };
     const hits = (el: Element, rect: DOMRect) => {
       const cx = rect.left + rect.width / 2;

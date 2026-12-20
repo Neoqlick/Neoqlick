@@ -11,21 +11,16 @@ import { SpotSafetyAlerts } from '@/components/cruising/SpotSafetyAlerts';
 import { SpotLocationMap } from '@/components/cruising/SpotLocationMap';
 import { SpotReviews } from '@/components/cruising/SpotReviews';
 import cruising from '@/components/cruising/Cruising.module.css';
+import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
+import { placesTrail, trailCrumbs, trailItems } from '@/lib/cruising-trail';
+import { breadcrumbJsonLd, graph, spotJsonLd } from '@/lib/structured-data';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { isSpotIndexable, thinPageRobots } from '@/lib/cruising-indexing';
 import { getCruisingSpot, getCruisingStatus, type CruisingStatus } from '@/lib/api/cruising';
 import { getCurrentUser } from '@/lib/auth/session';
-import {
-  cleanTags,
-  countryName,
-  formatRating,
-  mapHref,
-  placeHref,
-  SLUG,
-  spotAmenities,
-} from '@/lib/cruising';
+import { cleanTags, countryName, formatRating, mapHref, SLUG } from '@/lib/cruising';
 import { parsePage } from '@/lib/format';
 import { splitSpotTips } from '@/lib/spot-tips';
 import { webappMetadata, webappMissingMetadata, webappUrl } from '@/lib/webapp-seo';
@@ -97,39 +92,42 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
   }
   const page = parsePage((await searchParams).page);
   const country = countryName(spot.countryCode, locale);
+  // The page's robots and its structured data answer to the same rule: noindex carries none.
+  const written = spot.description?.trim();
+  const indexed = isSpotIndexable({
+    descriptionLength: [...(written ?? '')].length,
+    reviewCount: spot.ratingCount,
+  });
+  const url = (path: string) => webappUrl('cruising', locale, path);
+  const trail = placesTrail({
+    places: t('places'),
+    country: { code: spot.countryCode, name: country },
+    city: { slug: spot.citySlug, name: spot.city },
+    spot: { slug: spot.slug, name: spot.name },
+  });
 
   return (
     <article>
-      <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Place',
-          name: spot.name,
-          description: clip(spot.description, 300),
-          url: webappUrl('cruising', locale, `/spots/${spot.slug}`),
-          geo: { '@type': 'GeoCoordinates', latitude: spot.lat, longitude: spot.lng },
-          address: {
-            '@type': 'PostalAddress',
-            addressCountry: spot.countryCode,
-            addressLocality: spot.city,
-          },
-          // What the spot offers, for search engines.
-          ...(tags.length > 0 ? { amenityFeature: spotAmenities(tags) } : {}),
-        }}
-      />
-      <nav aria-label={t('breadcrumb')} className={adult.muted}>
-        <Link href="/cruising/places" className={adult.inlineLink}>
-          {t('places')}
-        </Link>
-        {' › '}
-        <Link href={placeHref(spot.countryCode)} className={adult.inlineLink}>
-          {country}
-        </Link>
-        {' › '}
-        <Link href={placeHref(spot.countryCode, spot.citySlug)} className={adult.inlineLink}>
-          {spot.city}
-        </Link>
-      </nav>
+      {indexed ? (
+        <JsonLd
+          data={graph(
+            spotJsonLd({
+              url: url(`/spots/${spot.slug}`),
+              name: spot.name,
+              description: written ? clip(written, 300) : '',
+              type: spot.type,
+              lat: spot.lat,
+              lng: spot.lng,
+              countryCode: spot.countryCode,
+              countryName: country,
+              city: spot.city,
+              amenities: tags.map((tag) => tg(tag)),
+            }),
+            breadcrumbJsonLd(trailCrumbs(trail, url)),
+          )}
+        />
+      ) : null}
+      <Breadcrumb label={t('breadcrumb')} items={trailItems(trail)} />
       <h1 className={adult.pageTitle}>{spot.name}</h1>
       <p className={cruising.spotMeta}>
         <span className={cruising.typeTag}>{tt(spot.type)}</span>
@@ -195,7 +193,7 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
             label={t('mapLabel', { name: spot.name })}
           />
           <p className={adult.muted}>
-            <Link href={mapHref(spot.lat, spot.lng)} className={adult.inlineLink}>
+            <Link href={mapHref(spot.lat, spot.lng)} className={`${adult.inlineLink} link-alone`}>
               {t('openMap')}
             </Link>
           </p>

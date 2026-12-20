@@ -1,0 +1,31 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The separator is drawn, not text, so a screen reader reads only the steps. */
+.item + .item::before {
+  content: '›';
+  content: '›' / '';
+  margin-right: 0.5rem;
+}
+
+/* A finger needs 44 px: the links of the trail get that height on phones and touch screens. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .item {
+    display: flex;
+    align-items: center;
+  }
+
+  .item a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+}
