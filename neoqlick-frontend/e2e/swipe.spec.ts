@@ -216,7 +216,8 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
       (url) => url.searchParams.has('_rsc'),
       async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 4_000));
-        await route.continue();
+        // A refresh the page already gave up on (a navigation) is handled by then: nothing to continue.
+        await route.continue().catch(() => undefined);
       },
     );
     const box = ben.getByPlaceholder('Escribe un mensaje…');
