@@ -1,5 +1,7 @@
 import { HTML_LANG, routing } from '@/i18n/routing';
 import { listCruisingSitemap } from '@/lib/api/cruising';
+import { getHealthCenterPlaces } from '@/lib/api/cruising-safety';
+import { healthCityPaths } from '@/lib/health-city';
 import { cruisingSitemapPaths } from '@/lib/cruising-indexing';
 import { env, legalOwner } from '@/lib/env';
 import { appLocales } from '@/lib/locales';
@@ -24,6 +26,15 @@ export const SITEMAP_FILES_PATH = '/sitemap-files';
 async function cruisingPaths(): Promise<{ path: string; lastModified?: string }[]> {
   try {
     return cruisingSitemapPaths(await listCruisingSitemap());
+  } catch {
+    return [];
+  }
+}
+
+/** The health city pages worth ranking; none when the list of cities can't be read. */
+async function healthPaths(): Promise<{ path: string }[]> {
+  try {
+    return healthCityPaths(await getHealthCenterPlaces());
   } catch {
     return [];
   }
@@ -79,10 +90,11 @@ export async function hostSitemap(
         ],
       };
     }
-    const dynamic = await cruisingPaths();
+    const [dynamic, health] = await Promise.all([cruisingPaths(), healthPaths()]);
     const spots = dynamic.filter(({ path }) => path.startsWith('/spots/'));
     const pages = [
       ...appPaths.map((path) => ({ path })),
+      ...health,
       ...dynamic.filter(({ path }) => !path.startsWith('/spots/')),
     ];
     // One file holds this many pages, each in every language of the host.

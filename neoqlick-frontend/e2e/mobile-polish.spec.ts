@@ -38,6 +38,9 @@ const member: NeoqlickUser = {
 let token = '';
 let spotSlug = '';
 let citySlug = '';
+// A city of its own: the website keeps a city's data for five minutes, so a city another spec
+// also made spots in could be served as it was before this spec's spots (and be thin).
+const city = `Polishcity ${tag}`;
 
 test.beforeAll(async ({ request }) => {
   token = await createNeoqlickUser(request, member);
@@ -63,7 +66,7 @@ test.beforeAll(async ({ request }) => {
       lat,
       lng,
       countryCode: 'ES',
-      city: 'Cádiz',
+      city,
       description: 'A quiet cove for the phone test.',
     },
   });
@@ -76,7 +79,7 @@ test.beforeAll(async ({ request }) => {
       lat: lat + 0.2,
       lng: lng + 0.2,
       countryCode: 'ES',
-      city: 'Cádiz',
+      city,
       description: 'A park the member proposed.',
     },
   });
@@ -92,7 +95,7 @@ test.beforeAll(async ({ request }) => {
         lat: lat + 0.4 + index / 10,
         lng: lng + 0.4,
         countryCode: 'ES',
-        city: 'Cádiz',
+        city,
         description: 'A venue with a description long enough to be indexed by search.',
       },
     });
@@ -106,7 +109,7 @@ test.beforeAll(async ({ request }) => {
       lat,
       lng,
       countryCode: 'ES',
-      city: 'Cádiz',
+      city,
       free: true,
       anonymous: true,
       rapid: true,
@@ -127,7 +130,7 @@ test.beforeAll(async ({ request }) => {
   citySlug =
     places.countries
       .find((country) => country.countryCode === 'ES')
-      ?.cities.find((entry) => entry.city === 'Cádiz')?.citySlug ?? '';
+      ?.cities.find((entry) => entry.city === city)?.citySlug ?? '';
   expect(citySlug, 'the city of the spots is in the places').not.toBe('');
   expect(
     (
@@ -175,6 +178,9 @@ const PAGES: Case[] = [
   { name: 'cruising landing', url: app('cruising', ''), who: 'anon' },
   { name: 'cruising map', url: app('cruising', '/map'), who: 'member' },
   { name: 'cruising places', url: app('cruising', '/places'), who: 'member' },
+  // The testing centres: the list and the page of a seeded city with two (indexed, public).
+  { name: 'cruising health', url: app('cruising', '/health'), who: 'anon' },
+  { name: 'cruising health city', url: app('cruising', '/health/es/madrid'), who: 'anon' },
   {
     name: 'cruising city',
     url: (b) => `${neoqlickUrl('cruising', b)}/es/places/es/${citySlug}`,
@@ -234,12 +240,51 @@ for (const size of SIZES) {
           (await smallTargets(page))
             // The map's markers have a hit area that grows past their box and, under the tour's
             // sheet, are covered by it: the map test below checks their reach with the tour away.
-            .filter((fault) => !/_marker /.test(fault.target))
+            // The testing centres' markers (a Leaflet icon box with a "+") overlap when centres
+            // stand a street apart, so the guard skips them: each centre is also a card in the
+            // list, and the test below checks the reach of one that stands alone.
+            .filter((fault) => !/_marker |leaflet-marker-icon "\+"/.test(fault.target))
             .map((fault) => `${fault.target} ${fault.width}x${fault.height}`),
           'controls under 44 x 44 px',
         ).toEqual([]);
       });
     }
+  });
+}
+
+/** A testing centre's marker, alone on the map, is 44 px to a finger (a coarse pointer). */
+for (const size of SIZES) {
+  test(`${size.width} px: the marker of a testing centre is reachable over 44 px`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/health`);
+    await page.waitForLoadState('networkidle');
+    // Vera's only centre (seeded) stands far from Madrid's, so nothing covers its marker.
+    const marker = page.locator('.leaflet-marker-icon[title="Seed lone testing centre"]');
+    await expect(marker).toHaveCount(1);
+    const reach = await marker.evaluate((el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+      return {
+        coarse: window.matchMedia('(pointer: coarse)').matches,
+        size: Math.round(r.width),
+        corners: [
+          [-21, -21],
+          [21, -21],
+          [-21, 21],
+          [21, 21],
+        ].map(([dx, dy]) => {
+          const hit = document.elementFromPoint(cx + dx!, cy + dy!);
+          return hit !== null && el.contains(hit) ? 'ok' : 'miss';
+        }),
+      };
+    });
+    expect(reach.coarse).toBe(true);
+    expect(reach.size).toBeLessThan(44);
+    expect(reach.corners).toEqual(['ok', 'ok', 'ok', 'ok']);
   });
 }
 

@@ -173,8 +173,9 @@ jobs:
           npx prisma generate
           npx prisma migrate deploy
           npx prisma db seed
-          # One indexed city (Madrid: 3 live spots with descriptions of 40 characters or more) and a
-          # testing centre in it, before the website starts, so the pages that list the cities and the
+          # One indexed city (Madrid: 3 live spots with descriptions of 40 characters or more) and two
+          # testing centres in it (the health city page is indexed from two), and one centre alone in
+          # Vera (a noindex health page), before the website starts, so the pages that list the cities and the
           # centres (and the website's five-minute cache of them) have them from the first request.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           INSERT INTO cruising_spots
@@ -186,7 +187,9 @@ jobs:
           INSERT INTO cruising_health_centers
             (id, name, address, lat, lng, country_code, city, city_slug, free, anonymous, rapid, updated_at)
           VALUES
-            (gen_random_uuid(), 'Seed testing centre', 'Calle de la Prueba 1', 40.41500, -3.70500, 'ES', 'Madrid', 'madrid', true, true, true, now());
+            (gen_random_uuid(), 'Seed testing centre', 'Calle de la Prueba 1', 40.41500, -3.70500, 'ES', 'Madrid', 'madrid', true, true, true, now()),
+            (gen_random_uuid(), 'Seed second testing centre', 'Calle de la Prueba 2', 40.41800, -3.70100, 'ES', 'Madrid', 'madrid', true, false, false, now()),
+            (gen_random_uuid(), 'Seed lone testing centre', 'Calle de la Prueba 3', 37.25000, -1.86400, 'ES', 'Vera', 'vera', false, true, false, now());
           SQL
           npm run build
 

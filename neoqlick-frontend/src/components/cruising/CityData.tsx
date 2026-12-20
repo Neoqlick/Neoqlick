@@ -2,7 +2,6 @@ import { Card } from '@/components/ui/Card';
 import { Stat, StatGrid } from '@/components/ui/Stat';
 import { Link } from '@/i18n/navigation';
 import adult from '@/components/adult/adult.module.css';
-import { healthAnchor } from '@/lib/cruising-safety';
 import type { CityFacts } from '@/lib/city-data';
 import type { CruisingSpotType } from '@/lib/cruising';
 import styles from './CityData.module.css';
@@ -11,7 +10,7 @@ export type CityDataWords = {
   spots: string;
   reviews: string;
   centers: string;
-  /** The health page at the city's anchor. */
+  /** The city's health page, or the health page at the city's anchor. */
   centersHref: string;
   /** The name of the list of counts, for assistive technology. */
   label: string;
@@ -54,7 +53,7 @@ export type CenterView = {
 
 /**
  * The testing centres of the city: a line with their number, the first few as cards and one link
- * to the health page, at the city's anchor. With none, or when they could not be read, only a plain
+ * to the city's health page (or its place on the health page). With none, or when they could not be read, only a plain
  * link to the health page.
  */
 export function CityCenters({
@@ -63,8 +62,7 @@ export function CityCenters({
   link,
   none,
   all,
-  countryCode,
-  citySlug,
+  href,
 }: {
   /** The sentence with the number; null when there is no list (none, or unreadable). */
   lead: string | null;
@@ -74,8 +72,8 @@ export function CityCenters({
   /** What to say when the city has no centre; null when the list could not be read. */
   none: string | null;
   all: string;
-  countryCode: string;
-  citySlug: string;
+  /** The city's health page, or the health page at the city's anchor. */
+  href: string;
 }) {
   return (
     <>
@@ -95,10 +93,7 @@ export function CityCenters({
       ) : null}
       {centers.length > 0 ? (
         <p>
-          <Link
-            href={`/cruising/health#${healthAnchor(countryCode, citySlug)}`}
-            className={`${adult.inlineLink} ${styles.link}`}
-          >
+          <Link href={href} className={`${adult.inlineLink} ${styles.link}`}>
             {link}
           </Link>
         </p>

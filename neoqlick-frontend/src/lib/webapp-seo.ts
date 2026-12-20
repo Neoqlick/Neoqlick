@@ -83,6 +83,7 @@ export async function webappMetadata({
   title,
   description,
   robots,
+  memberContent = false,
 }: {
   app: Webapp;
   locale: string;
@@ -90,6 +91,11 @@ export async function webappMetadata({
   title: string;
   description?: string;
   robots?: Metadata['robots'];
+  /**
+   * The viewer is shown members' own words or names on this page (a city page for a member who
+   * has entered): the label stays whatever the list says. Crawlers are never members.
+   */
+  memberContent?: boolean;
 }): Promise<Metadata> {
   const siteName = (
     await getTranslations({ locale: locale as AppLocale, namespace: APP_NAMESPACE[app] })
@@ -114,7 +120,7 @@ export async function webappMetadata({
     },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
     ...(robots === undefined ? {} : { robots }),
-    other: { rating: hasAdultLabel(app, path) ? 'adult' : '' },
+    other: { rating: memberContent || hasAdultLabel(app, path) ? 'adult' : '' },
   };
 }
 

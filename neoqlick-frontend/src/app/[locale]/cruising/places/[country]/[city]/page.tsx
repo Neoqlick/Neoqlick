@@ -34,6 +34,7 @@ import {
 } from '@/lib/city-data';
 import { listCityHealthCenters } from '@/lib/api/cruising-safety';
 import { healthAnchor, type HealthCenter } from '@/lib/cruising-safety';
+import { healthCityPath, isHealthCityIndexed } from '@/lib/health-city';
 import { OsmFooter, OsmNotice } from '@/components/cruising/OsmNotice';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { anyOsmSpot } from '@/lib/osm';
@@ -115,6 +116,8 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       t('cityMetaDescriptionShort', values),
     ]),
     ...cityRobots((await searchParams).type, city),
+    // A member who has entered also sees meetups and visitors here: for them the label stays.
+    memberContent: (await entryStatus())?.onboarded === true,
   });
 }
 
@@ -259,6 +262,10 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const url = (path: string) => webappUrl('cruising', locale, path);
   const tc = await getTranslations({ locale, namespace: 'CruisingHealthCenters' });
   const facts = cityFacts(city.items, centers?.length ?? 0, city);
+  // The city's own health page when it is worth reading (and ranking); else its place on the list.
+  const centersHref = isHealthCityIndexed(centers?.length)
+    ? `/cruising${healthCityPath(city.countryCode, city.citySlug)}`
+    : `/cruising/health#${healthAnchor(city.countryCode, city.citySlug)}`;
   const types = facts.types;
   const faq =
     indexed && !text
@@ -309,7 +316,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
               spots: t('statSpots'),
               reviews: t('statReviews'),
               centers: t('statCenters'),
-              centersHref: `/cruising/health#${healthAnchor(city.countryCode, city.citySlug)}`,
+              centersHref,
               label: t('summaryTitle', { city: city.city }),
               type: (type) => tt(type),
               typeHref: (type) => cityFilterHref(base, type),
@@ -471,8 +478,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
             link={t('centersLink', { city: city.city })}
             none={centers ? t('centersNone', { city: city.city }) : null}
             all={t('centersAll')}
-            countryCode={city.countryCode}
-            citySlug={city.citySlug}
+            href={centersHref}
           />
         </CityBlock>
       ) : null}
