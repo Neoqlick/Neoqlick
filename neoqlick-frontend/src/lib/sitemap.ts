@@ -54,7 +54,8 @@ function appEntries(
 /**
  * The sitemap of the host asking. The portal and the Swipe and Videochat hosts are one file. Cruising's
  * is an index over files cut by type and by run of pages (its static pages and places, then its
- * spots), each under 40,000 URLs, so it never nears the limit of 50,000 however many spots there are.
+ * spots), each of at most `floor(10,000 / languages)` spots, so it never nears the limit of
+ * 50,000 URLs however many spots there are.
  */
 export async function hostSitemap(
   host: string | null,

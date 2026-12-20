@@ -3,6 +3,7 @@ import { ApiError } from '@/lib/api/errors';
 import {
   activeFlags,
   countryRows,
+  emptiedRequired,
   readCandidate,
   OSM_COUNTRIES,
   incomingDiff,
@@ -18,6 +19,7 @@ import {
   queueQuery,
   refusalKey,
   selectionText,
+  unchangedFields,
 } from './osm-admin';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -417,5 +419,49 @@ describe('the selection line', () => {
     expect(selectionText(0, 50, ok, over)).toBe('0 of 50 selected');
     expect(selectionText(50, 50, ok, over)).toBe('50 of 50 selected');
     expect(selectionText(53, 50, ok, over)).toBe('53 selected: untick 3, the most is 50');
+  });
+});
+
+describe('what an edit form changed', () => {
+  const shown = {
+    name: 'Sauna Centro',
+    type: 'SAUNA',
+    lat: '40.41234',
+    lng: '-3.70123',
+    city: 'Madrid',
+    description: 'First line\nSecond line',
+    openingHours: '',
+    tags: 'INDOOR\nNIGHT',
+  };
+
+  it('reads a description with CRLF line breaks as the stored one', () => {
+    const same = unchangedFields({ ...shown, description: 'First line\r\nSecond line' }, shown);
+    expect(same.has('description')).toBe(true);
+  });
+
+  it('reads outer spaces and line breaks in the stored value as no change', () => {
+    const stored = { ...shown, description: '  First line\nSecond line\n ', city: ' Madrid ' };
+    const same = unchangedFields({ ...shown, description: 'First line\r\nSecond line' }, stored);
+    expect(same.has('description')).toBe(true);
+    expect(same.has('city')).toBe(true);
+  });
+
+  it('reads the same tags in another order as no change, and other tags as one', () => {
+    expect(unchangedFields({ ...shown, tags: 'NIGHT\nINDOOR' }, shown).has('tags')).toBe(true);
+    expect(unchangedFields({ ...shown, tags: 'NIGHT\r\nINDOOR\r\n' }, shown).has('tags')).toBe(
+      true,
+    );
+    expect(unchangedFields({ ...shown, tags: 'NIGHT' }, shown).has('tags')).toBe(false);
+  });
+
+  it('still reads a real edit as a change', () => {
+    const same = unchangedFields({ ...shown, description: 'First line\nThird line' }, shown);
+    expect(same.has('description')).toBe(false);
+  });
+
+  it('names the required fields shown with a value and now empty', () => {
+    expect(emptiedRequired({ ...shown, name: '  ', lat: '' }, shown)).toEqual(['name', 'lat']);
+    expect(emptiedRequired({ ...shown, description: '' }, shown)).toEqual([]);
+    expect(emptiedRequired({ ...shown, city: '' }, { ...shown, city: '' })).toEqual([]);
   });
 });

@@ -24,6 +24,7 @@ import {
   readShown,
   refusalKey,
   type BulkRefusal,
+  emptiedRequired,
   unchangedFields,
 } from '@/lib/osm-admin';
 import type { FormState } from '@/lib/forms';
@@ -183,6 +184,15 @@ export async function editSpotAction(
   const keep = <T extends object>(row: T) =>
     Object.fromEntries(Object.entries(row).filter(([key]) => !same.has(key))) as Partial<T>;
   const errors = keep(parsed.errors);
+  // A field the page showed with a value and that is now empty is not "left alone": it is missing.
+  // The partial read skipped it, so the whole read gives the error of its own field.
+  if (shown) {
+    const whole = parseSpotForm(formData).errors;
+    for (const field of emptiedRequired(values, shown)) {
+      const key = whole[field];
+      if (key) errors[field] = key;
+    }
+  }
   const data = keep(parsed.data);
   if (Object.keys(errors).length === 0 && Object.keys(data).length === 0) {
     return { status: 'error', message: t('nothingToSave') };

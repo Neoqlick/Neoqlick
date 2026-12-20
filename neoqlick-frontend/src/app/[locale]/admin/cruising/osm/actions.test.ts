@@ -276,6 +276,35 @@ describe('editing an imported spot', () => {
     expect(api.editOsmSpot).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['name', 'name'],
+    ['city', 'city'],
+    ['type', 'type'],
+    ['lat', 'lat'],
+    ['lng', 'lng'],
+  ])('says %s is required when it is emptied, and sends nothing', async (field, errorField) => {
+    const state = await edit({ [field]: '' });
+    expect(state.status).toBe('error');
+    expect(state.message).toBeUndefined();
+    expect(state.fieldErrors?.[errorField]).toBe(
+      `Cruising.spotForm.errors.${{ name: 'nameRequired', city: 'cityRequired', type: 'typeRequired', lat: 'latInvalid', lng: 'lngInvalid' }[field]}`,
+    );
+    expect(api.editOsmSpot).not.toHaveBeenCalled();
+  });
+
+  it('does not take CRLF line breaks or outer spaces for a change', async () => {
+    const stored = { ...shown, description: ' One\nTwo ' };
+    const data = form([
+      ...Object.entries({ ...stored, description: 'One\r\nTwo' }).filter(([k]) => k !== 'tags'),
+      ['shown', JSON.stringify(stored)],
+      ['tagsShown', '1'],
+    ]);
+    for (const tag of ['NIGHT', 'INDOOR']) data.append('tags', tag);
+    const state = await editSpotAction('en', uuid(2), idle, data);
+    expect(state.message).toBe('AdminCruisingOsm.nothingToSave');
+    expect(api.editOsmSpot).not.toHaveBeenCalled();
+  });
+
   it('hides the website with `website: null` and nothing else', async () => {
     await editSpotAction('en', uuid(2), idle, form([['hideWebsite', '1']]));
     expect(api.editOsmSpot).toHaveBeenCalledWith(uuid(2), { website: null });

@@ -463,11 +463,18 @@ export function readShown(value: FormDataEntryValue | null): Record<EditField, s
   }
 }
 
-const sameTags = (a: string, b: string) =>
-  [...new Set(a.split('\n').filter(Boolean))].toSorted().join() ===
-  [...new Set(b.split('\n').filter(Boolean))].toSorted().join();
+/** A value as the form and the page can both write it: no outer spaces, `\n` for every line break. */
+const normalized = (value: string): string => value.replaceAll('\r\n', '\n').trim();
 
-/** The fields whose value in the form is the one the page showed (so they are not sent). */
+const sameTags = (a: string, b: string) =>
+  [...new Set(normalized(a).split('\n').map(normalized).filter(Boolean))].toSorted().join() ===
+  [...new Set(normalized(b).split('\n').map(normalized).filter(Boolean))].toSorted().join();
+
+/**
+ * The fields whose value in the form is the one the page showed (so they are not sent). Both sides
+ * are read the same way: browsers send a textarea's line breaks as CRLF and the stored text may
+ * carry outer spaces, neither of which is a change.
+ */
 export function unchangedFields(
   values: Record<string, string>,
   shown: Record<EditField, string>,
@@ -475,9 +482,24 @@ export function unchangedFields(
   const same = new Set<string>();
   for (const field of EDIT_FIELDS) {
     const now = values[field] ?? '';
-    if (field === 'tags' ? sameTags(now, shown.tags) : now === shown[field]) same.add(field);
+    if (
+      field === 'tags' ? sameTags(now, shown.tags) : normalized(now) === normalized(shown[field])
+    ) {
+      same.add(field);
+    }
   }
   return same;
+}
+
+/** The fields the page showed with a value that the form now sends empty, among those a spot needs. */
+export const REQUIRED_EDIT_FIELDS = ['name', 'type', 'lat', 'lng', 'city'] as const;
+export function emptiedRequired(
+  values: Record<string, string>,
+  shown: Record<EditField, string>,
+): string[] {
+  return REQUIRED_EDIT_FIELDS.filter(
+    (field) => normalized(shown[field]) !== '' && normalized(values[field] ?? '') === '',
+  );
 }
 
 /** Whether an address segment is a UUID, before it is sent to the API or used in a path. */
