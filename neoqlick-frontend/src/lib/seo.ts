@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Metadata } from 'next';
-import { OG_LOCALES, routing, type AppLocale } from '@/i18n/routing';
+import { HTML_LANG, OG_LOCALES, routing, type AppLocale } from '@/i18n/routing';
 import { BRAND } from '@/lib/brand';
 import { env } from '@/lib/env';
 
@@ -34,14 +34,14 @@ export function localeAlternates(
   locales: readonly string[] = routing.locales,
 ): NonNullable<Metadata['alternates']> {
   const languages: Record<string, string> = {};
-  for (const l of locales) languages[l] = `/${l}${path}`;
+  for (const l of locales) languages[HTML_LANG[l as AppLocale] ?? l] = `/${l}${path}`;
   languages['x-default'] = `/${routing.defaultLocale}${path}`;
   return { canonical: `/${locale}${path}`, languages };
 }
 
 /**
  * Metadata for a page: title, description, alternates and Open Graph basics (the portal and the
- * account pages list all six languages).
+ * account pages list all seven languages).
  */
 export function pageMetadata({
   locale,

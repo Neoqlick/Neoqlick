@@ -464,8 +464,8 @@ export function countryFromParam(value: string): string | null {
 }
 
 /**
- * The language the names are read in: our `pt` is European Portuguese ("Polónia", "Roménia"); the
- * Brazilian spellings come with their own locale later.
+ * The language the names are read in: our `pt` is European Portuguese ("Polónia", "Roménia") and `pt-br`
+ * reads Brazilian ("Polônia", "Romênia") with no entry here: `Intl` knows the tag as it is.
  */
 const NAME_LANGUAGE: Record<string, string> = { pt: 'pt-PT' };
 

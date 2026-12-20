@@ -3,6 +3,7 @@ import { getLocale } from 'next-intl/server';
 import { NeoqlickNotFound } from '@/components/neoqlick/NeoqlickNotFound';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
+import { HTML_LANG } from '@/i18n/routing';
 import { BRAND } from '@/lib/brand';
 import { requestHost } from '@/lib/request-host';
 import { classifyHost } from '@/lib/hosts';
@@ -16,7 +17,7 @@ export default async function RootNotFound() {
   const { kind } = classifyHost(await requestHost());
 
   return (
-    <html lang={locale} className={fontVariables}>
+    <html lang={HTML_LANG[locale]} className={fontVariables}>
       <head>
         <meta name="color-scheme" content="light" />
         <meta name="theme-color" content={BRAND.chromeColor} />

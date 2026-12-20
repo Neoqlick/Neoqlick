@@ -12,6 +12,7 @@ import {
   videochatJsonLd,
   type SpotLd,
 } from './structured-data';
+import { faqJsonLd } from './city-content';
 
 describe('jsonLdText', () => {
   it('escapes what could close the script tag or break a line', () => {
@@ -227,5 +228,36 @@ describe('graph', () => {
       '@context': 'https://schema.org',
       '@graph': [{ '@type': 'A' }, { '@type': 'B' }],
     });
+  });
+});
+
+describe('inLanguage', () => {
+  const graphOf = (value: unknown) => (value as { '@graph': Record<string, unknown>[] })['@graph'];
+
+  it('is the BCP 47 tag, so the two Portuguese are told apart', () => {
+    const portal = graphOf(
+      portalJsonLd({
+        site: 'https://neoqlick.com',
+        locale: 'pt-br',
+        name: 'Neoqlick',
+        logoPath: '/l.png',
+        email: 'a@b.c',
+      }),
+    );
+    expect(portal.find((node) => node['@type'] === 'WebSite')?.inLanguage).toBe('pt-BR');
+    const video = graphOf(
+      videochatJsonLd({
+        site: 'https://neoqlick.com/',
+        url: 'https://videochat.neoqlick.com/pt-br',
+        locale: 'pt',
+        name: 'V',
+        description: 'd',
+        organization: 'Neoqlick',
+        faq: [{ q: 'q', a: 'a' }],
+      }),
+    );
+    expect(video.find((node) => node['@type'] === 'WebApplication')?.inLanguage).toBe('pt-PT');
+    expect(video.find((node) => node['@type'] === 'FAQPage')?.inLanguage).toBe('pt-PT');
+    expect(faqJsonLd([{ q: 'q', a: 'a' }], 'pt-br', 'https://x/pt-br').inLanguage).toBe('pt-BR');
   });
 });

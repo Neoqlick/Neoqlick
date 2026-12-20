@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { routing } from '@/i18n/routing';
 import { readWoff2, readWoffNames } from '../../test/woff2';
 
 const SRC = join(import.meta.dirname, '..');
@@ -50,11 +51,9 @@ function walk(dir: string, accept: (name: string) => boolean): string[] {
   });
 }
 
-/** Every message of the six languages and every legal text, as one string. */
+/** Every message of every language and every legal text, as one string. */
 const TEXTS = [
-  ...['en', 'es', 'fr', 'de', 'it', 'pt'].map((locale) =>
-    readFileSync(join(SRC, 'messages', `${locale}.json`), 'utf8'),
-  ),
+  ...routing.locales.map((locale) => readFileSync(join(SRC, 'messages', `${locale}.json`), 'utf8')),
   ...walk(join(SRC, 'content', 'legal'), (name) => !/\.test\.tsx?$/.test(name)).map((path) =>
     readFileSync(path, 'utf8'),
   ),
@@ -114,7 +113,7 @@ describe('what the texts need drawn', () => {
   });
 });
 
-describe('the letters of names and places beyond the six languages', () => {
+describe('the letters of names and places beyond the seven languages', () => {
   // Polish, Czech and Slovak, Turkish, Romanian, Hungarian, Croatian, Lithuanian, Latvian.
   const letters = 'ĄąĆćĘęŁłŃńŚśŹźŻżĚěŠšŘřŽžŮůŇňŤťĎďĞğİıŞşȘșȚțŐőŰűĐđĀāĒēĪīŪūĖėĮįŲųĶķĻļŅņ';
   it.each(FONTS)('are in $name, through the latin-ext file', ({ name }) => {

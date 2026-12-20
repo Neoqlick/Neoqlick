@@ -2,14 +2,14 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
-import { SITE_LOCALES, type AppLocale } from '@/i18n/routing';
-import { LOCALE_NAMES } from '@/lib/locales';
+import { HTML_LANG, SITE_LOCALES, type AppLocale } from '@/i18n/routing';
+import { LOCALE_NAMES, localeCode } from '@/lib/locales';
 import styles from './LocaleSwitcher.module.css';
 
 /**
  * The language switcher, keeping the current path: an EN | ES toggle where a host speaks two (the
- * admin panel), and a menu of the six languages, each by its own name, where it speaks six. Inside
- * an app's menu drawer (`variant="inline"`) the six are a wrapped list.
+ * admin panel), and a menu of the seven languages, each by its own name, where it speaks them all. Inside
+ * an app's menu drawer (`variant="inline"`) the seven are a wrapped list.
  */
 export function LocaleSwitcher({
   className,
@@ -35,8 +35,8 @@ export function LocaleSwitcher({
             key={l}
             href={pathname}
             locale={l}
-            hrefLang={l}
-            lang={l}
+            hrefLang={HTML_LANG[l]}
+            lang={HTML_LANG[l]}
             className={[styles.chip, l === locale ? styles.active : ''].filter(Boolean).join(' ')}
             aria-current={l === locale ? 'true' : undefined}
           >
@@ -52,10 +52,10 @@ export function LocaleSwitcher({
       <details className={[styles.menu, className ?? ''].filter(Boolean).join(' ')}>
         <summary
           className={styles.summary}
-          // The name starts with the visible text ("en"), as WCAG 2.5.3 asks.
-          aria-label={`${locale}: ${t('label')}, ${LOCALE_NAMES[locale as AppLocale]}`}
+          // The name starts with the visible text ("en", "br"), as WCAG 2.5.3 asks.
+          aria-label={`${localeCode(locale)}: ${t('label')}, ${LOCALE_NAMES[locale as AppLocale]}`}
         >
-          <span lang={locale}>{locale}</span>
+          <span lang={HTML_LANG[locale as AppLocale]}>{localeCode(locale)}</span>
         </summary>
         <ul className={styles.list} aria-label={t('label')}>
           {locales.map((l) => (
@@ -63,8 +63,8 @@ export function LocaleSwitcher({
               <Link
                 href={pathname}
                 locale={l}
-                hrefLang={l}
-                lang={l}
+                hrefLang={HTML_LANG[l]}
+                lang={HTML_LANG[l]}
                 className={[styles.item, l === locale ? styles.current : '']
                   .filter(Boolean)
                   .join(' ')}
@@ -93,8 +93,8 @@ export function LocaleSwitcher({
             key={l}
             href={pathname}
             locale={l}
-            hrefLang={l}
-            lang={l}
+            hrefLang={HTML_LANG[l]}
+            lang={HTML_LANG[l]}
             className={[styles.option, active ? styles.active : ''].filter(Boolean).join(' ')}
             aria-current={active ? 'true' : undefined}
             aria-label={`${l}: ${t(l)}`}

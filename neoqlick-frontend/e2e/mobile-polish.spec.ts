@@ -231,6 +231,7 @@ const TABS = [
   { host: 'account', path: '/notifications', locale: 'fr' },
   { host: 'account', path: '/linked-profiles', locale: 'it' },
   { host: 'account', path: '/security', locale: 'pt' },
+  { host: 'account', path: '/privacy', locale: 'pt-br' },
   { host: 'account', path: '/profile', locale: 'en' },
   { host: 'admin', path: '/swipe', locale: 'es' },
   { host: 'admin', path: '/cruising', locale: 'en' },

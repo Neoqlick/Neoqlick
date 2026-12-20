@@ -6,10 +6,21 @@ import { neoqlickUrl } from './helpers';
  * scripts of any host and language.
  */
 const PAGES: Record<string, string[]> = {
-  '': ['/en', '/es', '/fr', '/de', '/it', '/pt', '/en/safety-contact', '/en/nope'],
+  '': [
+    '/en',
+    '/es',
+    '/fr',
+    '/de',
+    '/it',
+    '/pt',
+    '/pt-br',
+    '/pt-br/terms',
+    '/en/safety-contact',
+    '/en/nope',
+  ],
   account: ['/en/login', '/en/register', '/en/forgot-password'],
   admin: ['/en/login'],
-  cruising: ['/en', '/fr', '/en/map', '/en/places', '/en/health', '/en/rules'],
+  cruising: ['/en', '/fr', '/pt-br', '/en/map', '/en/places', '/en/health', '/en/rules'],
   swipe: ['/en', '/en/rules'],
   videochat: ['/en', '/en/rules'],
 };

@@ -5,6 +5,8 @@ import es from '../src/messages/es.json';
 import fr from '../src/messages/fr.json';
 import it from '../src/messages/it.json';
 import pt from '../src/messages/pt.json';
+import { routing } from '../src/i18n/routing';
+import ptBr from '../src/messages/pt-br.json';
 import {
   accountUrl,
   createNeoqlickUser,
@@ -21,6 +23,7 @@ const SIGN_OUT: Record<string, string> = {
   fr: fr.App.logout,
   it: it.App.logout,
   pt: pt.App.logout,
+  'pt-br': ptBr.App.logout,
 };
 
 const ALL_APPS: Record<string, string> = {
@@ -30,6 +33,7 @@ const ALL_APPS: Record<string, string> = {
   fr: fr.AppSwitcher.all,
   it: it.AppSwitcher.all,
   pt: pt.AppSwitcher.all,
+  'pt-br': ptBr.AppSwitcher.all,
 };
 
 const LANGUAGE_LABEL: Record<string, string> = {
@@ -39,6 +43,7 @@ const LANGUAGE_LABEL: Record<string, string> = {
   fr: fr.LocaleSwitcher.label,
   it: it.LocaleSwitcher.label,
   pt: pt.LocaleSwitcher.label,
+  'pt-br': ptBr.LocaleSwitcher.label,
 };
 
 const HOME_LABEL: Record<string, string> = {
@@ -48,13 +53,14 @@ const HOME_LABEL: Record<string, string> = {
   fr: fr.Common.homeLabel,
   it: it.Common.homeLabel,
   pt: pt.Common.homeLabel,
+  'pt-br': ptBr.Common.homeLabel,
 };
 
 /*
  * The headers on a phone (360 and 390 px wide): every menu a header opens lies inside the screen,
  * and the header is one row, with no label broken over two lines. It started from the portal's
  * "Neoqlick apps" panel, anchored to a button in the middle of the header, running off the left
- * edge. Checked on the portal in its six languages (German is the longest), on the account host
+ * edge. Checked on the portal in its seven languages (German is the longest), on the account host
  * and on each app's host.
  */
 test.use({
@@ -144,6 +150,7 @@ const PORTAL = [
   { locale: 'fr', switcher: 'Applis Neoqlick' },
   { locale: 'it', switcher: 'App di Neoqlick' },
   { locale: 'pt', switcher: 'Apps da Neoqlick' },
+  { locale: 'pt-br', switcher: 'Apps da Neoqlick' },
 ];
 
 // Just above the short label's breakpoint (30rem) and mid-width: the full label must still fit.
@@ -280,7 +287,7 @@ for (const size of [...SIZES, ...WIDER]) {
           await expectInside(page, drawer, size);
           await expect(drawer.getByRole('link', { name: ALL_APPS[locale]! })).toBeVisible();
           const languages = drawer.getByRole('navigation', { name: LANGUAGE_LABEL[locale]! });
-          await expect(languages.getByRole('link')).toHaveCount(6);
+          await expect(languages.getByRole('link')).toHaveCount(routing.locales.length);
           const signOut = drawer.getByRole('button', { name: signOutLabel });
           for (const control of [signOut, ...(await languages.getByRole('link').all())]) {
             await control.scrollIntoViewIfNeeded();

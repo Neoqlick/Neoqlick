@@ -6,6 +6,7 @@ import { es } from './cruising-texts/es';
 import { fr } from './cruising-texts/fr';
 import { it } from './cruising-texts/it';
 import { pt } from './cruising-texts/pt';
+import { ptBr } from './cruising-texts/pt-br';
 import { callsAndSafetySections } from './adult-safety';
 import type { LegalDocument, LegalOwner } from './index';
 import { neoqlickOwnerLines } from './neoqlick';
@@ -25,7 +26,7 @@ export type CruisingLegalTexts = {
   privacy: { title: string; description: string; markdown: (c: CruisingLegalContext) => string };
 };
 
-const TEXTS: Record<AppLocale, CruisingLegalTexts> = { en, es, fr, de, it, pt };
+const TEXTS: Record<AppLocale, CruisingLegalTexts> = { en, es, fr, de, it, pt, 'pt-br': ptBr };
 
 export function cruisingLegalDocument(
   page: CruisingLegalPage,

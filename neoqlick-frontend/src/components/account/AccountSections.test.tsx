@@ -69,9 +69,9 @@ async function shown(locale: 'en' | 'es' | 'de', over: Partial<AuthUser>): Promi
 }
 
 describe('the account’s Language select', () => {
-  it('lists the six languages, each by its own name', async () => {
+  it('lists the seven languages, each by its own name', async () => {
     const options = [
-      ...(await html('en', {})).matchAll(/<option value="(\w+)">([^<]*)<\/option>/g),
+      ...(await html('en', {})).matchAll(/<option value="([\w-]+)">([^<]*)<\/option>/g),
     ];
     expect(options.map((match) => [match[1], match[2]])).toEqual([
       ['en', 'English'],
@@ -79,7 +79,8 @@ describe('the account’s Language select', () => {
       ['fr', 'Français'],
       ['de', 'Deutsch'],
       ['it', 'Italiano'],
-      ['pt', 'Português'],
+      ['pt', 'Português (Portugal)'],
+      ['pt-br', 'Português (Brasil)'],
     ]);
   });
 
@@ -92,8 +93,8 @@ describe('the account’s Language select', () => {
     expect(await shown('es', { locale: 'en' })).toBe('en');
   });
 
-  it('shows each of the other four as saved', async () => {
-    for (const saved of ['fr', 'de', 'it', 'pt'] as const) {
+  it('shows each of the other five as saved', async () => {
+    for (const saved of ['fr', 'de', 'it', 'pt', 'pt-br'] as const) {
       expect(await shown('es', { locale: saved })).toBe(saved);
     }
   });

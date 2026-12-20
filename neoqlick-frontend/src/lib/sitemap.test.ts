@@ -41,12 +41,24 @@ const { hostSitemap, hostSitemapEntries, indexEntries } = await import('./sitema
 const sitemap = () => hostSitemapEntries(host.value);
 
 describe('the portal’s sitemap', () => {
-  it('lists the home in the six languages, each linking its translations', async () => {
+  it('lists the home in the seven languages, each linking its translations', async () => {
     const entries = await sitemap();
     expect(entries.map((entry) => entry.url).toSorted()).toEqual(
-      ['de', 'en', 'es', 'fr', 'it', 'pt'].map((l) => `https://neoqlick.com/${l}`),
+      ['de', 'en', 'es', 'fr', 'it', 'pt', 'pt-br'].map((l) => `https://neoqlick.com/${l}`),
     );
-    expect(Object.keys(entries[0]!.alternates!.languages!)).toHaveLength(7);
+    // The two Portuguese carry their country; a bare `pt` is no longer written.
+    expect(Object.keys(entries[0]!.alternates!.languages!).sort()).toEqual([
+      'de',
+      'en',
+      'es',
+      'fr',
+      'it',
+      'pt-BR',
+      'pt-PT',
+      'x-default',
+    ]);
+    expect(entries[0]!.alternates!.languages!['pt-BR']).toBe('https://neoqlick.com/pt-br');
+    expect(entries[0]!.alternates!.languages!['pt-PT']).toBe('https://neoqlick.com/pt');
     expect(entries[0]!.alternates!.languages!['x-default']).toBe('https://neoqlick.com/en');
   });
 });
@@ -82,15 +94,15 @@ describe('an app’s sitemap', () => {
     expect(at('https://cruising.neoqlick.com/en/map')).toBeUndefined();
   });
 
-  it.each(['swipe', 'videochat'])('is in the six languages on %s', async (app) => {
+  it.each(['swipe', 'videochat'])('is in the seven languages on %s', async (app) => {
     host.value = `${app}.neoqlick.com`;
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);
-    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br']) {
       expect(urls).toContain(`https://${app}.neoqlick.com/${locale}/rules`);
     }
     expect(urls.every((url) => url.startsWith(`https://${app}.neoqlick.com/`))).toBe(true);
-    // Each entry lists the six, so a page's alternates equal its host's languages.
+    // Each entry lists the seven, so a page's alternates equal its host's languages.
     for (const entry of entries) {
       expect(Object.keys(entry.alternates?.languages ?? {}).sort()).toEqual([
         'de',
@@ -98,7 +110,8 @@ describe('an app’s sitemap', () => {
         'es',
         'fr',
         'it',
-        'pt',
+        'pt-BR',
+        'pt-PT',
         'x-default',
       ]);
       expect(entry.alternates?.languages?.['x-default']).toBe(entry.alternates?.languages?.en);
@@ -138,9 +151,13 @@ describe('Cruising’s sitemap index', () => {
     api.listCruisingSitemap = async () => many as never;
     const sitemap = await hostSitemap(host.value);
     const spots = sitemap.files.filter((file) => file.name.startsWith('spots-'));
-    // 20,000 spots in six languages: 120,000 URLs, in files of 10,000 URLs at most.
-    expect(spots.length).toBe(Math.ceil(20_000 / Math.floor(10_000 / 6)));
-    expect(spots.reduce((sum, file) => sum + file.entries.length, 0)).toBe(120_000);
+    // 20,000 spots in seven languages: 140,000 URLs, 1,428 spots (9,996 URLs) to a file.
+    expect(Math.floor(10_000 / 7)).toBe(1428);
+    expect(spots.length).toBe(Math.ceil(20_000 / 1428));
+    expect(spots[0]!.entries.length).toBe(1428 * 7);
+    expect(spots.reduce((sum, file) => sum + file.entries.length, 0)).toBe(140_000);
+    expect(spots[0]!.entries.some((e) => e.url.includes('/pt-br/'))).toBe(true);
+    expect(Object.keys(spots[0]!.entries[0]!.alternates!.languages!)).toContain('pt-BR');
     for (const file of sitemap.files) expect(file.entries.length).toBeLessThanOrEqual(10_000);
     expect(new Set(sitemap.files.map((file) => file.name)).size).toBe(sitemap.files.length);
   });

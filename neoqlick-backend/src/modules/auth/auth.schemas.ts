@@ -49,7 +49,7 @@ const signupFields = {
   username: usernameField,
   birthDate: birthDateSchema,
   password: z.string().min(12).max(256),
-  /** Language of their account (six languages; emails go out in EN or ES). */
+  /** Language of their account (seven languages; emails go out in EN or ES). */
   locale: accountLocaleSchema,
   /** They read and accept the privacy policy (the terms below carry it too). */
   acceptPrivacy: z.literal(true).optional(),

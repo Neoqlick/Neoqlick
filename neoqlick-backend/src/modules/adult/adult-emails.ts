@@ -5,7 +5,7 @@ import type { MailMessage } from '../mail/mail.service.js';
 /**
  * The shared safety's emails: they name "Neoqlick's 18+ apps", never one
  * app, and carry no photo, name or message, so a glance at the inbox gives nothing away. In the
- * six languages of the account.
+ * seven languages of the account.
  */
 export type AdultNotice =
   'verification-approved' | 'verification-rejected' | 'verification-withdrawn' | 'suspended';
@@ -182,6 +182,32 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     until: 'Até',
     permanent: 'Até a equipa a levantar',
   },
+  'pt-br': {
+    notices: {
+      'verification-approved': {
+        subject: 'Você está verificado nos apps 18+ da Neoqlick',
+        body: 'A equipe conferiu sua foto: a partir de agora seu perfil tem o selo de "Verificado" nos três apps. A foto fica guardada de forma privada enquanto sua verificação valer; só a equipe a vê.',
+      },
+      'verification-rejected': {
+        subject: 'Sua foto de verificação não foi aprovada',
+        body: 'A equipe não conseguiu aprovar sua foto e a excluiu. Você pode enviar outra, seguindo as instruções da tela de verificação.',
+      },
+      'verification-withdrawn': {
+        subject: 'Sua verificação nos apps 18+ da Neoqlick foi retirada',
+        body: 'Seu perfil não tem mais o selo de "Verificado" nos três apps, e a foto foi excluída. Você pode enviar outra, seguindo as instruções da tela de verificação.',
+      },
+      suspended: {
+        subject: 'Seu acesso aos apps 18+ da Neoqlick está suspenso',
+        body: 'A equipe suspendeu seu acesso aos apps 18+ da Neoqlick depois de analisar o que aconteceu.',
+      },
+    },
+    noteTitle: 'Nota da equipe',
+    reasonTitle: 'Motivo',
+    unconfirmed:
+      'A equipe não conseguiu confirmar que a pessoa da sua foto de verificação é adulta.',
+    until: 'Até',
+    permanent: 'Até a equipe levantar a suspensão',
+  },
 };
 
 const DATE_LOCALES: Record<AccountLocale, string> = {
@@ -191,6 +217,7 @@ const DATE_LOCALES: Record<AccountLocale, string> = {
   de: 'de-DE',
   it: 'it-IT',
   pt: 'pt-PT',
+  'pt-br': 'pt-BR',
 };
 
 /**

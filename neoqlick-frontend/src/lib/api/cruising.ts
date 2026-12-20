@@ -344,7 +344,7 @@ export function requestCruisingTakedown(input: {
   mediaRef?: string;
   reason: CruisingTakedownReason;
   details: string;
-  /** Any of Cruising's six languages: the language of its emails. */
+  /** Any of Cruising's seven languages: the language of its emails. */
   locale: AppLocale;
   website?: string;
 }) {
@@ -755,7 +755,7 @@ export type AdminCruisingTakedown = {
   media?: MediaTarget | null;
   reason: string;
   details: string;
-  /** Any of Cruising's six languages: the language of its emails. */
+  /** Any of Cruising's seven languages: the language of its emails. */
   locale: AppLocale;
   status: 'OPEN' | 'REMOVED' | 'CLOSED';
   response: string | null;

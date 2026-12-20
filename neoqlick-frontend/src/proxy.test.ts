@@ -22,9 +22,9 @@ describe('proxy: languages per host', () => {
   });
 
   it.each(['swipe.neoqlick.com', 'videochat.neoqlick.com'])(
-    'serves %s in all six languages, with no redirect',
+    'serves %s in all seven languages, with no redirect',
     async (host) => {
-      for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+      for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br']) {
         const response = await visit(host, `/${locale}/rules`);
         expect(response.status, `${host} ${locale}`).toBe(200);
         expect(response.headers.get('location'), `${host} ${locale}`).toBeNull();
@@ -36,10 +36,63 @@ describe('proxy: languages per host', () => {
     },
   );
 
-  it("serves Cruising's pages in its six languages", async () => {
+  it("serves Cruising's pages in its seven languages", async () => {
     const response = await visit('cruising.neoqlick.com', '/pt/rules');
     expect(response.headers.get('location')).toBeNull();
     expect(response.headers.get('x-middleware-rewrite')).toContain('/pt/cruising/rules');
+    const brazilian = await visit('cruising.neoqlick.com', '/pt-br/rules');
+    expect(brazilian.headers.get('location')).toBeNull();
+    expect(brazilian.headers.get('x-middleware-rewrite')).toContain('/pt-br/cruising/rules');
+  });
+
+  it('writes the Brazilian language in lower case: /pt-BR is the same page, one permanent hop', async () => {
+    const response = await visit('cruising.neoqlick.com', '/pt-BR/rules?x=1');
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('http://cruising.neoqlick.com/pt-br/rules?x=1');
+  });
+
+  it.each(['/pt-BR', '/PT-BR', '/pt-BR/'])(
+    'sends %s, with no page, to /pt-br in one hop',
+    async (path) => {
+      const response = await visit('cruising.neoqlick.com', path);
+      expect(response.status).toBe(308);
+      const target = new URL(response.headers.get('location') ?? '');
+      expect(target.pathname === '/pt-br' || target.pathname === '/pt-br/').toBe(true);
+    },
+  );
+
+  it('the NEXT_LOCALE cookie beats Accept-Language', async () => {
+    const request = new NextRequest('http://cruising.neoqlick.com/', {
+      headers: {
+        host: 'cruising.neoqlick.com',
+        'accept-language': 'pt-BR,pt;q=0.9',
+        cookie: 'NEXT_LOCALE=fr',
+      },
+    });
+    const response = await proxy(request);
+    expect(new URL(response.headers.get('location') ?? 'http://x/').pathname).toBe('/fr');
+  });
+
+  it('leaves the body of a POST (a Server Action) unread for the page', async () => {
+    const request = new NextRequest('http://cruising.neoqlick.com/pt-br/rules', {
+      method: 'POST',
+      body: 'a=1',
+      headers: {
+        host: 'cruising.neoqlick.com',
+        'accept-language': 'pt-BR',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+    });
+    const response = await proxy(request);
+    expect(response.status).toBe(200);
+    expect(request.bodyUsed).toBe(false);
+    expect(await request.text()).toBe('a=1');
+  });
+
+  it('sends /pt-br on the admin host to English', async () => {
+    const admin = await visit('admin.neoqlick.com', '/pt-br/users');
+    expect(admin.status).toBe(308);
+    expect(admin.headers.get('location')).toBe('http://admin.neoqlick.com/en/users');
   });
 
   it("sends the portal's Cruising links to Cruising's host in their language", async () => {
@@ -47,10 +100,13 @@ describe('proxy: languages per host', () => {
     expect(response.headers.get('location')).toBe('http://cruising.neoqlick.com/de/map');
   });
 
-  it('serves the portal in six languages', async () => {
+  it('serves the portal in seven languages', async () => {
     const response = await visit('neoqlick.com', '/pt/terms');
     expect(response.headers.get('location')).toBeNull();
     expect(response.headers.get('x-middleware-rewrite')).toContain('/pt/neoqlick/terms');
+    const brazilian = await visit('neoqlick.com', '/pt-br/terms');
+    expect(brazilian.headers.get('location')).toBeNull();
+    expect(brazilian.headers.get('x-middleware-rewrite')).toContain('/pt-br/neoqlick/terms');
   });
 
   it('sends www to the apex and refuses a subdomain that is none of ours', async () => {
@@ -70,12 +126,21 @@ describe('proxy: languages per host', () => {
       expect(french.headers.get('location'), host).toMatch(/\/fr$/);
       const portuguese = await visit(host, '/', 'pt-PT,pt;q=0.9');
       expect(portuguese.headers.get('location'), host).toMatch(/\/pt$/);
+      // Brazil gets its own language, Portugal and the other Portuguese the European one.
+      const brazilian = await visit(host, '/', 'pt-BR,pt;q=0.9,en;q=0.8');
+      expect(brazilian.headers.get('location'), host).toMatch(/\/pt-br$/);
+      const angolan = await visit(host, '/', 'pt-AO');
+      expect(angolan.headers.get('location'), host).toMatch(/\/pt$/);
+      const bare = await visit(host, '/', 'pt');
+      expect(bare.headers.get('location'), host).toMatch(/\/pt$/);
     }
     const spanish = await visit('swipe.neoqlick.com', '/', 'es-ES,es;q=0.9');
     expect(spanish.headers.get('location')).toMatch(/\/es$/);
     // The admin host doesn't: English.
     const admin = await visit('admin.neoqlick.com', '/', 'fr-FR,fr;q=0.9');
     expect(admin.headers.get('location')).toMatch(/\/en$/);
+    const adminBrazil = await visit('admin.neoqlick.com', '/', 'pt-BR');
+    expect(adminBrazil.headers.get('location')).toMatch(/\/en$/);
     // The portal does.
     const portal = await visit('neoqlick.com', '/', 'fr-FR,fr;q=0.9');
     expect(portal.headers.get('location')).toMatch(/\/fr$/);

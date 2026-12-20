@@ -31,6 +31,7 @@ import {
 } from './lib/account-host';
 import { routeAdmin } from './lib/admin-host';
 import { classifyHost } from './lib/hosts';
+import { negotiateLocale } from './lib/locale-negotiation';
 import { hostApp, LOCALE_PATTERN, localeOf, localeRedirect, requestLocales } from './lib/locales';
 import { routeProfile, type ProfileRoute } from './lib/profile-address';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
@@ -44,7 +45,7 @@ import {
   type WebappRoute,
 } from './lib/webapps';
 
-// The portal, the account host and the three apps speak six languages, the admin host two: each has
+// The portal, the account host and the three apps speak seven languages, the admin host two: each has
 // its own locale routing, so a visitor's browser language or cookie never sends the admin to /fr.
 const cruisingI18nRouting = createMiddleware(routing);
 const siteI18nRouting = createMiddleware(
@@ -56,12 +57,27 @@ const siteI18nRouting = createMiddleware(
   }),
 );
 
-/** next-intl's routing for a request, by the languages its host and path speak. */
+/**
+ * next-intl's routing for a request, by the languages its host and path speak. The language of a
+ * visitor with no cookie comes from `negotiateLocale`, not from next-intl's own matcher, which
+ * sends `pt-PT` to the Brazilian pages: the request goes on with an `Accept-Language` that names
+ * exactly the language chosen (or none, for the default).
+ */
 function handleI18nRouting(request: NextRequest): NextResponse {
   const host =
     request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
-  const all = requestLocales(request.nextUrl.pathname, hostApp(host)).length > SITE_LOCALES.length;
-  return (all ? cruisingI18nRouting : siteI18nRouting)(request);
+  const spoken = requestLocales(request.nextUrl.pathname, hostApp(host));
+  const all = spoken.length > SITE_LOCALES.length;
+  const handle = all ? cruisingI18nRouting : siteI18nRouting;
+  // Only a page load has a language to pick; a request with a body (a Server Action's POST) goes
+  // on as it came, since copying it would take the body out of the request the page still reads.
+  if (request.method !== 'GET' && request.method !== 'HEAD') return handle(request);
+
+  const chosen = negotiateLocale(request.headers.get('accept-language'), spoken);
+  const headers = new Headers(request.headers);
+  if (chosen) headers.set('accept-language', chosen);
+  else headers.delete('accept-language');
+  return handle(new NextRequest(request, { headers }));
 }
 
 /**
@@ -185,8 +201,11 @@ function isPrefetch(headers: Headers): boolean {
 const OVERRIDE_HEADERS = 'x-middleware-override-headers';
 const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
 
-/** A language code in any case at the start of an address with a page after it (`/ES/places`). */
-const LOCALE_IN_CAPITALS = new RegExp(`^/(${LOCALE_PATTERN})(?=/.)`, 'i');
+/**
+ * A language code in any case at the start of an address with a page after it (`/ES/places`), or
+ * `/pt-BR` alone: a hyphen cannot be in a member's name, so that one is never a profile.
+ */
+const LOCALE_IN_CAPITALS = new RegExp(`^/(${LOCALE_PATTERN})(?:(?=/.)|(?<=-br)(?=/?$))`, 'i');
 
 /** Web apps' hosts, locale redirects, then locale routing and the session (`handle`). */
 async function route(request: NextRequest): Promise<NextResponse> {
@@ -408,6 +427,6 @@ export const config = {
   // be buffered here before the route can answer 401.
   // `api` and the others are matched as whole segments: a username may start with one (`apiary`).
   matcher: [
-    '/((?!(?:api|site-draft|_next|_vercel)(?:/|$)|(?:en|es|fr|de|it|pt)/(?:cruising/api/media|swipe/api/flash)$|.*\\..*).*)',
+    '/((?!(?:api|site-draft|_next|_vercel)(?:/|$)|(?:en|es|fr|de|it|pt|pt-br)/(?:cruising/api/media|swipe/api/flash)$|.*\\..*).*)',
   ],
 };

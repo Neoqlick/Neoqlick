@@ -5,7 +5,7 @@ import type { AdultApp } from '../../generated/prisma/enums.js';
 export const PUSH_TITLE = 'Neoqlick';
 
 /**
- * The one sentence of every push, in the six languages, written by hand: the lock screen must not
+ * The one sentence of every push, in the seven languages, written by hand: the lock screen must not
  * tell a message from a call, a match or an alert. Not built from a kind, a count or a name.
  */
 export const PUSH_BODY: Record<AccountLocale, string> = {
@@ -15,6 +15,7 @@ export const PUSH_BODY: Record<AccountLocale, string> = {
   de: 'Es gibt etwas Neues für dich.',
   it: 'Hai una novità.',
   pt: 'Tens uma novidade.',
+  'pt-br': 'Você tem uma novidade.',
 };
 
 /**
@@ -48,7 +49,7 @@ const PATHS: Record<AdultApp, Record<string, string>> = {
   },
 };
 
-/** The language a push opens its page in: all three adult apps' hosts speak all six languages. */
+/** The language a push opens its page in: all three adult apps' hosts speak all seven languages. */
 export function hostLocale(_app: AdultApp, locale: AccountLocale): AccountLocale {
   return locale;
 }

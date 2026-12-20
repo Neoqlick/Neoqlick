@@ -3,7 +3,7 @@ import localFont from 'next/font/local';
 /*
  * Brand fonts, self-hosted: nothing is requested from a font CDN (the CSP's `font-src` is
  * 'self'). Each file is a variable WOFF2 (OFL, from Fontsource) cut down to what the site draws:
- *  - the characters of the six languages and of the names members write (Latin-1, œ Œ, the
+ *  - the characters of the seven languages and of the names members write (Latin-1, œ Œ, the
  *    typographic punctuation, €, ™ and the minus sign in the `latin` file; Latin Extended-A and B
  *    in the `latin-ext` one), and
  *  - the weights the stylesheets use, so the weight axis stops where the CSS does.

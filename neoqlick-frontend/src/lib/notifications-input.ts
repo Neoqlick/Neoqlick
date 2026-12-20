@@ -14,7 +14,7 @@ export const pushInputSchema = z.object({
     p256dh: z.string().min(1).max(200),
     auth: z.string().min(1).max(100),
   }),
-  locale: z.enum(['en', 'es', 'fr', 'de', 'it', 'pt']).catch('en'),
+  locale: z.enum(['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br']).catch('en'),
   timeZone: z.string().min(1).max(64).optional().catch(undefined),
 });
 export type PushInput = z.input<typeof pushInputSchema>;

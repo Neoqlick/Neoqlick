@@ -1,8 +1,8 @@
 
     # Cruising's photo and video uploads: up to 100 MB on this one
     # route (101m with the multipart envelope), streamed to the website's route handler; every other
-    # request keeps 1 MB. Any two-letter locale (Neoqlick has six languages).
-    location ~ "^/[a-z]{2}/cruising/api/media$" {
+    # request keeps 1 MB. Any two-letter locale, and the five-letter pt-br (Neoqlick has seven languages).
+    location ~ "^/(?:[a-z]{2}|pt-br)/cruising/api/media$" {
         client_max_body_size 101m;
         proxy_request_buffering off;
         proxy_read_timeout 300s;

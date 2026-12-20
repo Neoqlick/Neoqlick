@@ -8,7 +8,7 @@ import {
  * The languages of Cruising's pages (the website's `routing.locales`; a test keeps them equal), the
  * ones every address is sent in. A new language is one line here.
  */
-export const CRUISING_PAGE_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
+export const CRUISING_PAGE_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'] as const;
 
 /** What the public sitemap says about a LIVE spot (`GET /cruising/sitemap`). */
 export interface SitemapSpot {

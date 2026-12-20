@@ -13,6 +13,7 @@ const TRADE_NAME_OF: Record<AppLocale, string> = {
   de: 'Handelsname von',
   it: 'nome commerciale di',
   pt: 'nome comercial de',
+  'pt-br': 'nome comercial de',
 };
 
 /**
@@ -34,7 +35,7 @@ export function neoqlickOwnerLines(
   return lines.join('\n');
 }
 
-/** A legal text of the portal, written for the operator, in one of the six languages. */
+/** A legal text of the portal, written for the operator, in one of the seven languages. */
 export function neoqlickLegalDocument(
   page: NeoqlickLegalPage,
   owner: LegalOwner,

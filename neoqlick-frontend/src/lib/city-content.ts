@@ -1,5 +1,6 @@
 import { isCityIndexable, thinPageRobots, usableCount } from '@/lib/cruising-indexing';
 import type { CityText } from '@/content/cities';
+import { htmlLangOf } from '@/i18n/routing';
 
 type Faq = CityText['faq'];
 
@@ -49,7 +50,7 @@ export function faqJsonLd(faq: Faq, locale: string, url: string): Record<string,
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     '@id': `${url}#faq`,
-    inLanguage: locale,
+    inLanguage: htmlLangOf(locale),
     mainEntity: faq.map(({ q, a }) => ({
       '@type': 'Question',
       name: q,

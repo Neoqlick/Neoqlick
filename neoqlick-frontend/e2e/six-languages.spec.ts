@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { adminUrl, neoqlickUrl } from './helpers';
+import { HTML_LANG } from '../src/i18n/routing';
 import en from '../src/messages/en.json';
 import fr from '../src/messages/fr.json';
 
 /*
- * Swipe and Videochat speak the six languages of Cruising: a visitor whose browser asks for French
- * gets French, the language switcher lists the six and each link keeps the page. The admin host
+ * Swipe and Videochat speak the seven languages of Cruising: a visitor whose browser asks for French
+ * gets French, the language switcher lists the seven and each link keeps the page. The admin host
  * stays at English and Spanish: another language still goes to English.
  */
 test.use({
@@ -21,7 +22,8 @@ const LANGUAGES = [
   ['fr', 'Français'],
   ['de', 'Deutsch'],
   ['it', 'Italiano'],
-  ['pt', 'Português'],
+  ['pt', 'Português (Portugal)'],
+  ['pt-br', 'Português (Brasil)'],
 ] as const;
 
 const APPS = [
@@ -52,7 +54,7 @@ for (const { app, english, french } of APPS) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(english);
     });
 
-    test('the switcher lists six languages and each link keeps the page', async ({
+    test('the switcher lists seven languages and each link keeps the page', async ({
       page,
       baseURL,
     }) => {
@@ -61,11 +63,11 @@ for (const { app, english, french } of APPS) {
       await page.getByRole('banner').getByRole('button', { name: fr.AppMenu.open }).click();
       const drawer = page.getByRole('dialog', { name: fr.AppMenu.title });
       const switcher = drawer.getByRole('navigation', { name: fr.LocaleSwitcher.label });
-      await expect(switcher.getByRole('link')).toHaveCount(6);
+      await expect(switcher.getByRole('link')).toHaveCount(7);
       for (const [locale, name] of LANGUAGES) {
         const link = switcher.getByRole('link', { name, exact: true });
         await expect(link).toHaveAttribute('href', `/${locale}/rules`);
-        await expect(link).toHaveAttribute('lang', locale);
+        await expect(link).toHaveAttribute('lang', HTML_LANG[locale]);
       }
       await expect(switcher.getByRole('link', { name: 'Français' })).toHaveAttribute(
         'aria-current',
@@ -77,7 +79,7 @@ for (const { app, english, french } of APPS) {
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     });
 
-    test('lists the six languages as hreflang alternates, and the page’s own as canonical', async ({
+    test('lists the seven languages as hreflang alternates, and the page’s own as canonical', async ({
       request,
       baseURL,
     }) => {
@@ -86,18 +88,27 @@ for (const { app, english, french } of APPS) {
       const alternates = [...html.matchAll(/<link rel="alternate" hrefLang="([^"]+)"/g)].map(
         (match) => match[1],
       );
-      expect(alternates.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'pt', 'x-default']);
+      expect(alternates.sort()).toEqual([
+        'de',
+        'en',
+        'es',
+        'fr',
+        'it',
+        'pt-BR',
+        'pt-PT',
+        'x-default',
+      ]);
       expect(html).toContain(`<link rel="canonical" href="${base}/it/rules"`);
       // Swipe's pages are explicit and carry the rating; Videochat's rules are not.
       if (app === 'swipe') expect(html).toContain('<meta name="rating" content="adult"');
       else expect(html).not.toContain('name="rating"');
-      // The landing carries the Open Graph language and the five others as alternates.
+      // The landing carries the Open Graph language and the six others as alternates.
       const landing = await (await request.get(`${base}/it`)).text();
       expect(landing).toContain('property="og:locale" content="it_IT"');
-      expect(landing.match(/property="og:locale:alternate"/g)).toHaveLength(5);
+      expect(landing.match(/property="og:locale:alternate"/g)).toHaveLength(6);
     });
 
-    test('lists the six languages in the sitemap and keeps the page’s manifest in English', async ({
+    test('lists the seven languages in the sitemap and keeps the page’s manifest in English', async ({
       request,
       baseURL,
     }) => {
@@ -117,7 +128,7 @@ test.describe('the admin host', () => {
     baseURL,
   }) => {
     const base = adminUrl('', baseURL);
-    for (const locale of ['fr', 'de', 'it', 'pt']) {
+    for (const locale of ['fr', 'de', 'it', 'pt', 'pt-br']) {
       const response = await request.get(`${base}/${locale}/users`, { maxRedirects: 0 });
       expect(response.status(), locale).toBe(308);
       expect(response.headers().location, locale).toBe(`${base}/en/users`);

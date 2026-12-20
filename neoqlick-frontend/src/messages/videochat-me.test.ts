@@ -150,6 +150,7 @@ describe('no text still says that the name is hidden until it is shown', () => {
         de: 'sehen ihn die Personen, mit denen du sprichst, außer er ist',
         it: 'lo vedono le persone con cui parli, a meno che non sia nascosto',
         pt: 'as pessoas com quem falas veem-no, a não ser que esteja oculto',
+        'pt-br': 'as pessoas com quem você conversa o veem, a menos que ele esteja oculto',
       } as const;
       const document = neoqlickLegalDocument('privacy', { name: 'Owner' }, locale);
       expect(document.markdown).toContain(words[locale]);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLACE_COUNTRIES } from './countries';
 import { countryText, GRAMMAR_COUNTRIES } from './country-grammar';
 import { countryName } from './cruising';
+import { routing } from '@/i18n/routing';
 
 const words = (locale: string, code: string) =>
   countryText(locale, code, countryName(code, locale));
@@ -41,7 +42,7 @@ describe('a country inside a sentence', () => {
   });
 
   it('keeps the country’s own name next to it, in every language', () => {
-    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+    for (const locale of routing.locales) {
       const text = countryText(locale, 'es', 'Name');
       expect(text.country).toBe('Name');
       expect(text.inCountry).toContain('Name');
@@ -49,7 +50,7 @@ describe('a country inside a sentence', () => {
   });
 
   it('names in every language every country a place can be in, and each one once', () => {
-    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+    for (const locale of routing.locales) {
       const named = GRAMMAR_COUNTRIES[locale] ?? [];
       expect(
         PLACE_COUNTRIES.filter((code) => !named.includes(code)),

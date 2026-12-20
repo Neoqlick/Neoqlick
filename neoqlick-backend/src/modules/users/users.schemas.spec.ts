@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createUserSchema, updateUserSchema } from './users.schemas.js';
 
 describe('updateUserSchema.locale', () => {
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])('takes %s, the account language', (locale) => {
-    expect(updateUserSchema.safeParse({ locale }).success).toBe(true);
-  });
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'])(
+    'takes %s, the account language',
+    (locale) => {
+      expect(updateUserSchema.safeParse({ locale }).success).toBe(true);
+    },
+  );
 
-  it.each(['nl', 'EN', '', 'pt-BR'])('refuses %j', (locale) => {
+  it.each(['nl', 'EN', '', 'pt-BR', 'pt_br'])('refuses %j', (locale) => {
     expect(updateUserSchema.safeParse({ locale }).success).toBe(false);
   });
 
@@ -18,7 +21,7 @@ describe('updateUserSchema.locale', () => {
 describe('createUserSchema.locale', () => {
   const base = { email: 'a@b.test', name: 'Ana', password: 'a-long-password-1', role: 'CLIENT' };
 
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])('takes %s', (locale) => {
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-br'])('takes %s', (locale) => {
     expect(createUserSchema.parse({ ...base, locale }).locale).toBe(locale);
   });
 

@@ -12,7 +12,7 @@ export function resolveLocale(value: string): SiteLocale {
   return value;
 }
 
-/** Narrows a `[locale]` route param to any of the six locales (the apps' and the portal's), or renders the 404 page. */
+/** Narrows a `[locale]` route param to any of the seven locales (the apps' and the portal's), or renders the 404 page. */
 export function resolveCruisingLocale(value: string): AppLocale {
   if (!hasLocale(routing.locales, value)) notFound();
   return value;
@@ -23,7 +23,7 @@ export function localeOrDefault(value: unknown): SiteLocale {
   return hasLocale(SITE_LOCALES, value) ? value : 'en';
 }
 
-/** Narrows an untrusted value to any of the six locales, falling back to English. */
+/** Narrows an untrusted value to any of the seven locales, falling back to English. */
 export function cruisingLocaleOrDefault(value: unknown): AppLocale {
   return hasLocale(routing.locales, value) ? value : routing.defaultLocale;
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import { createUserAction, updateUserAction } from './actions';
+import { routing } from '@/i18n/routing';
 
 const api = vi.hoisted(() => ({ adminUpdateUser: vi.fn(), adminCreateUser: vi.fn() }));
 vi.mock('@/lib/api/users', () => ({
@@ -39,7 +40,7 @@ describe('the admin user create', () => {
   const create = (locale: string) =>
     form({ email: 'a@b.test', password: 'a-long-password-1', locale });
 
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])('creates an account in %s', async (value) => {
+  it.each(routing.locales)('creates an account in %s', async (value) => {
     await expect(createUserAction('en', idle, create(value))).rejects.toThrow('REDIRECT');
     expect(api.adminCreateUser).toHaveBeenCalledWith(expect.objectContaining({ locale: value }));
   });
@@ -52,7 +53,7 @@ describe('the admin user create', () => {
 });
 
 describe('the admin user edit', () => {
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
+  it.each(routing.locales)(
     'keeps the account language %s when only the name changes',
     async (value) => {
       const state = await updateUserAction(

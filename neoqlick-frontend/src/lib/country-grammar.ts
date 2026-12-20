@@ -268,6 +268,7 @@ export const GRAMMAR_COUNTRIES: Record<string, readonly string[]> = {
   de: LISTED(DE_SPEC),
   it: LISTED(IT_SPEC),
   pt: LISTED(PT_SPEC),
+  'pt-br': LISTED(PT_SPEC),
   fr: LISTED(FR_SPEC),
 };
 
@@ -301,7 +302,9 @@ function phrases(locale: string, code: string, name: string): [string, string] {
     }
     case 'it':
       return italian(IT[code], name);
-    case 'pt': {
+    case 'pt':
+    case 'pt-br': {
+      // The countries' genders are the same in both Portuguese.
       const kind = PT[code];
       if (kind === 'm') return [`no ${name}`, `do ${name}`];
       if (kind === 'f') return [`na ${name}`, `da ${name}`];

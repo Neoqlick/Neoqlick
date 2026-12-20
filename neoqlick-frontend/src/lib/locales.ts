@@ -1,7 +1,7 @@
 /**
- * Which languages each host speaks: all six of `routing.locales` on the portal, the account host and
+ * Which languages each host speaks: all seven of `routing.locales` on the portal, the account host and
  * the three apps (Cruising, Swipe and Videochat), English and Spanish only on the admin host.
- * A new text for any of them comes in all six.
+ * A new text for any of them comes in all seven.
  * Pure functions: the proxy, the links and the language switcher use them.
  */
 import {
@@ -24,7 +24,7 @@ export function hostApp(host: string | null | undefined): HostApp {
   return webappForHost(host);
 }
 
-/** Whether a host speaks all six languages: every host but the admin's (and an unknown one's). */
+/** Whether a host speaks every language of `routing.locales`: every host but the admin's (and an unknown one's). */
 function speaksAll(app: HostApp): boolean {
   return (
     app === 'cruising' ||
@@ -35,7 +35,7 @@ function speaksAll(app: HostApp): boolean {
   );
 }
 
-/** `en|es|fr|de|it|pt`, for the patterns that read a locale prefix. */
+/** `en|es|fr|de|it|pt|pt-br`, for the patterns that read a locale prefix. */
 export const LOCALE_PATTERN = routing.locales.join('|');
 
 const LOCALE_PREFIX = new RegExp(`^/(${LOCALE_PATTERN})(?=/|$)(?:/([^/]*))?`);
@@ -47,13 +47,13 @@ export function localeOf(pathname: string): { locale: AppLocale; section: string
   return { locale: match[1] as AppLocale, section: match[2] ?? '' };
 }
 
-/** Whether a locale is one of the four beyond English and Spanish (fr, de, it, pt). */
+/** Whether a locale is one of the five beyond English and Spanish (fr, de, it, pt, pt-br). */
 export function isCruisingOnlyLocale(locale: string): boolean {
   return (CRUISING_ONLY_LOCALES as readonly string[]).includes(locale);
 }
 
 /**
- * The languages a request may be served in: all six on the apps' and the account's hosts and on
+ * The languages a request may be served in: all seven on the apps' and the account's hosts and on
  * their routes (`/fr/cruising/…`, `/fr/swipe/…`, `/fr/videochat/…`, which the main host sends to
  * the app's host and Next.js fetches from itself by its IP address), English and Spanish everywhere
  * else (the admin).
@@ -103,7 +103,8 @@ export const LOCALE_NAMES: Record<AppLocale, string> = {
   fr: 'Français',
   de: 'Deutsch',
   it: 'Italiano',
-  pt: 'Português',
+  pt: 'Português (Portugal)',
+  'pt-br': 'Português (Brasil)',
 };
 
 const INTL_LOCALES: Record<AppLocale, string> = {
@@ -113,7 +114,16 @@ const INTL_LOCALES: Record<AppLocale, string> = {
   de: 'de-DE',
   it: 'it-IT',
   pt: 'pt-PT',
+  'pt-br': 'pt-BR',
 };
+
+/**
+ * A language as the switcher's button writes it: two letters. Brazilian Portuguese is `br` (the
+ * menu names it in full): `PT-BR` is wider than the header's room on a 360 px phone.
+ */
+export function localeCode(locale: string): string {
+  return locale === 'pt-br' ? 'br' : locale;
+}
 
 /** The language tag dates and numbers are written with (British English for English). */
 export function intlLocale(locale: string): string {

@@ -6,11 +6,22 @@ import es from '../messages/es.json';
 import fr from '../messages/fr.json';
 import itMessages from '../messages/it.json';
 import pt from '../messages/pt.json';
+import ptBr from '../messages/pt-br.json';
+import { routing } from './routing';
 import { TRANSLATED_NAMESPACES, withFallback, type Messages } from './messages';
 
 const EN = en as unknown as Messages;
 
-const TRANSLATIONS = { fr, de, it: itMessages, pt } as unknown as Record<string, Messages>;
+const TRANSLATIONS = { fr, de, it: itMessages, pt, 'pt-br': ptBr } as unknown as Record<
+  string,
+  Messages
+>;
+
+it('checks every translated language of the routing', () => {
+  expect(Object.keys(TRANSLATIONS).sort()).toEqual(
+    routing.locales.filter((l) => l !== 'en' && l !== 'es').sort(),
+  );
+});
 
 /** The part of a catalogue a namespace path (`Cruising`, `Videochat.push`) names. */
 function at(messages: Messages, path: string): Messages | string | undefined {

@@ -135,6 +135,13 @@ describe('urls, batches and waits', () => {
     );
   });
 
+  it('writes the Brazilian pages in lower case, as the sitemap does', () => {
+    expect(urlsOf('https://cruising.neoqlick.com', '/spots/a')).toContain(
+      'https://cruising.neoqlick.com/pt-br/spots/a',
+    );
+    expect(pathsPerRequest()).toBe(1428);
+  });
+
   it('keeps a request within 10,000 URLs whatever the number of languages', () => {
     expect(pathsPerRequest() * CRUISING_PAGE_LOCALES.length).toBeLessThanOrEqual(
       MAX_URLS_PER_REQUEST,

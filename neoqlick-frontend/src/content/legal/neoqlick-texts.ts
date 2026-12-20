@@ -2,7 +2,7 @@ import type { AppLocale } from '@/i18n/routing';
 
 /**
  * Neoqlick's own legal texts: the legal notice, the privacy
- * policy of the account and the terms of use of the account, in the six languages of its portal.
+ * policy of the account and the terms of use of the account, in the seven languages of its portal.
  * A section is [heading, body]; `{owner}` is the operator's details list, `{mail}` the contact
  * address. The apps' own terms and privacy policies (Cruising, Swipe, Videochat) are separate.
  */
@@ -782,4 +782,139 @@ const pt: NeoqlickTexts = {
   },
 };
 
-export const NEOQLICK_TEXTS: Record<AppLocale, NeoqlickTexts> = { en, es, fr, de, it, pt };
+const ptBr: NeoqlickTexts = {
+  updated: '19 de dezembro de 2026',
+  owner: {
+    owner: 'Proprietário',
+    taxId: 'Identificação fiscal',
+    address: 'Endereço',
+    email: 'E-mail',
+    website: 'Site',
+  },
+  legal: {
+    title: 'Aviso legal',
+    description: 'Quem é responsável pela Neoqlick e as condições de uso deste site.',
+    sections: [
+      [
+        'Proprietário',
+        'Conforme exige o artigo 10 da Lei espanhola 34/2002, sobre serviços da sociedade da informação e comércio eletrônico (LSSI-CE), estes são os dados da pessoa responsável por este site:\n\n{owner}\n\nNeoqlick é o nome comercial com que seu proprietário oferece o Cruising, o Swipe e o Videochat. Não é uma empresa.',
+      ],
+      [
+        'Finalidade',
+        'Este site apresenta os apps da Neoqlick, que são só para adultos (18+), e os textos legais que se aplicam a eles. Não há formulário de contato nem vendas: o jeito de falar com a gente é por e-mail.',
+      ],
+      [
+        'Condições de uso',
+        'Ao navegar pelo site, você concorda em usá-lo de boa-fé e de acordo com a lei. Você não pode tentar acessar áreas privadas sem autorização, interferir no funcionamento do site nem usar o conteúdo dele para fins ilícitos.',
+      ],
+      [
+        'Propriedade intelectual',
+        'Os textos, o design, o logotipo e o código deste site pertencem ao proprietário ou são usados sob licença. Você pode citar ou linkar o conteúdo indicando a origem; para qualquer outro uso, escreva para nós antes. Os nomes e as marcas de terceiros pertencem aos respectivos donos.\n\nIP Geolocation by [DB-IP](https://db-ip.com). Este produto inclui dados IP to Country Lite criados pela DB-IP.com, disponíveis sob a licença Creative Commons Atribuição 4.0.',
+      ],
+      [
+        'Responsabilidade',
+        'Cuidamos para que as informações estejam corretas e atualizadas, mas não podemos garantir que não tenham erros. O site pode ter links para páginas de terceiros, sobre cujo conteúdo não temos controle.',
+      ],
+      [
+        'Lei aplicável',
+        'Estas condições são regidas pela lei espanhola. Em caso de dúvida, escreva para {mail}.',
+      ],
+    ],
+  },
+  privacy: {
+    title: 'Política de privacidade',
+    description:
+      'Como a Neoqlick trata os dados da sua conta: o que guardamos, por quê, por quanto tempo e quais são seus direitos.',
+    sections: [
+      [
+        'Quem é o responsável',
+        'O controlador dos dados da sua conta Neoqlick é:\n\n{owner}\n\nEsta política cobre a conta e este site. Cada app (Cruising, Swipe, Videochat) tem a própria política de privacidade para o que você faz nele.',
+      ],
+      [
+        'O que guardamos',
+        '- **Conta:** seu e-mail, sua senha (só como um hash que não pode ser revertido), seu nome de usuário (o mesmo no Cruising, no Swipe e no Videochat; no Videochat, as pessoas com quem você conversa o veem, a menos que ele esteja oculto nas configurações de privacidade desse app), seu gênero e seu país, se você os informar, e a versão dos termos que você aceitou e quando. Uma conta mais antiga pode manter um nome antigo do Cruising até trocar de nome de usuário.\n- **Foto de verificação (opcional):** só se você pedir o selo de "Verificado": uma foto sua de corpo inteiro, sem roupa, enviada com seu consentimento explícito e guardada de forma privada enquanto a conta e a verificação valerem; só os membros da equipe com a função de administração a veem, e cada abertura é registrada. Os detalhes estão nos termos e na política de privacidade de cada app 18+.\n- **Sessões e segurança:** os dispositivos em que você está conectado (navegador, horário aproximado e endereço IP), as tentativas de login e os eventos de segurança da sua conta, para que possamos protegê-la e mostrar onde ela está aberta.\n- **Logs do servidor:** cada requisição aos nossos servidores é registrada com o endereço IP, o endereço solicitado (a página ou o conteúdo aberto), o navegador e o horário, por segurança e para impedir abusos, e guardada por 14 dias; as senhas e o que você escreve ou envia em formulários e mensagens nunca são gravados neles; uma busca digitada no mapa faz parte do endereço solicitado.\n- **Chaves de acesso (passkeys) e verificação em duas etapas:** a parte pública de cada chave de acesso e os dados de que a segunda etapa precisa.\n- **Sua idade:** você informa sua data de nascimento uma vez, ao se cadastrar (e pode corrigi-la no perfil da sua conta); verificamos que você tem 18 anos ou mais e **guardamos só o ano**. Cada app pede então apenas o que suas regras exigem e o seu consentimento. As contas criadas antes desta mudança informam a data uma vez, na página de conclusão da conta.\n- **Videochat:** as pessoas com quem você conversa veem o país de onde você se conecta, deduzido da sua conexão e não armazenado.',
+      ],
+      [
+        'Por quê e com que base',
+        'Para criar e manter sua conta (execução dos termos que você aceita), para mantê-la e aos apps seguros e prevenir abusos (nosso interesse legítimo, artigo 6.1.f do RGPD) e para cumprir a lei quando ela exigir.',
+      ],
+      [
+        'Notificações push',
+        'A central de notificações guarda, para cada notificação, o tipo, o app, uma referência interna e, quando uma pessoa a causou, quem foi, quando chegou e quando foi lida, **por 30 dias, lida ou não, e depois a exclui**. Se você ativar as notificações push, a assinatura do seu dispositivo é guardada até você removê-la ou o serviço de push informar que ela não existe mais; o fuso horário do seu navegador é guardado só para aplicar o horário silencioso e o limite diário.\n\nO texto de uma notificação push nunca cita o app, uma pessoa nem o conteúdo: só diz que você tem uma novidade. **Seu dispositivo ainda pode mostrar qual site ou app instalado a enviou.** Em um navegador compartilhado, um dispositivo de push permanece até ser removido ou até o login do site ser encerrado. Você pode desativar as notificações por tipo e por app; um limite diário se aplica por padrão, o horário silencioso pode ser ativado, e as decisões da equipe sempre aparecem na central de notificações.',
+      ],
+      [
+        'Cookies e armazenamento',
+        'Usamos só os cookies de que a conta precisa para funcionar: os cookies de sessão (httpOnly, só para o host em que você está, nunca compartilhados entre hosts) e um de curta duração durante o login. Não há cookies de publicidade nem de rastreamento neste site; as estatísticas de visitas dele não usam cookies e são anônimas. Os apps com anúncios (Swipe, Videochat) dizem o que o provedor de anúncios faz nas próprias políticas.',
+      ],
+      [
+        'Por quanto tempo',
+        'Os dados da sua conta duram o mesmo que a conta. As sessões terminam quando expiram ou quando você sai; os registros de segurança são guardados por um tempo limitado e depois excluídos. Quando você exclui sua conta, nós a excluímos junto com seus dados nos apps.',
+      ],
+      [
+        'Quem recebe os dados',
+        'Não vendemos dados. Os operadores que usamos são a OVHcloud (hospedagem e e-mail) e a Cloudflare (a verificação Turnstile, que distingue pessoas de robôs quando você se cadastra ou entra). Eles agem segundo nossas instruções.',
+      ],
+      [
+        'Seus direitos',
+        'Você pode acessar, corrigir, baixar e excluir seus dados nas configurações da conta (exportação de dados e exclusão da conta), e pode se opor ao tratamento ou limitá-lo escrevendo para {mail}. Você também pode reclamar à agência espanhola de proteção de dados (aepd.es).',
+      ],
+      [
+        'Perfis vinculados',
+        'Os controles dos perfis vinculados ficam na sua conta, na página "Perfis vinculados", um para o Cruising e outro para o Swipe; os dois ficam desativados até você ativá-los. Quando os dois estão ativados, quem pode ver seu perfil do Cruising vê um link para seu perfil do Swipe, e quem pode ver seu perfil do Swipe vê um link para seu perfil do Cruising, e assim fica sabendo que você usa os dois apps. Nada mais passa de um para o outro: nenhuma foto, bio nem selo. Guardamos o controle, a data e a versão do texto que você leu, só enquanto estiver ativado; desativá-lo ou excluir sua conta o apaga, e não guardamos histórico da escolha. Cada controle é um consentimento explícito à parte (artigos 6.1.a e 9.2.a do RGPD), separado dos termos, e você pode retirá-lo a qualquer momento.',
+      ],
+      [
+        'Chamadas de vídeo',
+        'A partir de um match do Swipe ou de uma conversa do Cruising, você pode ligar para a outra pessoa. Nunca gravamos uma chamada. Guardamos um **registro de chamadas** (o app, quem ligou para quem, de qual match ou conversa, quando a chamada começou, foi atendida e terminou, e como terminou) por **30 dias, e depois o excluímos**, para tratar denúncias; ele entra na exportação dos seus dados e é excluído na hora se você excluir sua conta. Os detalhes estão na política de privacidade de cada app.',
+      ],
+      [
+        'Somente adultos',
+        'A Neoqlick é para pessoas com 18 anos ou mais. Se descobrirmos que uma conta é de um menor, nós a encerramos e excluímos os dados dela.',
+      ],
+    ],
+  },
+  terms: {
+    title: 'Termos de uso',
+    description:
+      'As condições da conta Neoqlick, que dá acesso ao Cruising, ao Swipe e ao Videochat.',
+    sections: [
+      [
+        'Quem pode usar a Neoqlick',
+        'A Neoqlick é só para adultos. Você precisa ter 18 anos ou mais para criar uma conta ou usar qualquer um dos apps, e, ao se cadastrar, confirma que tem.',
+      ],
+      [
+        'Sua conta',
+        'Uma pessoa, uma conta. Informe um e-mail real que você consiga ler, escolha uma senha forte (uma chave de acesso e a verificação em duas etapas a deixam mais segura) e não compartilhe seus dados de login. Você é responsável pelo que acontece com sua conta. Se achar que outra pessoa tem acesso a ela, troque a senha e saia de todos os dispositivos nas configurações da conta.',
+      ],
+      [
+        'Como se comportar',
+        'Trate as pessoas com respeito. Não use a Neoqlick para nada ilegal, para assediar ninguém, para se passar por outra pessoa, para publicar conteúdo que envolva menores ou conteúdo compartilhado sem consentimento, nem para enviar spam. Cada app tem as próprias regras, que você aceita na primeira vez que entra nele, e elas valem além destes termos.',
+      ],
+      [
+        'Suspensão e encerramento',
+        'Se você descumprir estes termos ou as regras de um app, podemos limitar ou suspender seu acesso, em todos os apps quando o motivo for grave. Você pode excluir sua conta quando quiser nas configurações da conta.',
+      ],
+      [
+        'Os apps',
+        'O Cruising, o Swipe e o Videochat são oferecidos como estão, de graça e sem garantia de disponibilidade. Podemos alterá-los ou encerrá-los; quando uma mudança afetar você, avisaremos com antecedência sempre que pudermos.',
+      ],
+      [
+        'Responsabilidade',
+        'Dentro do que a lei permite, não nos responsabilizamos pelo que os membros fazem nem por perdas que não eram previsíveis quando você aceitou estes termos. Nada aqui limita os direitos que a lei dá a você como consumidor.',
+      ],
+      [
+        'Mudanças e lei',
+        'Quando estes termos mudarem de forma relevante, publicaremos uma nova versão e pediremos que você a aceite. Eles são regidos pela lei espanhola. Dúvidas: {mail}.',
+      ],
+    ],
+  },
+};
+
+export const NEOQLICK_TEXTS: Record<AppLocale, NeoqlickTexts> = {
+  en,
+  es,
+  fr,
+  de,
+  it,
+  pt,
+  'pt-br': ptBr,
+};

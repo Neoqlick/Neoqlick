@@ -29,7 +29,7 @@ export const TRANSLATED_NAMESPACES = [
   'Register',
   'ForgotPassword',
   'ResetPassword',
-  // The account site speaks the six languages too.
+  // The account site speaks the seven languages too.
   'Account',
   'AccountSite',
   'TwoFactor',

@@ -17,12 +17,12 @@ describe('the hosts of neoqlick.com', () => {
     expect(hostApp('admin.neoqlick.com')).toBe('admin');
   });
 
-  it('serves the portal, the account and the three apps in six languages, the admin in two', () => {
-    expect(requestLocales('/fr', hostApp('neoqlick.com'))).toHaveLength(6);
-    expect(requestLocales('/fr', hostApp('account.neoqlick.com'))).toHaveLength(6);
-    expect(requestLocales('/fr', hostApp('cruising.neoqlick.com'))).toHaveLength(6);
-    expect(requestLocales('/fr', hostApp('swipe.neoqlick.com'))).toHaveLength(6);
-    expect(requestLocales('/fr', hostApp('videochat.neoqlick.com'))).toHaveLength(6);
+  it('serves the portal, the account and the three apps in seven languages, the admin in two', () => {
+    expect(requestLocales('/fr', hostApp('neoqlick.com'))).toHaveLength(7);
+    expect(requestLocales('/fr', hostApp('account.neoqlick.com'))).toHaveLength(7);
+    expect(requestLocales('/fr', hostApp('cruising.neoqlick.com'))).toHaveLength(7);
+    expect(requestLocales('/fr', hostApp('swipe.neoqlick.com'))).toHaveLength(7);
+    expect(requestLocales('/fr', hostApp('videochat.neoqlick.com'))).toHaveLength(7);
     expect(requestLocales('/fr', hostApp('admin.neoqlick.com'))).toHaveLength(2);
     expect(localeRedirect('/de/users', hostApp('admin.neoqlick.com'))).toBe('/en/users');
   });

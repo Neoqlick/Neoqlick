@@ -25,6 +25,7 @@ describe('pageMetadata', () => {
       'fr_FR',
       'it_IT',
       'pt_PT',
+      'pt_BR',
     ]);
     expect((meta.openGraph as { images: unknown[] }).images).toHaveLength(1);
   });
