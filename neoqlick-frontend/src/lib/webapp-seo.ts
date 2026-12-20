@@ -5,6 +5,7 @@ import { HTML_LANG, OG_LOCALES, routing, type AppLocale } from '@/i18n/routing';
 import { appLocales, localeFor } from '@/lib/locales';
 import { env } from '@/lib/env';
 import { hasAdultLabel } from '@/lib/adult-label';
+import { VIDEOCHAT_PAGE_PATHS } from '@/lib/videochat-pages';
 import { webappHost, type Webapp } from '@/lib/webapps';
 
 /** The web app's own origin next to SITE_URL (https://neoqlick.com → https://cruising.neoqlick.com). */
@@ -49,7 +50,7 @@ export function webappAlternates(
 
 /** The web app's public pages, the only ones its host lists in sitemap.xml (locale-less paths). */
 export const WEBAPP_PUBLIC_PATHS: Partial<Record<Webapp, string[]>> = {
-  videochat: ['', '/rules'],
+  videochat: ['', '/rules', ...VIDEOCHAT_PAGE_PATHS],
   swipe: ['', '/rules', '/takedown'],
   // Spots and place pages are added from the API's sitemap (app/sitemap.ts).
   cruising: [

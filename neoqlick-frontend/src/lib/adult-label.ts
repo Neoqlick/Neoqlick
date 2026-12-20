@@ -6,6 +6,7 @@
  * language). The portal and the account host carry no label at all. "SEO and installable apps" of
  * the architecture has the same list.
  */
+import { VIDEOCHAT_PAGE_PATHS } from './videochat-pages';
 import type { Webapp } from './webapps';
 
 export const UNLABELLED_PAGES: Record<Webapp, readonly string[]> = {
@@ -13,8 +14,9 @@ export const UNLABELLED_PAGES: Record<Webapp, readonly string[]> = {
   // The map, the places, a country, a city and a spot describe venues for sex, and members add
   // media to them: they keep the label.
   cruising: ['', '/health', '/rules', '/takedown', '/terms-of-use', '/privacy-policy'],
-  // The landing and the rules are plain text; the room is live video between adults.
-  videochat: ['', '/rules'],
+  // The landing, the rules and the supporting pages are plain text; the room is live video
+  // between adults.
+  videochat: ['', '/rules', ...VIDEOCHAT_PAGE_PATHS],
   // Swipe is made of intimate photos: every page keeps the label.
   swipe: [],
 };

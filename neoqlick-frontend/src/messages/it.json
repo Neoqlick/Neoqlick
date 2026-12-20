@@ -464,7 +464,7 @@
       "how3Title": "Parla o passa oltre",
       "how3": "Video, voce e chat di testo. «Avanti» ti porta da qualcun altro.",
       "safetyTitle": "La tua sicurezza",
-      "safety1": "Il video va direttamente da browser a browser: non lo registriamo.",
+      "safety1": "Il video passa dal relay di Neoqlick, quindi l’altra persona non vede mai il tuo indirizzo, e non lo registriamo.",
       "safety2": "Blocca chi vuoi e non sarete mai più collegati.",
       "safety3": "Segnala tutto ciò che viola le regole: il team lo esamina.",
       "safety4": "Nessuno vede il tuo vero nome né la tua email. La persona con cui parli vede il tuo nome utente, a meno che tu non lo nasconda.",
@@ -516,7 +516,7 @@
         },
         {
           "q": "Le videochiamate vengono registrate?",
-          "a": "No. Il video va dal tuo browser a quello dell’altra persona e non lo registriamo né lo conserviamo. Registrare qualcuno senza il suo permesso è contro le regole."
+          "a": "No. Il video passa dal relay di Neoqlick, quindi l’altra persona non vede mai il tuo indirizzo IP, e non lo registriamo né lo conserviamo. Registrare qualcuno senza il suo permesso è contro le regole."
         },
         {
           "q": "Posso scegliere con chi parlo?",
@@ -1034,6 +1034,165 @@
       "unblocking": "Sblocco in corso…",
       "unblocked": "Sbloccato nelle tre app 18+.",
       "error": "Non siamo riusciti a sbloccarlo. Riprova."
+    },
+    "pages": {
+      "homeCrumb": "Videochat",
+      "breadcrumbLabel": "Percorso di navigazione",
+      "adultTitle": "Solo per adulti (18+)",
+      "adultBody": "Videochat è per chi ha 18 anni o più e richiede un account Neoqlick gratuito. Ciò che appare in camera può essere di natura adulta: se non fa per te, esci ora.",
+      "faqTitle": "Domande frequenti",
+      "guidesTitle": "Approfondisci Videochat",
+      "landingLinkTitle": "Home di Videochat",
+      "landingLinkBody": "Cos’è Videochat, come entrare e le domande che si fanno per prime.",
+      "ctaTitle": "Vuoi provarlo?",
+      "ctaBody": "Crea un account gratuito o accedi e in un minuto puoi essere in camera.",
+      "random": {
+        "crumb": "Videochat casuale",
+        "metaTitle": "Videochat casuale con sconosciuti: come funziona (18+)",
+        "metaDescription": "Come funziona la videochat casuale: abbinamento, filtri, cosa vede l’altra persona e la regola dei 18+. Account Neoqlick gratuito, niente da installare.",
+        "title": "Videochat casuale con sconosciuti, gratis e dal browser",
+        "lead": "La videochat casuale ti abbina, una persona alla volta, a un altro adulto che è online in questo momento. Accendi la camera, parli oppure passi oltre. Questa pagina spiega come funziona Videochat di Neoqlick dal primo clic, con chi puoi capitare e cosa vede di te l’altra persona.",
+        "linkTitle": "Videochat casuale con sconosciuti",
+        "linkBody": "Come funziona l’abbinamento, cosa vede l’altra persona e la regola dei 18+.",
+        "sections": [
+          {
+            "title": "Come funziona, dal primo clic",
+            "body": "In una videochat casuale non scorri un elenco di profili. Premi avvia e il servizio ti abbina a un’altra persona che sta aspettando in quel momento. Vi vedete in camera, potete parlare e anche scrivere in una chat di testo accanto al video. Se la conversazione non porta da nessuna parte, un tocco su Avanti la chiude e cerca qualcun altro.\n\nServe un account Neoqlick gratuito con l’email confermata. La prima volta leggi le regole, confermi di avere 18 anni o più e le accetti, poi consenti camera e microfono nel browser. Non c’è nulla da installare: funziona nel browser, sul telefono o sul computer."
+          },
+          {
+            "title": "Con chi vieni abbinato",
+            "body": "L’abbinamento è automatico. Le persone con cui hai parlato nelle ultime 24 ore vengono per ultime, così conosci prima qualcuno di nuovo. Tra chi aspetta passano per primi quelli che condividono più interessi con te, poi chi aspetta da più tempo, e la scelta finale è casuale tra i primi tre.\n\nNon verrai mai abbinato a una persona che hai bloccato, a chi ti ha bloccato o alla stessa persona di nuovo entro un minuto. Se vuoi, puoi incontrare solo persone del tuo paese, che parlano la tua lingua o del genere che scegli."
+          },
+          {
+            "title": "Cosa vede di te l’altra persona",
+            "body": "Vede il tuo video, sente la tua voce e legge ciò che scrivi. Vede anche il tuo nome utente, lo stesso che usi in Cruising e Swipe, salvo che tu lo nasconda in Privacy, dentro Il mio profilo. Se li hai indicati, vede il tuo genere, la tua lingua e i tuoi interessi, e il badge Verificato se ce l’hai.\n\nIl paese di provenienza della tua connessione è sempre visibile: lo ricaviamo dalla connessione stessa e non lo conserviamo. Non vede il tuo vero nome, la tua email né il tuo indirizzo IP."
+          },
+          {
+            "title": "Chat di testo, reazioni e contatti",
+            "body": "I messaggi possono avere fino a 500 caratteri, ci sono sei reazioni rapide e un pulsante traduce ciò che ricevi con il traduttore del tuo browser. Mentre parlate, o fino a cinque minuti dopo, puoi premere Mi piace. Se anche all’altra persona sei piaciuto, diventate contatti e potete chiamarvi ogni volta che siete online entrambi.\n\nFino a quattro contatti reciproci possono anche condividere una chiamata di gruppo. Tutto è gratuito: niente monete, niente abbonamento, e i banner pubblicitari non compaiono mai durante una chiamata."
+          },
+          {
+            "title": "La regola dei 18+",
+            "body": "Videochat è un servizio per adulti. Ti chiede di confermare che hai 18 anni o più, e chi sembra più giovane può essere segnalato: basta quella segnalazione per bloccare subito l’account, in attesa che il team lo guardi.\n\nLe conversazioni tra adulti consenzienti possono essere di natura adulta; se non è ciò che cerchi, premi Avanti o esci. La pagina delle regole elenca ciò che non è permesso e la pagina sulla sicurezza spiega come segnalare e bloccare."
+          }
+        ],
+        "faq": [
+          {
+            "q": "La videochat casuale è gratuita?",
+            "a": "Sì. Farti abbinare, usare i filtri, salvare i contatti e chiamarli non costa nulla, e non ci sono monete né abbonamenti. La finanziano banner pubblicitari discreti, che non compaiono mai durante una chiamata."
+          },
+          {
+            "q": "Posso usarla senza account?",
+            "a": "No. Serve un account Neoqlick gratuito con l’email confermata e bisogna avere 18 anni o più. È voluto: blocchi e segnalazioni puntano a un account reale, così chi infrange le regole resta fuori."
+          },
+          {
+            "q": "Devo scaricare un’app?",
+            "a": "No. Funziona in Chrome, Safari, Firefox o Edge, sul telefono o sul computer. Ti basta una camera e il permesso di usarla, e se vuoi puoi aggiungerla alla schermata Home."
+          },
+          {
+            "q": "E se non c’è nessuno online?",
+            "a": "Aspetti in coda e la pagina ti dice che per ora non c’è nessuno disponibile. Se hai impostato dei filtri, dopo 30 secondi puoi cercare senza, ma solo per quella volta."
+          }
+        ]
+      },
+      "safe": {
+        "crumb": "Sicurezza",
+        "metaTitle": "Videochat casuale sicura: segnalare e bloccare (18+)",
+        "metaDescription": "Sicurezza nella videochat casuale: segnala e blocca con un tocco, connessione tramite relay che nasconde il tuo IP, nulla viene registrato, solo adulti.",
+        "title": "La videochat casuale è sicura? Come ti protegge Neoqlick",
+        "lead": "Nessuna videochat con sconosciuti può promettere che nessuno si comporterà male. Quello che Neoqlick può fare, e fa, è rendere facile andarsene, segnalare e bloccare, tenere il tuo indirizzo e il tuo nome lontani dall’altra persona e far esaminare a un team ciò che viene segnalato. Ecco cosa significa, nel concreto.",
+        "linkTitle": "Sicurezza nella videochat casuale",
+        "linkBody": "Segnalare, bloccare, sospensioni e cosa resta privato.",
+        "sections": [
+          {
+            "title": "Andartene costa un tocco",
+            "body": "Avanti chiude subito la chiamata e cerca qualcun altro, senza dover dare spiegazioni. Se l’altra persona non è a suo agio, o non lo sei tu, basta questo. Le regole dicono che insistere, fare pressione o mostrare qualcosa a chi ha detto di no è molestia, e nulla ti obbliga a restare in una chiamata che non vuoi."
+          },
+          {
+            "title": "Segnalare e bloccare",
+            "body": "Premi Segnala e scegli un motivo: sembra minorenne, senza consenso o mi registra, contenuti illegali, molestie o minacce, odio o discriminazione, spam, truffa o pubblicità, oppure altro. La chiamata termina e non verrai più abbinato a quella persona. Il team esamina la segnalazione insieme agli ultimi 30 messaggi di testo di quella chiamata.\n\nBloccare fa lo stesso senza segnalazione. Vale in entrambe le direzioni e in tutte e tre le app 18+ di Neoqlick, anche Cruising e Swipe."
+          },
+          {
+            "title": "Cosa succede a chi infrange le regole",
+            "body": "Le segnalazioni di tre persone diverse in 24 ore sospendono un account in automatico finché il team non lo esamina. Una sola segnalazione di qualcuno che sembra minorenne lo sospende subito e il team riceve un’email. Il team può sospendere per 24 ore, 7 giorni, 30 giorni o per sempre.\n\nUn account sospeso viene disconnesso e non ha modo di tornare in una chiamata. Le sospensioni gravi valgono per le tre app 18+, con la stessa data di fine."
+          },
+          {
+            "title": "Il tuo indirizzo e il tuo nome restano privati",
+            "body": "Video e audio non viaggiano mai direttamente tra te e l’altra persona. Passano dal server relay di Neoqlick, cifrati, così nessuno dei due vede l’indirizzo IP dell’altro. Le chiamate non vengono registrate.\n\nNessuno vede il tuo vero nome né la tua email. L’altra persona vede il tuo nome utente, a meno che tu non lo nasconda, e il paese da cui ti connetti, che nessuno può nascondere e che non viene conservato."
+          },
+          {
+            "title": "Cosa non possiamo impedire e come stare attento",
+            "body": "Non possiamo impedire che qualcuno filmi il proprio schermo con un altro dispositivo. Non mostrare ciò che non vuoi che si veda fuori dalla chiamata e non condividere dati personali come cognome, indirizzo o luogo di lavoro. Una VPN o un proxy mostra il proprio paese.\n\nIl badge Verificato significa che il team ha esaminato una foto inviata da quell’account e sembra una persona adulta e reale. Non viene controllato alcun documento d’identità: consideralo un indizio, non una garanzia."
+          }
+        ],
+        "faq": [
+          {
+            "q": "Le chiamate vengono registrate?",
+            "a": "No. Neoqlick non registra né il video né l’audio. L’unica cosa conservata per una segnalazione sono gli ultimi 30 messaggi di testo della chiamata. Registrare qualcuno senza permesso va contro le regole."
+          },
+          {
+            "q": "L’altra persona può scoprire dove abito?",
+            "a": "No. Non riceve mai il tuo indirizzo IP, perché la chiamata passa dal nostro relay, e vede solo il paese da cui ti connetti. Non dirle più di quanto vuoi che sappia."
+          },
+          {
+            "q": "E se qualcuno sembra avere meno di 18 anni?",
+            "a": "Chiudi la chiamata e segnalalo con il motivo Sembra minorenne. Il suo account viene sospeso subito mentre il team esamina il caso."
+          },
+          {
+            "q": "Come contesto una sospensione?",
+            "a": "Scrivi a hello@neoqlick.com. Lo stesso indirizzo serve per avvisarci di qualsiasi cosa non rientri nel modulo di segnalazione."
+          }
+        ]
+      },
+      "gay": {
+        "crumb": "Videochat gay",
+        "metaTitle": "Videochat gay casuale: filtri e interessi (18+)",
+        "metaDescription": "Videochat gay casuale: usa il filtro di genere e l’interesse LGBTQ+ per conoscere uomini e persone LGBTQ+. Solo adulti, account gratuito.",
+        "title": "Videochat gay casuale: conosci uomini e persone LGBTQ+ in camera",
+        "lead": "Videochat di Neoqlick è aperta a ogni adulto e non chiede mai il tuo orientamento sessuale. Ti dà due strumenti onesti: un filtro per genere e un interesse chiamato LGBTQ+. Questa pagina spiega come usarli per conoscere altri uomini e cosa non possono promettere.",
+        "linkTitle": "Videochat gay casuale",
+        "linkBody": "Come usare il filtro di genere e l’interesse LGBTQ+.",
+        "sections": [
+          {
+            "title": "I due strumenti che fanno la differenza",
+            "body": "Videochat abbina le persone a caso e tu puoi restringere chi incontri. Il primo strumento è il filtro di genere: sotto Voglio incontrare scegli fino a tre generi. Il secondo sono i tuoi interessi: puoi sceglierne fino a cinque da un elenco fisso, e LGBTQ+ è uno di questi. Chi condivide più interessi con te viene abbinato prima."
+          },
+          {
+            "title": "Come conoscere altri uomini",
+            "body": "Il tuo genere si indica nel tuo account Neoqlick ed è lo stesso in tutte e tre le app. In Videochat apri Il mio profilo, vai su Cosa cerco e scegli Uomo sotto Voglio incontrare.\n\nI filtri funzionano nei due sensi. La persona a cui vieni abbinato deve essere un uomo e, se ha una ricerca propria, anche tu devi rientrarci. Finché il filtro è attivo, chi non ha indicato il genere non può essere abbinato a te."
+          },
+          {
+            "title": "Usare l’interesse LGBTQ+",
+            "body": "Aggiungi LGBTQ+ ai tuoi interessi in Modifica il profilo. Non è un filtro: porta soltanto in testa alla coda chi l’ha scelto a sua volta, e la persona con cui parli può vederlo. Scegline fino a quattro altri, come musica, viaggi o flirt, per avere di cosa parlare oltre il primo minuto."
+          },
+          {
+            "title": "Cosa il filtro non può promettere",
+            "body": "Neoqlick non chiede a nessuno il suo orientamento, e il genere è un dato che ognuno sceglie di indicare. Un filtro ti mostra chi dice di essere un uomo; non ti dice chi è gay.\n\nSe per ora nessuno corrisponde, dopo 30 secondi la sala ti propone di cercare senza i tuoi filtri, solo per quella volta. Negli orari tranquilli c’è meno gente online e quindi meno abbinamenti."
+          },
+          {
+            "title": "Rispetto, sicurezza e regola dei 18+",
+            "body": "Tutti devono avere 18 anni o più, e odio, discriminazione, molestie e pressioni sono contro le regole. Se qualcuno ti insulta per ciò che sei, premi Segnala e scegli Odio o discriminazione. Puoi anche bloccarlo e non vi incontrerete più.\n\nIl tuo nome utente può restare nascosto. Il paese da cui ti connetti viene mostrato, il tuo indirizzo IP mai."
+          }
+        ],
+        "faq": [
+          {
+            "q": "Su Neoqlick esiste una videochat solo per gay?",
+            "a": "No. Videochat è un’unica sala per tutti gli adulti e la restringi con i filtri. Il filtro di genere e l’interesse LGBTQ+ ti avvicinano, ma nessuno può promettere chi ci sia dall’altra parte della camera."
+          },
+          {
+            "q": "Devo dire di essere gay?",
+            "a": "No. Neoqlick non chiede il tuo orientamento sessuale. Il genere nell’account è facoltativo e sei tu a scegliere quali interessi mostrare."
+          },
+          {
+            "q": "Costa qualcosa?",
+            "a": "No. Filtri, contatti e chiamate sono gratuiti, e la pubblicità non compare mai durante una chiamata. Serve un account gratuito con l’email confermata."
+          },
+          {
+            "q": "Posso parlare di nuovo con la stessa persona?",
+            "a": "Se premete entrambi Mi piace durante la chiamata o nei cinque minuti successivi, diventate contatti e potete chiamarvi quando siete online."
+          }
+        ]
+      }
     }
   },
   "SwipeTabs": {

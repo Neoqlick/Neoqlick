@@ -7,6 +7,7 @@
  */
 import { routing } from '@/i18n/routing';
 import { appLocales } from '@/lib/locales';
+import { VIDEOCHAT_PAGE_PATHS } from '@/lib/videochat-pages';
 import type { Webapp } from '@/lib/webapps';
 
 /** Pages behind the account on every app host (the portal lists only login and register). */
@@ -81,7 +82,8 @@ export const APP_PRIVATE_SEGMENTS: Record<Webapp, readonly string[]> = {
 
 /** The folders of each app that are public pages (or images for sharing), never disallowed. */
 export const APP_PUBLIC_SEGMENTS: Record<Webapp, readonly string[]> = {
-  videochat: ['rules', 'og'],
+  // The folders of the supporting pages are their paths without the slash.
+  videochat: ['rules', 'og', ...VIDEOCHAT_PAGE_PATHS.map((path) => path.slice(1))],
   swipe: ['rules', 'takedown', 'terms-of-use', 'privacy-policy', 'og'],
   cruising: [
     'map',

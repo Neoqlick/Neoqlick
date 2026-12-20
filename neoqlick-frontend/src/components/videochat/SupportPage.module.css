@@ -1,0 +1,90 @@
+/* The video chat's supporting pages: one narrow column of text, then the way in and the guides. */
+
+.body {
+  display: grid;
+  gap: var(--space-2);
+  line-height: 1.6;
+}
+
+.body p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.section h2 {
+  margin: var(--space-6) 0 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-h2);
+  line-height: 1.2;
+}
+
+.faq {
+  margin-top: var(--space-6);
+}
+
+/* The closing call to action: a title, a line and the two ways in. */
+.cta {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-6);
+}
+
+.cta h2,
+.guides h2 {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-h2);
+  line-height: 1.2;
+}
+
+.cta p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* The cards of the other pages: one column on a phone, two from 40rem. */
+.guides {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cards h3 {
+  margin: 0;
+}
+
+.cards p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.notice {
+  margin-top: var(--space-4);
+}
