@@ -66,41 +66,6 @@
   flex: 1;
 }
 
-.round,
-.pill,
-.galleryButton,
-.next,
-.filter,
-.primary,
-.secondary {
-  min-height: 44px;
-  border: 0;
-  cursor: pointer;
-  color: var(--color-white);
-}
-
-.round {
-  flex: none;
-  width: 44px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-night) 72%, transparent);
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
-.pill {
-  flex: none;
-  white-space: nowrap;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-night) 72%, transparent);
-  border: 1px solid var(--color-brand-light);
-}
-
-.pill[aria-pressed='true'] {
-  background: var(--color-brand);
-}
-
 /* ---- The camera --------------------------------------------------------------------------- */
 
 .video {
@@ -158,6 +123,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  gap: var(--space-2);
 }
 
 .shutter {
@@ -176,21 +142,7 @@
   cursor: default;
 }
 
-.galleryButton,
-.retryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-night) 72%, transparent);
-  border: 1px solid var(--color-brand-light);
-  min-width: 0;
-  line-height: 1.2;
-}
-
-/* The gallery is one line: an icon and a short word, in every language and at 360 px. */
+/* Where the gallery and the retry sit in the dock; the buttons are `Button`. */
 .galleryButton {
   justify-self: start;
   white-space: nowrap;
@@ -198,14 +150,6 @@
 
 .retryButton {
   justify-self: end;
-  min-height: 44px;
-  color: var(--color-white);
-  cursor: pointer;
-  padding-block: var(--space-2);
-}
-
-.galleryButton:disabled {
-  opacity: 0.5;
 }
 
 /* ---- The editor --------------------------------------------------------------------------- */
@@ -276,48 +220,16 @@
   );
 }
 
-.filter {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 44px;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-night) 72%, transparent);
-  font-size: 0.8125rem;
-}
-
-.filter[aria-pressed='true'] {
-  background: var(--color-brand);
-}
-
 .thumb {
   width: 36px;
   height: 64px;
   border-radius: 4px;
 }
 
-.next,
-.primary {
-  padding: 0 var(--space-6);
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-ink);
-  font-weight: 700;
-}
-
-.primary:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.secondary {
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  border: 1px solid var(--color-white);
+/* The bar under the frame: full width; its button is at its own width, on the right. */
+.nextBar {
+  display: flex;
+  justify-content: flex-end;
 }
 
 /* ---- The share sheet ---------------------------------------------------------------------- */
@@ -363,8 +275,8 @@
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));
 }
 
-.sheetFooter .primary {
-  width: 100%;
+.sheetFooter .publishButton {
+  justify-self: end;
 }
 
 .choice {
@@ -493,14 +405,11 @@
 }
 
 .dialogActions {
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
   margin-top: var(--space-4);
-}
-
-.dialog .secondary {
-  color: var(--color-ink);
-  border-color: var(--color-ink);
 }
 
 /* ---- Desktop: the frame centred, nothing else changes ------------------------------------- */

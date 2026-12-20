@@ -137,89 +137,13 @@
   font-size: var(--text-ui);
 }
 
-.primary,
-.secondary,
-.ghost,
-.danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
-  border: 2px solid transparent;
-  font: inherit;
-  font-size: var(--text-ui);
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.primary {
-  background: var(--color-brand);
-  color: var(--color-white);
-  min-width: 10rem;
-}
-
-.primary:hover {
-  background: var(--color-brand-dark);
-}
-
-/* Not ready yet (the tap guard): looks off, stays focusable and is described by the sentence. */
-.primary[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.secondary {
-  background: transparent;
-  border-color: var(--color-white);
-  color: var(--color-white);
-}
-
-.secondary:hover {
-  background: color-mix(in srgb, var(--color-white) 14%, transparent);
-}
-
-.ghost {
-  background: transparent;
-  border-color: var(--line-hover);
-  color: var(--text);
-}
-
-.ghost:hover {
-  background: var(--surface-soft);
-}
-
-.danger {
-  background: var(--danger);
-  color: var(--color-white);
-}
-
-.danger:disabled,
-.ghost:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.primary:focus-visible,
-.secondary:focus-visible,
-.iconButton:focus-visible,
+.chatLink:focus-visible,
 .heart:focus-visible,
 .reaction:focus-visible,
-.replySend:focus-visible,
-.chatLink:focus-visible,
 .replyInput:focus-visible {
   outline: 3px solid var(--color-white);
   outline-offset: 2px;
   box-shadow: 0 0 0 6px var(--color-night);
-}
-
-.ghost:focus-visible,
-.danger:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 
 /* ---- The controls, over the frame (and a little beyond it on a narrow one). ----------------- */
@@ -378,26 +302,9 @@
   pointer-events: auto;
 }
 
-.iconButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-white);
-  cursor: pointer;
-  text-decoration: none;
-  /* Plain white icons with no disc behind them: the shadow keeps them legible on any photo. */
-  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--color-night) 80%, transparent));
-}
-
 /* The pause control is for keyboards and screen readers (holding the screen and Space pause
    too): out of sight until it takes the focus. */
-.hiddenPause {
+.chrome .hiddenPause {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -406,7 +313,7 @@
   white-space: nowrap;
 }
 
-.hiddenPause:focus-visible {
+.chrome .hiddenPause:focus-visible {
   position: static;
   width: 44px;
   height: 44px;
@@ -532,23 +439,6 @@
 .replyInput::placeholder {
   color: var(--color-white);
   opacity: 0.85;
-}
-
-.replySend {
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-  border: 0;
-  background: var(--color-brand);
-  color: var(--color-white);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.replySend:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .feedback,
@@ -802,65 +692,6 @@
   font-size: var(--text-meta);
 }
 
-.rowMenuButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-muted-on-ink);
-  cursor: pointer;
-}
-
-.rowMenuButton:hover {
-  color: var(--color-white);
-}
-
-.rowMenuButton:focus-visible {
-  outline: 3px solid var(--color-white);
-  outline-offset: 2px;
-}
-
-.rowBlock,
-.rowCancel {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-  border: 1.5px solid color-mix(in srgb, var(--color-white) 70%, transparent);
-  background: transparent;
-  color: var(--color-white);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.rowBlock:hover,
-.rowCancel:hover {
-  background: color-mix(in srgb, var(--color-white) 14%, transparent);
-}
-
-.rowCancel:disabled,
-.activitySheet .danger:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.rowBlock:focus-visible,
-.rowCancel:focus-visible,
-.activitySheet .danger:focus-visible {
-  outline: 3px solid var(--color-white);
-  outline-offset: 2px;
-}
-
 .rowConfirm {
   flex: 1 0 100%;
   display: grid;
@@ -886,10 +717,6 @@
   margin: 0 auto;
   padding: var(--space-8) 0;
   text-align: center;
-}
-
-.goneShell .primary {
-  background: var(--color-brand);
 }
 
 .goneTitle {
@@ -971,9 +798,7 @@
   }
 
   .activity,
-  .highlightButton,
-  .rowBlock,
-  .rowCancel {
+  .highlightButton {
     transition: none;
   }
 }

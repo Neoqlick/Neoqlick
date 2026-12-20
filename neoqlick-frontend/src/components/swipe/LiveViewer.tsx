@@ -2,8 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
-import { Link } from '@/i18n/navigation';
 import type { LiveTicketResult } from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
@@ -508,9 +508,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         <p className={styles.hint}>{t('viewer.reported')}</p>
       ) : !reporting ? (
         <div>
-          <button type="button" className={styles.ghost} onClick={() => setReporting(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setReporting(true)}>
             {t('viewer.report')}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -564,9 +564,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
             </p>
           ) : null}
           {status === 'busy' ? (
-            <button
-              type="button"
-              className={styles.primary}
+            <Button
               onClick={() => {
                 setError(null);
                 setStatus('connecting');
@@ -574,11 +572,11 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
               }}
             >
               {t('viewer.retry')}
-            </button>
+            </Button>
           ) : null}
-          <Link href="/swipe/live" prefetch={false} className={styles.primary}>
+          <Button href="/swipe/live" prefetch={false} variant="secondary">
             {t('backToDirectory')}
-          </Link>
+          </Button>
           {canReport ? reportBox : null}
         </section>
       </Page>
@@ -631,12 +629,12 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
           </div>
 
           <div className={styles.stageBottom}>
-            <button type="button" className={styles.stageControl} onClick={toggleAudio}>
+            <Button variant="secondary" size="sm" onDark onClick={toggleAudio}>
               {muted ? t('viewer.unmute') : t('viewer.mute')}
-            </button>
-            <Link href="/swipe/live" prefetch={false} className={styles.stageControl}>
+            </Button>
+            <Button href="/swipe/live" prefetch={false} variant="secondary" size="sm" onDark>
               {t('viewer.leave')}
-            </Link>
+            </Button>
           </div>
         </div>
 
@@ -681,9 +679,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
                 placeholder={t('commentPlaceholder')}
                 aria-label={t('commentPlaceholder')}
               />
-              <button type="submit" className={styles.primary} disabled={!commentText.trim()}>
+              <Button type="submit" disabled={!commentText.trim()}>
                 {t('send')}
-              </button>
+              </Button>
             </form>
 
             {reportBox}

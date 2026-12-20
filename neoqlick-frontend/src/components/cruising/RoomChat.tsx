@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { Button } from '@/components/ui/Button';
 import type { RoomSendResult } from '@/app/[locale]/cruising/room-actions';
 import type { AppLocale } from '@/i18n/routing';
 import {
@@ -166,13 +167,13 @@ export function RoomChat({
           disabled={!canPost}
           aria-describedby="room-counter room-rules"
         />
-        <button
+        <Button
           type="submit"
-          className={chat.sendButton}
+          size="sm"
           disabled={pending || !canPost || !text.trim() || counter.over}
         >
           {t('send')}
-        </button>
+        </Button>
       </form>
       <p
         id="room-counter"

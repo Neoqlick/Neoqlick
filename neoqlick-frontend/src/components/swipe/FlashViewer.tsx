@@ -20,6 +20,7 @@ import {
   replyFlashAction,
   reportFlashAction,
 } from '@/app/[locale]/swipe/flash/[id]/actions';
+import { Button } from '@/components/ui/Button';
 import { deleteArchivedAction } from '@/app/[locale]/swipe/archive/actions';
 import {
   blockHighlightAction,
@@ -151,9 +152,9 @@ function Gone({ backHref }: { backHref: string }) {
         {t('goneTitle')}
       </h1>
       <p className={styles.goneText}>{t('gone')}</p>
-      <a href={backHref} className={styles.primary}>
+      <Button href={backHref} external onDark>
         {t('backHome')}
-      </a>
+      </Button>
     </section>
   );
 }
@@ -1158,24 +1159,19 @@ function Stage({
               <p id="flash-card-notice" className={styles.cardText}>
                 {t('cardNotice', { nickname: authorName })}
               </p>
-              <button
+              <Button
                 ref={openRef}
-                type="button"
-                className={styles.primary}
+                onDark
                 aria-disabled={guarded}
                 aria-describedby="flash-card-notice"
                 onClick={pressOpen}
                 onKeyDown={ignoreRepeat}
               >
                 {t('open')}
-              </button>
-              <button
-                type="button"
-                className={styles.secondary}
-                onClick={() => dispatch({ t: 'skip' })}
-              >
+              </Button>
+              <Button variant="secondary" onDark onClick={() => dispatch({ t: 'skip' })}>
                 {t('skip')}
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -1193,24 +1189,19 @@ function Stage({
               <p id="flash-gate-notice" className={styles.warning} role="note">
                 {t('onceWarning')}
               </p>
-              <button
+              <Button
                 ref={openRef}
-                type="button"
-                className={styles.primary}
+                onDark
                 aria-disabled={guarded}
                 aria-describedby="flash-gate-notice"
                 onClick={pressOpen}
                 onKeyDown={ignoreRepeat}
               >
                 {t('open')}
-              </button>
-              <button
-                type="button"
-                className={styles.secondary}
-                onClick={() => dispatch({ t: 'skip' })}
-              >
+              </Button>
+              <Button variant="secondary" onDark onClick={() => dispatch({ t: 'skip' })}>
                 {t('skip')}
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -1219,13 +1210,9 @@ function Stage({
               <p className={styles.errorText} role="alert">
                 {message ?? (person?.mine ? t('ownImageError') : t('imageError'))}
               </p>
-              <button
-                type="button"
-                className={styles.primary}
-                onClick={() => dispatch({ t: 'retry' })}
-              >
+              <Button onDark onClick={() => dispatch({ t: 'retry' })}>
                 {t('retry')}
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -1234,9 +1221,9 @@ function Stage({
               <p className={styles.errorText} role="alert">
                 {message ?? t('tooManyOpens')}
               </p>
-              <a href={backHref} className={styles.primary}>
+              <Button href={backHref} external onDark>
                 {t('backHome')}
-              </a>
+              </Button>
             </div>
           ) : null}
         </div>
@@ -1285,17 +1272,20 @@ function Stage({
             <div className={styles.actions}>
               {/* Holding the screen and Space pause too, and the live region says each step: this
                   control is for keyboards and screen readers, and shows only while focused. */}
-              <button
-                type="button"
-                className={`${styles.iconButton} ${styles.hiddenPause}`}
+              <Button
+                variant="ghost"
+                iconOnly
+                onDark
+                className={styles.hiddenPause}
                 aria-label={state.paused ? t('play') : t('pause')}
                 onClick={() => dispatch({ t: 'togglePause' })}
               >
                 {state.paused ? Icon.play : Icon.pause}
-              </button>
-              <button
-                type="button"
-                className={styles.iconButton}
+              </Button>
+              <Button
+                variant="ghost"
+                iconOnly
+                onDark
                 aria-label={t('more')}
                 ref={moreRef}
                 aria-haspopup="dialog"
@@ -1310,10 +1300,17 @@ function Stage({
                 }}
               >
                 {Icon.more}
-              </button>
-              <a href={backHref} className={styles.iconButton} aria-label={t('close')}>
+              </Button>
+              <Button
+                href={backHref}
+                external
+                variant="ghost"
+                iconOnly
+                onDark
+                aria-label={t('close')}
+              >
                 {Icon.close}
-              </a>
+              </Button>
             </div>
           </div>
         </div>
@@ -1408,9 +1405,9 @@ function Stage({
                     disabled={pending}
                   />
                   {replyText.trim() ? (
-                    <button type="submit" className={styles.replySend} disabled={pending}>
+                    <Button type="submit" size="sm" onDark disabled={pending}>
                       {t('replySend')}
-                    </button>
+                    </Button>
                   ) : null}
                 </form>
               ) : null}
@@ -1508,16 +1505,12 @@ function Stage({
             <dialog open className={styles.sheet} aria-label={t('more')} data-panel={panel}>
               {panel === 'menu' && person.mine ? (
                 <div className={styles.sheetActions}>
-                  <button
-                    type="button"
-                    className={styles.danger}
-                    onClick={() => setPanel('delete')}
-                  >
+                  <Button variant="danger" onClick={() => setPanel('delete')}>
                     {t('delete')}
-                  </button>
-                  <button type="button" className={styles.ghost} onClick={closePanel}>
+                  </Button>
+                  <Button variant="secondary" onClick={closePanel}>
                     {t('cancel')}
-                  </button>
+                  </Button>
                 </div>
               ) : null}
               {panel === 'delete' ? (
@@ -1526,22 +1519,12 @@ function Stage({
                     {inArchive ? th('deleteArchiveConfirm') : t('deleteConfirm')}
                   </p>
                   <div className={styles.sheetActions}>
-                    <button
-                      type="button"
-                      className={styles.danger}
-                      disabled={pending}
-                      onClick={deleteOwn}
-                    >
+                    <Button variant="danger" disabled={pending} onClick={deleteOwn}>
                       {t('deleteYes')}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.ghost}
-                      disabled={pending}
-                      onClick={closePanel}
-                    >
+                    </Button>
+                    <Button variant="secondary" disabled={pending} onClick={closePanel}>
                       {t('cancel')}
-                    </button>
+                    </Button>
                   </div>
                 </>
               ) : null}
@@ -1553,25 +1536,17 @@ function Stage({
                   <div className={styles.sheetActions}>
                     {reportable ? (
                       <>
-                        <button
-                          type="button"
-                          className={styles.ghost}
-                          onClick={() => setPanel('report')}
-                        >
+                        <Button variant="secondary" onClick={() => setPanel('report')}>
                           {t('report')}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.ghost}
-                          onClick={() => setPanel('block')}
-                        >
+                        </Button>
+                        <Button variant="secondary" onClick={() => setPanel('block')}>
                           {t('block')}
-                        </button>
+                        </Button>
                       </>
                     ) : null}
-                    <button type="button" className={styles.ghost} onClick={closePanel}>
+                    <Button variant="secondary" onClick={closePanel}>
                       {t('cancel')}
-                    </button>
+                    </Button>
                   </div>
                 </>
               ) : null}
@@ -1595,22 +1570,12 @@ function Stage({
                 <>
                   <p className={styles.sheetText}>{t('blockConfirm', { nickname: authorName })}</p>
                   <div className={styles.sheetActions}>
-                    <button
-                      type="button"
-                      className={styles.danger}
-                      disabled={pending}
-                      onClick={block}
-                    >
+                    <Button variant="danger" disabled={pending} onClick={block}>
                       {t('blockYes')}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.ghost}
-                      disabled={pending}
-                      onClick={closePanel}
-                    >
+                    </Button>
+                    <Button variant="secondary" disabled={pending} onClick={closePanel}>
                       {t('cancel')}
-                    </button>
+                    </Button>
                   </div>
                 </>
               ) : null}
@@ -1650,14 +1615,15 @@ function Stage({
                     <p className={styles.sheetCount}>{t('seenBy', { count: ownViewers.total })}</p>
                   ) : null}
                 </div>
-                <button
-                  type="button"
-                  className={styles.iconButton}
+                <Button
+                  variant="ghost"
+                  iconOnly
+                  onDark
                   aria-label={t('activityClose')}
                   onClick={closePanel}
                 >
                   {Icon.close}
-                </button>
+                </Button>
               </div>
               {sheetError ? (
                 <p className={styles.errorBar} role="alert">
@@ -1696,9 +1662,10 @@ function Stage({
                         ) : null}
                       </div>
                       {menuRow === row.ref ? null : (
-                        <button
-                          type="button"
-                          className={styles.rowMenuButton}
+                        <Button
+                          variant="ghost"
+                          iconOnly
+                          onDark
                           aria-label={t('rowMore', { name: row.nickname })}
                           aria-expanded="false"
                           data-focus={`${row.ref}:more`}
@@ -1709,13 +1676,14 @@ function Stage({
                           }}
                         >
                           {Icon.more}
-                        </button>
+                        </Button>
                       )}
                       {menuRow === row.ref && asking !== row.ref ? (
                         <div className={styles.sheetActions}>
-                          <button
-                            type="button"
-                            className={styles.rowBlock}
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onDark
                             aria-label={tw('blockLabel', { name: row.nickname })}
                             data-focus={`${row.ref}:block`}
                             onClick={() => {
@@ -1724,17 +1692,18 @@ function Stage({
                             }}
                           >
                             {tw('block')}
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.rowCancel}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onDark
                             onClick={() => {
                               moveFocusTo(`${row.ref}:more`);
                               setMenuRow(null);
                             }}
                           >
                             {tw('cancel')}
-                          </button>
+                          </Button>
                         </div>
                       ) : null}
                       {asking === row.ref ? (
@@ -1743,18 +1712,18 @@ function Stage({
                             {tw('blockQuestion', { name: row.nickname })}
                           </p>
                           <div className={styles.sheetActions}>
-                            <button
-                              type="button"
-                              className={styles.danger}
+                            <Button
+                              variant="danger"
                               disabled={blocking !== null}
                               data-focus={`${row.ref}:yes`}
                               onClick={() => blockViewer(row)}
                             >
                               {blocking === row.ref ? tw('blocking') : tw('blockYes')}
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.rowCancel}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onDark
                               disabled={blocking !== null}
                               onClick={() => {
                                 moveFocusTo(`${row.ref}:more`);
@@ -1763,7 +1732,7 @@ function Stage({
                               }}
                             >
                               {tw('cancel')}
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       ) : null}
@@ -1774,14 +1743,15 @@ function Stage({
               {ownViewers &&
               ownViewers.total > ownViewers.items.length &&
               ownViewers.pages < SHEET_MAX_PAGES ? (
-                <button
-                  type="button"
-                  className={styles.rowCancel}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onDark
                   aria-label={tw('moreLabel')}
                   onClick={seeMore}
                 >
                   {tw('more')}
-                </button>
+                </Button>
               ) : null}
             </dialog>
           ) : null}

@@ -2990,7 +2990,7 @@
       "noReviews": "No ratings yet",
       "minRating": "Minimum rating",
       "anyRating": "Any rating",
-      "ratingAtLeast": "{rating, plural, one {# star or more} other {# stars or more}}",
+      "ratingAtLeast": "{rating, select, 5 {5 stars} other {{rating}+ stars}}",
       "activeOnly": "Active now",
       "activeCount": "{count, plural, =0 {No spots in view are active now} one {# spot active now} other {# spots active now}}",
       "activeLegend": "Someone is checked in now",

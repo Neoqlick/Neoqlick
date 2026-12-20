@@ -178,7 +178,10 @@ export async function EmailSection({ locale, user }: SectionProps) {
   return (
     <section className={styles.panel}>
       <h2 className={styles.panelTitle}>{t('changeEmail')}</h2>
-      <ActionForm action={changeEmailAction.bind(null, locale)} className={styles.form}>
+      <ActionForm
+        action={changeEmailAction.bind(null, locale)}
+        className={`${styles.form} ${styles.formNarrow}`}
+      >
         <p className={styles.muted}>{t('changeEmailBody', { email: user.email })}</p>
         <FormInput name="email" type="email" label={t('newEmail')} autoComplete="email" required />
         <FormInput
@@ -334,7 +337,10 @@ export async function DeleteSection({ locale, user }: SectionProps) {
       {user.role === 'ADMIN' ? (
         <p className={styles.muted}>{t('deleteAdmin')}</p>
       ) : (
-        <ActionForm action={deleteAccountAction.bind(null, locale)} className={styles.form}>
+        <ActionForm
+          action={deleteAccountAction.bind(null, locale)}
+          className={`${styles.form} ${styles.formNarrow}`}
+        >
           <p className={styles.muted}>{t('deleteBody')}</p>
           <FormInput
             name="password"

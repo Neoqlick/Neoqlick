@@ -2,6 +2,8 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { TranslatedText } from './TranslatedText';
 import type { ChatTranslation } from './translate';
+import { Button } from '@/components/ui/Button';
+import { CameraIcon, CameraOffIcon, MicIcon, MicOffIcon } from './CallIcons';
 import { applySenderCaps, GROUP_CAPS, rtcConfiguration, type IceConfig } from '@/lib/relay-media';
 import { countryFlag } from '@/lib/videochat-options';
 import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
@@ -443,9 +445,9 @@ export function GroupCall({
       {mediaLost ? (
         <div className={`${room.noticeError} ${room.noticeLost}`} role="alert">
           <p>{tr(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
-          <button type="button" className={room.secondary} onClick={retryMedia}>
+          <Button variant="secondary" onClick={retryMedia}>
             {tr('trackRetry')}
-          </button>
+          </Button>
         </div>
       ) : null}
       <div className={room.stage}>
@@ -504,43 +506,42 @@ export function GroupCall({
       </div>
 
       <div className={room.controls}>
-        <button
-          type="button"
-          className={room.primary}
-          onClick={openInvite}
-          disabled={full || reconnecting}
-        >
+        <Button size="sm" onClick={openInvite} disabled={full || reconnecting}>
           {full ? t('full') : t('invite')}
-        </button>
-        <button
-          type="button"
-          className={room.secondary}
+        </Button>
+        <Button
+          variant="secondary"
+          iconOnly
           onClick={onToggleMic}
           aria-pressed={!micOn}
+          aria-label={tr('mute')}
+          title={micOn ? tr('mute') : tr('unmute')}
         >
-          {micOn ? tr('mute') : tr('unmute')}
-        </button>
-        <button
-          type="button"
-          className={room.secondary}
+          {micOn ? <MicIcon /> : <MicOffIcon />}
+        </Button>
+        <Button
+          variant="secondary"
+          iconOnly
           onClick={onToggleCam}
           aria-pressed={!camOn}
+          aria-label={tr('cameraOff')}
+          title={camOn ? tr('cameraOff') : tr('cameraOn')}
         >
-          {camOn ? tr('cameraOff') : tr('cameraOn')}
-        </button>
+          {camOn ? <CameraIcon /> : <CameraOffIcon />}
+        </Button>
         <span className={room.spacer} />
-        <button type="button" className={room.danger} onClick={onLeave}>
+        <Button size="sm" variant="danger" onClick={onLeave}>
           {t('leave')}
-        </button>
+        </Button>
       </div>
 
       {contacts !== null ? (
         <section className={styles.invite} aria-label={t('invite')}>
           <div className={styles.inviteHead}>
             <h2 className={styles.inviteTitle}>{t('inviteTitle')}</h2>
-            <button type="button" className={room.secondary} onClick={() => setContacts(null)}>
+            <Button variant="secondary" onClick={() => setContacts(null)}>
               {t('close')}
-            </button>
+            </Button>
           </div>
           {contacts.length === 0 ? <p>{t('noContacts')}</p> : null}
           <ul className={styles.inviteList}>
@@ -548,14 +549,9 @@ export function GroupCall({
               <li key={contact.contactId} className={styles.inviteRow}>
                 <span>{contact.nickname ?? tr('stranger')}</span>
                 {contact.status === 'free' ? (
-                  <button
-                    type="button"
-                    className={room.primary}
-                    onClick={() => invite(contact.contactId)}
-                    disabled={full}
-                  >
+                  <Button onClick={() => invite(contact.contactId)} disabled={full}>
                     {t('inviteOne')}
-                  </button>
+                  </Button>
                 ) : (
                   <span className={styles.inviteStatus}>{t(`status.${contact.status}`)}</span>
                 )}
@@ -604,9 +600,9 @@ export function GroupCall({
             placeholder={tr('chatPlaceholder')}
             autoComplete="off"
           />
-          <button type="submit" className={room.secondary} disabled={reconnecting || !draft.trim()}>
+          <Button type="submit" variant="secondary" disabled={reconnecting || !draft.trim()}>
             {tr('chatSend')}
-          </button>
+          </Button>
         </form>
       </section>
 
@@ -647,16 +643,12 @@ export function GroupCall({
             className={room.select}
           />
           <div className={room.dialogActions}>
-            <button
-              type="button"
-              className={room.secondary}
-              onClick={() => reportDialog.current?.close()}
-            >
+            <Button variant="secondary" onClick={() => reportDialog.current?.close()}>
               {tr('reportCancel')}
-            </button>
-            <button type="submit" className={room.danger}>
+            </Button>
+            <Button type="submit" variant="danger">
               {tr('reportSend')}
-            </button>
+            </Button>
           </div>
         </form>
       </dialog>
