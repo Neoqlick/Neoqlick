@@ -23,6 +23,7 @@ export interface MoveResult {
 }
 
 const SAFETY_UID = 1000;
+const TEMPORARY_PREFIX = '.moving-';
 
 async function sha256(path: string): Promise<string> {
   const hash = createHash('sha256');
@@ -65,7 +66,7 @@ async function moveOne(from: string, to: string): Promise<'moved' | 'there'> {
     await rm(from);
     return 'there';
   }
-  const temporary = join(dirname(to), `.moving-${basename(to)}`);
+  const temporary = join(dirname(to), `${TEMPORARY_PREFIX}${basename(to)}`);
   await rm(temporary, { force: true });
   try {
     const handle = await open(temporary, 'wx', 0o600);
@@ -107,6 +108,12 @@ export async function moveFiles(
   const result: MoveResult = { moved: [], alreadyThere: [], skipped: [], failed: [] };
   await mkdir(toDir, { recursive: true, mode: 0o700 });
   if (process.getuid?.() === 0) await chown(toDir, SAFETY_UID, SAFETY_UID);
+  // Only this script writes `.moving-*` names (and `deploy.sh` runs it alone): any left in the
+  // destination is a crash's leftover, and one that shares an inode with a real key would keep a
+  // photo alive under a name nothing sweeps.
+  for (const name of await readdir(toDir)) {
+    if (name.startsWith(TEMPORARY_PREFIX)) await rm(join(toDir, name), { force: true });
+  }
   for (const key of await listKeys(fromDir)) {
     if (only && !only.has(key)) {
       result.skipped.push(key);

@@ -1,8 +1,23 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// `link` can be made to fail once, after the test has put a file in the destination itself.
+const linkStub = vi.hoisted(() => ({ before: null as null | (() => Promise<void>) }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...real,
+    link: async (existing: string, created: string) => {
+      const before = linkStub.before;
+      linkStub.before = null;
+      if (before) await before();
+      return real.link(existing, created);
+    },
+  };
+});
 import { moveFiles } from './move-verification-files.js';
 
 const key = () => `${randomUUID()}.webp`;
@@ -78,6 +93,51 @@ describe('moving the verification photos to the safety volume', () => {
     expect(result.moved).toEqual([name]);
     expect(await files(to)).toEqual([name]);
     expect(await readFile(join(to, name), 'utf8')).toBe('whole file');
+  });
+
+  it('removes a stale temporary name that shares an inode with a real key, leaving the key', async () => {
+    const name = key();
+    await mkdir(to, { recursive: true });
+    await writeFile(join(to, name), 'kept');
+    await link(join(to, name), join(to, `.moving-${name}`));
+    await writeFile(join(from, name), 'kept');
+    const result = await moveFiles(from, to);
+    expect(result.alreadyThere).toEqual([name]);
+    expect(await files(to)).toEqual([name]);
+    expect(await readFile(join(to, name), 'utf8')).toBe('kept');
+    expect((await stat(join(to, name))).nlink).toBe(1);
+  });
+
+  it('removes a stale temporary name even when its source is gone', async () => {
+    const name = key();
+    await mkdir(to, { recursive: true });
+    await writeFile(join(to, `.moving-${name}`), 'half');
+    const result = await moveFiles(from, to);
+    expect(result).toMatchObject({ moved: [], failed: [] });
+    expect(await files(to)).toEqual([]);
+  });
+
+  it('when another writer takes the key just before the link: same bytes is "already there", no temporary left', async () => {
+    const name = key();
+    await writeFile(join(from, name), 'same');
+    await mkdir(to, { recursive: true });
+    linkStub.before = () => writeFile(join(to, name), 'same');
+    const result = await moveFiles(from, to);
+    expect(result.alreadyThere).toEqual([name]);
+    expect(await files(to)).toEqual([name]);
+    expect(await files(from)).toEqual([]);
+  });
+
+  it('when another writer takes the key just before the link with different bytes: fails, source kept, nothing replaced', async () => {
+    const name = key();
+    await writeFile(join(from, name), 'old');
+    await mkdir(to, { recursive: true });
+    linkStub.before = () => writeFile(join(to, name), 'new upload');
+    const result = await moveFiles(from, to);
+    expect(result.failed).toHaveLength(1);
+    expect(await readFile(join(to, name), 'utf8')).toBe('new upload');
+    expect(await files(to)).toEqual([name]);
+    expect(await files(from)).toEqual([name]);
   });
 
   it('never shows a partly written file under the real key', async () => {
