@@ -7,8 +7,8 @@
     # the website and the API refuse what is over their own limits with their own codes. Streamed, so
     # the photo never rests in Nginx's temp files. Throttled per address (the zone is declared at the
     # top of the site file); the refusal comes before the body is read. Unlike the routes that open a
-    # Flash, it is logged like any request. Any of Neoqlick's six languages.
-    location ~ "^/(en|es|fr|de|it|pt)/swipe/api/flash$" {
+    # Flash, it is logged like any request. Any of Neoqlick's seven languages.
+    location ~ "^/(en|es|fr|de|it|pt|pt-br)/swipe/api/flash$" {
         limit_req zone=neoqlick_swipe_flash_upload burst=8 nodelay;
         limit_req_status 429;
         client_max_body_size 16m;

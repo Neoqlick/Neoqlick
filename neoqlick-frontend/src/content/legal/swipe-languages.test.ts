@@ -5,11 +5,13 @@ import fr from '../../messages/fr.json';
 import de from '../../messages/de.json';
 import itMessages from '../../messages/it.json';
 import pt from '../../messages/pt.json';
+import ptBr from '../../messages/pt-br.json';
+import { routing } from '@/i18n/routing';
 import { swipeLegalDocument, type SwipeLegalPage } from './swipe';
 
 const OWNER = { name: 'Test Owner', taxId: 'X1234', address: 'Calle Falsa 1' };
-const LANGUAGES = ['fr', 'de', 'it', 'pt'] as const;
-const CATALOGUES = { fr, de, it: itMessages, pt };
+const LANGUAGES = ['fr', 'de', 'it', 'pt', 'pt-br'] as const;
+const CATALOGUES = { fr, de, it: itMessages, pt, 'pt-br': ptBr };
 const PAGES = ['swipe-terms', 'swipe-privacy'] as const satisfies readonly SwipeLegalPage[];
 
 /** The sentence each language's Videochat rules end their intro with: English prevails. */
@@ -18,6 +20,7 @@ const ENGLISH_PREVAILS = {
   de: 'Dieser Text ist eine Übersetzung aus dem Englischen: Wo er abweicht, gilt der englische Text.',
   it: 'Questo testo è una traduzione dall’inglese: dove differisce, prevale il testo inglese.',
   pt: 'Este texto é uma tradução do inglês: onde diferir, prevalece o texto em inglês.',
+  'pt-br': 'Este texto é uma tradução do inglês: onde houver diferença, vale o texto em inglês.',
 } as const;
 
 function headings(markdown: string): number {
@@ -32,7 +35,13 @@ function bullets(markdown: string): number {
   return markdown.split('\n').filter((line) => line.startsWith('- ')).length;
 }
 
-describe("Swipe's legal texts in French, German, Italian and Portuguese", () => {
+it('covers every language that is translated, not written (all but English and Spanish)', () => {
+  expect([...LANGUAGES].sort()).toEqual(
+    routing.locales.filter((l) => l !== 'en' && l !== 'es').sort(),
+  );
+});
+
+describe("Swipe's legal texts in the translated languages", () => {
   describe.each(LANGUAGES)('%s', (locale) => {
     it.each(PAGES)('%s has the structure of the English text', (page) => {
       const en = swipeLegalDocument(page, OWNER, 'en').markdown;

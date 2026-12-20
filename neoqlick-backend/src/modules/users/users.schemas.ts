@@ -12,7 +12,7 @@ export const createUserSchema = z
     name: z.string().trim().min(1).max(120),
     password: passwordSchema,
     role: roleSchema,
-    /** The account's language, one of the six (the API's emails narrow it to English or Spanish). */
+    /** The account's language, one of the seven (the API's emails narrow it to English or Spanish). */
     locale: accountLocaleSchema.default('en'),
   })
   .strict();
@@ -24,7 +24,7 @@ export const updateUserSchema = z
     password: passwordSchema.optional(),
     isActive: z.boolean().optional(),
     role: roleSchema.optional(),
-    /** The account's language, one of the six (the form keeps what the account has). */
+    /** The account's language, one of the seven (the form keeps what the account has). */
     locale: accountLocaleSchema.optional(),
     /** The team corrects an age (never to under 18); it reaches the app profiles. */
     birthYear: z.number().int().min(1900).max(2100).optional(),

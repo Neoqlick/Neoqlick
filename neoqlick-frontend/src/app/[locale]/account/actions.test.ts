@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { routing } from '@/i18n/routing';
 import { ApiError } from '@/lib/api/errors';
 import { languageAction, sharedProfileAction, swipeNotificationsAction } from './actions';
 
@@ -164,7 +165,7 @@ describe('a change refused because Now is on (409 NOW_ACTIVE)', () => {
 });
 
 describe('the account’s language form', () => {
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])('saves %s as it is', async (value) => {
+  it.each(routing.locales)('saves %s as it is', async (value) => {
     api.updateMe.mockReset().mockResolvedValue({});
     const state = await languageAction('es', idle, form({ locale: value }));
     expect(state.status).toBe('success');

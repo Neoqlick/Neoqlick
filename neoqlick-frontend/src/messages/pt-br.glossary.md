@@ -33,6 +33,6 @@ How Neoqlick says things in Brazilian Portuguese. The texts are translated from 
 | GDPR                                     | RGPD                      |                                    |
 | data controller                          | controlador               | titular (that is the data subject) |
 
-The text is translated from the English source, never converted from the European Portuguese text. `src/lib/pt-br-style.test.ts` fails when a form of the last column comes back.
+The text is translated from the English source, never converted from the European Portuguese text. `src/lib/pt-br-style.test.ts` fails when a form that only European Portuguese uses comes back (`registo`, `registar`, `iniciar sessão`, `palavra-passe`, `definições`, `interruptores`, `ecrã`, `ficheiro`, `utilizador`, `contacto`, `equipa`, `ligação`, `descarregar`, `telemóvel`, the `tu` forms and the like). Words that Brazilian Portuguese shares (`guardar`, `apagar`, `carregar`, `time`, `titular`, `adorei`, `Destacado`, `piscar o olho`) are not in the test: the reader of the pull request judges them.
 
 Rules of voice: `você` and its forms (`seu`, `sua`), dropped when the subject is clear; no possessive article at the start of a sentence (`Seu perfil`, not `O seu perfil`); `Por que` for a question, `porque` for a reason; `precisa entrar`, not `precisa de entrar`; the gerund (`está enviando`), never `a enviar`; `Neoqlick` and the tagline are never translated.

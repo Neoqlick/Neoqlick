@@ -2,7 +2,7 @@ import type { AppLocale } from '@/i18n/routing';
 
 /**
  * "Video calls": the section Swipe's and Cruising's terms of use and privacy policy carry, in the
- * six languages, right before the safety section they share (`adult-safety.ts` appends it). One
+ * seven languages, right before the safety section they share (`adult-safety.ts` appends it). One
  * source, so both apps say the same thing about the same calls. The terms say who may call, the
  * limits and what is forbidden; the privacy policy says what the log keeps, for how long, that
  * nothing is recorded, and what the camera and the microphone are used for.

@@ -9,6 +9,7 @@ import {
   USERNAME,
   usernameRefusal,
 } from './account-profile';
+import { routing } from '@/i18n/routing';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
 
@@ -77,7 +78,7 @@ describe('the language the account select shows', () => {
   });
 
   it('keeps each of the six, French, German, Italian and Portuguese too', () => {
-    for (const saved of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+    for (const saved of routing.locales) {
       expect(accountLanguage(saved, 'en')).toBe(saved);
     }
   });

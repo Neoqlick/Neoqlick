@@ -28,6 +28,35 @@ function literalsOf(source: string): string[] {
   return source.split('\n');
 }
 
+/**
+ * The object literal that starts at `marker` (its braces matched, quoted text skipped), so a
+ * block that grows is read whole and one that shrinks never swallows its neighbour.
+ */
+function blockAt(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  if (start < 0) return '';
+  let depth = 0;
+  let quote = '';
+  for (let i = source.indexOf('{', start); i < source.length; i++) {
+    const c = source[i]!;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === "'" || c === '"' || c === '`') quote = c;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return source.slice(start, i + 1);
+  }
+  return '';
+}
+
+describe('blockAt', () => {
+  it('reads the whole block, nested braces and quoted braces included', () => {
+    const source = "a: { 'pt-br': { x: '}', y: { z: 1 } }, 'es': { w: 2 } }";
+    expect(blockAt(source, "'pt-br': {")).toBe("'pt-br': { x: '}', y: { z: 1 } }");
+    expect(blockAt(source, 'missing')).toBe('');
+  });
+});
+
 describe('the rules that spot European Portuguese', () => {
   it.each([
     ['O meu perfil', 'possessive'],
@@ -44,6 +73,21 @@ describe('the rules that spot European Portuguese', () => {
     ['Ele precisa de enviar a foto', 'precisa de'],
     ['A carregar…', 'progressive'],
     ['Está a enviar a foto', 'progressive'],
+    ['Tu podes entrar', 'tu'],
+    ['Se tens uma conta', 'tu'],
+    ['A tua conta', 'tu'],
+    ['O teu perfil', 'tu'],
+    ['Tu precisas de uma conta', 'tu'],
+    ['O género e a ligação', 'European word'],
+    ['As definições', 'European word'],
+    ['Descarregar a foto', 'European word'],
+    ['Registar uma conta', 'European word'],
+    ['Iniciar sessão', 'sign-in'],
+    ['Para terminar a sessão', 'sign-in'],
+    ['Uma crise económica na Polónia e na Roménia', 'European word'],
+    ['Ela precisa de ver a foto', 'precisa de'],
+    ['Ele precisa de saber isso', 'precisa de'],
+    ['Ele precisa de seguir as regras', 'precisa de'],
     ['Estamos a processar o pedido', 'progressive'],
   ])('flags %j', (text, rule) => {
     expect(ptBrViolations(text).join(' ')).toContain(rule);
@@ -65,6 +109,8 @@ describe('the rules that spot European Portuguese', () => {
     'A equipe analisa o conteúdo',
     'Guarde uma cópia',
     'Ela explicou o fato em um contato',
+    'Você pode entrar e o tutorial ajuda',
+    'Ele precisa de ajuda e de um computador',
     'Porque é assim, dizemos. Isso não é uma pergunta.',
     'Escolha um país a seguir',
     'Está atualizando a foto',
@@ -150,9 +196,8 @@ describe('the Brazilian Portuguese text is Brazilian', () => {
       '../../../neoqlick-backend/src/modules/mail/email-layout.ts',
     ]) {
       const source = fileText(path);
-      const start = source.indexOf("'pt-br': {");
-      expect(start, path).toBeGreaterThan(-1);
-      const block = source.slice(start, start + 4000);
+      const block = blockAt(source, "'pt-br': {");
+      expect(block.length, path).toBeGreaterThan(200);
       expect(ptBrViolations(block), path).toEqual([]);
     }
   });

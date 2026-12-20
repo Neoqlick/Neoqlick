@@ -6,7 +6,7 @@ import { localeFor } from '@/lib/locales';
 
 /**
  * A page of an app on its own host, absolute, as the app switcher links it (the app's host signs
- * the person in), in the page's language: both apps speak all six.
+ * the person in), in the page's language: both apps speak all seven.
  */
 export function inboxAppUrl(app: InboxApp, locale: string, path = ''): string {
   return webappUrl(app, localeFor(app, locale), path);

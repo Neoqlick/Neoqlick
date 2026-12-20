@@ -11,7 +11,7 @@ export const userCreateSchema = z.object({
   email: z.string().trim().min(1, 'emailRequired').pipe(z.email('email')),
   role: z.enum(ROLES, 'choice'),
   password: passwordSchema,
-  // The account's language, one of the six.
+  // The account's language, one of the seven.
   locale: z.enum(routing.locales, 'choice'),
 });
 

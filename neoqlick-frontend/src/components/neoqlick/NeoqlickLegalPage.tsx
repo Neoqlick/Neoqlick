@@ -10,7 +10,7 @@ import styles from './neoqlick.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** The page's `generateMetadata`: indexed, in the six languages, 404 until a legal holder is set. */
+/** The page's `generateMetadata`: indexed, in the seven languages, 404 until a legal holder is set. */
 export function neoqlickLegalMetadata(page: NeoqlickLegalPage) {
   return async ({ params }: PageProps): Promise<Metadata> => {
     const locale = resolveCruisingLocale((await params).locale);

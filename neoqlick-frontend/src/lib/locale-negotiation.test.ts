@@ -35,9 +35,11 @@ describe('negotiateLocale', () => {
   });
 
   it('never sends a Portuguese visitor to the other Portuguese', () => {
-    // A host with only `pt` (a test double) still gets pt for pt-BR; one with only pt-br, pt-br.
-    expect(negotiateLocale('pt-BR', ['en', 'pt'])).toBe('pt');
+    // A host with only one of them (a test double) never answers the other one's visitors.
+    expect(negotiateLocale('pt-BR', ['en', 'pt'])).toBeNull();
+    expect(negotiateLocale('pt-BR,en;q=0.5', ['en', 'pt'])).toBe('en');
     expect(negotiateLocale('pt-PT', ['en', 'pt-br'])).toBeNull();
+    expect(negotiateLocale('pt-PT,en;q=0.5', ['en', 'pt-br'])).toBe('en');
     expect(negotiateLocale('pt-BR,en;q=0.5', ['en', 'es'])).toBe('en');
   });
 

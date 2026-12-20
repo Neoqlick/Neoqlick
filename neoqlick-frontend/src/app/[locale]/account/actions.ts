@@ -109,9 +109,9 @@ export async function sharedProfileAction(
 }
 
 /**
- * The account's language, one of the six: it decides the language of push links and app pages in
+ * The account's language, one of the seven: it decides the language of push links and app pages in
  * every app. Emails go out in English or Spanish whatever it is (the API maps it). Anything that
- * is not one of the six is refused, never saved as another language.
+ * is not one of the seven is refused, never saved as another language.
  */
 export async function languageAction(
   locale: AppLocale,

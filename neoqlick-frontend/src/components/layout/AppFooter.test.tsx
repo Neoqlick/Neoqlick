@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/messages/en.json';
 import { AppFooter } from './AppFooter';
+import { routing } from '@/i18n/routing';
 
 const state = vi.hoisted(() => ({ legal: true as boolean }));
 
@@ -58,17 +59,14 @@ describe('AppFooter network links', () => {
     expect(html.split('</nav>')[1]).not.toContain('data-route');
   });
 
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'] as const)(
-    'links the other apps in the page’s language (%s)',
-    async (locale) => {
-      const html = await render({ app: 'swipe', locale });
-      expect(network(html).map(([, href]) => href)).toEqual([
-        `https://neoqlick.com/${locale}`,
-        `https://cruising.neoqlick.com/${locale}`,
-        `https://videochat.neoqlick.com/${locale}`,
-      ]);
-    },
-  );
+  it.each(routing.locales)('links the other apps in the page’s language (%s)', async (locale) => {
+    const html = await render({ app: 'swipe', locale });
+    expect(network(html).map(([, href]) => href)).toEqual([
+      `https://neoqlick.com/${locale}`,
+      `https://cruising.neoqlick.com/${locale}`,
+      `https://videochat.neoqlick.com/${locale}`,
+    ]);
+  });
 });
 
 describe('AppFooter', () => {

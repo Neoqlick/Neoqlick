@@ -15,8 +15,24 @@ export const PT_BR_FORBIDDEN: readonly { name: string; pattern: RegExp }[] = [
     pattern: new RegExp(
       word(
         'ecrãs?|telemóv(?:el|eis)|utilizador(?:es)?|registos?|ficheiros?|equipas?|contactos?|' +
-          'factos?|morada|moradas|partilh\\p{L}*|palavras?-passe|subscrição|subscrições',
+          'factos?|morada|moradas|partilh\\p{L}*|palavras?-passe|subscrição|subscrições|' +
+          'género|géneros|ligação|ligações|definições|descarreg\\p{L}*|registar\\p{L}*|' +
+          'económic\\p{L}*|Polónia|Roménia|interruptor(?:es)?',
       ),
+      'iu',
+    ),
+  },
+  {
+    name: 'European "tu" form',
+    pattern: new RegExp(
+      word('tu|teu|tua|teus|tuas|tens|podes|precisas|queres|sabes|és|vais'),
+      'iu',
+    ),
+  },
+  {
+    name: 'European sign-in wording',
+    pattern: new RegExp(
+      word('iniciar|inicia|inicie|iniciou|terminar') + '\\s+(?:a\\s+)?sessão',
       'iu',
     ),
   },
@@ -35,7 +51,7 @@ export const PT_BR_FORBIDDEN: readonly { name: string; pattern: RegExp }[] = [
     name: '"precisa de" + infinitive',
     pattern: new RegExp(
       `${word('precisa|precisam|precisamos|precisas|preciso')} de ` +
-        `(?!lugar|ar\\b|par\\b|mulher|dever|poder|saber|prazer|colher|computador|seguir)` +
+        `(?!lugar|ar\\b|par\\b|mulher|prazer|colher|computador)` +
         `${L}+(?:ar|er|ir)(?!${L})`,
       'iu',
     ),

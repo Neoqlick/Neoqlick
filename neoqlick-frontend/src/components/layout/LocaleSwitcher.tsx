@@ -8,7 +8,7 @@ import styles from './LocaleSwitcher.module.css';
 
 /**
  * The language switcher, keeping the current path: an EN | ES toggle where a host speaks two (the
- * admin panel), and a menu of the seven languages, each by its own name, where it speaks six. Inside
+ * admin panel), and a menu of the seven languages, each by its own name, where it speaks them all. Inside
  * an app's menu drawer (`variant="inline"`) the seven are a wrapped list.
  */
 export function LocaleSwitcher({

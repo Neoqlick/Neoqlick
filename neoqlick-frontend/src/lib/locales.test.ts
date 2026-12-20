@@ -14,7 +14,7 @@ import { routeWebapp } from './webapps';
 
 describe('languages per host', () => {
   it('writes each language on the switcher’s button in two letters', () => {
-    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt'])
+    for (const locale of routing.locales.filter((l) => l !== 'pt-br'))
       expect(localeCode(locale)).toBe(locale);
     expect(localeCode('pt-br')).toBe('br');
   });

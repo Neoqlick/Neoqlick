@@ -3,7 +3,7 @@ import { callsSection } from './calls-section';
 
 /**
  * "Safety across Neoqlick's 18+ apps": the section every 18+
- * app's terms of use and privacy policy carry (Cruising in six languages; Swipe and Videochat in
+ * app's terms of use and privacy policy carry (Cruising in seven languages; Swipe and Videochat in
  * English and Spanish). One source, so the three say the same thing. A lawyer should review it
  * (it ties cross-app safety to the art. 9 consent at entry).
  */

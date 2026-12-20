@@ -27,7 +27,7 @@ export type ProfileCard = {
 
 export type OtherApp = { app: ProfileApp; href: string };
 
-/** The language of an app's pages: the three apps speak all six languages. */
+/** The language of an app's pages: the three apps speak all seven languages. */
 export function appLocaleFor(app: ProfileApp, locale: string): string {
   return localeFor(app, locale);
 }

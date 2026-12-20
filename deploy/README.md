@@ -724,6 +724,12 @@ script, never from the panel and never by email. Nobody views the photo.
 - While switching: automatic.
 - After it: `sudo ./deploy/switch-to-neoqlick.sh --rollback` puts the saved sites back and reloads
   Nginx (the hosts then serve whatever they served before; certificates are kept).
+- Brazilian Portuguese (`pt-br`): once a member saves it as the language of their account, the database
+  holds the `PT_BR` value of the `Locale` enum, and an API image from before that release cannot read
+  that row (the request fails). Rolling back to an older API image therefore needs those rows moved
+  first: set every `locale` column of the schema (the `Locale` enum is used by several tables) from
+  `PT_BR` to `PT`, before the old image starts. The `/pt-br` Nginx locations are harmless in an older
+  stack.
 - To start the stack from empty again: `docker compose -f docker-compose.prod.yml down -v &&
   ./deploy/deploy.sh` (this deletes the databases and the volumes; `backups/` stays).
 
@@ -885,7 +891,7 @@ must print the commit). Nothing here is needed for the release itself.
 ### Swipe's Flash upload route (owner step, before the website that uploads)
 
 The Flash composer's website posts the original (up to 10 MB) and its overlay (up to 4 MiB) to its
-route handler by its own folder address, `POST /{en|es|fr|de|it|pt}/swipe/api/flash` (outside the
+route handler by its own folder address, `POST /{en|es|fr|de|it|pt|pt-br}/swipe/api/flash` (outside the
 website's proxy matcher, as Cruising's media upload: the proxy would buffer the body in memory before
 the route could answer 401). The Swipe site caps every body at 1 MB, so that exact path gets its own
 location, `deploy/nginx/swipe-upload.conf.inc`: `client_max_body_size 16m` (the two files plus the
@@ -920,7 +926,7 @@ limit_req_zone $binary_remote_addr zone=neoqlick_swipe_flash_upload:1m rate=10r/
 and this block into the `server` block that has `listen 443 ssl`, just before `location / {`:
 
 ```nginx
-    location ~ "^/(en|es|fr|de|it|pt)/swipe/api/flash$" {
+    location ~ "^/(en|es|fr|de|it|pt|pt-br)/swipe/api/flash$" {
         limit_req zone=neoqlick_swipe_flash_upload burst=8 nodelay;
         limit_req_status 429;
         client_max_body_size 16m;

@@ -51,6 +51,28 @@ describe('proxy: languages per host', () => {
     expect(response.headers.get('location')).toBe('http://cruising.neoqlick.com/pt-br/rules?x=1');
   });
 
+  it.each(['/pt-BR', '/PT-BR', '/pt-BR/'])(
+    'sends %s, with no page, to /pt-br in one hop',
+    async (path) => {
+      const response = await visit('cruising.neoqlick.com', path);
+      expect(response.status).toBe(308);
+      const target = new URL(response.headers.get('location') ?? '');
+      expect(target.pathname === '/pt-br' || target.pathname === '/pt-br/').toBe(true);
+    },
+  );
+
+  it('the NEXT_LOCALE cookie beats Accept-Language', async () => {
+    const request = new NextRequest('http://cruising.neoqlick.com/', {
+      headers: {
+        host: 'cruising.neoqlick.com',
+        'accept-language': 'pt-BR,pt;q=0.9',
+        cookie: 'NEXT_LOCALE=fr',
+      },
+    });
+    const response = await proxy(request);
+    expect(new URL(response.headers.get('location') ?? 'http://x/').pathname).toBe('/fr');
+  });
+
   it('leaves the body of a POST (a Server Action) unread for the page', async () => {
     const request = new NextRequest('http://cruising.neoqlick.com/pt-br/rules', {
       method: 'POST',

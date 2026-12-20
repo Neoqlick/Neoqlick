@@ -21,7 +21,7 @@ export type AuthUser = {
   /** Profile photo's file name (`/avatar/<file>`); same sources as `username`. */
   avatar?: string | null;
   /**
-   * The account's language, as the API stores it (all six); only from `GET /auth/me`. An API
+   * The account's language, as the API stores it (all seven); only from `GET /auth/me`. An API
    * without it leaves it out: the page's language is the best guess then.
    */
   locale?: AccountLocale;
@@ -42,7 +42,7 @@ export type Paginated<T> = {
   totalPages: number;
 };
 
-/** `locale`: the account's language, one of the six. */
+/** `locale`: the account's language, one of the seven. */
 export type AdminUser = AuthUser & {
   isActive: boolean;
   locale: AccountLocale;

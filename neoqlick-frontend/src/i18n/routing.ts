@@ -63,3 +63,8 @@ export const HTML_LANG: Record<AppLocale, string> = {
   pt: 'pt-PT',
   'pt-br': 'pt-BR',
 };
+
+/** The BCP 47 tag of a locale code for machines (`inLanguage`, `lang`); an unknown code is kept as it is. */
+export function htmlLangOf(locale: string): string {
+  return (HTML_LANG as Record<string, string>)[locale] ?? locale;
+}

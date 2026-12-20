@@ -13,7 +13,7 @@ export interface AuthUser {
   /** Profile photo's file name (`/avatar/<file>` on the website); same sources as `username`. */
   avatar?: string | null;
   /**
-   * The account's language (the emails and, in Cruising, the notifications): all six, as the
+   * The account's language (the emails and, in Cruising, the notifications): all seven, as the
    * account stores it. `GET /auth/me` only, like `username`; not in the token.
    */
   locale?: AccountLocale;

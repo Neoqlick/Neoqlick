@@ -5,7 +5,7 @@ import type { MailMessage } from '../mail/mail.service.js';
 /**
  * The shared safety's emails: they name "Neoqlick's 18+ apps", never one
  * app, and carry no photo, name or message, so a glance at the inbox gives nothing away. In the
- * six languages of the account.
+ * seven languages of the account.
  */
 export type AdultNotice =
   'verification-approved' | 'verification-rejected' | 'verification-withdrawn' | 'suspended';

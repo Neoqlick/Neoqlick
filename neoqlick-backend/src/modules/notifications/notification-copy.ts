@@ -49,7 +49,7 @@ const PATHS: Record<AdultApp, Record<string, string>> = {
   },
 };
 
-/** The language a push opens its page in: all three adult apps' hosts speak all six languages. */
+/** The language a push opens its page in: all three adult apps' hosts speak all seven languages. */
 export function hostLocale(_app: AdultApp, locale: AccountLocale): AccountLocale {
   return locale;
 }

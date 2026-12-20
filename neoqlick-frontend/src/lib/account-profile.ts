@@ -18,15 +18,15 @@ export function normalizeUsername(value: string | null | undefined): string {
 }
 
 /**
- * The language the account's Language select shows: the one saved on the account (all six). An
- * API that does not say (an older one), or a value that is not one of the six, leaves the page's
+ * The language the account's Language select shows: the one saved on the account (all seven). An
+ * API that does not say (an older one), or a value that is not one of the seven, leaves the page's
  * language as the best guess, and English when that is not one either.
  */
 export function accountLanguage(saved: string | undefined, page: string): AppLocale {
   return [saved, page].find(isAppLocale) ?? routing.defaultLocale;
 }
 
-/** Whether a value is one of the six languages an account may be set to. */
+/** Whether a value is one of the seven languages an account may be set to. */
 export function isAppLocale(value: unknown): value is AppLocale {
   return (routing.locales as readonly unknown[]).includes(value);
 }

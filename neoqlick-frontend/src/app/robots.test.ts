@@ -1,6 +1,7 @@
 import { readdirSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { routing } from '@/i18n/routing';
 
 const host = vi.hoisted(() => ({ value: 'swipe.neoqlick.com' }));
 
@@ -71,7 +72,7 @@ const { ACCOUNT_SEGMENTS, APP_PRIVATE_SEGMENTS, APP_PUBLIC_SEGMENTS } =
   await import('@/lib/robots-rules');
 const { SHARED_PAGES } = await import('@/lib/webapps');
 
-const LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'];
+const LOCALES: readonly string[] = routing.locales;
 const APPS = ['cruising', 'swipe', 'videochat'] as const;
 
 /** Top-level `[param]` folders that were looked at and classified on purpose (none today). */
@@ -212,7 +213,7 @@ describe('what robots.txt allows', () => {
     }
   });
 
-  it.each(APPS)('blocks every private folder of %s in the six languages', async (app) => {
+  it.each(APPS)('blocks every private folder of %s in every language', async (app) => {
     const { allow, disallow } = await robotsOf(`${app}.neoqlick.com`);
     const base = join(import.meta.dirname, '[locale]', app);
     const all = routeFolders(base);
@@ -245,7 +246,7 @@ describe('what robots.txt allows', () => {
     for (const page of SHARED_PAGES) expect(ACCOUNT_SEGMENTS as readonly string[]).toContain(page);
   });
 
-  it.each(HOSTS)('blocks the sign-in pages in the six languages on %s', async (h) => {
+  it.each(HOSTS)('blocks the sign-in pages in every language on %s', async (h) => {
     const { allow, disallow } = await robotsOf(h);
     for (const l of LOCALES) {
       for (const path of ['login', 'register']) {

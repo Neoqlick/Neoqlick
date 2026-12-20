@@ -3,6 +3,7 @@
  * it already shows, in its language, so a block never says more than the page. Nothing here reads
  * a member: no username, no member's text, no private page. Pages with `noindex` carry no block.
  */
+import { htmlLangOf } from '@/i18n/routing';
 import type { CruisingSpotType } from './cruising';
 
 export type JsonLdNode = Record<string, unknown>;
@@ -86,7 +87,7 @@ export function portalJsonLd(input: {
       '@id': joinUrl('/#website', site),
       name,
       url: joinUrl(`/${locale}`, site),
-      inLanguage: locale,
+      inLanguage: htmlLangOf(locale),
       publisher: { '@id': joinUrl('/#org', site) },
     },
     {
@@ -184,7 +185,7 @@ export function videochatJsonLd(input: {
       name,
       description,
       url,
-      inLanguage: locale,
+      inLanguage: htmlLangOf(locale),
       applicationCategory: 'CommunicationApplication',
       operatingSystem: 'Web',
       isFamilyFriendly: false,
@@ -196,7 +197,7 @@ export function videochatJsonLd(input: {
     {
       '@type': 'FAQPage',
       '@id': `${url}#faq`,
-      inLanguage: locale,
+      inLanguage: htmlLangOf(locale),
       mainEntity: faq.map(({ q, a }) => ({
         '@type': 'Question',
         name: q,

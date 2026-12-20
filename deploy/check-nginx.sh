@@ -80,7 +80,10 @@ docker run --rm \
     m2=2097152 m16=16777216 m17=17825792
     # The Flash upload is called by its own folder address, /{locale}/swipe/api/flash. A rate-limited
     # request (429) is refused before its body is read; the zone allows a burst of 8 after the first.
-    for l in en es fr de it pt; do expect 502 swipe.neoqlick.com "/$l/swipe/api/flash" $m2; done
+    for l in en es fr de it pt pt-br; do
+      expect 502 swipe.neoqlick.com "/$l/swipe/api/flash" $m2
+      expect 502 cruising.neoqlick.com "/$l/cruising/api/media" $m2
+    done
     expect 502 swipe.neoqlick.com /en/swipe/api/flash $m16
     # Over the limit: 413 comes before the throttle, so these do not use up its burst.
     expect 413 swipe.neoqlick.com /en/swipe/api/flash $((m16 + 1))

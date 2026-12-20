@@ -45,7 +45,7 @@ import {
   type WebappRoute,
 } from './lib/webapps';
 
-// The portal, the account host and the three apps speak six languages, the admin host two: each has
+// The portal, the account host and the three apps speak seven languages, the admin host two: each has
 // its own locale routing, so a visitor's browser language or cookie never sends the admin to /fr.
 const cruisingI18nRouting = createMiddleware(routing);
 const siteI18nRouting = createMiddleware(
@@ -201,8 +201,11 @@ function isPrefetch(headers: Headers): boolean {
 const OVERRIDE_HEADERS = 'x-middleware-override-headers';
 const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
 
-/** A language code in any case at the start of an address with a page after it (`/ES/places`). */
-const LOCALE_IN_CAPITALS = new RegExp(`^/(${LOCALE_PATTERN})(?=/.)`, 'i');
+/**
+ * A language code in any case at the start of an address with a page after it (`/ES/places`), or
+ * `/pt-BR` alone: a hyphen cannot be in a member's name, so that one is never a profile.
+ */
+const LOCALE_IN_CAPITALS = new RegExp(`^/(${LOCALE_PATTERN})(?:(?=/.)|(?<=-br)(?=/?$))`, 'i');
 
 /** Web apps' hosts, locale redirects, then locale routing and the session (`handle`). */
 async function route(request: NextRequest): Promise<NextResponse> {

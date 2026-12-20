@@ -40,7 +40,7 @@ export function clientHost(client: SsoClient, anyHost: string): string {
   return `${client}.${mainHostOf(anyHost)}`;
 }
 
-/** The language a client's callback is in: the three apps speak all six, like the account host. */
+/** The language a client's callback is in: the three apps speak all seven, like the account host. */
 export function callbackLocale(client: SsoClient, locale: string): string {
   return localeFor(client, locale);
 }

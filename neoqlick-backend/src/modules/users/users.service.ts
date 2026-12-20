@@ -25,7 +25,7 @@ import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from './users.s
 
 export type AdminUser = AuthUser & {
   isActive: boolean;
-  /** The account's language, all six. */
+  /** The account's language, all seven. */
   locale: AccountLocale;
   /** Only the year, never the date. */
   birthYear: number | null;

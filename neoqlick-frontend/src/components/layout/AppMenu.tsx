@@ -35,7 +35,7 @@ type AppMenuProps = {
   user: AuthUser | null;
   /** The app's "verified" badge on the card (Cruising, Swipe, Videochat). */
   verified?: boolean;
-  /** The languages the switcher offers (Cruising's six; else EN and ES). */
+  /** The languages the switcher offers (Cruising's seven; else EN and ES). */
   locales?: readonly AppLocale[];
 };
 

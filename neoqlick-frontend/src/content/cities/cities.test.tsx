@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CityFaq } from '@/components/cruising/CityContent';
-import { routing, type AppLocale } from '@/i18n/routing';
+import { HTML_LANG, routing, type AppLocale } from '@/i18n/routing';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
@@ -218,7 +218,7 @@ describe('FAQ structured data', () => {
           mainEntity: { name: string; acceptedAnswer: { text: string } }[];
         };
         expect(data['@type']).toBe('FAQPage');
-        expect(data.inLanguage).toBe(locale);
+        expect(data.inLanguage).toBe(HTML_LANG[locale]);
         expect(data.mainEntity.map((item) => item.name)).toEqual(summaries);
         expect(data.mainEntity.map((item) => item.acceptedAnswer.text)).toEqual(answers);
         expect(html).toContain('<details');

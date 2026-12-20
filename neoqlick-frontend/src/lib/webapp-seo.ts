@@ -28,7 +28,7 @@ export function webappUrl(app: Webapp, locale: string, path = ''): string {
 
 /**
  * An app's home on its host in the page's language, for the switcher's links (no query, no
- * fragment): all three apps speak all six languages.
+ * fragment): all three apps speak all seven languages.
  */
 export function webappHomeUrl(app: Webapp, locale: string): string {
   return webappUrl(app, localeFor(app, locale));

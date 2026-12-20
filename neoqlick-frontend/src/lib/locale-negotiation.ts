@@ -33,8 +33,9 @@ export function negotiateLocale(
   for (const { tag } of preferences(header)) {
     const language = tag.split('-')[0]!;
     if (language === 'pt') {
-      if ((tag === 'pt-br' || tag.startsWith('pt-br-')) && has('pt-br')) return 'pt-br';
-      if (has('pt')) return 'pt';
+      const brazilian = tag === 'pt-br' || tag.startsWith('pt-br-');
+      // Neither Portuguese stands in for the other on a host that lacks one: it is skipped.
+      if (brazilian ? has('pt-br') : has('pt')) return brazilian ? 'pt-br' : 'pt';
       continue;
     }
     const exact = locales.find((locale) => locale === tag);

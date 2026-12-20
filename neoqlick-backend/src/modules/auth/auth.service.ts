@@ -401,7 +401,7 @@ export class AuthService {
     // confirmation then sends the person on to it (`app`).
     const linkBase = this.config.accountUrl;
     const appParam = input.app ? `&app=${input.app}` : '';
-    // Pages and links keep the person's language (six); the emails fall back to English.
+    // Pages and links keep the person's language (seven); the emails fall back to English.
     const mailLocale = siteLocale(input.locale);
     const linkLocale = input.locale;
     let message;

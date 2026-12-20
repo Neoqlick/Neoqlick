@@ -1,3 +1,5 @@
+import { LOCALE_PATTERN } from '@/lib/locales';
+
 /** Cookie holding the short-lived JWT access token (httpOnly). */
 export const ACCESS_COOKIE = 'cq_at';
 /** Cookie holding the rotating refresh token (httpOnly, 30 days). */
@@ -17,13 +19,15 @@ export const TWO_FACTOR_MAX_AGE = 5 * 60;
  * account site's pages (not the data download, which checks the session itself). Single sign-on's
  * `auth/authorize` only refreshes one.
  */
-export const PROTECTED_PATH =
-  /^\/(en|es|fr|de|it|pt|pt-br)\/(admin|videochat\/(?:room|contacts|me|notifications)|swipe\/(?:deck|photos|me|matches|img|people|create|my-flashes|flash|flash-file|archive|archive-file|highlight|highlight-file|highlight-cover|now|notices|notifications)|cruising\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\/export(?:\/|$)))(\/|$)/;
+export const PROTECTED_PATH = new RegExp(
+  `^/(${LOCALE_PATTERN})/(admin|videochat\\/(?:room|contacts|me|notifications)|swipe\\/(?:deck|photos|me|matches|img|people|create|my-flashes|flash|flash-file|archive|archive-file|highlight|highlight-file|highlight-cover|now|notices|notifications)|cruising\\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\\/export(?:\\/|$)))(\\/|$)`,
+);
 
 /**
  * Paths open to everyone that still show the signed-in person when there is one: the proxy
  * refreshes an expiring session there, but never sends anyone to sign in. Videochat's page is open
  * only for its bell's route handler.
  */
-export const OPTIONAL_SESSION_PATH =
-  /^\/(en|es|fr|de|it|pt|pt-br)\/(swipe|cruising|videochat\/api\/notifications|account|auth\/authorize)(\/|$)/;
+export const OPTIONAL_SESSION_PATH = new RegExp(
+  `^/(${LOCALE_PATTERN})/(swipe|cruising|videochat\\/api\\/notifications|account|auth\\/authorize)(\\/|$)`,
+);
