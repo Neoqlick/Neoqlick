@@ -1776,17 +1776,21 @@ model CruisingSpot {
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  createdBy    User?                 @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  reviews      CruisingReview[]
-  reports      CruisingReport[]
-  takedowns    CruisingTakedown[]
-  checkIns     CruisingCheckIn[]
-  favorites    CruisingFavorite[]
-  alerts       CruisingAlert[]
-  meetups      CruisingMeetup[]
-  safetyAlerts CruisingSafetyAlert[]
-  timers       CruisingTimer[]
-  hours        CruisingSpotHour[]
+  createdBy     User?                 @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  reviews       CruisingReview[]
+  reports       CruisingReport[]
+  takedowns     CruisingTakedown[]
+  checkIns      CruisingCheckIn[]
+  favorites     CruisingFavorite[]
+  alerts        CruisingAlert[]
+  meetups       CruisingMeetup[]
+  safetyAlerts  CruisingSafetyAlert[]
+  timers        CruisingTimer[]
+  hours         CruisingSpotHour[]
+  /// The OpenStreetMap venue this spot was made from or merged with, if any.
+  osmVenue      CruisingOsmVenue?     @relation("OsmSpot")
+  /// Imported venues that may duplicate this spot.
+  osmDuplicates CruisingOsmVenue[]    @relation("OsmDuplicate")
 
   @@index([status, lat])
   @@index([tags], type: Gin)
@@ -2834,4 +2838,111 @@ model EsriTileUsage {
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
 
   @@map("esri_tile_usage")
+}
+
+// ---- OpenStreetMap import ----------------------------------------------------------------------
+
+enum CruisingOsmElement {
+  NODE
+  WAY
+  RELATION
+}
+
+enum CruisingOsmState {
+  LINKED
+  DUPLICATE
+  SKIPPED
+}
+
+enum CruisingOsmOrigin {
+  CREATED
+  MERGED
+}
+
+enum CruisingOsmChange {
+  NONE
+  CHANGED
+  GONE
+  NO_LONGER_QUALIFIES
+}
+
+enum CruisingOsmRunStatus {
+  QUEUED
+  RUNNING
+  DONE
+  UNCHANGED
+  FAILED
+}
+
+model CruisingOsmVenue {
+  id                String             @id @default(uuid()) @db.Uuid
+  osmType           CruisingOsmElement @map("osm_type")
+  osmId             BigInt             @map("osm_id")
+  osmVersion        Int                @map("osm_version")
+  /// The element's last edit in OSM.
+  osmEditedAt       DateTime           @map("osm_edited_at") @db.Timestamptz(3)
+  countryCode       String             @map("country_code") @db.VarChar(2)
+  lat               Decimal            @db.Decimal(8, 5)
+  lng               Decimal            @db.Decimal(8, 5)
+  /// Only the allow-listed tags.
+  tags              Json
+  state             CruisingOsmState
+  /// CREATED: the import made the spot. MERGED: it was linked to an existing spot and filled only its empty fields.
+  origin            CruisingOsmOrigin  @default(CREATED)
+  /// The spot fields that came from OSM (name, type, city, position, hours, website, tags): all of them for CREATED, the filled ones for MERGED. The public file is built from these only.
+  osmFields         String[]           @default([]) @map("osm_fields")
+  /// The position the team approved (or merged); the 25 m rule measures from here.
+  anchorLat         Decimal?           @map("anchor_lat") @db.Decimal(8, 5)
+  anchorLng         Decimal?           @map("anchor_lng") @db.Decimal(8, 5)
+  /// The spot made from it or merged into (LINKED).
+  spotId            String?            @unique @map("spot_id") @db.Uuid
+  /// The existing spot it may duplicate (DUPLICATE).
+  duplicateOfSpotId String?            @map("duplicate_of_spot_id") @db.Uuid
+  /// SHA-256 of the osmFields as the import last wrote them; a spot is unedited while those fields hash to this.
+  appliedHash       String?            @map("applied_hash") @db.VarChar(64)
+  change            CruisingOsmChange  @default(NONE)
+  /// The newer allow-listed tags waiting for the team (change = CHANGED).
+  incomingTags      Json?              @map("incoming_tags")
+  incomingVersion   Int?               @map("incoming_version")
+  needsCity         Boolean            @default(false) @map("needs_city")
+  nearSchool        Boolean            @default(false) @map("near_school")
+  /// The team blanked the website; a run never restores it.
+  websiteHidden     Boolean            @default(false) @map("website_hidden")
+  firstRunId        String             @map("first_run_id") @db.Uuid
+  lastSeenRunId     String             @map("last_seen_run_id") @db.Uuid
+  lastSeenAt        DateTime           @map("last_seen_at") @db.Timestamptz(3)
+  decidedById       String?            @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime?          @map("decided_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  spot        CruisingSpot? @relation("OsmSpot", fields: [spotId], references: [id], onDelete: SetNull)
+  duplicateOf CruisingSpot? @relation("OsmDuplicate", fields: [duplicateOfSpotId], references: [id], onDelete: SetNull)
+
+  @@unique([osmType, osmId])
+  @@index([countryCode, state])
+  @@index([change])
+  @@index([duplicateOfSpotId])
+  @@index([lat, lng])
+  @@map("cruising_osm_venues")
+}
+
+model CruisingOsmImportRun {
+  id          String               @id @default(uuid()) @db.Uuid
+  countryCode String               @map("country_code") @db.VarChar(2)
+  dryRun      Boolean              @default(false) @map("dry_run")
+  status      CruisingOsmRunStatus @default(QUEUED)
+  startedById String?              @map("started_by_id") @db.Uuid
+  queuedAt    DateTime             @default(now()) @map("queued_at") @db.Timestamptz(3)
+  startedAt   DateTime?            @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime?            @map("finished_at") @db.Timestamptz(3)
+  /// The extract's Last-Modified, for the conditional request of the next run.
+  extractAt   DateTime?            @map("extract_at") @db.Timestamptz(3)
+  /// Counts (read, kept, created, duplicates, updated, flagged, skippedKind, skippedPrivate, skippedName, skippedRemoved) and, for a dry run, the first 50 candidates.
+  summary     Json?
+  /// A short code (DOWNLOAD, TIMEOUT, BAD_FILE, OSMIUM, DISK, SHRUNK, RESTART); no stack, no path.
+  error       String?              @db.VarChar(40)
+
+  @@index([countryCode, status, finishedAt])
+  @@map("cruising_osm_import_runs")
 }

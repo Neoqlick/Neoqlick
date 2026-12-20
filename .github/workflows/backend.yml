@@ -102,6 +102,18 @@ jobs:
           gunzip -c "$RUNNER_TEMP/geoip.gz" > "$RUNNER_TEMP/geoip.mmdb"
           GEOIP_TEST_DB="$RUNNER_TEMP/geoip.mmdb" npx vitest run src/modules/videochat/geo-country.file.spec.ts
 
+      # The API images' base: osmium-tool compiled from its pinned release (the Alpine repositories have
+      # no package for it). The image must run the two commands the OpenStreetMap import uses, with the
+      # arguments the code passes (osm-extract.spec.ts checks the two lists match), on the tiny fixture.
+      - name: Osmium in the API image (build, tags-filter, export)
+        run: |
+          docker build --target node-osmium -t neoqlick-osmium-check .
+          docker run --rm -v "$PWD/test/fixtures/osm:/f:ro" neoqlick-osmium-check sh -c '
+            set -e
+            osmium tags-filter --overwrite -o /tmp/f.osm.pbf /f/tiny.osm nwr/lgbtq nwr/gay nwr/disused:lgbtq nwr/abandoned:lgbtq nwr/was:lgbtq nwr/demolished:lgbtq nwr/disused:gay nwr/abandoned:gay nwr/was:gay nwr/demolished:gay nwr/amenity=school,kindergarten,childcare nwr/leisure=playground n/place=city,town,village
+            osmium export --overwrite -f geojsonseq -a type,id,version,timestamp -x print_record_separator=false -o /tmp/o.geojsonseq /tmp/f.osm.pbf
+            cmp /tmp/o.geojsonseq /f/tiny.expected.geojsonseq'
+
   # The same checks on Windows, checked out as a Windows machine does (core.autocrlf=true): line
   # endings, path separators and other platform differences the Ubuntu job can't see.
   windows:

@@ -228,11 +228,32 @@ export const envSchema = z
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       z.string().min(1).default('./swipe-tiles'),
     ),
+    /**
+     * The OpenStreetMap import: where extracts come from (https only, the Geofabrik download server),
+     * the `osmium` command and the work folder (a volume of its own in production, mode 0700). None
+     * of them switches the feature on or off.
+     */
+    OSM_EXTRACT_BASE_URL: urlWithDefault('https://download.geofabrik.de'),
+    OSMIUM_BIN: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().min(1).default('osmium'),
+    ),
+    OSM_WORK_DIR: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().min(1).default('./osm-work'),
+    ),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
   })
   .superRefine((env, ctx) => {
+    if (!env.OSM_EXTRACT_BASE_URL.startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OSM_EXTRACT_BASE_URL'],
+        message: 'must be https',
+      });
+    }
     if (env.NODE_ENV === 'production') {
       for (const name of ['PLACES_SEARCH_URL', 'TILES_URL'] as const) {
         if (!env[name].startsWith('https://')) {
