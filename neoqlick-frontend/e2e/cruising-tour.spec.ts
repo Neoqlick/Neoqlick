@@ -44,10 +44,8 @@ async function expectMapInView(page: Page) {
     .boundingBox();
   expect(map && tour).toBeTruthy();
   expect(map!.y).toBeLessThan(viewport.height / 2);
-  // At least a quarter of the screen's height of map shows above the tour; on a phone, where the
-  // filters wrap into rows so that every one is on screen (the toolbar is about 80 px taller than
-  // when a row of them scrolled out of sight), a seventh.
-  expect(tour!.y - map!.y).toBeGreaterThan(viewport.height / (viewport.width < 640 ? 7 : 4));
+  // At least a quarter of the screen's height of map shows above the tour, at every width.
+  expect(tour!.y - map!.y).toBeGreaterThan(viewport.height / 4);
 }
 
 test('the tour floats over the map and leaves it in view (desktop and phone)', async ({
@@ -61,6 +59,7 @@ test('the tour floats over the map and leaves it in view (desktop and phone)', a
   for (const device of [
     { viewport: { width: 1440, height: 900 } },
     { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true },
   ]) {
     const context = await browser.newContext(device);
     await context.addCookies([{ name: 'cq_at', value: token, url: base, httpOnly: true }]);
@@ -71,6 +70,13 @@ test('the tour floats over the map and leaves it in view (desktop and phone)', a
     // The account already has its username, so the tour opens after the name step.
     await expect(tour.getByText('2/4')).toBeVisible();
     await expectMapInView(page);
+    // The tags and "active now" are behind the Filters button on a phone, closed at first.
+    if (device.viewport.width < 640) {
+      await expect(page.getByRole('button', { name: 'Filtros' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    }
     // No page-wide sideways scrolling on the phone.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       device.viewport.width,

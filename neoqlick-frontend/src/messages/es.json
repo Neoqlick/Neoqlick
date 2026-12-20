@@ -3022,6 +3022,8 @@
       "safetyLegend": "Alerta de seguridad",
       "tagsFilter": "Cómo es",
       "tagsChosen": "{count, plural, one {Cómo es · # elegida} other {Cómo es · # elegidas}}",
+      "filtersButton": "Filtros",
+      "filtersChosen": "Filtros · {count}",
       "tagsLegend": "Mostrar solo los sitios con todas estas",
       "groupLabel": "{count, plural, one {# lugar, acerca el mapa} other {# lugares, acerca el mapa}}",
       "groupDetails": "{count, plural, one {# lugar} other {# lugares}} ({details}), acerca el mapa",

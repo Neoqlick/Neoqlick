@@ -1,7 +1,7 @@
 /*
  * Cruising: the onboarding tour. Brand tokens only.
  * A compact panel that floats over the map instead of pushing it down: at the bottom left of the
- * content column on wider screens, a bottom sheet (at most 45% of the screen, foldable) on phones.
+ * content column on wider screens, a bottom sheet (at most 38% of the screen, folded to its header on a short phone, foldable) on phones.
  * Leaflet's panes stay under it (the map is isolated at z-index 0), the header's menus over it.
  */
 
@@ -34,13 +34,17 @@
 }
 
 @media (max-width: 40rem) {
+  .title {
+    font-size: var(--text-sm);
+  }
+
   .tour {
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
-    max-height: 45vh;
-    max-height: 45dvh;
+    max-height: 38vh;
+    max-height: 38dvh;
     padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
     border-width: 1px 0 0;
     border-top: 3px solid var(--link);

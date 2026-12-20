@@ -2263,6 +2263,8 @@
       "safetyLegend": "Sicherheitswarnung",
       "tagsFilter": "Wie es dort ist",
       "tagsChosen": "{count, plural, one {Wie es dort ist · # gewählt} other {Wie es dort ist · # gewählt}}",
+      "filtersButton": "Filter",
+      "filtersChosen": "Filter · {count}",
       "tagsLegend": "Nur Orte mit all diesen Merkmalen zeigen",
       "groupLabel": "{count, plural, one {# Ort, zoome hinein} other {# Orte, zoome hinein}}",
       "groupDetails": "{count, plural, one {# Ort} other {# Orte}} ({details}), zoome hinein",

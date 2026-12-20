@@ -377,6 +377,19 @@ for (const size of SIZES) {
         (await smallTargets(page)).map((fault) => `${fault.target} ${fault.width}x${fault.height}`),
       ).toEqual([]);
 
+      // The tags and "active now" are behind the Filters button, which is 44 px and opens them.
+      const filters = toolbar.getByRole('button', { name: 'Filtros' });
+      await expect(filters).toHaveAttribute('aria-expanded', 'false');
+      await expect(toolbar.locator('summary')).toBeHidden();
+      expect((await box(filters)).height).toBeGreaterThanOrEqual(43.5);
+      await filters.click();
+      await expect(filters).toHaveAttribute('aria-expanded', 'true');
+      await expect(toolbar.getByRole('checkbox', { name: 'Activos ahora' })).toBeVisible();
+      expect(await overflow(page)).toEqual([]);
+      expect(
+        (await smallTargets(page)).map((fault) => `${fault.target} ${fault.width}x${fault.height}`),
+      ).toEqual([]);
+
       // The tag list opens as a panel inside the screen, its rows 44 px.
       await toolbar.locator('summary').click();
       const list = toolbar.locator('fieldset');

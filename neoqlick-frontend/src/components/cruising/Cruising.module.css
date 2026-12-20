@@ -61,6 +61,17 @@
   font-size: var(--text-sm);
 }
 
+/* On the narrowest phones the title and "how it works" share a row, so the map starts higher. */
+@media (max-width: 24rem) {
+  .mapHead {
+    column-gap: var(--space-3);
+  }
+
+  .mapTitle {
+    font-size: 1.25rem;
+  }
+}
+
 .mapHelp > summary {
   /* 44 px to the touch. */
   display: inline-flex;
@@ -136,6 +147,56 @@
   font-size: var(--text-sm);
 }
 
+/* From 40rem up the panel is not a box: its controls sit in the toolbar's row, in this order. */
+.filtersToggle {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--link);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--link-strong);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filtersToggle[aria-expanded='true'] {
+  background: var(--surface-soft);
+}
+
+.filtersToggle:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.filtersPanel {
+  display: contents;
+}
+
+.mapControls .mapFilter {
+  order: 0;
+}
+
+.mapControls .tagFilter {
+  order: 1;
+}
+
+.mapControls .activeToggle {
+  order: 2;
+}
+
+.mapControls .mapButton {
+  order: 3;
+}
+
+.mapControls .mapStatus {
+  order: 4;
+}
+
 /*
  * Phones: the filters wrap into rows under the search, every one of them on screen (a row that
  * scrolled sideways kept the tags, "active now" and the locate button out of sight). The two
@@ -159,6 +220,30 @@
   .mapFilter .select {
     width: 100%;
     min-width: 0;
+  }
+
+  /* The tags and "active now" wait behind the Filters button, so the toolbar stays three short
+     rows (the search, the two selects, the buttons) and the map stays in view. */
+  .filtersToggle {
+    display: inline-flex;
+  }
+
+  .filtersPanel {
+    display: none;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .filtersPanelOpen {
+    display: flex;
+  }
+
+  .mapControls > .mapStatus {
+    flex: 1 1 4rem;
+    min-width: 0;
+    white-space: normal;
   }
 }
 

@@ -2263,6 +2263,8 @@
       "safetyLegend": "Alerta de segurança",
       "tagsFilter": "Como é",
       "tagsChosen": "{count, plural, one {Como é · # escolhido} other {Como é · # escolhidos}}",
+      "filtersButton": "Filtros",
+      "filtersChosen": "Filtros · {count}",
       "tagsLegend": "Mostrar só locais com todas estas",
       "groupLabel": "{count, plural, one {# local, amplia} other {# locais, amplia}}",
       "groupDetails": "{count, plural, one {# local} other {# locais}} ({details}), amplia",

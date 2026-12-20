@@ -42,8 +42,11 @@ export async function smallTargets(page: Page): Promise<TargetFault[]> {
       for (let node: Element | null = el; node; node = node.parentElement) {
         const style = getComputedStyle(node);
         if (style.display === 'none' || style.visibility === 'hidden') return false;
-        if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true')
-          return false;
+        // aria-hidden only hides a thing from a screen reader: a finger still hits it.
+        if (node.hasAttribute('hidden')) return false;
+        // A box of a pixel that clips what it holds (the visually-hidden class: a honeypot field).
+        const box = node.getBoundingClientRect();
+        if (box.width <= 1 && box.height <= 1 && /(hidden|clip)/.test(style.overflow)) return false;
         // What a closed <details> holds, but its summary, is not there to touch.
         if (node instanceof HTMLDetailsElement && !node.open) {
           const summary = node.querySelector(':scope > summary');
@@ -102,9 +105,18 @@ export async function smallTargets(page: Page): Promise<TargetFault[]> {
   });
 }
 
+/** Boxes that clip what lies past their edge on purpose (a map, a cropped photo, a carousel). */
+const CLIPPED_ON_PURPOSE: string[] = [
+  // The map clips its tiles to its box.
+  '.leaflet-container',
+  // The portal's hero and band cut their decorative circles at the section's edge.
+  'section[class*="_hero"]',
+  'section[class*="_band"]',
+];
+
 /** The page is no wider than the screen, and no visible box reaches past its right edge. */
 export async function overflow(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((CLIPPED) => {
     const view = document.documentElement.clientWidth;
     const out: string[] = [];
     if (document.documentElement.scrollWidth > view) {
@@ -119,7 +131,11 @@ export async function overflow(page: Page): Promise<string[]> {
       let scrolls = false;
       for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
         const style = getComputedStyle(node);
-        if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) scrolls = true;
+        // A strip that scrolls on purpose, or one clipped on purpose (listed): `hidden` and
+        // `clip` do not pass silently.
+        if (/(auto|scroll)/.test(style.overflowX)) scrolls = true;
+        if (/(hidden|clip)/.test(style.overflowX) && CLIPPED.some((name) => node.matches(name)))
+          scrolls = true;
         if (style.position === 'fixed') scrolls = true;
         if (style.visibility === 'hidden' || style.display === 'none') scrolls = true;
       }
@@ -131,5 +147,5 @@ export async function overflow(page: Page): Promise<string[]> {
         );
     }
     return out.slice(0, 5);
-  });
+  }, CLIPPED_ON_PURPOSE);
 }

@@ -85,6 +85,7 @@ export default function LeafletMap({
   const tagsId = useId();
   const ratingId = useId();
   const activeId = useId();
+  const filtersId = useId();
   const container = useRef<HTMLElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<SpotLayer | null>(null);
@@ -99,6 +100,8 @@ export default function LeafletMap({
   const [tags, setTags] = useState<CruisingSpotTag[]>([]);
   const tagsRef = useRef<CruisingSpotTag[]>([]);
   const [activeOnly, setActiveOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersCount = tags.length + (activeOnly ? 1 : 0);
   /** Spot id → people there now, for entered members only. */
   const [active, setActive] = useState<Map<string, number>>(() => new Map());
   /** Spot id → active safety alerts, for entered members only. */
@@ -446,32 +449,15 @@ export default function LeafletMap({
               ))}
             </select>
           </div>
-          <details className={styles.tagFilter}>
-            <summary>
-              {tags.length > 0 ? t('tagsChosen', { count: tags.length }) : t('tagsFilter')}
-            </summary>
-            <fieldset className={styles.tagFilterList}>
-              <legend className={styles.srOnly}>{t('tagsLegend')}</legend>
-              {SPOT_TAGS.map((tag) => (
-                <ChoiceRow
-                  key={tag}
-                  id={`${tagsId}-${tag}`}
-                  label={tg(tag)}
-                  checked={tags.includes(tag)}
-                  onChange={(event) => toggleTag(tag, event.target.checked)}
-                />
-              ))}
-            </fieldset>
-          </details>
-          {activeEndpoint ? (
-            <ChoiceRow
-              id={activeId}
-              className={styles.activeToggle}
-              label={t('activeOnly')}
-              checked={activeOnly}
-              onChange={(event) => setActiveOnly(event.target.checked)}
-            />
-          ) : null}
+          <button
+            type="button"
+            className={styles.filtersToggle}
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            {filtersCount > 0 ? t('filtersChosen', { count: filtersCount }) : t('filtersButton')}
+          </button>
           <button
             type="button"
             className={styles.mapButton}
@@ -491,6 +477,39 @@ export default function LeafletMap({
               ? t('activeCount', { count: shown.length })
               : null}
           </output>
+          {/* On a phone the tags and "active now" are behind the Filters button; from 40rem up they
+              sit in the row as they always did. */}
+          <div
+            id={filtersId}
+            className={`${styles.filtersPanel} ${filtersOpen ? styles.filtersPanelOpen : ''}`}
+          >
+            <details className={styles.tagFilter}>
+              <summary>
+                {tags.length > 0 ? t('tagsChosen', { count: tags.length }) : t('tagsFilter')}
+              </summary>
+              <fieldset className={styles.tagFilterList}>
+                <legend className={styles.srOnly}>{t('tagsLegend')}</legend>
+                {SPOT_TAGS.map((tag) => (
+                  <ChoiceRow
+                    key={tag}
+                    id={`${tagsId}-${tag}`}
+                    label={tg(tag)}
+                    checked={tags.includes(tag)}
+                    onChange={(event) => toggleTag(tag, event.target.checked)}
+                  />
+                ))}
+              </fieldset>
+            </details>
+            {activeEndpoint ? (
+              <ChoiceRow
+                id={activeId}
+                className={styles.activeToggle}
+                label={t('activeOnly')}
+                checked={activeOnly}
+                onChange={(event) => setActiveOnly(event.target.checked)}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
       {locate === 'denied' || locate === 'unsupported' ? (

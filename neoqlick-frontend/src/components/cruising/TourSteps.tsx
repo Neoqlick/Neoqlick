@@ -1,11 +1,24 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ActionForm, type FormAction } from '@/components/app/ActionForm';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import styles from './CruisingTour.module.css';
+
+/**
+ * A phone too short for the sheet and a quarter of the map above it: the tour opens folded to its
+ * header, and the chevron opens it.
+ */
+const SHORT_PHONE = '(max-width: 40rem) and (max-height: 44rem)';
+const watchShortPhone = (notify: () => void) => {
+  const query = window.matchMedia(SHORT_PHONE);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+};
+const isShortPhone = () => window.matchMedia(SHORT_PHONE).matches;
+const notShortOnServer = () => false;
 
 export type TourStepContent = {
   id: string;
@@ -32,7 +45,10 @@ export function TourSteps({
 }) {
   const t = useTranslations('Cruising.tour');
   const [index, setIndex] = useState(start);
-  const [open, setOpen] = useState(true);
+  const shortPhone = useSyncExternalStore(watchShortPhone, isShortPhone, notShortOnServer);
+  // What the member chose with the chevron; until then, folded on a short phone, open elsewhere.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? !shortPhone;
   const moved = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const step = steps[Math.min(index, steps.length - 1)];
@@ -79,7 +95,7 @@ export function TourSteps({
           aria-expanded={open}
           aria-controls="cruising-tour-step"
           aria-label={t('toggle')}
-          onClick={() => setOpen(!open)}
+          onClick={() => setChosen(!open)}
         >
           <svg
             viewBox="0 0 24 24"
