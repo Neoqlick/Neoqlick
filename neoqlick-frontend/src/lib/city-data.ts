@@ -1,4 +1,4 @@
-import type { CruisingSpotType } from './cruising';
+import { SPOT_TYPES, type CruisingSpotType } from './cruising';
 import { typeCounts } from './cruising-places';
 import { isCityIndexable, usableCount } from './cruising-indexing';
 
@@ -30,12 +30,36 @@ export type CityFacts = {
   centers: number;
 };
 
+/** What the API counts for the whole city, which can be more than the spots it lists. */
+export type WholeCity = {
+  count?: unknown;
+  reviewCount?: unknown;
+  typeCounts?: unknown;
+};
+
+const count = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+
+/** The whole city's spots per type, in the order of the types; undefined when it is not usable. */
+function wholeTypes(value: unknown): { type: CruisingSpotType; count: number }[] | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const found = SPOT_TYPES.flatMap((type) => {
+    const n = count((value as Record<string, unknown>)[type]);
+    return n ? [{ type, count: n }] : [];
+  });
+  return found.length > 0 ? found : undefined;
+}
+
 /**
- * The numbers of a city's page, from the spots the page lists. `reviews` is the sum of their LIVE
- * reviews; `best` is the highest average (more reviews, then name, break ties so the answer is
+ * The numbers of a city's page: the whole city's figures when the API gave them, else those of the
+ * spots the page lists. `reviews` is the sum of the LIVE reviews; `best` is the highest average (more reviews, then name, break ties so the answer is
  * stable). `centers` is how many testing centres the city has.
  */
-export function cityFacts(spots: readonly ListedSpot[], centers = 0): CityFacts {
+export function cityFacts(
+  spots: readonly ListedSpot[],
+  centers = 0,
+  whole: WholeCity = {},
+): CityFacts {
   const rated = spots.filter((spot) => spot.ratingCount > 0);
   const best =
     [...rated].sort(
@@ -43,9 +67,9 @@ export function cityFacts(spots: readonly ListedSpot[], centers = 0): CityFacts 
         b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount || a.name.localeCompare(b.name),
     )[0] ?? null;
   return {
-    total: spots.length,
-    reviews: rated.reduce((sum, spot) => sum + spot.ratingCount, 0),
-    types: typeCounts(spots),
+    total: count(whole.count) ?? spots.length,
+    reviews: count(whole.reviewCount) ?? rated.reduce((sum, spot) => sum + spot.ratingCount, 0),
+    types: wholeTypes(whole.typeCounts) ?? typeCounts(spots),
     best: best
       ? { name: best.name, ratingAvg: best.ratingAvg, ratingCount: best.ratingCount }
       : null,

@@ -554,7 +554,10 @@ describe('Cruising (e2e)', () => {
       data: Array.from({ length: 201 }, (_, n) => ({
         slug: `big${n}-${tag}`,
         name: `Idx big ${n} ${tag}`,
-        type: 'BEACH' as const,
+        // The last one is a sauna with the lowest rating: it falls outside the 200 listed.
+        type: n === 200 ? ('SAUNA' as const) : ('BEACH' as const),
+        ratingAvg: n === 200 ? 1 : 4,
+        ratingCount: n === 200 ? 3 : 1,
         lat: 20.5,
         lng: -140.5,
         countryCode: 'ES',
@@ -568,6 +571,10 @@ describe('Cruising (e2e)', () => {
     const bigCity = await request(server()).get(`/v1/cruising/places/es/${big}`).expect(200);
     expect(bigCity.body.items).toHaveLength(200);
     expect(bigCity.body.indexableCount).toBe(201);
+    // The whole city, not the 200 listed: spots, reviews (200 x 1 listed, 3 more outside) and types.
+    expect(bigCity.body.count).toBe(201);
+    expect(bigCity.body.reviewCount).toBe(203);
+    expect(bigCity.body.typeCounts).toEqual({ BEACH: 200, SAUNA: 1 });
   });
 
   it('keeps one review per member, recomputes the rating and filters contact details', async () => {

@@ -55,7 +55,15 @@ vi.mock('@/lib/api/cruising', () => ({
     if (api.placesFail) throw new Error('API down');
     return {
       countries: [
-        { countryCode: 'ES', count: 3, cities: [{ city: 'Madrid', citySlug: 'madrid', count: 3 }] },
+        {
+          countryCode: 'ES',
+          count: 3,
+          cities: [
+            { city: 'Madrid', citySlug: 'madrid', count: 3, indexableCount: 3 },
+            // A page of its own, but noindex: not linked from here.
+            { city: 'Vera', citySlug: 'vera', count: 2, indexableCount: 2 },
+          ],
+        },
       ],
     };
   },
@@ -73,7 +81,7 @@ describe('the health page', () => {
     api.placesFail = false;
   });
 
-  it("links a city that has spots back to the city's page, and no other", async () => {
+  it('links an indexed city back to its page, and no other', async () => {
     const html = await render();
     expect(html).toContain('href="/cruising/places/es/madrid"');
     expect(html).toContain('Gay cruising spots in Madrid');

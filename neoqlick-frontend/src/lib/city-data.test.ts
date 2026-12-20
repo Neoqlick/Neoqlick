@@ -58,6 +58,33 @@ describe('cityFacts', () => {
   });
 });
 
+describe('cityFacts of a city with more spots than are listed', () => {
+  const listed = [spot('A', 'BAR_CLUB', 4, 2), spot('B', 'SAUNA', 5, 1)];
+
+  it('takes the whole-city figures the API gives, whatever the list holds', () => {
+    const facts = cityFacts(listed, 0, {
+      count: 201,
+      reviewCount: 203,
+      typeCounts: { SAUNA: 1, BEACH: 200 },
+    });
+    expect(facts.total).toBe(201);
+    expect(facts.reviews).toBe(203);
+    expect(facts.types).toEqual([
+      { type: 'BEACH', count: 200 },
+      { type: 'SAUNA', count: 1 },
+    ]);
+  });
+
+  it('falls back to the list for an API without them, or with odd values', () => {
+    for (const whole of [{}, { count: '9', reviewCount: -1, typeCounts: 'x' }]) {
+      const facts = cityFacts(listed, 0, whole);
+      expect(facts.total).toBe(2);
+      expect(facts.reviews).toBe(3);
+      expect(facts.types).toHaveLength(2);
+    }
+  });
+});
+
 describe('centersInCity', () => {
   const centers = [
     { id: '1', name: 'Zeta', countryCode: 'ES', citySlug: 'madrid' },

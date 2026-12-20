@@ -65,7 +65,7 @@ import {
   SLUG,
   spotHref,
 } from '@/lib/cruising';
-import { cityFilterHref, cityTypeFilter, typeCounts } from '@/lib/cruising-places';
+import { cityFilterHref, cityTypeFilter } from '@/lib/cruising-places';
 import { alertCounts } from '@/lib/cruising-community';
 import { listCruisingSafetyInBox } from '@/lib/api/cruising-community';
 import { roomHref } from '@/lib/cruising-rooms';
@@ -100,7 +100,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
   const country = countryName(city.countryCode, locale);
   // The count is the live spots the page lists. A long city name takes the shorter wording.
-  const values = { city: city.city, country, count: city.items.length };
+  const values = { city: city.city, country, count: cityFacts(city.items, 0, city).total };
   // A filtered list is the same page: its canonical stays the city's, and it isn't indexed.
   return webappMetadata({
     app: 'cruising',
@@ -229,7 +229,6 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const typeParam = (await searchParams).type;
   const type = cityTypeFilter(typeParam);
   const spots = type ? city.items.filter((spot) => spot.type === type) : city.items;
-  const types = typeCounts(city.items);
   const unrated = spots.filter((spot) => spot.ratingCount === 0);
   const onHost = (await requestWebapp()) === 'cruising';
   // The map token (null draws no toggle), asked beside the page's other calls, not in the JSX.
@@ -259,7 +258,8 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const base = placeHref(city.countryCode, city.citySlug);
   const url = (path: string) => webappUrl('cruising', locale, path);
   const tc = await getTranslations({ locale, namespace: 'CruisingHealthCenters' });
-  const facts = cityFacts(city.items, centers?.length ?? 0);
+  const facts = cityFacts(city.items, centers?.length ?? 0, city);
+  const types = facts.types;
   const faq =
     indexed && !text
       ? generatedFaq(facts, city.city, {
@@ -292,12 +292,11 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
           )}
         />
       ) : null}
-      {indexed && (text || faq.length > 0) ? (
-        <JsonLd data={faqJsonLd(text?.faq ?? faq, locale, pageUrl)} />
-      ) : null}
+      {/* Only the hand-written FAQ is markup: a generated one is visible text and nothing more. */}
+      {indexed && text ? <JsonLd data={faqJsonLd(text.faq, locale, pageUrl)} /> : null}
       <Breadcrumb label={t('breadcrumb')} items={trailItems(trail)} />
       <h1 className={adult.pageTitle}>{t('cityTitle', { city: city.city, country })}</h1>
-      <p className={adult.muted}>{t('spots', { count: city.items.length })}</p>
+      <p className={adult.muted}>{t('spots', { count: facts.total })}</p>
       {text ? <CityIntro paragraphs={text.intro} /> : null}
       {indexed ? (
         <section className={places.summary} aria-labelledby="city-summary">
@@ -368,7 +367,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
                 aria-current={type ? undefined : 'page'}
               >
                 {t('filterAll')}
-                <FilterCount count={city.items.length} />
+                <FilterCount count={facts.total} />
               </Link>
             </li>
             {types.map((entry) => (

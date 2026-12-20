@@ -6,6 +6,7 @@ import { HealthCentersMap } from '@/components/cruising/HealthCentersMap';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getHealthCenterPlaces, listHealthCenters } from '@/lib/api/cruising-safety';
 import { getSatelliteConfig } from '@/lib/api/cruising-map';
+import { indexedOnly } from '@/lib/city-data';
 import { getCruisingPlaces } from '@/lib/api/cruising';
 import { countryName, placeHref } from '@/lib/cruising';
 import { Link } from '@/i18n/navigation';
@@ -53,7 +54,7 @@ export default async function CruisingHealthPage({ params }: PageProps) {
     ]);
     pages = new Set(
       (cityPages?.countries ?? []).flatMap((country) =>
-        country.cities.map((city) => `${country.countryCode}/${city.citySlug}`),
+        indexedOnly(country.cities).map((city) => `${country.countryCode}/${city.citySlug}`),
       ),
     );
     centers = items;

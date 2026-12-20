@@ -635,7 +635,16 @@ describe('CruisingService', () => {
 
     it("gives the city page each spot's description length and the whole city's indexable count", async () => {
       (t.repo as Record<string, unknown>).citySpots = vi.fn().mockResolvedValue([
-        { ...spotRow(), id: 'a', city: 'Madrid', descriptionLength: 40, indexableCount: 250 },
+        {
+          ...spotRow(),
+          id: 'a',
+          city: 'Madrid',
+          descriptionLength: 40,
+          indexableCount: 250,
+          totalCount: 300,
+          reviewTotal: 12,
+          typeCounts: { SAUNA: 300 },
+        },
         { ...spotRow(), id: 'b', city: 'Madrid', descriptionLength: 0, indexableCount: 250 },
       ]);
       const page = await t.service.cityPage('ES', 'madrid');
@@ -644,6 +653,7 @@ describe('CruisingService', () => {
         ['b', 0],
       ]);
       expect(page.indexableCount).toBe(250);
+      expect([page.count, page.reviewCount, page.typeCounts]).toEqual([300, 12, { SAUNA: 300 }]);
       expect(page.items[0]).toHaveProperty('ratingCount');
     });
 

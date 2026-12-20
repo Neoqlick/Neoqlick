@@ -205,19 +205,7 @@ describe('the city page', () => {
     expect(html).not.toMatch(/here now|Active now/i);
   });
 
-  it('sends the visible FAQ as the JSON-LD, character for character', async () => {
-    api.centers = [
-      {
-        id: 'c1',
-        name: 'Centro V',
-        address: 'Calle 1',
-        countryCode: 'ES',
-        citySlug: 'valencia',
-        free: true,
-        anonymous: false,
-        rapid: true,
-      },
-    ];
+  it('shows a generated FAQ as text only, with no FAQPage markup', async () => {
     api.cities['ES/valencia'] = {
       ...city('valencia', 'Valencia'),
       items: [
@@ -227,29 +215,34 @@ describe('the city page', () => {
       ],
     };
     const html = await render('valencia');
-    const decode = (value: string) =>
-      value
-        .replaceAll('&#x27;', "'")
-        .replaceAll('&quot;', '"')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&amp;', '&');
-    const summaries = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map((m) =>
-      decode(m[1] ?? ''),
-    );
-    const answers = [...html.matchAll(/<\/summary><p>(.*?)<\/p>/g)].map((m) => decode(m[1] ?? ''));
-    expect(summaries).toHaveLength(4);
-    const blocks = [
-      ...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g),
-    ].map((m) => JSON.parse(m[1] ?? '') as Record<string, unknown>);
-    const faq = blocks.find((block) => block['@type'] === 'FAQPage') as {
-      mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+    expect(html.match(/<details/g)).toHaveLength(3);
+    expect(html).toContain('Place 1 has the highest rating: 4.2 out of 5 from 5 reviews.');
+    expect(html).not.toContain('FAQPage');
+    // The hand-written one of Madrid is the markup, and it is the visible text.
+    const madrid = await render('madrid');
+    expect(madrid).toContain('"@type":"FAQPage"');
+  });
+
+  it('counts the whole city, not the spots listed, in the line, the summary and the FAQ', async () => {
+    api.cities['ES/valencia'] = {
+      ...city('valencia', 'Valencia'),
+      count: 250,
+      reviewCount: 40,
+      typeCounts: { SAUNA: 200, PARK: 50 },
     };
-    expect(faq.mainEntity.map((item) => item.name)).toEqual(summaries);
-    expect(faq.mainEntity.map((item) => item.acceptedAnswer.text)).toEqual(answers);
-    expect(answers.join(' ')).toContain(
-      'Place 1 has the highest rating: 4.2 out of 5 from 5 reviews.',
-    );
+    const html = await render('valencia');
+    expect(html).toContain('250 spots');
+    expect(html).toMatch(/<span[^>]*>250<\/span><span[^>]*>Spots<\/span>/);
+    expect(html).toMatch(/<span[^>]*>40<\/span><span[^>]*>Reviews<\/span>/);
+    expect(html).toMatch(/<span[^>]*>200<\/span><span[^>]*>Sauna<\/span>/);
+    expect(html).toMatch(/<span[^>]*>50<\/span><span[^>]*>Park<\/span>/);
+    expect(html).toContain('Neoqlick lists 250 cruising spots in Valencia, with 40 reviews');
+    expect(html).toContain('Park (50) and Sauna (200)');
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'valencia' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(JSON.stringify([meta.title, meta.description])).toContain('250');
   });
 
   it('lists the testing centres of the city and links to the health page at its anchor', async () => {

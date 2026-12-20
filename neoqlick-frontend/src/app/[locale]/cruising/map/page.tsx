@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
@@ -114,7 +115,9 @@ export default async function CruisingMapPage({ params, searchParams }: PageProp
         satellite={await satellite}
       />
       <div className={styles.mapCities}>
-        <TopCities locale={locale} id="map-top-cities" />
+        <Suspense fallback={null}>
+          <TopCities locale={locale} id="map-top-cities" />
+        </Suspense>
       </div>
     </>
   );

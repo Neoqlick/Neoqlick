@@ -93,7 +93,7 @@ test.beforeAll(async ({ request }) => {
   };
 });
 
-test('an indexed city shows its numbers, its testing centres and a FAQ made of them', async ({
+test('an indexed city shows its numbers, its testing centres and a FAQ made of them, with no markup', async ({
   page,
   baseURL,
 }) => {
@@ -118,21 +118,11 @@ test('an indexed city shows its numbers, its testing centres and a FAQ made of t
   // The FAQ: generated (this city has no text of its own), and the JSON-LD is what is visible.
   const faq = page.locator('section[aria-labelledby="city-faq"] details');
   await expect(faq).toHaveCount(3);
-  const questions = await faq.locator('summary').allTextContents();
   const answers = await faq.locator('p').allTextContents();
   expect(answers[0]).toContain('6');
+  // A generated FAQ is visible text and no markup: only a hand-written one is FAQPage JSON-LD.
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
-  const nodes = blocks.flatMap((text) => {
-    const data = JSON.parse(text) as Record<string, unknown> & {
-      '@graph'?: Record<string, unknown>[];
-    };
-    return data['@graph'] ?? [data];
-  });
-  const ld = nodes.find((node) => node['@type'] === 'FAQPage') as {
-    mainEntity: { name: string; acceptedAnswer: { text: string } }[];
-  };
-  expect(ld.mainEntity.map((item) => item.name)).toEqual(questions);
-  expect(ld.mainEntity.map((item) => item.acceptedAnswer.text)).toEqual(answers);
+  expect(blocks.join('')).not.toContain('FAQPage');
 
   // Public data only: nothing about who is where.
   await expect(page.locator('main')).not.toContainText(/aquí ahora|activos ahora/i);
@@ -156,16 +146,13 @@ test('a noindex city and a filtered view show none of it', async ({ page, baseUR
 });
 
 /*
- * The website keeps the list of places for five minutes (`revalidate: 300` of the API call, and a
- * page read earlier in the run, such as the one the workflow opens to see the site is up, holds the
- * list as it was), with no address to revalidate from a browser test. So what is checked here holds
- * whatever snapshot the page has: no link goes to a city that is not indexed, now. A city that is
- * not indexed now never was (a city only gains spots in a run), so a thin city in the snapshot would
- * be a link to a noindex page. When the block is not drawn (an old, empty snapshot) the case is
- * written down, not hidden; the unit tests of the block hold the rest (the order, the limit, the
- * links, and that only indexed cities are listed).
+ * The workflow seeds Madrid (3 live spots with long descriptions) and a testing centre in it before
+ * the website starts, so the website's five-minute cache of the places and the centres has them from
+ * its first request. Madrid has a hand-written text, so it also carries the FAQPage markup.
  */
-test('the Cruising home and the map link only indexed cities', async ({
+const MADRID = '/es/places/es/madrid';
+
+test('the Cruising home and the map link the indexed cities and no other', async ({
   page,
   request,
   baseURL,
@@ -178,21 +165,16 @@ test('the Cruising home and the map link only indexed cities', async ({
     })),
   );
   const thin = all.filter((city) => city.indexableCount < 3).map((city) => city.path);
-  expect(thin, 'the run has noindex cities to look for').toContain(
+  const indexed = all.filter((city) => city.indexableCount >= 3).map((city) => city.path);
+  expect(thin, 'the run has a noindex city to look for').toContain(
     `/places/es/${fixture.thin.citySlug}`,
   );
-  const indexed = all.filter((city) => city.indexableCount >= 3).map((city) => city.path);
+  expect(indexed).toContain('/places/es/madrid');
 
   for (const path of ['/es', '/es/map']) {
     await page.goto(`${cruising}${path}`);
     const block = page.locator('[data-top-cities]');
-    if ((await block.count()) === 0) {
-      test.info().annotations.push({
-        type: 'top cities not checked',
-        description: `${path}: the cached list of places had no indexed city yet`,
-      });
-      continue;
-    }
+    await expect(block, path).toHaveCount(1);
     const hrefs = await block
       .locator('ul a')
       .evaluateAll((links) =>
@@ -200,33 +182,48 @@ test('the Cruising home and the map link only indexed cities', async ({
           new URL((link as HTMLAnchorElement).href).pathname.replace(/^\/es/, ''),
         ),
       );
-    expect(hrefs.length, path).toBeGreaterThan(0);
+    expect(hrefs, path).toContain('/places/es/madrid');
     expect(hrefs.length, path).toBeLessThanOrEqual(12);
     for (const href of hrefs) {
       expect(thin, `${path} links a noindex city: ${href}`).not.toContain(href);
       expect(indexed, `${path} ${href}`).toContain(href);
     }
-    // And one link to all the places.
     await expect(block.locator('a[href$="/places"]')).toHaveCount(1);
-    // Text links, 44 px tall, in the page's language.
     await expect(block.getByRole('heading', { level: 2 })).toHaveCount(1);
   }
 });
 
-test('the health page links back to the city page when the city has one', async ({
+test('a hand-written FAQ is the one sent as FAQPage, and equals the visible text', async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto(`${neoqlickUrl('cruising', baseURL)}${MADRID}`);
+  expect(await robots(page)).not.toContain('noindex');
+  const faq = page.locator('section[aria-labelledby="city-faq"] details');
+  const questions = await faq.locator('summary').allTextContents();
+  const answers = await faq.locator('p').allTextContents();
+  expect(questions.length).toBeGreaterThanOrEqual(4);
+  const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const nodes = blocks.flatMap((text) => {
+    const data = JSON.parse(text) as Record<string, unknown> & {
+      '@graph'?: Record<string, unknown>[];
+    };
+    return data['@graph'] ?? [data];
+  });
+  const ld = nodes.filter((node) => node['@type'] === 'FAQPage');
+  expect(ld).toHaveLength(1);
+  const entity = (ld[0] as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] })
+    .mainEntity;
+  expect(entity.map((item) => item.name)).toEqual(questions);
+  expect(entity.map((item) => item.acceptedAnswer.text)).toEqual(answers);
+});
+
+test('the health page links back to the city page of an indexed city', async ({
   page,
   baseURL,
 }) => {
   await page.goto(`${neoqlickUrl('cruising', baseURL)}/es/health`);
-  const section = page.locator(`section[id="es-${fixture.citySlug}"]`);
-  // The list of centres is cached for five minutes too: a list read before this spec's centres
-  // were made has none of them (see above).
-  if ((await section.count()) === 0) {
-    test.info().annotations.push({
-      type: 'health back link not checked',
-      description: 'the cached list of testing centres had none of this run yet',
-    });
-    return;
-  }
-  await expect(section.locator(`a[href$="/places/es/${fixture.citySlug}"]`)).toHaveCount(1);
+  const section = page.locator('section[id="es-madrid"]');
+  await expect(section).toHaveCount(1);
+  await expect(section.locator('a[href$="/places/es/madrid"]')).toHaveCount(1);
 });

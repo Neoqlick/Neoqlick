@@ -153,6 +153,13 @@ export type CruisingCity = {
   citySlug: string;
   /** The city's LIVE spots that are indexable, all of them, not only the `items` listed. */
   indexableCount: number;
+  /**
+   * The whole city, not only the `items` listed (the best rated 200): its LIVE spots, their LIVE
+   * reviews and the spots of each type. An API older than the fields leaves them out.
+   */
+  count?: number;
+  reviewCount?: number;
+  typeCounts?: Partial<Record<CruisingSpotType, number>>;
   /** `ratingCount` is the LIVE reviews; `descriptionLength` is of the trimmed text, not the text. */
   items: (CruisingSpotSummary & { descriptionLength: number })[];
 };

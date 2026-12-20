@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/Button';
@@ -69,7 +70,9 @@ export default async function CruisingLandingPage({ params }: PageProps) {
 
       <LandingSteps title={t('howTitle')} steps={steps} />
       <LandingPoints title={t('safetyTitle')} points={safety} />
-      <TopCities locale={locale} id="cruising-top-cities" />
+      <Suspense fallback={null}>
+        <TopCities locale={locale} id="cruising-top-cities" />
+      </Suspense>
 
       <section className={landingStyles.join}>
         <h2 className={landingStyles.title}>{t('joinTitle')}</h2>
