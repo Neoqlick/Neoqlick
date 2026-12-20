@@ -21,6 +21,7 @@ server {
     http2 on;
 
     client_max_body_size 1m;
+#@GZIP@
 #@UPLOAD@
 #@FLASH@
     # Signaling and live WebSocket → API. Connections last long: keep the socket open; the API pings

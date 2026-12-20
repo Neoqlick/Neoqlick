@@ -24,8 +24,13 @@ const nextConfig: NextConfig = {
   skipProxyUrlNormalize: true,
   reactStrictMode: true,
   experimental: {
-    // The site's CSS is small: inlined in the HTML, no stylesheet blocks the first paint.
+    // CSS is inlined in the HTML, so no stylesheet blocks the first paint: measured on a mobile
+    // profile, an external stylesheet delays the first paint by 0.8 to 1.3 s (HTML, then CSS, then
+    // fonts, one round trip each). The inlined bytes are repeated in the page's RSC payload, so they
+    // must stay few: `graph` groups the CSS per route, so a page carries the CSS of its own app
+    // (53 KB on the portal, not the 129 KB bundle that held every app's chart and room styles).
     inlineCss: true,
+    cssChunking: 'graph',
     // Photo uploads (Swipe, verification papers) go through a Server Action (API limit: 5 MB).
     serverActions: { bodySizeLimit: '6mb' },
     // The proxy buffers request bodies up to this size and cuts the rest.

@@ -30,10 +30,11 @@ function clientNamespaces(): Set<string> {
 
 describe('client namespaces', () => {
   it('hands Client Components every namespace they read', () => {
-    const handed = new Set<string>([
-      ...BASE_CLIENT_NAMESPACES,
-      ...Object.values(APP_NAMESPACES).flat(),
-    ]);
+    const handed = new Set<string>(
+      [...BASE_CLIENT_NAMESPACES, ...Object.values(APP_NAMESPACES).flat()].map(
+        (path) => path.split('.')[0]!,
+      ),
+    );
     const missing = [...clientNamespaces()].filter((namespace) => !handed.has(namespace));
     expect(missing).toEqual([]);
   });
