@@ -97,6 +97,62 @@ test('a photo from the camera, a filter and Share: the Flash is published throug
   }
 });
 
+test('a photo chosen before the page is ready is not lost', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const user = await newUser(request);
+  const first = await browser.newContext({ baseURL: base });
+  const context = await (async () => {
+    const page = await first.newPage();
+    await enter(page, user, base);
+    // A new context has a cold cache: its scripts really are requested, and the route holds them.
+    return browser.newContext({ baseURL: base, storageState: await first.storageState() });
+  })();
+  try {
+    await context.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+    });
+    const page = await context.newPage();
+
+    // A slow phone: the page's scripts arrive late, long after the person has chosen a photo.
+    let release: () => void = () => {};
+    const late = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await late;
+      await route.continue();
+    });
+    await page.goto(`${base}/es/create`, { waitUntil: 'commit' });
+    const input = page.locator('input[type=file]');
+    await input.waitFor({ state: 'attached' });
+    // The premise: React has not taken the input over, so no change event of this file is heard.
+    expect(
+      await input.evaluate((one) =>
+        Object.keys(one).some((key) => key.startsWith('__reactProps$')),
+      ),
+    ).toBe(false);
+    await input.setInputFiles({
+      name: 'early.png',
+      mimeType: 'image/png',
+      buffer: testPng(4, 720, 1280),
+    });
+    release();
+
+    // The page takes the photo it finds when it is ready: the editor opens.
+    await expect(page.getByRole('button', { name: 'Siguiente' })).toBeVisible({ timeout: 30_000 });
+  } finally {
+    await first.close();
+    await context.close();
+    await deleteNeoqlickUser(request, user);
+  }
+});
+
 test('with the camera blocked the gallery works, and each refusal is told by its code', async ({
   browser,
   request,

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { Button } from '@/components/ui/Button';
 import { useRouter } from '@/i18n/navigation';
 import type { SwipeMessage } from '@/lib/api/swipe';
 import { isSafetyActive } from '@/lib/swipe-now';
@@ -192,42 +193,32 @@ export function SwipeChat({
           {bio ? <p className={styles.hint}>{bio}</p> : null}
         </div>
         <div className={styles.matchActions}>
-          <button
-            type="button"
-            className={styles.ghost}
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setMenu(menu === 'end' ? 'none' : 'end')}
           >
             {t('endMenu')}
-          </button>
-          <button
-            type="button"
-            className={styles.reportLink}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setMenu(menu === 'report' ? 'none' : 'report')}
           >
             {t('report')}
-          </button>
+          </Button>
         </div>
       </div>
       {menu === 'end' ? (
         <div className={styles.confirm}>
           <p>{t('endLead', { nickname })}</p>
           <div className={styles.matchActions}>
-            <button
-              type="button"
-              className={styles.ghost}
-              disabled={pending}
-              onClick={() => finish(false)}
-            >
+            <Button variant="secondary" size="sm" disabled={pending} onClick={() => finish(false)}>
               {t('unmatch')}
-            </button>
-            <button
-              type="button"
-              className={styles.danger}
-              disabled={pending}
-              onClick={() => finish(true)}
-            >
+            </Button>
+            <Button variant="danger" size="sm" disabled={pending} onClick={() => finish(true)}>
               {t('block')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -299,9 +290,9 @@ export function SwipeChat({
           autoComplete="off"
           disabled={gone}
         />
-        <button type="submit" className={styles.primary} disabled={pending || gone || !text.trim()}>
+        <Button type="submit" size="sm" disabled={pending || gone || !text.trim()}>
           {t('send')}
-        </button>
+        </Button>
       </form>
       {error ? (
         <p className={styles.error} role="alert">

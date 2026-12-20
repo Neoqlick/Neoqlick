@@ -13,6 +13,7 @@ export function buttonClassName({
   size = 'md',
   menuRow = false,
   onDark = false,
+  iconOnly = false,
   className,
 }: {
   variant?: ButtonVariant;
@@ -21,6 +22,8 @@ export function buttonClassName({
   menuRow?: boolean;
   /** On a dark surface (the Flash viewer and composer, Live). */
   onDark?: boolean;
+  /** A round button with only an icon: the caller gives it an `aria-label`. */
+  iconOnly?: boolean;
   className?: string;
 }): string {
   return [
@@ -29,6 +32,7 @@ export function buttonClassName({
     size === 'md' ? '' : styles[size],
     menuRow ? styles.menuRow : '',
     onDark ? styles.onDark : '',
+    iconOnly ? styles.iconOnly : '',
     className ?? '',
   ]
     .filter(Boolean)

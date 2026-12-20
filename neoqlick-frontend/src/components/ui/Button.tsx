@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { buttonClassName, type ButtonSize, type ButtonVariant } from './buttonStyles';
 
@@ -15,12 +15,26 @@ type CommonProps = {
   children: ReactNode;
 };
 
+/**
+ * A round button with only an icon: it has no text, so it must have an accessible name. Without
+ * `iconOnly` the label is the text (and an `aria-label` is still allowed).
+ */
+type IconOnly = { iconOnly: true; 'aria-label': string } | { iconOnly?: false };
+
 type ButtonAsButton = CommonProps &
-  Omit<ComponentPropsWithoutRef<'button'>, keyof CommonProps> & { href?: undefined };
+  IconOnly &
+  Omit<ComponentPropsWithRef<'button'>, keyof CommonProps | 'aria-label'> & {
+    'aria-label'?: string;
+    href?: undefined;
+  };
 
 type ButtonAsLink = CommonProps &
-  Omit<ComponentPropsWithoutRef<'a'>, keyof CommonProps | 'href'> & {
+  IconOnly &
+  Omit<ComponentPropsWithRef<'a'>, keyof CommonProps | 'href' | 'aria-label'> & {
+    'aria-label'?: string;
     href: string;
+    /** Passed to the locale-aware link: false for a page that is not to be fetched ahead. */
+    prefetch?: boolean;
     /** Treat href as an external/absolute URL (mailto:, https:) and skip locale-aware routing. */
     external?: boolean;
   };
@@ -37,8 +51,20 @@ export function isExternalHref(href: string): boolean {
  */
 export function Button(props: ButtonProps) {
   if (props.href !== undefined) {
-    const { variant, size, menuRow, onDark, className, children, href, external, ...rest } = props;
-    const classes = buttonClassName({ variant, size, menuRow, onDark, className });
+    const {
+      variant,
+      size,
+      menuRow,
+      onDark,
+      iconOnly,
+      className,
+      children,
+      href,
+      external,
+      prefetch,
+      ...rest
+    } = props;
+    const classes = buttonClassName({ variant, size, menuRow, onDark, iconOnly, className });
     if (external || isExternalHref(href)) {
       return (
         <a href={href} className={classes} {...rest}>
@@ -47,17 +73,27 @@ export function Button(props: ButtonProps) {
       );
     }
     return (
-      <Link href={href} className={classes} {...rest}>
+      <Link href={href} prefetch={prefetch} className={classes} {...rest}>
         {children}
       </Link>
     );
   }
 
-  const { variant, size, menuRow, onDark, className, children, type = 'button', ...rest } = props;
+  const {
+    variant,
+    size,
+    menuRow,
+    onDark,
+    iconOnly,
+    className,
+    children,
+    type = 'button',
+    ...rest
+  } = props;
   return (
     <button
       type={type}
-      className={buttonClassName({ variant, size, menuRow, onDark, className })}
+      className={buttonClassName({ variant, size, menuRow, onDark, iconOnly, className })}
       {...rest}
     >
       {children}

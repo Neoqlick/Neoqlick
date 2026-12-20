@@ -153,6 +153,18 @@
   .mapControls > * {
     flex: none;
   }
+
+  /* The two selects share the first row exactly: none of them is cut by the edge. The rest
+     starts after them, and the row scrolls to it. */
+  .mapControls > .mapFilter {
+    flex: 0 0 calc((100% - var(--space-3)) / 2);
+    min-width: 0;
+  }
+
+  .mapFilter .select {
+    width: 100%;
+    min-width: 0;
+  }
 }
 
 .mapControls .activeToggle,
@@ -724,27 +736,9 @@ button.marker {
   border-radius: var(--radius-pill);
 }
 
-.compose input:focus-visible,
-.sendButton:focus-visible {
+.compose input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-
-.sendButton {
-  min-height: 44px;
-  padding: 0 var(--space-5);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-dark);
-  color: var(--color-white);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.sendButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .error {
