@@ -713,15 +713,16 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     const spots = await this.repository.citySpots(countryCode, citySlug, MAX_SPOTS_IN_CITY);
     const first = spots[0];
     if (!first) throw new NotFoundException('No spots in this city');
-    // With what the website's index rule reads: `ratingCount` is the LIVE reviews already.
-    const lengths = await this.repository.cityDescriptionLengths(countryCode, citySlug);
+    // What the website's index rule reads: `ratingCount` is the LIVE reviews already, and
+    // `indexableCount` counts the whole city, not only the spots listed.
     return {
       countryCode,
       city: first.city,
       citySlug,
+      indexableCount: first.indexableCount,
       items: spots.map((spot) => ({
         ...this.summary(spot),
-        descriptionLength: lengths.get(spot.id) ?? 0,
+        descriptionLength: spot.descriptionLength,
       })),
     };
   }

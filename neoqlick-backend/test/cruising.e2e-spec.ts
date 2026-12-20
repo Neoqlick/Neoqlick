@@ -505,6 +505,8 @@ describe('Cruising (e2e)', () => {
       city.body.items.map((item: { slug: string }) => [item.slug, item]),
     );
     expect(city.body.items).toHaveLength(6);
+    // plain40, emoji40 and the reviewed short one, counted over the whole city.
+    expect(city.body.indexableCount).toBe(3);
     expect(byslug[slugOf('plain39')].descriptionLength).toBe(39);
     expect(byslug[slugOf('plain40')].descriptionLength).toBe(40);
     expect(byslug[slugOf('emoji39')].descriptionLength).toBe(39);
@@ -542,6 +544,30 @@ describe('Cruising (e2e)', () => {
       .find((c: { countryCode: string }) => c.countryCode === 'ES')
       .cities.find((c: { citySlug: string }) => c.citySlug === other);
     expect(second).toMatchObject({ count: 3, indexableCount: 2 });
+    const secondCity = await request(server()).get(`/v1/cruising/places/es/${other}`).expect(200);
+    expect(secondCity.body.items).toHaveLength(3);
+    expect(secondCity.body.indexableCount).toBe(2);
+
+    // A city larger than the list (200) is counted whole: 201 indexable spots, 200 listed.
+    const big = `idx3-${tag}`;
+    await prisma.cruisingSpot.createMany({
+      data: Array.from({ length: 201 }, (_, n) => ({
+        slug: `big${n}-${tag}`,
+        name: `Idx big ${n} ${tag}`,
+        type: 'BEACH' as const,
+        lat: 20.5,
+        lng: -140.5,
+        countryCode: 'ES',
+        city: `Idx big ${tag}`,
+        citySlug: big,
+        description: 'z'.repeat(45),
+        status: 'LIVE' as const,
+        createdById: ana.id,
+      })),
+    });
+    const bigCity = await request(server()).get(`/v1/cruising/places/es/${big}`).expect(200);
+    expect(bigCity.body.items).toHaveLength(200);
+    expect(bigCity.body.indexableCount).toBe(201);
   });
 
   it('keeps one review per member, recomputes the rating and filters contact details', async () => {

@@ -225,11 +225,13 @@ describe('FAQ structured data', () => {
 
 describe('filtered views and nearby cities', () => {
   it('keep the filter noindex and drop the long text', () => {
-    expect(cityRobots('PARK', 9)).toEqual({ robots: { index: false, follow: true } });
-    expect(cityRobots(['PARK'], 9)).toEqual({ robots: { index: false, follow: true } });
-    expect(cityRobots(undefined, 9)).toEqual({});
-    expect(cityRobots(undefined, 2)).toEqual({ robots: { index: false, follow: true } });
-    expect(cityRobots(undefined, 3)).toEqual({});
+    const city = (indexableCount: number) => ({ indexableCount, items: [{}, {}, {}, {}, {}] });
+    const noindex = { robots: { index: false, follow: true } };
+    expect(cityRobots('PARK', city(9))).toEqual(noindex);
+    expect(cityRobots(['PARK'], city(9))).toEqual(noindex);
+    expect(cityRobots(undefined, city(9))).toEqual({});
+    expect(cityRobots(undefined, city(2))).toEqual(noindex);
+    expect(cityRobots(undefined, city(3))).toEqual({});
     // The structured data follows the same answer as robots: a noindex page carries none.
     for (const [type, count] of [
       ['PARK', 9],
@@ -237,13 +239,22 @@ describe('filtered views and nearby cities', () => {
       [undefined, 2],
       [undefined, 3],
     ] as const) {
-      expect(isCityPageIndexed(type, count)).toBe(
-        Object.keys(cityRobots(type, count)).length === 0,
+      expect(isCityPageIndexed(type, city(count))).toBe(
+        Object.keys(cityRobots(type, city(count))).length === 0,
       );
     }
-    expect(isCityPageIndexed('PARK', 9)).toBe(false);
-    expect(isCityPageIndexed(undefined, 2)).toBe(false);
-    expect(isCityPageIndexed(undefined, 3)).toBe(true);
+    expect(isCityPageIndexed('PARK', city(9))).toBe(false);
+    expect(isCityPageIndexed(undefined, city(2))).toBe(false);
+    expect(isCityPageIndexed(undefined, city(3))).toBe(true);
+    // The whole city's count decides, not the spots listed: 2 indexable of 5 listed is thin.
+    expect(isCityPageIndexed(undefined, city(2))).toBe(false);
+    // A missing or odd count falls back to the LIVE spots listed (the old rule).
+    expect(isCityPageIndexed(undefined, { items: [{}, {}, {}] })).toBe(true);
+    expect(isCityPageIndexed(undefined, { items: [{}, {}] })).toBe(false);
+    expect(isCityPageIndexed(undefined, { indexableCount: '9', items: [{}, {}] })).toBe(false);
+    expect(isCityPageIndexed(undefined, { indexableCount: Number.NaN, items: [{}, {}, {}] })).toBe(
+      true,
+    );
     expect(showsCityContent(undefined)).toBe(true);
     expect(showsCityContent('SAUNA')).toBe(false);
   });

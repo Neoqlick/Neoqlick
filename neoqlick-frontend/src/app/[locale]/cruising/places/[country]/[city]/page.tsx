@@ -100,7 +100,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       t('cityMetaDescription', values),
       t('cityMetaDescriptionShort', values),
     ]),
-    ...cityRobots((await searchParams).type, indexableListed(city.items).length),
+    ...cityRobots((await searchParams).type, city),
   });
 }
 
@@ -221,7 +221,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const active = presence ? activeSpots(city.items, presence) : [];
   const base = placeHref(city.countryCode, city.citySlug);
   // One answer for the page's robots and its structured data: a noindex page carries none.
-  const indexed = isCityPageIndexed(typeParam, indexableListed(city.items).length);
+  const indexed = isCityPageIndexed(typeParam, city);
   const url = (path: string) => webappUrl('cruising', locale, path);
   const trail = placesTrail({
     places: t('title'),

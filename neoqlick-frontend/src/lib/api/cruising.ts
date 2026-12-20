@@ -146,6 +146,8 @@ export type CruisingCity = {
   countryCode: string;
   city: string;
   citySlug: string;
+  /** The city's LIVE spots that are indexable, all of them, not only the `items` listed. */
+  indexableCount: number;
   /** `ratingCount` is the LIVE reviews; `descriptionLength` is of the trimmed text, not the text. */
   items: (CruisingSpotSummary & { descriptionLength: number })[];
 };

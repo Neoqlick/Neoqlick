@@ -1,4 +1,4 @@
-import { isCityIndexable, thinPageRobots } from '@/lib/cruising-indexing';
+import { isCityIndexable, thinPageRobots, usableCount } from '@/lib/cruising-indexing';
 import type { CityText } from '@/content/cities';
 
 type Faq = CityText['faq'];
@@ -18,10 +18,16 @@ export function showsCityContent(typeParam: string | string[] | undefined): bool
  */
 export function cityRobots(
   typeParam: string | string[] | undefined,
-  indexableCount: number,
+  city: CityIndexCounts,
 ): ReturnType<typeof thinPageRobots> {
-  return thinPageRobots(isCityPageIndexed(typeParam, indexableCount));
+  return thinPageRobots(isCityPageIndexed(typeParam, city));
 }
+
+/**
+ * What the city page judges by: `indexableCount` is the whole city's (the API's), and `items` the
+ * spots listed, whose number stands in when the API sent no usable count.
+ */
+export type CityIndexCounts = { indexableCount?: unknown; items: readonly unknown[] };
 
 /**
  * Whether the city page is indexed: the plain page of a city with enough indexable spots. The same answer
@@ -29,9 +35,12 @@ export function cityRobots(
  */
 export function isCityPageIndexed(
   typeParam: string | string[] | undefined,
-  indexableCount: number,
+  city: CityIndexCounts,
 ): boolean {
-  return showsCityContent(typeParam) && isCityIndexable(indexableCount);
+  return (
+    showsCityContent(typeParam) &&
+    isCityIndexable(usableCount(city.indexableCount, city.items.length))
+  );
 }
 
 /** FAQPage structured data built from the very questions the page renders, so they cannot differ. */
