@@ -99,7 +99,7 @@
 }
 
 .plus {
-  font-size: 2rem;
+  font-size: var(--text-stat-lg);
   line-height: 1;
 }
 

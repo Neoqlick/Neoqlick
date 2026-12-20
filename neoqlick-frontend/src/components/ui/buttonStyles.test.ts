@@ -71,11 +71,11 @@ describe('buttonClassName', () => {
     expect(css).toMatch(/\.onDark\.iconOnly/);
   });
 
-  it('gives a focused button on a dark surface a white ring with a night halo', () => {
+  it('gives a focused button on a dark surface a white ring with a night halo (--ring-on-dark)', () => {
     for (const file of ['Button.module.css', 'Chip.module.css']) {
       const css = readFileSync(join(import.meta.dirname, file), 'utf8');
       expect(css, file).toMatch(
-        /\.onDark:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--color-white\);[^}]*box-shadow:\s*0 0 0 6px var\(--color-night\)/,
+        /\.onDark:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--color-white\);[^}]*box-shadow:\s*var\(--ring-on-dark\)/,
       );
     }
   });

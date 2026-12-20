@@ -10,14 +10,14 @@
 /* Motion only for people who haven't asked for less, and never for more than 5 s in all. */
 @media (prefers-reduced-motion: no-preference) {
   .float {
-    animation: float 2.4s ease-in-out 2;
+    animation: float var(--duration-float) ease-in-out 2;
   }
 
   .pulse,
   .ring {
     transform-box: fill-box;
     transform-origin: center;
-    animation: pulse 1.6s ease-out 3;
+    animation: pulse var(--duration-pulse) ease-out 3;
   }
 
   .live {

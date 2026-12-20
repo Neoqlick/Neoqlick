@@ -23,7 +23,7 @@
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: #000;
+  background: var(--color-black);
 }
 
 .connecting {
@@ -48,7 +48,7 @@
   padding: 0.2rem 0.6rem;
   border: 0;
   border-radius: var(--radius-pill);
-  background: rgb(20 16 31 / 70%);
+  background: var(--scrim);
   color: var(--color-white);
   font: inherit;
   font-size: var(--text-xs);

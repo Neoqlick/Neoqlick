@@ -12,6 +12,7 @@ import { listCruisingSafetyAlerts, type CruisingSafetyAlert } from '@/lib/api/cr
 import { ageOf, SAFETY_KINDS, SAFETY_NOTE_MAX } from '@/lib/cruising-community';
 import styles from './CruisingCommunity.module.css';
 import { ReportDetails } from './ReportDetails';
+import { Icon } from '@/components/ui/Icon';
 
 type SpotSafetyAlertsProps = {
   locale: AppLocale;
@@ -50,7 +51,7 @@ export async function SpotSafetyAlerts({ locale, spot, status }: SpotSafetyAlert
             return (
               <li key={alert.id} className={styles.alert} role="note">
                 <p className={styles.alertKind}>
-                  <span aria-hidden="true">⚠</span> {t(`kinds.${alert.kind}`)}
+                  <Icon name="warning" size="sm" /> {t(`kinds.${alert.kind}`)}
                 </p>
                 {alert.note ? <p className={styles.prewrap}>{alert.note}</p> : null}
                 <p className={styles.meta}>

@@ -212,7 +212,7 @@
 .option:has(.radio:checked) {
   border-color: var(--link);
   background: var(--surface-soft);
-  box-shadow: 0 0 0 1px var(--link);
+  box-shadow: var(--ring-selected);
 }
 
 .option:has(.radio:focus-visible) {
@@ -651,7 +651,7 @@
 .circleName {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
   max-width: 6.25rem;

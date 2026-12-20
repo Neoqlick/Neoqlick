@@ -32,7 +32,7 @@ describe('the bottom bar styles', () => {
     expect(focus).toContain('textarea:focus');
     // Hidden, not removed, and back after a delay: a tap on a button under the bar is not lost.
     expect(focus).toContain('visibility: hidden');
-    expect(bar).toContain('transition: visibility 0s linear 0.3s');
+    expect(bar).toContain('transition: visibility 0s linear var(--duration-slow)');
     expect(focus).not.toContain('select');
     expect(focus).not.toMatch(/checkbox|submit/);
   });

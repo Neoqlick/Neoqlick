@@ -19,14 +19,19 @@ import styles from './Cruising.module.css';
 import { MemberName } from './MemberName';
 import { ReportDetails } from './ReportDetails';
 import { MemberLink } from '@/components/cruising/MemberLink';
+import { Icon } from '@/components/ui/Icon';
 
 const PAGE_SIZE = 20;
 
-/** `★★★☆☆`, for the eyes only: the number is said in words next to it. */
+/** Five stars, as many filled as the rating, for the eyes only: the number is said in words next to it. */
 function Stars({ rating, label }: { rating: number; label: string }) {
   return (
     <span className={styles.stars}>
-      <span aria-hidden="true">{'★'.repeat(rating) + '☆'.repeat(5 - rating)}</span>
+      <span aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <Icon key={star} name={star <= rating ? 'starFilled' : 'star'} size="sm" />
+        ))}
+      </span>
       <span className={styles.srOnly}>{label}</span>
     </span>
   );

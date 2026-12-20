@@ -163,7 +163,7 @@
 
 .drawer[open] {
   animation-name: slide-in;
-  animation-duration: 0.22s;
+  animation-duration: var(--duration-base);
   animation-timing-function: ease-out;
 }
 
@@ -196,7 +196,7 @@
 .panelHead {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -307,7 +307,7 @@
   gap: var(--space-2);
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 1.05rem;
+  font-size: var(--text-h3);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -333,7 +333,6 @@
 .verified svg {
   width: 0.95rem;
   height: 0.95rem;
-  fill: var(--link);
 }
 
 .cardButtons {

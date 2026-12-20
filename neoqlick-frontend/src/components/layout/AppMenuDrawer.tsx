@@ -5,6 +5,7 @@ import { Link, usePathname } from '@/i18n/navigation';
 import { isCurrentPath } from '@/lib/app-menus';
 import type { Webapp } from '@/lib/webapps';
 import styles from './AppMenu.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 type AppMenuDrawerProps = {
   /** The ☰ button's accessible name ("Menu", or "Menu — <name>" when signed in). */
@@ -108,15 +109,7 @@ export function AppMenuDrawer({
         aria-haspopup="dialog"
         onClick={show}
       >
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-          <path
-            d="M4 7h16M4 12h16M4 17h16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
+        <Icon name="menu" size="lg" />
         {avatar ? (
           <span className={styles.triggerAvatar} aria-hidden="true">
             {avatar}
@@ -142,15 +135,7 @@ export function AppMenuDrawer({
               aria-label={closeLabel}
               onClick={close}
             >
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-                <path
-                  d="M6 6l12 12M18 6L6 18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Icon name="close" size="lg" />
             </button>
           </div>
           {children}

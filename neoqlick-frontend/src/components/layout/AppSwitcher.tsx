@@ -7,6 +7,7 @@ import { WEBAPPS, type SwitcherSplit, type Webapp } from '@/lib/webapps';
 import { realtimeBusy } from '@/components/notifications/busy';
 import { refreshCounts, subscribeCounts } from '@/components/notifications/counts-feed';
 import styles from './AppSwitcher.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 type AppSwitcherProps = {
   /** `panel`: the button of the header and its panel; `list`: the same list, for the drawer. */
@@ -237,16 +238,7 @@ export function AppSwitcher({
       >
         <span className={styles.full}>{t('button')}</span>
         <span className={styles.short}>{t('buttonShort')}</span>
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-          <path
-            d="M6 9l6 6 6-6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Icon name="chevronDown" size="sm" />
       </button>
       <div
         ref={panel}

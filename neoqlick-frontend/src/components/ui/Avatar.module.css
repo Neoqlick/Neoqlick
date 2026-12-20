@@ -26,11 +26,11 @@
 .header {
   width: 3.5rem;
   height: 3.5rem;
-  font-size: 1.35rem;
+  font-size: var(--text-title);
 }
 
 .lg {
   width: 6rem;
   height: 6rem;
-  font-size: 2rem;
+  font-size: var(--text-stat-lg);
 }

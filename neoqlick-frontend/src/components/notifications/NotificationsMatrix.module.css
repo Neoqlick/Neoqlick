@@ -99,7 +99,7 @@
   --save-height: 4.5rem;
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  z-index: var(--z-menu);
   height: 0;
   margin-top: calc(-1 * var(--space-6));
 }

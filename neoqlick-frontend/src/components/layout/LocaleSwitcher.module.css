@@ -54,7 +54,7 @@
   align-items: center;
   gap: 0.35rem;
   min-height: 2.75rem;
-  padding: 0 0.75rem;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
   font-family: var(--font-family-mono);
   font-size: var(--text-meta);
@@ -71,7 +71,7 @@
 
 .summary::after {
   content: '▾';
-  font-size: 0.7rem;
+  font-size: var(--text-2xs);
 }
 
 .summary:hover {
@@ -80,7 +80,7 @@
 
 .list {
   position: absolute;
-  z-index: 20;
+  z-index: var(--z-drawer);
   top: calc(100% + 0.35rem);
   right: 0;
   min-width: 10rem;
@@ -89,14 +89,14 @@
   list-style: none;
   background: var(--surface-raised);
   border: 1px solid var(--line-strong);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-popover);
 }
 
 .item {
   display: block;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   color: var(--text);
   text-decoration: none;
 }

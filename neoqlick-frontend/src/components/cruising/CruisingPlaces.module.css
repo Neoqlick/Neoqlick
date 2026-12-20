@@ -110,7 +110,7 @@
 .tile,
 .placeCard {
   position: relative;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--transition-fast);
 }
 
 li.tile {

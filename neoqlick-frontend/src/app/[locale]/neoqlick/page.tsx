@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { NeoqlickIcon } from '@/components/brand/NeoqlickIcon';
-import type { NeoqlickIconName } from '@/components/brand/neoqlick-icons';
 import styles from '@/components/neoqlick/neoqlick.module.css';
 import { PortalCities } from '@/components/neoqlick/PortalCities';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { BRAND, CONTACT_EMAIL } from '@/lib/brand';
+import { BRAND, BRAND_COLORS, CONTACT_EMAIL } from '@/lib/brand';
 import { NEOQLICK_TAGLINE } from '@/lib/neoqlick-tagline';
 import { TRADE_NAME, env, legalOwner } from '@/lib/env';
 import { portalJsonLd } from '@/lib/structured-data';
@@ -21,7 +20,7 @@ import { localeFor } from '@/lib/locales';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-const APP_ICONS: Record<string, NeoqlickIconName> = {
+const APP_ICONS: Record<string, IconName> = {
   cruising: 'spot',
   swipe: 'swipe',
   videochat: 'video',
@@ -31,8 +30,8 @@ const APP_ICONS: Record<string, NeoqlickIconName> = {
 function Circles({ className }: { className: string }) {
   return (
     <svg className={className} viewBox="0 0 64 36" aria-hidden="true" focusable="false">
-      <circle cx="24" cy="18" r="18" fill="#FFFFFF" />
-      <circle cx="40" cy="18" r="18" fill="#FF5A7A" />
+      <circle cx="24" cy="18" r="18" fill={BRAND_COLORS.white} />
+      <circle cx="40" cy="18" r="18" fill={BRAND_COLORS.coral} />
     </svg>
   );
 }
@@ -64,7 +63,7 @@ export default async function PortalHomePage({ params }: PageProps) {
   const tapps = await getTranslations({ locale, namespace: 'AppSwitcher' });
   const accent = (chunks: ReactNode) => <span className={styles.accent}>{chunks}</span>;
 
-  const safety: { key: 'verify' | 'checkin' | 'block'; icon: NeoqlickIconName }[] = [
+  const safety: { key: 'verify' | 'checkin' | 'block'; icon: IconName }[] = [
     { key: 'verify', icon: 'verified' },
     { key: 'checkin', icon: 'checkin' },
     { key: 'block', icon: 'block' },
@@ -96,7 +95,7 @@ export default async function PortalHomePage({ params }: PageProps) {
                 <li key={app}>
                   <div className={`${styles.card} ${styles.appCard}`}>
                     <span className={styles.cardIcon}>
-                      <NeoqlickIcon name={APP_ICONS[app]!} size={32} />
+                      <Icon name={APP_ICONS[app]!} size="xl" />
                     </span>
                     <h2 className={styles.cardTitle}>
                       <a
@@ -133,7 +132,7 @@ export default async function PortalHomePage({ params }: PageProps) {
               <li key={key}>
                 <div className={`${styles.card} ${styles.safetyCard}`}>
                   <span className={styles.cardIcon}>
-                    <NeoqlickIcon name={icon} size={28} />
+                    <Icon name={icon} size="lg" />
                   </span>
                   <h3 className={styles.cardTitle}>{t(`safety.${key}.title`)}</h3>
                   <p className={styles.cardBody}>{t(`safety.${key}.body`)}</p>

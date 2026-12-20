@@ -26,6 +26,7 @@ import {
 import { Switch, type SwitchProps } from '@/components/ui/Switch';
 import fieldStyles from '@/components/ui/Field.module.css';
 import { initialFormState, type FormState } from '@/lib/forms';
+import { Icon } from '@/components/ui/Icon';
 
 export type FormAction = (state: FormState, formData: FormData) => Promise<FormState>;
 
@@ -143,19 +144,7 @@ function PasswordInput(props: Omit<InputProps, 'type' | 'addon'> & { type?: stri
           aria-controls={props.id ?? controlId(undefined, props.name)}
           onClick={() => setShown(!shown)}
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-            <circle cx="12" cy="12" r="3" />
-            {shown ? <path d="M4 4l16 16" /> : null}
-          </svg>
+          <Icon name={shown ? 'eyeOff' : 'eye'} />
         </button>
       }
     />

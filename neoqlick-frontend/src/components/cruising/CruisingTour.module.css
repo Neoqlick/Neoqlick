@@ -7,7 +7,7 @@
 
 .tour {
   position: fixed;
-  z-index: 15;
+  z-index: var(--z-tour);
   /* Just inside the map's left edge (the content column's). */
   left: calc(max(var(--gutter), (100vw - var(--wrap)) / 2 + var(--gutter)) + var(--space-3));
   bottom: var(--space-16);
@@ -82,7 +82,7 @@
 
 .progress {
   margin: 0;
-  padding: 0.1rem 0.5rem;
+  padding: 0.1rem var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--surface-soft);
   color: var(--link-strong);
@@ -142,7 +142,7 @@
 .stepTitle {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 1.05rem;
+  font-size: var(--text-h3);
 }
 
 .stepTitle:focus {

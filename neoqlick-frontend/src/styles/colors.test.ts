@@ -17,19 +17,6 @@ const FILES = stylesheets(SRC).map((path) => ({
   lines: readFileSync(path, 'utf8').split(/\r?\n/),
 }));
 
-/** Colour literals belong to tokens.css. These sit over photos, video and brand bands, or print. */
-const LITERAL_ALLOWED = [
-  'app/[locale]/videochat/videochat.module.css', // presence dots
-  'components/cruising/CruisingMedia.module.css', // scrim over a photo
-  'components/neoqlick/neoqlick.module.css', // glass over the night band
-  'components/swipe/composer/Composer.module.css', // controls over the camera and the photo
-  'components/swipe/ProfileView.module.css', // buttons and badges over a photo
-  'components/swipe/Swipe.module.css', // stamps and buttons over a photo
-  'components/videochat/GroupCall.module.css', // over video
-  'components/videochat/VideochatRoom.module.css', // over video
-  'styles/globals.css', // print: always dark on white
-];
-
 /**
  * Brand colours that mean "surface" or "text" must come from the semantic tokens, or the dark
  * theme leaves them behind. These stay: fixed brand uses (a map marker, a coral or night band, a
@@ -60,6 +47,13 @@ const FIXED_BRAND = [
   'components/swipe/Swipe.module.css: color: var(--color-ink);',
   'components/swipe/Swipe.module.css: color: var(--color-brand);', // stamps on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-slate);',
+  // A white scrim over a photo, in both themes.
+  'components/swipe/ProfileView.module.css: background: color-mix(in srgb, var(--color-white) 92%, transparent);',
+  'components/swipe/Swipe.module.css: background: color-mix(in srgb, var(--color-white) 85%, transparent);',
+  'components/swipe/Swipe.module.css: background: color-mix(in srgb, var(--color-white) 92%, transparent);',
+  // Print: always dark on white.
+  'styles/globals.css: background: var(--color-white);',
+  'styles/globals.css: color: var(--color-ink);',
 ];
 
 const SEMANTIC_ONLY = [
@@ -70,8 +64,8 @@ const SEMANTIC_ONLY = [
 ];
 
 describe('colours in the stylesheets', () => {
-  it('use no colour literal outside the files that sit over photos and video', () => {
-    const found = FILES.filter((file) => !LITERAL_ALLOWED.includes(file.name)).flatMap((file) =>
+  it('use no colour literal (tokens.css has them all)', () => {
+    const found = FILES.flatMap((file) =>
       file.lines
         .map((line, index) => ({ line: line.trim(), at: `${file.name}:${index + 1}` }))
         .filter(({ line }) => /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i.test(line))

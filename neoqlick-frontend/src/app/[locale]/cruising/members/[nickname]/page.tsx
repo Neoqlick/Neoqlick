@@ -40,6 +40,7 @@ import { blockMemberAction, startConversationAction } from '../../actions';
 import { CruisingGate } from '../../Gate';
 import { winkAction } from '../../notifications-actions';
 import { Page } from '@/components/ui/Page';
+import { Icon } from '@/components/ui/Icon';
 
 type PageProps = { params: Promise<{ locale: string; nickname: string }> };
 
@@ -56,11 +57,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** `★★★☆☆`, for the eyes only: the number is said in words next to it. */
+/** Five stars, as many filled as the rating, for the eyes only: the number is said in words next to it. */
 function Stars({ rating, label }: { rating: number; label: string }) {
   return (
     <span className={styles.stars}>
-      <span aria-hidden="true">{'★'.repeat(rating) + '☆'.repeat(5 - rating)}</span>
+      <span aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <Icon key={star} name={star <= rating ? 'starFilled' : 'star'} size="sm" />
+        ))}
+      </span>
       <span className={styles.srOnly}>{label}</span>
     </span>
   );

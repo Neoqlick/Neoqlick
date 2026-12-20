@@ -9,7 +9,7 @@
 
 .steps {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-left: var(--space-5);
   display: grid;
   gap: var(--space-1);
 }

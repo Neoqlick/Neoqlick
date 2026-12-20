@@ -13,7 +13,7 @@
 .title {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: var(--text-h2);
   line-height: 1.15;
   color: var(--text);
 }
@@ -166,7 +166,7 @@
 .activeTitle {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 1.1rem;
+  font-size: var(--text-h3);
   color: var(--text);
 }
 
@@ -273,7 +273,7 @@
 .name {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 1.15rem;
+  font-size: var(--text-h3);
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);

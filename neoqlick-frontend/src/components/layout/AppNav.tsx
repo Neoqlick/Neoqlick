@@ -33,7 +33,9 @@ export function startingOffset(bar: HTMLElement, current: HTMLElement): number {
   const room = last ? 8 : FADE;
   for (const tab of tabs) {
     const offset = Math.max(0, tab.getBoundingClientRect().left - origin - GUTTER);
-    if (offset <= max && offset + bar.clientWidth - room >= end) return offset;
+    // The last tab ends the row: a start a pixel or two short of its end would leave the fade over
+    // the tab's own end.
+    if (offset <= max && offset + bar.clientWidth - room >= end) return last ? max : offset;
   }
   return max;
 }
@@ -51,11 +53,29 @@ export function AppNav({ items, label }: { items: AppNavItem[]; label: string })
       bar.dataset.fadeEnd = String(bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
     };
     const current = bar.querySelector<HTMLElement>('[aria-current="page"]');
-    if (current && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = startingOffset(bar, current);
-    mark();
+    const place = () => {
+      if (current && bar.scrollWidth > bar.clientWidth)
+        bar.scrollLeft = startingOffset(bar, current);
+      mark();
+    };
+    place();
+    // The brand fonts load after the first paint and change the tabs' widths by a pixel or two (a
+    // row that fitted can now overflow): place it again once they are in, unless the person has
+    // already moved it.
+    const state = { moved: false };
+    const move = () => {
+      state.moved = true;
+    };
+    for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart']) {
+      bar.addEventListener(type, move, { passive: true });
+    }
+    void document.fonts?.ready.then(() => {
+      if (!state.moved) place();
+    });
     // A tab focused while cut off, or under a fade, is brought in to the gutter, where the row
     // snaps (the browser's own scroll would stop at the edge and the snap would then pull it back).
     const reveal = (event: FocusEvent) => {
+      state.moved = true;
       if (bar.scrollWidth <= bar.clientWidth) return;
       const tab = event.target as HTMLElement;
       const [row, at] = [bar.getBoundingClientRect(), tab.getBoundingClientRect()];
@@ -69,6 +89,9 @@ export function AppNav({ items, label }: { items: AppNavItem[]; label: string })
     sizes.observe(bar);
     if (bar.firstElementChild) sizes.observe(bar.firstElementChild);
     return () => {
+      for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart']) {
+        bar.removeEventListener(type, move);
+      }
       bar.removeEventListener('scroll', mark);
       bar.removeEventListener('focusin', reveal);
       sizes.disconnect();

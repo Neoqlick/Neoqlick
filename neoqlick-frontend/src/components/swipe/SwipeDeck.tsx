@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import styles from './Swipe.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 type SwipeDeckProps = {
   locale: string;
@@ -550,7 +551,7 @@ export function SwipeDeck({
               onClick={() => decide(false)}
               aria-label={t('skip')}
             >
-              ✕
+              <Icon name="close" size="lg" />
             </button>
             <button
               type="button"
@@ -560,7 +561,7 @@ export function SwipeDeck({
               aria-label={t('undo')}
               title={t('undo')}
             >
-              ↺
+              <Icon name="undo" size="lg" />
             </button>
             <button
               type="button"
@@ -570,7 +571,7 @@ export function SwipeDeck({
               aria-label={t('love', { count: loves })}
               title={t('love', { count: loves })}
             >
-              ★
+              <Icon name="star" size="lg" />
             </button>
             <button
               type="button"
@@ -578,7 +579,7 @@ export function SwipeDeck({
               onClick={() => decide(true)}
               aria-label={t('like')}
             >
-              ♥
+              <Icon name="heartFilled" size="lg" />
             </button>
           </div>
           <button

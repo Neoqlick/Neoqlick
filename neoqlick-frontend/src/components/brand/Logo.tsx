@@ -1,5 +1,5 @@
 import { Link } from '@/i18n/navigation';
-import { BRAND } from '@/lib/brand';
+import { BRAND, BRAND_COLORS } from '@/lib/brand';
 import { NEOQLICK_WORDMARK_PATH } from './neoqlick-wordmark';
 import styles from './Logo.module.css';
 
@@ -44,19 +44,19 @@ export function NeoqlickLogoSvg({
         cx="24"
         cy="32"
         r="18"
-        fill={onDark ? '#A78BFA' : '#7C3AED'}
+        fill={onDark ? BRAND_COLORS.lavender : BRAND_COLORS.violet}
         className={onDark ? undefined : styles.violet}
       />
-      <circle cx="40" cy="32" r="18" fill="#FF5A7A" />
+      <circle cx="40" cy="32" r="18" fill={BRAND_COLORS.coral} />
       <path
         d="M32 16.1 A18 18 0 0 1 32 47.9 A18 18 0 0 1 32 16.1 Z"
-        fill="#2B0F4D"
-        stroke="#2B0F4D"
+        fill={BRAND_COLORS.grape}
+        stroke={BRAND_COLORS.grape}
         strokeWidth="0.6"
       />
       <path
         d={NEOQLICK_WORDMARK_PATH}
-        fill={onDark ? '#FFFFFF' : '#160F2B'}
+        fill={onDark ? BRAND_COLORS.white : BRAND_COLORS.ink}
         className={onDark ? undefined : styles.word}
       />
     </svg>

@@ -64,6 +64,7 @@ import { webappMetadata, webappMissingMetadata, webappUrl } from '@/lib/webapp-s
 import { fitDescription, fitTitle } from '@/lib/seo-text';
 import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 type PageProps = {
   params: Promise<{ locale: string; country: string; city: string }>;
@@ -375,7 +376,8 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
                 ) : null}
                 {(safety?.get(spot.id) ?? 0) > 0 ? (
                   <span className={places.alertNote}>
-                    ⚠ {tmap('safetyAlerts', { count: safety?.get(spot.id) ?? 0 })}
+                    <Icon name="warning" size="sm" />{' '}
+                    {tmap('safetyAlerts', { count: safety?.get(spot.id) ?? 0 })}
                   </span>
                 ) : null}
                 {(presence?.get(spot.id) ?? 0) > 0 ? (

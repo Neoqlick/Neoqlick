@@ -65,7 +65,7 @@
 
 .interactive :is(a, button, summary, input, select, textarea, label):not(.cardLink) {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 
 .cardLink {

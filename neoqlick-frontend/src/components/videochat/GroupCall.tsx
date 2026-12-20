@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { TranslatedText } from './TranslatedText';
 import type { ChatTranslation } from './translate';
 import { Button } from '@/components/ui/Button';
-import { CameraIcon, CameraOffIcon, MicIcon, MicOffIcon } from './CallIcons';
+import { Icon } from '@/components/ui/Icon';
 import { applySenderCaps, GROUP_CAPS, rtcConfiguration, type IceConfig } from '@/lib/relay-media';
 import { countryFlag } from '@/lib/videochat-options';
 import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
@@ -517,7 +517,7 @@ export function GroupCall({
           aria-label={tr('mute')}
           title={micOn ? tr('mute') : tr('unmute')}
         >
-          {micOn ? <MicIcon /> : <MicOffIcon />}
+          <Icon name={micOn ? 'mic' : 'micOff'} size="lg" />
         </Button>
         <Button
           variant="secondary"
@@ -527,7 +527,7 @@ export function GroupCall({
           aria-label={tr('cameraOff')}
           title={camOn ? tr('cameraOff') : tr('cameraOn')}
         >
-          {camOn ? <CameraIcon /> : <CameraOffIcon />}
+          <Icon name={camOn ? 'video' : 'videoOff'} size="lg" />
         </Button>
         <span className={room.spacer} />
         <Button size="sm" variant="danger" onClick={onLeave}>

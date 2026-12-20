@@ -60,7 +60,7 @@ a.stat:focus-visible {
 
 .value {
   font-family: var(--font-family-display);
-  font-size: 1.75rem;
+  font-size: var(--text-stat);
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;

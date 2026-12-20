@@ -3,7 +3,7 @@
 .countdown {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 1.75rem;
+  font-size: var(--text-stat);
   font-weight: 700;
   color: var(--link-strong);
   font-variant-numeric: tabular-nums;
@@ -60,8 +60,8 @@
 
 .status {
   display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.1rem var(--space-2);
+  border-radius: var(--radius-pill);
   font-size: var(--text-meta);
   font-weight: 600;
   background: var(--surface-soft);
@@ -91,7 +91,7 @@
 
 .centerMap {
   position: relative;
-  z-index: 0;
+  z-index: var(--z-under);
   isolation: isolate;
   width: 100%;
   height: min(60vh, 32rem);
@@ -138,7 +138,7 @@ div.centerMarker {
 .centerCard h4 {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 1.05rem;
+  font-size: var(--text-h3);
 }
 
 .centerCard p {
@@ -154,7 +154,7 @@ div.centerMarker {
 .countryTitle {
   margin: var(--space-10) 0 0;
   font-family: var(--font-family-display);
-  font-size: 1.4rem;
+  font-size: var(--text-title-lg);
 }
 
 .jump {
