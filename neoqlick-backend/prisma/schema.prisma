@@ -2964,7 +2964,20 @@ model IndexNowPage {
   listed   Boolean
   /// When a ping became due; null when everything about the row was sent.
   queuedAt DateTime? @map("queued_at") @db.Timestamptz(3)
+  /// Languages this address still owes, after a language was added: it is sent in these only (a
+  /// queued address goes in every language and clears them). Empty when nothing is owed.
+  owedLocales String[] @default([]) @map("owed_locales")
 
   @@index([queuedAt])
   @@map("indexnow_pages")
+}
+
+/// The IndexNow job's single row (id 1): the languages the pages were last sent in, so that a
+/// language added later sends every listed page once in that language. Absent until the first scan
+/// after it was introduced, which counts as the six languages before Brazilian Portuguese.
+model IndexNowState {
+  id      Int      @id @default(1)
+  locales String[]
+
+  @@map("indexnow_state")
 }

@@ -20,6 +20,9 @@ const MINUTE = 60_000;
 const inEveryLanguage = (...paths: string[]) =>
   paths.flatMap((path) => ACCOUNT_LOCALES.map((locale) => `${ORIGIN}/${locale}${path}`)).toSorted();
 
+const only = (locale: string, ...paths: string[]) =>
+  paths.map((path) => `${ORIGIN}/${locale}${path}`).toSorted();
+
 class FakeClient extends IndexNowClient {
   calls: { endpoint: string; body: IndexNowRequest }[] = [];
   answers: (number | Error)[] = [];
@@ -80,6 +83,7 @@ describe('IndexNow: which events queue which addresses (e2e)', () => {
   async function clean() {
     await prisma.cruisingSpot.deleteMany({ where: { slug: { startsWith: `${tag}-` } } });
     await prisma.indexNowPage.deleteMany({});
+    await prisma.indexNowState.deleteMany({});
   }
 
   /** One turn, a minute after the last, unless told otherwise; returns the first new call. */
@@ -321,6 +325,88 @@ describe('IndexNow: which events queue which addresses (e2e)', () => {
       expect(
         client.calls.at(-1)!.body.urlList.filter((u) => u.endsWith(`/spots/${slug('refused')}`)),
       ).toHaveLength(ACCOUNT_LOCALES.length);
+    });
+  });
+
+  const pages = (...names: string[]) => names.map((name) => `/spots/${slug(name)}`);
+
+  describe('a language is added or removed', () => {
+    const NEW = 'xx';
+    const city = `/places/${COUNTRY.toLowerCase()}/${citySlug}`;
+    const country = `/places/${COUNTRY.toLowerCase()}`;
+    let locales: readonly string[];
+
+    beforeAll(async () => {
+      await clean();
+      await spot('l1');
+      await spot('l2');
+      await spot('l3');
+      await spot('lthin', { description: 'Short.' });
+      locales = ACCOUNT_LOCALES;
+      vi.spyOn(service, 'pageLocales').mockImplementation(() => locales);
+      await turn();
+    });
+    afterAll(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('sends every listed page once, in the added language only, then never again', async () => {
+      locales = [...ACCOUNT_LOCALES, NEW];
+      const first = await turn();
+      expect(first.result).toBe('sent');
+      expect(urlsSince(first.from)).toEqual(only(NEW, ...pages('l1', 'l2', 'l3'), city, country));
+      expect(await prisma.indexNowPage.count({ where: { owedLocales: { isEmpty: false } } })).toBe(
+        0,
+      );
+      expect((await prisma.indexNowState.findUnique({ where: { id: 1 } }))?.locales).toEqual(
+        locales,
+      );
+      const second = await turn();
+      expect(second.result).toBe('idle');
+      expect(urlsSince(second.from)).toEqual([]);
+    });
+
+    it('keeps what is owed through a failed send and sends it once when it works', async () => {
+      locales = [...ACCOUNT_LOCALES, NEW, 'yy'];
+      client.answers = [503];
+      const failed = await turn();
+      expect(failed.result).toBe('failed');
+      clock += 2 * MINUTE;
+      const from = client.calls.length;
+      expect(await service.tick(t())).toBe('sent');
+      expect(urlsSince(from)).toEqual(only('yy', ...pages('l1', 'l2', 'l3'), city, country));
+      const after = await turn();
+      expect(after.result).toBe('idle');
+    });
+
+    it('sends nothing when a language is removed, and nothing is owed in it', async () => {
+      locales = ACCOUNT_LOCALES;
+      const { from, result } = await turn();
+      expect(result).toBe('idle');
+      expect(urlsSince(from)).toEqual([]);
+      expect((await prisma.indexNowState.findUnique({ where: { id: 1 } }))?.locales).toEqual(
+        locales,
+      );
+    });
+
+    it('a page that changes after that goes in the current languages only', async () => {
+      await prisma.cruisingSpot.update({
+        where: { slug: slug('l1') },
+        data: { contentUpdatedAt: new Date('2026-11-21T12:00:00Z') },
+      });
+      const { from } = await turn();
+      expect(urlsSince(from)).toEqual(inEveryLanguage(...pages('l1'), city, country));
+    });
+
+    it('with no stored set it counts as the six old languages and sends pt-br once', async () => {
+      await prisma.indexNowState.deleteMany({});
+      locales = ACCOUNT_LOCALES;
+      const first = await turn();
+      expect(urlsSince(first.from)).toEqual(
+        only('pt-br', ...pages('l1', 'l2', 'l3'), city, country),
+      );
+      const second = await turn();
+      expect(urlsSince(second.from)).toEqual([]);
     });
   });
 

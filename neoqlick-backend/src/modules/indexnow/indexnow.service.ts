@@ -9,13 +9,17 @@ import { CruisingService } from '../cruising/cruising.service.js';
 import { IndexNowClient } from './indexnow.client.js';
 import { IndexNowRepository } from './indexnow.repository.js';
 import {
+  CRUISING_PAGE_LOCALES,
+  LEGACY_PAGE_LOCALES,
   SCAN_EVERY_MS,
+  addedLocales,
   changesBetween,
   chunk,
   listedPages,
   outcomeOf,
   pathsPerRequest,
   retryDelayMs,
+  sameLocales,
   urlsOf,
 } from './indexnow.rules.js';
 
@@ -84,6 +88,24 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
     const { items } = await this.cruising.sitemap();
     const changes = changesBetween(listedPages(items), await this.repository.all());
     await this.repository.queue(changes, now);
+    await this.syncLocales();
+  }
+
+  /** The languages every page is sent in; a test replaces it to add or remove one. */
+  pageLocales(): readonly string[] {
+    return CRUISING_PAGE_LOCALES;
+  }
+
+  /**
+   * When the languages differ from the ones last sent, every listed page owes the added ones (and
+   * nothing is owed for a removed one), then the new set is stored. Stored last and together with
+   * the owed languages, so a failure is repeated and a success is never repeated.
+   */
+  private async syncLocales(): Promise<void> {
+    const current = this.pageLocales();
+    const stored = (await this.repository.sentLocales()) ?? LEGACY_PAGE_LOCALES;
+    if (sameLocales(stored, current)) return;
+    await this.repository.applyLocales(current, addedLocales(stored, current));
   }
 
   /** Sends the queued addresses in requests of at most 10,000 URLs. */
@@ -94,8 +116,15 @@ export class IndexNowService implements OnApplicationBootstrap, OnApplicationShu
     const origin = this.config.webappUrl('cruising');
     const body = { host: new URL(origin).host, key, keyLocation: `${origin}/${key}.txt` };
     let result: IndexNowResult = 'sent';
-    for (const part of chunk(pending, pathsPerRequest())) {
-      const urlList = part.flatMap(({ path }) => urlsOf(origin, path));
+    const locales = this.pageLocales();
+    for (const part of chunk(pending, pathsPerRequest(locales))) {
+      const urlList = part.flatMap((page) =>
+        urlsOf(
+          origin,
+          page.path,
+          page.full ? locales : locales.filter((l) => page.owed.includes(l)),
+        ),
+      );
       let status: number | undefined;
       try {
         status = await this.client.submit(this.config.indexNowEndpoint, { ...body, urlList });

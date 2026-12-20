@@ -2,6 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PageChange, StoredPage } from './indexnow.rules.js';
 
+/** An address with a ping due. */
+export interface PendingPage {
+  path: string;
+  listed: boolean;
+  /** Queued: goes in every language. */
+  full: boolean;
+  /** The languages it owes when it is not `full`. */
+  owed: string[];
+}
+
 /** The job's memory: `indexnow_pages`. */
 @Injectable()
 export class IndexNowRepository {
@@ -31,13 +41,50 @@ export class IndexNowRepository {
     }
   }
 
-  /** The addresses whose ping is due, with whether each is still listed. */
-  pending(): Promise<{ path: string; listed: boolean }[]> {
-    return this.prisma.indexNowPage.findMany({
-      where: { queuedAt: { not: null } },
-      select: { path: true, listed: true },
-      orderBy: [{ queuedAt: 'asc' }, { path: 'asc' }],
+  /**
+   * The addresses with something due: `full` ones go in every language, the others only in their
+   * owed languages.
+   */
+  async pending(): Promise<PendingPage[]> {
+    const rows = await this.prisma.indexNowPage.findMany({
+      where: { OR: [{ queuedAt: { not: null } }, { owedLocales: { isEmpty: false } }] },
+      select: { path: true, listed: true, queuedAt: true, owedLocales: true },
+      orderBy: [{ queuedAt: { sort: 'asc', nulls: 'last' } }, { path: 'asc' }],
     });
+    return rows.map((row) => ({
+      path: row.path,
+      listed: row.listed,
+      full: row.queuedAt !== null,
+      owed: row.owedLocales,
+    }));
+  }
+
+  /** The languages the pages were last sent in, or null before the first scan stored them. */
+  async sentLocales(): Promise<string[] | null> {
+    const row = await this.prisma.indexNowState.findUnique({ where: { id: 1 } });
+    return row?.locales ?? null;
+  }
+
+  /**
+   * One transaction: every listed address owes the `added` languages (on top of what it already
+   * owed), nothing owes a language that is no longer in `current`, and `current` is remembered as
+   * what was sent. A failure leaves both as they were, so the next scan does it again.
+   */
+  async applyLocales(current: readonly string[], added: readonly string[]): Promise<void> {
+    const now = [...current];
+    const more = [...added];
+    await this.prisma.$transaction([
+      this.prisma.$executeRaw`
+        UPDATE indexnow_pages SET owed_locales = COALESCE((
+          SELECT array_agg(DISTINCT x ORDER BY x)
+          FROM unnest(CASE WHEN listed THEN owed_locales || ${more}::text[] ELSE owed_locales END) AS x
+          WHERE x = ANY(${now}::text[])), '{}')`,
+      this.prisma.indexNowState.upsert({
+        where: { id: 1 },
+        create: { id: 1, locales: now },
+        update: { locales: now },
+      }),
+    ]);
   }
 
   /** The ping of these addresses was accepted: a removal's row goes, the rest are no longer due. */
@@ -47,7 +94,7 @@ export class IndexNowRepository {
       this.prisma.indexNowPage.deleteMany({ where: { path: { in: [...paths] }, listed: false } }),
       this.prisma.indexNowPage.updateMany({
         where: { path: { in: [...paths] }, listed: true },
-        data: { queuedAt: null },
+        data: { queuedAt: null, owedLocales: [] },
       }),
     ]);
   }
