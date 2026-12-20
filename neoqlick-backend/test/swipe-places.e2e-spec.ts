@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PlacesUpstream } from '../src/modules/swipe/swipe-places.upstream.js';
 import { UpstreamPacer } from '../src/modules/cruising/map-tiles.rules.js';
@@ -7,7 +7,16 @@ import { same } from './flash-harness.js';
 import { bootPlaces, type PlacesHarness } from './places-harness.js';
 
 const HERE = { lat: 41.385, lon: 2.173 };
-const SENTINEL = { lat: -12.345, lon: 67.891 };
+
+/**
+ * A coordinate of 3 decimals (the API's limit) whose last digit is not 0, so its text is exactly
+ * what a scan looks for, and which is drawn on each run: no fixed value can match data by chance.
+ */
+function probe(minThousandths: number, maxThousandths: number): number {
+  let n = randomInt(minThousandths, maxThousandths);
+  if (n % 10 === 0) n += 1;
+  return n / 1000;
+}
 
 describe('Places: the two lookups (e2e)', () => {
   let h: PlacesHarness;
@@ -450,11 +459,16 @@ describe('Places: the two lookups (e2e)', () => {
   describe('what is never kept', () => {
     it('writes neither the position nor the text anywhere in the database or on disk', async () => {
       const who = await h.member();
-      const q = 'SENTINELQUERYTEXT';
-      await h.nearby(who, SENTINEL);
-      await h.search(who, { q, ...SENTINEL });
+      const sentinel = { lat: -probe(10_000, 80_000), lon: probe(100_000, 179_000) };
+      const token = randomUUID().replaceAll('-', '').toUpperCase();
+      const q = `SENTINEL${token}`;
+      const needles = [`${sentinel.lat}`, `${-sentinel.lat}`, `${sentinel.lon}`, q];
+      // What matches before the calls (the member's own rows, random data) is not the lookups'.
+      const before = new Set(await scan(h, needles));
+      await h.nearby(who, sentinel);
+      await h.search(who, { q, ...sentinel });
       await h.search(who, { q: `${q} again` });
-      expect(await scan(h, ['-12.345', '67.891', '12.345', q])).toEqual([]);
+      expect((await scan(h, needles)).filter((hit) => !before.has(hit))).toEqual([]);
       // The scan sees a position when there is one: write it where a scan must find it.
       await h.prisma.swipeFlash.create({
         data: {
@@ -468,8 +482,8 @@ describe('Places: the two lookups (e2e)', () => {
           expiresAt: new Date(Date.now() + 3600_000),
           placeKey: 'N1',
           placeName: 'Control',
-          placeLat: -12.345,
-          placeLon: 67.891,
+          placeLat: sentinel.lat,
+          placeLon: sentinel.lon,
           placeX: 0.5,
           placeY: 0.5,
           placeW: 0.2,
@@ -477,8 +491,10 @@ describe('Places: the two lookups (e2e)', () => {
           placeRot: 0,
         },
       });
-      const found = await scan(h, ['-12.345', '67.891']);
-      expect(found.some((hit) => hit.startsWith('swipe_flashes'))).toBe(true);
+      const found = await scan(h, needles);
+      expect(
+        found.filter((hit) => !before.has(hit)).some((hit) => hit.startsWith('swipe_flashes')),
+      ).toBe(true);
     });
   });
 });
@@ -495,7 +511,7 @@ export async function scan(h: PlacesHarness, needles: string[]): Promise<string[
         `SELECT count(*)::int AS n FROM "${table_name}" t WHERE t::text LIKE $1`,
         `%${needle}%`,
       );
-      if ((rows[0]?.n ?? 0) > 0) hits.push(`${table_name}: ${needle}`);
+      if ((rows[0]?.n ?? 0) > 0) hits.push(`${table_name}: ${needle} x${rows[0]?.n}`);
     }
   }
   const { readdir, readFile } = await import('node:fs/promises');
