@@ -16,6 +16,7 @@ server {
     add_header X-Robots-Tag "noindex, nofollow" always;
 
     client_max_body_size 1m;
+#@GZIP@
 
     location / {
         proxy_pass http://127.0.0.1:@WEB_PORT@;

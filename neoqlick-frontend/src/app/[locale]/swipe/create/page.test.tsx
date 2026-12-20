@@ -21,7 +21,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('@/i18n/ClientMessages', () => ({
-  APP_NAMESPACES: { swipe: ['Swipe'], swipeCompose: ['FlashComposer'] },
+  APP_NAMESPACES: { swipeCompose: ['FlashComposer', 'Swipe.upload'] },
   ClientMessages: ({ extra, children }: { extra: string[]; children: ReactNode }) => (
     <div data-extra={extra.join(',')}>{children}</div>
   ),
@@ -108,7 +108,7 @@ describe('the composer page', () => {
   it('hands the composer the upload folder address, the live count and the six languages’ words', async () => {
     state.mine = [flash('LIVE'), flash('LIVE'), flash('LIVE', past), flash('EXPIRED')];
     const html = await render('es');
-    expect(html).toContain('data-extra="Swipe,FlashComposer"');
+    expect(html).toContain('data-extra="FlashComposer,Swipe.upload"');
     expect(composer(html)).toMatchObject({
       uploadPath: '/es/swipe/api/flash',
       liveCount: 2,
