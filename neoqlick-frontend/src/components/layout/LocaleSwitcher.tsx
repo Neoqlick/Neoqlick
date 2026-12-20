@@ -52,7 +52,7 @@ export function LocaleSwitcher({
       <details className={[styles.menu, className ?? ''].filter(Boolean).join(' ')}>
         <summary
           className={styles.summary}
-          // The name starts with the visible text ("en", "pt-BR"), as WCAG 2.5.3 asks.
+          // The name starts with the visible text ("en", "br"), as WCAG 2.5.3 asks.
           aria-label={`${localeCode(locale)}: ${t('label')}, ${LOCALE_NAMES[locale as AppLocale]}`}
         >
           <span lang={HTML_LANG[locale as AppLocale]}>{localeCode(locale)}</span>

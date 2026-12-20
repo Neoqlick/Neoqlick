@@ -117,9 +117,12 @@ const INTL_LOCALES: Record<AppLocale, string> = {
   'pt-br': 'pt-BR',
 };
 
-/** A language as the switcher's button writes it: `pt-BR` for Brazilian Portuguese, the others as they are. */
+/**
+ * A language as the switcher's button writes it: two letters. Brazilian Portuguese is `br` (the
+ * menu names it in full): `PT-BR` is wider than the header's room on a 360 px phone.
+ */
 export function localeCode(locale: string): string {
-  return locale === 'pt-br' ? 'pt-BR' : locale;
+  return locale === 'pt-br' ? 'br' : locale;
 }
 
 /** The language tag dates and numbers are written with (British English for English). */

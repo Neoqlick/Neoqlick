@@ -5,6 +5,7 @@ import {
   intlLocale,
   localeFor,
   localeOf,
+  localeCode,
   localeRedirect,
   LOCALE_NAMES,
   requestLocales,
@@ -12,6 +13,12 @@ import {
 import { routeWebapp } from './webapps';
 
 describe('languages per host', () => {
+  it('writes each language on the switcher’s button in two letters', () => {
+    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt'])
+      expect(localeCode(locale)).toBe(locale);
+    expect(localeCode('pt-br')).toBe('br');
+  });
+
   it('reads the locale prefix and the section after it', () => {
     expect(localeOf('/fr/map')).toEqual({ locale: 'fr', section: 'map' });
     expect(localeOf('/pt')).toEqual({ locale: 'pt', section: '' });

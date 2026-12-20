@@ -242,7 +242,7 @@ test('the three screens fit the phone in every language: no sideways scroll, not
         // The next button is the last one of the editor's top or bottom bar.
         await page
           .locator('dialog[open] button', {
-            hasText: /^(Next|Siguiente|Suivant|Weiter|Avanti|Seguinte)$/,
+            hasText: /^(Next|Siguiente|Suivant|Weiter|Avanti|Seguinte|Próximo)$/,
           })
           .click();
         await expect(
