@@ -2304,7 +2304,7 @@ Public pages carry metadata, canonical, hreflang, JSON-LD where useful (`FAQPage
 |---|---|
 | City | it has at least 3 published (LIVE) spots |
 | Country | it has at least one indexed city, or at least 3 published spots in all |
-| Spot | it is LIVE (the API serves no other: a hidden, pending, rejected or removed spot is a 404) and its description has at least 80 characters once edge blanks are trimmed, or it has at least one LIVE review. Spots have no public photos, so a photo is not a way in |
+| Spot | it is LIVE (the API serves no other: a hidden, pending, rejected or removed spot is a 404) and its description has at least 40 characters once edge blanks are trimmed, or it has at least one LIVE review. The bar is low on purpose: a venue page carries its name, type, place on the map and hours, and people search venues by name. Spots have no public photos, so a photo is not a way in |
 
 A page below its threshold stays open to everyone and is still linked from the pages above and beside it, but it sends `robots: noindex, follow` (as the filtered city views already do), is left out of the sitemap, and keeps its own canonical and hreflang. Cities with hand-written content are not an exception: they qualify by their spots like any other. The count a page uses is the one it shows, so a page and its sitemap entry agree.
 

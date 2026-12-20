@@ -10,7 +10,7 @@ export const MIN_CITY_SPOTS = 3;
 export const MIN_COUNTRY_SPOTS = 3;
 
 /** A spot page is indexed from a description of this many characters (without edge blanks). */
-export const MIN_SPOT_DESCRIPTION = 80;
+export const MIN_SPOT_DESCRIPTION = 40;
 
 export function isCityIndexable(spotCount: number): boolean {
   return spotCount >= MIN_CITY_SPOTS;

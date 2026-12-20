@@ -65,7 +65,7 @@ describe('the spot page’s index rule', () => {
   });
 
   it('is noindex, follow with a short description and no review, and keeps its canonical', async () => {
-    api.spot = spot({ description: 'Sauna gay. Carrer del Cardenal Payá, Alicante.' });
+    api.spot = spot({ description: 'Sauna gay en Alicante.' });
     const meta = await generateMetadata({
       params: Promise.resolve({ locale: 'en', slug: 'el-parque' }),
     });
@@ -83,18 +83,18 @@ describe('the spot page’s index rule', () => {
     expect(await robotsOf()).toEqual({ index: false, follow: true });
   });
 
-  it('is indexed with a description of 80 characters', async () => {
-    api.spot = spot({ description: 'a'.repeat(80) });
+  it('is indexed with a description of 40 characters', async () => {
+    api.spot = spot({ description: 'a'.repeat(40) });
     expect(await robotsOf()).toBeUndefined();
-    api.spot = spot({ description: 'a'.repeat(79) });
+    api.spot = spot({ description: 'a'.repeat(39) });
     expect(await robotsOf()).toEqual({ index: false, follow: true });
   });
 
   it('counts characters, not UTF-16 units, so an emoji is one (as the API counts)', async () => {
-    // 79 emoji are 158 units but 79 characters: below the threshold; 80 reach it.
-    api.spot = spot({ description: '😀'.repeat(79) });
+    // 39 emoji are 78 units but 39 characters: below the threshold; 40 reach it.
+    api.spot = spot({ description: '😀'.repeat(39) });
     expect(await robotsOf()).toEqual({ index: false, follow: true });
-    api.spot = spot({ description: '😀'.repeat(80) });
+    api.spot = spot({ description: '😀'.repeat(40) });
     expect(await robotsOf()).toBeUndefined();
   });
 
