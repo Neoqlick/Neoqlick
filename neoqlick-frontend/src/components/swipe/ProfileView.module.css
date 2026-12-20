@@ -51,7 +51,7 @@
   padding: var(--space-2) var(--space-4);
   border: none;
   border-radius: var(--radius-pill);
-  background: rgb(255 255 255 / 92%);
+  background: color-mix(in srgb, var(--color-white) 92%, transparent);
   color: var(--color-ink);
   font: inherit;
   font-weight: 600;
@@ -83,7 +83,7 @@
   border-radius: 50%;
   background: var(--color-ink);
   color: var(--color-white);
-  font-size: 1.6rem;
+  font-size: var(--text-title-lg);
   line-height: 1;
   cursor: pointer;
 }
@@ -96,7 +96,7 @@
 .reveal:focus-visible {
   outline: 3px solid var(--color-white);
   outline-offset: 2px;
-  box-shadow: 0 0 0 7px var(--color-ink);
+  box-shadow: var(--ring-on-photo);
 }
 
 .prev {
@@ -148,7 +148,7 @@
 
 .name {
   font-family: var(--font-family-display);
-  font-size: 1.5rem;
+  font-size: var(--text-title-lg);
   font-weight: 600;
   line-height: 1.2;
   margin: 0;
@@ -186,6 +186,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .blurred {
-    transition: filter 0.2s ease;
+    transition: filter var(--transition-base);
   }
 }

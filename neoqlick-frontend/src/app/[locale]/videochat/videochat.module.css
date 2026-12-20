@@ -2,9 +2,9 @@
 
 /* "Install the app". */
 .install {
-  margin-top: 1.5rem;
+  margin-top: var(--space-6);
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   justify-items: start;
 }
 
@@ -73,8 +73,8 @@
 }
 
 .contactInterests li {
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.1rem var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--surface-soft);
   font-size: var(--text-meta);
 }
@@ -88,7 +88,7 @@
 }
 
 .presence_online {
-  background: #1f9d55;
+  background: var(--color-online);
 }
 
 .presence_busy {
@@ -110,7 +110,7 @@
   align-items: center;
   min-height: 2.5rem;
   padding: 0 var(--space-4);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-brand);
   color: var(--color-white);
   font-weight: 600;

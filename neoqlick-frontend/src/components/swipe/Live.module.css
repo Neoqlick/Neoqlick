@@ -180,7 +180,7 @@
     transparent
   );
   pointer-events: none;
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 
 .thumb {
@@ -197,7 +197,7 @@
   display: grid;
   place-items: center;
   font-family: var(--font-family-display);
-  font-size: 2.75rem;
+  font-size: var(--text-glyph);
   font-weight: 700;
   color: var(--link-strong);
   background: linear-gradient(135deg, var(--surface-soft), var(--surface-app));
@@ -216,7 +216,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  z-index: 2;
+  z-index: var(--z-float);
 }
 
 .liveBadge {
@@ -239,7 +239,7 @@
   border-radius: 50%;
   background: var(--surface);
   flex: none;
-  animation: livePulse 1.6s ease-in-out infinite;
+  animation: livePulse var(--duration-pulse) ease-in-out infinite;
 }
 
 @keyframes livePulse {
@@ -263,7 +263,7 @@
 .viewerPill {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 0.2rem 0.55rem;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-ink) 74%, transparent);
@@ -276,7 +276,7 @@
 .cardBody {
   display: grid;
   align-content: start;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: var(--space-3);
 }
 
@@ -431,7 +431,7 @@
   border-radius: var(--radius-pill);
   background: var(--danger);
   color: var(--color-white);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -538,7 +538,7 @@
 .choice:has(input:checked) {
   border-color: var(--color-brand);
   background: var(--surface-soft);
-  box-shadow: 0 0 0 1px var(--color-brand);
+  box-shadow: var(--ring-selected);
 }
 
 .tick {
@@ -641,7 +641,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   flex-wrap: wrap;
-  z-index: 2;
+  z-index: var(--z-float);
 }
 
 .hostChip {
@@ -651,7 +651,7 @@
   min-height: 2.75rem;
   max-width: 100%;
   min-width: 0;
-  padding: 0 0.75rem 0 0.35rem;
+  padding: 0 var(--space-3) 0 0.35rem;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-ink) 72%, transparent);
   backdrop-filter: blur(8px);
@@ -708,7 +708,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  z-index: 2;
+  z-index: var(--z-float);
 }
 
 .stageControlsGroup {
@@ -725,7 +725,7 @@
   flex-direction: column-reverse;
   gap: 0.35rem;
   pointer-events: none;
-  z-index: 3;
+  z-index: var(--z-float-top);
 }
 
 @media (min-width: 40rem) {
@@ -735,8 +735,8 @@
 }
 
 .floatingEmoji {
-  font-size: 1.75rem;
-  animation: floatUp 1.8s ease-out forwards;
+  font-size: var(--text-stat);
+  animation: floatUp var(--duration-ping) ease-out forwards;
 }
 
 @keyframes floatUp {
@@ -864,7 +864,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--surface-app);
-  font-size: 1.25rem;
+  font-size: var(--text-title);
   cursor: pointer;
   transition:
     border-color var(--transition-fast),

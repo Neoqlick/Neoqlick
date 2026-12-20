@@ -57,6 +57,7 @@ import {
   type ReactionKind,
 } from '@/lib/swipe-flash';
 import { canHighlight } from '@/lib/swipe-highlights';
+import { Icon } from '@/components/ui/Icon';
 import { HighlightPicker } from './HighlightPicker';
 import { PhotoAvatar } from './PhotoAvatar';
 import { ReportForm } from './ReportForm';
@@ -163,68 +164,6 @@ function ageText(t: ReturnType<typeof useTranslations>, ageHours: number | null)
   if (ageHours === null) return null;
   return ageHours <= 0 ? t('ageNow') : t('ageHours', { hours: ageHours });
 }
-
-const Icon = {
-  heart: (
-    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
-      <path
-        d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ),
-  heartOn: (
-    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
-      <path
-        d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"
-        fill="currentColor"
-      />
-    </svg>
-  ),
-  eye: (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-      <path
-        d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="12" r="3" fill="currentColor" />
-    </svg>
-  ),
-  pause: (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
-    </svg>
-  ),
-  play: (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M8 5v14l11-7z" />
-    </svg>
-  ),
-  more: (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <circle cx="5" cy="12" r="2" fill="currentColor" />
-      <circle cx="12" cy="12" r="2" fill="currentColor" />
-      <circle cx="19" cy="12" r="2" fill="currentColor" />
-    </svg>
-  ),
-  close: (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <path
-        d="M6 6l12 12M18 6L6 18"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  ),
-};
 
 /** A key held down must not activate Open again and again (it would spend an ONCE Flash). */
 function ignoreRepeat(event: React.KeyboardEvent) {
@@ -1280,7 +1219,7 @@ function Stage({
                 aria-label={state.paused ? t('play') : t('pause')}
                 onClick={() => dispatch({ t: 'togglePause' })}
               >
-                {state.paused ? Icon.play : Icon.pause}
+                <Icon name={state.paused ? 'play' : 'pause'} size="lg" />
               </Button>
               <Button
                 variant="ghost"
@@ -1299,7 +1238,7 @@ function Stage({
                   }
                 }}
               >
-                {Icon.more}
+                <Icon name="more" size="lg" />
               </Button>
               <Button
                 href={backHref}
@@ -1309,7 +1248,7 @@ function Stage({
                 onDark
                 aria-label={t('close')}
               >
-                {Icon.close}
+                <Icon name="close" size="lg" />
               </Button>
             </div>
           </div>
@@ -1363,7 +1302,7 @@ function Stage({
                   onClick={openHighlight}
                 >
                   <span className={styles.highlightIcon} aria-hidden="true">
-                    {Icon.heart}
+                    <Icon name="heart" size="lg" />
                   </span>
                   <span aria-hidden="true">{th('button')}</span>
                 </button>
@@ -1422,7 +1361,7 @@ function Stage({
                   react('HEART');
                 }}
               >
-                {myReaction === 'HEART' ? Icon.heartOn : Icon.heart}
+                <Icon name={myReaction === 'HEART' ? 'heartFilled' : 'heart'} size="lg" />
               </button>
               {barFocus || pickerOpen || replyText ? (
                 <div className={styles.picker}>
@@ -1608,7 +1547,7 @@ function Stage({
                     tabIndex={-1}
                     className={styles.sheetTitle}
                   >
-                    {Icon.eye}
+                    <Icon name="eye" />
                     {t('activity')}
                   </h2>
                   {ownViewers ? (
@@ -1622,7 +1561,7 @@ function Stage({
                   aria-label={t('activityClose')}
                   onClick={closePanel}
                 >
-                  {Icon.close}
+                  <Icon name="close" size="lg" />
                 </Button>
               </div>
               {sheetError ? (
@@ -1675,7 +1614,7 @@ function Stage({
                             setAsking(null);
                           }}
                         >
-                          {Icon.more}
+                          <Icon name="more" size="lg" />
                         </Button>
                       )}
                       {menuRow === row.ref && asking !== row.ref ? (

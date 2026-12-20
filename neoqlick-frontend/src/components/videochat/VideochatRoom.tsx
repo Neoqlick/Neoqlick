@@ -10,15 +10,7 @@ import {
   type FormEvent,
 } from 'react';
 import { Button } from '@/components/ui/Button';
-import {
-  CameraIcon,
-  CameraOffIcon,
-  ExpandIcon,
-  FlipIcon,
-  MicIcon,
-  MicOffIcon,
-  ShrinkIcon,
-} from './CallIcons';
+import { Icon } from '@/components/ui/Icon';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import { Link } from '@/i18n/navigation';
 import { AdZone } from './AdZone';
@@ -2674,7 +2666,11 @@ export function VideochatRoom({
                   className={sharedInterests.has(interest) ? styles.sharedInterest : undefined}
                   title={sharedInterests.has(interest) ? t('shared') : undefined}
                 >
-                  {sharedInterests.has(interest) ? '★ ' : ''}
+                  {sharedInterests.has(interest) ? (
+                    <>
+                      <Icon name="starFilled" size="sm" />{' '}
+                    </>
+                  ) : null}
                   {isInterest(interest) ? ti(interest) : interest}
                 </li>
               ))}
@@ -2760,7 +2756,7 @@ export function VideochatRoom({
               aria-label={t('mute')}
               title={micOn ? t('mute') : t('unmute')}
             >
-              {micOn ? <MicIcon /> : <MicOffIcon />}
+              <Icon name={micOn ? 'mic' : 'micOff'} size="lg" />
             </Button>
             <Button
               variant="secondary"
@@ -2772,7 +2768,7 @@ export function VideochatRoom({
               aria-label={t('cameraOff')}
               title={camOn ? t('cameraOff') : t('cameraOn')}
             >
-              {camOn ? <CameraIcon /> : <CameraOffIcon />}
+              <Icon name={camOn ? 'video' : 'videoOff'} size="lg" />
             </Button>
             {canSwitch ? (
               <Button
@@ -2784,7 +2780,7 @@ export function VideochatRoom({
                 aria-label={t('switchCamera')}
                 title={t('switchCamera')}
               >
-                <FlipIcon />
+                <Icon name="flip" size="lg" />
               </Button>
             ) : null}
             <Button
@@ -2798,7 +2794,7 @@ export function VideochatRoom({
               aria-label={t('fullScreen')}
               title={immersive ? t('exitFullScreen') : t('fullScreen')}
             >
-              {immersive ? <ShrinkIcon /> : <ExpandIcon />}
+              <Icon name={immersive ? 'shrink' : 'expand'} size="lg" />
             </Button>
             <span className={styles.rowBreak} />
             <Button
@@ -2809,7 +2805,7 @@ export function VideochatRoom({
               disabled={!hadPartner || !inRoom || liked || waitingOnCall}
               aria-pressed={liked}
             >
-              ♥ {t('like')}
+              <Icon name="heartFilled" size="sm" /> {t('like')}
             </Button>
             <Button
               size="sm"

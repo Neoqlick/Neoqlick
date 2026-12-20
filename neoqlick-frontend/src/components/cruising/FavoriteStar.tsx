@@ -6,6 +6,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { listCruisingFavorites } from '@/lib/api/cruising';
 import { isFavorite } from '@/lib/cruising';
 import styles from './Cruising.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 /**
  * The star of a spot page, for members who have entered: saves the spot as a
@@ -33,7 +34,7 @@ export async function FavoriteStar({
   return (
     <ActionForm action={favoriteAction.bind(null, locale, spotId, !saved)} className={styles.star}>
       <SubmitButton variant={saved ? 'primary' : 'secondary'} size="sm" pendingLabel={t('saving')}>
-        <span aria-hidden="true">{saved ? '★' : '☆'}</span> {saved ? t('remove') : t('save')}
+        <Icon name={saved ? 'starFilled' : 'star'} size="sm" /> {saved ? t('remove') : t('save')}
       </SubmitButton>
       {saved ? <small className={styles.muted}>{t('removeHint')}</small> : null}
     </ActionForm>

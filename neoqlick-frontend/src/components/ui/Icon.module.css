@@ -1,0 +1,26 @@
+/* Icons: one box per size, never shrunk by a flex row; the colour is the text's. Beside a text
+   the box sits on the text's baseline, a little below it, as a letter with a descender does. */
+.icon {
+  flex: none;
+  vertical-align: -0.125em;
+}
+
+.sm {
+  width: 1rem;
+  height: 1rem;
+}
+
+.md {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.lg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.xl {
+  width: 2rem;
+  height: 2rem;
+}

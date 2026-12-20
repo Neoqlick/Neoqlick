@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import styles from './Landing.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 /** The 18+ apps' landing: the hero (text, then illustration) and what follows, in one column. */
 export function LandingPage({ children }: { children: ReactNode }) {
@@ -87,20 +88,7 @@ export function LandingPoints({
       <ul className={`${styles.reset} ${styles.points}`} role="list">
         {points.map((point) => (
           <li key={point} className={styles.point}>
-            <svg
-              className={styles.pointIcon}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <circle cx="12" cy="12" r="10" strokeOpacity="0.35" />
-              <path d="M7.5 12.5l3 3 6-6.5" />
-            </svg>
+            <Icon name="checkCircle" size="lg" className={styles.pointIcon} />
             <span>{point}</span>
           </li>
         ))}

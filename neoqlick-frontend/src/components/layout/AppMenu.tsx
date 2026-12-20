@@ -18,6 +18,7 @@ import { AppMenuDrawer, AppMenuLink } from './AppMenuDrawer';
 import { AppSwitcherSlot } from './AppSwitcherSlot';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import styles from './AppMenu.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 /** Each app's own message namespace (its brand and its "Sign out"). */
 export const APP_MESSAGES: Record<Webapp, string> = {
@@ -82,9 +83,7 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
                 <span>{user.name}</span>
                 {verified ? (
                   <span className={styles.verified}>
-                    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                      <path d="M8 0l2.1 1.5 2.6-.1.9 2.4 2.1 1.6-.8 2.5.8 2.5-2.1 1.6-.9 2.4-2.6-.1L8 16l-2.1-1.5-2.6.1-.9-2.4L.3 10.6l.8-2.6-.8-2.5 2.1-1.6.9-2.4 2.6.1L8 0zm-1 10.6l4.6-4.6-1-1L7 8.6 5.4 7l-1 1L7 10.6z" />
-                    </svg>
+                    <Icon name="verified" size="sm" />
                     {t('AppMenu.card.verified')}
                   </span>
                 ) : null}

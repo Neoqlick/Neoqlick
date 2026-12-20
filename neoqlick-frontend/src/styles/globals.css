@@ -20,7 +20,7 @@ body {
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-family-body);
-  font-size: 1.0625rem;
+  font-size: var(--text-prose);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -166,9 +166,9 @@ html[data-app-menu-open] {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 1rem;
-  border-radius: 8px;
-  z-index: 100;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  z-index: var(--z-overlay);
 }
 
 .skip-link:focus {
@@ -210,8 +210,8 @@ html[data-app-menu-open] {
   }
 
   body {
-    background: #fff;
-    color: #160f2b;
+    background: var(--color-white);
+    color: var(--color-ink);
   }
 }
 
@@ -236,8 +236,8 @@ html[data-app-menu-open] {
 
   input[type='file']::file-selector-button {
     min-height: 44px;
-    margin-right: 0.75rem;
-    padding: 0 1rem;
+    margin-right: var(--space-3);
+    padding: 0 var(--space-4);
     border: 1.5px solid var(--line-strong);
     border-radius: var(--radius-pill);
     background: var(--surface-raised);

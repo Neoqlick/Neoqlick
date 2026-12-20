@@ -15,6 +15,7 @@ import { MAX_LIVE_FLASHES } from '@/lib/flash-composer/limits';
 import type { PhotoFailure } from '@/lib/flash-composer/photo-io';
 import styles from './Composer.module.css';
 import { useCamera } from './useCamera';
+import { Icon } from '@/components/ui/Icon';
 
 type CameraStepProps = {
   active: boolean;
@@ -146,12 +147,12 @@ export function CameraStep({
             aria-pressed={torchOn}
             aria-label={t('camera.torch')}
           >
-            <span aria-hidden="true">☼</span>
+            <Icon name="sun" />
           </Button>
         ) : null}
         {canFlip && live ? (
           <Button variant="ghost" onDark iconOnly onClick={flip} aria-label={t('camera.flip')}>
-            <span aria-hidden="true">⟲</span>
+            <Icon name="flip" />
           </Button>
         ) : null}
       </div>
@@ -191,15 +192,7 @@ export function CameraStep({
           onClick={() => file.current?.click()}
           disabled={busy || !ready}
         >
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-            <path
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"
-            />
-          </svg>
+          <Icon name="image" />
           <span>{t('camera.gallery')}</span>
         </Button>
         <button

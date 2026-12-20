@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -81,7 +81,6 @@ const SEMANTIC: [string, string, number][] = [
   ['accent-text', 'surface-raised', 3],
   ['accent-text', 'surface-soft', 3],
   ['on-inverse', 'inverse', 4.5],
-  ['on-inverse', 'inverse-hover', 4.5],
   ['line-strong', 'surface', 1.3],
   ...STATES.flatMap((state): [string, string, number][] => [
     [state, `${state}-bg`, 4.5],
@@ -113,5 +112,59 @@ describe('Light-only theme', () => {
     expect(css).not.toContain('prefers-color-scheme: dark');
     expect(css).not.toContain("data-theme='dark'");
     expect(css).not.toContain('color-scheme: dark');
+  });
+});
+
+/** Every stylesheet but tokens.css, with its comments stripped. */
+function stylesheets(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return stylesheets(path);
+    return entry.name.endsWith('.css') && entry.name !== 'tokens.css' ? [path] : [];
+  });
+}
+
+/** A `var(--name)` that ends in a plain hex colour in tokens.css, or null (a gradient, a mix). */
+function colourOf(value: string): string | null {
+  let current = value.trim();
+  for (let depth = 0; depth < 8; depth += 1) {
+    const reference = /^var\((--[\w-]+)\)$/.exec(current);
+    if (!reference) break;
+    const next = new RegExp(`${reference[1]}:\\s*([^;]+);`).exec(css);
+    if (!next) return null;
+    current = next[1]!.trim();
+  }
+  return /^#[0-9a-fA-F]{6}$/.test(current) ? current : null;
+}
+
+describe('Contrast of the pairs the stylesheets use', () => {
+  // A rule that sets both `color` and `background` from tokens: that pair is on screen.
+  const pairs = new Map<string, string>();
+  for (const path of stylesheets(join(process.cwd(), 'src'))) {
+    const sheet = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const rule of sheet.matchAll(/\{([^{}]*)\}/g)) {
+      const foreground = /(?:^|[;\s])color:\s*(var\(--[\w-]+\))/.exec(rule[1]!)?.[1];
+      const background = /background(?:-color)?:\s*(var\(--[\w-]+\))/.exec(rule[1]!)?.[1];
+      if (foreground && background) pairs.set(`${foreground} on ${background}`, path);
+    }
+  }
+
+  it('finds the pairs', () => {
+    expect(pairs.size).toBeGreaterThan(30);
+  });
+
+  it('are all at least 4.5:1, the AA ratio for text', () => {
+    const failing = [...pairs]
+      .map(([pair]) => pair.split(' on '))
+      .map(([foreground, background]) => ({
+        pair: `${foreground} on ${background}`,
+        a: colourOf(foreground!),
+        b: colourOf(background!),
+      }))
+      .filter(({ a, b }) => a && b)
+      .map(({ pair, a, b }) => ({ pair, ratio: contrast(a!, b!) }))
+      .filter(({ ratio }) => ratio < 4.5)
+      .map(({ pair, ratio }) => `${pair}: ${ratio.toFixed(2)}`);
+    expect(failing).toEqual([]);
   });
 });

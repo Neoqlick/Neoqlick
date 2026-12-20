@@ -11,13 +11,13 @@
   --color-accent-soft: #ffd1db; /* highlight on violet backgrounds */
   --color-grape: #2b0f4d; /* the lens of the mark */
   --color-night: #1a1033; /* dark surfaces */
+  --color-black: #000000; /* behind video */
 
   /* Supporting colors (from the approved landing design) */
   --color-white: #ffffff;
   --color-ink-hover: #2d2147;
   --color-muted-on-ink: #cfc7e3;
   --color-code-text: #e9e4ec;
-  --color-code-comment: #8f879c;
   --color-code-dot: #3a3346;
   /* Fixed state colours: fills that carry white text and dots. The themed text colours are below. */
   --color-success: #13795b;
@@ -26,6 +26,11 @@
   --color-warning: #8a5300;
   --color-success-soft: #e6f5ef; /* a live dot on a dark chip */
   --color-info: #2f5fb4; /* calm states: planned maintenance (also the status badge's colour) */
+  --color-online: #1f9d55; /* presence dots: online (a dot, never text) */
+  --color-away: #f5a524; /* presence dots: away (a dot, never text) */
+  /* Shades over video and photos, from the ink: a label or a control sits on them in white. */
+  --scrim: color-mix(in srgb, var(--color-ink) 70%, transparent);
+  --scrim-strong: color-mix(in srgb, var(--color-ink) 78%, transparent);
 
   /* The brand's symbol as an image (empty states). */
   --brand-symbol: url('/neoqlick/svg/neoqlick-symbol.svg');
@@ -49,7 +54,6 @@
   --focus: #7c3aed;
   --accent-text: #e23c63; /* coral for text and icons; text on a coral fill is ink */
   --inverse: #160f2b; /* a filled control that stands out (selected pill, ink button) */
-  --inverse-hover: #2d2147;
   --on-inverse: #ffffff;
   --success: #13795b;
   --success-bg: #e6f5ef;
@@ -78,12 +82,19 @@
   --text-h1: clamp(1.75rem, 1.25rem + 2vw, 2.5rem); /* every page title */
   --text-h2: clamp(1.375rem, 1.1rem + 1vw, 1.75rem); /* section titles */
   --text-h3: 1.125rem;
+  --text-title: 1.25rem; /* dialog and sheet titles, names, numbers in a card */
+  --text-title-lg: 1.5rem; /* a person's name, a step number, an icon-sized glyph */
+  --text-stat: 1.75rem; /* a number that is the point of its card */
+  --text-stat-lg: 2rem;
+  --text-glyph: 2.5rem; /* an emoji or an initial standing for a picture */
   --text-lead: clamp(1rem, 0.9rem + 0.4vw, 1.125rem);
   --text-body: 1rem;
+  --text-prose: 1.0625rem; /* the page's own text and long articles */
   --text-ui: 0.9375rem; /* 15px: controls and card text */
   --text-sm: 0.875rem;
   --text-meta: 0.8125rem; /* 13px: dense labels */
   --text-xs: 0.75rem;
+  --text-2xs: 0.6875rem; /* 11px: counters and tags in a badge */
 
   /* Spacing scale */
   --space-1: 0.25rem;
@@ -98,7 +109,8 @@
   --space-16: 4rem;
   --space-section: clamp(3rem, 2rem + 4vw, 5rem);
 
-  /* Radius: sm chips and inline code, md fields and rows, lg cards and panels, pill buttons */
+  /* Radius: xs keys and thin bars, sm chips and inline code, md fields and rows, lg cards and panels, pill buttons */
+  --radius-xs: 4px; /* keys, thin bars and swatches */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 24px;
@@ -133,10 +145,44 @@
   --shadow-md: 0 6px 24px rgba(22, 15, 43, 0.08);
   --shadow-popover: 0 8px 24px rgb(20 16 31 / 12%);
   --shadow-marker: 0 1px 3px rgba(22, 15, 43, 0.3); /* map markers: small, so many overlapping stay legible */
+  --shadow-sheet: 0 -8px 24px color-mix(in srgb, var(--color-ink) 55%, transparent); /* a sheet over the viewer */
+  --shadow-lift-brand: 0 6px 18px color-mix(in srgb, var(--color-brand) 28%, transparent);
+  --shadow-lift-accent: 0 6px 18px color-mix(in srgb, var(--color-accent) 32%, transparent);
+  --text-shadow-photo: 0 1px 3px color-mix(in srgb, var(--color-night) 85%, transparent); /* text over a photo */
+  /* Rings drawn as a shadow: a focus ring that clears a dark or photo surface, a selected choice. */
+  --ring-on-dark: 0 0 0 6px var(--color-night);
+  --ring-on-photo: 0 0 0 7px var(--color-ink);
+  --ring-brand: 0 0 0 5px var(--color-brand);
+  --ring-selected: 0 0 0 1px var(--link);
+  --ring-live: 0 0 0 3px var(--success-bg);
+  /* The active tab's edge in a side or a top bar. */
+  --edge-side: inset 3px 0 0 var(--link);
+  --edge-bottom: inset 0 -3px 0 var(--link);
+
+  /* Layers, from the bottom: a map's own stack, a raised child, a toolbar over a map, a sticky
+     bar, a menu, the tab bar, the tour, a drawer, a popover, then full-screen layers. */
+  --z-under: 0;
+  --z-raised: 1;
+  --z-float: 2;
+  --z-float-top: 3;
+  --z-sticky: 4;
+  --z-menu: 5;
+  --z-bar: 10;
+  --z-tour: 15;
+  --z-drawer: 20;
+  --z-popover: 30;
+  --z-overlay: 100;
 
   /* Motion */
+  --duration-slow: 0.3s;
+  --duration-base: 0.22s;
   --transition-fast: 0.15s;
-  --transition-base: 0.22s ease;
+  --transition-base: var(--duration-base) ease;
+  --transition-tick: 0.1s linear; /* a bar or a card that follows the finger or the clock */
+  /* Looping and one-off animations that two places share. */
+  --duration-pulse: 1.6s;
+  --duration-ping: 1.8s;
+  --duration-float: 2.4s;
 }
 
 @media (max-width: 40rem) {

@@ -1,5 +1,5 @@
 .alert {
-  padding: 0.85rem 1rem;
+  padding: 0.85rem var(--space-4);
   border-radius: var(--radius-md);
   font-size: var(--text-ui);
   border: 1px solid transparent;

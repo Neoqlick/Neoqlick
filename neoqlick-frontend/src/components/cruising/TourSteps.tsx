@@ -6,6 +6,7 @@ import { ActionForm, type FormAction } from '@/components/app/ActionForm';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import styles from './CruisingTour.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 /**
  * A phone too short for the sheet and a quarter of the map above it: the tour opens folded to its
@@ -97,19 +98,7 @@ export function TourSteps({
           aria-label={t('toggle')}
           onClick={() => setChosen(!open)}
         >
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d={open ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} />
-          </svg>
+          <Icon name={open ? 'chevronDown' : 'chevronUp'} />
         </button>
       </div>
       <div id="cruising-tour-step" className={styles.step} hidden={!open}>

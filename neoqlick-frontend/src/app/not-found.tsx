@@ -19,9 +19,18 @@ export default async function RootNotFound() {
     <html lang={locale} className={fontVariables}>
       <head>
         <meta name="color-scheme" content="light" />
-        <meta name="theme-color" content="#ffffff" />
-        <link rel="icon" href={BRAND.icons.icon[0].url} sizes="any" />
-        <link rel="icon" href={BRAND.icons.icon[1].url} type="image/svg+xml" />
+        <meta name="theme-color" content={BRAND.chromeColor} />
+        {BRAND.icons.icon.map((icon) => (
+          <link
+            key={icon.url}
+            rel="icon"
+            href={icon.url}
+            sizes={'sizes' in icon ? icon.sizes : undefined}
+            type={'type' in icon ? icon.type : undefined}
+          />
+        ))}
+        <link rel="apple-touch-icon" href={BRAND.icons.apple} />
+        <link rel="manifest" href="/manifest.webmanifest" />
       </head>
       <body>
         <ClientMessages locale={locale}>

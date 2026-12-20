@@ -18,7 +18,7 @@
 
 .bar :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), select) {
   min-height: 44px;
-  padding-block: 0.5rem;
+  padding-block: var(--space-2);
 }
 
 /* The search box grows, with room for its placeholder ("Name, email or company…"). */

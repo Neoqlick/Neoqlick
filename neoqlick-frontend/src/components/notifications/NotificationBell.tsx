@@ -7,6 +7,7 @@ import { announcement, bellCount, notificationsHref } from '@/lib/notifications'
 import type { Webapp } from '@/lib/webapps';
 import { refreshCounts, subscribeCounts } from './counts-feed';
 import styles from './NotificationBell.module.css';
+import { Icon } from '@/components/ui/Icon';
 
 type NotificationBellProps = {
   app: Webapp;
@@ -67,16 +68,7 @@ export function NotificationBell({ app, initial, endpoint }: NotificationBellPro
           count ? (unread > 99 ? t('bellMany') : t('bellUnread', { count: unread })) : t('bell')
         }
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-          <path
-            d="M12 3a6 6 0 0 0-6 6v3.6L4.3 15.4A1 1 0 0 0 5.2 17h13.6a1 1 0 0 0 .9-1.6L18 12.6V9a6 6 0 0 0-6-6Zm-2.5 15a2.5 2.5 0 0 0 5 0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Icon name="bell" />
         {count ? (
           <span className={styles.count} aria-hidden="true">
             {count}

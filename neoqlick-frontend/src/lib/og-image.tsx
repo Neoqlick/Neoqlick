@@ -2,19 +2,20 @@ import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
+import { BRAND_COLORS } from '@/lib/brand';
 
 /** Size social networks expect for a large preview card. */
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
 
-const COLORS = { white: '#FFFFFF' };
+const COLORS = { white: BRAND_COLORS.white };
 
 /** Neoqlick's card: night, the two circles and its lens, Montserrat. */
 const NEOQLICK = {
-  night: '#1A1033',
-  violet: '#A78BFA',
-  coral: '#FF5A7A',
-  grape: '#2B0F4D',
-  soft: '#CFC7E3',
+  night: BRAND_COLORS.night,
+  violet: BRAND_COLORS.lavender,
+  coral: BRAND_COLORS.coral,
+  grape: BRAND_COLORS.grape,
+  soft: BRAND_COLORS.mutedOnInk,
 };
 
 type FontSpec = { name: string; file: string; weight: 400 | 500 | 700 };

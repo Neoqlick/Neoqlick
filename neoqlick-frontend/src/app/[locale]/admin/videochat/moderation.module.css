@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   outline-offset: 4px;
 }
 
@@ -27,8 +27,8 @@
 .pick {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-right: 0.5rem;
+  gap: var(--space-2);
+  margin-right: var(--space-2);
 }
 
 .pick input,
@@ -41,7 +41,7 @@
 .history {
   align-self: start;
   background: var(--surface-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: var(--space-3);
   font-size: var(--text-sm);
 }
@@ -54,7 +54,7 @@
 .history dl {
   display: grid;
   grid-template-columns: auto auto;
-  gap: 0.25rem 0.75rem;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
 }
 
@@ -94,7 +94,7 @@
 .selectAll {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   font-weight: 600;
 }
 
@@ -112,7 +112,7 @@
 .keyList {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  gap: var(--space-2) var(--space-5);
   width: 100%;
   margin: 0;
   font-size: var(--text-sm);
@@ -132,6 +132,6 @@
   font-family: var(--font-family-mono);
   font-size: var(--text-meta);
   border: 1px solid var(--text-muted);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 0.3rem;
 }

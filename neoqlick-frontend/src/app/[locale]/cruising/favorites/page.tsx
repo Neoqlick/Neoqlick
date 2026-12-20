@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { favoriteAction } from '../actions';
 import { CruisingGate } from '../Gate';
 import { Page } from '@/components/ui/Page';
+import { Icon } from '@/components/ui/Icon';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -82,7 +83,7 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
               <p className={styles.muted}>{t('savedOn', { date: formatDate(savedAt, locale) })}</p>
               <ActionForm action={favoriteAction.bind(null, locale, spot.id, false)}>
                 <SubmitButton variant="secondary" size="sm" pendingLabel={t('saving')}>
-                  <span aria-hidden="true">★</span> {t('removeButton')}
+                  <Icon name="starFilled" size="sm" /> {t('removeButton')}
                 </SubmitButton>
               </ActionForm>
             </li>

@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 }
 
 /** Light-only browser chrome colour. */
-export const viewport: Viewport = { themeColor: '#ffffff', colorScheme: 'light' };
+export const viewport: Viewport = { themeColor: BRAND.chromeColor, colorScheme: 'light' };
 
 export default async function LocaleLayout({ children, params }: LayoutProps) {
   // Every page renders per request: its scripts carry the response's CSP nonce, which the proxy

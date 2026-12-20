@@ -3,8 +3,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin-top: 2.5rem;
+  gap: var(--space-4);
+  margin-top: var(--space-10);
 }
 
 .status {
@@ -15,7 +15,7 @@
 
 .links {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .disabled {
