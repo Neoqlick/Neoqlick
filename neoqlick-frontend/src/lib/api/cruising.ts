@@ -147,6 +147,11 @@ export type CruisingSitemapItem = {
   slug: string;
   countryCode: string;
   citySlug: string;
+  /** Characters of the description, without edge blanks. */
+  descriptionLength: number;
+  /** LIVE reviews. */
+  reviewCount: number;
+  /** The day (YYYY-MM-DD) of the last change of the page's content: the spot or a LIVE review. */
   updatedAt: string;
 };
 

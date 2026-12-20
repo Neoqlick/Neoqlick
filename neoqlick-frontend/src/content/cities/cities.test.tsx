@@ -224,9 +224,11 @@ describe('FAQ structured data', () => {
 
 describe('filtered views and nearby cities', () => {
   it('keep the filter noindex and drop the long text', () => {
-    expect(cityRobots('PARK')).toEqual({ robots: { index: false, follow: true } });
-    expect(cityRobots(['PARK'])).toEqual({ robots: { index: false, follow: true } });
-    expect(cityRobots(undefined)).toEqual({});
+    expect(cityRobots('PARK', 9)).toEqual({ robots: { index: false, follow: true } });
+    expect(cityRobots(['PARK'], 9)).toEqual({ robots: { index: false, follow: true } });
+    expect(cityRobots(undefined, 9)).toEqual({});
+    expect(cityRobots(undefined, 2)).toEqual({ robots: { index: false, follow: true } });
+    expect(cityRobots(undefined, 3)).toEqual({});
     expect(showsCityContent(undefined)).toBe(true);
     expect(showsCityContent('SAUNA')).toBe(false);
   });

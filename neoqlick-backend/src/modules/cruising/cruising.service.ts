@@ -721,6 +721,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     };
   }
 
+  /** Every LIVE spot with the facts the website's index rule reads; nothing private. */
   async sitemap() {
     const spots = await this.repository.sitemapSpots();
     return {
@@ -728,7 +729,10 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
         slug: spot.slug,
         countryCode: spot.countryCode,
         citySlug: spot.citySlug,
-        updatedAt: spot.updatedAt.toISOString(),
+        descriptionLength: spot.descriptionLength,
+        reviewCount: spot.reviewCount,
+        // To the day: crawlers need no more, and the public learns no more.
+        updatedAt: spot.updatedAt.toISOString().slice(0, 10),
       })),
     };
   }

@@ -157,6 +157,25 @@ describe('the city page', () => {
     expect(html).not.toContain('Other cities in');
   });
 
+  it('sends noindex, follow for a city below 3 spots, and keeps its canonical', async () => {
+    api.cities['ES/vera'] = {
+      ...city('vera', 'Vera'),
+      items: [spot('1', 'SAUNA'), spot('2', 'BAR_CLUB')],
+    };
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'vera' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates?.canonical).toContain('/en/places/es/vera');
+    // At 3 spots the same city is indexed.
+    const three = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'valencia' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(three.robots).toBeUndefined();
+  });
+
   it('answers 404 for a city with no places', async () => {
     await expect(render('nowhere')).rejects.toThrow('NOT_FOUND');
   });

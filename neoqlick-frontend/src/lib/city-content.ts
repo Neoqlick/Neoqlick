@@ -1,3 +1,4 @@
+import { isCityIndexable, thinPageRobots } from '@/lib/cruising-indexing';
 import type { CityText } from '@/content/cities';
 
 type Faq = CityText['faq'];
@@ -11,11 +12,15 @@ export function showsCityContent(typeParam: string | string[] | undefined): bool
   return typeParam === undefined;
 }
 
-/** A filtered view of a city is not indexed (its canonical stays the city's); the plain page is. */
+/**
+ * A filtered view of a city is not indexed (its canonical stays the city's); neither is a city
+ * with fewer published spots than the index threshold. The plain page of any other is.
+ */
 export function cityRobots(
   typeParam: string | string[] | undefined,
-): { robots: { index: false; follow: true } } | Record<string, never> {
-  return showsCityContent(typeParam) ? {} : { robots: { index: false, follow: true } };
+  spotCount: number,
+): ReturnType<typeof thinPageRobots> {
+  return thinPageRobots(showsCityContent(typeParam) && isCityIndexable(spotCount));
 }
 
 /** FAQPage structured data built from the very questions the page renders, so they cannot differ. */

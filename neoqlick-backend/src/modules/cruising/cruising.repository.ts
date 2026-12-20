@@ -328,7 +328,9 @@ export class CruisingRepository implements AdultAppStore {
    * The team's change to a spot. A change of status recomputes its proposer's count of LIVE spots
    * in the same transaction.
    */
-  updateSpot(id: string, data: Prisma.CruisingSpotUncheckedUpdateInput) {
+  updateSpot(id: string, input: Prisma.CruisingSpotUncheckedUpdateInput) {
+    // A change by the team is a content change: the sitemap's date moves.
+    const data = { ...input, contentUpdatedAt: new Date() };
     if (data.status === undefined) return this.prisma.cruisingSpot.update({ where: { id }, data });
     return this.prisma.$transaction(async (tx) => {
       const spot = await tx.cruisingSpot.update({ where: { id }, data });
@@ -345,7 +347,7 @@ export class CruisingRepository implements AdultAppStore {
   async updateOwnSpot(id: string, userId: string, data: Prisma.CruisingSpotUncheckedUpdateInput) {
     const { count } = await this.prisma.cruisingSpot.updateMany({
       where: { id, createdById: userId, status: { in: ['PENDING', 'REJECTED'] } },
-      data,
+      data: { ...data, contentUpdatedAt: new Date() },
     });
     return count === 0 ? null : this.prisma.cruisingSpot.findUnique({ where: { id } });
   }
@@ -496,13 +498,41 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  sitemapSpots() {
-    return this.prisma.cruisingSpot.findMany({
-      where: { status: 'LIVE' },
-      orderBy: { createdAt: 'asc' },
-      take: 50_000,
-      select: { slug: true, countryCode: true, citySlug: true, updatedAt: true },
-    });
+  /**
+   * The LIVE spots with what decides whether a page is worth indexing: the description's length
+   * (not the text), the count of LIVE reviews (the spot's own `rating_count`, the one the page
+   * shows) and the date of the last content change: the spot's `content_updated_at` or the
+   * latest change of a LIVE review, whichever is later. Check-ins, counters and the hours never
+   * move it. The reviews are read only for this date. Spots have no public photos.
+   */
+  async sitemapSpots() {
+    const rows = await this.prisma.$queryRaw<
+      {
+        slug: string;
+        country_code: string;
+        city_slug: string;
+        description_length: number;
+        review_count: number;
+        updated_at: Date;
+      }[]
+    >`SELECT s.slug, s.country_code, s.city_slug,
+        char_length(btrim(s.description))::int AS description_length,
+        s.rating_count AS review_count,
+        GREATEST(s.content_updated_at, COALESCE(
+          (SELECT max(r.updated_at) FROM cruising_reviews r
+            WHERE r.spot_id = s.id AND r.status = 'LIVE'), s.content_updated_at)) AS updated_at
+      FROM cruising_spots s
+      WHERE s.status = 'LIVE'
+      ORDER BY s.created_at ASC
+      LIMIT 50000`;
+    return rows.map((row) => ({
+      slug: row.slug,
+      countryCode: row.country_code,
+      citySlug: row.city_slug,
+      descriptionLength: row.description_length,
+      reviewCount: row.review_count,
+      updatedAt: row.updated_at,
+    }));
   }
 
   // ---- Reviews -----------------------------------------------------------------------------------
