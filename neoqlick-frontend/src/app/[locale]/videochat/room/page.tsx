@@ -6,6 +6,7 @@ import { VideochatRoom } from '@/components/videochat/VideochatRoom';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
+import { getAdultReasonText } from '@/lib/adult-reason';
 import { getVideochatStatus } from '@/lib/api/videochat';
 import { requireUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
@@ -47,6 +48,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
 
   if (status.suspended) {
     const suspension = status.suspension;
+    const reasonText = await getAdultReasonText(locale);
     const appeal = suspension?.appeal;
     const date = (iso: string) =>
       new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
@@ -58,7 +60,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
         <p>{t('suspended.body')}</p>
         <dl>
           <dt>{t('suspended.reason')}</dt>
-          <dd>{suspension?.reason ?? t('suspended.noReason')}</dd>
+          <dd>{suspension?.reason ? reasonText(suspension.reason) : t('suspended.noReason')}</dd>
           <dt>{t('suspended.until')}</dt>
           <dd>{suspension?.until ? date(suspension.until) : t('suspended.untilReviewed')}</dd>
         </dl>

@@ -382,6 +382,16 @@ describe('Verification by a photo, the hold and the quarantine (e2e)', () => {
       expect(await logged('adult.verification_opened', nobody.id)).toHaveLength(0);
     });
 
+    it('a zero-byte file answers 404 like a missing one, with no log entry, on both routes', async () => {
+      const { who } = await waiting('Zoe');
+      const key = (await row(who)).photoKey!;
+      await writeFile(join(dirs().verification, key), '');
+      await openFile(who).expect(404);
+      expect(await logged('adult.verification_opened', who.id)).toHaveLength(0);
+      expect((await row(who)).openedAt).toBeNull();
+      await request(server()).get('/v1/adult/verification/file').set(who.auth).expect(404);
+    });
+
     it('a file with a quarantine row in any state is never opened: 404 and no log, even while it is still in verification/', async () => {
       const { who } = await waiting('Moe');
       const key = (await row(who)).photoKey!;
@@ -583,10 +593,15 @@ describe('Verification by a photo, the hold and the quarantine (e2e)', () => {
         where: { userId: who.id },
       });
       expect(suspension).toMatchObject({ category: 'MINOR', until: null });
-      expect(suspension.reason).toBe(
-        'The team could not confirm that the person in your verification photo is an adult.',
-      );
+      // A stable code, never an English sentence: the apps translate it for the member.
+      expect(suspension.reason).toBe('ADULT_UNCONFIRMED');
       expect(sentTo(who)).toHaveLength(1);
+      expect(sentTo(who)[0]!.text).toContain('could not confirm');
+      expect(sentTo(who)[0]!.text).not.toContain('ADULT_UNCONFIRMED');
+      const suspensionLog = await prisma.activityLog.findFirstOrThrow({
+        where: { action: 'adult.suspension', targetId: who.id },
+      });
+      expect(JSON.stringify(suspensionLog.details)).not.toContain('could not confirm');
       expect(sentTo(who)[0]!.text).not.toMatch(/quarantine|authorit|police/i);
       // The image can no longer be sent by anybody.
       const other = await member('Zed');

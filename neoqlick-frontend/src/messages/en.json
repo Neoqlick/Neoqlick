@@ -4802,5 +4802,8 @@
       "tooManyToday": "You sent too many photos today. Try again tomorrow.",
       "error": "Something went wrong. Try again."
     }
+  },
+  "AdultReasons": {
+    "ADULT_UNCONFIRMED": "The team could not confirm that the person in your verification photo is an adult."
   }
 }

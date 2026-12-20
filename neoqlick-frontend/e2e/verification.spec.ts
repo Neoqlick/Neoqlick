@@ -240,6 +240,12 @@ test('a possible minor is set apart: the queue loses it, the list shows only its
     headers: { Authorization: `Bearer ${token}` },
   });
   expect(((await status.json()) as { suspended: boolean }).suspended).toBe(true);
+  // The reason the member reads is in their language, never the stored code or an English sentence.
+  await cruising.page.goto('/es/favorites');
+  await expect(
+    cruising.page.getByText(/no pudo confirmar que la persona de tu foto/),
+  ).toBeVisible();
+  await expect(cruising.page.getByText(/ADULT_UNCONFIRMED|could not confirm/)).toHaveCount(0);
 
   // The team records the report to the authorities.
   await row.getByLabel('Referencia de la autoridad').fill('REF-2026-77');

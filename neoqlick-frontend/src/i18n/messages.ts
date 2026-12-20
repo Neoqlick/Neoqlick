@@ -9,6 +9,8 @@ export type Messages = { [key: string]: string | Messages };
  */
 export const TRANSLATED_NAMESPACES = [
   'Common',
+  // A suspension's reason code, shown to the member in their language.
+  'AdultReasons',
   'Error',
   'NotFound',
   'Validation',

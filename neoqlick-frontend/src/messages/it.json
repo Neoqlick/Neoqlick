@@ -3861,5 +3861,8 @@
       "tooManyToday": "Hai inviato troppe foto oggi. Riprova domani.",
       "error": "Qualcosa è andato storto. Riprova."
     }
+  },
+  "AdultReasons": {
+    "ADULT_UNCONFIRMED": "Il team non ha potuto confermare che la persona nella tua foto di verifica sia maggiorenne."
   }
 }

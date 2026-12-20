@@ -3861,5 +3861,8 @@
       "tooManyToday": "Tu as envoyé trop de photos aujourd’hui. Réessaie demain.",
       "error": "Un problème est survenu. Réessaie."
     }
+  },
+  "AdultReasons": {
+    "ADULT_UNCONFIRMED": "L'équipe n'a pas pu confirmer que la personne sur votre photo de vérification est majeure."
   }
 }

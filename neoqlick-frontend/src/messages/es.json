@@ -4802,5 +4802,8 @@
       "tooManyToday": "Has enviado demasiadas fotos hoy. Inténtalo mañana.",
       "error": "Algo ha fallado. Inténtalo de nuevo."
     }
+  },
+  "AdultReasons": {
+    "ADULT_UNCONFIRMED": "El equipo no pudo confirmar que la persona de tu foto de verificación es mayor de edad."
   }
 }

@@ -692,7 +692,7 @@ images are built and before the API is recreated, runs it again once the new con
 that reached the old API in between), and **fails the release, naming the files, if `swipe-data/verification`
 is not empty afterwards**. Between the first move and the new API starting, the old API still looks in
 `swipe-data/verification`, so for a short moment an admin who opens a photo gets a 404: harmless, nothing is
-lost and the photo opens again once the release is up. To run it by hand:
+lost and the photo opens again once the release is up. If the first move fails part-way, the photos already moved are missing for the old API until a re-run succeeds; nothing is lost. To run it by hand:
 `docker compose -f docker-compose.prod.yml run --rm --no-deps api node dist/scripts/move-verification-files.js`.
 
 **Rollback.** Once a photo sent by the new method (a full-body photo) exists, this release **rolls

@@ -299,7 +299,8 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
   private async open(key: string | null | undefined): Promise<PhotoFile> {
     if (!key || (await this.isSetApart(key))) throw new NotFoundException('No verification photo');
     const size = await this.storage.size(key);
-    if (size === undefined) throw new NotFoundException('No verification photo');
+    // An empty file is as good as a missing one.
+    if (!size) throw new NotFoundException('No verification photo');
     return { stream: this.storage.read(key), size };
   }
 
@@ -323,7 +324,7 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
     if (
       !row?.photoKey ||
       (await this.isSetApart(row.photoKey)) ||
-      (await this.storage.size(row.photoKey)) === undefined
+      !(await this.storage.size(row.photoKey))
     ) {
       throw new NotFoundException('No verification photo');
     }

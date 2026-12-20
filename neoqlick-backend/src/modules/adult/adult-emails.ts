@@ -19,6 +19,8 @@ interface AdultCopy {
   notices: Record<AdultNotice, NoticeCopy>;
   noteTitle: string;
   reasonTitle: string;
+  /** The reason `ADULT_UNCONFIRMED` stands for. */
+  unconfirmed: string;
   until: string;
   permanent: string;
 }
@@ -45,6 +47,8 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     },
     noteTitle: "The team's note",
     reasonTitle: 'Reason',
+    unconfirmed:
+      'The team could not confirm that the person in your verification photo is an adult.',
     until: 'Until',
     permanent: 'Until the team lifts it',
   },
@@ -69,6 +73,8 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     },
     noteTitle: 'Nota del equipo',
     reasonTitle: 'Motivo',
+    unconfirmed:
+      'El equipo no pudo confirmar que la persona de tu foto de verificación es mayor de edad.',
     until: 'Hasta',
     permanent: 'Hasta que el equipo la levante',
   },
@@ -93,6 +99,8 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     },
     noteTitle: "Note de l'équipe",
     reasonTitle: 'Motif',
+    unconfirmed:
+      "L'équipe n'a pas pu confirmer que la personne sur votre photo de vérification est majeure.",
     until: "Jusqu'au",
     permanent: "Jusqu'à ce que l'équipe la lève",
   },
@@ -117,6 +125,8 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     },
     noteTitle: 'Hinweis des Teams',
     reasonTitle: 'Grund',
+    unconfirmed:
+      'Das Team konnte nicht bestätigen, dass die Person auf deinem Verifizierungsfoto volljährig ist.',
     until: 'Bis',
     permanent: 'Bis das Team sie aufhebt',
   },
@@ -141,6 +151,8 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     },
     noteTitle: 'Nota del team',
     reasonTitle: 'Motivo',
+    unconfirmed:
+      'Il team non ha potuto confermare che la persona nella tua foto di verifica sia maggiorenne.',
     until: 'Fino al',
     permanent: 'Finché il team non la revoca',
   },
@@ -165,6 +177,8 @@ const COPY: Record<AccountLocale, AdultCopy> = {
     },
     noteTitle: 'Nota da equipa',
     reasonTitle: 'Motivo',
+    unconfirmed:
+      'A equipa não conseguiu confirmar que a pessoa na tua foto de verificação é maior de idade.',
     until: 'Até',
     permanent: 'Até a equipa a levantar',
   },
@@ -178,6 +192,12 @@ const DATE_LOCALES: Record<AccountLocale, string> = {
   it: 'it-IT',
   pt: 'pt-PT',
 };
+
+/**
+ * The stable code stored as the reason of a possible-minor suspension. The apps and the emails
+ * translate it; any other reason is text an admin typed and is shown as it is.
+ */
+export const ADULT_UNCONFIRMED = 'ADULT_UNCONFIRMED';
 
 /** An email to a member about their verification or a shared suspension. */
 export function adultNoticeEmail(
@@ -201,7 +221,10 @@ export function adultNoticeEmail(
         title: text.subject,
         intro: [text.body],
         quote: note
-          ? { title: suspended ? copy.reasonTitle : copy.noteTitle, body: note }
+          ? {
+              title: suspended ? copy.reasonTitle : copy.noteTitle,
+              body: note === ADULT_UNCONFIRMED ? copy.unconfirmed : note,
+            }
           : undefined,
         details: suspended
           ? [

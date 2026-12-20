@@ -3861,5 +3861,8 @@
       "tooManyToday": "Du hast heute zu viele Fotos gesendet. Versuche es morgen wieder.",
       "error": "Etwas ist schiefgelaufen. Versuche es erneut."
     }
+  },
+  "AdultReasons": {
+    "ADULT_UNCONFIRMED": "Das Team konnte nicht bestätigen, dass die Person auf deinem Verifizierungsfoto volljährig ist."
   }
 }

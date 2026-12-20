@@ -13,6 +13,8 @@ type ViewProps = {
   date: (iso: string) => string;
   /** The heading's id, when a page shows two panels. */
   headingId?: string;
+  /** Turns a suspension's reason into the admin's language (a code is translated). */
+  reasonText?: (reason: string) => string;
 };
 
 /**
@@ -21,7 +23,13 @@ type ViewProps = {
  * them, the shared suspensions and the one verification with its history. Presentational: the
  * texts and the date format come from the caller.
  */
-export function AdultOverviewView({ data, t, date, headingId = 'adult-overview' }: ViewProps) {
+export function AdultOverviewView({
+  data,
+  t,
+  date,
+  headingId = 'adult-overview',
+  reasonText = (reason) => reason,
+}: ViewProps) {
   const none = '—';
   const verification = data.verification;
   return (
@@ -72,7 +80,7 @@ export function AdultOverviewView({ data, t, date, headingId = 'adult-overview' 
                   {app.suspension.category
                     ? ` · ${t(`categories.${app.suspension.category}`)}`
                     : ''}
-                  {app.suspension.reason ? ` · ${app.suspension.reason}` : ''}
+                  {app.suspension.reason ? ` · ${reasonText(app.suspension.reason)}` : ''}
                 </p>
               ) : null}
             </li>

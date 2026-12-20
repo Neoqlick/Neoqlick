@@ -70,6 +70,27 @@ describe('"Review for all 18+ apps" queue', () => {
     expect(html).toContain('href="/admin/swipe?tab=suspended"');
   });
 
+  it('translates a reason code and shows a reason an admin typed as it is', async () => {
+    const base = {
+      app: 'SWIPE',
+      userId: 'u',
+      name: 'Ana',
+      email: 'a@example.com',
+      appName: null,
+      reportReason: 'MINOR',
+      suspendedAt: '2026-12-01T10:00:00.000Z',
+      until: null,
+    };
+    api.items = [
+      { ...base, userId: 'u1', reason: 'ADULT_UNCONFIRMED' },
+      { ...base, userId: 'u2', reason: 'Typed by the team' },
+    ];
+    const html = await render();
+    expect(html).toContain('AdultReasons.ADULT_UNCONFIRMED');
+    expect(html).toContain('Typed by the team');
+    expect(html).not.toMatch(/>ADULT_UNCONFIRMED</);
+  });
+
   it('sends a 401 to the sign-in page', async () => {
     api.fail = new ApiError(401, { title: 'Unauthorized' });
     await expect(render()).rejects.toThrow('REDIRECT /en/login');

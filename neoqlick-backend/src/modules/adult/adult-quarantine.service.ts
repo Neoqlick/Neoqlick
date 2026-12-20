@@ -19,6 +19,7 @@ import { AdultEvents } from './adult-events.js';
 import { QUARANTINE_MS } from './adult-photo.rules.js';
 import { AdultQuarantineFiles } from './adult-quarantine.files.js';
 import { AdultQuarantineRepository } from './adult-quarantine.repository.js';
+import { ADULT_UNCONFIRMED } from './adult-emails.js';
 import { AdultSafetyService } from './adult-safety.service.js';
 import { AdultRepository } from './adult.repository.js';
 import { banExpiry } from './adult.rules.js';
@@ -32,10 +33,6 @@ const HOUR_MS = 60 * 60 * 1000;
 /** The first run of the jobs, a few minutes after boot (every deploy restarts the timers). */
 export const JOBS_FIRST_MS = 3 * 60_000;
 export const JOBS_EVERY_MS = HOUR_MS;
-/** The reason the person is told: neutral, nothing about the quarantine or the authorities. */
-const MINOR_REASON =
-  'The team could not confirm that the person in your verification photo is an adult.';
-
 /** A case as the panel lists it: metadata only, never the file. */
 export interface QuarantineItem {
   id: string;
@@ -222,7 +219,7 @@ export class AdultQuarantineService implements OnApplicationBootstrap, OnApplica
           await this.safety.suspend(actor, userId, {
             category: 'MINOR',
             sourceApp: row.sourceApp ?? 'SWIPE',
-            reason: MINOR_REASON,
+            reason: ADULT_UNCONFIRMED,
             duration: 'permanent',
           });
         }
