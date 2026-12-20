@@ -4037,6 +4037,14 @@
       "savedOn": "Las visitas al perfil están activadas.",
       "savedOff": "Las visitas al perfil están desactivadas y se han borrado tus visitas.",
       "error": "Algo ha fallado. Inténtalo de nuevo."
+    },
+    "osm": {
+      "credit": "Datos de locales © colaboradores de {osm} · {odbl}",
+      "elementLink": "Ver o corregir este local en OpenStreetMap",
+      "website": "Sitio web",
+      "dataFile": "Archivo de datos abierto de los locales de OpenStreetMap",
+      "noticeLabel": "Fuente de los datos",
+      "footerNote": "Los locales tomados de OpenStreetMap se publican como un archivo abierto bajo la ODbL."
     }
   },
   "AdminCruising": {
@@ -4067,7 +4075,8 @@
       "suspended": "Suspendidos",
       "media": "Medios nuevos",
       "verifications": "Verificaciones",
-      "add": "Añadir lugares"
+      "add": "Añadir lugares",
+      "osm": "OpenStreetMap"
     },
     "queue": {
       "title": "Lugares por revisar",
@@ -4838,5 +4847,288 @@
   },
   "AdultReasons": {
     "ADULT_UNCONFIRMED": "El equipo no pudo confirmar que la persona de tu foto de verificación es mayor de edad."
+  },
+  "AdminCruisingOsm": {
+    "title": "Locales de OpenStreetMap",
+    "lead": "Saunas, bares, discotecas y cines importados de OpenStreetMap. Cada local empieza pendiente: tú lo publicas, uno a uno o en grupos pequeños.",
+    "back": "Volver a Cruising",
+    "views": {
+      "queue": "Cola",
+      "runs": "Importaciones"
+    },
+    "never": "Nunca",
+    "runs": {
+      "startTitle": "Lanzar una importación",
+      "startLead": "Una a la vez en todo el sitio. Empieza con una prueba: no cambia nada y lista lo que se crearía.",
+      "country": "País",
+      "chooseCountry": "Elige un país",
+      "dryRun": "Prueba (no cambia nada)",
+      "dryRunHint": "Cuenta los locales y muestra los primeros 50 candidatos. Una prueba nunca cuenta para la espera de 24 horas.",
+      "force": "Forzar",
+      "forceHint": "Se salta la espera de 24 horas y la comprobación de archivo sin cambios. Úsalo para repetir tras una corrección.",
+      "acceptShrink": "Aceptar un archivo más pequeño",
+      "acceptShrinkHint": "Una importación que encuentra menos de la mitad de la última cifra buena se detiene. Marca esto cuando el país de verdad perdió locales. No vale para una prueba.",
+      "start": "Lanzar la importación",
+      "starting": "Lanzando…",
+      "queued": "La importación está en cola. Empieza en menos de un minuto.",
+      "queuedDry": "La prueba está en cola. Empieza en menos de un minuto.",
+      "listTitle": "Importaciones ({count})",
+      "emptyTitle": "Aún no hay importaciones",
+      "empty": "Lanza una prueba de un país para ver qué hay en OpenStreetMap.",
+      "kind": "Tipo",
+      "status": "Estado",
+      "queuedAt": "En cola",
+      "counts": "Resultado",
+      "details": "Detalle",
+      "dry": "Prueba",
+      "real": "Importación",
+      "statuses": {
+        "QUEUED": "En cola",
+        "RUNNING": "En marcha",
+        "DONE": "Hecha",
+        "UNCHANGED": "Archivo sin cambios",
+        "FAILED": "Fallida"
+      },
+      "errors": {
+        "DOWNLOAD": "No se pudo descargar el archivo.",
+        "TIMEOUT": "La importación tardó demasiado.",
+        "BAD_FILE": "El archivo descargado no era válido.",
+        "OSMIUM": "Falló la herramienta de filtrado.",
+        "DISK": "No había espacio en disco suficiente.",
+        "SHRUNK": "El archivo tenía menos de la mitad de la última cifra buena, así que no se cambió nada.",
+        "RESTART": "El servidor se reinició durante la importación.",
+        "INTERNAL": "Un error interno detuvo la importación."
+      }
+    },
+    "countries": {
+      "title": "Países",
+      "lead": "Los países con archivo. Una importación real de un país se permite una vez cada 24 horas, salvo que la fuerces.",
+      "country": "País",
+      "lastReal": "Última importación",
+      "result": "Creados · posibles duplicados · marcados",
+      "nextReal": "Próxima importación",
+      "counts": "{created} · {duplicates} · {flagged}",
+      "waitUntil": "Desde {date}",
+      "now": "Ahora"
+    },
+    "run": {
+      "title": "Importación: {country}",
+      "dryLead": "Una prueba: no se escribió nada.",
+      "realLead": "Una importación.",
+      "back": "Volver a las importaciones",
+      "failed": "Esta importación falló.",
+      "facts": "La importación",
+      "started": "Empezó",
+      "finished": "Terminó",
+      "extractAt": "Archivo del",
+      "options": "Opciones",
+      "counts": "Cifras",
+      "count": {
+        "read": "Elementos leídos",
+        "kept": "Locales que cumplen",
+        "created": "Creados",
+        "duplicates": "Posibles duplicados",
+        "updated": "Actualizados",
+        "flagged": "Marcados",
+        "skippedKind": "Omitidos: no es sauna, bar, discoteca ni cine",
+        "skippedPrivate": "Omitidos: privados o una vivienda",
+        "skippedName": "Omitidos: sin nombre o con un dato de contacto",
+        "skippedRemoved": "Omitidos: retirados por moderación",
+        "skippedHours": "Horarios que se dejaron fuera"
+      },
+      "candidates": "Primeros candidatos ({count})",
+      "candidatesLead": "Lo que la importación crearía o dejaría como posible duplicado.",
+      "noCandidates": "Sin candidatos.",
+      "outcome": "Resultado",
+      "willCreate": "Se crearía",
+      "duplicateOf": "Posible duplicado, a {meters} m de un sitio existente",
+      "noCity": "No se encontró ciudad"
+    },
+    "queue": {
+      "title": "Cola",
+      "lead": "Los locales importados. Abre uno para verlo, o marca filas y decide hasta {max} a la vez.",
+      "filters": "Filtrar la cola",
+      "filter": "Filtrar",
+      "country": "País",
+      "state": "Estado",
+      "change": "Cambio en OpenStreetMap",
+      "kind": "Tipo",
+      "needsCity": "Solo locales sin ciudad",
+      "any": "Cualquiera",
+      "noMatchTitle": "Ningún local coincide",
+      "noMatch": "Prueba con otro filtro.",
+      "emptyTitle": "La cola está vacía",
+      "empty": "Lanza una importación de un país para llenarla.",
+      "count": "{count} locales",
+      "venue": "Local",
+      "city": "Ciudad",
+      "flagsTitle": "Avisos",
+      "stateTitle": "Estado",
+      "open": "Abrir",
+      "selected": "{count} de {max} marcados",
+      "selectedOver": "{count} marcados: desmarca {extra}, el máximo es {max}"
+    },
+    "states": {
+      "PENDING": "Pendiente de publicar",
+      "DUPLICATE": "Posible duplicado",
+      "LINKED": "Enlazado a un sitio",
+      "SKIPPED": "Omitido"
+    },
+    "changes": {
+      "NONE": "Sin cambios",
+      "FLAGGED": "Cualquier cambio que revisar",
+      "CHANGED": "Cambiado en OpenStreetMap",
+      "GONE": "Ya no está en OpenStreetMap",
+      "NO_LONGER_QUALIFIES": "Ya no cumple"
+    },
+    "kinds": {
+      "SAUNA": "Sauna",
+      "BAR_CLUB": "Bar o discoteca",
+      "CINEMA": "Cine"
+    },
+    "flags": {
+      "nearSchool": "Cerca de un colegio o zona infantil",
+      "needsCity": "Falta la ciudad",
+      "possibleDuplicate": "Posible duplicado",
+      "changed": "Cambiado en OpenStreetMap",
+      "nearOthers": "{count} locales importados más cerca"
+    },
+    "spotStatus": {
+      "PENDING": "Pendiente",
+      "LIVE": "Publicado",
+      "REJECTED": "Rechazado",
+      "HIDDEN": "Oculto",
+      "REMOVED": "Retirado"
+    },
+    "origins": {
+      "CREATED": "creado por la importación",
+      "MERGED": "fusionado con un sitio existente"
+    },
+    "bulk": {
+      "reason": "Motivo (para rechazar)",
+      "reasonHint": "Al menos 5 caracteres. Solo se usa para rechazar.",
+      "approve": "Publicar los marcados",
+      "reject": "Rechazar los marcados",
+      "keep": "Marcar los cambios como vistos",
+      "note": "Aquí se rechazan las filas con aviso, con su motivo: decídelas una a una. El máximo es {max} filas.",
+      "done": "Hecho: {count} filas.",
+      "partly": "Hecho: {done} filas. Rechazadas: {refused} ({because}).",
+      "errors": {
+        "action": "Elige qué hacer con la selección.",
+        "none": "Marca al menos una fila.",
+        "tooMany": "Demasiadas filas: 50 como máximo a la vez.",
+        "reason": "Para rechazar, escribe un motivo de al menos 5 caracteres."
+      },
+      "refusal": {
+        "FLAGGED": "tienen un cambio que revisar",
+        "NEEDS_CITY": "necesitan ciudad",
+        "NEAR_SCHOOL": "están cerca de un colegio o zona infantil",
+        "DUPLICATE": "son posibles duplicados que hay que decidir antes",
+        "CHANGED": "cambiaron en OpenStreetMap",
+        "NOT_PENDING": "ya no están pendientes"
+      }
+    },
+    "venue": {
+      "lead": "Comprueba la posición en el mapa antes de publicar.",
+      "back": "Volver a la cola",
+      "nearSchoolNote": "Hay un colegio, guardería o zona infantil a menos de 100 m. No se publica nada cerca de lugares para niños: mira el mapa y rechaza si dudas.",
+      "needsCityNote": "No se encontró ciudad para este local. Escríbela en el formulario de edición antes de publicar.",
+      "facts": "El local",
+      "element": "OpenStreetMap",
+      "elementLink": "{type} {id}",
+      "types": {
+        "NODE": "Nodo",
+        "WAY": "Vía",
+        "RELATION": "Relación"
+      },
+      "version": "versión {version}",
+      "edited": "editado el {date}",
+      "spot": "Sitio",
+      "noCity": "sin ciudad",
+      "position": "Posición",
+      "onMap": "Verlo en el mapa",
+      "hours": "Horario",
+      "description": "Descripción",
+      "noDescription": "Ninguna todavía. Los locales importados no tienen descripción hasta que el equipo la escribe.",
+      "website": "Sitio web",
+      "websiteHidden": "Oculto por el equipo",
+      "websiteInvalid": "No es una dirección válida",
+      "tags": "Etiquetas usadas",
+      "duplicateTitle": "Posible duplicado",
+      "duplicateOf": "Cerca de {name} ({type}, {status}), a {meters} m.",
+      "nearby": "{name} ({type}), a {meters} m",
+      "resolveHint": "Fusionar solo rellena los campos vacíos del sitio existente y lo enlaza con OpenStreetMap. Crear hace un sitio nuevo pendiente. Omitir lo deja fuera para siempre.",
+      "merge": "Fusionar con ese sitio",
+      "create": "Crear un sitio nuevo",
+      "skip": "Omitir",
+      "changeTitle": "Cambio en OpenStreetMap",
+      "changeLead": {
+        "CHANGED": "OpenStreetMap dice ahora otra cosa. Toma los valores que te fíes, o conserva lo que tenemos.",
+        "GONE": "Este local ya no está en OpenStreetMap. Aquí no se cambió nada. Oculta el sitio si cerró, o consérvalo.",
+        "NO_LONGER_QUALIFIES": "Este elemento sigue en OpenStreetMap pero ya no cumple. Aquí no se cambió nada. Oculta el sitio o consérvalo."
+      },
+      "field": "Campo",
+      "current": "Ahora en Neoqlick",
+      "incoming": "OpenStreetMap ahora",
+      "take": "Tomar",
+      "takeField": "Tomar {field}",
+      "same": "Igual",
+      "moved": "movido {meters} m",
+      "fields": {
+        "name": "Nombre",
+        "type": "Tipo",
+        "city": "Ciudad",
+        "position": "Posición",
+        "hours": "Horario",
+        "website": "Sitio web",
+        "tags": "Accesibilidad"
+      },
+      "apply": "Tomar los valores marcados",
+      "keep": "Conservar lo que tenemos",
+      "keepHint": "Conservar acepta esta versión de OpenStreetMap como vista y quita el aviso.",
+      "decideTitle": "Publicar o editar",
+      "reasonHint": "Al menos 5 caracteres. Solo se usa para rechazar.",
+      "publish": "Publicar",
+      "reject": "Rechazar",
+      "publishBlocked": "Escribe antes la ciudad en el formulario de edición.",
+      "notPending": "Estado de este sitio: {status}.",
+      "edit": "Editar el sitio",
+      "descriptionHint": "Puede quedar vacía en un local importado. Con 40 caracteres o más se puede indexar.",
+      "save": "Guardar los cambios",
+      "hideWebsiteHint": "Oculta el sitio web del local en la página pública. Una importación posterior no lo devuelve.",
+      "hideWebsiteConfirm": "¿Ocultar este sitio web para siempre?",
+      "hideWebsite": "Ocultar el sitio web",
+      "publicPage": "Ver la página pública"
+    },
+    "resolved": {
+      "merge": "Fusionado con el sitio existente.",
+      "skip": "Omitido.",
+      "create": "Se creó un sitio nuevo pendiente."
+    },
+    "kept": "Marcado como visto.",
+    "applied": "Se tomaron los valores elegidos.",
+    "published": "Publicado.",
+    "rejected": "Rechazado.",
+    "edited": "Guardado.",
+    "websiteHidden": "El sitio web está oculto.",
+    "errors": {
+      "runBusy": "Ya hay una importación en cola o en marcha. Espera a que termine.",
+      "runTooSoon": "Este país se importó en las últimas 24 horas. Marca Forzar para repetirlo ahora.",
+      "noExtract": "Aún no hay archivo de este país, así que no se puede importar.",
+      "dryRunShrink": "Una prueba no puede aceptar un archivo más pequeño: desmarca una de las dos.",
+      "osmiumMissing": "La herramienta de filtrado no está instalada en el servidor.",
+      "notDuplicate": "Este local ya no es un posible duplicado.",
+      "spotRemoved": "Ese sitio fue retirado por moderación, así que no se puede fusionar con él.",
+      "spotLinked": "Ese sitio ya está enlazado con un local de OpenStreetMap.",
+      "noChange": "No hay nada que hacer aquí: el local cambió desde que se cargó la página. Recárgala.",
+      "cityMissing": "Aún falta la ciudad. Escríbela antes en el formulario de edición.",
+      "tooMany": "Demasiadas filas: 50 como máximo a la vez.",
+      "reasonNeeded": "Escribe un motivo de al menos 5 caracteres.",
+      "notFound": "Ese local o esa importación ya no existe.",
+      "busy": "Demasiadas peticiones. Espera un momento e inténtalo de nuevo.",
+      "unavailable": "El servicio no está disponible ahora. Inténtalo en un momento.",
+      "pickFields": "Marca al menos un valor que tomar."
+    },
+    "nothingToSave": "Nada que guardar: no se cambió ningún campo."
   }
 }

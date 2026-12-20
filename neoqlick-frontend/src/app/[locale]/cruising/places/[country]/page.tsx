@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { cache } from 'react';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CityTiles } from '@/components/cruising/CityTiles';
+import { OsmFooter } from '@/components/cruising/OsmNotice';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getCruisingPlaces } from '@/lib/api/cruising';
@@ -76,6 +77,7 @@ export default async function CruisingCountryPage({ params }: PageProps) {
         cities={sorted}
         spotsLabel={(count) => t('spots', { count })}
       />
+      <OsmFooter locale={locale} />
     </>
   );
 }

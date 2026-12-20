@@ -10,6 +10,7 @@ import { SpotPresence } from '@/components/cruising/SpotPresence';
 import { SpotSafetyAlerts } from '@/components/cruising/SpotSafetyAlerts';
 import { SpotLocationMap } from '@/components/cruising/SpotLocationMap';
 import { SpotReviews } from '@/components/cruising/SpotReviews';
+import { OsmNotice, OsmWebsite } from '@/components/cruising/OsmNotice';
 import cruising from '@/components/cruising/Cruising.module.css';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -144,8 +145,13 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
 
       <div className={cruising.spotLayout}>
         <div>
-          <h2 className={adult.sectionTitle}>{t('about')}</h2>
-          <p className={cruising.prewrap}>{spot.description}</p>
+          {written ? (
+            <>
+              <h2 className={adult.sectionTitle}>{t('about')}</h2>
+              <p className={cruising.prewrap}>{spot.description}</p>
+            </>
+          ) : null}
+          <OsmWebsite locale={locale} osm={spot.osm ?? null} />
           {tags.length > 0 ? (
             <>
               <h2 className={adult.sectionTitle}>{t('tags')}</h2>
@@ -177,6 +183,7 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
             </>
           ) : null}
           {source ? <p className={cruising.sourceLine}>{source}</p> : null}
+          {spot.osm ? <OsmNotice locale={locale} osm={spot.osm} /> : null}
           <div className={adult.warning} role="note">
             <strong>{t('safetyTitle')}.</strong> {t('safety')}{' '}
             <Link href="/cruising/rules" className={adult.inlineLink}>

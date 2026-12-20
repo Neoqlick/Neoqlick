@@ -1509,6 +1509,7 @@ describe('Cruising (e2e)', () => {
         lng: -146.51,
         ratingAvg: 0,
         ratingCount: 0,
+        osm: false,
       },
     ]);
 

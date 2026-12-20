@@ -55,6 +55,13 @@ import { CruisingController, CruisingPublicController } from './cruising.control
 import { CruisingRepository } from './cruising.repository.js';
 import { CruisingService } from './cruising.service.js';
 import { CruisingProfileOpenable } from './cruising-profile-openable.js';
+import { OsmAdminController, OsmPublicController } from './osm/osm.controller.js';
+import { OsmExtractor, OsmiumExtractor } from './osm/osm-extract.js';
+import { OsmDownloader, FetchOsmHttp, HttpOsmDownloader } from './osm/osm-fetch.js';
+import { OsmDataService } from './osm/osm-data.service.js';
+import { OsmImportService } from './osm/osm-import.service.js';
+import { OsmQueueService } from './osm/osm-queue.service.js';
+import { OsmRepository } from './osm/osm.repository.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 
 /** Cruising at cruising.neoqlick.com. */
@@ -93,6 +100,8 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     CruisingOnboardingController,
     CruisingStatsAdminController,
     CruisingMapController,
+    OsmAdminController,
+    OsmPublicController,
   ],
   providers: [
     CruisingProfileOpenable,
@@ -123,6 +132,21 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     CruisingOnboardingService,
     CruisingInboxService,
     CruisingInboxRepository,
+    OsmRepository,
+    OsmImportService,
+    OsmQueueService,
+    OsmDataService,
+    {
+      provide: OsmDownloader,
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) =>
+        new HttpOsmDownloader(new FetchOsmHttp(), config.osmExtractBaseUrl),
+    },
+    {
+      provide: OsmExtractor,
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => new OsmiumExtractor(config.osmiumBin),
+    },
   ],
   // The inbox's read-only query, the report of a video call (its conversation's own report) and the
   // satellite tiles for Swipe's place page.

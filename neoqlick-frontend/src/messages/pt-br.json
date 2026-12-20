@@ -3277,6 +3277,14 @@
       "savedOn": "As visitas ao perfil estão ativadas.",
       "savedOff": "As visitas ao perfil estão desativadas e suas visitas foram excluídas.",
       "error": "Algo deu errado. Tente de novo."
+    },
+    "osm": {
+      "credit": "Dados do local © colaboradores do {osm} · {odbl}",
+      "elementLink": "Ver ou corrigir este local no OpenStreetMap",
+      "website": "Site",
+      "dataFile": "Abrir o arquivo de dados dos locais do OpenStreetMap",
+      "noticeLabel": "Fonte dos dados",
+      "footerNote": "Os locais tirados do OpenStreetMap são publicados como um arquivo aberto sob a ODbL."
     }
   },
   "CruisingSafety": {

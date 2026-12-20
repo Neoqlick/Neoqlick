@@ -10,6 +10,7 @@ import {
   type ClusterGroup,
   type ClusterItem,
 } from '@/lib/cruising-map';
+import { anyOsmSpot, creditHtml, creditParts, ODBL_URL, OSM_COPYRIGHT_URL } from '@/lib/osm';
 import styles from './Cruising.module.css';
 import community from './CruisingCommunity.module.css';
 import { L, prefersReducedMotion, TYPE_GLYPH } from './leaflet-shared';
@@ -38,6 +39,8 @@ export type SpotLayerText = {
   /** The heading of that list. */
   stackTitle: (count: number) => string;
   typeName: (type: CruisingSpotType) => string;
+  /** "Venue data © {osm} contributors · {odbl}": the credit of a place with OpenStreetMap data. */
+  osmCredit: string;
 };
 
 export type SpotLayerData = {
@@ -78,6 +81,23 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+/** The credit as a line of text with its two links, built as elements (never HTML). */
+function creditLine(template: string): HTMLElement {
+  const line = el('p', styles.popupCredit);
+  for (const part of creditParts(template)) {
+    if ('text' in part) {
+      line.append(part.text);
+      continue;
+    }
+    const link = el('a', styles.popupLink, part.label);
+    link.href = part.link === 'osm' ? OSM_COPYRIGHT_URL : ODBL_URL;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    line.append(link);
+  }
+  return line;
 }
 
 function countText(count: number, max: number): string {
@@ -140,6 +160,7 @@ export function createSpotLayer(
     const link = el('a', styles.popupLink, text.view);
     link.href = `${options.spotBase}${now.slug}`;
     box.append(link);
+    if (now.osm === true) box.append(creditLine(text.osmCredit));
     return box;
   }
 
@@ -249,6 +270,7 @@ export function createSpotLayer(
       list.append(item);
     }
     box.append(list);
+    if (anyOsmSpot(group.spots)) box.append(creditLine(text.osmCredit));
     openPopup(group.id, L.popup({ maxWidth: 280 }).setLatLng(at), box, keyboard);
   }
 
@@ -424,10 +446,25 @@ export function createSpotLayer(
   document.addEventListener('pointerdown', onPointer, true);
   document.addEventListener('keydown', onKey, true);
 
+  /** The credit now in the map's attribution, so it can be taken out again. */
+  let credited: string | null = null;
+  /**
+   * While the map shows a place with OpenStreetMap data, the attribution says so, whichever tile
+   * layer (Map or Satellite) is on: the credit never depends on the layer.
+   */
+  function credit() {
+    const wanted = anyOsmSpot(data.spots) ? creditHtml(options.text().osmCredit) : null;
+    if (wanted === credited) return;
+    if (credited) map.attributionControl.removeAttribution(credited);
+    if (wanted) map.attributionControl.addAttribution(wanted);
+    credited = wanted;
+  }
+
   return {
     update(next) {
       data = next;
       spotsById = new Map(next.spots.map((spot) => [spot.id, spot]));
+      credit();
       draw();
     },
     destroy() {
@@ -436,6 +473,8 @@ export function createSpotLayer(
       container.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('pointerdown', onPointer, true);
       document.removeEventListener('keydown', onKey, true);
+      if (credited) map.attributionControl.removeAttribution(credited);
+      credited = null;
       shown.clear();
       layer.clearLayers();
       layer.remove();

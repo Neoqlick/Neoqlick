@@ -2,6 +2,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import type { CruisingPlaceMatch, CruisingSearch } from '@/lib/api/cruising';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { OsmCredit } from './OsmCredit';
+import { anyOsmSpot } from '@/lib/osm';
 import { countryName, SEARCH_MAX_LENGTH, searchText } from '@/lib/cruising';
 import styles from './Cruising.module.css';
 
@@ -14,6 +16,8 @@ export type SearchResultsLabels = {
   empty: string;
   emptyHint: string;
   placeCount: (count: number) => string;
+  /** The credit of venue data from OpenStreetMap, shown when a spot found has some. */
+  osmCredit: string;
 };
 
 type SearchResultsProps = {
@@ -67,6 +71,9 @@ export function SearchResults({ result, locale, spotBase, labels, onPlace }: Sea
           </ul>
         </section>
       ) : null}
+      {anyOsmSpot(result.spots) ? (
+        <OsmCredit template={labels.osmCredit} className={styles.searchCredit} />
+      ) : null}
     </div>
   );
 }
@@ -87,6 +94,7 @@ export function MapSearch({
   onPlace: (bbox: CruisingPlaceMatch['bbox']) => void;
 }) {
   const t = useTranslations('Cruising.search');
+  const tosm = useTranslations('Cruising.osm');
   const locale = useLocale();
   const inputId = useId();
   const hintId = useId();
@@ -161,6 +169,7 @@ export function MapSearch({
               empty: t('empty', { text: current.text }),
               emptyHint: t('emptyHint'),
               placeCount: (count) => t('placeCount', { count }),
+              osmCredit: tosm.raw('credit') as string,
             }}
             onPlace={(place) => {
               onPlace(place.bbox);

@@ -86,6 +86,21 @@ export class AppConfigService {
     return this.get('PLACES_SEARCH_URL');
   }
 
+  /** The extract server of the OpenStreetMap import (`OSM_EXTRACT_BASE_URL`, https, no trailing slash). */
+  get osmExtractBaseUrl(): string {
+    return this.get('OSM_EXTRACT_BASE_URL');
+  }
+
+  /** The `osmium` command (`OSMIUM_BIN`). */
+  get osmiumBin(): string {
+    return this.get('OSMIUM_BIN');
+  }
+
+  /** The import's work folder (`OSM_WORK_DIR`). */
+  get osmWorkDir(): string {
+    return this.get('OSM_WORK_DIR');
+  }
+
   /** The OSM tile upstream (`TILES_URL`, no trailing slash). */
   get tilesUrl(): string {
     return this.get('TILES_URL');

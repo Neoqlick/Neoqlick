@@ -21,6 +21,7 @@ import type { AdultVerificationService } from '../adult/adult-verification.servi
 import type { CruisingRoomsRepository } from './cruising-rooms.repository.js';
 import type { CruisingRepository } from './cruising.repository.js';
 import type { AccountProfileService } from '../auth/account-profile.service.js';
+import { OsmRepository } from './osm/osm.repository.js';
 import { CruisingService, newSpotFields, spotChanges } from './cruising.service.js';
 import type { SpotInput } from './cruising.schemas.js';
 import type { NotificationPreferencesRepository } from '../notifications/notification-preferences.repository.js';
@@ -247,6 +248,10 @@ function build() {
     accounts as unknown as AccountProfileService,
     preferences as unknown as NotificationPreferencesRepository,
     new AdultEvents(),
+    {
+      venueOfSpot: vi.fn().mockResolvedValue(null),
+      updateVenue: vi.fn().mockResolvedValue(undefined),
+    } as unknown as OsmRepository,
   );
   return {
     service,
@@ -322,6 +327,7 @@ const mapRow = (n: number) => ({
   lng: '-3.5',
   ratingAvg: '4.5',
   ratingCount: 2,
+  osmVenue: n === 1 ? { id: 'venue' } : null,
 });
 
 describe('CruisingService', () => {
@@ -493,7 +499,9 @@ describe('CruisingService', () => {
         lng: -3.5,
         ratingAvg: 4.5,
         ratingCount: 2,
+        osm: false,
       });
+      expect(result.items[1]?.osm).toBe(true);
     });
 
     it('is not truncated at exactly 500', async () => {

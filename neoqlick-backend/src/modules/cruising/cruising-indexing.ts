@@ -24,3 +24,10 @@ export const DESCRIPTION_LENGTH_SQL = Prisma.sql`char_length(btrim(s.description
  * count of LIVE reviews, the one the page shows.
  */
 export const SPOT_INDEXABLE_SQL = Prisma.sql`(${DESCRIPTION_LENGTH_SQL} >= ${MIN_SPOT_DESCRIPTION}::int OR s.rating_count >= 1)`;
+
+/**
+ * True when the spot has an imported venue row, whoever made the spot and whatever its status, for
+ * queries on `cruising_spots` aliased `s`: the list, the city and the map show OpenStreetMap's credit
+ * by it. An `EXISTS`, so the flag comes with the rows and costs no lookup per spot.
+ */
+export const OSM_FLAG_SQL = Prisma.sql`EXISTS (SELECT 1 FROM cruising_osm_venues v WHERE v.spot_id = s.id)`;

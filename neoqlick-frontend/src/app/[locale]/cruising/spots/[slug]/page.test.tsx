@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createTranslator } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/messages/en.json';
@@ -32,7 +34,15 @@ vi.mock('@/components/cruising/SpotSafetyAlerts', () => ({ SpotSafetyAlerts: () 
 vi.mock('@/components/cruising/SpotLocationMap', () => ({ SpotLocationMap: () => null }));
 vi.mock('@/components/cruising/SpotReviews', () => ({ SpotReviews: () => null }));
 
-import { generateMetadata } from './page';
+// The notice and the website are server components of their own (their text is tested with them):
+// here only what the page decides is checked, which is whether it shows them and for what.
+vi.mock('@/components/cruising/OsmNotice', () => ({
+  OsmNotice: ({ osm }: { osm: { id: string } }) => <aside data-osm-notice={osm.id} />,
+  OsmWebsite: ({ osm }: { osm: { website: string | null } | null }) =>
+    osm?.website ? <p data-osm-website={osm.website} /> : null,
+}));
+
+import CruisingSpotPage, { generateMetadata } from './page';
 
 const spot = (over: Record<string, unknown>) => ({
   id: '1',
@@ -101,5 +111,48 @@ describe('the spot page’s index rule', () => {
   it('is indexed with a live review, however short the description', async () => {
     api.spot = spot({ description: 'Short.', ratingCount: 1 });
     expect(await robotsOf()).toBeUndefined();
+  });
+});
+
+describe('the spot page’s credit for OpenStreetMap data', () => {
+  beforeEach(() => {
+    api.spot = null;
+  });
+  const html = async () =>
+    renderToStaticMarkup(
+      (await CruisingSpotPage({
+        params: Promise.resolve({ locale: 'en', slug: 'el-parque' }),
+        searchParams: Promise.resolve({}),
+      })) as ReactElement,
+    );
+
+  it('shows the notice and the website of a spot that came from the import', async () => {
+    api.spot = spot({
+      osm: {
+        type: 'node',
+        id: '42',
+        url: 'https://www.openstreetmap.org/node/42',
+        website: 'https://example.org/',
+      },
+    });
+    const page = await html();
+    expect(page).toContain('data-osm-notice="42"');
+    expect(page).toContain('data-osm-website="https://example.org/"');
+  });
+
+  it('shows no notice and no website for a spot the community wrote', async () => {
+    api.spot = spot({ osm: null });
+    expect(await html()).not.toContain('data-osm-');
+    api.spot = spot({});
+    expect(await html()).not.toContain('data-osm-');
+  });
+
+  it('has no About section for a spot with no description, and has it with one', async () => {
+    api.spot = spot({ description: ' ' });
+    expect(await html()).not.toContain('About');
+    api.spot = spot({ description: 'A quiet place near the river.' });
+    const page = await html();
+    expect(page).toContain('About');
+    expect(page).toContain('A quiet place near the river.');
   });
 });

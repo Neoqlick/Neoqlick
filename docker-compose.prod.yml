@@ -152,6 +152,10 @@ services:
       CRUISING_UPLOADS_DIR: /app/cruising-uploads
       # The place tiles' disk cache (1 GB at most, oldest first): a disposable cache, not in the backups.
       SWIPE_TILES_DIR: /app/swipe-tiles
+      # The OpenStreetMap import: the extract server, and the work folder (a volume of its own,
+      # one extract at a time, emptied when a run ends and at boot; never in the backups).
+      OSM_EXTRACT_BASE_URL: ${OSM_EXTRACT_BASE_URL:-https://download.geofabrik.de}
+      OSM_WORK_DIR: /app/osm-work
       # Place search and tile upstreams; empty means the defaults (Photon and OpenStreetMap's tile server).
       PLACES_SEARCH_URL: ${PLACES_SEARCH_URL:-}
       TILES_URL: ${TILES_URL:-}
@@ -170,6 +174,8 @@ services:
       - cruising-data:/app/cruising-uploads
       # Place tiles (a cache): kept across deploys, never backed up.
       - swipe-tiles:/app/swipe-tiles
+      # The OpenStreetMap import's work folder (a disposable volume, never backed up).
+      - osm-work:/app/osm-work
     # Docker logs rotate by size only: at most 14 files of 25 MB per service.
     logging:
       driver: json-file
@@ -423,6 +429,8 @@ volumes:
   cruising-data:
   # The place tiles' disk cache (a disposable cache, not in the backups, on purpose).
   swipe-tiles:
+  # The OpenStreetMap import's work folder: one extract at a time (disposable, not in the backups).
+  osm-work:
   # Umami's database: page-view statistics.
   umami-db-data:
   # LiveKit's Redis state (see the `livekit-redis` service).

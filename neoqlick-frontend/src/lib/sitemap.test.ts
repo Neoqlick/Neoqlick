@@ -2,10 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 const host = vi.hoisted(() => ({ value: 'neoqlick.com' }));
 
-vi.mock('next/headers', () => ({
-  headers: async () => new Headers({ host: host.value }),
-}));
-vi.mock('next/server', () => ({ connection: async () => undefined }));
 const spot = (slug: string, over: Record<string, unknown> = {}) => ({
   slug,
   countryCode: 'ES',
@@ -15,6 +11,8 @@ const spot = (slug: string, over: Record<string, unknown> = {}) => ({
   updatedAt: '2026-11-01T00:00:00.000Z',
   ...over,
 });
+
+const fetched = vi.hoisted(() => ({ calls: 0 }));
 
 vi.mock('@/lib/api/cruising', () => ({
   listCruisingSitemap: async () => [
@@ -33,7 +31,14 @@ vi.mock('@/lib/api/cruising', () => ({
   ],
 }));
 
-const { default: sitemap } = await import('./sitemap');
+const api = await import('@/lib/api/cruising');
+const base = api.listCruisingSitemap;
+api.listCruisingSitemap = async () => {
+  fetched.calls += 1;
+  return base();
+};
+const { hostSitemap, hostSitemapEntries, indexEntries } = await import('./sitemap');
+const sitemap = () => hostSitemapEntries(host.value);
 
 describe('the portal’s sitemap', () => {
   it('lists the home in the seven languages, each linking its translations', async () => {
@@ -111,5 +116,76 @@ describe('an app’s sitemap', () => {
       ]);
       expect(entry.alternates?.languages?.['x-default']).toBe(entry.alternates?.languages?.en);
     }
+  });
+});
+
+describe('Cruising’s sitemap index', () => {
+  it('is an index over files of 10,000 URLs at most', async () => {
+    host.value = 'cruising.neoqlick.com';
+    const sitemap = await hostSitemap(host.value);
+    expect(sitemap.index).toBe(true);
+    expect(sitemap.files.map((file) => file.name)).toEqual(['pages-1', 'spots-1']);
+    for (const file of sitemap.files) expect(file.entries.length).toBeLessThanOrEqual(10_000);
+    const index = indexEntries(sitemap);
+    expect(index.map((file) => file.url)).toEqual([
+      'https://cruising.neoqlick.com/sitemap-files/pages-1.xml',
+      'https://cruising.neoqlick.com/sitemap-files/spots-1.xml',
+    ]);
+    // Each file carries the latest date of the pages in it.
+    expect(index[1]?.lastModified).toBe('2026-12-10');
+  });
+
+  it('keeps the spots apart from the places and the static pages', async () => {
+    host.value = 'cruising.neoqlick.com';
+    const { files } = await hostSitemap(host.value);
+    const urls = (name: string) => files.find((f) => f.name === name)?.entries.map((e) => e.url);
+    expect(urls('spots-1')?.every((url) => url.includes('/spots/'))).toBe(true);
+    expect(urls('pages-1')?.some((url) => url.includes('/spots/'))).toBe(false);
+    expect(urls('pages-1')).toContain('https://cruising.neoqlick.com/en/map');
+    expect(urls('pages-1')).toContain('https://cruising.neoqlick.com/en/places/es/madrid');
+  });
+
+  it('is cut into more files when there are more spots than one file holds', async () => {
+    host.value = 'cruising.neoqlick.com';
+    const many = Array.from({ length: 20_000 }, (_, i) => spot(`bulk-${i}`, { citySlug: 'c' }));
+    api.listCruisingSitemap = async () => many as never;
+    const sitemap = await hostSitemap(host.value);
+    const spots = sitemap.files.filter((file) => file.name.startsWith('spots-'));
+    // 20,000 spots in seven languages: 140,000 URLs, 1,428 spots (9,996 URLs) to a file.
+    expect(Math.floor(10_000 / 7)).toBe(1428);
+    expect(spots.length).toBe(Math.ceil(20_000 / 1428));
+    expect(spots[0]!.entries.length).toBe(1428 * 7);
+    expect(spots.reduce((sum, file) => sum + file.entries.length, 0)).toBe(140_000);
+    expect(spots[0]!.entries.some((e) => e.url.includes('/pt-br/'))).toBe(true);
+    expect(Object.keys(spots[0]!.entries[0]!.alternates!.languages!)).toContain('pt-BR');
+    for (const file of sitemap.files) expect(file.entries.length).toBeLessThanOrEqual(10_000);
+    expect(new Set(sitemap.files.map((file) => file.name)).size).toBe(sitemap.files.length);
+  });
+
+  it('builds only the file asked for, from one fetch, and nothing for the index', async () => {
+    host.value = 'cruising.neoqlick.com';
+    api.listCruisingSitemap = async () => {
+      fetched.calls += 1;
+      return Array.from({ length: 5_000 }, (_, i) => spot(`s-${i}`, { citySlug: 'c' })) as never;
+    };
+    fetched.calls = 0;
+    const one = await hostSitemap(host.value, { file: 'spots-2' });
+    expect(fetched.calls).toBe(1);
+    expect(one.files.filter((file) => file.entries.length > 0).map((file) => file.name)).toEqual([
+      'spots-2',
+    ]);
+    const none = await hostSitemap(host.value, 'none');
+    expect(none.files.every((file) => file.entries.length === 0)).toBe(true);
+    // The index still has every file's date without the entries.
+    expect(indexEntries(none).some((file) => file.lastModified)).toBe(true);
+  });
+
+  it('is one plain file on the other hosts, as before', async () => {
+    for (const app of ['swipe', 'videochat']) {
+      const sitemap = await hostSitemap(`${app}.neoqlick.com`);
+      expect(sitemap.index).toBe(false);
+      expect(sitemap.files).toHaveLength(1);
+    }
+    expect((await hostSitemap('neoqlick.com')).index).toBe(false);
   });
 });

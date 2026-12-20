@@ -67,7 +67,8 @@ vi.mock('@/lib/api/cruising', () => ({
 }));
 
 const { default: robots } = await import('./robots');
-const { default: sitemap } = await import('./sitemap');
+const { hostSitemapEntries } = await import('@/lib/sitemap');
+const sitemap = () => hostSitemapEntries(host.value);
 const { ACCOUNT_SEGMENTS, APP_PRIVATE_SEGMENTS, APP_PUBLIC_SEGMENTS } =
   await import('@/lib/robots-rules');
 const { SHARED_PAGES } = await import('@/lib/webapps');

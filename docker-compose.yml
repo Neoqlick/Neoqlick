@@ -74,6 +74,8 @@ services:
       PLACE_TOKEN_SECRET: ${PLACE_TOKEN_SECRET:-}
       # The place tiles' disk cache: a named volume (the folder is bind-mounted over by the source).
       SWIPE_TILES_DIR: /app/swipe-tiles
+      # The OpenStreetMap import's work folder (one extract at a time): its own volume.
+      OSM_WORK_DIR: /app/osm-work
       # The most the archive and the Destacados of Flashes keep, in GB.
       SWIPE_ARCHIVE_MAX_GB: ${SWIPE_ARCHIVE_MAX_GB:-15}
       SMTP_HOST: mailpit
@@ -97,6 +99,7 @@ services:
       - ./neoqlick-backend:/app
       - api-node-modules:/app/node_modules
       - swipe-tiles:/app/swipe-tiles
+      - osm-work:/app/osm-work
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/v1/health > /dev/null || exit 1"]
       interval: 5s
@@ -146,5 +149,6 @@ volumes:
   db-data:
   api-node-modules:
   swipe-tiles:
+  osm-work:
   web-node-modules:
   web-next:

@@ -1007,3 +1007,22 @@ so no position and no search text reaches a log. Nothing in Nginx changes for th
 is the volume, created by the first `docker compose up` of the release; check it with
 `docker volume inspect neoqlick-prod_swipe-tiles` and
 `docker exec Neoqlick-Backend sh -c 'touch /app/swipe-tiles/.w && rm /app/swipe-tiles/.w && echo ok'`.
+
+## OpenStreetMap import (osmium and its work volume)
+
+The Cruising team's import of OpenStreetMap venues runs inside the API, only when an admin starts a run
+(`POST /admin/cruising/osm/runs`). It needs two things from the image and the Compose file:
+
+- **`osmium` 1.19.0.** Alpine has no package for `osmium-tool`, so the API `Dockerfile` compiles it in a build
+  stage from the pinned release tarball (its SHA-256 is checked, and the stage fails unless `osmium --version`
+  reports exactly that version) and copies the binary and its shared libraries into the runtime image (about 5 MB
+  more). Raising the version means changing `OSMIUM_TOOL_VERSION` and `OSMIUM_TOOL_SHA256` together. CI builds the
+  base stage and runs `osmium tags-filter` and `osmium export` on `neoqlick-backend/test/fixtures/osm/tiny.osm`.
+- **The `osm-work` volume** (`neoqlick-prod_osm-work`, mounted at `/app/osm-work`, `OSM_WORK_DIR`). One extract is
+  downloaded and filtered there at a time (the largest, Spain's, is about 1.3 GB), the folder is emptied when a run
+  ends and at boot, and a run refuses to start when the free disk after the download would be under `DISK_LOW_GB`.
+  The volume is disposable: it is not in the backups. The `Dockerfile` makes the folder `node`'s (mode 0700), so
+  there is no step on the server beyond the first `docker compose up` of the release.
+
+`OSM_EXTRACT_BASE_URL` (default `https://download.geofabrik.de`, https only) is optional in `/srv/neoqlick/.env`.
+Nothing is downloaded until an admin starts a run, and the image never reaches Geofabrik at build or boot.

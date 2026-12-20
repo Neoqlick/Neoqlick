@@ -345,11 +345,15 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
       <Tabs
         variant="segmented"
         label={t('title')}
-        items={TABS.map((value) => ({
-          href: `/admin/cruising?tab=${value}`,
-          label: t(`tabs.${value}`),
-          current: value === tab,
-        }))}
+        items={[
+          ...TABS.map((value) => ({
+            href: `/admin/cruising?tab=${value}`,
+            label: t(`tabs.${value}`),
+            current: value === tab,
+          })),
+          // The imported venues have a queue of their own, so a proposal is never buried under them.
+          { href: '/admin/cruising/osm', label: t('tabs.osm'), key: 'osm' },
+        ]}
       />
 
       {tab === 'queue' ? (
