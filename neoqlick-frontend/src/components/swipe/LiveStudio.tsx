@@ -844,17 +844,16 @@ export function LiveStudio({
             </p>
           </div>
 
-          {/* Pressing start is the declaration: it stands right above the button, never hidden. */}
-          <p id="live-declaration" className={room.hint}>
-            {t('studio.declaration')}
-          </p>
-
           {missing ? (
             <p id="live-start-hint" className={room.hint}>
               {t('studio.startHint')}
             </p>
           ) : null}
+          {/* Pressing start is the declaration: the two are pinned together, always in sight. */}
           <div className={room.start}>
+            <p id="live-declaration" className={room.hint}>
+              {t('studio.declaration')}
+            </p>
             <Button
               type="submit"
               variant="publish"

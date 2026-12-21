@@ -465,8 +465,8 @@ a.who:hover {
   padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--foot)
     calc(var(--space-4) + env(safe-area-inset-left, 0px));
   overflow-y: auto;
-  /* What is brought into view stops above the button. */
-  scroll-padding-bottom: 6rem;
+  /* What is brought into view stops above the declaration and the button. */
+  scroll-padding-bottom: 12rem;
   overscroll-behavior: contain;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--surface-raised);
@@ -484,6 +484,13 @@ a.who:hover {
 /* The keyboard leaves little room: the sentence under the heading makes way for the sheet. */
 .root[data-keyboard='open'] .lead {
   display: none;
+}
+
+/* So does a phone on its side. */
+@media (max-height: 26rem) {
+  .lead {
+    display: none;
+  }
 }
 
 .setup > * {
@@ -529,8 +536,11 @@ legend.label {
   font-size: var(--text-sm);
 }
 
-/* Always in sight: on a short screen the rest of the sheet scrolls behind it. */
+/* The declaration and its button, always in sight: on a short screen the title scrolls behind. */
 .start {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
   position: sticky;
   bottom: calc(-1 * var(--foot));
   margin-bottom: calc(-1 * var(--foot));

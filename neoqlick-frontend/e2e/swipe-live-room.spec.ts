@@ -87,6 +87,18 @@ const settle = (page: Page) =>
 
 const layer = (page: Page) => page.locator('[data-live-layer]');
 
+/** Pressing start is the declaration: its whole sentence is in sight with the button. */
+async function declarationInSight(page: Page, bottom: number, at: string) {
+  const [sentence, start, sheet] = await Promise.all([
+    page.getByText('Al empezar confirmas que tienes 18 años o más').boundingBox(),
+    page.getByRole('button', { name: 'Empezar directo' }).boundingBox(),
+    page.locator('[data-live-layer] form').boundingBox(),
+  ]);
+  expect(sentence!.y, at).toBeGreaterThanOrEqual(sheet!.y);
+  expect(sentence!.y + sentence!.height, at).toBeLessThanOrEqual(start!.y);
+  expect(start!.y + start!.height, at).toBeLessThanOrEqual(bottom + 0.5);
+}
+
 /** What must hold at every size: nothing of the site, no scroll, the frame's shape, no overlap. */
 async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
   const at = `${what} at ${size.width}x${size.height}`;
@@ -222,6 +234,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
         await resize(hostPage, size);
         // Turn the camera, close, the title and start: nothing else is asked.
         await checkLayout(hostPage, size, 'the setup', 4);
+        await declarationInSight(hostPage, size.height, `${size.width}x${size.height}`);
         await shot(hostPage, 'setup', size);
       }
       // With the keyboard open on the smallest phone (Chromium has none: the visible viewport is
@@ -230,6 +243,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await setKeyboard(hostPage, 260);
       const start = hostPage.getByRole('button', { name: 'Empezar directo' });
       await expect(start).toBeDisabled();
+      await declarationInSight(hostPage, 640 - 260, 'with the keyboard open');
       for (const control of [
         hostPage.getByLabel('Título del directo'),
         hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
