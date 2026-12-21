@@ -50,7 +50,14 @@ function tokenValue(name: string): string {
 }
 
 /** The brand constants, and pixel work on a canvas (flattening on black, a known probe colour). */
-const LITERAL_COLOURS_OK = ['lib/brand.ts', 'lib/flash-composer/photo-io.ts'];
+const LITERAL_COLOURS_OK = [
+  'lib/brand.ts',
+  'lib/flash-composer/photo-io.ts',
+  // The text colours of a Flash and the shades the overlay is drawn with: a canvas has no CSS
+  // variables, so the values live here and a test pins each to a token of tokens.css.
+  'lib/flash-composer/elements.ts',
+  'lib/flash-composer/blocks.ts',
+];
 
 describe('colours', () => {
   it('are never a literal in a stylesheet', () => {

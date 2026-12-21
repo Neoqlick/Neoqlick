@@ -327,13 +327,21 @@ describe('the moved buttons keep no stylesheet of their own', () => {
     });
   }
 
-  it('the composer has one raw <button>, the shutter', () => {
+  it('the composer has raw <button>s only where Button cannot be: the shutter, the elements, the emoji and the colours', () => {
     const raw = files(join(SRC, 'components/swipe/composer'))
       .filter((path) => path.endsWith('.tsx') && !path.includes('.test.'))
       .flatMap((path) =>
         [...readFileSync(path, 'utf8').matchAll(/<button\b/g)].map(() => rel(path)),
       );
-    expect(raw).toEqual(['components/swipe/composer/CameraStep.tsx']);
+    // An element over the frame, an emoji and a time of the tray (two lists) and a colour swatch
+    // are not buttons of the Button kind: they carry no label box, they are the thing itself.
+    expect(raw).toEqual([
+      'components/swipe/composer/CameraStep.tsx',
+      'components/swipe/composer/ElementsLayer.tsx',
+      'components/swipe/composer/StickerTray.tsx',
+      'components/swipe/composer/StickerTray.tsx',
+      'components/swipe/composer/TextLayer.tsx',
+    ]);
   });
 
   it('the call controls and the chat send buttons are Button, not a raw <button>', () => {

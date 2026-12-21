@@ -4020,7 +4020,44 @@
       "filters": "Filtres",
       "next": "Suivant",
       "filterAnnounce": "Filtre : {filter}",
-      "limited": "Ce navigateur ne peut pas afficher les filtres ici. Le filtre est quand même appliqué au partage."
+      "limited": "Ce navigateur ne peut pas afficher les filtres ici. Le filtre est quand même appliqué au partage.",
+      "undo": "Annuler",
+      "addText": "Ajouter du texte",
+      "addSticker": "Ajouter un autocollant",
+      "adjust": "Ajuster l’élément sélectionné",
+      "elements": "Texte et autocollants de ton Flash",
+      "elementKeys": "Les flèches le déplacent, plus et moins changent sa taille, les crochets le font pivoter et Suppr le supprime. Entrée modifie un texte.",
+      "meter": "Place utilisée",
+      "meterValue": "{percent} %",
+      "meterFull": "Il n’y a plus de place pour en ajouter.",
+      "textLimit": "Tu peux ajouter jusqu’à {max} textes.",
+      "elementsLimit": "Tu peux ajouter jusqu’à {max} éléments.",
+      "noCanvas": "Ce navigateur ne peut pas dessiner de texte ni d’autocollants. Tu peux quand même partager la photo.",
+      "element": {
+        "text": "Texte : {text}",
+        "emoji": "Emoji {emoji}",
+        "time": "Heure {time}"
+      },
+      "announce": {
+        "textAdded": "Texte ajouté.",
+        "emojiAdded": "Emoji ajouté.",
+        "timeAdded": "Heure ajoutée.",
+        "textChanged": "Texte modifié.",
+        "nothingAdded": "Rien à ajouter.",
+        "deleted": "Supprimé. Tu peux annuler.",
+        "undone": "Annulé.",
+        "scale": "Taille {percent} %.",
+        "rotate": "Angle de {degrees} degrés.",
+        "edge": "Au bord de la photo.",
+        "largest": "Taille maximale.",
+        "smallest": "Taille minimale."
+      },
+      "overlay": {
+        "over": "Tu couvres trop. Réduis ou retire quelque chose pour continuer.",
+        "full": "Il n’y a plus de place. Retire quelque chose pour en ajouter.",
+        "tooBig": "Ce Flash a trop de détails pour être envoyé. Retire quelque chose et réessaie.",
+        "failed": "Le texte et les autocollants n’ont pas pu être dessinés. Réessaie."
+      }
     },
     "filters": {
       "NONE": "Aucun",
@@ -4056,6 +4093,80 @@
       "body": "Ta photo et tes modifications seront perdues.",
       "keep": "Continuer à modifier",
       "discard": "Abandonner"
+    },
+    "text": {
+      "layer": "Modifier le texte",
+      "label": "Texte",
+      "placeholder": "Écris quelque chose",
+      "font": "Style",
+      "color": "Couleur",
+      "background": "Fond",
+      "align": "Alignement",
+      "done": "Terminé"
+    },
+    "fonts": {
+      "display600": "Net",
+      "display700": "Gras",
+      "display800": "Épais",
+      "body": "Simple",
+      "mono": "Code"
+    },
+    "backgrounds": {
+      "none": "Aucun",
+      "solid": "Plein",
+      "translucent": "Ombré"
+    },
+    "aligns": {
+      "left": "Gauche",
+      "center": "Centré",
+      "right": "Droite"
+    },
+    "colors": {
+      "white": "Blanc",
+      "lilac": "Lilas",
+      "pink": "Rose",
+      "coral": "Corail",
+      "lavender": "Lavande",
+      "violet": "Violet",
+      "deepViolet": "Violet profond",
+      "grape": "Raisin",
+      "ink": "Encre",
+      "green": "Vert",
+      "amber": "Ambre",
+      "blue": "Bleu"
+    },
+    "stickers": {
+      "title": "Autocollants",
+      "close": "Fermer",
+      "categories": "Types d’autocollants",
+      "tabs": {
+        "faces": "Visages",
+        "hearts": "Cœurs et mains",
+        "party": "Fête",
+        "nature": "Nature et nourriture",
+        "time": "Heure"
+      },
+      "emojiNone": "Cet appareil ne peut pas dessiner les emoji.",
+      "timeChoice": "Heure, {style} : {time}"
+    },
+    "timeStyles": {
+      "plain": "Simple",
+      "pill": "Pastille",
+      "mono": "Code"
+    },
+    "adjust": {
+      "title": "Ajuster",
+      "done": "Terminé",
+      "left": "Gauche",
+      "right": "Droite",
+      "up": "Haut",
+      "down": "Bas",
+      "smaller": "Plus petit",
+      "larger": "Plus grand",
+      "rotateLeft": "Pivoter à gauche",
+      "rotateRight": "Pivoter à droite",
+      "edit": "Modifier le texte",
+      "delete": "Supprimer"
     }
   },
   "Verification": {

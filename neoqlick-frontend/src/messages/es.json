@@ -4963,7 +4963,44 @@
       "filters": "Filtros",
       "next": "Siguiente",
       "filterAnnounce": "Filtro: {filter}",
-      "limited": "Este navegador no puede mostrar los filtros aquí. El filtro se aplica igualmente al compartir."
+      "limited": "Este navegador no puede mostrar los filtros aquí. El filtro se aplica igualmente al compartir.",
+      "undo": "Deshacer",
+      "addText": "Añadir texto",
+      "addSticker": "Añadir una pegatina",
+      "adjust": "Ajustar el elemento seleccionado",
+      "elements": "Texto y pegatinas de tu Flash",
+      "elementKeys": "Las flechas lo mueven, más y menos cambian su tamaño, los corchetes lo giran y Supr lo elimina. Intro edita un texto.",
+      "meter": "Espacio usado",
+      "meterValue": "{percent} %",
+      "meterFull": "No queda espacio para añadir más.",
+      "textLimit": "Puedes añadir hasta {max} textos.",
+      "elementsLimit": "Puedes añadir hasta {max} elementos.",
+      "noCanvas": "Este navegador no puede dibujar texto ni pegatinas. Aun así puedes compartir la foto.",
+      "element": {
+        "text": "Texto: {text}",
+        "emoji": "Emoji {emoji}",
+        "time": "Hora {time}"
+      },
+      "announce": {
+        "textAdded": "Texto añadido.",
+        "emojiAdded": "Emoji añadido.",
+        "timeAdded": "Hora añadida.",
+        "textChanged": "Texto cambiado.",
+        "nothingAdded": "No hay nada que añadir.",
+        "deleted": "Eliminado. Puedes deshacerlo.",
+        "undone": "Deshecho.",
+        "scale": "Tamaño {percent} %.",
+        "rotate": "Ángulo de {degrees} grados.",
+        "edge": "En el borde de la foto.",
+        "largest": "Tamaño máximo.",
+        "smallest": "Tamaño mínimo."
+      },
+      "overlay": {
+        "over": "Cubres demasiado. Reduce o quita algo para continuar.",
+        "full": "No queda espacio. Quita algo para añadir más.",
+        "tooBig": "Este Flash tiene demasiado detalle para enviarse. Quita algo e inténtalo de nuevo.",
+        "failed": "No se pudieron dibujar el texto y las pegatinas. Inténtalo de nuevo."
+      }
     },
     "filters": {
       "NONE": "Ninguno",
@@ -4999,6 +5036,80 @@
       "body": "Perderás la foto y los cambios.",
       "keep": "Seguir editando",
       "discard": "Descartar"
+    },
+    "text": {
+      "layer": "Editar texto",
+      "label": "Texto",
+      "placeholder": "Escribe algo",
+      "font": "Estilo",
+      "color": "Color",
+      "background": "Fondo",
+      "align": "Alineación",
+      "done": "Hecho"
+    },
+    "fonts": {
+      "display600": "Limpia",
+      "display700": "Negrita",
+      "display800": "Gruesa",
+      "body": "Normal",
+      "mono": "Código"
+    },
+    "backgrounds": {
+      "none": "Ninguno",
+      "solid": "Sólido",
+      "translucent": "Con sombra"
+    },
+    "aligns": {
+      "left": "Izquierda",
+      "center": "Centrada",
+      "right": "Derecha"
+    },
+    "colors": {
+      "white": "Blanco",
+      "lilac": "Lila",
+      "pink": "Rosa",
+      "coral": "Coral",
+      "lavender": "Lavanda",
+      "violet": "Violeta",
+      "deepViolet": "Violeta oscuro",
+      "grape": "Uva",
+      "ink": "Tinta",
+      "green": "Verde",
+      "amber": "Ámbar",
+      "blue": "Azul"
+    },
+    "stickers": {
+      "title": "Pegatinas",
+      "close": "Cerrar",
+      "categories": "Tipos de pegatinas",
+      "tabs": {
+        "faces": "Caras",
+        "hearts": "Corazones y manos",
+        "party": "Fiesta",
+        "nature": "Naturaleza y comida",
+        "time": "Hora"
+      },
+      "emojiNone": "Este dispositivo no puede dibujar emoji.",
+      "timeChoice": "Hora, {style}: {time}"
+    },
+    "timeStyles": {
+      "plain": "Normal",
+      "pill": "Píldora",
+      "mono": "Código"
+    },
+    "adjust": {
+      "title": "Ajustar",
+      "done": "Hecho",
+      "left": "Izquierda",
+      "right": "Derecha",
+      "up": "Arriba",
+      "down": "Abajo",
+      "smaller": "Más pequeño",
+      "larger": "Más grande",
+      "rotateLeft": "Girar a la izquierda",
+      "rotateRight": "Girar a la derecha",
+      "edit": "Editar texto",
+      "delete": "Eliminar"
     }
   },
   "Verification": {

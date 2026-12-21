@@ -155,6 +155,8 @@
   --ring-brand: 0 0 0 5px var(--color-brand);
   --ring-selected: 0 0 0 1px var(--link);
   --ring-live: 0 0 0 3px var(--success-bg);
+  --ring-swatch:
+    0 0 0 3px var(--color-night), 0 0 0 5px var(--color-white); /* the chosen colour of a text */
   /* The active tab's edge in a side or a top bar. */
   --edge-side: inset 3px 0 0 var(--link);
   --edge-bottom: inset 0 -3px 0 var(--link);

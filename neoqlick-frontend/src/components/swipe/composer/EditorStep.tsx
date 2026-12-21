@@ -1,18 +1,52 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { Icon } from '@/components/ui/Icon';
 import { PhotoCropper } from '@/components/swipe/PhotoCropper';
 import { cropOf, FLASH_CROP, maxZoomFor, type CropView } from '@/lib/photo-crop';
+import type { Measurer } from '@/lib/flash-composer/blocks';
+import type { Meter } from '@/lib/flash-composer/coverage';
+import { actOnElement } from '@/lib/flash-composer/element-actions';
+import {
+  addBlock,
+  emojiPlace,
+  newId,
+  NEW_TEXT_PLACE,
+  type FlashElement,
+  type TextElement,
+  type TextStyle,
+  type TimeStyle,
+} from '@/lib/flash-composer/elements';
 import { CSS_APPROXIMATION, FLASH_FILTERS, type FlashFilter } from '@/lib/flash-composer/filters';
+import { MAX_ELEMENTS, MAX_TEXT_BOXES, METER_WIDTH } from '@/lib/flash-composer/limits';
+import { liveMeter } from '@/lib/flash-composer/overlay';
+import {
+  browserEnv,
+  createMeasurer,
+  emojiMeasure,
+  readFamilies,
+  roughMeasurer,
+  type Families,
+} from '@/lib/flash-composer/overlay-canvas';
+import type { OverlayNote } from '@/lib/flash-composer/overlay-note';
 import type { PreparedPhoto } from '@/lib/flash-composer/photo-io';
 import { drawFrame, workingWidth } from '@/lib/flash-composer/preview';
+import type { KeyAction } from '@/lib/flash-composer/transform';
+import { AdjustPanel } from './AdjustPanel';
 import styles from './Composer.module.css';
+import { ElementsLayer } from './ElementsLayer';
+import { StickerTray } from './StickerTray';
+import { TextLayer } from './TextLayer';
+import { useElementGestures } from './useElementGestures';
+import type { ElementsApi } from './useElementHistory';
 
 /** How far a finger must travel sideways to change the filter. */
 const SWIPE_PX = 48;
+/** The live meter waits this long after the last change before it draws. */
+const METER_DELAY_MS = 150;
 
 type EditorStepProps = {
   photo: PreparedPhoto;
@@ -26,9 +60,31 @@ type EditorStepProps = {
   onNext: () => void;
   /** Something the person must hear (a live region). */
   announce: (text: string) => void;
+  /** The text, emoji and time on the frame, with their undo steps. */
+  elements: ElementsApi;
+  /** The style the next text box starts with: the last one used. */
+  textStyle: TextStyle;
+  onTextStyle: (style: TextStyle) => void;
+  /** Why Share could not draw the overlay, until an element changes. */
+  note: OverlayNote | null;
+  /** The composer's Escape asks this first: true when the editor used it to close a layer. */
+  escapeRef: RefObject<(() => boolean) | null>;
 };
 
-/** The editor: the frame with its filter, the Crop tool, the filter strip and Next. */
+type Panel = 'none' | 'stickers' | 'adjust' | 'text';
+
+/** The page's font stacks and a canvas to measure with (none where there is no 2D canvas). */
+function drawingTools(): {
+  families: Families | null;
+  measure: Measurer | null;
+  emoji: ((text: string) => number) | null;
+} {
+  if (typeof document === 'undefined') return { families: null, measure: null, emoji: null };
+  const families = readFamilies(document.documentElement);
+  return { families, measure: createMeasurer(families), emoji: emojiMeasure(families) };
+}
+
+/** The editor: the frame with its filter, text, emoji and time, Crop, the filter strip and Next. */
 export function EditorStep({
   photo,
   view,
@@ -40,9 +96,31 @@ export function EditorStep({
   onClose,
   onNext,
   announce,
+  elements: api,
+  textStyle,
+  onTextStyle,
+  note,
+  escapeRef,
 }: EditorStepProps) {
   const t = useTranslations('FlashComposer');
   const [cropping, setCropping] = useState(false);
+  const [panel, setPanel] = useState<Panel>('none');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string | null; text: string; style: TextStyle }>({
+    id: null,
+    text: '',
+    style: textStyle,
+  });
+  const [meter, setMeter] = useState<Meter | null>(null);
+  const [fontsVersion, setFontsVersion] = useState(0);
+  // The drawing tools: the font stacks of the page and a canvas to measure with. Without a 2D
+  // canvas the text and sticker tools are off (the rest of the composer works).
+  const [drawing] = useState(drawingTools);
+  const focusAfter = useRef<{ id: string | null } | null>(null);
+  const section = useRef<HTMLElement>(null);
+  const textButton = useRef<HTMLButtonElement>(null);
+  const endText = useRef<(() => void) | null>(null);
+  const elements = api.elements;
   const maxZoom = maxZoomFor(photo.size, photo.size, FLASH_CROP);
   const crop = cropOf(view, photo.size, maxZoom, FLASH_CROP);
   const frame = useRef<HTMLDivElement>(null);
@@ -50,6 +128,34 @@ export function EditorStep({
   const strip = useRef<HTMLFieldSetElement>(null);
   const [filtered, setFiltered] = useState(true);
   const name = t(`filters.${filter}`);
+  const measure = drawing.measure ?? roughMeasurer;
+  const canDraw = drawing.measure !== null;
+
+  // Fonts that finish loading change the width of the text: the lines are laid out again.
+  useEffect(() => {
+    const fonts = document.fonts;
+    if (!fonts?.addEventListener) return;
+    const again = () => setFontsVersion((version) => version + 1);
+    fonts.addEventListener('loadingdone', again);
+    return () => fonts.removeEventListener('loadingdone', again);
+  }, []);
+
+  // The meter: the overlay drawn at half size, a moment after the last change.
+  useEffect(() => {
+    const { families, measure: measurer } = drawing;
+    if (!families || !measurer) return;
+    const env = browserEnv(families, measurer);
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      void env.load(elements).then(() => {
+        if (!stale) setMeter(liveMeter(elements, env, METER_WIDTH));
+      });
+    }, METER_DELAY_MS);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [elements, drawing, fontsVersion]);
 
   // Redraws the frame when the crop or the filter changes, at the size it is shown (at most 1080 wide).
   useEffect(() => {
@@ -83,7 +189,19 @@ export function EditorStep({
       row.removeEventListener('focusin', reveal);
       sizes.disconnect();
     };
-  }, [cropping]);
+  }, [cropping, panel]);
+
+  // The focus goes where the last action says: the new element, the next one, or the Text button.
+  useEffect(() => {
+    const wanted = focusAfter.current;
+    if (!wanted || panel !== 'none') return;
+    focusAfter.current = null;
+    const target =
+      wanted.id === null
+        ? null
+        : section.current?.querySelector<HTMLElement>(`[data-element-id="${wanted.id}"]`);
+    (target ?? textButton.current)?.focus({ preventScroll: true });
+  }, [panel, elements]);
 
   function change(next: FlashFilter) {
     onFilter(next);
@@ -97,9 +215,235 @@ export function EditorStep({
     if (next) change(next);
   }
   const swipe = useRef<{ x: number; y: number } | null>(null);
+
+  // ---- Text, emoji and time -----------------------------------------------------------------
+
+  const over = meter?.over === true || (note !== null && note.elements === elements);
+  const full = meter?.full === true;
+  const limit = addBlock(elements, 'text');
+  const addingStopped = full || !canDraw;
+
+  function openText(id: string | null) {
+    const found = id ? elements.find((element) => element.id === id) : undefined;
+    const existing = found?.kind === 'text' ? found : undefined;
+    setEditing(
+      existing
+        ? {
+            id: existing.id,
+            text: existing.text,
+            style: {
+              font: existing.font,
+              color: existing.color,
+              background: existing.background,
+              align: existing.align,
+            },
+          }
+        : { id: null, text: '', style: textStyle },
+    );
+    setPanel('text');
+  }
+
+  function addText() {
+    if (!canDraw) return;
+    if (limit === 'textBoxes') return announce(t('editor.textLimit', { max: MAX_TEXT_BOXES }));
+    if (limit === 'elements') return announce(t('editor.elementsLimit', { max: MAX_ELEMENTS }));
+    if (full) return announce(t('editor.meterFull'));
+    openText(null);
+  }
+
+  function finishText(result: { text: string; style: TextStyle }) {
+    const { id } = editing;
+    const text = result.text.trim() === '' ? '' : result.text;
+    onTextStyle(result.style);
+    setPanel('none');
+    if (id === null) {
+      if (text === '') {
+        focusAfter.current = { id: null };
+        return announce(t('editor.announce.nothingAdded'));
+      }
+      const added: TextElement = {
+        id: newId(),
+        kind: 'text',
+        text,
+        ...result.style,
+        ...NEW_TEXT_PLACE,
+        scale: 1,
+        rotation: 0,
+      };
+      api.commit([...elements, added]);
+      setSelectedId(added.id);
+      focusAfter.current = { id: added.id };
+      return announce(t('editor.announce.textAdded'));
+    }
+    if (text === '') {
+      const act = actOnElement(elements, id, { kind: 'remove' });
+      if (act.kind === 'removed') {
+        api.commit(act.next);
+        focusAfter.current = { id: act.focus };
+      }
+      return announce(t('editor.announce.deleted'));
+    }
+    api.commit(
+      elements.map((element) =>
+        element.id === id && element.kind === 'text'
+          ? { ...element, text, ...result.style }
+          : element,
+      ),
+    );
+    focusAfter.current = { id };
+    announce(t('editor.announce.textChanged'));
+  }
+
+  function addEmoji(glyph: string) {
+    if (addBlock(elements, 'emoji') || full) return;
+    const added: FlashElement = {
+      id: newId(),
+      kind: 'emoji',
+      glyph,
+      ...emojiPlace(elements),
+      scale: 1,
+      rotation: 0,
+    };
+    api.commit([...elements, added]);
+    setPanel('none');
+    setSelectedId(added.id);
+    focusAfter.current = { id: added.id };
+    announce(t('editor.announce.emojiAdded'));
+  }
+
+  function addTime(style: TimeStyle, text: string) {
+    if (addBlock(elements, 'time') || full) return;
+    const added: FlashElement = {
+      id: newId(),
+      kind: 'time',
+      text,
+      style,
+      x: 0.5,
+      y: 0.3,
+      scale: 1,
+      rotation: 0,
+    };
+    api.commit([...elements, added]);
+    setPanel('none');
+    setSelectedId(added.id);
+    focusAfter.current = { id: added.id };
+    announce(t('editor.announce.timeAdded'));
+  }
+
+  /** A key or a button of the Adjust panel on one element. */
+  function act(id: string, action: KeyAction, key: string | null) {
+    const result = actOnElement(elements, id, action);
+    if (result.kind === 'changed') {
+      api.commit(result.next, key);
+      if (action.kind === 'scale') {
+        announce(t('editor.announce.scale', { percent: Math.round(result.element.scale * 100) }));
+      } else if (action.kind === 'rotate') {
+        announce(
+          t('editor.announce.rotate', { degrees: Math.round(result.element.rotation * 360) }),
+        );
+      }
+    } else if (result.kind === 'removed') {
+      api.commit(result.next);
+      setSelectedId(null);
+      setPanel('none');
+      focusAfter.current = { id: result.focus };
+      announce(t('editor.announce.deleted'));
+    } else if (result.kind === 'edit') {
+      openText(id);
+    } else if (result.limit) {
+      announce(t(`editor.announce.${result.limit}`));
+    }
+  }
+
+  const gestures = useElementGestures({
+    stage: frame,
+    elements,
+    onSelect: setSelectedId,
+    onLive: api.live,
+    onSettle: api.settle,
+    onTrash: (id, before) => {
+      // The move is undone first, so the deletion is one step and Undo puts it back where it was.
+      api.live(before);
+      const result = actOnElement(before, id, { kind: 'remove' });
+      if (result.kind === 'removed') {
+        api.commit(result.next);
+        focusAfter.current = { id: result.focus };
+      }
+      setSelectedId(null);
+      announce(t('editor.announce.deleted'));
+    },
+    onTap: (id) => {
+      const tapped = elements.find((element) => element.id === id);
+      if (tapped?.kind === 'text') openText(id);
+    },
+  });
+
+  function undo() {
+    if (!api.canUndo) return;
+    api.undo();
+    announce(t('editor.announce.undone'));
+  }
+
+  // Ctrl or Cmd with Z undoes one step, except while a text field has the keys.
+  const undoRef = useRef(undo);
+  useEffect(() => {
+    undoRef.current = undo;
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== 'z') {
+        return;
+      }
+      if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) {
+        return;
+      }
+      event.preventDefault();
+      undoRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  // The composer's Escape closes a layer or tray first; the text layer keeps what was typed.
+  useEffect(() => {
+    escapeRef.current = () => {
+      if (panel === 'text') {
+        endText.current?.();
+        return true;
+      }
+      if (panel === 'stickers' || panel === 'adjust') {
+        setPanel('none');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      escapeRef.current = null;
+    };
+  });
+
+  // The tray and the panel hand the focus back to the button that opened them.
+  const returnTo = useRef<HTMLElement | null>(null);
+  function openPanel(next: 'stickers' | 'adjust') {
+    returnTo.current = document.activeElement as HTMLElement | null;
+    setPanel(next);
+  }
+  function closePanel() {
+    setPanel('none');
+    const back = returnTo.current;
+    returnTo.current = null;
+    window.setTimeout(() => back?.focus({ preventScroll: true }), 0);
+  }
+
+  const selected = elements.find((element) => element.id === selectedId);
+  const blocked = panel !== 'none';
+  const stageNote =
+    note && note.elements === elements ? note.kind : over ? 'over' : full ? 'full' : null;
+  const noteId = useId();
+
   return (
-    <section className={styles.editor} aria-label={t('editor.region')}>
-      <div className={styles.bar}>
+    <section ref={section} className={styles.editor} aria-label={t('editor.region')}>
+      <div className={styles.bar} inert={blocked}>
         <Button variant="ghost" onDark iconOnly onClick={onClose} aria-label={t('close')}>
           <span aria-hidden="true">×</span>
         </Button>
@@ -121,7 +465,7 @@ export function EditorStep({
       </div>
 
       {cropping ? (
-        <div className={styles.cropper}>
+        <div className={styles.cropper} inert={blocked}>
           <PhotoCropper
             src={photo.url}
             shown={photo.size}
@@ -136,13 +480,21 @@ export function EditorStep({
         <div
           ref={frame}
           className={styles.stage}
+          inert={blocked}
           onPointerDown={(event) => {
+            if (gestures.handlers.down(event)) {
+              swipe.current = null;
+              return;
+            }
+            setSelectedId(null);
             swipe.current = { x: event.clientX, y: event.clientY };
           }}
-          onPointerCancel={() => {
-            swipe.current = null;
+          onPointerMove={(event) => gestures.handlers.move(event)}
+          onPointerCancel={(event) => {
+            if (!gestures.handlers.cancel(event)) swipe.current = null;
           }}
           onPointerUp={(event) => {
+            if (gestures.handlers.up(event)) return;
             const from = swipe.current;
             swipe.current = null;
             if (!from) return;
@@ -175,16 +527,55 @@ export function EditorStep({
             aria-hidden="true"
             style={!filtered ? { filter: CSS_APPROXIMATION[filter] } : undefined}
           />
+          <ElementsLayer
+            elements={elements}
+            measure={measure}
+            selectedId={selectedId}
+            fontsVersion={fontsVersion}
+            onSelect={setSelectedId}
+            onKey={(id, action, key) => act(id, action, key)}
+            trash={gestures.trash}
+          />
+          {elements.length > 0 ? (
+            <div className={styles.meter} data-state={over ? 'over' : full ? 'full' : 'ok'}>
+              <meter
+                className="visually-hidden"
+                aria-label={t('editor.meter')}
+                aria-valuetext={t('editor.meterValue', { percent: meter?.percent ?? 0 })}
+                min={0}
+                max={100}
+                value={Math.min(100, meter?.percent ?? 0)}
+              />
+              <span className={styles.meterTrack} aria-hidden="true">
+                <span
+                  className={styles.meterFill}
+                  style={{ width: `${Math.min(100, meter?.percent ?? 0)}%` }}
+                />
+              </span>
+            </div>
+          ) : null}
+          {stageNote ? (
+            <output id={noteId} className={styles.stageNote} data-kind={stageNote}>
+              {t(`editor.overlay.${stageNote}`)}
+            </output>
+          ) : null}
         </div>
       )}
 
       <p className="visually-hidden">{t('editor.preview', { filter: name })}</p>
       {!readable || !filtered ? (
-        <output className={styles.note}>{t('editor.limited')}</output>
+        <output className={styles.note} inert={blocked}>
+          {t('editor.limited')}
+        </output>
+      ) : null}
+      {!canDraw ? (
+        <output className={styles.note} inert={blocked}>
+          {t('editor.noCanvas')}
+        </output>
       ) : null}
 
       {!cropping ? (
-        <div className={styles.dock}>
+        <div className={styles.dock} inert={blocked}>
           <fieldset ref={strip} className={styles.filters}>
             <legend className="visually-hidden">{t('editor.filters')}</legend>
             {FLASH_FILTERS.map((one) => (
@@ -200,12 +591,95 @@ export function EditorStep({
               />
             ))}
           </fieldset>
-          <div className={styles.nextBar}>
-            <Button onDark onClick={onNext}>
+          <div className={styles.toolsBar}>
+            <Button
+              ref={textButton}
+              variant="ghost"
+              onDark
+              iconOnly
+              aria-label={t('editor.addText')}
+              aria-disabled={addingStopped || limit !== null || undefined}
+              onClick={addText}
+            >
+              <Icon name="text" />
+            </Button>
+            <Button
+              variant="ghost"
+              onDark
+              iconOnly
+              aria-label={t('editor.addSticker')}
+              aria-disabled={addingStopped || addBlock(elements, 'emoji') !== null || undefined}
+              onClick={() => {
+                if (!canDraw) return;
+                if (addBlock(elements, 'emoji')) {
+                  return announce(t('editor.elementsLimit', { max: MAX_ELEMENTS }));
+                }
+                if (full) return announce(t('editor.meterFull'));
+                openPanel('stickers');
+              }}
+            >
+              <Icon name="sticker" />
+            </Button>
+            <Button
+              variant="ghost"
+              onDark
+              iconOnly
+              aria-label={t('editor.adjust')}
+              disabled={!selected}
+              onClick={() => openPanel('adjust')}
+            >
+              <Icon name="adjust" />
+            </Button>
+            <Button
+              variant="ghost"
+              onDark
+              iconOnly
+              onClick={undo}
+              disabled={!api.canUndo}
+              aria-label={t('editor.undo')}
+            >
+              <Icon name="undo" />
+            </Button>
+            <span className={styles.spacer} />
+            <Button
+              size="sm"
+              onDark
+              onClick={() => {
+                if (over) return announce(t('editor.overlay.over'));
+                onNext();
+              }}
+              aria-disabled={over || undefined}
+              aria-describedby={over && stageNote ? noteId : undefined}
+            >
               {t('editor.next')}
             </Button>
           </div>
         </div>
+      ) : null}
+
+      {panel === 'stickers' ? (
+        <StickerTray
+          measure={drawing.emoji}
+          onEmoji={addEmoji}
+          onTime={addTime}
+          onClose={closePanel}
+        />
+      ) : null}
+      {panel === 'adjust' && selected ? (
+        <AdjustPanel
+          canEdit={selected.kind === 'text'}
+          onAction={(action) => act(selected.id, action, null)}
+          onClose={closePanel}
+        />
+      ) : null}
+      {panel === 'text' ? (
+        <TextLayer
+          initial={{ text: editing.text, style: editing.style }}
+          onDone={finishText}
+          registerEscape={(end) => {
+            endText.current = end;
+          }}
+        />
       ) : null}
     </section>
   );

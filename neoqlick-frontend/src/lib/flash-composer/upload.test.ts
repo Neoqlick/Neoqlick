@@ -33,6 +33,22 @@ describe('the multipart of a Flash', () => {
     expect(buildFlashForm(photo, { ...choice, altText: '   ' }).has('altText')).toBe(false);
   });
 
+  it('adds the overlay as a PNG file and the texts as one JSON array, when there are some', () => {
+    const overlay = new Blob(['png'], { type: 'image/png' });
+    const form = buildFlashForm(photo, { ...choice, overlay, texts: ['Hi', 'Two\nlines'] });
+    const part = form.get('overlay') as File;
+    expect(part.name).toBe('overlay.png');
+    expect(part.type).toBe('image/png');
+    expect(JSON.parse(form.get('texts') as string)).toEqual(['Hi', 'Two\nlines']);
+    expect(form.has('stickers')).toBe(false);
+  });
+
+  it('sends no overlay and no texts when there are none', () => {
+    const form = buildFlashForm(photo, { ...choice, overlay: null, texts: [] });
+    expect(form.has('overlay')).toBe(false);
+    expect(form.has('texts')).toBe(false);
+  });
+
   it('sends no crop when the whole picture is meant', () => {
     expect(buildFlashForm(photo, { ...choice, crop: null }).has('crop')).toBe(false);
   });

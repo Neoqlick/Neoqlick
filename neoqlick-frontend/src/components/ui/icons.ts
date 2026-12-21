@@ -6,6 +6,7 @@
  * constants: nothing here comes from a user.
  */
 export const ICONS = {
+  adjust: `<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>`,
   bell: `<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>`,
   block: `<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>`,
   check: `<path d="m5 12.5 4.5 4.5L19 7.5"/>`,
@@ -29,10 +30,13 @@ export const ICONS = {
   play: `<path fill="currentColor" stroke="none" d="M8 5v14l11-7z"/>`,
   shrink: `<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>`,
   spot: `<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>`,
+  sticker: `<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>`,
   star: `<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5 2.7.9-5.6-4-3.9 5.6-.8Z"/>`,
   starFilled: `<path fill="currentColor" d="m12 3.8 2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5 2.7.9-5.6-4-3.9 5.6-.8Z"/>`,
   sun: `<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>`,
   swipe: `<rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/>`,
+  text: `<path d="M5 7V5h14v2M12 5v14M9 19h6"/>`,
+  trash: `<path d="M4 7h16M10 7V4h4v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>`,
   undo: `<path d="M9 5 4 10l5 5"/><path d="M4 10h10a6 6 0 0 1 0 12H9"/>`,
   verified: `<path d="M12 3l2.4 1.8 3 .1.9 2.9 2.4 1.8-1 2.8 1 2.8-2.4 1.8-.9 2.9-3 .1L12 21l-2.4-1.8-3-.1-.9-2.9-2.4-1.8 1-2.8-1-2.8 2.4-1.8.9-2.9 3-.1Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>`,
   video: `<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/>`,

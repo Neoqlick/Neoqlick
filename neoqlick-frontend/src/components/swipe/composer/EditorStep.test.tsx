@@ -20,8 +20,25 @@ vi.mock('@/lib/flash-composer/preview', () => ({
   drawFrame: () => true,
   workingWidth: () => 360,
 }));
+vi.mock('@/lib/flash-composer/overlay-canvas', async (original) => ({
+  ...(await original<typeof import('@/lib/flash-composer/overlay-canvas')>()),
+  createMeasurer: () => null,
+  emojiMeasure: () => null,
+}));
 
+import { DEFAULT_TEXT_STYLE } from '@/lib/flash-composer/elements';
 import { EditorStep } from './EditorStep';
+import type { ElementsApi } from './useElementHistory';
+
+const NO_ELEMENTS: ElementsApi = {
+  elements: [],
+  canUndo: false,
+  live: () => {},
+  settle: () => {},
+  commit: () => {},
+  undo: () => {},
+  reset: () => {},
+};
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -50,6 +67,11 @@ function Editor(props: {
       onClose={() => {}}
       onNext={() => {}}
       announce={props.say}
+      elements={NO_ELEMENTS}
+      textStyle={DEFAULT_TEXT_STYLE}
+      onTextStyle={() => {}}
+      note={null}
+      escapeRef={{ current: null }}
     />
   );
 }

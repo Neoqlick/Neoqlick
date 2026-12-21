@@ -1,0 +1,152 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useId, type CSSProperties, type KeyboardEvent } from 'react';
+import { Icon } from '@/components/ui/Icon';
+import { blockOf, type Block, type Measurer } from '@/lib/flash-composer/blocks';
+import type { FlashElement } from '@/lib/flash-composer/elements';
+import { OVERLAY_WIDTH } from '@/lib/flash-composer/limits';
+import { lineStart } from '@/lib/flash-composer/overlay-canvas';
+import { keyAction, coalesceKey, type KeyAction } from '@/lib/flash-composer/transform';
+import styles from './Composer.module.css';
+
+/** A length of the overlay's 1080 px frame, as a length of the frame on the screen. */
+export const unit = (px: number): string => `${((px / OVERLAY_WIDTH) * 100).toFixed(4)}cqw`;
+
+/** `#rrggbb` and an alpha as a CSS colour. */
+export function withAlpha(hex: string, alpha: number): string {
+  return `color-mix(in srgb, ${hex} ${Math.round(alpha * 100)}%, transparent)`;
+}
+
+/** Where an element sits in the frame, and how it is scaled, turned and filled. */
+export function elementStyle(element: FlashElement, block: Block): CSSProperties {
+  return {
+    left: `${element.x * 100}%`,
+    top: `${element.y * 100}%`,
+    width: unit(block.width),
+    height: unit(block.height),
+    transform: `translate(-50%, -50%) rotate(${element.rotation}turn) scale(${element.scale})`,
+    '--inverse-scale': String(1 / element.scale),
+    ...(block.background
+      ? {
+          background: withAlpha(block.background.color, block.background.alpha),
+          borderRadius: unit(block.background.radius),
+        }
+      : {}),
+  } as CSSProperties;
+}
+
+/** Where one line sits in its box: the left edge and the top the overlay draws it at. */
+export function lineStyle(block: Block, line: { width: number }, at: number): CSSProperties {
+  return {
+    left: unit(lineStart(block, line.width) + block.width / 2),
+    top: unit(block.padY + at * block.lineHeight),
+    height: unit(block.lineHeight),
+    font: `${block.font.weight} ${unit(block.font.px)}/${unit(block.lineHeight)} var(--font-family-${block.font.role})`,
+    color: block.color,
+  };
+}
+
+type ElementViewProps = {
+  element: FlashElement;
+  block: Block;
+  selected: boolean;
+  helpId: string;
+  onSelect: (id: string) => void;
+  onKey: (id: string, action: KeyAction, key: string) => void;
+};
+
+/** One element in the frame: the same lines the overlay draws, set where it will be. */
+function ElementView({ element, block, selected, helpId, onSelect, onKey }: ElementViewProps) {
+  const t = useTranslations('FlashComposer.editor.element');
+  const name =
+    element.kind === 'text'
+      ? t('text', { text: element.text })
+      : element.kind === 'emoji'
+        ? t('emoji', { emoji: element.glyph })
+        : t('time', { time: element.text });
+
+  function keydown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const action = keyAction(event.key, event.shiftKey);
+    if (!action) return;
+    event.preventDefault();
+    onKey(element.id, action, coalesceKey(element.id, action));
+  }
+
+  return (
+    <button
+      type="button"
+      data-element-id={element.id}
+      data-kind={element.kind}
+      data-selected={selected ? 'true' : undefined}
+      aria-label={name}
+      aria-describedby={helpId}
+      className={styles.element}
+      style={elementStyle(element, block)}
+      onFocus={() => onSelect(element.id)}
+      onKeyDown={keydown}
+    >
+      {block.lines.map((line, at) => (
+        <span
+          // The lines are positioned as the overlay draws them: the same left edge and baseline.
+          key={`${at}:${line.text}`}
+          className={styles.elementLine}
+          style={lineStyle(block, line, at)}
+        >
+          {line.text}
+        </span>
+      ))}
+    </button>
+  );
+}
+
+type ElementsLayerProps = {
+  elements: readonly FlashElement[];
+  measure: Measurer;
+  selectedId: string | null;
+  /** Bumped when fonts finish loading: the lines are measured again. */
+  fontsVersion: number;
+  onSelect: (id: string) => void;
+  onKey: (id: string, action: KeyAction, key: string) => void;
+  /** The trash target: shown while an element is dragged, lit when it is over it. */
+  trash: { over: boolean } | null;
+};
+
+/** The text, emoji and time of the Flash over the frame, and the trash target. */
+export function ElementsLayer({
+  elements,
+  measure,
+  selectedId,
+  fontsVersion,
+  onSelect,
+  onKey,
+  trash,
+}: ElementsLayerProps) {
+  const t = useTranslations('FlashComposer.editor');
+  const helpId = useId();
+  void fontsVersion;
+  return (
+    <section className={styles.elements} aria-label={t('elements')}>
+      <p id={helpId} className="visually-hidden">
+        {t('elementKeys')}
+      </p>
+      {elements.map((element) => (
+        <ElementView
+          key={element.id}
+          element={element}
+          block={blockOf(element, measure)}
+          selected={element.id === selectedId}
+          helpId={helpId}
+          onSelect={onSelect}
+          onKey={onKey}
+        />
+      ))}
+      {trash ? (
+        <div className={styles.trash} data-over={trash.over ? 'true' : 'false'} aria-hidden="true">
+          <Icon name="trash" size="lg" />
+        </div>
+      ) : null}
+    </section>
+  );
+}
