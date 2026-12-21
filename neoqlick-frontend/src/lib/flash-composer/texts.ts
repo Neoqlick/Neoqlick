@@ -7,7 +7,7 @@ import { cleanAltText } from './upload';
  * person types, so what the API checks is what the overlay draws.
  */
 // oxlint-disable-next-line no-control-regex
-const UNSAFE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f‪-‮⁦-⁩]/g;
+const UNSAFE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
 
 /** The text of a box as it is kept: unsafe characters out, line breaks as `\n`, at most 200 code points. */
 export function cleanTextInput(raw: string): string {

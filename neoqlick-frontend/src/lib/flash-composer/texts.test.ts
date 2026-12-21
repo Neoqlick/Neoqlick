@@ -36,7 +36,7 @@ describe('buildTexts', () => {
 
 describe('cleanTextInput', () => {
   it('removes control and bidirectional-override characters, keeps line breaks', () => {
-    expect(cleanTextInput('a\u0000b‮c⁦d\u007fe\tf')).toBe('abcdef');
+    expect(cleanTextInput('a\u0000b\u202ec\u2066d\u007fe\tf')).toBe('abcdef');
     expect(cleanTextInput('one\r\ntwo\rthree\nfour')).toBe('one\ntwo\nthree\nfour');
   });
 
@@ -57,7 +57,7 @@ describe('altFromTexts', () => {
   });
 
   it('turns line breaks into spaces and drops invisible characters', () => {
-    expect(altFromTexts(['two\nlines', 'x‮y'])).toBe('two lines x y');
+    expect(altFromTexts(['two\nlines', 'x\u202ey'])).toBe('two lines x y');
   });
 
   it('cuts at 200 code points, as the API refuses more', () => {

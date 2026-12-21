@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { testPng } from './images';
+import { testPng, uniquePng } from './images';
 import { sql } from './osm';
 import {
   API_URL,
@@ -52,12 +52,12 @@ async function enter(page: Page, user: { email: string; password: string }, base
   await page.goto(`${base}/es/create`);
 }
 
-async function openEditor(page: Page, seed: number) {
+async function openEditor(page: Page, picture: number | Buffer) {
   await page.goto('/es/create');
   await chooseFile(page, {
     name: 'a.png',
     mimeType: 'image/png',
-    buffer: testPng(seed, 720, 1280),
+    buffer: typeof picture === 'number' ? testPng(picture, 720, 1280) : picture,
   });
   await expect(page.getByRole('button', { name: 'Añadir texto' })).toBeVisible({ timeout: 15_000 });
 }
@@ -219,6 +219,26 @@ test('an element is moved with the keyboard, dragged to the trash, and undo brin
     await page.getByRole('button', { name: 'Deshacer' }).click();
     expect(await left()).toBe(before);
 
+    // Scaled down to the least, the element is still as easy to grab: 44 px across on the screen.
+    await item.focus();
+    for (let press = 0; press < 16; press += 1) await page.keyboard.press('-');
+    const tiny = (await item.boundingBox())!;
+    expect(tiny.width).toBeLessThan(44);
+    const centre = { x: tiny.x + tiny.width / 2, y: tiny.y + tiny.height / 2 };
+    const grabbed = (dx: number, dy: number) =>
+      page.evaluate(
+        ([x, y]) => Boolean(document.elementFromPoint(x!, y!)?.closest('[data-element-id]')),
+        [centre.x + dx, centre.y + dy],
+      );
+    expect(await grabbed(20, 0)).toBe(true);
+    expect(await grabbed(0, 20)).toBe(true);
+    expect(await grabbed(-20, 0)).toBe(true);
+    expect(await grabbed(32, 0)).toBe(false);
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await expect
+      .poll(() => item.evaluate((element) => element.style.transform))
+      .toContain('scale(1)');
+
     // Dragged onto the trash circle: gone, and undo puts it back.
     const box = (await item.boundingBox())!;
     const stage = (await page.locator('dialog[open] [class*="stage"]').boundingBox())!;
@@ -345,8 +365,9 @@ test('a text on an image that was removed from Swipe is refused, and the edits s
   // The block outlives the Flash and the account, and a perceptual hash also refuses pictures that
   // look alike: the test lifts it again, so no later spec meets it.
   let blocked = '';
-  // A removed image stays blocked for good: each run uses a picture of its own.
-  const seed = 1000 + Math.floor(Math.random() * 60_000);
+  // A removed image stays blocked: the picture is one no other spec or run has, and the block is
+  // lifted again at the end.
+  const picture = uniquePng();
   const context = await browser.newContext({
     baseURL: base,
     viewport: { width: 390, height: 844 },
@@ -354,7 +375,7 @@ test('a text on an image that was removed from Swipe is refused, and the edits s
   try {
     const page = await context.newPage();
     await enter(page, user, base);
-    await openEditor(page, seed);
+    await openEditor(page, picture);
     await page.getByRole('button', { name: 'Siguiente' }).click();
     await page.getByRole('button', SHARE).click();
     await expect(page).toHaveURL(/\/es\/flash\/[0-9a-f-]{36}$/, { timeout: 60_000 });
@@ -370,7 +391,7 @@ test('a text on an image that was removed from Swipe is refused, and the edits s
     expect(removed.status()).toBe(204);
 
     // The same photo with a text and an emoji drawn over it is the same picture to the API.
-    await openEditor(page, seed);
+    await openEditor(page, picture);
     await addText(page, 'Otra vez');
     await addEmoji(page);
     await page.getByRole('button', { name: 'Siguiente' }).click();

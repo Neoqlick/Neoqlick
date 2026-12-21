@@ -91,11 +91,10 @@ describe('the text layer', () => {
 
   it('strips what must not be typed and stops at 200 code points', async () => {
     await open();
-    await type('a‮b\u0007c');
+    await type('a\u202eb\u0007c');
     expect(field().value).toBe('abc');
     await type('😀'.repeat(300));
     expect(Array.from(field().value)).toHaveLength(TEXT_MAX);
-    expect(field().maxLength).toBe(TEXT_MAX);
   });
 
   it('ends on Escape without closing the composer, and on Ctrl or Cmd with Enter', async () => {

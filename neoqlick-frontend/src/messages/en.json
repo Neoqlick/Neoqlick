@@ -5089,7 +5089,6 @@
         "nature": "Nature and food",
         "time": "Time"
       },
-      "emojiNone": "This device can’t draw emoji.",
       "timeChoice": "Time, {style}: {time}"
     },
     "timeStyles": {

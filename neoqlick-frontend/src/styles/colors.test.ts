@@ -42,10 +42,10 @@ const FIXED_BRAND = [
   'components/swipe/composer/Composer.module.css: color: var(--color-ink);',
   'components/swipe/composer/Composer.module.css: color: var(--color-danger);',
   'components/swipe/composer/Composer.module.css: color: var(--color-brand-dark);',
-  // White and night mixes on the night composer: the meter's track, the emoji hover, the mono time.
+  // White and night mixes on the night composer: the meter's track, the emoji hover, the mono time on night.
   'components/swipe/composer/Composer.module.css: background: color-mix(in srgb, var(--color-white) 28%, transparent);',
   'components/swipe/composer/Composer.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
-  'components/swipe/composer/Composer.module.css: background: color-mix(in srgb, var(--color-night) 45%, var(--color-white));',
+  'components/swipe/composer/Composer.module.css: background: var(--color-night);',
   'components/swipe/Highlights.module.css: color: var(--color-ink);', // the "In a Highlight" badge: ink on coral
   'components/swipe/ProfileView.module.css: color: var(--color-ink);', // the reveal button, on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-ink);',

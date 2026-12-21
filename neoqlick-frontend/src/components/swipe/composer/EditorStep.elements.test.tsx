@@ -242,6 +242,21 @@ describe('the meter', () => {
     expect(spies.next).toHaveBeenCalledTimes(1);
   });
 
+  it('says aloud when the Flash is full and when it is over, once each, without a press', async () => {
+    await show();
+    await typeText('Big');
+    draw.covered = 330;
+    await typeText('Fill');
+    await settle();
+    expect(spies.said.filter((text) => text === T('editor.overlay.full'))).toHaveLength(1);
+    // A move that makes it cover more: over, said once as well.
+    draw.covered = 340;
+    await key(elementButtons()[0]!, 'ArrowRight');
+    await settle();
+    expect(spies.said.filter((text) => text === T('editor.overlay.over'))).toHaveLength(1);
+    expect(spies.said.filter((text) => text === T('editor.overlay.full'))).toHaveLength(1);
+  });
+
   it('stops new text and stickers when full, but undo goes on', async () => {
     await show();
     await typeText('Big');

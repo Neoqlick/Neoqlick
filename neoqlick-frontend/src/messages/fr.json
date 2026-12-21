@@ -4146,7 +4146,6 @@
         "nature": "Nature et nourriture",
         "time": "Heure"
       },
-      "emojiNone": "Cet appareil ne peut pas dessiner les emoji.",
       "timeChoice": "Heure, {style} : {time}"
     },
     "timeStyles": {

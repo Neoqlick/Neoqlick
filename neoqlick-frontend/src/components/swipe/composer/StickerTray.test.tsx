@@ -45,19 +45,21 @@ describe('the sticker tray', () => {
     expect(buttons().some((button) => button.textContent === EMOJI.hearts[0])).toBe(true);
   });
 
-  it('leaves out an emoji the device cannot draw and says so when none can be', async () => {
-    const width = (text: string) => (text === EMOJI.faces[0] ? 80 : 40);
-    await open((text) => (text === '\u{10FFFE}' ? 40 : width(text)));
+  it('leaves out an emoji the device cannot draw, when the measure is to be trusted', async () => {
+    const lacking = new Set(EMOJI.faces.slice(0, 3));
+    await open((text) => (lacking.has(text) || text === '\u{10FFFE}' ? 40 : 80));
     const shown = buttons()
       .map((button) => button.textContent)
       .filter((text) => EMOJI.faces.includes(text!));
-    expect(shown).toEqual([EMOJI.faces[0]]);
+    expect(shown).toEqual(EMOJI.faces.slice(3));
   });
 
-  it('shows a note instead of an empty grid when no emoji can be drawn', async () => {
+  it('shows them all when nearly everything measures as missing', async () => {
     await open(() => 40);
-    expect(state.container.textContent).toContain(T('stickers.emojiNone'));
-    expect(state.container.querySelectorAll('fieldset')).toHaveLength(1);
+    const shown = buttons()
+      .map((button) => button.textContent)
+      .filter((text) => EMOJI.faces.includes(text!));
+    expect(shown).toEqual(EMOJI.faces);
   });
 
   it('offers the time in three styles, each named for a screen reader with the time it shows', async () => {

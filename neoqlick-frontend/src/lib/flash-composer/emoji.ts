@@ -51,7 +51,9 @@ export const MISSING_GLYPH = '\u{10FFFE}';
 /**
  * Keeps the emoji the device can draw. `width` is how wide the device draws a string; a glyph that
  * is as wide as the missing-glyph box (and the box itself is not zero wide) is a missing one.
- * Without a way to measure, every emoji is kept.
+ * Without a way to measure, every emoji is kept, and so when more than half of them measure as
+ * missing: that is a measurement that cannot be trusted (a font not loaded yet), not a device that
+ * lacks most of the emoji.
  */
 export function drawable(
   glyphs: readonly string[],
@@ -60,5 +62,6 @@ export function drawable(
   if (!width) return [...glyphs];
   const missing = width(MISSING_GLYPH);
   if (!(missing > 0)) return [...glyphs];
-  return glyphs.filter((glyph) => Math.abs(width(glyph) - missing) > 0.5);
+  const kept = glyphs.filter((glyph) => Math.abs(width(glyph) - missing) > 0.5);
+  return kept.length * 2 < glyphs.length ? [...glyphs] : kept;
 }

@@ -441,6 +441,16 @@ export function EditorStep({
     note && note.elements === elements ? note.kind : over ? 'over' : full ? 'full' : null;
   const noteId = useId();
 
+  // Reaching full or over is said aloud once, as the note appears (the visible note is for the eyes).
+  const noteText = stageNote ? t(`editor.overlay.${stageNote}`) : null;
+  const announceRef = useRef(announce);
+  useEffect(() => {
+    announceRef.current = announce;
+  });
+  useEffect(() => {
+    if (noteText) announceRef.current(noteText);
+  }, [noteText]);
+
   return (
     <section ref={section} className={styles.editor} aria-label={t('editor.region')}>
       <div className={styles.bar} inert={blocked}>
@@ -556,7 +566,7 @@ export function EditorStep({
           ) : null}
           {stageNote ? (
             <output id={noteId} className={styles.stageNote} data-kind={stageNote}>
-              {t(`editor.overlay.${stageNote}`)}
+              {noteText}
             </output>
           ) : null}
         </div>

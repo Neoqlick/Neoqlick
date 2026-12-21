@@ -71,10 +71,10 @@ export function luminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
-/** Ink on a light colour, white on a dark one: the text of a solid background. */
 /** The shade behind a translucent box: night under a light colour, white under a dark one. */
 export const shadeFor = (hex: string): string => (luminance(hex) > 0.35 ? NIGHT : WHITE);
 
+/** Ink on a light colour, white on a dark one: the text of a solid background. */
 export const contrastOn = (hex: string): string => (luminance(hex) > 0.4 ? INK : WHITE);
 
 /** Wraps one paragraph greedily on spaces; a word longer than a line is cut between characters. */

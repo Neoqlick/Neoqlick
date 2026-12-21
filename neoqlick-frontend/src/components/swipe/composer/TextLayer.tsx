@@ -20,7 +20,6 @@ import {
   TEXT_PX,
   TRANSLUCENT_ALPHA,
 } from '@/lib/flash-composer/blocks';
-import { TEXT_MAX } from '@/lib/flash-composer/limits';
 import { cleanTextInput } from '@/lib/flash-composer/texts';
 import { useVisibleBox } from './useVisibleBox';
 import { unit, withAlpha } from './ElementsLayer';
@@ -112,7 +111,6 @@ export function TextLayer({ initial, onDone, registerEscape }: TextLayerProps) {
             value={text}
             aria-label={t('text.label')}
             placeholder={t('text.placeholder')}
-            maxLength={TEXT_MAX}
             rows={1}
             autoCapitalize="sentences"
             autoComplete="off"

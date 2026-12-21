@@ -78,8 +78,6 @@ export function StickerTray({ measure, onEmoji, onTime, onClose }: StickerTrayPr
             );
           })}
         </fieldset>
-      ) : emoji[tab].length === 0 ? (
-        <p className={styles.trayNote}>{t('stickers.emojiNone')}</p>
       ) : (
         <fieldset className={styles.trayGrid}>
           <legend className="visually-hidden">{t(`stickers.tabs.${tab}`)}</legend>
