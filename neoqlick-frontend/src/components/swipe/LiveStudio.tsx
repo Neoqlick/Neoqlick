@@ -102,8 +102,10 @@ export function LiveStudio({
   const keepRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRef = useRef<MediaStream | null>(null);
-  /** The camera track already asked to turn its picture upright. */
-  const uprightAskedRef = useRef<MediaStreamTrack | null>(null);
+  /** This phone reads the sides of the picture the other way round: every camera opens so. */
+  const sidesSwappedRef = useRef(false);
+  /** Asked once per visit: a camera that stays horizontal is not opened again and again. */
+  const uprightAskedRef = useRef(false);
   const wsRef = useRef<WebSocket | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
@@ -539,6 +541,20 @@ export function LiveStudio({
     });
   }
 
+  async function openCamera(facing: 'user' | 'environment'): Promise<MediaStreamTrack> {
+    const size = sidesSwappedRef.current ? LIVE_CAMERA_SWAPPED : LIVE_CAMERA;
+    const fresh = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, ...size },
+      audio: false,
+    });
+    const track = fresh.getVideoTracks()[0];
+    if (!track) {
+      for (const item of fresh.getTracks()) item.stop();
+      throw new Error('The camera gave no video track');
+    }
+    return track;
+  }
+
   async function flipCamera() {
     const current = mediaRef.current;
     if (
@@ -553,18 +569,6 @@ export function LiveStudio({
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
     setSwitchingCam(true);
     setError(null);
-    const openCamera = async (facing: 'user' | 'environment') => {
-      const fresh = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facing }, ...LIVE_CAMERA },
-        audio: false,
-      });
-      const track = fresh.getVideoTracks()[0];
-      if (!track) {
-        for (const item of fresh.getTracks()) item.stop();
-        throw new Error('The camera gave no video track');
-      }
-      return track;
-    };
     try {
       // Many phones open one camera at a time: if the second cannot start, free the first.
       const result = await switchTrack({
@@ -625,27 +629,50 @@ export function LiveStudio({
     current.addTrack(newTrack);
 
     if (videoRef.current) {
+      // Let go first: the same stream set again would keep the size of the old picture.
+      videoRef.current.srcObject = null;
       videoRef.current.srcObject = current;
+      void videoRef.current.play?.()?.catch(() => undefined);
     }
     return true;
   }
 
   /**
    * Some phones read the size asked for in the sensor's terms: held upright, they answer a
-   * vertical request with a horizontal picture. Asked once per track, with the sides swapped.
+   * vertical request with a horizontal picture. The camera is opened again with the sides
+   * swapped, once; changing the open track instead leaves the picture small, in its old shape.
    */
   function keepUpright(width: number, height: number) {
-    // The track on screen, whose size this is.
-    const shown = videoRef.current?.srcObject as MediaStream | null | undefined;
-    const track = shown?.getVideoTracks()[0];
-    if (!track || uprightAskedRef.current === track) return;
+    if (uprightAskedRef.current || switchingCam) return;
     if (!needsSwap(width, height, window.innerWidth, window.innerHeight)) return;
-    uprightAskedRef.current = track;
-    // Refused: the picture stays whole on the dark background, as any horizontal one.
+    void openUpright();
+  }
+
+  async function openUpright() {
+    const current = mediaRef.current;
+    if (!current || !navigator.mediaDevices?.getUserMedia) return;
+    uprightAskedRef.current = true;
+    sidesSwappedRef.current = true;
+    setSwitchingCam(true);
+    // One phone, one camera: the first is let go before it is asked again.
+    for (const old of current.getVideoTracks()) old.stop();
     try {
-      void track.applyConstraints?.(LIVE_CAMERA_SWAPPED).catch(() => undefined);
-    } catch {
-      // As when it refuses.
+      // Refused with the sides swapped: as it was, which fills the screen all the same.
+      const track = await openCamera(facingMode).catch(() => {
+        sidesSwappedRef.current = false;
+        return openCamera(facingMode);
+      });
+      if (unmountedRef.current || mediaRef.current !== current) {
+        track.stop();
+        return;
+      }
+      await installVideoTrack(current, track);
+    } catch (error) {
+      reportBrowserError(error);
+      setCameraOff(true);
+      setError(tRef.current('errors.flipFailed'));
+    } finally {
+      if (!unmountedRef.current) setSwitchingCam(false);
     }
   }
 
@@ -662,15 +689,7 @@ export function LiveStudio({
     setSwitchingCam(true);
     setError(null);
     try {
-      const fresh = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facingMode }, ...LIVE_CAMERA },
-        audio: false,
-      });
-      const track = fresh.getVideoTracks()[0];
-      if (!track) {
-        for (const item of fresh.getTracks()) item.stop();
-        throw new Error('The camera gave no video track');
-      }
+      const track = await openCamera(facingMode);
       if (unmountedRef.current || mediaRef.current !== current) {
         track.stop();
         return;
@@ -789,7 +808,13 @@ export function LiveStudio({
         step="setup"
         frame={
           <>
-            <LiveVideo videoRef={videoRef} muted onSize={keepUpright} />
+            <LiveVideo
+              videoRef={videoRef}
+              muted
+              own
+              mirrored={facingMode === 'user'}
+              onSize={keepUpright}
+            />
             {!cameraReady && !error ? <LiveStatus>{t('studio.cameraWait')}</LiveStatus> : null}
           </>
         }
@@ -857,7 +882,7 @@ export function LiveStudio({
             <Button
               type="submit"
               variant="publish"
-              disabled={pending || missing}
+              disabled={pending || missing || switchingCam}
               aria-busy={pending}
               aria-describedby={missing ? 'live-declaration live-start-hint' : 'live-declaration'}
             >
@@ -876,7 +901,13 @@ export function LiveStudio({
       step="room"
       frame={
         <>
-          <LiveVideo videoRef={videoRef} muted onSize={keepUpright} />
+          <LiveVideo
+            videoRef={videoRef}
+            muted
+            own
+            mirrored={facingMode === 'user'}
+            onSize={keepUpright}
+          />
           {reconnecting ? <LiveStatus>{t('studio.reconnecting')}</LiveStatus> : null}
           <LiveReactionsRise reactions={reactions} />
         </>

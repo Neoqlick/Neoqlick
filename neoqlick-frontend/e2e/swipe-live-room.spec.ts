@@ -258,8 +258,8 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await setKeyboard(hostPage, 0);
     });
 
-    await test.step('a horizontal camera is shown whole, and above the sheet', async () => {
-      await resize(hostPage, PHONES[1]!);
+    await test.step('a horizontal camera is shown whole on a wide screen', async () => {
+      await resize(hostPage, WIDE[1]!);
       await hostPage.evaluate(async () => {
         const canvas = document.createElement('canvas');
         canvas.width = 640;
@@ -284,14 +284,13 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       const video = hostPage.locator('video');
       await expect(video).toHaveAttribute('data-fit', 'contain');
       await expect(video).toHaveCSS('object-fit', 'contain');
-      await expect(video).toHaveCSS('object-position', '50% 104px');
-      await shot(hostPage, 'setup-horizontal', PHONES[1]!);
-      await resize(hostPage, WIDE[1]!);
-      await expect(video).toHaveCSS('object-position', '50% 50%');
+      await shot(hostPage, 'setup-horizontal', WIDE[1]!);
       await hostPage.evaluate(() =>
         (window as unknown as { backToCamera: () => Promise<void> }).backToCamera(),
       );
       await expect(video).toHaveAttribute('data-fit', 'cover');
+      // The host sees the front camera as in a mirror.
+      await expect(video).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
       await resize(hostPage, PHONES[0]!);
     });
 

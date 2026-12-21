@@ -246,68 +246,104 @@ describe('before going live', () => {
     expect(said).toEqual(['Swipe.live.studio.declaration', 'Swipe.live.studio.startHint']);
   });
 
-  it('asks once for an upright picture when a phone held upright gives a horizontal one', async () => {
-    const applyConstraints = vi.fn(async () => undefined);
-    const track = { applyConstraints };
-    await setup();
-    const video = host.querySelector('video')!;
-    Object.defineProperty(video, 'srcObject', {
-      configurable: true,
-      value: { getVideoTracks: () => [track] },
-    });
-    const size = async (width: number, height: number) => {
+  describe('a phone held upright whose camera answers horizontally', () => {
+    type Track = { kind: string; readyState: string; enabled: boolean; stop: () => void };
+    const asked: MediaTrackConstraints[] = [];
+    const tracks: Track[] = [];
+
+    /** A camera whose stream keeps its tracks, as a real one does. */
+    function phone(answer: (constraints: MediaTrackConstraints) => void = () => undefined) {
+      asked.length = 0;
+      tracks.length = 0;
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: {
+          getUserMedia: vi.fn(async ({ video }: { video: MediaTrackConstraints }) => {
+            asked.push(video);
+            answer(video);
+            const track: Track = {
+              kind: 'video',
+              readyState: 'live',
+              enabled: true,
+              stop() {
+                this.readyState = 'ended';
+              },
+            };
+            tracks.push(track);
+            const own = [track];
+            return {
+              getTracks: () => own,
+              getVideoTracks: () => [...own],
+              getAudioTracks: () => [],
+              addTrack: (one: Track) => own.push(one),
+              removeTrack: (one: Track) => own.splice(own.indexOf(one), 1),
+            };
+          }),
+        },
+      });
+      vi.stubGlobal('innerWidth', 393);
+      vi.stubGlobal('innerHeight', 852);
+    }
+
+    async function picture(width: number, height: number) {
+      const video = host.querySelector('video')!;
       Object.defineProperty(video, 'videoWidth', { configurable: true, value: width });
       Object.defineProperty(video, 'videoHeight', { configurable: true, value: height });
       await act(async () => {
         video.dispatchEvent(new Event('resize'));
       });
-    };
-    vi.stubGlobal('innerWidth', 393);
-    vi.stubGlobal('innerHeight', 852);
-    try {
-      await size(360, 640);
-      expect(applyConstraints).not.toHaveBeenCalled();
-      await size(640, 360);
-      await size(640, 480);
-      expect(applyConstraints).toHaveBeenCalledTimes(1);
-      expect(applyConstraints).toHaveBeenCalledWith(
-        expect.objectContaining({ width: { ideal: 640 }, height: { ideal: 360 } }),
-      );
-    } finally {
-      vi.unstubAllGlobals();
+      return video;
     }
-  });
 
-  it.each([
-    ['refuses', { applyConstraints: vi.fn(async () => Promise.reject(new Error('no'))) }],
-    [
-      'throws',
-      {
-        applyConstraints: vi.fn(() => {
-          throw new Error('no');
-        }),
-      },
-    ],
-    ['cannot be asked', {}],
-  ])('a camera that %s keeps its horizontal picture, shown whole', async (_name, track) => {
-    await setup();
-    const video = host.querySelector('video')!;
-    Object.defineProperty(video, 'srcObject', {
-      configurable: true,
-      value: { getVideoTracks: () => [track] },
-    });
-    Object.defineProperty(video, 'videoWidth', { configurable: true, value: 640 });
-    Object.defineProperty(video, 'videoHeight', { configurable: true, value: 360 });
-    vi.stubGlobal('innerWidth', 393);
-    vi.stubGlobal('innerHeight', 852);
-    try {
-      await act(async () => {
-        video.dispatchEvent(new Event('resize'));
-      });
-      expect(video.dataset.fit).toBe('contain');
-    } finally {
+    afterEach(() => {
       vi.unstubAllGlobals();
-    }
+    });
+
+    const swapped = { width: { ideal: 640 }, height: { ideal: 360 } };
+
+    it('opens it again once with the sides swapped, and lets the first one go', async () => {
+      phone();
+      await setup();
+      expect(asked).toHaveLength(1);
+      await picture(360, 640);
+      expect(asked).toHaveLength(1);
+      await picture(640, 360);
+      expect(asked).toHaveLength(2);
+      expect(asked[1]).toMatchObject(swapped);
+      expect(tracks.map((track) => track.readyState)).toEqual(['ended', 'live']);
+      await picture(640, 480);
+      expect(asked).toHaveLength(2);
+    });
+
+    it('fills the screen even if the picture stays horizontal or square', async () => {
+      phone();
+      await setup();
+      expect((await picture(640, 360)).dataset.fit).toBe('cover');
+      expect((await picture(640, 640)).dataset.fit).toBe('cover');
+    });
+
+    it('goes back to the first size when the swapped one is refused, and does not insist', async () => {
+      phone((video) => {
+        if ((video.width as { ideal: number }).ideal === 640) throw new Error('no');
+      });
+      await setup();
+      await picture(640, 360);
+      expect(asked).toHaveLength(3);
+      expect(asked[2]).toMatchObject({ width: { ideal: 360 }, height: { ideal: 640 } });
+      await picture(640, 360);
+      expect(asked).toHaveLength(3);
+    });
+
+    it('turning the camera keeps the sides swapped; only the front one is a mirror', async () => {
+      phone();
+      await setup();
+      await picture(640, 360);
+      const mirrored = () => host.querySelector('video')!.className.includes('mirrored');
+      expect(mirrored()).toBe(true);
+      await act(async () => (byName('studio.flipCam') as HTMLButtonElement).click());
+      expect(asked.at(-1)).toMatchObject({ ...swapped, facingMode: { ideal: 'environment' } });
+      expect(mirrored()).toBe(false);
+    });
   });
 
   it('with the camera refused it says so, and no longer that it is asking', async () => {

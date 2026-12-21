@@ -2,11 +2,16 @@
 
 /**
  * How a Live's video sits in its frame. A vertical source covers it (cropped at the edges, never
- * stretched); one as wide as it is tall, or wider, is shown whole on the dark background. Before
- * the size is known (0 by 0) it covers.
+ * stretched), and so does a square one; a horizontal one is shown whole on the dark background.
+ * Before the size is known (0 by 0) it covers.
  */
 export function liveFit(videoWidth: number, videoHeight: number): 'cover' | 'contain' {
-  return videoWidth > 0 && videoHeight > 0 && videoWidth >= videoHeight ? 'contain' : 'cover';
+  return videoWidth > 0 && videoHeight > 0 && videoWidth > videoHeight * 1.2 ? 'contain' : 'cover';
+}
+
+/** A phone held upright, by its window. */
+export function heldUpright(screenWidth: number, screenHeight: number): boolean {
+  return screenHeight > screenWidth && screenWidth < 600;
 }
 
 /**
@@ -20,7 +25,7 @@ export function needsSwap(
   screenWidth: number,
   screenHeight: number,
 ): boolean {
-  return videoWidth > videoHeight && screenHeight > screenWidth && screenWidth < 600;
+  return videoWidth >= videoHeight && videoHeight > 0 && heldUpright(screenWidth, screenHeight);
 }
 
 /** Less than this is a browser bar moving, not a keyboard. */
