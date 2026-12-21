@@ -17,12 +17,15 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 
 type Member = { id: string; email: string; nickname: string; auth: { Authorization: string } };
 
-function openWs(url: string): Promise<{
+function openWs(
+  url: string,
+  origin = 'http://localhost:3000',
+): Promise<{
   ws: WebSocket;
   next: (predicate?: (msg: Record<string, unknown>) => boolean) => Promise<Record<string, unknown>>;
 }> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url, { headers: { Origin: 'http://localhost:3000' } });
+    const ws = new WebSocket(url, { headers: { Origin: origin } });
     const queue: Record<string, unknown>[] = [];
     const waiters: Array<{
       predicate: (msg: Record<string, unknown>) => boolean;
@@ -577,6 +580,11 @@ describe('Swipe Live broadcasts (e2e)', () => {
         ws.once('error', () => undefined);
       });
     expect(await refused({ Origin: 'https://evil.example' })).toBe(403);
+    const { appHostUrl, siteUrl } = app.get(AppConfigService);
+    expect(await refused({ Origin: siteUrl.replace('://', '://apps.') })).toBe(403);
+    // The app host opens it, as Swipe's own host does.
+    const fromAppHost = await openWs(baseWsUrl, appHostUrl);
+    sockets.push(fromAppHost.ws);
     vi.spyOn(app.get(AppConfigService), 'isProduction', 'get').mockReturnValue(true);
     expect(await refused({})).toBe(403);
     vi.restoreAllMocks();

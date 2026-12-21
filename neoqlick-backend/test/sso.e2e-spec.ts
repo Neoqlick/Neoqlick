@@ -198,6 +198,36 @@ describe('Single sign-on (e2e)', () => {
       .expect(400);
   });
 
+  it('signs the app host in as `app`, and its codes and those of an app are never each other’s', async () => {
+    const tokens = await ssoSession('app');
+    const mine = (await sessions(tokens)).find((session) => session.current);
+    expect(mine).toMatchObject({ client: 'app' });
+    expect(mine?.parentId).toBeTruthy();
+
+    const { verifier, challenge } = pkce();
+    for (const [issued, asked] of [
+      ['app', 'swipe'],
+      ['swipe', 'app'],
+      ['app', 'admin'],
+    ] as const) {
+      const { code } = await newCode(account, issued, challenge);
+      const refused = await exchange(asked, code, verifier).expect(400);
+      expect(refused.body.detail, `${issued} code for ${asked}`).toBe('Invalid or expired code');
+    }
+
+    // One session does not enter an app: the inbox and the centre answer it as they answer any.
+    const inbox = await request(server()).get('/v1/inbox').set(bearer(tokens)).expect(200);
+    const own = await request(server()).get('/v1/inbox').set(bearer(account)).expect(200);
+    expect(inbox.body).toEqual(own.body);
+    await request(server()).get('/v1/notifications/unread').set(bearer(tokens)).expect(200);
+    // It hands out no session for another host.
+    await request(server())
+      .post('/v1/auth/sso/codes')
+      .set(bearer(tokens))
+      .send({ client: 'swipe', codeChallenge: challenge })
+      .expect(401);
+  });
+
   it('needs a signed-in account session: not anonymous, not an app’s own session', async () => {
     const { challenge } = pkce();
     await request(server())

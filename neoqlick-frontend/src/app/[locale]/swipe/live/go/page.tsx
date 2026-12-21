@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { LiveStudio } from '@/components/swipe/LiveStudio';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getSwipeStatus } from '@/lib/api/swipe';
@@ -8,6 +8,9 @@ import { SwipeGate } from '../../Gate';
 import { endLiveAction, liveTicketAction, startLiveAction } from '../actions';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+/** The room is a full-screen layer under the notch and the home bar: here only, as the Flash viewer. */
+export const viewport: Viewport = { viewportFit: 'cover' };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -26,6 +29,7 @@ export default async function SwipeGoLivePage({ params }: PageProps) {
     <LiveStudio
       locale={locale}
       nickname={status.profile?.nickname ?? ''}
+      blur={status.profile?.blurPhotos ?? false}
       existingStream={existingStream}
       startAction={startLiveAction}
       endAction={endLiveAction}

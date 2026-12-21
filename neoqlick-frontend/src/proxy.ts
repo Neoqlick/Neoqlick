@@ -1,6 +1,6 @@
 /**
- * Next.js 16 proxy (formerly middleware): the hosts of neoqlick.com (portal, account, admin and
- * the three apps: `src/lib/hosts.ts`, `webapps.ts`), next-intl locale routing, token refresh and
+ * Next.js 16 proxy (formerly middleware): the hosts of neoqlick.com (portal, account, admin, the
+ * three apps and the app host: `src/lib/hosts.ts`, `webapps.ts`, `shell-host.ts`), next-intl locale routing, token refresh and
  * route protection (`PROTECTED_PATH` in `src/lib/auth/constants.ts`). The refresh/forwarding
  * mechanics are documented and implemented in `src/lib/auth/refresh.ts`.
  */
@@ -30,11 +30,12 @@ import {
   routeAccount,
 } from './lib/account-host';
 import { routeAdmin } from './lib/admin-host';
-import { classifyHost } from './lib/hosts';
+import { SHELL_LABEL, classifyHost, isShellHost } from './lib/hosts';
 import { negotiateLocale } from './lib/locale-negotiation';
 import { hostApp, LOCALE_PATTERN, localeOf, localeRedirect, requestLocales } from './lib/locales';
 import { routeProfile, type ProfileRoute } from './lib/profile-address';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
+import { isShellPage, routeShell, shellApp } from './lib/shell-host';
 import { SSO_COOKIE_MAX_AGE, routeSignIn, ssoClientForHost, startSso } from './lib/sso';
 import {
   WEBAPPS,
@@ -113,6 +114,14 @@ function visitorBase(request: NextRequest): string {
 }
 
 export default async function proxy(request: NextRequest) {
+  const response = await answer(request);
+  // Nothing of the app host is for search: pages, redirects and refusals alike (next.config.ts
+  // says the same on what does not pass here, such as files).
+  if (isShellHost(visitorAddress(request).host)) response.headers.set('X-Robots-Tag', 'noindex');
+  return response;
+}
+
+async function answer(request: NextRequest): Promise<NextResponse> {
   // The Content Security Policy needs a fresh nonce per response; `next dev`
   // runs without one (it needs eval and its own socket).
   if (process.env.NODE_ENV !== 'production') return route(request);
@@ -122,12 +131,19 @@ export default async function proxy(request: NextRequest) {
   return withCsp(response, request.headers, context, nonce);
 }
 
-/** Where this request's page may send forms and open sockets, by its host. */
+/**
+ * Where this request's page may send forms and open sockets, by its host; on the app host, by the
+ * app whose folder the address is in, so a page gets what it has on its app's own host.
+ */
 function cspContext(request: NextRequest): CspContext {
   const { host, protocol } = visitorAddress(request);
   const { kind } = classifyHost(host);
   const app =
-    kind === 'account' || kind === 'portal' || kind === 'admin' ? kind : webappForHost(host);
+    kind === 'shell'
+      ? shellApp(request.nextUrl.pathname)
+      : kind === 'account' || kind === 'portal' || kind === 'admin'
+        ? kind
+        : webappForHost(host);
   const mainHost = mainHostOf(host);
   const sockets = [process.env.VIDEOCHAT_WS_URL].flatMap((url) => {
     try {
@@ -143,6 +159,7 @@ function cspContext(request: NextRequest): CspContext {
     siteOrigins: [
       mainHost,
       accountHostFor(host),
+      `${SHELL_LABEL}.${mainHost}`,
       ...WEBAPPS.map((name) => webappHost(name, mainHost)),
     ].map((name) => `${protocol}//${name}`),
     sockets,
@@ -311,7 +328,10 @@ async function route(request: NextRequest): Promise<NextResponse> {
           ? routeAdmin(pathname, host, protocol, navigation)
           : kind === 'portal'
             ? routePortal(pathname, host, protocol, navigation)
-            : routeWebapp(pathname, host, protocol, navigation);
+            : kind === 'shell'
+              ? routeShell(pathname, host, protocol)
+              : routeWebapp(pathname, host, protocol, navigation);
+  if (webapp.action === 'notFound') return new NextResponse('Not found', { status: 404 });
   if (webapp.action === 'redirect') {
     const target = new URL(webapp.to, `${protocol}//${host}`);
     target.search = search;
@@ -373,7 +393,10 @@ function rewritten(response: NextResponse, url: URL, requestHeaders: Headers): N
 /** Locale routing, session refresh and protected pages for a request (its route's path). */
 async function handle(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  const locale = protectedPathLocale(pathname);
+  // On the app host every page of an app asks to sign in, the public ones of its own host too.
+  const shellPage = isShellHost(visitorAddress(request).host) && isShellPage(pathname);
+  const locale =
+    protectedPathLocale(pathname) ?? (shellPage ? (localeOf(pathname)?.locale ?? null) : null);
   const optional = !locale && isOptionalSessionPath(pathname);
 
   // Public pages: locale routing only.

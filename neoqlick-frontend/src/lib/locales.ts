@@ -1,6 +1,6 @@
 /**
  * Which languages each host speaks: all seven of `routing.locales` on the portal, the account host and
- * the three apps (Cruising, Swipe and Videochat), English and Spanish only on the admin host.
+ * the three apps (Cruising, Swipe and Videochat, on their hosts and on the app host), English and Spanish only on the admin host.
  * A new text for any of them comes in all seven.
  * Pure functions: the proxy, the links and the language switcher use them.
  */
@@ -14,13 +14,13 @@ import {
 import { classifyHost } from './hosts';
 import { webappForHost, type Webapp } from './webapps';
 
-/** What a host serves for its languages: a web app, the account host, the portal or the admin. */
-export type HostApp = Webapp | 'account' | 'portal' | 'admin' | null;
+/** What a host serves for its languages: a web app, the app host, the account, the portal or the admin. */
+export type HostApp = Webapp | 'shell' | 'account' | 'portal' | 'admin' | null;
 
-/** The app of a host, `account`, `portal` or `admin` for those hosts, null for an unknown one. */
+/** The app of a host, its kind for the hosts that are not one app's, null for an unknown one. */
 export function hostApp(host: string | null | undefined): HostApp {
   const { kind } = classifyHost(host);
-  if (kind === 'account' || kind === 'portal' || kind === 'admin') return kind;
+  if (kind === 'account' || kind === 'portal' || kind === 'admin' || kind === 'shell') return kind;
   return webappForHost(host);
 }
 
@@ -30,6 +30,7 @@ function speaksAll(app: HostApp): boolean {
     app === 'cruising' ||
     app === 'swipe' ||
     app === 'videochat' ||
+    app === 'shell' ||
     app === 'account' ||
     app === 'portal'
   );

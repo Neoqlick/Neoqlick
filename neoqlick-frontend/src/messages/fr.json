@@ -2110,6 +2110,8 @@
       "viewersCount": "{count} spectateurs",
       "backToDirectory": "Retour aux Directs",
       "noRecordingHint": "En direct uniquement : la vidéo et le son ne sont jamais enregistrés ni conservés.",
+      "commentsLabel": "Commentaires",
+      "closeSheet": "Fermer",
       "commentsEmpty": "Pas encore de commentaires. Dis bonjour.",
       "commentPlaceholder": "Écris un commentaire…",
       "send": "Envoyer",
@@ -2127,6 +2129,7 @@
         "ackScreenshots": "Je comprends que les spectateurs pourraient capturer ou enregistrer leur écran.",
         "start": "Démarrer la diffusion en direct",
         "starting": "Passage en direct…",
+        "startHint": "Pour commencer, autorise la caméra, écris un titre et coche les deux cases.",
         "muteMic": "Couper le micro",
         "unmuteMic": "Réactiver le micro",
         "camOff": "Caméra désactivée",
@@ -2139,7 +2142,11 @@
         "endedBody": "Aucune vidéo ni aucun son n’a été enregistré.",
         "viewersHeading": "Spectateurs ({count})",
         "kick": "Expulser",
-        "kickBlock": "Expulser et bloquer"
+        "kickBlock": "Expulser et bloquer",
+        "viewersEmpty": "Personne ne regarde pour le moment.",
+        "endQuestion": "Terminer ton direct ?",
+        "endBody": "Il s’arrêtera pour toutes les personnes qui le regardent.",
+        "endCancel": "Continuer le direct"
       },
       "viewer": {
         "connecting": "Connexion à la diffusion en direct…",
@@ -3794,6 +3801,7 @@
     },
     "clients": {
       "account": "Compte Neoqlick",
+      "app": "Neoqlick",
       "site": "neoqlick.com"
     },
     "failed": {

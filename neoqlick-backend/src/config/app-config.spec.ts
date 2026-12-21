@@ -66,9 +66,29 @@ describe('AppConfigService', () => {
     );
   });
 
-  it('allows the video chat WebSocket from its own host next to the configured origins', () => {
+  it('allows the video chat WebSocket from its own host and the app host next to the configured origins', () => {
     const c = config({ VIDEOCHAT_ORIGINS: 'http://localhost:3000' });
-    expect(c.videochatOrigins).toEqual(['http://localhost:3000', 'https://videochat.neoqlick.com']);
+    expect(c.videochatOrigins).toEqual([
+      'http://localhost:3000',
+      'https://videochat.neoqlick.com',
+      'https://app.neoqlick.com',
+    ]);
+    // Already configured by hand: listed once.
+    expect(
+      config({ VIDEOCHAT_ORIGINS: 'https://app.neoqlick.com' }).videochatOrigins.filter(
+        (origin) => origin === 'https://app.neoqlick.com',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('allows Swipe’s WebSocket (chat and Lives) from Swipe’s host and the app host, not another app’s', () => {
+    const production = { NODE_ENV: 'production', ...LIVEKIT, SFU_IDENTITY_KEY: 'k'.repeat(32) };
+    const c = config({ ...production, CORS_ORIGINS: 'https://neoqlick.com' });
+    expect(c.swipeOrigins).toEqual([
+      'https://neoqlick.com',
+      'https://swipe.neoqlick.com',
+      'https://app.neoqlick.com',
+    ]);
   });
 
   it('uses neoqlick.com as the passkey relying party in production only', () => {

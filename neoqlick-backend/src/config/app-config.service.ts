@@ -284,14 +284,13 @@ export class AppConfigService {
     return Math.floor(this.get('SWIPE_ARCHIVE_MAX_GB') * 1024 ** 3);
   }
 
-  /** Origins allowed to open the video chat's WebSocket: VIDEOCHAT_ORIGINS plus its own host. */
+  /** Origins allowed to open the video chat's WebSocket: VIDEOCHAT_ORIGINS, its own host, the app host. */
   get videochatOrigins(): string[] {
     const configured = this.get('VIDEOCHAT_ORIGINS');
-    const own = this.webappUrl('videochat');
-    return configured.includes(own) ? configured : [...configured, own];
+    return [...new Set([...configured, this.webappUrl('videochat'), this.appHostUrl])];
   }
 
-  /** Origins allowed to open Swipe Live's WebSocket: CORS origins plus Swipe's own host. */
+  /** Origins allowed to open Swipe's WebSocket: CORS origins, Swipe's own host, the app host. */
   get swipeOrigins(): string[] {
     const own = this.webappUrl('swipe');
     const dev = this.isProduction
@@ -301,7 +300,7 @@ export class AppConfigService {
           'http://swipe.neoqlick.localhost:3000',
           'http://localhost:3000',
         ];
-    return [...new Set([...this.corsOrigins, own, ...dev])];
+    return [...new Set([...this.corsOrigins, own, this.appHostUrl, ...dev])];
   }
 
   /** The video chat needs a verified age (not only a declared one). */
@@ -312,6 +311,11 @@ export class AppConfigService {
   /** An app's public URL: the site's address with the app's subdomain. */
   webappUrl(app: Webapp): string {
     return this.siteUrl.replace('://', `://${app}.`);
+  }
+
+  /** The app host's URL (`https://app.neoqlick.com`): the signed-in screens of the three apps. */
+  get appHostUrl(): string {
+    return this.siteUrl.replace('://', '://app.');
   }
 
   /** STUN/TURN for calls: the URLs, coturn's shared secret and the key of the opaque usernames. */

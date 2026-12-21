@@ -61,6 +61,9 @@ describe('the address of "See it as others do"', () => {
   it('is the short address of a plain username', () => {
     expect(seeItHref('ana_88')).toBe('/ana_88');
     expect(seeItHref('Ana_88')).toBe('/ana_88');
+    // On the app host, the route in the page's language; still none where there was none.
+    expect(seeItHref('Ana_88', 'es')).toBe('/es/swipe/people/ana_88');
+    expect(seeItHref('ana.88', 'es')).toBeNull();
   });
 
   it('is none for a username with a dot, which no short address can hold', () => {

@@ -1,0 +1,484 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { viewport as goViewport } from '@/app/[locale]/swipe/live/go/page';
+import { viewport as roomViewport } from '@/app/[locale]/swipe/live/[id]/page';
+import { swipeProfileHref } from '@/lib/swipe-profile';
+import { LiveStudio } from './LiveStudio';
+import { LiveViewer } from './LiveViewer';
+
+/*
+ * What a Live looks like and how its layer and its sheets behave ("The Live room on screen" in
+ * "Swipe Live (Directos)" of the architecture). The media and the socket are in
+ * LiveRoom.behaviour.test.tsx.
+ */
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string, values?: { count?: number }) =>
+    values?.count === undefined ? `${namespace}.${key}` : `${namespace}.${key}:${values.count}`,
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, prefetch: _prefetch, ...rest }: Record<string, unknown>) => (
+    <a href={href as string} {...rest}>
+      {children as React.ReactNode}
+    </a>
+  ),
+}));
+// The two pages are read for their viewport only.
+vi.mock('@/app/[locale]/swipe/live/actions', () => ({}));
+vi.mock('@/app/[locale]/swipe/Gate', () => ({}));
+vi.mock('@/lib/auth/session', () => ({}));
+vi.mock('@/lib/api/swipe', () => ({}));
+vi.mock('@/lib/api/swipe-social', () => ({}));
+
+class FakeSocket {
+  static OPEN = 1;
+  static CONNECTING = 0;
+  static last: FakeSocket;
+  readyState = 1;
+  sent: Record<string, unknown>[] = [];
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
+  constructor() {
+    FakeSocket.last = this;
+  }
+  send(raw: string) {
+    this.sent.push(JSON.parse(raw) as Record<string, unknown>);
+  }
+  close() {
+    this.readyState = 3;
+  }
+}
+class FakePeer {
+  connectionState = 'new';
+  close() {}
+}
+
+const STREAM = {
+  id: '11111111-1111-4111-8111-111111111111',
+  title: 'Night Live',
+  audience: 'DECK' as const,
+  viewerCount: 0,
+  startedAt: '2026-12-03T00:00:00.000Z',
+  fromMatch: false,
+  mine: false,
+  host: { nickname: 'Host_1', verified: true, photoId: 'p1' },
+};
+const TICKET = { ticket: 't', expiresIn: 30, role: 'host' as const, iceServers: [] };
+
+let page: HTMLDivElement;
+let host: HTMLElement;
+let root: Root;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal('WebSocket', FakeSocket);
+  vi.stubGlobal('RTCPeerConnection', FakePeer);
+  Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+    configurable: true,
+    value: vi.fn().mockResolvedValue(undefined),
+  });
+  Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
+    configurable: true,
+    writable: true,
+    value: null,
+  });
+  camera(vi.fn(async () => media()));
+  // The app's frame: the site's header, the page, its tab bar.
+  page = document.createElement('div');
+  page.innerHTML = '<header>site</header><main></main><nav>tabs</nav>';
+  document.body.append(page);
+  host = page.querySelector('main')!;
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  page.remove();
+  vi.unstubAllGlobals();
+});
+
+function media() {
+  const track = { stop: vi.fn(), enabled: true, kind: 'video', readyState: 'live' };
+  return {
+    getTracks: () => [track],
+    getVideoTracks: () => [track],
+    getAudioTracks: () => [],
+  };
+}
+
+function camera(getUserMedia: () => Promise<unknown>) {
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia },
+  });
+}
+
+const byName = (name: string, within: ParentNode = host) =>
+  [...within.querySelectorAll<HTMLElement>('button, a')].find(
+    (item) => (item.getAttribute('aria-label') ?? item.textContent) === `Swipe.live.${name}`,
+  );
+const press = (element: HTMLElement | undefined) =>
+  act(async () => {
+    element!.focus();
+    element!.click();
+  });
+const say = (message: Record<string, unknown>) =>
+  act(async () => FakeSocket.last.onmessage?.({ data: JSON.stringify(message) }));
+const dialog = () => host.querySelector('dialog');
+const layer = () => host.querySelector<HTMLElement>('[data-live-layer]');
+const text = () => host.textContent ?? '';
+
+const endAction = vi.fn();
+async function setup() {
+  endAction.mockReset().mockResolvedValue({ ok: true });
+  await act(async () =>
+    root.render(
+      <LiveStudio
+        locale="en"
+        nickname="Host_1"
+        blur={false}
+        startAction={vi
+          .fn()
+          .mockResolvedValue({ ok: true, stream: { ...STREAM, mine: true }, ticket: TICKET })}
+        endAction={endAction}
+      />,
+    ),
+  );
+}
+async function goLive() {
+  await setup();
+  await act(async () =>
+    host
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+  );
+  await say({ type: 'ready', viewers: [] });
+}
+
+const reportAction = vi.fn();
+async function watch() {
+  reportAction.mockReset().mockResolvedValue({ ok: true });
+  await act(async () =>
+    root.render(
+      <LiveViewer
+        locale="en"
+        stream={STREAM}
+        blur
+        ticketAction={vi.fn().mockResolvedValue({ ok: true, ticket: TICKET })}
+        reportAction={reportAction}
+      />,
+    ),
+  );
+  await say({ type: 'ready', viewerCount: 3, hostOnline: true });
+}
+
+describe('the layer', () => {
+  it('is drawn under the notch and the home bar, on the two pages that use it', () => {
+    expect(goViewport).toEqual({ viewportFit: 'cover' });
+    expect(roomViewport).toEqual({ viewportFit: 'cover' });
+  });
+
+  it('puts the site out of reach and takes the focus, and gives both back when the Live ends', async () => {
+    await watch();
+    const around = [page.querySelector('header')!, page.querySelector('nav')!];
+    for (const part of around) {
+      expect(part.inert).toBe(true);
+      expect(part.getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(document.documentElement.style.overflow).toBe('hidden');
+    expect(document.activeElement).toBe(layer());
+
+    await say({ type: 'ended' });
+    expect(layer()).toBeNull();
+    for (const part of around) {
+      expect(part.inert).toBe(false);
+      expect(part.hasAttribute('aria-hidden')).toBe(false);
+    }
+    expect(document.documentElement.style.overflow).toBe('');
+    expect(document.activeElement).toBe(host.querySelector('h1'));
+    expect(text()).toContain('Swipe.live.viewer.ended');
+  });
+
+  it('keeps the same video element, and a focus, from the preview to the broadcast', async () => {
+    await setup();
+    const video = host.querySelector('video');
+    expect(layer()!.dataset.liveLayer).toBe('setup');
+    host.querySelector<HTMLElement>('#live-title')!.focus();
+    await act(async () =>
+      host
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    );
+    expect(layer()!.dataset.liveLayer).toBe('room');
+    expect(host.querySelector('video')).toBe(video);
+    expect(document.activeElement).toBe(layer());
+  });
+});
+
+describe('the fit of the video', () => {
+  async function size(event: string, width: number, height: number) {
+    const video = host.querySelector('video')!;
+    Object.defineProperty(video, 'videoWidth', { configurable: true, value: width });
+    Object.defineProperty(video, 'videoHeight', { configurable: true, value: height });
+    await act(async () => video.dispatchEvent(new Event(event)));
+    return video.dataset.fit;
+  }
+
+  it('covers when vertical, shows a horizontal source whole, and follows a resize', async () => {
+    await watch();
+    expect(host.querySelector('video')!.dataset.fit).toBe('cover');
+    expect(await size('loadedmetadata', 640, 360)).toBe('contain');
+    expect(await size('resize', 360, 640)).toBe('cover');
+    expect(await size('resize', 1280, 720)).toBe('contain');
+  });
+});
+
+describe('before going live', () => {
+  it('says what is missing while the button cannot be pressed', async () => {
+    await setup();
+    const start = byName('studio.start') as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    const hint = document.getElementById(start.getAttribute('aria-describedby')!);
+    expect(hint?.textContent).toBe('Swipe.live.studio.startHint');
+  });
+
+  it('with the camera refused it says so, and no longer that it is asking', async () => {
+    camera(async () => {
+      throw new Error('denied');
+    });
+    await setup();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      'Swipe.live.errors.cameraDenied',
+    );
+    expect(text()).not.toContain('Swipe.live.studio.cameraWait');
+    expect(byName('studio.flipCam')).toBeUndefined();
+  });
+});
+
+describe('ending a Live', () => {
+  const ended = () => FakeSocket.last.sent.some((message) => message.type === 'end');
+
+  it.each(['studio.end', 'viewer.leave'])('%s only asks; staying ends nothing', async (name) => {
+    await goLive();
+    const opener = byName(name)!;
+    await press(opener);
+    expect(dialog()?.open).toBe(true);
+    expect(dialog()!.textContent).toContain('Swipe.live.studio.endQuestion');
+    expect(document.activeElement).toBe(byName('studio.endCancel', dialog()!));
+    expect(ended()).toBe(false);
+    expect(endAction).not.toHaveBeenCalled();
+
+    await press(byName('studio.endCancel', dialog()!));
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(ended()).toBe(false);
+    expect(endAction).not.toHaveBeenCalled();
+    expect(layer()).not.toBeNull();
+  });
+
+  it('Escape closes the question and ends nothing; with no sheet open it does nothing', async () => {
+    await goLive();
+    await press(byName('studio.end'));
+    // What a browser sends to a modal dialog on Escape.
+    await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })));
+    expect(dialog()).toBeNull();
+    await act(async () =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      ),
+    );
+    expect(layer()).not.toBeNull();
+    expect(ended()).toBe(false);
+    expect(endAction).not.toHaveBeenCalled();
+  });
+
+  it('the answer ends it, once, and the page that follows has the focus', async () => {
+    await goLive();
+    await press(byName('studio.end'));
+    await press(byName('studio.end', dialog()!));
+    expect(ended()).toBe(true);
+    expect(endAction).toHaveBeenCalledExactlyOnceWith('en', STREAM.id);
+    expect(layer()).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('h1'));
+    expect(text()).toContain('Swipe.live.studio.endedTitle');
+  });
+
+  it('a Live the server ends takes the open question with it', async () => {
+    await goLive();
+    await press(byName('studio.end'));
+    await say({ type: 'ended' });
+    expect(dialog()).toBeNull();
+    expect(text()).toContain('Swipe.live.studio.endedTitle');
+    expect(endAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('who is watching', () => {
+  const person = (id: string) => ({ viewerId: id, nickname: id, verified: false });
+
+  it('is a sheet that removes one person and keeps the focus when the row goes', async () => {
+    await goLive();
+    await say({ type: 'viewers', list: [person('ana'), person('leo')] });
+    await press(byName('studio.viewersHeading:2'));
+    const rows = [...dialog()!.querySelectorAll('li')];
+    expect(rows.map((row) => row.querySelector('span')!.textContent)).toEqual(['ana', 'leo']);
+
+    await press(byName('studio.kickBlock', rows[1]!));
+    expect(FakeSocket.last.sent).toContainEqual({ type: 'kick', viewerId: 'leo', block: true });
+    await say({ type: 'viewers', list: [person('ana')] });
+    expect(dialog()!.querySelectorAll('li')).toHaveLength(1);
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
+
+    await say({ type: 'viewers', list: [] });
+    expect(dialog()!.textContent).toContain('Swipe.live.studio.viewersEmpty');
+  });
+});
+
+describe('the report', () => {
+  async function send() {
+    await act(async () => {
+      dialog()!.querySelector<HTMLInputElement>('input[type="radio"][value="SPAM"]')!.click();
+    });
+    await act(async () => {
+      dialog()!
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  }
+
+  it('is a sheet that says when it was sent, with the block that was asked for', async () => {
+    await watch();
+    const opener = byName('viewer.report')!;
+    await press(opener);
+    await act(async () => dialog()!.querySelector<HTMLElement>('#live-also-block')!.click());
+    await send();
+    expect(reportAction).toHaveBeenCalledExactlyOnceWith(
+      'en',
+      expect.objectContaining({ liveId: STREAM.id, reason: 'SPAM', block: true }),
+    );
+    expect(dialog()!.textContent).toContain('Swipe.live.viewer.reported');
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
+    await press(byName('closeSheet', dialog()!));
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(layer()).not.toBeNull();
+  });
+
+  it('shows a refusal inside the sheet, and forgets it when it closes', async () => {
+    await watch();
+    reportAction.mockResolvedValue({ ok: false, gone: true });
+    await press(byName('viewer.report'));
+    await send();
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(
+      'Swipe.live.viewer.reportGone',
+    );
+    await press(byName('closeSheet', dialog()!));
+    expect(text()).not.toContain('Swipe.live.viewer.reportGone');
+  });
+
+  it('goes on in the page when the Live ends with the sheet open', async () => {
+    await watch();
+    await press(byName('viewer.report'));
+    await say({ type: 'ended' });
+    expect(dialog()).toBeNull();
+    expect(host.querySelector('input[type="radio"][value="SPAM"]')).not.toBeNull();
+  });
+});
+
+describe('the room', () => {
+  it('links the photo and the name of the host for a viewer, never for the host', async () => {
+    await watch();
+    const link = [...host.querySelectorAll('a')].find(
+      (item) => item.getAttribute('href') === swipeProfileHref('en', 'Host_1'),
+    )!;
+    expect(link.querySelector('img')!.dataset.blurred).toBe('true');
+    expect(link.textContent).toContain('Host_1');
+    expect(text()).toContain('Swipe.live.viewersCount:3');
+    await act(async () => root.render(null));
+    await goLive();
+    expect(text()).toContain('Host_1');
+    expect(host.querySelector('a')).toBeNull();
+  });
+
+  it('lists the no-recording sentence first and the newest comment last', async () => {
+    await watch();
+    for (const words of ['first', 'second']) {
+      await say({
+        type: 'comment',
+        id: words,
+        from: { nickname: 'ana', verified: false, isHost: false },
+        text: words,
+      });
+    }
+    const list = host.querySelector('ul')!;
+    expect(list.getAttribute('aria-live')).toBe('polite');
+    expect([...list.children].map((item) => item.textContent)).toEqual([
+      'Swipe.live.noRecordingHint',
+      'ana: first',
+      'ana: second',
+    ]);
+  });
+
+  it('follows the newest comment, unless the person scrolled up, also while the keyboard opens', async () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    await watch();
+    const list = host.querySelector('ul')!;
+    const box = { clientHeight: 200, scrollHeight: 500 };
+    for (const key of ['clientHeight', 'scrollHeight'] as const) {
+      Object.defineProperty(list, key, { configurable: true, get: () => box[key] });
+    }
+    const comment = (id: string) =>
+      say({
+        type: 'comment',
+        id,
+        from: { nickname: 'ana', verified: false, isHost: false },
+        text: id,
+      });
+    const scrollTo = (top: number) =>
+      act(async () => {
+        list.scrollTop = top;
+        list.dispatchEvent(new Event('scroll'));
+      });
+    resized();
+    await comment('one');
+    expect(list.scrollTop).toBe(500);
+
+    // Scrolled up: a new comment does not pull the list. Back at the end, it follows again.
+    await scrollTo(100);
+    await comment('two');
+    expect(list.scrollTop).toBe(100);
+    await scrollTo(300);
+    await comment('three');
+    expect(list.scrollTop).toBe(500);
+
+    // The keyboard makes the list shorter: the scroll of that is not the person's.
+    box.clientHeight = 90;
+    await scrollTo(300);
+    resized();
+    expect(list.scrollTop).toBe(500);
+  });
+
+  it('names every icon button, with one name for both states of a toggle', async () => {
+    await goLive();
+    for (const button of host.querySelectorAll('button')) {
+      expect(button.getAttribute('aria-label')).toBeTruthy();
+    }
+    const mic = byName('studio.muteMic')!;
+    expect(mic.getAttribute('aria-pressed')).toBe('false');
+    await press(mic);
+    expect(mic.getAttribute('aria-pressed')).toBe('true');
+    expect(mic.getAttribute('aria-label')).toBe('Swipe.live.studio.muteMic');
+    expect(mic.title).toBe('Swipe.live.studio.unmuteMic');
+  });
+});

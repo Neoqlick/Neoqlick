@@ -339,6 +339,7 @@
     },
     "clients": {
       "account": "Neoqlick account",
+      "app": "Neoqlick",
       "site": "neoqlick.com"
     },
     "failed": {
@@ -2673,6 +2674,8 @@
       "viewersCount": "{count} watching",
       "backToDirectory": "Back to Live",
       "noRecordingHint": "Live only: video and audio are never recorded or stored.",
+      "commentsLabel": "Comments",
+      "closeSheet": "Close",
       "commentsEmpty": "No comments yet. Say hi.",
       "commentPlaceholder": "Write a comment…",
       "send": "Send",
@@ -2690,6 +2693,7 @@
         "ackScreenshots": "I understand that viewers could capture or record their screen.",
         "start": "Start live broadcast",
         "starting": "Going live…",
+        "startHint": "To start, allow the camera, write a title and tick both boxes.",
         "muteMic": "Mute mic",
         "unmuteMic": "Unmute mic",
         "camOff": "Camera off",
@@ -2702,7 +2706,11 @@
         "endedBody": "No video or audio was saved.",
         "viewersHeading": "Viewers ({count})",
         "kick": "Remove",
-        "kickBlock": "Remove & block"
+        "kickBlock": "Remove & block",
+        "viewersEmpty": "No one is watching yet.",
+        "endQuestion": "End your live?",
+        "endBody": "It ends for everyone who is watching.",
+        "endCancel": "Keep broadcasting"
       },
       "viewer": {
         "connecting": "Connecting to live stream…",
