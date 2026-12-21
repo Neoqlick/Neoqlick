@@ -119,6 +119,11 @@ export function FlashComposer({
   const picking = useRef(0);
   // One upload at a time: set from the press to the answer (or the end of the look-up).
   const inFlight = useRef(false);
+  // The body of the upload is out and what happened is not known yet: the Flash may be published,
+  // so the person cannot leave the step (nothing can be undone) until the answer comes.
+  const bodyOut = useRef(false);
+  // The person left, or the composer is gone: whatever was waiting sends nothing and goes nowhere.
+  const abandoned = useRef(false);
 
   const announce = useCallback(
     (text: string) => setAnnouncement((now) => ({ text, count: now.count + 1 })),
@@ -147,6 +152,8 @@ export function FlashComposer({
   const leave = useCallback(
     (href: string, replace: boolean) => {
       leaving.current = true;
+      abandoned.current = true;
+      cancel.current?.();
       unwind(STEP_INDEX[stepRef.current], unwindEnv(), () => {
         releasePhoto(photoRef.current);
         if (replace) window.location.replace(href);
@@ -159,6 +166,17 @@ export function FlashComposer({
   function push(index: number) {
     window.history.pushState({ ...window.history.state, flash: index }, '');
   }
+
+  /** Puts back the entries between where Back landed and the step the person stays on. */
+  function restore(from: number, to: number) {
+    for (let index = from + 1; index <= to; index += 1) push(index);
+  }
+
+  /** The person asked to leave while the Flash may be being published: says what is awaited. */
+  const stay = useCallback(
+    () => announce(t(sendRef.current.phase === 'checking' ? 'share.checking' : 'share.processing')),
+    [announce, t],
+  );
 
   function go(next: Step) {
     setStep(next);
@@ -178,30 +196,27 @@ export function FlashComposer({
         else setStep(target === 2 ? 'share' : 'editor');
         return;
       }
+      if (bodyOut.current) {
+        restore(target, here);
+        stay();
+        return;
+      }
       if (target === 1 && here === 2) {
-        if (inFlight.current) {
-          // Until the body is out Back cancels it; after that the Flash may be published, so the
-          // person stays to see what happened.
-          const now = sendRef.current;
-          if (now.phase !== 'sending' || now.sent || !cancel.current) {
-            push(here);
-            return;
-          }
-          cancel.current();
-        }
+        // Until the body is out Back cancels it.
+        cancel.current?.();
         setSend({ phase: 'idle' });
         setStep('editor');
         return;
       }
       // Back out of the editor: it holds a photo, so ask before it is lost.
       if (here >= 1 && photoRef.current) {
-        push(here);
+        restore(target, here);
         setIntent('leave');
       }
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [setStep]);
+  }, [setStep, stay]);
 
   // Closing the tab or reloading with a photo: the browser's own question, never when leaving.
   useEffect(() => {
@@ -221,6 +236,7 @@ export function FlashComposer({
       if (!anchor || root.current?.contains(anchor) || !leavesPage(anchor, window.location)) return;
       event.preventDefault();
       event.stopPropagation();
+      if (bodyOut.current) return stay();
       pendingHref.current = anchor.href;
       setIntent('leave');
     };
@@ -230,16 +246,17 @@ export function FlashComposer({
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, []);
+  }, [stay]);
 
   // Nothing outlives the page: the photo's address is freed when the composer goes.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    abandoned.current = false;
+    return () => {
+      abandoned.current = true;
       cancel.current?.();
       releasePhoto(photoRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   async function take(make: () => Promise<PreparedPhoto>) {
     const mine = ++picking.current;
@@ -249,7 +266,7 @@ export function FlashComposer({
     setBusy(true);
     try {
       const next = await make();
-      if (mine !== picking.current) {
+      if (abandoned.current || mine !== picking.current) {
         releasePhoto(next);
         return;
       }
@@ -257,6 +274,7 @@ export function FlashComposer({
       setPhoto(next);
       setView(initialView());
       setFilter('NONE');
+      setMode('WINDOW');
       setAltTyped(null);
       elements.reset();
       setNote(null);
@@ -278,6 +296,7 @@ export function FlashComposer({
       quiet.current = false;
       releasePhoto(photoRef.current);
       setPhoto(null);
+      setMode('WINDOW');
       elements.reset();
       setAltTyped(null);
       setNote(null);
@@ -289,12 +308,14 @@ export function FlashComposer({
   const edited =
     filter !== 'NONE' ||
     drawn ||
+    mode !== 'WINDOW' ||
     (altTyped ?? '') !== '' ||
     view.zoom !== 1 ||
     view.cx !== 0.5 ||
     view.cy !== 0.5;
 
   function close() {
+    if (bodyOut.current) return stay();
     if (hasWork(step)) setIntent('leave');
     else leave(deckHref, false);
   }
@@ -302,6 +323,11 @@ export function FlashComposer({
   function discard() {
     const asked = intent;
     setIntent(null);
+    // The question was open when the body went out: too late to discard.
+    if (bodyOut.current) {
+      pendingHref.current = null;
+      return stay();
+    }
     if (asked === 'retake') return reset();
     const href = pendingHref.current ?? deckHref;
     pendingHref.current = null;
@@ -362,11 +388,14 @@ export function FlashComposer({
     setSend({ phase: 'checking' });
     for (const delay of [0, RECHECK_MS]) {
       if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+      if (abandoned.current) return;
       const mine = await listMine().catch(() => null);
+      if (abandoned.current) return;
       const found = mine ? publishedBy(mine, shareTime) : undefined;
       if (found) return finished(found.id);
     }
     inFlight.current = false;
+    bodyOut.current = false;
     setSend({
       phase: 'error',
       key: 'notPublished',
@@ -375,6 +404,22 @@ export function FlashComposer({
       retry: true,
       field: null,
     });
+  }
+
+  async function refreshThenShare(to: FlashAudience) {
+    let stopped = false;
+    bodyOut.current = false;
+    cancel.current = () => {
+      stopped = true;
+      cancel.current = null;
+      inFlight.current = false;
+      setSend({ phase: 'idle' });
+    };
+    setSend({ phase: 'sending', fraction: 0, sent: false });
+    await listMine().catch(() => null);
+    if (stopped || abandoned.current) return;
+    cancel.current = null;
+    await share(to, true);
   }
 
   async function share(to: FlashAudience, retriedSession = false) {
@@ -401,6 +446,7 @@ export function FlashComposer({
           ? await renderOverlay(elements.elements, browserEnv(families, measure), elements.strokes)
           : ({ kind: 'failed' } as const);
       cancel.current = null;
+      if (abandoned.current) return;
       if (stopped) {
         inFlight.current = false;
         return setSend({ phase: 'idle' });
@@ -428,21 +474,28 @@ export function FlashComposer({
     const upload = sendFlash(uploadPath, form, {
       onProgress: (fraction) =>
         setSend((now) => (now.phase === 'sending' && !now.sent ? { ...now, fraction } : now)),
-      onSent: () => setSend({ phase: 'sending', fraction: 1, sent: true }),
+      onSent: () => {
+        bodyOut.current = true;
+        // A question left open would offer what can no longer be done.
+        pendingHref.current = null;
+        setIntent(null);
+        setSend({ phase: 'sending', fraction: 1, sent: true });
+      },
     });
     cancel.current = upload.cancel;
     void upload.done.then((result) => {
       cancel.current = null;
+      if (abandoned.current) return;
       if (result.kind === 'ok') return finished(result.id);
       if (result.kind === 'refused' && result.status === 401 && !retriedSession) {
         // Nothing was stored. A call to the page refreshes the session (the proxy does it there),
-        // then the upload goes once more; a second 401 is told to the person.
-        return void listMine()
-          .catch(() => null)
-          .then(() => share(to, true));
+        // then the upload goes once more; a second 401 is told to the person. Meanwhile the person
+        // can cancel or leave, as before the body was out.
+        return void refreshThenShare(to);
       }
       if (result.kind === 'lost') return void lookForIt(shareTime);
       inFlight.current = false;
+      bodyOut.current = false;
       if (result.kind === 'aborted') return setSend({ phase: 'idle' });
       if (result.kind === 'refused') return refused(result);
       setSend({

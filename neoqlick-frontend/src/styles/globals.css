@@ -139,7 +139,8 @@ html:has([data-night-layer], [data-live-layer]) body {
   background: var(--color-night);
 }
 
-:is([data-night-layer], [data-live-layer]) {
+/* The layer, and Next's route announcer, which paints nothing and must still be heard. */
+:is([data-night-layer], [data-live-layer], next-route-announcer) {
   visibility: visible;
 }
 

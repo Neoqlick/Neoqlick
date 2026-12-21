@@ -109,7 +109,8 @@ async function measure(page: Page) {
           box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
           lines,
           // Cut off by the screen, unless a parent that scrolls on purpose (the filter row sideways,
-          // the share step's controls up and down) is what hides the rest.
+          // the cropper up and down) is what hides the rest. The share step's controls are never
+          // excused: what must be read before publishing is not behind a scroll.
           outside: (() => {
             const left = box.left < -0.5 || box.right > vw + 0.5;
             const up = box.top < -0.5 || box.bottom > vh + 0.5;
@@ -121,6 +122,7 @@ async function measure(page: Page) {
                 scrollsX = true;
               }
               if (/(auto|scroll)/.test(style.overflowY) && at.scrollHeight > at.clientHeight) {
+                if (at.querySelector('button[aria-haspopup=dialog]')) return true;
                 scrollsY = true;
               }
               if (at === layer) break;

@@ -11,6 +11,7 @@ import {
   signIn,
 } from './helpers';
 import { testPng } from './images';
+import { behindTheLayer, ONLY_NIGHT } from './night-layer';
 import { smallTargets } from './touch-targets';
 
 /*
@@ -29,7 +30,6 @@ const SCREENS = [
   { width: 844, height: 390 },
   { width: 1280, height: 800 },
 ] as const;
-const NIGHT = 'rgb(26, 16, 51)';
 
 const shots = process.env.E2E_SHOTS_DIR;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -87,6 +87,7 @@ async function withPhoto(
   baseURL: string | undefined,
   size: { width: number; height: number },
   run: (page: Page, base: string) => Promise<void>,
+  locale = 'es',
 ) {
   const base = neoqlickUrl('swipe', baseURL);
   const touch = size.width < 1000;
@@ -116,13 +117,13 @@ async function withPhoto(
       };
     });
     const page = await context.newPage();
-    await page.goto('/es/create');
+    await page.goto(`/${locale}/create`);
     await chooseFile(page, {
       name: 'a.png',
       mimeType: 'image/png',
       buffer: testPng(3, 720, 1280),
     });
-    await expect(next(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('dialog[open] [class*=toolsBar]')).toBeVisible({ timeout: 15_000 });
     await run(page, base);
     // The session may have been renewed by the page: the next test goes on from there.
     state = await context.storageState();
@@ -154,21 +155,6 @@ const refuse = (page: Page, status: number, body: object) =>
   page.route('**/es/swipe/api/flash', (route) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }),
   );
-
-/** What the screen would show where the layer does not reach: the layer is made see-through. */
-async function behindTheLayer(page: Page) {
-  return page.evaluate(() => {
-    const html = getComputedStyle(document.documentElement);
-    const layer = document.querySelector('[data-night-layer], [data-live-layer]')!;
-    const painted = [...document.body.querySelectorAll<HTMLElement>('*')].filter(
-      (element) =>
-        !layer.contains(element) &&
-        element.checkVisibility({ visibilityProperty: true }) &&
-        element.getBoundingClientRect().height > 0,
-    );
-    return { canvas: html.backgroundColor, painted: painted.map((one) => one.tagName) };
-  });
-}
 
 for (const size of SCREENS) {
   const name = `${size.width}x${size.height}`;
@@ -218,7 +204,7 @@ for (const size of SCREENS) {
       await expect(page.locator('dialog[open] section').getByText('Hola')).toBeVisible();
 
       // Below the layer (behind the floating bar of Safari on iOS) there is only night.
-      expect(await behindTheLayer(page)).toEqual({ canvas: NIGHT, painted: [] });
+      expect(await behindTheLayer(page)).toEqual(ONLY_NIGHT);
       await shot(page, '1-share');
 
       await page.getByRole('button', { name: 'Opciones' }).click();
@@ -298,7 +284,7 @@ for (const [who, audience, press] of [
         texts: '["Hola Neoqlick"]',
       });
       // The Flash viewer is such a layer too.
-      expect(await behindTheLayer(page)).toEqual({ canvas: NIGHT, painted: [] });
+      expect(await behindTheLayer(page)).toEqual(ONLY_NIGHT);
     });
   });
 }
@@ -407,5 +393,112 @@ test('with the keyboard only: the order, the sheet, and Back returns to the edit
     // The browser's own Back is the editor too.
     await page.goBack();
     await expect(next(page)).toBeVisible();
+  });
+});
+
+/** The names of the step in the languages with the longest texts. */
+const WORDS = {
+  es: { next: 'Siguiente', share: 'Compartir', matches: 'Solo matches', terms: 'las condiciones' },
+  de: { next: 'Weiter', share: 'Teilen', matches: 'Nur Matches', terms: 'den Nutzungsbedingungen' },
+  fr: {
+    next: 'Suivant',
+    share: 'Partager',
+    matches: 'Matchs seulement',
+    terms: 'conditions d’utilisation',
+  },
+} as const;
+
+for (const size of [SCREENS[0], SCREENS[3]]) {
+  for (const [locale, words] of Object.entries(WORDS)) {
+    test(`${size.width}x${size.height} ${locale}: the declaration is whole on the screen with both buttons, also under a refusal`, async ({
+      browser,
+      baseURL,
+    }) => {
+      await withPhoto(
+        browser,
+        baseURL,
+        size,
+        async (page) => {
+          await page.getByRole('button', { name: words.next, exact: true }).click();
+          const layer = page.locator('dialog[open]');
+          const both = [words.share, words.matches].map((name) =>
+            layer.getByRole('button', { name, exact: true }),
+          );
+          const whole = async (when: string) => {
+            const link = layer.getByRole('link', { name: words.terms });
+            for (const part of [
+              ...both,
+              link,
+              layer.locator('p', { has: page.getByRole('link', { name: words.terms }) }),
+            ])
+              await expect(part, when).toBeInViewport({ ratio: 1 });
+          };
+          await whole('before');
+          // The longest refusal, one that carries a link, and the busy server's countdown.
+          for (const [status, code] of [
+            [409, 'FLASH_LIVE_FULL'],
+            [409, 'TERMS_NOT_ACCEPTED'],
+            [503, 'FLASH_BUSY'],
+          ] as const) {
+            await page.unroute('**/swipe/api/flash');
+            await page.route('**/swipe/api/flash', (route) =>
+              route.fulfill({
+                status,
+                contentType: 'application/json',
+                body: JSON.stringify({ code }),
+              }),
+            );
+            await both[1]!.click();
+            await expect(alerts(page)).toBeInViewport({ ratio: 1 });
+            await whole(code);
+          }
+          await shot(page, `8-refusal-${locale}`);
+        },
+        locale,
+      );
+    });
+  }
+}
+
+test('once the photo is out, Escape does not offer to discard what may be published', async ({
+  browser,
+  baseURL,
+}) => {
+  await withPhoto(browser, baseURL, { width: 390, height: 844 }, async (page) => {
+    await next(page).click();
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route('**/es/swipe/api/flash', async (route) => {
+      await held;
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'FLASH_LIVE_FULL' }),
+      });
+    });
+    // An upload that Playwright holds never says its body is out: the page is told so here.
+    await page.evaluate(() => {
+      const send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function (body) {
+        send.call(this, body);
+        this.upload.dispatchEvent(new ProgressEvent('load'));
+      };
+    });
+    await share(page).click();
+    await expect(
+      page.locator('dialog[open] output', { hasText: 'Procesando' }).first(),
+    ).toBeVisible();
+    const question = page.getByRole('dialog', { name: '¿Descartar este Flash?' });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(share(page)).toBeVisible();
+    await expect(question).toBeHidden();
+    answer();
+    await expect(alerts(page)).toContainText('Ya tienes el máximo de Flashes activos');
+    await page.keyboard.press('Escape');
+    await expect(question).toBeVisible();
+    expect(await posts(page)).toHaveLength(1);
   });
 });
