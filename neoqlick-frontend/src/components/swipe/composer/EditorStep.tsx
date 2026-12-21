@@ -544,6 +544,9 @@ export function EditorStep({
             if (drawingMode) capture.handlers.move(event);
             else gestures.handlers.move(event);
           }}
+          onLostPointerCapture={(event) => {
+            if (drawingMode) capture.handlers.cancel(event);
+          }}
           onPointerCancel={(event) => {
             if (drawingMode) {
               capture.handlers.cancel(event);

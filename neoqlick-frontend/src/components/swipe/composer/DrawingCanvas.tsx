@@ -35,6 +35,16 @@ export function DrawingCanvas({ strokes, handle }: DrawingCanvasProps) {
   });
   const frame = useRef(0);
 
+  // The kept strokes, painted once into a bitmap of their own and again only when they or the size
+  // change. A frame is that bitmap plus the stroke in progress, so a long drawing costs no more
+  // per frame than a short one.
+  const kept = useRef<{
+    bitmap: HTMLCanvasElement | null;
+    strokes: readonly Stroke[] | null;
+    width: number;
+    height: number;
+  }>({ bitmap: null, strokes: null, width: 0, height: 0 });
+
   const paint = useCallback(() => {
     frame.current = 0;
     const element = canvas.current;
@@ -47,12 +57,38 @@ export function DrawingCanvas({ strokes, handle }: DrawingCanvasProps) {
     }
     const context = element.getContext('2d');
     if (!context) return;
+    const { strokes: strokesNow, live } = latest.current;
+    const cache = kept.current;
+    if (
+      !cache.bitmap ||
+      cache.strokes !== strokesNow ||
+      cache.width !== width ||
+      cache.height !== height
+    ) {
+      cache.bitmap ??= document.createElement('canvas');
+      cache.bitmap.width = width;
+      cache.bitmap.height = height;
+      const own = cache.bitmap.getContext('2d');
+      if (own) {
+        own.clearRect(0, 0, width, height);
+        own.save();
+        own.scale(width / OVERLAY_WIDTH, height / OVERLAY_HEIGHT);
+        paintStrokes(own, strokesNow);
+        own.restore();
+      }
+      cache.strokes = strokesNow;
+      cache.width = width;
+      cache.height = height;
+    }
     context.clearRect(0, 0, width, height);
-    context.save();
-    context.scale(width / OVERLAY_WIDTH, height / OVERLAY_HEIGHT);
-    const { strokes: kept, live } = latest.current;
-    paintStrokes(context, live ? [...kept, live] : kept);
-    context.restore();
+    context.drawImage(cache.bitmap, 0, 0);
+    if (live) {
+      // On top of the bitmap, so a live eraser takes away what the kept strokes painted.
+      context.save();
+      context.scale(width / OVERLAY_WIDTH, height / OVERLAY_HEIGHT);
+      paintStrokes(context, [live]);
+      context.restore();
+    }
   }, []);
 
   const schedule = useCallback(() => {

@@ -19,18 +19,21 @@ type Rule = {
   /** One selector of the rule's list. */
   selector: string;
   declarations: Record<string, string>;
+  /** The same declarations in source order, each one as written (a name may come twice). */
+  ordered: [string, string][];
   /** The at-rules it sits in (`@media ...`), empty at the top level. */
   context: string;
 };
 
+const orderedOf = (body: string): [string, string][] =>
+  body
+    .split(';')
+    .map((line) => line.split(/:(.*)/s).map((part) => part.trim()))
+    .filter(([name, value]) => name && value)
+    .map(([name, value]) => [name!, value!]);
+
 const declarationsOf = (body: string): Record<string, string> =>
-  Object.fromEntries(
-    body
-      .split(';')
-      .map((line) => line.split(/:(.*)/s).map((part) => part.trim()))
-      .filter(([name, value]) => name && value)
-      .map(([name, value]) => [name, value]),
-  ) as Record<string, string>;
+  Object.fromEntries(orderedOf(body));
 
 /** Every rule of the stylesheet, one per selector, those inside `@media` and the like included. */
 function rulesOf(text: string, context = ''): Rule[] {
@@ -51,7 +54,12 @@ function rulesOf(text: string, context = ''): Rule[] {
     if (prelude.startsWith('@')) out.push(...rulesOf(body, `${context} ${prelude}`.trim()));
     else {
       for (const selector of prelude.split(',').map((one) => one.trim())) {
-        out.push({ selector, declarations: declarationsOf(body), context });
+        out.push({
+          selector,
+          declarations: declarationsOf(body),
+          ordered: orderedOf(body),
+          context,
+        });
       }
     }
     from = at;
@@ -79,6 +87,20 @@ const contrast = (a: string, b: string): number => {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light! + 0.05) / (dark! + 0.05);
 };
+
+/**
+ * The background the layers of rules end with, in source order: `background` and `background-color`
+ * both set it, so whichever comes last (in its rule or in a later one) is the one that shows.
+ */
+export function backgroundOf(layers: readonly Rule[]): string | undefined {
+  let value: string | undefined;
+  for (const layer of layers) {
+    for (const [name, one] of layer.ordered) {
+      if (name === 'background' || name === 'background-color') value = one;
+    }
+  }
+  return value;
+}
 
 const COLOUR_PROPERTIES = ['color', 'background', 'background-color'] as const;
 const night = token('color-night');
@@ -122,10 +144,10 @@ describe('the time choices of the tray', () => {
       const states = mine.filter((one) => one.selector.includes(':'));
       // The rest state, then each state rule laid over it (hover, focus, in a query).
       for (const extra of [undefined, ...states]) {
+        const layers = extra ? [...cascade, extra] : cascade;
         const merged: Record<string, string> = { ...base };
-        for (const one of cascade) Object.assign(merged, one.declarations);
-        if (extra) Object.assign(merged, extra.declarations);
-        const background = colour(merged.background ?? merged['background-color'], night);
+        for (const one of layers) Object.assign(merged, one.declarations);
+        const background = colour(backgroundOf(layers), night);
         const text = colour(merged.color, '#ffffff');
         expect(
           contrast(text, background),
@@ -134,6 +156,34 @@ describe('the time choices of the tray', () => {
       }
     },
   );
+});
+
+describe('the cascade of a background', () => {
+  const layers = (text: string) => rulesOf(text);
+
+  it('takes the later of background and background-color within one rule', () => {
+    expect(backgroundOf(layers('.a { background: var(--x); background-color: var(--y); }'))).toBe(
+      'var(--y)',
+    );
+    expect(backgroundOf(layers('.a { background-color: var(--y); background: var(--x); }'))).toBe(
+      'var(--x)',
+    );
+  });
+
+  it('takes the one of a later rule, whichever of the two properties it uses', () => {
+    expect(
+      backgroundOf(layers('.a { background: var(--x); } .a:hover { background-color: var(--y); }')),
+    ).toBe('var(--y)');
+    expect(
+      backgroundOf(layers('.a { background-color: var(--x); } .a:hover { background: var(--y); }')),
+    ).toBe('var(--y)');
+  });
+
+  it('keeps the earlier one when nothing later sets a background', () => {
+    expect(backgroundOf(layers('.a { background: var(--x); } .a:hover { color: red; }'))).toBe(
+      'var(--x)',
+    );
+  });
 });
 
 describe('the hint of the drawing tools', () => {

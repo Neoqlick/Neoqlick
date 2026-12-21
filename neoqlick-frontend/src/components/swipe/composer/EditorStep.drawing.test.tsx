@@ -110,7 +110,7 @@ const stage = () => state.container.querySelector<HTMLElement>('[class*="stage"]
 const strokes = () => spies.api!.strokes;
 
 function pointer(
-  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'lostpointercapture',
   at: { x: number; y: number },
   who: { pointerId?: number; pointerType?: string; button?: number } = {},
 ) {
@@ -296,6 +296,43 @@ describe('palms, a second finger and a cancelled pointer', () => {
     expect(strokes()).toHaveLength(0);
     expect(spies.api!.canUndo).toBe(false);
     expect(spies.said).not.toContain(T('editor.announce.stroke'));
+  });
+
+  it('drops a stroke whose pointer capture is lost: nothing is added', async () => {
+    await show();
+    await open();
+    await pointer('pointerdown', LINE[0]!);
+    await pointer('pointermove', LINE[1]!);
+    await pointer('lostpointercapture', LINE[1]!);
+    await pointer('pointerup', LINE[1]!);
+    expect(strokes()).toHaveLength(0);
+    expect(spies.api!.canUndo).toBe(false);
+  });
+
+  it('keeps a stroke whose release closes it, though releasing the capture raises a lost capture at once', async () => {
+    await show();
+    await open();
+    // Some engines raise it inside the call: by then the stroke must already be closed.
+    stage().releasePointerCapture = () => {
+      const lost = new Event('lostpointercapture', { bubbles: true });
+      Object.assign(lost, { pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0 });
+      stage().dispatchEvent(lost);
+    };
+    await drag(LINE);
+    expect(strokes()).toHaveLength(1);
+  });
+
+  it('starts a new stroke when the same pointer presses again, and drops the stale one', async () => {
+    await show();
+    await open();
+    await pointer('pointerdown', LINE[0]!);
+    await pointer('pointermove', LINE[1]!);
+    // The release never came. The same pointer presses again elsewhere.
+    await pointer('pointerdown', { x: 50, y: 400 });
+    await pointer('pointermove', { x: 150, y: 450 });
+    await pointer('pointerup', { x: 150, y: 450 });
+    expect(strokes()).toHaveLength(1);
+    expect(strokes()[0]!.points[0]).toEqual([0.1389, 0.625]);
   });
 
   it('drops a stroke that is open when drawing mode ends', async () => {

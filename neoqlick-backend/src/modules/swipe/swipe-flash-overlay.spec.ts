@@ -32,6 +32,15 @@ describe('overlay validation', () => {
     expect(await refused(() => readOverlay(bytes))).toBe('accepted');
   });
 
+  it('accepts a fully transparent 1080x1920 RGBA PNG (a drawing erased to nothing)', async () => {
+    const bytes = await png(canvas(1080, 1920), 1080, 1920);
+    const overlay = await readOverlay(bytes);
+    expect(overlay.width).toBe(1080);
+    expect(overlay.height).toBe(1920);
+    expect(overlay.rgba.every((byte) => byte === 0)).toBe(true);
+    expect(await overlayBoxes(overlay)).toEqual([]);
+  });
+
   it.each([
     ['not a PNG', Buffer.from('GIF89a not a png at all, long enough to pass the length check....')],
     ['empty', Buffer.alloc(0)],

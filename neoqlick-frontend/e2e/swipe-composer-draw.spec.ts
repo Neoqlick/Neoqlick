@@ -484,6 +484,53 @@ test('the drawing is under the text, and the eraser takes away the drawing and n
   }
 });
 
+test('a drawing erased to nothing is sent as a transparent overlay and the API accepts it', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const user = await newUser(request);
+  const context = await browser.newContext({
+    baseURL: base,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await context.newPage();
+    await recordUploads(page);
+    await enter(page, user, base);
+    await openEditor(page, 9);
+    await startDrawing(page);
+    await pick(page, 'Rotulador');
+    await pick(page, 'Grueso');
+    const path: [number, number][] = [
+      [0.15, 0.3],
+      [0.5, 0.4],
+      [0.85, 0.3],
+    ];
+    await mouseStroke(page, path);
+    await expect.poll(() => ink(page)).toBeGreaterThan(500);
+    // The widest eraser over the same path takes all of it.
+    await pick(page, 'Goma');
+    await pick(page, 'Grueso');
+    await mouseStroke(page, path);
+    await expect.poll(() => ink(page)).toBe(0);
+    await page.getByRole('button', { name: 'Hecho' }).click();
+
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('button', SHARE).click();
+    await expect(page).toHaveURL(/\/es\/flash\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+
+    expect((await uploadsSent(page))[0]).toContain('overlay');
+    const grid = await sentOverlay(page);
+    expect(grid.flat().every((alpha) => alpha === 0)).toBe(true);
+  } finally {
+    await context.close();
+    await deleteNeoqlickUser(request, user);
+  }
+});
+
 test('leaving with strokes asks first, and keeping on keeps the strokes', async ({
   browser,
   request,

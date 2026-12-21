@@ -71,6 +71,8 @@ export function useStrokeCapture(options: Options) {
       const now = latest.current;
       if (!now.enabled) return false;
       if (event.pointerType === 'mouse' && event.button !== 0) return true;
+      // The same pointer pressing again means its release was lost: the old stroke is stale.
+      if (active.current && active.current.pointerId === event.pointerId) drop();
       const outcome = pressOutcome(active.current, event);
       if (outcome === 'ignore') return true;
       if (outcome === 'takeover') drop();
@@ -125,8 +127,9 @@ export function useStrokeCapture(options: Options) {
       const running = active.current;
       if (!running) return latest.current.enabled;
       if (event.pointerId !== running.pointerId) return true;
-      latest.current.stage.current?.releasePointerCapture?.(event.pointerId);
+      // Closed first: releasing the capture raises a lost-capture event that must find nothing open.
       active.current = null;
+      latest.current.stage.current?.releasePointerCapture?.(event.pointerId);
       const now = latest.current;
       if (!cancelled) {
         // The release point counts too: a tap that never moved is a dot there.
