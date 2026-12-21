@@ -496,8 +496,8 @@ later; an older engine ignores the option), and nothing depends on it alone. CI 
 and a container on the network gets `NOAUTH` without the password. Redis holds room and node state only (nothing
 personal), and the volume exists so a restart keeps what LiveKit last wrote. `livekit` itself is on two small
 networks, `sfu` (Redis) and `live` (the API: webhook and the API's calls), so it cannot reach `db`, `umami-db` or
-`web`. Its subnets are pinned (`live` 10.88.27.0/24, `sfu` 10.88.28.0/24, outside Docker's default pools so no other project can take them) and `rtc.ips.includes` in the LiveKit template lists the `live` one alone: with both addresses LiveKit answered some clients from the `sfu` address, which the published port's translation never maps back, and their connection timed out. Its memory is limited to 2 GB (about 100 MB base plus at most 8 MB for each of about 160 participants, with
-40 percent headroom: an estimate, idle it uses about 20 MB; check it against the admin health numbers).
+`web`. Its subnets are pinned (`live` 10.88.27.0/24, `sfu` 10.88.28.0/24, outside Docker's default pools so no other project can take them) and `rtc.ips.includes` in the LiveKit template lists the `live` one alone: with both addresses LiveKit answered some clients from the `sfu` address, which the published port's translation never maps back, and their connection timed out. Its memory is limited to 3 GB (about 100 MB base plus at most 8 MB for each of Live's 240 viewers, about 2 GB,
+with headroom: an estimate, idle it uses about 20 MB; check it against the admin health numbers).
 
 **First deploy of the pinned subnets.** The networks `neoqlick-prod_live` and `neoqlick-prod_sfu` existed
 with automatic subnets (172.27.0.0/16 and 172.28.0.0/16). Compose v2.24 or later (the server has v5.6.0)
