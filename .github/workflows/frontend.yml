@@ -157,7 +157,7 @@ jobs:
       # Node's own resolver (the specs' API calls) may not know *.localhost; Chromium does.
       - name: Resolve the Neoqlick hosts
         run: |
-          echo "127.0.0.1 neoqlick.localhost account.neoqlick.localhost admin.neoqlick.localhost cruising.neoqlick.localhost swipe.neoqlick.localhost videochat.neoqlick.localhost" | sudo tee -a /etc/hosts
+          echo "127.0.0.1 neoqlick.localhost account.neoqlick.localhost admin.neoqlick.localhost cruising.neoqlick.localhost swipe.neoqlick.localhost videochat.neoqlick.localhost app.neoqlick.localhost" | sudo tee -a /etc/hosts
 
       - name: Install the API's dependencies
         working-directory: neoqlick-backend

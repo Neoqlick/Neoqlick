@@ -16,15 +16,17 @@ import {
 } from '@/app/[locale]/videochat/push-actions';
 
 const client = vi.hoisted(() => ({ apiFetch: vi.fn() }));
-const host = vi.hoisted(() => ({ webapp: null as string | null }));
+const host = vi.hoisted(() => ({ webapp: null as string | null, name: null as string | null }));
 vi.mock('@/lib/api/client', () => client);
 vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => host.webapp }));
+vi.mock('@/lib/request-host', () => ({ requestHost: async () => host.name }));
 
 const ENDPOINT = 'https://push.example.com/send/abc';
 const SUBSCRIPTION = { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' }, locale: 'es' };
 
 beforeEach(() => {
   host.webapp = null;
+  host.name = null;
   client.apiFetch.mockReset().mockResolvedValue(undefined);
 });
 
@@ -76,6 +78,16 @@ describe('subscribing fills :app from the action’s own route folder', () => {
     ['Videochat', pushSubscribeAction, 'cruising'],
   ] as const)('%s refuses a request that came to another app’s host', async (_n, action, other) => {
     host.webapp = other;
+    expect(await action(SUBSCRIPTION as never)).toEqual({ ok: false });
+    expect(client.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Cruising', cruisingPushSubscribeAction],
+    ['Swipe', swipePushSubscribeAction],
+    ['Videochat', pushSubscribeAction],
+  ] as const)('%s stores no device of the app host as one app’s', async (_n, action) => {
+    host.name = 'app.neoqlick.com';
     expect(await action(SUBSCRIPTION as never)).toEqual({ ok: false });
     expect(client.apiFetch).not.toHaveBeenCalled();
   });

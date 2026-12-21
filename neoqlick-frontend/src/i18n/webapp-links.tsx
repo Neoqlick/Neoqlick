@@ -1,22 +1,22 @@
 'use client';
 
-import { createContext, useContext, useMemo, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useMemo, type ComponentProps, type ReactNode } from 'react';
 import { appHref } from '@/lib/webapps';
 import { Link as IntlLink, useRouter as useIntlRouter } from './intl-navigation';
+import { WebappContext } from './webapp-context';
 
 /**
- * The web app (or `admin`) whose host is serving the page, if any. Its layout provides it, so links written as
- * the app's routes (`/videochat/room`) point to the host's short addresses (`/room`).
+ * Says which app's own host is serving the page, if any, so links written as the app's routes
+ * (`/videochat/room`) point to the host's short addresses (`/room`); with null (the app host) they
+ * stay whole.
  */
-const WebappContext = createContext<string | null>(null);
-
 export function WebappProvider({ app, children }: { app: string | null; children: ReactNode }) {
   return <WebappContext.Provider value={app}>{children}</WebappContext.Provider>;
 }
 
 type Href = ComponentProps<typeof IntlLink>['href'];
 
-function shorten(app: string | null, href: Href): Href {
+function shorten(app: string | null | undefined, href: Href): Href {
   if (!app) return href;
   if (typeof href === 'string') return appHref(app, href);
   if (href.pathname) return { ...href, pathname: appHref(app, href.pathname) };

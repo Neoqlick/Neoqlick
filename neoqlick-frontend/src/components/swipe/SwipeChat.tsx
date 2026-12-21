@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { useRouter } from '@/i18n/navigation';
 import type { SwipeMessage } from '@/lib/api/swipe';
 import { isSafetyActive } from '@/lib/swipe-now';
+import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES } from './logic';
 import { ReportForm } from './ReportForm';
@@ -63,6 +64,7 @@ export function SwipeChat({
   endAction,
   reportAction,
 }: SwipeChatProps) {
+  const ownHost = useOwnHost();
   const t = useTranslations('Swipe.chat');
   const tv = useTranslations('Swipe');
   const router = useRouter();
@@ -184,7 +186,7 @@ export function SwipeChat({
           <h1 className={styles.chatTitle}>
             {nickname ? (
               // A plain link, never prefetched: opening a profile is the person's own act.
-              <a href={swipeProfileHref(locale, nickname)} className={styles.nameLink}>
+              <a href={swipeProfileHref(locale, nickname, ownHost)} className={styles.nameLink}>
                 {nickname}
               </a>
             ) : null}

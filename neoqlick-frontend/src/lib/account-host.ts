@@ -9,7 +9,7 @@
  */
 import { routing } from '@/i18n/routing';
 import { localeOf } from './locales';
-import { ACCOUNT_LABEL, ADMIN_LABEL } from './hosts';
+import { ACCOUNT_LABEL, ADMIN_LABEL, SHELL_LABEL, isShellHost } from './hosts';
 import { SITE_SECTIONS, WEBAPPS, inEnglishOnly, webappForHost, type WebappRoute } from './webapps';
 
 /** The account host's first label, and its pages' route folder (`app/[locale]/account`). */
@@ -64,6 +64,7 @@ export function isAdminHost(host: string | null | undefined): boolean {
 export function mainHostOf(host: string): string {
   if (isAccountHost(host)) return host.slice(ACCOUNT.length + 1);
   if (isAdminHost(host)) return host.slice(ADMIN_LABEL.length + 1);
+  if (isShellHost(host)) return host.slice(SHELL_LABEL.length + 1);
   const app = webappForHost(host);
   if (app) return host.slice(app.length + 1);
   return host.replace(/^www\./, '');

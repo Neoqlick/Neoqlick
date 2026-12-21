@@ -98,7 +98,9 @@ export type WebappRoute =
    * Send the browser elsewhere: a path on this host, or a full URL. Permanent (308) unless
    * `temporary`: a move that depends on how the stack is set up, not on the address alone.
    */
-  | { action: 'redirect'; to: string; temporary?: true };
+  | { action: 'redirect'; to: string; temporary?: true }
+  /** Nothing is served at this address of this host. */
+  | { action: 'notFound' };
 
 /**
  * Where a request goes, for web apps:

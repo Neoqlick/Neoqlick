@@ -315,6 +315,11 @@ describe('Video chat (e2e)', () => {
 
   it('refuses sockets from other origins, and bad or reused tickets', async () => {
     await expect(Tab.open(wsUrl, 'https://evil.example')).rejects.toThrow('HTTP 403');
+    const { appHostUrl, siteUrl } = app.get(AppConfigService);
+    // The app host opens it; a neighbour whose name only starts the same does not.
+    tabs.push(await Tab.open(wsUrl, appHostUrl));
+    const neighbour = siteUrl.replace('://', '://apps.');
+    await expect(Tab.open(wsUrl, neighbour)).rejects.toThrow('HTTP 403');
 
     const { body } = await request(server())
       .post('/v1/videochat/ticket')

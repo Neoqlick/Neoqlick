@@ -4,10 +4,10 @@ import { profileHref } from './profile-address';
  * A link to a person's profile, for a plain `<a>`: the short address
  * `/ana_88` (it has no language), or, for a name that is a page address, the app's own route with
  * the language. A plain `<a>` is never prefetched: opening a profile is the person's own act, and
- * a prefetch would look a name up.
+ * a prefetch would look a name up. On the app host (`ownHost` false) it is always the route.
  */
-export function swipeProfileHref(locale: string, nickname: string): string {
-  const { href, short } = profileHref('swipe', nickname);
+export function swipeProfileHref(locale: string, nickname: string, ownHost = true): string {
+  const { href, short } = profileHref('swipe', nickname, ownHost);
   return short ? href : `/${locale}${href}`;
 }
 

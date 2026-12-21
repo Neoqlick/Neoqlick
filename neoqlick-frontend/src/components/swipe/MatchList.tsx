@@ -27,6 +27,7 @@ export function MatchList({
   blur,
   compact = false,
   className,
+  ownHost = true,
   labels,
 }: {
   labels: MatchLabels;
@@ -35,6 +36,8 @@ export function MatchList({
   blur: boolean;
   compact?: boolean;
   className?: string;
+  /** False on the app host, where a profile has no short address. */
+  ownHost?: boolean;
 }) {
   return (
     <ul className={[styles.matchList, className ?? ''].filter(Boolean).join(' ')}>
@@ -79,7 +82,7 @@ export function MatchList({
           {match.partner.nickname && !compact ? (
             // A plain link, never prefetched: opening a profile is the person's own act.
             <Button
-              href={swipeProfileHref(locale, match.partner.nickname)}
+              href={swipeProfileHref(locale, match.partner.nickname, ownHost)}
               external
               variant="ghost"
               size="sm"

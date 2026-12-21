@@ -22,6 +22,7 @@ import {
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
+import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
@@ -69,6 +70,7 @@ const LIVE_REPORT_REASONS = [
 
 /** Live viewer room: live WebRTC playback, comments, floating reactions & report. */
 export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveViewerProps) {
+  const ownHost = useOwnHost();
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
 
@@ -176,7 +178,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       const rtcConfig = liveRtcConfig(ticketRes.ticket);
       const pendingIce: RTCIceCandidateInit[] = [];
       const closed = new AbortController();
-      const ws = new WebSocket(swipeLiveWsUrl());
+      const ws = new WebSocket(swipeLiveWsUrl(null, ownHost));
       wsRef.current = ws;
 
       function closeSocket() {
@@ -459,7 +461,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [stream.id, retryKey]);
+  }, [stream.id, retryKey, ownHost]);
 
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
@@ -602,7 +604,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
                 <span className={styles.liveDot} aria-hidden="true" />
                 {t('liveBadge')}
               </span>
-              <a href={swipeProfileHref(locale, stream.host.nickname)}>{stream.host.nickname}</a>
+              <a href={swipeProfileHref(locale, stream.host.nickname, ownHost)}>
+                {stream.host.nickname}
+              </a>
               {stream.host.verified ? <VerifiedBadge label={tv('verified')} /> : null}
             </span>
             <span className={styles.viewerPill}>{t('viewersCount', { count: viewerCount })}</span>

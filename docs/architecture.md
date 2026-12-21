@@ -84,7 +84,7 @@ Neoqlick shares nothing with any other project: no database, API, accounts, toke
 | `neoqlick.com`, `www.neoqlick.com` (301 to the apex) | Portal: the three apps, company details, contact, legal pages, safety contact page | none (public) |
 | `account.neoqlick.com` | Sign-up, sign-in, recovery and every account setting; the single sign-on authority ([Authentication](#authentication)) | its own |
 | `cruising.neoqlick.com`, `swipe.neoqlick.com`, `videochat.neoqlick.com` | The apps. **Planned** ([One app host and the shared bar](#one-app-host-and-the-shared-bar)): only their public pages; the rest redirects to `app.neoqlick.com` | its own, from single sign-on (none once the redirects ship) |
-| `app.neoqlick.com` | **Planned** ([One app host and the shared bar](#one-app-host-and-the-shared-bar)): the signed-in screens of the three apps | its own, from single sign-on |
+| `app.neoqlick.com` | The signed-in screens of the three apps ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). Routed by the website and accepted by the API; **no DNS yet**, so nobody reaches it | its own, from single sign-on |
 | `admin.neoqlick.com` | The moderation panel ([Admin and moderation](#admin-and-moderation)) | its own (own sign-in page today; see [Authentication](#authentication)) |
 | `api.neoqlick.com` | The API, base path `/v1` | Bearer token |
 
@@ -94,7 +94,7 @@ Old hosts of the product Neoqlick was split from are not served or redirected by
 
 ### Host table and routing
 
-`src/lib/hosts.ts` classifies every host from the request's host and `SITE_URL`: `portal` (the main host and anything that is not one of its subdomains), `account`, `admin`, `app` (the first label is one of `NEOQLICK_APPS`: `cruising`, `swipe`, `videochat`) or `site` (any other subdomain, answered 404). `webapps.ts`, `account-host.ts`, `admin-host.ts` and `sso.ts` hold the per-kind rules; `src/proxy.ts` applies them; `src/proxy.test.ts` and `src/lib/routing.test.ts` pin them.
+`src/lib/hosts.ts` classifies every host from the request's host and `SITE_URL`: `portal` (the main host and anything that is not one of its subdomains), `account`, `admin`, `app` (the first label is one of `NEOQLICK_APPS`: `cruising`, `swipe`, `videochat`), `shell` (exactly `app.<main host>`, the app host) or `site` (any other subdomain, answered 404). `webapps.ts`, `account-host.ts`, `admin-host.ts`, `shell-host.ts` and `sso.ts` hold the per-kind rules; `src/proxy.ts` applies them; `src/proxy.test.ts` and `src/lib/routing.test.ts` pin them.
 
 - Route folders are `app/[locale]/{neoqlick,account,admin,cruising,swipe,videochat,auth}`. A host drops its folder name from its addresses: `videochat.neoqlick.com/es/room` is the route `/es/videochat/room`, `account.neoqlick.com/es/security` is `/es/account/security`, `admin.neoqlick.com/es/users` is `/es/admin/users`, `neoqlick.com/es/legal` is `/es/neoqlick/legal`. Old addresses that still carry the folder name redirect to the short ones.
 - On an app host, `/login` and `/register` go to the account host; the app's other auth pages (`forgot-password`, `reset-password`, `confirm-email`) redirect to the same address on the account host. The admin host serves its own `login` page and sends account recovery to the account host.
@@ -269,7 +269,7 @@ sequenceDiagram
 - **Sessions:** `GET /auth/sessions` lists devices (one entry per app of a browser, labelled with the client); a device can be signed out, all others can, or all (`revoke-device` also ends the sessions made from it). Sessions and reset tokens are deleted 30 days after they expire.
 - **New-device email:** an interactive sign-in from a browser and system pair the account has not used in about 60 days emails the account (time, browser, system, IP, a link to the account host's security page). Not sent for sign-up, single sign-on exchanges or when the agent cannot be told.
 - **Single sign-on.** The account host is where people sign in; every other host gets its own session by an authorization-code flow with PKCE, never through a cookie shared by the parent domain.
-  - **Clients (`SSO_CLIENTS`, `common/sso-clients.ts`):** `cruising`, `swipe`, `videochat` and `admin`; `app` is planned ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). The portal has no session; the account host is not a client. A client's callback is never read from a request: it is `<protocol>//<client host>/{locale}/auth/callback`, the client host derived from the account host.
+  - **Clients (`SSO_CLIENTS`, `common/sso-clients.ts`):** `cruising`, `swipe`, `videochat`, `app` (the app host, [One app host and the shared bar](#one-app-host-and-the-shared-bar)) and `admin`. The portal has no session; the account host is not a client. A client's callback is never read from a request: it is `<protocol>//<client host>/{locale}/auth/callback`, the client host derived from the account host.
   - **Start (client host):** the proxy turns `/{locale}/login?next=…` into a redirect to `account.<main>/{locale}/authorize?client=…&state=…&code_challenge=…&code_challenge_method=S256`; `state` (32 random bytes) and the PKCE `code_verifier` live in the httpOnly cookie `cq_sso_<state prefix>` (10 minutes, this host only). The return path never leaves the client host.
   - **Authorize (account host):** refuses an unknown client or malformed `state`/challenge; without a session it sends the person to sign in (password, two-step verification or passkey: those steps exist only there); with one it asks for a code and redirects to the callback.
   - **Code:** `POST /auth/sso/codes { client, codeChallenge }` needs a live account session that itself did not come from single sign-on. The code is 32 random bytes, stored hashed, bound to user, client, challenge and parent session, valid 60 seconds, single use. 30 a minute.
@@ -316,7 +316,7 @@ Validated at boot by `src/config/env.schema.ts` (the schema is the list of truth
 | `ADMIN_TWO_FACTOR_REQUIRED` | Admins need two-step verification (production: true) |
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` | Passkeys ([Authentication](#authentication)) |
 | `PASSWORD_BREACH_CHECK` | Check new passwords against Have I Been Pwned (production: true) |
-| `VIDEOCHAT_ORIGINS` | `Origin`s allowed to open the video chat's WebSocket |
+| `VIDEOCHAT_ORIGINS` | `Origin`s allowed to open the video chat's WebSocket, besides Videochat's own host and the app host, which are derived from `SITE_URL` |
 | `VIDEOCHAT_AGE_VERIFICATION_REQUIRED` | Only people with `ageVerifiedAt` may use the video chat (default off) |
 | `TURN_SECRET`, `TURN_URLS` | coturn's `static-auth-secret` and the STUN/TURN URLs handed to browsers. Shape from the TURNS release ([Videochat](#videochat), [Environments and deployment](#environments-and-deployment)): `turn:turn.neoqlick.com:3479?transport=udp,turns:turn.neoqlick.com:5349?transport=tcp`, with no `stun:` entry; two URLs mean four relay ports per connection |
 | `TURN_USER_KEY` (planned) | Keys the per-person daily TURN usernames ([Videochat](#videochat)), so coturn's logs carry no account id. A secret of its own, never derived from `TURN_SECRET` |
@@ -335,7 +335,7 @@ Validated at boot by `src/config/env.schema.ts` (the schema is the list of truth
 | `LEGAL_TRADE_NAME`, `LEGAL_OWNER_NAME`, `LEGAL_OWNER_TAX_ID`, `LEGAL_OWNER_ADDRESS` | The operator in the emails' footer; the legal pages render only with a holder name |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile; unset: off |
 
-The website's own variables (`neoqlick-frontend/src/lib/env.ts`): `API_URL`, `SITE_URL`, `NEXT_PUBLIC_SITE_URL`, `ACCOUNT_URL`, `PUBLIC_API_URL`, `UMAMI_URL`, `UMAMI_WEBSITE_ID`, `LEGAL_OWNER_NAME`, `LEGAL_OWNER_TAX_ID`, `LEGAL_OWNER_ADDRESS`, `TRADE_NAME`, `VIDEOCHAT_WS_URL` (unset: `wss://<page host>/ws` in production), `TURNSTILE_SITE_KEY`, `ACCOUNT_SSO`, `CSP_ENFORCE` ([Security headers and Content Security Policy](#security-headers-and-content-security-policy)). Only `NEXT_PUBLIC_SITE_URL` may reach the browser.
+The website's own variables (`neoqlick-frontend/src/lib/env.ts`): `API_URL`, `SITE_URL`, `NEXT_PUBLIC_SITE_URL`, `ACCOUNT_URL`, `PUBLIC_API_URL`, `UMAMI_URL`, `UMAMI_WEBSITE_ID`, `LEGAL_OWNER_NAME`, `LEGAL_OWNER_TAX_ID`, `LEGAL_OWNER_ADDRESS`, `TRADE_NAME`, `VIDEOCHAT_WS_URL` (unset: `wss://<page host>/ws` in production, `/videochat/ws` on the app host), `TURNSTILE_SITE_KEY`, `ACCOUNT_SSO`, `CSP_ENFORCE` ([Security headers and Content Security Policy](#security-headers-and-content-security-policy)). Only `NEXT_PUBLIC_SITE_URL` may reach the browser.
 
 ### Background work
 
@@ -2314,7 +2314,7 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 ## One app host and the shared bar
 
-**Status: planned, not built.** Owner, 2026-12-21: Neoqlick is to feel like one app. Everything a person uses signed in moves to one host, `app.neoqlick.com`, with one bar: **Discover · Map · Create · Live · Chats**, and the profile at the top. The three app hosts keep the public pages. This replaces, for the signed-in screens only, the rule that each app has its own host. Why one host: each host is its own installed app (its manifest's scope is `/`), so a bar across hosts would take the person out of the installed app at every tab.
+**Status: the single sign-on client, the host's routing, its policies and the origin checks are built (build order, step 2); the host has no DNS and nothing links to it. The rest is planned.** Owner, 2026-12-21: Neoqlick is to feel like one app. Everything a person uses signed in moves to one host, `app.neoqlick.com`, with one bar: **Discover · Map · Create · Live · Chats**, and the profile at the top. The three app hosts keep the public pages. This replaces, for the signed-in screens only, the rule that each app has its own host. Why one host: each host is its own installed app (its manifest's scope is `/`), so a bar across hosts would take the person out of the installed app at every tab.
 
 ### Which host serves what
 
@@ -2382,6 +2382,8 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 - DNS, certificate and Nginx site, with the upload locations and limits of Swipe's and Cruising's sites; Content Security Policy and Permissions-Policy chosen by the route's app folder (today by the host), never wider than the route has today. The upload routes keep their addresses, because the folder is kept, and stay outside the proxy.
 - The account host's `form-action` and the list of the site's own origins include the app host, for the sign-on callback.
 - The WebSocket origin checks of Videochat, of Swipe's chat and of Lives accept the app host; media links and uploads work from it.
+- **WebSocket addresses.** Each app's own host has one, `/ws`, which Nginx maps to `/v1/<app>/ws`. The app host has two, so each carries its app's name, with no language: `/videochat/ws` and `/swipe/ws` (`appSocketPath`, `lib/app-socket.ts`). They are Nginx's: the website answers 404 there. `VIDEOCHAT_WS_URL`, when set, still wins.
+- **Until the push step**, the website stores no push device from the app host and serves none of the apps' service workers on it (404): a device stored now would be one app's, with addresses this host does not have.
 - The host table gives it a kind of its own, `shell`: `app` already means one of the three apps' hosts there.
 - `GET /inbox` and the notification routes answer a session of the client `app`.
 - Tests that a host never serves another's private pages, and that no open redirect is possible through the new rules.

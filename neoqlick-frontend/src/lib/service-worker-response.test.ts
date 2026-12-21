@@ -8,6 +8,9 @@ vi.mock('@/lib/build-id', async (original) => ({
   buildId: () => build.id,
 }));
 
+const host = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock('@/lib/request-host', () => ({ requestHost: async () => host.value }));
+
 import { GET as cruising } from '@/app/cruising-sw.js/route';
 import { GET as swipe } from '@/app/swipe-sw.js/route';
 import { GET as videochat } from '@/app/videochat-sw.js/route';
@@ -26,6 +29,15 @@ describe.each([
     expect(code).toContain(`'neoqlick-${app}-shell-abc123XYZ'`);
     expect(code).not.toContain('__BUILD_ID__');
     expect(code).toContain("addEventListener('push'");
+  });
+
+  it('is not on the app host, which the three apps share', async () => {
+    host.value = 'app.neoqlick.com';
+    const response = await GET();
+    host.value = `${app}.neoqlick.com`;
+    expect(response.status).toBe(404);
+    expect((await GET()).status).toBe(200);
+    host.value = null;
   });
 
   it('is a different worker, with another cache, on the next build', async () => {

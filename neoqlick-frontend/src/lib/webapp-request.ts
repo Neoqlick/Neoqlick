@@ -4,7 +4,11 @@ import type { Role } from '@/lib/api/types';
 import { ACCOUNT, isAccountHost, isAdminHost } from '@/lib/account-host';
 import { publicPath, webappForHost, type Webapp } from '@/lib/webapps';
 
-/** The web app whose host this request came to (videochat.neoqlick.com → videochat), or null. */
+/**
+ * The web app whose host this request came to (videochat.neoqlick.com → videochat), or null. Null on
+ * the app host too, which is no app's own: addresses keep the app's folder there, and what a page or
+ * an action is of comes from its route folder.
+ */
 export async function requestWebapp(): Promise<Webapp | null> {
   return webappForHost((await headers()).get('host'));
 }

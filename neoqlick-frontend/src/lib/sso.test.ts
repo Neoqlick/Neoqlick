@@ -75,6 +75,16 @@ describe('single sign-on helpers', () => {
     );
   });
 
+  it('sends the app host’s client to its own callback, in any of the seven languages', () => {
+    for (const locale of ['es', 'fr', 'pt-br']) {
+      expect(callbackUrl('app', 'account.neoqlick.com', 'https:', locale)).toBe(
+        `https://app.neoqlick.com/${locale}/auth/callback`,
+      );
+    }
+    // From the app host itself, its neighbours are the main host's, not its own subdomains.
+    expect(clientHost('swipe', 'app.neoqlick.com')).toBe('swipe.neoqlick.com');
+  });
+
   it('reads an authorize request only when everything is there and well formed', () => {
     const good = new URLSearchParams({
       client: 'videochat',
@@ -149,6 +159,11 @@ describe('single sign-on helpers', () => {
     expect(landingPath('swipe', 'es', '')).toBe('/es');
     expect(landingPath('cruising', 'fr', '/fr/cruising/me')).toBe('/fr/me');
     expect(landingPath('videochat', 'en', '//evil.example')).toBe('/en');
+    // The app host keeps the app's folder, and opens with Discover.
+    expect(landingPath('app', 'es', '/es/cruising/me?x=1')).toBe('/es/cruising/me?x=1');
+    for (const bad of ['', '//evil.example', '/en/swipe/deck', 'https://evil.example/es']) {
+      expect(landingPath('app', 'es', bad), bad).toBe('/es/swipe/deck');
+    }
   });
 
   it('routes the sign-in addresses of a client host', () => {
@@ -181,6 +196,11 @@ describe('single sign-on helpers', () => {
       to: 'https://account.neoqlick.com/es/login',
     });
     expect(route('/en/map')).toEqual({ action: 'pass' });
+    // The app host is no app, so the sign-up it confirms names none.
+    expect(route('/en/register/confirm?token=abc', 'app.neoqlick.com')).toEqual({
+      action: 'redirect',
+      to: 'https://account.neoqlick.com/en/register/confirm?token=abc',
+    });
     // The account host and the admin host serve them themselves.
     expect(route('/en/login', 'account.neoqlick.com')).toEqual({ action: 'pass' });
     expect(route('/en/login', 'admin.neoqlick.com')).toEqual({ action: 'pass' });
