@@ -2326,12 +2326,14 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 | `account.`, `admin.`, `api.` and the portal | No change | No change |
 
 - **The public pages, by app.** Cruising: `/`, `/map`, `/places` and its countries and cities, `/spots/<slug>`, `/health` and its cities, `/rules`, `/takedown`, `/terms-of-use`, `/privacy-policy`. Swipe: `/`, `/rules`, `/takedown`, `/terms-of-use`, `/privacy-policy`. Videochat: `/`, `/rules`, `/random-video-chat`, `/safe-video-chat`, `/gay-video-chat`. **Any page not on this list moves.** The list is one constant, and a test fails for a page folder that is neither on it nor covered by the redirect.
+- **Only page routes move.** Route handlers are never redirected: the preview images (`/og`), `/api/…`, `/media/…`, images, `avatar`, the service workers, the manifest, `robots.txt`, the sitemap files, `osm-data.geojson` and the IndexNow key. Neither are the shared sign-in pages and `/auth/callback`, which stay until the clean-up. A page navigation is a GET to a page route whose `Sec-Fetch-Dest` is `document`, or that has no `Sec-Fetch-*` headers. A test walks the route handlers too.
+- "Sign in" and "Create an account" on a public page lead to the app host, through the account host.
 - **Public pages have no session once the redirects ship.** What a member sees on them today (the map's presence and alerts, the actions, reviews, meetups and room of a place, the meetups and visitors of a city) is on the same route of the app host (`/{locale}/cruising/map`, `/spots/<slug>`, `/places/…`), which is where the "Open in Neoqlick" link goes. The link is the same for everyone and does not depend on a session.
 - **Addresses on the app host keep the app's folder** (`/es/swipe/deck`, `/es/cruising/map`, `/es/videochat/room`), because the three apps repeat names (`/me`, `/rules`, `/notifications`). `/` opens Discover. The inbox is `/{locale}/chats`.
 - **Search does not change.** The four sitemaps, their addresses, canonicals, hreflang and IndexNow stay as they are. The app host has no sitemap and every answer carries `X-Robots-Tag: noindex`; its `robots.txt` does not block crawling, or the header would never be read. A page that also exists in public keeps its canonical on the public address.
 - **Shared links** (a place, a city, a health page) always copy the public address.
 - **Redirects add the app's folder.** `<app>.neoqlick.com/{locale}/<rest>` goes to `app.neoqlick.com/{locale}/<app>/<rest>`, with the query. A profile, `<app>.neoqlick.com/<username>`, goes to `app.neoqlick.com/{locale}/cruising/members/<username>` or `app.neoqlick.com/{locale}/swipe/people/<username>`, in the language the proxy chooses for that address today. The app host has no profile addresses at its root, because a username alone does not say which app it is of.
-- They are temporary (307) until the clean-up and apply only to page navigation, never to a form post, an image or an upload.
+- They are temporary (307) until the clean-up, and never apply to a form post or an upload.
 
 ### Session, entry and privacy
 
@@ -2341,10 +2343,12 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 - **Push.** The app host has one service worker, so one browser has one subscription for the three apps.
   - `PushSubscription` gains `appHost` (boolean, default false). On an app host's device it is false and nothing changes. On the app host's device it is true, and `originApp` is the app whose switch was turned on when it was made.
   - **Routing:** a notification of app X goes to the person's devices with `originApp = X` and to those with `appHost = true`. X's switch, the kind, blocks and quiet hours are checked first, as today, so an app switched off sends nothing to any device. The rule that Cruising's alerts read (`hasPush`) counts both.
-  - **Switches:** turning X on from the app host sets X's `pushOn` and stores the device if it is new; a second app reuses the same row. Turning X off sets `pushOn = false` and deletes only the devices of X with `appHost = false`. A device of the app host is removed from the list of devices, on sign-out as today, or by the push service's 404 or 410.
-  - **Route:** `PUT /notifications/push/:app` takes `appHost`, filled by the website's server from the host it answers on, never from the browser.
+  - **Switches:** turning X on from the app host sets X's `pushOn` and stores the device if it is new; a second app reuses the same row, and the upsert never changes `originApp` or `appHost` of a row with `appHost = true`. Turning X off sets `pushOn = false` and deletes only the devices of X with `appHost = false`. A device of the app host is removed from the list of devices, on sign-out as today, or by the push service's 404 or 410.
+  - **Routes:** `PUT /notifications/push/:app`, `POST /notifications/push/:app/check` and `GET /notifications/push` take `appHost`, filled by the website's server from the host it answers on, never from the browser. With it, a device of `appHost = true` counts for every app, so each app's toggle on the app host finds the shared device; without it they answer as today.
+  - **Where the code reads devices by app** and must change with this: the upsert, `holdsDevice` and `devicesOf` (`notification-devices.repository.ts`), the removal of the off switch (`notification-preferences.repository.ts`), the routing's `devicesFor`, and Cruising's `hasPush` (`cruising-push-state.ts`).
+  - **The three old tables:** a device of the app host is never written back to them, because the code that reads them does not know it. Their sweep when a switch goes off stays as it is.
   - **No duplicates:** the website cannot read another host's subscription, so when the person turns push on in the app host and older devices exist, it lists them and offers to remove them, one by one, by id. Until then a browser with both may show a notification twice.
-  - **Going back:** the older code ignores the column and treats the row as a device of `originApp`.
+  - **Going back:** the older code ignores the column and treats the row as a device of `originApp`: it receives only that app, and that app's off switch deletes it. Nothing fails, but the person has to turn push on again.
 - The installed app is called "Neoqlick" and its icon is the Neoqlick one, so the home screen does not name an app; neither do its manifest, its offline page or its notifications.
 
 ### The bar
@@ -2392,7 +2396,7 @@ Each step is its own pull request, checked in production before the next.
 4. **The bar, Create and Chats** on the app host.
 5. **Manifest, service worker and push** of the app host.
 6. **Redirects** of the members' pages from the app hosts, and the public pages' link to the app.
-7. **Clean-up:** the per-host bars, workers and manifests that nothing uses, after 30 days without problems. The app hosts stop being single sign-on clients here.
+7. **Clean-up:** the per-host bars, workers and manifests that nothing uses, after 30 days without problems. A host's worker is removed only when no device with `appHost = false` remains for its app. The app hosts stop being single sign-on clients here.
 
 Steps 2, 4 and 6 are undone with one revert, step 3 by removing the site, and step 5 as its push rule says.
 
