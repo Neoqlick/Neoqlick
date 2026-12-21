@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
+import { Icon } from '@/components/ui/Icon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard, LiveTicket } from '@/lib/api/swipe-social';
 import { switchTrack } from '@/lib/media-switch';
@@ -13,7 +14,6 @@ import {
   capVideoBitrate,
   isRecoverableLiveClose,
   LIVE_CAMERA,
-  LIVE_COMMENT_MAX,
   LIVE_DISCONNECT_GRACE_MS,
   LIVE_PEER_CONNECT_TIMEOUT_MS,
   LIVE_PEER_FRESH_MS,
@@ -30,12 +30,28 @@ import {
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
+import {
+  LiveComments,
+  LiveCompose,
+  LiveInfo,
+  LiveLayer,
+  LiveNotice,
+  LiveReactionsRise,
+  LiveSheet,
+  LiveStatus,
+  LiveTop,
+  LiveVideo,
+  type CommentItem,
+  type FloatingReaction,
+} from './LiveRoomParts';
 import styles from './Live.module.css';
-import { Page } from '@/components/ui/Page';
+import room from './LiveRoom.module.css';
 
 type LiveStudioProps = {
   locale: string;
   nickname: string;
+  /** The person's photo-blur switch: their own photo is blurred as everywhere else. */
+  blur: boolean;
   existingStream?: LiveCard | null;
   startAction: (
     locale: string,
@@ -45,19 +61,13 @@ type LiveStudioProps = {
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
 };
 
-type CommentItem = {
-  id: string;
-  from: { nickname: string; verified: boolean; isHost: boolean };
-  text: string;
-};
-
 type ViewerItem = { viewerId: string; nickname: string; verified: boolean };
-type FloatingReaction = { id: string; emoji: string };
 
 /** Live broadcast studio (camera preview + 1-to-many WebRTC broadcaster). */
 export function LiveStudio({
   locale,
   nickname,
+  blur,
   existingStream = null,
   startAction,
   endAction,
@@ -89,8 +99,11 @@ export function LiveStudio({
   const [commentText, setCommentText] = useState('');
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [ending, setEnding] = useState(false);
+  /** The open sheet of the room: who is watching, or the question before ending. */
+  const [sheet, setSheet] = useState<'none' | 'viewers' | 'end'>('none');
   const [pending, startTransition] = useTransition();
 
+  const keepRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRef = useRef<MediaStream | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -719,290 +732,307 @@ export function LiveStudio({
 
   if (existing && !stream && !ended) {
     return (
-      <Page width="wide" className={styles.page}>
-        <section className={styles.notice}>
-          <h1 className={styles.title}>{t('errors.alreadyLive')}</h1>
-          <p>{existing.title}</p>
-          {error ? (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className={styles.choices}>
-            <Button variant="danger" size="sm" disabled={ending} onClick={handleEndExisting}>
-              {ending ? t('studio.ending') : t('studio.end')}
-            </Button>
-            <Button href="/swipe/live" prefetch={false} variant="secondary" size="sm">
-              {t('backToDirectory')}
-            </Button>
-          </div>
-        </section>
-      </Page>
-    );
-  }
-
-  if (ended) {
-    return (
-      <Page width="wide" className={styles.page}>
-        <section className={styles.notice}>
-          <h1 className={styles.title}>{t('studio.endedTitle')}</h1>
-          <p>{t('studio.endedBody')}</p>
-          <Button href="/swipe/live" prefetch={false}>
-            {t('backToDirectory')}
-          </Button>
-        </section>
-      </Page>
-    );
-  }
-
-  if (!stream) {
-    return (
-      <Page width="wide" className={styles.page}>
-        <header className={styles.header}>
-          <div className={styles.headerText}>
-            <h1 className={styles.title}>{t('studio.title')}</h1>
-            <p className={styles.lead}>{t('studio.lead')}</p>
-          </div>
-          <Button href="/swipe/live" prefetch={false} variant="secondary" size="sm">
-            {t('backToDirectory')}
-          </Button>
-        </header>
-
+      <LiveNotice title={t('errors.alreadyLive')}>
+        <p>{existing.title}</p>
         {error ? (
           <p className={styles.error} role="alert">
             {error}
           </p>
         ) : null}
-
-        <div className={styles.setupGrid}>
-          <div className={`${styles.stage} ${styles.setupStage}`}>
-            <video ref={videoRef} className={styles.video} autoPlay playsInline muted />
-            {!cameraReady ? (
-              <div className={styles.stageCenter}>
-                <p>{t('studio.cameraWait')}</p>
-              </div>
-            ) : (
-              <div className={styles.stageBottom}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onDark
-                  disabled={switchingCam}
-                  onClick={() => void flipCamera()}
-                >
-                  {t('studio.flipCam')}
-                </Button>
-              </div>
-            )}
-          </div>
-
-          <form className={styles.form} onSubmit={handleStart}>
-            <div className={styles.field}>
-              <label className={styles.label} htmlFor="live-title">
-                {t('studio.titleLabel')}
-              </label>
-              <input
-                id="live-title"
-                className={styles.input}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                maxLength={LIVE_TITLE_MAX}
-                placeholder={t('studio.titlePlaceholder')}
-                required
-              />
-              <p className={styles.hint}>
-                {t('studio.titleHint')} ({title.length}/{LIVE_TITLE_MAX})
-              </p>
-            </div>
-
-            <fieldset className={styles.field}>
-              <legend className={styles.label}>{t('studio.audience')}</legend>
-              <div className={styles.choices}>
-                <label className={styles.choice}>
-                  <input
-                    type="radio"
-                    name="audience"
-                    value="DECK"
-                    checked={audience === 'DECK'}
-                    onChange={() => setAudience('DECK')}
-                  />
-                  <span>{t('studio.audienceDeck')}</span>
-                </label>
-                <label className={styles.choice}>
-                  <input
-                    type="radio"
-                    name="audience"
-                    value="MATCHES"
-                    checked={audience === 'MATCHES'}
-                    onChange={() => setAudience('MATCHES')}
-                  />
-                  <span>{t('studio.audienceMatches')}</span>
-                </label>
-              </div>
-            </fieldset>
-
-            <label className={styles.tick}>
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(event) => setConsent(event.target.checked)}
-              />
-              <span>{t('studio.consent')}</span>
-            </label>
-
-            <label className={styles.tick}>
-              <input
-                type="checkbox"
-                checked={ackScreenshots}
-                onChange={(event) => setAckScreenshots(event.target.checked)}
-              />
-              <span>{t('studio.ackScreenshots')}</span>
-            </label>
-
-            <div>
-              <Button
-                type="submit"
-                disabled={pending || !cameraReady || !title.trim() || !consent || !ackScreenshots}
-              >
-                {pending ? t('studio.starting') : t('studio.start')}
-              </Button>
-            </div>
-          </form>
+        <div className={styles.choices}>
+          <Button variant="danger" size="sm" disabled={ending} onClick={handleEndExisting}>
+            {ending ? t('studio.ending') : t('studio.end')}
+          </Button>
+          <Button href="/swipe/live" prefetch={false} variant="secondary" size="sm">
+            {t('backToDirectory')}
+          </Button>
         </div>
-      </Page>
+      </LiveNotice>
     );
   }
 
-  return (
-    <Page width="wide" className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+  if (ended) {
+    return (
+      <LiveNotice title={t('studio.endedTitle')} replacesLayer>
+        <p>{t('studio.endedBody')}</p>
+        <Button href="/swipe/live" prefetch={false}>
+          {t('backToDirectory')}
+        </Button>
+      </LiveNotice>
+    );
+  }
 
-      <div className={styles.roomLayout}>
-        <div className={styles.stage}>
-          <video ref={videoRef} className={styles.video} autoPlay playsInline muted />
-          <div className={styles.stageTop}>
-            <span className={styles.hostChip}>
-              <span className={styles.liveBadge}>
-                <span className={styles.liveDot} aria-hidden="true" />
-                {t('liveBadge')}
-              </span>
-              <span>{nickname || stream.host.nickname}</span>
-            </span>
-            <span className={styles.viewerPill}>
-              {t('viewersCount', { count: viewers.length })}
-            </span>
-          </div>
-
-          <div className={styles.floatingBar} aria-hidden="true">
-            {reactions.map((item) => (
-              <span key={item.id} className={styles.floatingEmoji}>
-                {item.emoji}
-              </span>
-            ))}
-          </div>
-
-          {reconnecting ? (
-            <div className={styles.stageCenter}>
-              <p>{t('studio.reconnecting')}</p>
-            </div>
-          ) : null}
-
-          <div className={styles.stageBottom}>
-            <div className={styles.stageControlsGroup}>
-              <Button variant="secondary" size="sm" onDark onClick={toggleMic}>
-                {micMuted ? t('studio.unmuteMic') : t('studio.muteMic')}
-              </Button>
-              <Button variant="secondary" size="sm" onDark onClick={toggleCam}>
-                {camOff ? t('studio.camOn') : t('studio.camOff')}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onDark
-                disabled={switchingCam}
-                onClick={() => void flipCamera()}
-              >
-                {t('studio.flipCam')}
-              </Button>
-            </div>
-            <Button variant="danger" size="sm" disabled={ending} onClick={handleEnd}>
-              {ending ? t('studio.ending') : t('studio.end')}
+  // The preview and the broadcast are the same video element in the same layer: going live changes
+  // what is drawn over it, and nothing else.
+  if (!stream) {
+    const missing = !cameraReady || !title.trim() || !consent || !ackScreenshots;
+    return (
+      <LiveLayer
+        labelledBy="live-setup-title"
+        step="setup"
+        frame={
+          <>
+            <LiveVideo videoRef={videoRef} muted />
+            {!cameraReady && !error ? <LiveStatus>{t('studio.cameraWait')}</LiveStatus> : null}
+          </>
+        }
+      >
+        <div className={room.top}>
+          <h1 id="live-setup-title" className={room.setupTitle}>
+            {t('studio.title')}
+          </h1>
+          {cameraReady ? (
+            <Button
+              variant="secondary"
+              iconOnly
+              onDark
+              disabled={switchingCam}
+              onClick={() => void flipCamera()}
+              aria-label={t('studio.flipCam')}
+              title={t('studio.flipCam')}
+            >
+              <Icon name="flip" size="lg" />
             </Button>
-          </div>
+          ) : null}
+          <Button
+            href="/swipe/live"
+            prefetch={false}
+            variant="secondary"
+            iconOnly
+            onDark
+            aria-label={t('backToDirectory')}
+          >
+            <Icon name="close" size="lg" />
+          </Button>
         </div>
+        <LiveInfo lead={t('studio.lead')} error={error} />
 
-        <aside className={styles.sidePanel}>
-          <div className={styles.panelHead}>
-            <h1 className={styles.streamTitle}>{stream.title}</h1>
-            <p className={styles.hint}>{t('noRecordingHint')}</p>
+        <form className={room.setup} onSubmit={handleStart}>
+          <div className={room.field}>
+            <label className={room.label} htmlFor="live-title">
+              {t('studio.titleLabel')}
+            </label>
+            <input
+              id="live-title"
+              className={room.input}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={LIVE_TITLE_MAX}
+              placeholder={t('studio.titlePlaceholder')}
+              aria-describedby="live-title-hint"
+              required
+            />
+            <p id="live-title-hint" className={room.hint}>
+              {t('studio.titleHint')} ({title.length}/{LIVE_TITLE_MAX})
+            </p>
           </div>
 
-          <ul className={styles.comments} aria-live="polite">
-            {comments.length === 0 ? <li className={styles.hint}>{t('commentsEmpty')}</li> : null}
-            {comments.map((item) => (
-              <li key={item.id} className={styles.commentItem}>
-                <strong className={item.from.isHost ? styles.commentHost : undefined}>
-                  {item.from.nickname}
-                </strong>
-                {item.from.verified ? <VerifiedBadge label={tv('verified')} /> : null}: {item.text}
-              </li>
-            ))}
-          </ul>
+          <fieldset className={room.field}>
+            <legend className={room.label}>{t('studio.audience')}</legend>
+            <div className={room.choices}>
+              <label className={room.choice}>
+                <input
+                  type="radio"
+                  name="audience"
+                  value="DECK"
+                  checked={audience === 'DECK'}
+                  onChange={() => setAudience('DECK')}
+                />
+                <span>{t('studio.audienceDeck')}</span>
+              </label>
+              <label className={room.choice}>
+                <input
+                  type="radio"
+                  name="audience"
+                  value="MATCHES"
+                  checked={audience === 'MATCHES'}
+                  onChange={() => setAudience('MATCHES')}
+                />
+                <span>{t('studio.audienceMatches')}</span>
+              </label>
+            </div>
+          </fieldset>
 
-          <div className={styles.panelFoot}>
-            <form className={styles.compose} onSubmit={handleSendComment}>
-              <input
-                value={commentText}
-                onChange={(event) => setCommentText(event.target.value)}
-                maxLength={LIVE_COMMENT_MAX}
-                placeholder={t('commentPlaceholder')}
-                aria-label={t('commentPlaceholder')}
-              />
-              <Button type="submit" disabled={!commentText.trim()}>
-                {t('send')}
-              </Button>
-            </form>
+          <label className={room.tick}>
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            <span>{t('studio.consent')}</span>
+          </label>
 
-            {viewers.length > 0 ? (
-              <div className={styles.viewerSection}>
-                <h2 className={styles.label}>
-                  {t('studio.viewersHeading', { count: viewers.length })}
-                </h2>
-                <ul className={styles.viewerList}>
-                  {viewers.map((viewer) => (
-                    <li key={viewer.viewerId} className={styles.viewerRow}>
-                      <span className={styles.viewerName}>
-                        {viewer.nickname}
-                        {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
-                      </span>
-                      <div className={styles.viewerActions}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleKick(viewer.viewerId, false)}
-                        >
-                          {t('studio.kick')}
-                        </Button>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() => handleKick(viewer.viewerId, true)}
-                        >
-                          {t('studio.kickBlock')}
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          <label className={room.tick}>
+            <input
+              type="checkbox"
+              checked={ackScreenshots}
+              onChange={(event) => setAckScreenshots(event.target.checked)}
+            />
+            <span>{t('studio.ackScreenshots')}</span>
+          </label>
+
+          <div className={room.start}>
+            <Button
+              type="submit"
+              variant="publish"
+              disabled={pending || missing}
+              aria-busy={pending}
+              aria-describedby={missing ? 'live-start-hint' : undefined}
+            >
+              {pending ? t('studio.starting') : t('studio.start')}
+            </Button>
+            {missing ? (
+              <p id="live-start-hint" className={room.hint}>
+                {t('studio.startHint')}
+              </p>
             ) : null}
           </div>
-        </aside>
+        </form>
+      </LiveLayer>
+    );
+  }
+
+  const closeSheet = () => setSheet('none');
+  return (
+    <LiveLayer
+      labelledBy="live-room-title"
+      step="room"
+      frame={
+        <>
+          <LiveVideo videoRef={videoRef} muted />
+          {reconnecting ? <LiveStatus>{t('studio.reconnecting')}</LiveStatus> : null}
+          <LiveReactionsRise reactions={reactions} />
+        </>
+      }
+      sheet={
+        sheet === 'end' ? (
+          <LiveSheet title={t('studio.endQuestion')} onClose={closeSheet} focusRef={keepRef}>
+            <p className={room.sheetText}>{t('studio.endBody')}</p>
+            <div className={room.sheetActions}>
+              <Button variant="danger" disabled={ending} aria-busy={ending} onClick={handleEnd}>
+                {ending ? t('studio.ending') : t('studio.end')}
+              </Button>
+              <Button ref={keepRef} variant="secondary" disabled={ending} onClick={closeSheet}>
+                {t('studio.endCancel')}
+              </Button>
+            </div>
+          </LiveSheet>
+        ) : sheet === 'viewers' ? (
+          <LiveSheet
+            title={t('studio.viewersHeading', { count: viewers.length })}
+            onClose={closeSheet}
+          >
+            {viewers.length === 0 ? (
+              <p className={room.sheetText}>{t('studio.viewersEmpty')}</p>
+            ) : (
+              <ul className={room.viewerList}>
+                {viewers.map((viewer) => (
+                  <li key={viewer.viewerId} className={room.viewerRow}>
+                    <span className={room.viewerName}>
+                      {viewer.nickname}
+                      {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
+                    </span>
+                    <div className={room.sheetActions}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleKick(viewer.viewerId, false)}
+                      >
+                        {t('studio.kick')}
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => handleKick(viewer.viewerId, true)}
+                      >
+                        {t('studio.kickBlock')}
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </LiveSheet>
+        ) : null
+      }
+    >
+      <LiveTop
+        locale={locale}
+        host={{ ...stream.host, nickname: nickname || stream.host.nickname }}
+        blur={blur}
+        viewerCount={viewers.length}
+        close={
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            onClick={() => setSheet('end')}
+            aria-haspopup="dialog"
+            aria-label={t('viewer.leave')}
+          >
+            <Icon name="close" size="lg" />
+          </Button>
+        }
+      />
+      <LiveInfo title={{ id: 'live-room-title', text: stream.title }} error={error} />
+      <div className={room.controls}>
+        <Button
+          variant="secondary"
+          iconOnly
+          onDark
+          onClick={toggleMic}
+          aria-pressed={micMuted}
+          aria-label={t('studio.muteMic')}
+          title={micMuted ? t('studio.unmuteMic') : t('studio.muteMic')}
+        >
+          <Icon name={micMuted ? 'micOff' : 'mic'} size="lg" />
+        </Button>
+        <Button
+          variant="secondary"
+          iconOnly
+          onDark
+          onClick={toggleCam}
+          aria-pressed={camOff}
+          aria-label={t('studio.camOff')}
+          title={camOff ? t('studio.camOn') : t('studio.camOff')}
+        >
+          <Icon name={camOff ? 'videoOff' : 'video'} size="lg" />
+        </Button>
+        <Button
+          variant="secondary"
+          iconOnly
+          onDark
+          disabled={switchingCam}
+          onClick={() => void flipCamera()}
+          aria-label={t('studio.flipCam')}
+          title={t('studio.flipCam')}
+        >
+          <Icon name="flip" size="lg" />
+        </Button>
+        <Button
+          variant="secondary"
+          iconOnly
+          onDark
+          onClick={() => setSheet('viewers')}
+          aria-haspopup="dialog"
+          aria-label={t('studio.viewersHeading', { count: viewers.length })}
+          title={t('studio.viewersHeading', { count: viewers.length })}
+        >
+          <Icon name="users" size="lg" />
+        </Button>
+        <Button
+          variant="danger"
+          iconOnly
+          onClick={() => setSheet('end')}
+          aria-haspopup="dialog"
+          aria-label={t('studio.end')}
+          title={t('studio.end')}
+        >
+          <Icon name="stop" size="lg" />
+        </Button>
       </div>
-    </Page>
+      <LiveComments comments={comments} />
+      <LiveCompose text={commentText} onText={setCommentText} onSubmit={handleSendComment} />
+    </LiveLayer>
   );
 }

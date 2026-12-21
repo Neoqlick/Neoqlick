@@ -1,0 +1,523 @@
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
+import { bridgeLiveSocket, closeBridges, onboardSwipe, signInWithToken } from '../e2e-rt/rt';
+import { API_URL, createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag } from './helpers';
+
+/*
+ * A Live on screen ("The Live room on screen" in "Swipe Live (Directos)" of the architecture): a
+ * host with a fake camera and a viewer, at the sizes of three phones, a phone on its side and a
+ * desktop. The video fills a phone and keeps 9:16 on a wide screen, nothing of the site shows
+ * around it, no control covers another, and commenting, reacting, reporting and ending work.
+ *
+ * SHOTS=<folder> also saves a picture of every size.
+ */
+test.use({
+  launchOptions: {
+    executablePath: process.env.E2E_CHROMIUM_PATH || undefined,
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  },
+});
+
+const PHONES = [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+];
+const WIDE = [
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 },
+];
+const SIZES = [...PHONES, ...WIDE];
+type Size = (typeof SIZES)[number];
+
+const open: BrowserContext[] = [];
+type Account = { name: string; username: string; email: string; password: string; token: string };
+
+async function account(request: APIRequestContext, name: string): Promise<Account> {
+  const tag = runTag();
+  const user = {
+    name,
+    username: `${name}_${tag}`,
+    email: `e2e-live-${name}-${tag}@neoqlick.test`,
+    password: `live-pass-${tag}-0`,
+  };
+  const token = await createNeoqlickUser(request, user);
+  await onboardSwipe(request, token);
+  return { ...user, token };
+}
+
+async function swipePage(browser: Browser, base: string, who: Account, size: Size): Promise<Page> {
+  const context = await browser.newContext({
+    baseURL: base,
+    viewport: size,
+    permissions: ['camera', 'microphone'],
+  });
+  open.push(context);
+  await bridgeLiveSocket(context, API_URL, base);
+  await signInWithToken(context, base, who.token);
+  return context.newPage();
+}
+
+async function shot(page: Page, name: string, size: Size) {
+  if (!process.env.SHOTS) return;
+  await page.screenshot({
+    path: `${process.env.SHOTS}/${name}-${size.width}x${size.height}.png`,
+  });
+}
+
+/** Another size, and the frames the page takes to settle in it (the list goes back to its end). */
+async function resize(page: Page, size: Size) {
+  await page.setViewportSize(size);
+  await settle(page);
+}
+
+const settle = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      }),
+  );
+
+const layer = (page: Page) => page.locator('[data-live-layer]');
+
+/** What must hold at every size: nothing of the site, no scroll, the frame's shape, no overlap. */
+async function checkLayout(page: Page, size: Size, what: string) {
+  const at = `${what} at ${size.width}x${size.height}`;
+  await expect(layer(page)).toBeVisible();
+  // The header, the tab bar and the footer are behind the layer, and out of the reading order.
+  await expect(page.getByRole('banner'), at).toHaveCount(0);
+  await expect(page.getByRole('contentinfo'), at).toHaveCount(0);
+  await expect(page.getByRole('navigation'), at).toHaveCount(0);
+
+  const found = await page.evaluate(() => {
+    window.scrollTo(0, 400);
+    const root = document.querySelector('[data-live-layer]')!;
+    const box = (element: Element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return { left, top, width, height };
+    };
+    // A control inside a part that scrolls by itself (the sheet of the settings) is cut by it.
+    const cut = (element: Element) => {
+      const b = box(element);
+      const scroller = element.closest('form');
+      if (!scroller || !root.contains(scroller)) return b;
+      const s = box(scroller);
+      const top = Math.max(b.top, s.top);
+      return { ...b, top, height: Math.min(b.top + b.height, s.top + s.height) - top };
+    };
+    const controls = [...root.querySelectorAll('button, a[href], input')]
+      // A tick or a radio is reached by its whole row.
+      .map((element) =>
+        element.matches('input[type="checkbox"], input[type="radio"]')
+          ? element.closest('label')!
+          : element,
+      )
+      .map((element) => ({
+        name: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? element.tagName,
+        full: box(element),
+        ...cut(element),
+      }))
+      .filter((control) => control.width > 0 && control.height > 0);
+    const list = root.querySelector('ul');
+    const side = [...root.querySelectorAll('button')].map((button) => cut(button));
+    const edges = [
+      [4, 4],
+      [innerWidth - 4, 4],
+      [4, innerHeight - 4],
+      [innerWidth - 4, innerHeight - 4],
+      [innerWidth / 2, innerHeight - 4],
+    ] as const;
+    return {
+      scrolled: [window.scrollX, window.scrollY],
+      covers: edges.every(([x, y]) => root.contains(document.elementFromPoint(x, y))),
+      frame: box(root.querySelector('[data-live-frame]')!),
+      video: box(root.querySelector('video')!),
+      controls,
+      list: list ? box(list) : null,
+      side,
+    };
+  });
+
+  expect(found.scrolled, `${at}: the page does not scroll`).toEqual([0, 0]);
+  expect(found.covers, `${at}: the layer covers the screen`).toBe(true);
+  expect(found.video, `${at}: the video is as big as its frame`).toEqual(found.frame);
+  if (PHONES.includes(size)) {
+    expect(found.frame, `${at}: the video covers the screen`).toEqual({
+      left: 0,
+      top: 0,
+      ...size,
+    });
+  } else {
+    expect(found.frame.width / found.frame.height, `${at}: 9:16`).toBeCloseTo(9 / 16, 2);
+    expect(found.frame.top, at).toBeGreaterThanOrEqual(0);
+    expect(found.frame.top + found.frame.height, at).toBeLessThanOrEqual(size.height + 0.5);
+    const centre = found.frame.left + found.frame.width / 2;
+    expect(Math.abs(centre - size.width / 2), `${at}: in the centre`).toBeLessThan(2);
+  }
+
+  type Box = { left: number; top: number; width: number; height: number };
+  const overlap = (a: Box, b: Box) =>
+    Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left) > 0.5 &&
+    Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top) > 0.5;
+  const { controls } = found;
+  expect(controls.length, at).toBeGreaterThan(4);
+  for (const [index, one] of controls.entries()) {
+    expect(one.full.height, `${at}: "${one.name}" is 44 px high`).toBeGreaterThanOrEqual(43.5);
+    expect(one.full.width, `${at}: "${one.name}" is 44 px wide`).toBeGreaterThanOrEqual(43.5);
+    expect(one.left, `${at}: "${one.name}" is on screen`).toBeGreaterThanOrEqual(0);
+    expect(one.left + one.width, `${at}: "${one.name}" is on screen`).toBeLessThanOrEqual(
+      size.width + 0.5,
+    );
+    expect(one.top, `${at}: "${one.name}" is on screen`).toBeGreaterThanOrEqual(0);
+    expect(one.top + one.height, `${at}: "${one.name}" is on screen`).toBeLessThanOrEqual(
+      size.height + 0.5,
+    );
+    for (const other of controls.slice(index + 1)) {
+      expect(overlap(one, other), `${at}: "${one.name}" over "${other.name}"`).toBe(false);
+    }
+  }
+  if (found.list) {
+    for (const button of found.side) {
+      expect(overlap(button, found.list), `${at}: a button over the comments`).toBe(false);
+    }
+    if (PHONES.includes(size)) {
+      expect(found.list.height, `${at}: the comments take a third`).toBeLessThanOrEqual(
+        size.height * 0.35 + 1,
+      );
+    }
+  }
+}
+
+/** The video of the page is playing something. */
+const playing = (page: Page) =>
+  expect
+    .poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), {
+      timeout: 40_000,
+    })
+    .toBeGreaterThan(0);
+
+test('a Live is vertical and full screen for its host and its viewer, at every size', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const host = await account(request, 'lvh');
+  const viewer = await account(request, 'lvv');
+  try {
+    const hostPage = await swipePage(browser, base, host, SIZES[0]!);
+
+    await test.step('before going live, the preview fills the screen and all is reachable', async () => {
+      await hostPage.goto('/es/live/go');
+      await playing(hostPage);
+      for (const size of SIZES) {
+        await resize(hostPage, size);
+        await checkLayout(hostPage, size, 'the setup');
+        await shot(hostPage, 'setup', size);
+      }
+      // With the keyboard open on the smallest phone (Chromium has none: the visible viewport is
+      // told it is shorter, as the browser does), every field and the button are still reached.
+      await resize(hostPage, SIZES[0]!);
+      await setKeyboard(hostPage, 260);
+      const start = hostPage.getByRole('button', { name: 'Empezar directo' });
+      await expect(start).toBeDisabled();
+      for (const control of [
+        hostPage.getByLabel('Título del directo'),
+        hostPage.getByLabel('Solo mis matches'),
+        hostPage.getByLabel(/Soy mayor de 18 años, quien aparece consiente/),
+        hostPage.getByLabel(/Entiendo que los espectadores podrían capturar/),
+        start,
+      ]) {
+        await control.scrollIntoViewIfNeeded();
+        const at = (await control.boundingBox())!;
+        expect(at.y).toBeGreaterThanOrEqual(0);
+        expect(at.y + at.height).toBeLessThanOrEqual(640 - 260 + 1);
+      }
+      await shot(hostPage, 'setup-keyboard', SIZES[0]!);
+      await setKeyboard(hostPage, 0);
+    });
+
+    await test.step('a horizontal camera is shown whole, and above the sheet', async () => {
+      await resize(hostPage, PHONES[1]!);
+      await hostPage.evaluate(async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 360;
+        const context = canvas.getContext('2d')!;
+        const timer = setInterval(() => {
+          context.fillStyle = context.fillStyle === '#ffffff' ? '#0099ff' : '#ffffff';
+          context.fillRect(0, 0, 640, 360);
+        }, 50);
+        const video = document.querySelector('video')!;
+        const own = video.srcObject;
+        Object.assign(window, {
+          backToCamera: async () => {
+            clearInterval(timer);
+            video.srcObject = own;
+            await video.play();
+          },
+        });
+        video.srcObject = canvas.captureStream(20);
+        await video.play();
+      });
+      const video = hostPage.locator('video');
+      await expect(video).toHaveAttribute('data-fit', 'contain');
+      await expect(video).toHaveCSS('object-fit', 'contain');
+      await expect(video).toHaveCSS('object-position', '50% 104px');
+      await shot(hostPage, 'setup-horizontal', PHONES[1]!);
+      await resize(hostPage, WIDE[1]!);
+      await expect(video).toHaveCSS('object-position', '50% 50%');
+      await hostPage.evaluate(() =>
+        (window as unknown as { backToCamera: () => Promise<void> }).backToCamera(),
+      );
+      await expect(video).toHaveAttribute('data-fit', 'cover');
+      await resize(hostPage, PHONES[0]!);
+    });
+
+    await test.step('the host goes live', async () => {
+      await hostPage.getByLabel('Título del directo').fill('Charla de noche con un título largo');
+      await hostPage.getByLabel(/Soy mayor de 18 años, quien aparece consiente/).check();
+      await hostPage.getByLabel(/Entiendo que los espectadores podrían capturar/).check();
+      await hostPage.getByRole('button', { name: 'Empezar directo' }).click();
+      await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
+      await expect(hostPage.getByText('ni el vídeo ni el audio se graban')).toBeVisible();
+      await expect(layer(hostPage)).toBeFocused();
+    });
+
+    const list = await request.get(`${API_URL}/swipe/live`, {
+      headers: { Authorization: `Bearer ${host.token}` },
+    });
+    const { items } = (await list.json()) as { items: { id: string; mine: boolean }[] };
+    const id = items.find((item) => item.mine)!.id;
+
+    const viewerPage = await swipePage(browser, base, viewer, SIZES[0]!);
+    await viewerPage.goto(`/es/live/${id}`);
+    await playing(viewerPage);
+    await expect(viewerPage.getByText('Conectando con el directo…')).toBeHidden();
+
+    await test.step('comments and reactions reach the other side', async () => {
+      const box = viewerPage.getByLabel('Escribe un comentario…');
+      for (const text of [
+        'Hola, ¿qué tal la noche?',
+        'Desde Sevilla, un saludo a todas las personas que están viendo este directo',
+        'Qué bien se ve',
+        'Otro comentario más',
+        'Y el último',
+      ]) {
+        await box.fill(text);
+        await viewerPage.getByRole('button', { name: 'Enviar', exact: true }).click();
+        await expect(hostPage.getByText(text)).toBeVisible();
+      }
+      // The newest is in sight without scrolling, on both sides.
+      await expect(viewerPage.getByText('Y el último')).toBeInViewport();
+      await expect(hostPage.getByText('Y el último')).toBeInViewport();
+      await viewerPage.getByRole('button', { name: 'Enviar un corazón' }).click();
+      await expect(hostPage.locator('[data-live-frame]').getByText('❤️')).toBeVisible();
+    });
+
+    await test.step('every size, both sides', async () => {
+      for (const size of SIZES) {
+        for (const [who, page] of [
+          ['host', hostPage],
+          ['viewer', viewerPage],
+        ] as const) {
+          await resize(page, size);
+          await checkLayout(page, size, who);
+          await shot(page, who, size);
+        }
+      }
+      await resize(hostPage, PHONES[1]!);
+      await resize(viewerPage, PHONES[1]!);
+    });
+
+    await test.step('the keyboard lifts the comment box and leaves the video alone', async () => {
+      for (const [who, page] of [
+        ['host', hostPage],
+        ['viewer', viewerPage],
+      ] as const) {
+        await resize(page, PHONES[0]!);
+        await setKeyboard(page, 260);
+        await expect
+          .poll(async () => {
+            const at = (await page.getByLabel('Escribe un comentario…').boundingBox())!;
+            return at.y + at.height;
+          })
+          .toBeLessThanOrEqual(640 - 260 + 1);
+        // The same checks as without it: the video still covers the screen, nothing overlaps.
+        await checkLayout(page, PHONES[0]!, `${who} with the keyboard open`);
+        await expect(page.getByText('Y el último')).toBeInViewport({ ratio: 0.9 });
+        await shot(page, `${who}-keyboard`, PHONES[0]!);
+        await setKeyboard(page, 0);
+        await resize(page, PHONES[1]!);
+      }
+    });
+
+    await test.step('everything reads over a white video', async () => {
+      for (const page of [hostPage, viewerPage]) {
+        await resize(page, PHONES[0]!);
+        for (const { name, contrast } of await contrastOverWhite(page)) {
+          expect(contrast, `"${name}" over a white video`).toBeGreaterThanOrEqual(4.5);
+        }
+        await resize(page, PHONES[1]!);
+      }
+    });
+
+    await test.step('the host sees who watches', async () => {
+      const button = hostPage.getByRole('button', { name: 'Espectadores (1)' });
+      await button.click();
+      const sheet = hostPage.getByRole('dialog', { name: 'Espectadores (1)' });
+      await expect(sheet.getByText(viewer.username)).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Expulsar y bloquear' })).toBeVisible();
+      await shot(hostPage, 'host-viewers', PHONES[1]!);
+      await hostPage.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(button).toBeFocused();
+    });
+
+    await test.step('the viewer reports from a sheet', async () => {
+      await viewerPage.getByRole('button', { name: 'Denunciar directo' }).click();
+      const sheet = viewerPage.getByRole('dialog', { name: 'Denunciar directo' });
+      await expect(sheet.getByLabel('Bloquear también a esta persona')).toBeVisible();
+      await shot(viewerPage, 'viewer-report', PHONES[1]!);
+      await sheet.getByRole('radio').last().check();
+      await sheet.locator('form button[type="submit"]').click();
+      await expect(sheet.getByText('Denuncia enviada.')).toBeVisible();
+      await sheet.getByRole('button', { name: 'Cerrar' }).click();
+      await expect(sheet).toBeHidden();
+      // The Live went on behind it.
+      await expect(layer(viewerPage)).toBeVisible();
+    });
+
+    await test.step('Escape never ends the Live; the question does', async () => {
+      await hostPage.keyboard.press('Escape');
+      await expect(layer(hostPage)).toBeVisible();
+      await hostPage.getByRole('button', { name: 'Finalizar directo' }).click();
+      const sheet = hostPage.getByRole('dialog', { name: '¿Finalizar tu directo?' });
+      await expect(sheet.getByRole('button', { name: 'Seguir en directo' })).toBeFocused();
+      await shot(hostPage, 'host-end', PHONES[1]!);
+      await hostPage.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(layer(viewerPage)).toBeVisible();
+      const still = await request.get(`${API_URL}/swipe/live/${id}`, {
+        headers: { Authorization: `Bearer ${viewer.token}` },
+      });
+      expect(still.status()).toBe(200);
+
+      await hostPage.getByRole('button', { name: 'Finalizar directo' }).click();
+      await sheet.getByRole('button', { name: 'Finalizar directo' }).click();
+      await expect(
+        hostPage.getByRole('heading', { name: 'Tu directo ha terminado' }),
+      ).toBeFocused();
+      await expect(
+        viewerPage.getByRole('heading', { name: 'Este directo ha terminado.' }),
+      ).toBeFocused();
+      // The page that takes its place has the site around it again, and scrolls.
+      await expect(hostPage.getByRole('banner')).toBeVisible();
+      await expect(viewerPage.getByRole('banner')).toBeVisible();
+      expect(await hostPage.evaluate(() => document.documentElement.style.overflow)).toBe('');
+    });
+  } finally {
+    await Promise.all(open.splice(0).map((context) => context.close()));
+    closeBridges();
+    await deleteNeoqlickUser(request, host);
+    await deleteNeoqlickUser(request, viewer);
+  }
+});
+
+/**
+ * The keyboard of a phone, which a desktop browser does not have: the visible viewport gets shorter
+ * by `px` while the layout stays, and says so with a `resize`, as Safari and Chrome do.
+ */
+async function setKeyboard(page: Page, px: number) {
+  await page.evaluate((covered) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, 'height', {
+      configurable: true,
+      get: () => window.innerHeight - covered,
+    });
+    viewport.dispatchEvent(new Event('resize'));
+  }, px);
+  await settle(page);
+}
+
+/**
+ * The contrast of each text over the video against the lightest pixel of what is behind it, with a
+ * white picture in the place of the video.
+ */
+async function contrastOverWhite(page: Page): Promise<{ name: string; contrast: number }[]> {
+  const texts = await page.evaluate(() => {
+    const root = document.querySelector('[data-live-layer]')!;
+    const list = root.querySelector('ul')!.getBoundingClientRect();
+    return [
+      ...root.querySelectorAll(
+        'h1, li, li strong, input, [class*="hostName"], [class*="viewerPill"]',
+      ),
+    ]
+      .map((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        const side = element.matches('input') ? 16 : 8;
+        const cutTop = element.closest('ul') ? Math.max(top, list.top) : top;
+        return {
+          name: `${element.tagName} ${element.textContent?.slice(0, 20)}`,
+          color: getComputedStyle(element).color,
+          // Inside its own ground: the round corners are not behind the text.
+          box: {
+            x: left + side,
+            y: cutTop + 4,
+            width: width - 2 * side,
+            height: top + height - cutTop - 8,
+          },
+        };
+      })
+      .filter(({ box }) => box.width > 0 && box.height > 0);
+  });
+  const style = await page.addStyleTag({
+    content: `[data-live-frame] { background: #fff !important; } [data-live-frame] * { display: none !important; }
+      [data-live-layer] * { color: transparent !important; text-shadow: none !important; }
+      [data-live-layer] ::placeholder { color: transparent !important; }`,
+  });
+  const picture = (await page.screenshot({ animations: 'disabled' })).toString('base64');
+  await style.evaluate((element: HTMLStyleElement) => element.remove());
+
+  const blank = await page.context().newPage();
+  const result = await blank.evaluate(
+    async ({ source, items }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${source}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const light = ([r, g, b]: number[]) => {
+        const part = (value: number) => {
+          const c = value / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * part(r!) + 0.7152 * part(g!) + 0.0722 * part(b!);
+      };
+      return items.map(({ name, color, box }) => {
+        const { data } = context.getImageData(box.x, box.y, box.width, box.height);
+        let behind = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          behind = Math.max(behind, light([data[i]!, data[i + 1]!, data[i + 2]!]));
+        }
+        const text = light(color.match(/[\d.]+/g)!.map(Number));
+        return { name, contrast: (text + 0.05) / (behind + 0.05) };
+      });
+    },
+    { source: picture, items: texts },
+  );
+  await blank.close();
+  expect(result.length).toBeGreaterThan(6);
+  return result;
+}
