@@ -361,15 +361,12 @@ describe('Swipe Live real-time signaling and playback', () => {
     });
 
     const input = container.querySelector<HTMLInputElement>('#live-title')!;
-    const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     const form = container.querySelector<HTMLFormElement>('form')!;
 
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       setter.call(input, 'Directo de prueba');
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      checkboxes[0]!.click();
-      checkboxes[1]!.click();
     });
 
     await act(async () => {
@@ -413,15 +410,12 @@ describe('Swipe Live real-time signaling and playback', () => {
     });
 
     const input = container.querySelector<HTMLInputElement>('#live-title')!;
-    const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     const form = container.querySelector<HTMLFormElement>('form')!;
 
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       setter.call(input, 'Directo de prueba');
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      checkboxes[0]!.click();
-      checkboxes[1]!.click();
     });
 
     await act(async () => {

@@ -19,7 +19,6 @@ const OWN_CONTROLS: Record<string, string> = {
   'components/swipe/composer/ShareSheet.tsx': 'the Flash composer’s share sheet, on a dark surface',
   'components/swipe/HighlightCoverStep.tsx': 'the cover grid of a Highlight, over photos',
   'components/swipe/FlashViewer.tsx': 'the viewer’s own sheet, on a dark surface',
-  'components/swipe/LiveStudio.tsx': 'the Live studio’s settings, on a dark surface',
   'components/swipe/ArchiveScreen.tsx': 'a selection tick over each photo of the archive',
   'components/videochat/GroupCall.tsx': 'the call’s own controls, on a dark surface',
   'components/videochat/VideochatRoom.tsx': 'the call’s own controls, on a dark surface',

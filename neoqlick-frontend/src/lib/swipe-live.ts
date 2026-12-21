@@ -17,6 +17,12 @@ export const LIVE_CAMERA = {
   // A hint, not a limit: a camera that only offers 30 fps must still open (the sender caps the encode).
   frameRate: { ideal: LIVE_MAX_FRAMERATE },
 } as const;
+/** The same picture for a phone that reads the sides the other way round (see `needsSwap`). */
+export const LIVE_CAMERA_SWAPPED = {
+  width: LIVE_CAMERA.height,
+  height: LIVE_CAMERA.width,
+  frameRate: LIVE_CAMERA.frameRate,
+} as const;
 export const LIVE_RECONNECT_MAX = 2;
 export const LIVE_RECONNECT_BASE_MS = 1_200;
 

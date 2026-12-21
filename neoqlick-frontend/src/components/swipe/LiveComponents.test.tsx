@@ -64,13 +64,13 @@ describe('Swipe Live components', () => {
     expect(out).toContain(`/swipe/live/${sampleStream.id}`);
   });
 
-  it('renders LiveStudio pre-flight setup with consent and screenshot ticks', () => {
+  it('renders LiveStudio setup with the declaration by the button, no ticks and no audience', () => {
     const out = renderToStaticMarkup(
       <LiveStudio locale="en" nickname="Host_1" blur={false} startAction={noop} endAction={noop} />,
     );
     expect(out).toContain('Swipe.live.studio.title');
-    expect(out).toContain('Swipe.live.studio.consent');
-    expect(out).toContain('Swipe.live.studio.ackScreenshots');
+    expect(out).toContain('Swipe.live.studio.declaration');
+    expect(out).not.toMatch(/type="(checkbox|radio)"/);
     expect(out).toContain('Swipe.live.studio.start');
   });
 

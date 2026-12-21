@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { liveFit, visibleArea } from './live-layer';
+import { liveFit, needsSwap, visibleArea } from './live-layer';
+
+describe('needsSwap', () => {
+  it.each([
+    ['a phone upright with a horizontal picture', 640, 360, 393, 852, true],
+    ['a phone upright with a vertical picture', 360, 640, 393, 852, false],
+    ['a phone on its side', 640, 360, 852, 393, false],
+    ['a computer', 1280, 720, 1280, 800, false],
+    ['a tall window on a computer', 1280, 720, 800, 1000, false],
+    ['a size not known yet', 0, 0, 393, 852, false],
+  ])('%s', (_name, width, height, screenWidth, screenHeight, swap) => {
+    expect(needsSwap(width, height, screenWidth, screenHeight)).toBe(swap);
+  });
+});
 
 describe('liveFit', () => {
   it.each([
