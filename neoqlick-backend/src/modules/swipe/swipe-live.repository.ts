@@ -30,6 +30,22 @@ export interface LiveReportSnapshot {
   hostNickname: string;
   startedAt: string;
   transcript: LiveTranscriptLine[];
+  /** This report ended the Live at once (absent on reports made before the mark existed). */
+  endedLive?: boolean;
+}
+
+/**
+ * What keeps a host from starting another Live: a NON_CONSENSUAL report that ended one of theirs and
+ * that the team has not decided yet. It has no time limit, and a review-only report never counts.
+ */
+export function nonConsensualEndWhere(hostId: string): Prisma.SwipeReportWhereInput {
+  return {
+    reportedId: hostId,
+    about: 'LIVE',
+    reason: 'NON_CONSENSUAL',
+    status: 'OPEN',
+    liveSnapshot: { path: ['endedLive'], equals: true },
+  };
 }
 
 /**
@@ -126,7 +142,7 @@ export class SwipeLiveRepository {
     input: { hostId: string; title: string; audience: SwipeFlashAudience; sfu?: boolean },
     dailyCap: number,
     now: Date,
-  ): Promise<{ stream: SwipeLiveStream } | { active: true } | { limit: true }> {
+  ): Promise<{ stream: SwipeLiveStream } | { active: true } | { limit: true } | { held: true }> {
     const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
@@ -137,6 +153,13 @@ export class SwipeLiveRepository {
           where: { hostId: input.hostId, status: 'LIVE' },
         });
         if (activeCount > 0) return { active: true as const };
+
+        // After the count, on purpose: the report ends the Live and is written in one commit, so a
+        // start that no longer sees the Live on air sees the report.
+        const heldCount = await tx.swipeReport.count({
+          where: nonConsensualEndWhere(input.hostId),
+        });
+        if (heldCount > 0) return { held: true as const };
 
         const startedToday = await tx.swipeLiveStream.count({
           where: { hostId: input.hostId, startedAt: { gte: dayAgo } },
@@ -435,6 +458,8 @@ export class SwipeLiveRepository {
     hostId: string;
     hostNickname: string;
     ended: boolean;
+    /** The Live goes on after this report. */
+    onAir: boolean;
   } | null> {
     const initial = await this.prisma.swipeLiveStream.findUnique({
       where: { id: input.streamId },
@@ -464,15 +489,6 @@ export class SwipeLiveRepository {
         if (!stream || stream.hostId !== initial.hostId) return null;
 
         const hostNickname = stream.host.swipeProfile?.nickname ?? '—';
-        const snapshot: LiveReportSnapshot = {
-          streamId: stream.id,
-          title: stream.title,
-          audience: stream.audience,
-          hostNickname,
-          startedAt: stream.startedAt.toISOString(),
-          transcript: input.transcript,
-        };
-
         let ending = false;
         if (input.mayEnd) {
           // Only the rows the rule reads: this reporter's dismissed reports on any Live of this
@@ -501,6 +517,16 @@ export class SwipeLiveRepository {
           ending = shouldEndLiveOnReport(stream, input.reason, history);
         }
 
+        const snapshot: LiveReportSnapshot = {
+          streamId: stream.id,
+          title: stream.title,
+          audience: stream.audience,
+          hostNickname,
+          startedAt: stream.startedAt.toISOString(),
+          transcript: input.transcript,
+          endedLive: ending,
+        };
+
         const report = await tx.swipeReport.create({
           data: {
             reporterId: input.reporterId,
@@ -527,7 +553,8 @@ export class SwipeLiveRepository {
           ended = count > 0;
         }
 
-        return { report, hostId: stream.hostId, hostNickname, ended };
+        const onAir = stream.status === 'LIVE' && !ended;
+        return { report, hostId: stream.hostId, hostNickname, ended, onAir };
       }),
     );
   }

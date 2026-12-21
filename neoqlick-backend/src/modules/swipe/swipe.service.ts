@@ -52,7 +52,11 @@ import {
 } from './swipe-people.rules.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import {
+  isLiveAlertReason,
   swipeAlertEmail,
+  swipeLiveAlertEmail,
+  type LiveAfterReport,
+  type LiveAlertReason,
   swipeNoticeEmail,
   takedownEmail,
   type SwipeAlertKind,
@@ -1517,8 +1521,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           if (!(error instanceof NotFoundException)) throw error;
         }
       }
-      const alert = REPORT_ALERTS[input.reason];
-      if (alert) this.alert(alert, result.reportId, 'photo');
+      if (isLiveAlertReason(input.reason))
+        this.alertLive(input.reason, result.reportId, result.live);
       return;
     }
 
@@ -1783,6 +1787,14 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   ): void {
     if (!this.config.teamNotifyTo) return;
     this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl, about));
+  }
+
+  /** A Live has its own alert: it is no photo, and it may still be on air. */
+  private alertLive(reason: LiveAlertReason, id: string, live: LiveAfterReport): void {
+    if (!this.config.teamNotifyTo) return;
+    this.sendMail(
+      swipeLiveAlertEmail(this.config.teamNotifyTo, reason, id, this.config.siteUrl, live),
+    );
   }
 
   private sendMail(message: Parameters<MailService['send']>[0]): void {
