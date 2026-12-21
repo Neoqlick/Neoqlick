@@ -2,8 +2,10 @@
 # Neoqlick's rtc.neoqlick.com (the Nginx site of Swipe Live's SFU) and, with `--site app`,
 # app.neoqlick.com (the signed-in screens of the three apps), each with its Let's Encrypt certificate,
 # done by one root-owned script. One file for both because this name is the one sudo lets the team
-# install. Without `--site`, everything below is about rtc.neoqlick.com, as before. Run as root, from a ROOT-OWNED copy, in exactly this form (the only one
-# /etc/sudoers.d/neoqlick-ops allows, together with `ufw` and the other /usr/local/sbin/neoqlick-* files):
+# install. Without `--site`, everything below is about rtc.neoqlick.com, as before.
+#
+# Run as root, from a ROOT-OWNED copy, in exactly these forms (the only ones /etc/sudoers.d/neoqlick-ops
+# allows, together with `ufw` and the other /usr/local/sbin/neoqlick-* files):
 #
 #   sudo /usr/bin/install -o root -g root -m 0755 /tmp/neoqlick-rtc-site /usr/local/sbin/neoqlick-rtc-site
 #   sudo /usr/local/sbin/neoqlick-rtc-site --install --dry-run
@@ -45,7 +47,7 @@
 set -eu
 
 MODE=""
-SITE=rtc
+SITE=""
 DRY_RUN=0
 PURGE=0
 while [ $# -gt 0 ]; do
@@ -55,6 +57,7 @@ while [ $# -gt 0 ]; do
       MODE="${1#--}"
       ;;
     --site)
+      [ -z "$SITE" ] || { echo "only one --site" >&2; exit 2; }
       shift
       case "${1:-}" in
         rtc | app) SITE="$1" ;;
@@ -67,6 +70,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+SITE="${SITE:-rtc}"
 [ -n "$MODE" ] || { echo "usage: $0 [--site rtc|app] --install [--dry-run] | --hook | --remove [--purge] | --render" >&2; exit 2; }
 [ "$DRY_RUN" -eq 0 ] || [ "$MODE" = install ] || { echo "--dry-run goes with --install" >&2; exit 2; }
 [ "$PURGE" -eq 0 ] || [ "$MODE" = remove ] || { echo "--purge goes with --remove" >&2; exit 2; }
@@ -153,8 +157,8 @@ server {
     listen 80;
     listen [::]:80;
     server_name $DOMAIN;
-    access_log off;
-    error_log $LOG_DIR/$DOMAIN.error.log emerg;
+    access_log $LOG_DIR/$DOMAIN.access.log;
+    error_log $LOG_DIR/$DOMAIN.error.log;
 
     location /.well-known/acme-challenge/ {
         root $WEBROOT;
@@ -181,6 +185,8 @@ server {
     ssl_dhparam $TLS_DHPARAMS;
 
     client_max_body_size 1m;
+    # Nothing on this host is ever indexed, Nginx's own answers (413, 429, 502) included.
+    add_header X-Robots-Tag "noindex" always;
 
     # Compression of what the website sends, as in deploy/nginx/gzip.conf.inc.
     gzip on;

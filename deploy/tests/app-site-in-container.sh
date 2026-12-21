@@ -83,7 +83,14 @@ ok "before the certificate: port 80 only; exact certbot arguments"
 grep -qxF "renew_hook = $SELF --site app --hook" "/etc/letsencrypt/renewal/$D.conf" || die "hook"
 [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: $D" 'http://127.0.0.1/es/swipe/deck?a=1')" = "301 https://$D/es/swipe/deck?a=1" ] || die "redirect to HTTPS"
 [ "$(q https://$D/es/swipe/deck?a=1)" = "WEB /es/swipe/deck?a=1 host=$D proto=https up=None origin=None" ] || die "page"
-ok "HTTPS redirect, and pages reach the website"
+q -o /dev/null "https://$D/es/swipe/flash/probe"
+curl -s -o /dev/null -H "Host: $D" http://127.0.0.1/plain-probe
+sleep 1
+for p in /es/swipe/flash/probe /plain-probe; do
+  grep -q "GET $p " "/var/log/nginx/neoqlick/$D.access.log" || die "$p is not in the access log"
+done
+q -D - -o /dev/null "https://$D/es" | grep -qi '^x-robots-tag: noindex' || die "noindex"
+ok "HTTPS redirect, pages reach the website, every request is logged, nothing is indexed"
 
 for a in swipe videochat; do
   [ "$(q --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H "Origin: https://$D" "https://$D/$a/ws?ticket=t")" = "API /v1/$a/ws?ticket=t host=$D proto=https up=websocket origin=https://$D" ] || die "$a socket"
@@ -117,5 +124,6 @@ RENEWED_DOMAINS="$D" "$SELF" --site app --hook >/dev/null; sleep 2
 "$SELF" --site app --remove >/dev/null
 [ ! -e "/etc/nginx/sites-available/$D.conf" ] && [ -e /etc/nginx/sites-available/rtc.neoqlick.com.conf ] || die "remove"
 if "$SELF" --site other --render >/dev/null 2>&1; then die "an unknown site"; fi
+if "$SELF" --site app --site rtc --render >/dev/null 2>&1; then die "two sites at once"; fi
 ok "side by side with rtc; its own hook; removed alone; other sites refused"
 echo "ALL DONE"

@@ -577,7 +577,8 @@ The same script writes this site with `--site app` (one file for both, because i
 lets the team install). Without `--site` it does exactly what it did for `rtc.neoqlick.com`. The reviewed
 copy of the site is `deploy/nginx/app.neoqlick.com.conf.template`; CI fails when they differ and runs
 `deploy/tests/app-site-in-container.sh`. The site sends pages to the website, `/swipe/ws` and
-`/videochat/ws` to each app's gateway, and gives the two upload routes their own limits.
+`/videochat/ws` to each app's gateway, and gives the two upload routes their own limits. It logs every request, Flash included. Its Flash upload throttle
+is its own, so until the redirects ship a person has one allowance on each host.
 
 The main session does every step (`ssh neoqlick`, as `easyfeliu`), once the release that knows the host is
 in production. `<head-sha>` and `<sha256>` are the approved commit and the script's hash at it.

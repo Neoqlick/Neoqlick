@@ -14,8 +14,8 @@ server {
     listen 80;
     listen [::]:80;
     server_name app.neoqlick.com;
-    access_log off;
-    error_log /var/log/nginx/neoqlick/app.neoqlick.com.error.log emerg;
+    access_log /var/log/nginx/neoqlick/app.neoqlick.com.access.log;
+    error_log /var/log/nginx/neoqlick/app.neoqlick.com.error.log;
 
     location /.well-known/acme-challenge/ {
         root /var/www/neoqlick-acme;
@@ -42,6 +42,8 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 1m;
+    # Nothing on this host is ever indexed, Nginx's own answers (413, 429, 502) included.
+    add_header X-Robots-Tag "noindex" always;
 
     # Compression of what the website sends, as in deploy/nginx/gzip.conf.inc.
     gzip on;
