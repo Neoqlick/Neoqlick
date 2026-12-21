@@ -154,6 +154,53 @@ test('a host and two viewers through the media server, and the video outlives th
   }
 });
 
+/** Whether the picture moves: video frames that arrive in a second and a half. */
+async function moves(page: Page): Promise<boolean> {
+  const before = await framesDecoded(page);
+  await page.waitForTimeout(1_500);
+  return (await framesDecoded(page)) > before;
+}
+
+test('a camera turned off is off for the viewers, also after a flip, and a removed viewer stays out', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const base = neoqlickUrl('swipe', baseURL);
+  const [host, viewer] = await accounts(request, ['rth', 'rtv']);
+  try {
+    const { page: hostPage } = await swipePage(browser, base, host!);
+    const id = await goLive(hostPage, request, host!);
+    const { page } = await swipePage(browser, base, viewer!);
+    await page.goto(`/es/live/${id}`);
+    await waitForFrames(page, 0);
+
+    const camera = hostPage.getByRole('button', { name: 'Apagar cámara' });
+    await camera.click();
+    await expect.poll(() => moves(page), { timeout: 15_000 }).toBe(false);
+    await hostPage.getByRole('button', { name: 'Cambiar cámara' }).click();
+    await expect(hostPage.getByRole('button', { name: 'Cambiar cámara' })).toBeEnabled();
+    expect(await moves(page)).toBe(false);
+    await expect(camera).toHaveAttribute('aria-pressed', 'true');
+    await camera.click();
+    await expect.poll(() => moves(page), { timeout: 15_000 }).toBe(true);
+
+    await hostPage.getByRole('button', { name: 'Espectadores (1)' }).click();
+    await hostPage.getByRole('button', { name: 'Expulsar', exact: true }).click();
+    const out = page.getByRole('heading', { name: 'Te han expulsado de este directo.' });
+    await expect(out).toBeVisible();
+    await page.goto(`/es/live/${id}`);
+    await expect(out).toBeVisible();
+    const again = await request.post(`${API_URL}/swipe/live/${id}/ticket`, {
+      headers: auth(viewer!),
+    });
+    expect(again.status()).toBe(403);
+  } finally {
+    await leave();
+    for (const user of [host!, viewer!]) await deleteNeoqlickUser(request, user);
+  }
+});
+
 test('a Live has no limit of viewers: the ninth, and the ones after, watch', async ({
   browser,
   request,

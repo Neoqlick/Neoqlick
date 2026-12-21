@@ -181,6 +181,7 @@ describe('the connection to a Live', () => {
     socket(1).opens();
     socket(1).says({ type: 'ready' });
     expect(askTicket).toHaveBeenCalledTimes(3);
+    await advance(10_000);
 
     askTicket.mockRejectedValue(new Error('offline'));
     socket(1).dies(1006);
@@ -191,6 +192,31 @@ describe('the connection to a Live', () => {
     expect(ends).toEqual(['ended']);
     expect(askTicket).toHaveBeenCalledTimes(3 + LIVE_RETRY_WAITS_MS.length);
     expect(rooms[0]!.closed).toBe(true);
+  });
+
+  it('a connection that opens and drops each time does not try for ever', async () => {
+    await onAir();
+    for (const wait of LIVE_RETRY_WAITS_MS) {
+      rooms.at(-1)!.events.onLost('dropped');
+      await advance(wait);
+      rooms.at(-1)!.events.onState('live');
+    }
+    expect(ends).toEqual([]);
+    rooms.at(-1)!.events.onLost('dropped');
+    expect(ends).toEqual(['ended']);
+  });
+
+  it('a chat still opening when the next ticket comes gives its place, and nothing is left', async () => {
+    connect();
+    await advance(0);
+    rooms[0]!.events.onLost('dropped');
+    await advance(LIVE_RETRY_WAITS_MS[0]);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(socket(0).closed).toBe(true);
+    expect(socket(1).closed).toBe(false);
+    expect(chat).toEqual([]);
+    connection.close();
+    expect(FakeSocket.all.every((ws) => ws.closed)).toBe(true);
   });
 
   it('a Live whose media never opened says so when it gives up', async () => {

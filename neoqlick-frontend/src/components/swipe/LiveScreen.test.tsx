@@ -26,7 +26,11 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 // The two pages are read for their viewport only.
 vi.mock('@/lib/live-media', () => {
-  const open = () => ({ close: vi.fn(), replaceVideo: vi.fn() });
+  const open = () => ({
+    close: vi.fn(),
+    replaceVideo: vi.fn(async () => {}),
+    applyOff: vi.fn(async () => {}),
+  });
   return { broadcastLive: open, watchLive: open };
 });
 vi.mock('@/app/[locale]/swipe/live/actions', () => ({}));

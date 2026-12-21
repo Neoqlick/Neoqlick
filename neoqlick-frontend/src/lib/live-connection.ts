@@ -39,6 +39,8 @@ export type LiveConnection = {
 
 /** A removal from the media room usually comes with its reason on the socket: it gets this long. */
 const REASON_WAIT_MS = 2_000;
+/** The tries start again from the first wait only after all has worked this long. */
+const STABLE_MS = 10_000;
 
 export function connectLive(options: LiveConnectionOptions): LiveConnection {
   const restart = createRestartBackoff();
@@ -50,6 +52,7 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   let asking = false;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let reasonTimer: ReturnType<typeof setTimeout> | null = null;
+  let stableTimer: ReturnType<typeof setTimeout> | null = null;
   let socket: WebSocket | null = null;
   let media: { close: () => void } | null = null;
 
@@ -57,8 +60,10 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     over = true;
     if (retryTimer) clearTimeout(retryTimer);
     if (reasonTimer) clearTimeout(reasonTimer);
+    if (stableTimer) clearTimeout(stableTimer);
     retryTimer = null;
     reasonTimer = null;
+    stableTimer = null;
     const [ws, room] = [socket, media];
     socket = null;
     media = null;
@@ -75,6 +80,8 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   function lost(part: 'chat' | 'media') {
     if (over) return;
     missing.add(part);
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
     if (part === 'chat') options.onChat(false);
     else options.onMedia('reconnecting');
     retry();
@@ -82,7 +89,11 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
 
   function found(part: 'chat' | 'media') {
     missing.delete(part);
-    if (missing.size === 0) tries = 0;
+    if (missing.size > 0 || stableTimer) return;
+    stableTimer = setTimeout(() => {
+      stableTimer = null;
+      tries = 0;
+    }, STABLE_MS);
   }
 
   /** One ticket at a time, for everything that is missing when it arrives. */
@@ -157,8 +168,11 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   }
 
   function openSocket(ticket: string) {
+    // One that is still opening when another ticket comes would fight the new one for the place.
+    const old = socket;
     const ws = new WebSocket(options.socketUrl);
     socket = ws;
+    old?.close();
     ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket }));
     ws.onmessage = (event) => {
       if (over || socket !== ws) return;

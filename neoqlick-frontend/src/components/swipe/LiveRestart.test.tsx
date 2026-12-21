@@ -12,6 +12,7 @@ const rooms = vi.hoisted(
       events: LiveMediaEvents;
       close: ReturnType<typeof vi.fn>;
       replaceVideo: ReturnType<typeof vi.fn>;
+      applyOff: ReturnType<typeof vi.fn>;
     }[],
 );
 vi.mock('@/lib/live-media', () => {
@@ -20,7 +21,14 @@ vi.mock('@/lib/live-media', () => {
     source: () => unknown,
     events: LiveMediaEvents,
   ) => {
-    const room = { access, source, events, close: vi.fn(), replaceVideo: vi.fn(async () => {}) };
+    const room = {
+      access,
+      source,
+      events,
+      close: vi.fn(),
+      replaceVideo: vi.fn(async () => {}),
+      applyOff: vi.fn(async () => {}),
+    };
     rooms.push(room);
     return room;
   };

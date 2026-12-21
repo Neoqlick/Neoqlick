@@ -6,6 +6,7 @@
 import {
   AudioPresets,
   DisconnectReason,
+  LocalAudioTrack,
   LocalVideoTrack,
   Room,
   RoomEvent,
@@ -175,54 +176,81 @@ export function watchLive(
   };
 }
 
+/** The page's camera and microphone, and which of them the host has turned off. */
+export type LiveSource = {
+  tracks: () => MediaStreamTrack[];
+  isOff: (kind: 'video' | 'audio') => boolean;
+};
+
 export type LiveBroadcast = {
   /** Puts another camera in the broadcast. The old track is the caller's to stop. */
   replaceVideo: (track: MediaStreamTrack) => Promise<void>;
+  /** Turns off, or on again, what `isOff` says now. */
+  applyOff: () => Promise<void>;
   close: () => void;
 };
 
-/** Sends the host's camera and microphone. The tracks are the page's: closing never stops them. */
+/**
+ * Sends the host's camera and microphone. The tracks are the page's: closing never stops them.
+ *
+ * What the host turned off is muted in LiveKit, never only with `track.enabled`: the library writes
+ * `enabled` by itself from its own mute each time it takes a track (a flip, a new room), so a camera
+ * that only the page had turned off would go back on air.
+ */
 export function broadcastLive(
   access: LiveMediaAccess,
-  tracks: () => MediaStreamTrack[],
+  source: LiveSource,
   events: LiveMediaEvents,
   onError: (error: unknown) => void,
 ): LiveBroadcast {
   const room = new Room({ dynacast: true, stopLocalTrackOnUnpublish: false });
   const session = openRoom(room, access, events, onError);
+  let camera: LocalVideoTrack | null = null;
+  let microphone: LocalAudioTrack | null = null;
+  let published = false;
   /** The camera of a flip made while the room was still publishing the first one. */
-  let camera: MediaStreamTrack | null = null;
+  let next: MediaStreamTrack | null = null;
 
-  const sent = () => {
-    const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
-    return track instanceof LocalVideoTrack ? track : null;
-  };
+  const match = (track: LocalVideoTrack | LocalAudioTrack | null, off: boolean) =>
+    off ? track?.mute() : track?.unmute();
+  async function applyOff() {
+    await Promise.all([
+      match(camera, source.isOff('video')),
+      match(microphone, source.isOff('audio')),
+    ]);
+  }
 
   async function publish() {
-    for (const track of tracks()) {
-      if (session.over) return;
-      if (track.kind === 'video') {
-        const codec = liveVideoCodec();
-        await room.localParticipant.publishTrack(track, {
-          source: Track.Source.Camera,
-          videoCodec: codec,
-          videoEncoding: LIVE_ENCODING,
-          simulcast: true,
-          videoSimulcastLayers: LIVE_LAYERS.map(
-            (layer) =>
-              new VideoPreset(layer.width, layer.height, layer.maxBitrate, layer.maxFramerate),
-          ),
-        });
-      } else {
-        await room.localParticipant.publishTrack(track, {
-          source: Track.Source.Microphone,
-          audioPreset: AudioPresets.music,
-          dtx: true,
-          red: true,
-        });
-      }
+    for (const track of source.tracks()) {
+      if (track.kind === 'video') camera = new LocalVideoTrack(track, undefined, true);
+      else microphone = new LocalAudioTrack(track, undefined, true);
     }
-    if (camera && !session.over) await sent()?.replaceTrack(camera, true);
+    // Before anything is sent: what is off never goes out, not even for an instant.
+    await applyOff();
+    if (camera && !session.over) {
+      await room.localParticipant.publishTrack(camera, {
+        source: Track.Source.Camera,
+        videoCodec: liveVideoCodec(),
+        videoEncoding: LIVE_ENCODING,
+        simulcast: true,
+        videoSimulcastLayers: LIVE_LAYERS.map(
+          (layer) =>
+            new VideoPreset(layer.width, layer.height, layer.maxBitrate, layer.maxFramerate),
+        ),
+      });
+    }
+    if (microphone && !session.over) {
+      await room.localParticipant.publishTrack(microphone, {
+        source: Track.Source.Microphone,
+        audioPreset: AudioPresets.music,
+        dtx: true,
+        red: true,
+      });
+    }
+    if (session.over) return;
+    published = true;
+    if (next) await camera?.replaceTrack(next, true);
+    await applyOff();
     if (!session.over) events.onState('live');
   }
 
@@ -236,9 +264,13 @@ export function broadcastLive(
 
   return {
     async replaceVideo(track) {
-      camera = track;
-      await sent()?.replaceTrack(track, true);
+      next = track;
+      if (!published) return;
+      await camera?.replaceTrack(track, true);
+      // LiveKit mutes a camera that the system took away: the new one starts as the host has it.
+      await applyOff();
     },
+    applyOff,
     close: () => session.close(),
   };
 }

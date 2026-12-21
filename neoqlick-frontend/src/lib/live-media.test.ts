@@ -4,25 +4,47 @@ import type { LiveMediaEvents } from './live-media';
 
 const lk = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => void;
-  class LocalVideoTrack {
-    replaceTrack = vi.fn(async (track: unknown) => void (this.mediaStreamTrack = track));
-    constructor(public mediaStreamTrack: unknown) {}
+  type Raw = { kind: string; id?: string; enabled: boolean };
+  /** LiveKit's own rule: it writes `enabled` from its mute whenever it takes a track. */
+  class LocalTrack {
+    isMuted = false;
+    constructor(
+      public mediaStreamTrack: Raw,
+      _constraints: unknown,
+      readonly isUserProvided: boolean,
+    ) {
+      mediaStreamTrack.enabled = true;
+    }
+    replaceTrack = vi.fn(async (track: Raw, _userProvided: boolean) => {
+      this.mediaStreamTrack = track;
+      track.enabled = !this.isMuted;
+    });
+    mute = async () => this.set(true);
+    unmute = async () => this.set(false);
+    private set(muted: boolean) {
+      this.isMuted = muted;
+      this.mediaStreamTrack.enabled = !muted;
+    }
   }
+  class LocalVideoTrack extends LocalTrack {}
+  class LocalAudioTrack extends LocalTrack {}
   class Room {
     static all: Room[] = [];
     static connect: () => Promise<void> = async () => undefined;
     static publish: () => Promise<void> = async () => undefined;
     listeners = new Map<string, Listener[]>();
     remoteParticipants = new Map<string, { getTrackPublication: (source: string) => unknown }>();
-    published = new Map<string, { track: LocalVideoTrack }>();
+    published = new Map<string, LocalTrack>();
+    /** Whether each track was on when it was published. */
+    onAir: [string, boolean][] = [];
     connect = vi.fn(() => Room.connect());
     disconnect = vi.fn(async () => undefined);
     localParticipant = {
-      publishTrack: vi.fn(async (track: unknown, options: { source: string }) => {
+      publishTrack: vi.fn(async (track: LocalTrack, options: { source: string }) => {
+        this.onAir.push([options.source, track.mediaStreamTrack.enabled]);
         await Room.publish();
-        this.published.set(options.source, { track: new LocalVideoTrack(track) });
+        this.published.set(options.source, track);
       }),
-      getTrackPublication: (source: string) => this.published.get(source),
     };
     constructor(readonly options: unknown) {
       Room.all.push(this);
@@ -35,13 +57,14 @@ const lk = vi.hoisted(() => {
       for (const listener of this.listeners.get(event) ?? []) listener(...args);
     }
   }
-  return { Room, LocalVideoTrack };
+  return { Room, LocalVideoTrack, LocalAudioTrack };
 });
 
 vi.mock('livekit-client', async (original) => ({
   ...(await original<typeof import('livekit-client')>()),
   Room: lk.Room,
   LocalVideoTrack: lk.LocalVideoTrack,
+  LocalAudioTrack: lk.LocalAudioTrack,
 }));
 
 import { DisconnectReason, RoomEvent, Track } from 'livekit-client';
@@ -103,9 +126,24 @@ describe('the codec of the camera', () => {
 });
 
 describe('sending a Live', () => {
-  const camera = { kind: 'video', id: 'front' } as unknown as MediaStreamTrack;
-  const microphone = { kind: 'audio' } as unknown as MediaStreamTrack;
-  const start = () => broadcastLive(access, () => [camera, microphone], events, onError);
+  const raw = (kind: string, id: string) =>
+    ({ kind, id, enabled: true }) as unknown as MediaStreamTrack;
+  let camera: MediaStreamTrack;
+  let microphone: MediaStreamTrack;
+  let off: { video: boolean; audio: boolean };
+  const start = () =>
+    broadcastLive(
+      access,
+      { tracks: () => [camera, microphone], isOff: (kind) => off[kind] },
+      events,
+      onError,
+    );
+  const sent = (source: Track.Source) => room().published.get(source)!;
+  beforeEach(() => {
+    camera = raw('video', 'front');
+    microphone = raw('audio', 'mic');
+    off = { video: false, audio: false };
+  });
 
   it('sends one camera in three sizes and one microphone, and only then is live', async () => {
     let connected = () => {};
@@ -116,7 +154,7 @@ describe('sending a Live', () => {
     connected();
     await flush();
     const [video, audio] = room().localParticipant.publishTrack.mock.calls;
-    expect(video![0]).toBe(camera);
+    expect(video![0]).toMatchObject({ mediaStreamTrack: camera, isUserProvided: true });
     expect(video![1]).toMatchObject({
       source: Track.Source.Camera,
       videoCodec: 'vp8',
@@ -130,7 +168,7 @@ describe('sending a Live', () => {
       [180, 320],
       [360, 640],
     ]);
-    expect(audio![0]).toBe(microphone);
+    expect(audio![0]).toMatchObject({ mediaStreamTrack: microphone, isUserProvided: true });
     expect(audio![1]).toMatchObject({ source: Track.Source.Microphone });
     expect(events.onState.mock.calls).toEqual([['live']]);
   });
@@ -161,10 +199,9 @@ describe('sending a Live', () => {
   it('changes the camera without publishing again', async () => {
     const cast = start();
     await flush();
-    const next = { kind: 'video', id: 'back' } as unknown as MediaStreamTrack;
+    const next = raw('video', 'back');
     await cast.replaceVideo(next);
-    const sent = room().published.get(Track.Source.Camera)!.track;
-    expect(sent.replaceTrack).toHaveBeenCalledExactlyOnceWith(next, true);
+    expect(sent(Track.Source.Camera).replaceTrack).toHaveBeenCalledExactlyOnceWith(next, true);
     expect(room().localParticipant.publishTrack).toHaveBeenCalledTimes(2);
   });
 
@@ -173,12 +210,74 @@ describe('sending a Live', () => {
     lk.Room.publish = () => new Promise((resolve) => (publish = resolve));
     const cast = start();
     await flush();
-    const next = { kind: 'video', id: 'back' } as unknown as MediaStreamTrack;
+    const next = raw('video', 'back');
     await cast.replaceVideo(next);
     lk.Room.publish = async () => undefined;
     publish();
     await flush();
-    expect(room().published.get(Track.Source.Camera)!.track.mediaStreamTrack).toBe(next);
+    expect(sent(Track.Source.Camera).mediaStreamTrack).toBe(next);
+  });
+
+  it('turns the camera and the microphone off and on where the viewers are, not only here', async () => {
+    const cast = start();
+    await flush();
+    off = { video: true, audio: true };
+    await cast.applyOff();
+    expect(sent(Track.Source.Camera).isMuted).toBe(true);
+    expect(sent(Track.Source.Microphone).isMuted).toBe(true);
+    off = { video: false, audio: true };
+    await cast.applyOff();
+    expect(sent(Track.Source.Camera).isMuted).toBe(false);
+    expect([camera.enabled, microphone.enabled]).toEqual([true, false]);
+  });
+
+  it('a flip with the camera off keeps it off', async () => {
+    const cast = start();
+    await flush();
+    off.video = true;
+    await cast.applyOff();
+    const next = raw('video', 'back');
+    await cast.replaceVideo(next);
+    expect(sent(Track.Source.Camera).mediaStreamTrack).toBe(next);
+    expect(next.enabled).toBe(false);
+  });
+
+  it('a new room after a loss never puts on air what the host had turned off', async () => {
+    start();
+    await flush();
+    off = { video: true, audio: true };
+    start();
+    await flush();
+    expect(room().onAir).toEqual([
+      [Track.Source.Camera, false],
+      [Track.Source.Microphone, false],
+    ]);
+    expect([camera.enabled, microphone.enabled]).toEqual([false, false]);
+  });
+
+  it('a camera that the system took away comes back when it is opened again', async () => {
+    const cast = start();
+    await flush();
+    // What LiveKit does when the page's own track ends.
+    await sent(Track.Source.Camera).mute();
+    const next = raw('video', 'again');
+    await cast.replaceVideo(next);
+    expect(sent(Track.Source.Camera).isMuted).toBe(false);
+    expect(next.enabled).toBe(true);
+  });
+
+  it('a camera turned off while it is being published stays off', async () => {
+    let publish = () => {};
+    lk.Room.publish = () => new Promise((resolve) => (publish = resolve));
+    const cast = start();
+    await flush();
+    off.video = true;
+    await cast.applyOff();
+    lk.Room.publish = async () => undefined;
+    publish();
+    await flush();
+    expect(sent(Track.Source.Camera).isMuted).toBe(true);
+    expect(camera.enabled).toBe(false);
   });
 
   it('says when the room heals by itself, and nothing after it is closed', async () => {

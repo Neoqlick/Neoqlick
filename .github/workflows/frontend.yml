@@ -7,12 +7,14 @@ on:
       - 'neoqlick-frontend/**'
       - 'neoqlick-backend/**'
       - '.github/scripts/start-livekit.sh'
+      - 'docker-compose.prod.yml'
       - '.github/workflows/frontend.yml'
   pull_request:
     paths:
       - 'neoqlick-frontend/**'
       - 'neoqlick-backend/**'
       - '.github/scripts/start-livekit.sh'
+      - 'docker-compose.prod.yml'
       - '.github/workflows/frontend.yml'
 
 concurrency:

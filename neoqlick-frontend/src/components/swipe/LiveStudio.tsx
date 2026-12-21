@@ -101,6 +101,7 @@ export function LiveStudio({
   const liveRef = useRef<LiveConnection | null>(null);
   const castRef = useRef<LiveBroadcast | null>(null);
   const camOffRef = useRef(false);
+  const micOffRef = useRef(false);
   const unmountedRef = useRef(false);
   const tRef = useRef(t);
   useEffect(() => {
@@ -206,7 +207,10 @@ export function LiveStudio({
       openMedia: (access, events) => {
         const cast = broadcastLive(
           access,
-          () => mediaRef.current?.getTracks() ?? [],
+          {
+            tracks: () => mediaRef.current?.getTracks() ?? [],
+            isOff: (kind) => (kind === 'video' ? camOffRef.current : micOffRef.current),
+          },
           events,
           reportBrowserError,
         );
@@ -327,6 +331,7 @@ export function LiveStudio({
     camOffRef.current = off;
     setCamOff(off);
     for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !off;
+    void castRef.current?.applyOff().catch(reportBrowserError);
   }
 
   /** Turning the camera on after it was lost (a failed flip): open it again. */
@@ -362,8 +367,10 @@ export function LiveStudio({
 
   function toggleMic() {
     const next = !micMuted;
+    micOffRef.current = next;
     setMicMuted(next);
     for (const track of mediaRef.current?.getAudioTracks() ?? []) track.enabled = !next;
+    void castRef.current?.applyOff().catch(reportBrowserError);
   }
 
   function toggleCam() {

@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LiveMediaEvents } from '@/lib/live-media';
+import type { LiveMediaEvents, LiveSource } from '@/lib/live-media';
 import { LiveStudio } from './LiveStudio';
 import { LiveViewer } from './LiveViewer';
 
@@ -13,19 +13,27 @@ const rooms = vi.hoisted(
   () =>
     [] as {
       access: { url: string; token: string };
-      source: () => unknown;
+      source: unknown;
       events: LiveMediaEvents;
       close: ReturnType<typeof vi.fn>;
       replaceVideo: ReturnType<typeof vi.fn>;
+      applyOff: ReturnType<typeof vi.fn>;
     }[],
 );
 vi.mock('@/lib/live-media', () => {
   const open = (
     access: { url: string; token: string },
-    source: () => unknown,
+    source: unknown,
     events: LiveMediaEvents,
   ) => {
-    const room = { access, source, events, close: vi.fn(), replaceVideo: vi.fn(async () => {}) };
+    const room = {
+      access,
+      source,
+      events,
+      close: vi.fn(),
+      replaceVideo: vi.fn(async () => {}),
+      applyOff: vi.fn(async () => {}),
+    };
     rooms.push(room);
     return room;
   };
@@ -376,7 +384,7 @@ describe('a Live: its chat, its media and its camera', () => {
     // One room and one upload, whatever the number of viewers.
     expect(rooms).toHaveLength(1);
     expect(rooms[0]!.access).toEqual({ url: 'wss://rtc.test', token: 'media-token' });
-    expect(rooms[0]!.source()).toEqual([videoTrack, audioTrack]);
+    expect((rooms[0]!.source as LiveSource).tracks()).toEqual([videoTrack, audioTrack]);
     expect(rooms[0]!.close).not.toHaveBeenCalled();
   });
 
@@ -423,6 +431,29 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(videoTrack.stop).not.toHaveBeenCalled();
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(ws.closed).toBe(false);
+  });
+
+  it('the microphone and camera buttons turn them off in the broadcast, also in the next room', async () => {
+    const ticketAction = vi.fn().mockResolvedValue({
+      ok: true,
+      ticket: { ticket: 'again', livekit: { url: 'wss://rtc.test', token: 'second' } },
+    });
+    const ws = await startHost(ticketAction);
+    await say(ws, { type: 'ready', viewers: [] });
+    await act(async () => rooms[0]!.events.onState('live'));
+    const off = (n: number) => {
+      const { isOff } = rooms[n]!.source as LiveSource;
+      return [isOff('video'), isOff('audio')];
+    };
+    expect(off(0)).toEqual([false, false]);
+    await act(async () => buttonWith('Swipe.live.studio.muteMic')!.click());
+    expect(rooms[0]!.applyOff).toHaveBeenCalledTimes(1);
+    expect(off(0)).toEqual([false, true]);
+    await act(async () => buttonWith('Swipe.live.studio.camOff')!.click());
+    expect(rooms[0]!.applyOff).toHaveBeenCalledTimes(2);
+    await act(async () => rooms[0]!.events.onLost('dropped'));
+    await advance(1_300);
+    expect(off(1)).toEqual([true, true]);
   });
 
   it('the same person live in another tab ends this one and frees its camera', async () => {
@@ -607,7 +638,7 @@ describe('a Live: its chat, its media and its camera', () => {
     await act(async () => rooms[0]!.events.onState('live'));
 
     expect(rooms).toHaveLength(1);
-    expect(rooms[0]!.source()).toBe(container.querySelector('video'));
+    expect((rooms[0]!.source as () => unknown)()).toBe(container.querySelector('video'));
     expect(container.textContent).toContain('Swipe.live.viewersCount:1');
     expect(container.textContent).not.toContain('Swipe.live.viewer.connecting');
   });
