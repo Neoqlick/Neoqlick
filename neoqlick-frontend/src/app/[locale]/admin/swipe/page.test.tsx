@@ -210,3 +210,60 @@ describe('the Swipe panel: photos are not approved before they are published', (
     expect(out).toContain('value="reject"');
   });
 });
+
+describe('the report queue shows the text of a reported answer as it was reported', () => {
+  const answerReport = (extra: object) => ({
+    id: 'r2',
+    about: 'OTHER',
+    reason: 'HARASSMENT',
+    details: 'Question: Ask me anything\nAnswer: rude words',
+    createdAt: '2026-12-01T00:00:00Z',
+    status: 'OPEN',
+    photo: null,
+    flash: null,
+    transcript: [],
+    reporter: {
+      id: 'u2',
+      name: 'Ben',
+      email: 'b@example.com',
+      nickname: 'ben',
+      decided: 0,
+      dismissed: 0,
+    },
+    reported: {
+      id: 'u1',
+      name: 'Ana',
+      email: 'a@example.com',
+      nickname: 'ana',
+      suspended: false,
+      reports: 1,
+    },
+    ...extra,
+  });
+
+  it('shows the question and the answer, line by line, beside the person reported', async () => {
+    api.reports = [answerReport({})];
+    const out = await render('reports');
+    expect(out).toContain('Question: Ask me anything\nAnswer: rude words');
+    // In the box that keeps the line break.
+    expect(out).toMatch(/class="[^"]*prewrap[^"]*">Question: Ask me anything\nAnswer: rude words</);
+    expect(out).toContain('ana');
+    expect(out).not.toContain('AdminSwipe.flashes.openFile');
+  });
+
+  it('shows the fixed line of an answer withdrawn before the report', async () => {
+    api.reports = [
+      answerReport({
+        details: 'Question: Ask me anything\nAnswer: answer withdrawn by the person',
+      }),
+    ];
+    expect(await render('reports')).toContain('Answer: answer withdrawn by the person');
+  });
+
+  it('still shows it when the Flash and the reporter are gone', async () => {
+    api.reports = [answerReport({ flash: null, reporter: null })];
+    const out = await render('reports');
+    expect(out).toContain('Answer: rude words');
+    expect(out).toContain('AdminSwipe.reporterDeleted');
+  });
+});

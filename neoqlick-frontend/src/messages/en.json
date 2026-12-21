@@ -3051,6 +3051,16 @@
       "endReason": "Reason (optional, max 300 chars)",
       "markReviewed": "Mark reviewed",
       "end": "End live broadcast"
+    },
+    "stickers": {
+      "title": "Stickers",
+      "poll": "Poll",
+      "question": "Question",
+      "slider": "Slider",
+      "mention": "Mention",
+      "mentionNoNickname": "Person without a nickname",
+      "place": "Place",
+      "altText": "Alt text"
     }
   },
   "Cruising": {

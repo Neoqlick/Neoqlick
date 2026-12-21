@@ -11,12 +11,88 @@ import type {
   AdminPhoto,
   AdminPhotoCopy,
 } from '@/lib/api/swipe';
+import type { AdminPlace, AdminSticker } from '@/lib/api/swipe-social';
 import { archiveLevel, archivePercent, canPublishPhoto } from '@/lib/swipe-admin';
 import { highlightModAction, photoAction } from './actions';
 import swipe from './swipe-admin.module.css';
 
 export const imageHref = (locale: string, kind: 'photo' | 'verification', id: string) =>
   `/${locale}/admin/swipe/img/${kind}/${id}`;
+
+/**
+ * What a Flash says in its stickers, place and alt text, for the team: the texts the author wrote,
+ * a mention's nickname, never an answer, a count, an account or a position. Nothing is drawn when
+ * there is nothing to say. `mentions: false` is a held case, which keeps none.
+ */
+export function StickerMarks({
+  stickers,
+  place,
+  altText,
+  mentions = true,
+}: {
+  stickers: AdminSticker[] | undefined;
+  place?: AdminPlace | null;
+  altText?: string | null;
+  mentions?: boolean;
+}) {
+  const t = useTranslations('AdminSwipe.stickers');
+  const shown = (stickers ?? []).filter((sticker) => mentions || sticker.type !== 'MENTION');
+  if (shown.length === 0 && !place && !altText) return null;
+  return (
+    <div className={swipe.stickers} data-testid="sticker-marks">
+      <h4 className={swipe.stickersTitle}>{t('title')}</h4>
+      <ul className={swipe.stickerList}>
+        {shown.map((sticker) => {
+          switch (sticker.type) {
+            case 'POLL':
+              return (
+                <li key={sticker.id}>
+                  <strong>{t('poll')}:</strong> {sticker.prompt}
+                  <ol className={swipe.stickerOptions}>
+                    {sticker.options.map((option, index) => (
+                      <li key={index}>{option}</li>
+                    ))}
+                  </ol>
+                </li>
+              );
+            case 'QUESTION':
+              return (
+                <li key={sticker.id}>
+                  <strong>{t('question')}:</strong> {sticker.prompt}
+                </li>
+              );
+            case 'SLIDER':
+              return (
+                <li key={sticker.id}>
+                  <strong>{t('slider')}:</strong> {sticker.emoji} {sticker.prompt}
+                </li>
+              );
+            case 'MENTION':
+              return (
+                <li key={sticker.id}>
+                  <strong>{t('mention')}:</strong> {sticker.nickname ?? t('mentionNoNickname')}
+                </li>
+              );
+            default:
+              // A kind this panel does not know yet says nothing, so a new sticker never breaks it.
+              return null;
+          }
+        })}
+        {place ? (
+          <li>
+            <strong>{t('place')}:</strong> {place.name}
+            {place.kind ? ` (${place.kind})` : ''}
+          </li>
+        ) : null}
+        {altText ? (
+          <li>
+            <strong>{t('altText')}:</strong> {altText}
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}
 
 /** "Deleted by its owner, kept until decided" and "Hidden by the team". */
 export function PhotoMarks({

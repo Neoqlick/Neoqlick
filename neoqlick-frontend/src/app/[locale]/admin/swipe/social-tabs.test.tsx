@@ -163,6 +163,103 @@ describe('the Flash queue marks a Flash in a Destacado', () => {
   });
 });
 
+describe('the Flash card shows what the stickers say', () => {
+  const at = '11111111-1111-4111-8111-111111111111';
+  const flash = (extra: object) => ({
+    id: 'f1',
+    ref: 'FL1',
+    status: 'HELD',
+    hiddenCause: null,
+    viewMode: 'WINDOW',
+    audience: 'DECK',
+    createdAt: '2026-12-01T00:00:00Z',
+    targetAt: null,
+    daysLeft: null,
+    preserve: false,
+    preserveNote: null,
+    hasFile: false,
+    owner: { id: 'u1', name: 'Ana', email: 'a@example.com', nickname: 'ana' },
+    ...extra,
+  });
+  const card = async (extra: object) => {
+    api.items = [flash(extra)];
+    return render(AdminFlashesTab({ locale: 'en', bucket: 'held' }));
+  };
+
+  it('a poll, a question, a slider, a mention, the place and the alt text', async () => {
+    const html = await card({
+      altText: 'A quiet street',
+      place: { name: 'Café Luna', kind: 'cafe' },
+      stickers: [
+        { id: at, type: 'POLL', prompt: 'Tea or coffee?', options: ['Tea', 'Coffee'] },
+        { id: at, type: 'QUESTION', prompt: 'Ask me anything' },
+        { id: at, type: 'SLIDER', prompt: 'How much', emoji: '😍' },
+        { id: at, type: 'MENTION', nickname: 'ben_x' },
+      ],
+    });
+    expect(html).toContain('data-testid="sticker-marks"');
+    for (const text of [
+      'Tea or coffee?',
+      'Ask me anything',
+      'How much',
+      '😍',
+      'ben_x',
+      'Café Luna',
+      'A quiet street',
+    ]) {
+      expect(html).toContain(text);
+    }
+  });
+
+  it('has no section for a Flash that says nothing (ended, or without stickers)', async () => {
+    expect(await card({ stickers: [], place: null, altText: null })).not.toContain('sticker-marks');
+    expect(await card({})).not.toContain('sticker-marks');
+  });
+});
+
+describe('the held case shows the stickers it kept, and never a mention', () => {
+  const held = (stickers: unknown) => ({
+    id: 'h1',
+    kind: 'FLASH',
+    flashRef: 'FL1',
+    category: 'MINOR',
+    authorNickname: 'ana',
+    hasFile: false,
+    fileKeepUntil: null,
+    preserve: false,
+    preserveNote: null,
+    openedAt: '2026-12-01T00:00:00Z',
+    decidedAt: null,
+    decision: null,
+    stickers,
+  });
+
+  it('shows the prompts, options and emoji', async () => {
+    api.items = [
+      held([
+        { id: 'a', type: 'POLL', prompt: 'Tea or coffee?', options: ['Tea', 'Coffee'] },
+        { id: 'b', type: 'SLIDER', prompt: 'How much', emoji: '😍' },
+      ]),
+    ];
+    const html = await render(AdminHeldCasesTab({ locale: 'en' }));
+    expect(html).toContain('sticker-marks');
+    expect(html).toContain('Tea or coffee?');
+    expect(html).toContain('😍');
+  });
+
+  it('drops a mention even if the API sent one, and draws nothing when only that is left', async () => {
+    api.items = [held([{ id: 'c', type: 'MENTION', nickname: 'ben_x' }])];
+    const html = await render(AdminHeldCasesTab({ locale: 'en' }));
+    expect(html).not.toContain('ben_x');
+    expect(html).not.toContain('sticker-marks');
+  });
+
+  it('draws nothing for a held case without stickers (old API, or none)', async () => {
+    api.items = [held(undefined), held([])];
+    expect(await render(AdminHeldCasesTab({ locale: 'en' }))).not.toContain('sticker-marks');
+  });
+});
+
 describe.each(TABS)('the %s queue', (_name, tab, empty, retry) => {
   it('says it is empty only when the API answered an empty list', async () => {
     const html = await render(tab());

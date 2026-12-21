@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { Role } from '../src/generated/prisma/client.js';
 import { deleteUserRecomputingRatings } from '../src/modules/cruising/cruising.repository.js';
 import { SwipeFlashLifeRepository } from '../src/modules/swipe/swipe-flash-life.repository.js';
 import { detachAccountCases } from '../src/modules/swipe/swipe-held-cases.repository.js';
@@ -354,6 +355,60 @@ describe('Flash answers (e2e)', () => {
       (await report(author, flash.id, viewerRef(flash.id, other.id), { reason: 'HARASSMENT' }))
         .status,
     ).toBe(404);
+  });
+
+  it('the team reads the answer as it was reported, whatever happened to the answer or the Flash after', async () => {
+    const { author, viewer, flash } = await scene();
+    const admin = await h.member({ role: Role.ADMIN });
+    await put(viewer, flash.id, QUESTION, { text: 'rude words' });
+    const ref = viewerRef(flash.id, viewer.id);
+    expect((await report(author, flash.id, ref, { reason: 'HARASSMENT' })).status).toBe(204);
+    const snapshot = 'Question: Ask me anything\nAnswer: rude words';
+    const queue = async () => {
+      const res = await request(h.server())
+        .get('/v1/admin/swipe/reports?status=OPEN')
+        .set(admin.auth);
+      expect(res.status).toBe(200);
+      return res.body.items.filter(
+        (item: { reported: { id: string } }) => item.reported.id === viewer.id,
+      );
+    };
+    expect((await queue()).map((item: { details: string }) => item.details)).toEqual([snapshot]);
+    // The person deletes the answer: the tombstone changes nothing in the report.
+    expect((await withdraw(viewer, flash.id, QUESTION)).status).toBe(204);
+    expect((await queue()).map((item: { details: string }) => item.details)).toEqual([snapshot]);
+    // The Flash is deleted: the snapshot is still there, and no Flash with it.
+    await request(h.server()).delete(`/v1/swipe/flashes/${flash.id}`).set(author.auth).expect(204);
+    const after = await queue();
+    expect(after.map((item: { details: string }) => item.details)).toEqual([snapshot]);
+    expect(after[0].flash).toBeNull();
+  });
+
+  it("the team reads a Flash's stickers by name and never by account", async () => {
+    const author = await h.member();
+    const mentioned = await h.member();
+    const admin = await h.member({ role: Role.ADMIN });
+    const flash = await h.flash(author, {
+      altText: 'A quiet street',
+      stickers: [
+        { id: POLL, type: 'POLL', prompt: 'Tea or coffee?', options: ['Tea', 'Coffee'], ...at },
+        { id: QUESTION, type: 'QUESTION', prompt: 'Ask me anything', ...at },
+        { id: SLIDER, type: 'SLIDER', prompt: 'How much', emoji: '😍', ...at },
+        { id: MENTION, type: 'MENTION', userId: mentioned.id, ...at },
+      ],
+    });
+    const res = await request(h.server()).get('/v1/admin/swipe/flashes?status=new').set(admin.auth);
+    expect(res.status).toBe(200);
+    const card = res.body.items.find((item: { id: string }) => item.id === flash.id);
+    expect(card.altText).toBe('A quiet street');
+    expect(card.stickers.map((sticker: { type: string }) => sticker.type)).toEqual([
+      'POLL',
+      'QUESTION',
+      'SLIDER',
+      'MENTION',
+    ]);
+    expect(card.stickers[3].nickname).toBe(mentioned.nickname);
+    expect(JSON.stringify(card)).not.toContain(mentioned.id);
   });
 
   it('a block of the pair, from any side, deletes the answers between them', async () => {

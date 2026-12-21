@@ -3051,6 +3051,16 @@
       "endReason": "Motivo (opcional, máx. 300 caracteres)",
       "markReviewed": "Marcar revisado",
       "end": "Finalizar directo"
+    },
+    "stickers": {
+      "title": "Pegatinas",
+      "poll": "Encuesta",
+      "question": "Pregunta",
+      "slider": "Deslizador",
+      "mention": "Mención",
+      "mentionNoNickname": "Persona sin apodo",
+      "place": "Lugar",
+      "altText": "Texto alternativo"
     }
   },
   "Cruising": {
