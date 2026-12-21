@@ -532,7 +532,7 @@ legend.label {
 /* Always in sight: on a short screen the rest of the sheet scrolls behind it. */
 .start {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--foot));
   margin-bottom: calc(-1 * var(--foot));
   padding: var(--space-2) 0 var(--foot);
   background: var(--surface-raised);
