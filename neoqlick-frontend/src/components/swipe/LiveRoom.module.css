@@ -55,6 +55,11 @@
   object-fit: contain;
 }
 
+/* Before going live the sheet covers the middle of a phone: the picture sits above it, in sight. */
+.root[data-live-layer='setup'] .video[data-fit='contain'] {
+  object-position: center 6.5rem;
+}
+
 .status {
   position: absolute;
   inset: 0;
@@ -693,6 +698,10 @@ legend.label {
 
   .frame {
     border-radius: var(--radius-sm);
+  }
+
+  .root[data-live-layer='setup'] .video[data-fit='contain'] {
+    object-position: center;
   }
 
   .chrome {

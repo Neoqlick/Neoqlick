@@ -245,6 +245,43 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await setKeyboard(hostPage, 0);
     });
 
+    await test.step('a horizontal camera is shown whole, and above the sheet', async () => {
+      await resize(hostPage, PHONES[1]!);
+      await hostPage.evaluate(async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 360;
+        const context = canvas.getContext('2d')!;
+        const timer = setInterval(() => {
+          context.fillStyle = context.fillStyle === '#ffffff' ? '#0099ff' : '#ffffff';
+          context.fillRect(0, 0, 640, 360);
+        }, 50);
+        const video = document.querySelector('video')!;
+        const own = video.srcObject;
+        Object.assign(window, {
+          backToCamera: async () => {
+            clearInterval(timer);
+            video.srcObject = own;
+            await video.play();
+          },
+        });
+        video.srcObject = canvas.captureStream(20);
+        await video.play();
+      });
+      const video = hostPage.locator('video');
+      await expect(video).toHaveAttribute('data-fit', 'contain');
+      await expect(video).toHaveCSS('object-fit', 'contain');
+      await expect(video).toHaveCSS('object-position', '50% 104px');
+      await shot(hostPage, 'setup-horizontal', PHONES[1]!);
+      await resize(hostPage, WIDE[1]!);
+      await expect(video).toHaveCSS('object-position', '50% 50%');
+      await hostPage.evaluate(() =>
+        (window as unknown as { backToCamera: () => Promise<void> }).backToCamera(),
+      );
+      await expect(video).toHaveAttribute('data-fit', 'cover');
+      await resize(hostPage, PHONES[0]!);
+    });
+
     await test.step('the host goes live', async () => {
       await hostPage.getByLabel('Título del directo').fill('Charla de noche con un título largo');
       await hostPage.getByLabel(/Soy mayor de 18 años, quien aparece consiente/).check();
