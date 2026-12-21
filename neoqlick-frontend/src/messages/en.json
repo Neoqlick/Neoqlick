@@ -2731,7 +2731,7 @@
         "consentRequired": "Confirm both checkboxes before going live.",
         "cannotStart": "You cannot go live right now.",
         "alreadyLive": "You already have an active live broadcast.",
-        "dailyLimit": "You have reached the daily limit of live broadcasts.",
+        "tooMany": "Too many tries in a row. Wait a minute and try again.",
         "contactBlocked": "Phone numbers, emails and links are not allowed in live comments.",
         "rateLimit": "You are commenting too fast. Wait a few seconds.",
         "generic": "Something went wrong. Try again.",

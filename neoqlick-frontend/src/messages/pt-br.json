@@ -2168,7 +2168,7 @@
         "consentRequired": "Marque as duas caixas antes de entrar ao vivo.",
         "cannotStart": "Você não pode entrar ao vivo agora.",
         "alreadyLive": "Você já tem uma transmissão ao vivo ativa.",
-        "dailyLimit": "Você atingiu o limite diário de transmissões ao vivo.",
+        "tooMany": "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
         "contactBlocked": "Telefones, e-mails e links não são permitidos nos comentários da Live.",
         "rateLimit": "Você está comentando rápido demais. Espere alguns segundos.",
         "generic": "Algo deu errado. Tente de novo.",

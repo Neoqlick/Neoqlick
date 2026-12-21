@@ -2168,7 +2168,7 @@
         "consentRequired": "Conferma entrambe le caselle prima di andare in diretta.",
         "cannotStart": "Al momento non puoi andare in diretta.",
         "alreadyLive": "Hai già una diretta attiva.",
-        "dailyLimit": "Hai raggiunto il limite giornaliero di dirette.",
+        "tooMany": "Troppi tentativi di fila. Aspetta un minuto e riprova.",
         "contactBlocked": "Numeri di telefono, e-mail e link non sono consentiti nei commenti della diretta.",
         "rateLimit": "Stai commentando troppo in fretta. Aspetta qualche secondo.",
         "generic": "Qualcosa è andato storto. Riprova.",

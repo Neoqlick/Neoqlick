@@ -510,6 +510,24 @@ describe('Swipe Live broadcasts (e2e)', () => {
     await prisma.swipeMatch.create({ data: { userAId, userBId } });
   };
 
+  it('lets a host start again however many Lives they had today, one at a time', async () => {
+    const host = await makeMember();
+    // Rows, not requests: the route's 10 a minute (the only brake left) is not what is tested.
+    await prisma.swipeLiveStream.createMany({
+      data: Array.from({ length: 30 }, (_, index) => ({
+        hostId: host.id,
+        title: `Earlier ${index}`,
+        audience: 'DECK' as const,
+        status: 'ENDED' as const,
+        startedAt: new Date(Date.now() - (index + 1) * 60_000),
+        endedAt: new Date(Date.now() - (index + 1) * 60_000 + 30_000),
+      })),
+    });
+    expect((await tryStart(host)).status).toBe(201);
+    const second = await tryStart(host);
+    expect([second.status, second.body.code]).toEqual([409, 'LIVE_ACTIVE']);
+  });
+
   it('keeps a MATCHES Live and a blocked host hidden: 404 on list, card and ticket', async () => {
     const host = await makeMember();
     const stranger = await makeMember();

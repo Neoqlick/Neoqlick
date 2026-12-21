@@ -137,13 +137,11 @@ export class SwipeLiveRepository {
     return this.prisma.swipeProfile.findUnique({ where: { userId } });
   }
 
-  /** Creates a new LIVE stream if the host does not already have one active and is under the daily cap. */
+  /** Creates a new LIVE stream if the host does not already have one active and is not held. */
   async createStream(
     input: { hostId: string; title: string; audience: SwipeFlashAudience; sfu?: boolean },
-    dailyCap: number,
     now: Date,
-  ): Promise<{ stream: SwipeLiveStream } | { active: true } | { limit: true } | { held: true }> {
-    const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  ): Promise<{ stream: SwipeLiveStream } | { active: true } | { held: true }> {
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${input.hostId}::uuid FOR KEY SHARE`;
@@ -160,11 +158,6 @@ export class SwipeLiveRepository {
           where: nonConsensualEndWhere(input.hostId),
         });
         if (heldCount > 0) return { held: true as const };
-
-        const startedToday = await tx.swipeLiveStream.count({
-          where: { hostId: input.hostId, startedAt: { gte: dayAgo } },
-        });
-        if (startedToday >= dailyCap) return { limit: true as const };
 
         // An SFU row: its room is named with its own id, and the host has 60 s to publish.
         const id = randomUUID();

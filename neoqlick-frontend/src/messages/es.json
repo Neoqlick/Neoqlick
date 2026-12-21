@@ -2731,7 +2731,7 @@
         "consentRequired": "Marca ambas casillas antes de emitir.",
         "cannotStart": "No puedes emitir en directo ahora mismo.",
         "alreadyLive": "Ya tienes un directo activo.",
-        "dailyLimit": "Has alcanzado el límite diario de directos.",
+        "tooMany": "Demasiados intentos seguidos. Espera un minuto y vuelve a probar.",
         "contactBlocked": "No se permiten teléfonos, correos ni enlaces en los comentarios.",
         "rateLimit": "Estás comentando demasiado rápido. Espera unos segundos.",
         "generic": "Algo salió mal. Inténtalo de nuevo.",

@@ -46,6 +46,14 @@ describe('Live Server Actions never trust the shape of their input', () => {
     expect(await startLiveAction('en', good)).toMatchObject({ ok: true });
   });
 
+  it('startLiveAction asks to wait a minute when the API answers 429 (there is no daily limit)', async () => {
+    api.startLiveStream.mockRejectedValue(new ApiError(429));
+    expect(await startLiveAction('en', good)).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.tooMany',
+    });
+  });
+
   it.each([
     null,
     undefined,

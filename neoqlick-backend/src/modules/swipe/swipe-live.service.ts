@@ -3,8 +3,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -29,7 +27,6 @@ import {
   LIVE_HOST_GRACE_MS,
   LIVE_MAX_DURATION_MS,
   LIVE_REPORT_WINDOW_MS,
-  LIVE_STARTS_PER_DAY,
   LIVE_TICKET_TTL_MS,
   LIVE_IMMEDIATE_END_REASONS,
   type LiveAttendance,
@@ -596,7 +593,6 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     const result = await this.repository.createStream(
       { hostId: user.id, title: input.title, audience: input.audience, sfu: input.sfu },
-      LIVE_STARTS_PER_DAY,
       now,
     );
 
@@ -608,12 +604,6 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
     // Generic on purpose, as for an open MINOR report: it names no report.
     if ('held' in result) throw new ForbiddenException('Publishing is not available');
-    if ('limit' in result) {
-      throw new HttpException(
-        'You have started Live as often as you can today: try again tomorrow',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
 
     if (input.sfu) {
       // K2: no room, no Live: the row ends `sfu-error` and the host hears 503.

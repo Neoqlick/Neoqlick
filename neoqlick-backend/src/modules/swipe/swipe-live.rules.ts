@@ -13,7 +13,6 @@ export const LIVE_COMMENT_MAX = 200;
  */
 export const LIVE_MAX_VIEWERS = 8;
 export const LIVE_MAX_DURATION_MS = 2 * 60 * 60 * 1000;
-export const LIVE_STARTS_PER_DAY = 5;
 export const LIVE_TICKET_TTL_MS = 30_000;
 export const LIVE_HOST_GRACE_MS = 15_000;
 export const LIVE_TRANSCRIPT_MAX = 30;
