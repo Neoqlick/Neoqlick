@@ -54,9 +54,22 @@ export function hostLocale(_app: AdultApp, locale: AccountLocale): AccountLocale
   return locale;
 }
 
+/**
+ * A page of an app as an address of the device's own host: short on the app's own (`/es/matches`),
+ * with the app's folder on the app host (`/es/swipe/matches`).
+ */
+export function pushPath(
+  app: AdultApp,
+  locale: AccountLocale,
+  path: string,
+  appHost = false,
+): string {
+  return `/${hostLocale(app, locale)}${appHost ? `/${app.toLowerCase()}` : ''}${path}`;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The page of a call on its app's own host: the match's or the conversation's call page. */
+/** The page of a call of an app: the match's or the conversation's call page. */
 const CALL_PAGES: Partial<Record<AdultApp, (tieId: string) => string>> = {
   SWIPE: (tieId) => `/matches/${tieId}/call`,
   CRUISING: (tieId) => `/messages/${tieId}/call`,
@@ -72,6 +85,7 @@ export function pushUrl(
   kind: string,
   locale: AccountLocale,
   data?: Record<string, unknown> | null,
+  appHost = false,
 ): string {
   const tieId = data?.tieId;
   const callPage = kind === 'INCOMING_CALL' ? CALL_PAGES[app] : undefined;
@@ -79,7 +93,7 @@ export function pushUrl(
     callPage && typeof tieId === 'string' && UUID.test(tieId)
       ? callPage(tieId)
       : (PATHS[app][kind] ?? '/notifications');
-  return `/${hostLocale(app, locale)}${path}`;
+  return pushPath(app, locale, path, appHost);
 }
 
 export interface PushPayload {
@@ -93,6 +107,7 @@ export interface PushPayload {
 export function pushPayload(
   entry: { id: string; app: AdultApp; kind: string; data?: unknown },
   locale: AccountLocale,
+  appHost = false,
 ): PushPayload {
   return {
     title: PUSH_TITLE,
@@ -102,6 +117,7 @@ export function pushPayload(
       entry.kind,
       locale,
       entry.data && typeof entry.data === 'object' ? (entry.data as Record<string, unknown>) : null,
+      appHost,
     ),
     tag: `nq-${entry.id}`,
   };

@@ -195,9 +195,13 @@ export class NotificationCentreService {
     return this.config.vapid?.publicKey ?? null;
   }
 
-  async devicesOf(userId: string): Promise<{
+  /** `appHost` asks for each device's own `appHost` too; without it the shape is the old one. */
+  async devicesOf(
+    userId: string,
+    appHost = false,
+  ): Promise<{
     publicKey: string | null;
-    devices: { id: string; originApp: AdultApp; createdAt: string }[];
+    devices: { id: string; originApp: AdultApp; appHost?: boolean; createdAt: string }[];
   }> {
     const rows = await this.devices.devicesOf(userId);
     return {
@@ -205,6 +209,7 @@ export class NotificationCentreService {
       devices: rows.map((row) => ({
         id: row.id,
         originApp: row.originApp,
+        ...(appHost ? { appHost: row.appHost } : {}),
         createdAt: row.createdAt.toISOString(),
       })),
     };
@@ -218,18 +223,19 @@ export class NotificationCentreService {
     userId: string,
     app: AdultApp,
     endpoint: string,
+    appHost = false,
   ): Promise<{ stored: boolean }> {
-    return { stored: await this.devices.holdsDevice(userId, app, endpoint) };
+    return { stored: await this.devices.holdsDevice(userId, app, endpoint, appHost) };
   }
 
   /**
-   * Subscribes a browser of `app`'s host. 409 while push is off on the server or the app's rules
+   * Subscribes a browser of `app`'s host, or of the app host (`appHost`). 409 while push is off on the server or the app's rules
    * are not the current ones; `enableKinds` names only kinds of the app that are off by default.
    */
   async subscribe(
     userId: string,
     app: AdultApp,
-    input: SubscribeInput,
+    input: Omit<SubscribeInput, 'appHost'> & { appHost?: boolean },
     now = new Date(),
   ): Promise<void> {
     if (!this.config.vapid) throw new ConflictException('Notifications are not available');
@@ -253,6 +259,7 @@ export class NotificationCentreService {
         p256dh: input.keys.p256dh,
         auth: input.keys.auth,
         originApp: app,
+        appHost: input.appHost ?? false,
         locale: toDbLocale(input.locale),
       },
       enableKinds: input.enableKinds ?? [],

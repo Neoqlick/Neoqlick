@@ -25,6 +25,7 @@ import {
   appParamSchema,
   checkDeviceSchema,
   deviceIdParamSchema,
+  devicesQuerySchema,
   listQuerySchema,
   preferencesPatchSchema,
   readAllSchema,
@@ -34,6 +35,7 @@ import {
   type AppParam,
   type CheckDeviceInput,
   type DeviceIdParam,
+  type DevicesQuery,
   type ListQuery,
   type PreferencesPatch,
   type ReadAllInput,
@@ -106,13 +108,16 @@ export class NotificationsController {
   /** The VAPID public key and the caller's devices (never their endpoints). */
   @Get('push')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  devices(@CurrentUser() user: AuthUser) {
-    return this.centre.devicesOf(user.id);
+  devices(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: devicesQuerySchema }) query: DevicesQuery,
+  ) {
+    return this.centre.devicesOf(user.id, query.appHost);
   }
 
   /**
-   * This browser's device for `:app`, which the website's Server Action fills from the host it runs
-   * on. `409` while push is off on the server or the app's rules are old.
+   * This browser's device for `:app`, which the website's Server Action fills from its own route
+   * folder (and `appHost` from the host it runs on). `409` while push is off on the server or the app's rules are old.
    */
   @Put('push/:app')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -137,7 +142,7 @@ export class NotificationsController {
     @Param({ schema: appParamSchema }) params: AppParam,
     @Body({ schema: checkDeviceSchema }) body: CheckDeviceInput,
   ): Promise<{ stored: boolean }> {
-    return this.centre.deviceStored(user.id, params.app, body.endpoint);
+    return this.centre.deviceStored(user.id, params.app, body.endpoint, body.appHost);
   }
 
   @Delete('push')

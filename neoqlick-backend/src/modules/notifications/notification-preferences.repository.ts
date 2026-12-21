@@ -111,7 +111,8 @@ export class NotificationPreferencesRepository {
           create: { userId, app, pushOn: false },
           update: { pushOn: false },
         });
-        await removeDevicesWhere(tx, { userId, originApp: app });
+        // The app host's device stays: the other apps use it, and `pushOn` already silences this one.
+        await removeDevicesWhere(tx, { userId, originApp: app, appHost: false });
       }
       await writeBackColumns(tx, userId, change.kinds ?? []);
     });

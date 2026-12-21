@@ -3,6 +3,7 @@
  * and the local-time rules (the day of the daily limit and quiet hours) that need the person's
  * time zone.
  */
+import type { AdultApp } from '../../generated/prisma/enums.js';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** An entry is kept this long, read or not. */
@@ -112,4 +113,12 @@ export function inQuietHours(now: Date, settings: QuietSettings): boolean {
   if (from === null || to === null || from === to) return false;
   const minutes = localMinutes(now, settings.timeZone);
   return from < to ? minutes >= from && minutes < to : minutes >= from || minutes < to;
+}
+
+/**
+ * The devices an app's push goes to, as a filter: those of its own host and those of the app host,
+ * whose one worker the three apps share. The app's switch is checked apart (`pushOn`).
+ */
+export function devicesReceiving(app: AdultApp) {
+  return { OR: [{ originApp: app }, { appHost: true }] };
 }

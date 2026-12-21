@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AdultApp, Locale } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { MAX_PUSH_DEVICES } from './notification.rules.js';
+import { devicesReceiving, MAX_PUSH_DEVICES } from './notification.rules.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -11,7 +11,10 @@ export interface NewDevice {
   endpoint: string;
   p256dh: string;
   auth: string;
+  /** The app whose switch the person turned on. */
   originApp: AdultApp;
+  /** Made by the app host's worker, which the three apps share. */
+  appHost: boolean;
   locale: Locale;
 }
 
@@ -124,29 +127,38 @@ export interface Subscription {
 export class NotificationDevicesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** A person's devices, newest first; the endpoint is never part of what a caller shows. */
-  devicesOf(userId: string, originApp?: AdultApp) {
+  /**
+   * A person's devices, newest first; the endpoint is never part of what a caller shows. With an
+   * app, those that receive it: its own host's and the app host's.
+   */
+  devicesOf(userId: string, app?: AdultApp) {
     return this.prisma.pushSubscription.findMany({
-      where: { userId, ...(originApp ? { originApp } : {}) },
+      where: { userId, ...(app ? devicesReceiving(app) : {}) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   }
 
   /**
    * Whether this exact endpoint is stored for this person and app: one indexed read, the same
-   * whatever the answer, and nothing about another account's row ever comes back.
+   * whatever the answer, and nothing about another account's row ever comes back. Asked from the
+   * app host, its device is every app's.
    */
-  async holdsDevice(userId: string, originApp: AdultApp, endpoint: string): Promise<boolean> {
+  async holdsDevice(
+    userId: string,
+    originApp: AdultApp,
+    endpoint: string,
+    appHost = false,
+  ): Promise<boolean> {
     const row = await this.prisma.pushSubscription.findFirst({
-      where: { endpoint, userId, originApp },
+      where: { endpoint, userId, ...(appHost ? { appHost } : { originApp }) },
       select: { id: true },
     });
     return row !== null;
   }
 
   /** The devices an app's push goes to, for one person. */
-  devicesFor(userId: string, originApp: AdultApp) {
-    return this.devicesOf(userId, originApp);
+  devicesFor(userId: string, app: AdultApp) {
+    return this.devicesOf(userId, app);
   }
 
   /**
@@ -156,18 +168,32 @@ export class NotificationDevicesRepository {
    * chosen otherwise and never a `centre`), the browser's zone when it sent one, and the old
    * structures written back. A kind the person turned on or off before is left as it is, apart
    * from `enableKinds`, which is an explicit act.
+   *
+   * The app host's device is one for the three apps: a second app's switch finds the same row and
+   * never changes its `originApp` nor its `appHost`. On a shared browser the next account gets a
+   * row of its own, so it never sees which app the last one turned on. The old tables never hold
+   * such a device: the code that reads them does not know it.
    */
   subscribe(input: Subscription) {
     const { device, now } = input;
     return this.prisma.$transaction(async (tx) => {
+      const known = await tx.pushSubscription.findUnique({
+        where: { endpoint: device.endpoint },
+        select: { userId: true, appHost: true },
+      });
+      const shared = device.appHost || known?.appHost === true;
+      const newOwner = known !== null && known.userId !== device.userId;
+      if (shared && known && (newOwner || !known.appHost)) {
+        await removeDevicesWhere(tx, { endpoint: device.endpoint });
+      }
       const saved = await tx.pushSubscription.upsert({
         where: { endpoint: device.endpoint },
-        create: { ...device, createdAt: now },
+        create: { ...device, appHost: shared, createdAt: now },
         update: {
           userId: device.userId,
           p256dh: device.p256dh,
           auth: device.auth,
-          originApp: device.originApp,
+          ...(shared ? {} : { originApp: device.originApp }),
           locale: device.locale,
         },
       });
@@ -203,7 +229,9 @@ export class NotificationDevicesRepository {
         });
       }
       // The old structures, until the contract step: the device and the one switch it carries.
-      if (keep.some((row) => row.id === saved.id)) await writeBack(tx, device, now);
+      if (!saved.appHost && keep.some((row) => row.id === saved.id)) {
+        await writeBack(tx, device, now);
+      }
       if (input.enableKinds.includes('PEAK_TIME')) await writeBackPeak(tx, device.userId, true);
       return saved;
     });

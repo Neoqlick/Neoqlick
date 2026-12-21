@@ -6,9 +6,9 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import type { AdultApp } from '../../generated/prisma/enums.js';
 import { effectiveChoice, kindSpec } from './notification-catalogue.js';
 import {
-  hostLocale,
   PUSH_BODY,
   PUSH_TITLE,
+  pushPath,
   pushPayload,
   type PushPayload,
 } from './notification-copy.js';
@@ -119,7 +119,7 @@ export class NotificationPushService {
       ) {
         return false;
       }
-      // 7. The devices of the entry's own app, and no other.
+      // 7. The devices of the entry's own app and the app host's, which the three share.
       const devices = await this.devices.devicesFor(entry.userId, entry.app);
       if (devices.length === 0) return false;
       // 6. The day's limit, for the kinds it applies to (reserved before sending, given back when
@@ -137,7 +137,7 @@ export class NotificationPushService {
       };
       const results = await Promise.all(
         devices.map(async (device) => {
-          const payload = pushPayload(entry, toAccountLocale(device.locale));
+          const payload = pushPayload(entry, toAccountLocale(device.locale), device.appHost);
           const ok = await this.deliver(device, JSON.stringify(payload), options);
           if (ok) await this.devices.markAccepted(device.id, now);
           return ok;
@@ -158,7 +158,7 @@ export class NotificationPushService {
 
   /**
    * A push with no entry in the centre (a timer's reminder, a check-up reminder): good standing,
-   * the app's switch, quiet hours unless urgent and a device of the app's own host; the same
+   * the app's switch, quiet hours unless urgent and a device that receives the app; the same
    * discreet text. No kind, so no day limit. Never throws; returns how many devices accepted.
    */
   async direct(
@@ -193,7 +193,7 @@ export class NotificationPushService {
           const payload: PushPayload = {
             title: PUSH_TITLE,
             body: PUSH_BODY[locale],
-            url: `/${hostLocale(app, locale)}${options.path}`,
+            url: pushPath(app, locale, options.path, device.appHost),
             tag,
           };
           const ok = await this.deliver(device, JSON.stringify(payload), requestOptions);
