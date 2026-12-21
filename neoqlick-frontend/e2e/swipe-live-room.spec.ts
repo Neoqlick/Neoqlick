@@ -88,7 +88,7 @@ const settle = (page: Page) =>
 const layer = (page: Page) => page.locator('[data-live-layer]');
 
 /** What must hold at every size: nothing of the site, no scroll, the frame's shape, no overlap. */
-async function checkLayout(page: Page, size: Size, what: string) {
+async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
   const at = `${what} at ${size.width}x${size.height}`;
   await expect(layer(page)).toBeVisible();
   // The header, the tab bar and the footer are behind the layer, and out of the reading order.
@@ -167,7 +167,7 @@ async function checkLayout(page: Page, size: Size, what: string) {
     Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left) > 0.5 &&
     Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top) > 0.5;
   const { controls } = found;
-  expect(controls.length, at).toBeGreaterThan(4);
+  expect(controls.length, at).toBeGreaterThanOrEqual(atLeast);
   for (const [index, one] of controls.entries()) {
     expect(one.full.height, `${at}: "${one.name}" is 44 px high`).toBeGreaterThanOrEqual(43.5);
     expect(one.full.width, `${at}: "${one.name}" is 44 px wide`).toBeGreaterThanOrEqual(43.5);
@@ -220,7 +220,8 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await playing(hostPage);
       for (const size of SIZES) {
         await resize(hostPage, size);
-        await checkLayout(hostPage, size, 'the setup');
+        // Turn the camera, close, the title and start: nothing else is asked.
+        await checkLayout(hostPage, size, 'the setup', 4);
         await shot(hostPage, 'setup', size);
       }
       // With the keyboard open on the smallest phone (Chromium has none: the visible viewport is
@@ -231,9 +232,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(start).toBeDisabled();
       for (const control of [
         hostPage.getByLabel('Título del directo'),
-        hostPage.getByLabel('Solo mis matches'),
-        hostPage.getByLabel(/Soy mayor de 18 años, quien aparece consiente/),
-        hostPage.getByLabel(/Entiendo que los espectadores podrían capturar/),
+        hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
         start,
       ]) {
         await control.scrollIntoViewIfNeeded();
