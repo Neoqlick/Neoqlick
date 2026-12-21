@@ -235,7 +235,9 @@ export function broadcastLive(
       const track = next;
       await camera.replaceTrack(track, true);
       if (next === track) next = null;
-      // A restart began meanwhile: the next `Reconnected` settles again.
+      // LiveKit wrote it from its own mute, which is behind when a restart began meanwhile.
+      track.enabled = !source.isOff('video');
+      // The next `Reconnected` settles again.
       if (healing) return;
       await mute();
     }

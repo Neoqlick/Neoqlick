@@ -117,6 +117,9 @@ export function LiveStudio({
     liveRef.current = null;
     castRef.current = null;
     live?.close();
+    // Leaving in the middle of a flip: its new camera is not in the stream yet.
+    incomingRef.current?.stop();
+    incomingRef.current = null;
     if (mediaRef.current) {
       for (const track of mediaRef.current.getTracks()) track.stop();
       mediaRef.current = null;

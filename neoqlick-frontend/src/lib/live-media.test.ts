@@ -429,8 +429,8 @@ describe('sending a Live', () => {
     taken();
     await flush();
     expect(events.onState).not.toHaveBeenCalledWith('live');
-    // What LiveKit wrote; the page turns its own track off again (LiveStudio).
-    next.enabled = false;
+    // LiveKit turned it on, by a mute that is behind: it is off before anything is published again.
+    expect(next.enabled).toBe(false);
     second();
     await flush();
     expectAgreed();

@@ -474,6 +474,18 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(next.enabled).toBe(false);
   });
 
+  it('leaving in the middle of a flip stops the new camera too', async () => {
+    await hostWithViewers([]);
+    const next = track('video', 'rear');
+    gum.mockResolvedValueOnce(stream(next));
+    // The broadcast is closed under it: LiveKit may never answer.
+    rooms[0]!.replaceVideo.mockImplementationOnce(() => new Promise<void>(() => {}));
+    await act(async () => buttonWith('Swipe.live.studio.flipCam')!.click());
+    expect(next.stop).not.toHaveBeenCalled();
+    await unmount();
+    expect(next.stop).toHaveBeenCalled();
+  });
+
   it('the same person live in another tab ends this one and frees its camera', async () => {
     const ws = await hostWithViewers([]);
     await act(async () => rooms[0]!.events.onLost('replaced'));
