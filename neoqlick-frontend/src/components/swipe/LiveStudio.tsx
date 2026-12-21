@@ -28,7 +28,7 @@ import {
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
-import { needsSwap } from '@/lib/live-layer';
+import { needsSwap, UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
@@ -106,6 +106,8 @@ export function LiveStudio({
   const sidesSwappedRef = useRef(false);
   /** Asked once per visit: a camera that stays horizontal is not opened again and again. */
   const uprightAskedRef = useRef(false);
+  const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const askUprightRef = useRef<() => void>(() => undefined);
   const wsRef = useRef<WebSocket | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
@@ -180,6 +182,7 @@ export function LiveStudio({
     unmountedRef.current = false;
     return () => {
       unmountedRef.current = true;
+      clearTimeout(settleRef.current);
       stopMediaAndRoom();
     };
   }, []);
@@ -653,11 +656,23 @@ export function LiveStudio({
    * Some phones read the size asked for in the sensor's terms: held upright, they answer a
    * vertical request with a horizontal picture. The camera is opened again with the sides
    * swapped, once; changing the open track instead leaves the picture small, in its old shape.
+   *
+   * Decided on what is there after a moment: while a phone is being turned, its window and its
+   * picture change one after the other, and in between any camera looks horizontal.
    */
-  function keepUpright(width: number, height: number) {
-    if (uprightAskedRef.current || switchingCam) return;
-    if (!needsSwap(width, height, window.innerWidth, window.innerHeight)) return;
-    void openUpright();
+  function keepUpright() {
+    clearTimeout(settleRef.current);
+    if (uprightAskedRef.current) return;
+    settleRef.current = setTimeout(() => askUprightRef.current(), UPRIGHT_SETTLE_MS);
+  }
+
+  function askUpright() {
+    const video = videoRef.current;
+    if (!video || uprightAskedRef.current || switchingCam || unmountedRef.current) return;
+    const { videoWidth, videoHeight } = video;
+    if (needsSwap(videoWidth, videoHeight, window.innerWidth, window.innerHeight)) {
+      void openUpright();
+    }
   }
 
   async function openUpright() {
@@ -687,6 +702,11 @@ export function LiveStudio({
       if (!unmountedRef.current) setSwitchingCam(false);
     }
   }
+
+  // The wait ends in a later render than it began in: it reads that one's state.
+  useEffect(() => {
+    askUprightRef.current = askUpright;
+  });
 
   function setCameraOff(off: boolean) {
     camOffRef.current = off;

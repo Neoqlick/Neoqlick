@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
 import { viewport as goViewport } from '@/app/[locale]/swipe/live/go/page';
 import { viewport as roomViewport } from '@/app/[locale]/swipe/live/[id]/page';
 import { swipeProfileHref } from '@/lib/swipe-profile';
@@ -283,19 +284,28 @@ describe('before going live', () => {
       });
       vi.stubGlobal('innerWidth', 393);
       vi.stubGlobal('innerHeight', 852);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     }
 
-    async function picture(width: number, height: number) {
+    const wait = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+
+    /** A new picture from the camera, `settled` once it has stayed so for a moment. */
+    async function picture(width: number, height: number, settled = true) {
       const video = host.querySelector('video')!;
       Object.defineProperty(video, 'videoWidth', { configurable: true, value: width });
       Object.defineProperty(video, 'videoHeight', { configurable: true, value: height });
       await act(async () => {
         video.dispatchEvent(new Event('resize'));
       });
+      if (settled) await wait(UPRIGHT_SETTLE_MS);
       return video;
     }
 
     afterEach(() => {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     });
 
@@ -386,6 +396,56 @@ describe('before going live', () => {
       await act(async () => root.render(null));
       await act(async () => open());
       expect(tracks.map((track) => track.readyState)).toEqual(['ended', 'ended']);
+    });
+
+    it.each([
+      ['the window first', ['window', 'picture']],
+      ['the picture first', ['picture', 'window']],
+    ])('turning the phone never opens the camera again (%s)', async (_name, order) => {
+      phone();
+      const hold = (upright: boolean) => {
+        vi.stubGlobal('innerWidth', upright ? 393 : 852);
+        vi.stubGlobal('innerHeight', upright ? 852 : 393);
+      };
+      const turn = async (upright: boolean) => {
+        for (const what of order) {
+          if (what === 'window') {
+            hold(upright);
+            await act(async () => window.dispatchEvent(new Event('resize')));
+          } else await picture(upright ? 360 : 640, upright ? 640 : 360, false);
+          await wait(UPRIGHT_SETTLE_MS - 100);
+        }
+        await wait(UPRIGHT_SETTLE_MS * 2);
+      };
+      await setup();
+      await picture(360, 640);
+      await turn(false);
+      await turn(true);
+      await act(async () => (byName('studio.flipCam') as HTMLButtonElement).click());
+      expect(asked).toHaveLength(2);
+      expect(asked[1]).toMatchObject({ width: { ideal: 360 }, height: { ideal: 640 } });
+    });
+
+    it('a window that changes alone never opens the camera again', async () => {
+      phone();
+      vi.stubGlobal('innerWidth', 852);
+      vi.stubGlobal('innerHeight', 393);
+      await setup();
+      await picture(640, 360);
+      vi.stubGlobal('innerWidth', 393);
+      vi.stubGlobal('innerHeight', 852);
+      await act(async () => window.dispatchEvent(new Event('resize')));
+      await wait(UPRIGHT_SETTLE_MS * 4);
+      expect(asked).toHaveLength(1);
+    });
+
+    it('leaving before the picture settles asks for nothing', async () => {
+      phone();
+      await setup();
+      await picture(640, 360, false);
+      await act(async () => root.render(null));
+      await wait(UPRIGHT_SETTLE_MS * 4);
+      expect(asked).toHaveLength(1);
     });
 
     it('fits again when the window changes and the picture does not', async () => {

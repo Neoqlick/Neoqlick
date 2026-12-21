@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
 import { LiveStudio } from './LiveStudio';
 import { LiveViewer } from './LiveViewer';
 
@@ -747,6 +748,7 @@ describe('Swipe Live real-time signaling and playback', () => {
     await act(async () => {
       video.dispatchEvent(new Event('resize'));
     });
+    await advance(UPRIGHT_SETTLE_MS);
     const senders = FakePeerConnection.instances[0]!.senders;
     expect(senders.some((sender) => sender.track === upright)).toBe(true);
     expect(senders.some((sender) => sender.track === audioTrack)).toBe(true);

@@ -9,6 +9,9 @@ export function liveFit(videoWidth: number, videoHeight: number): 'cover' | 'con
   return videoWidth > 0 && videoHeight > 0 && videoWidth > videoHeight * 1.2 ? 'contain' : 'cover';
 }
 
+/** How long a picture must stay horizontal on an upright phone before its camera is opened again. */
+export const UPRIGHT_SETTLE_MS = 500;
+
 /** A phone held upright, by its window. */
 export function heldUpright(screenWidth: number, screenHeight: number): boolean {
   return screenHeight > screenWidth && screenWidth < 600;
