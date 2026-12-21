@@ -45,6 +45,7 @@ import type { StartLiveInput } from './swipe-live.schemas.js';
 import { SFU_MAX_DURATION_MS } from './swipe-live-sfu.rules.js';
 import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
+import type { LiveAfterReport } from './swipe-emails.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 
@@ -605,6 +606,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         code: 'LIVE_ACTIVE',
       });
     }
+    // Generic on purpose, as for an open MINOR report: it names no report.
+    if ('held' in result) throw new ForbiddenException('Publishing is not available');
     if ('limit' in result) {
       throw new HttpException(
         'You have started Live as often as you can today: try again tomorrow',
@@ -792,7 +795,12 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     reporterId: string,
     input: { liveId: string; reason: SwipeReportReason; details: string | null },
     now = new Date(),
-  ): Promise<{ reportId: string; reportedId: string; nickname: string } | null> {
+  ): Promise<{
+    reportId: string;
+    reportedId: string;
+    nickname: string;
+    live: LiveAfterReport;
+  } | null> {
     const stream = await this.repository.findAnyById(input.liveId);
     if (!stream || stream.hostId === reporterId) return null;
     if (stream.endedAt && now.getTime() - stream.endedAt.getTime() > LIVE_REPORT_WINDOW_MS) {
@@ -855,6 +863,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       reportId: result.report.id,
       reportedId: result.hostId,
       nickname: result.hostNickname,
+      live: result.ended ? 'ended' : result.onAir ? 'on-air' : 'over',
     };
   }
 
