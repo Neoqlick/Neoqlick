@@ -16,7 +16,7 @@ const OWN_CONTROLS: Record<string, string> = {
   'components/app/ChipGroup.tsx': 'chips: a pill that is a checkbox',
   'components/swipe/NowView.tsx': 'pill choices of Now (44 px, brand-ringed when chosen)',
   'components/swipe/composer/CameraStep.tsx': 'the Flash composer’s own picker',
-  'components/swipe/composer/ShareSheet.tsx': 'the Flash composer’s share sheet, on a dark surface',
+
   'components/swipe/HighlightCoverStep.tsx': 'the cover grid of a Highlight, over photos',
   'components/swipe/FlashViewer.tsx': 'the viewer’s own sheet, on a dark surface',
   'components/swipe/LiveStudio.tsx': 'the Live studio’s settings, on a dark surface',

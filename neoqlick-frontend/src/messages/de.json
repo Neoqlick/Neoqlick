@@ -1786,8 +1786,6 @@
         "terms": "Um neue Flashes zu veröffentlichen, musst du <link>die Regeln von Swipe akzeptieren</link>. Bis dahin kannst du die, die du schon veröffentlicht hast, hier weiterhin sehen und löschen."
       },
       "form": {
-        "title": "Einen Flash veröffentlichen",
-        "explainTitle": "So funktioniert es",
         "facts": {
           "ends": "Er endet 24 Stunden nach der Veröffentlichung und kann nicht verlängert werden.",
           "audience": "Du wählst, wer ihn öffnen kann und ob jede Person ihn einmal oder beliebig oft öffnen kann.",
@@ -1796,24 +1794,15 @@
           "names": "Solange er läuft, siehst du live mit Namen (ihrem @Benutzernamen), wer ihn öffnet."
         },
         "audience": {
-          "legend": "Wer ihn öffnen kann",
           "DECK": {
-            "label": "Swipe-Mitglieder, deren Filter zu dir passen",
             "hint": "Personen in Swipe, deren Suchfilter (Alter, Geschlecht, Land) zu deinem Profil passen, einschließlich deiner Matches, wenn diese ebenfalls passen."
           },
           "MATCHES": {
-            "label": "Nur meine Matches",
             "hint": "Nur Personen, mit denen du ein Match hast."
           }
         },
         "mode": {
-          "legend": "Wie er sich öffnet",
-          "WINDOW": {
-            "label": "Beliebig oft",
-            "hint": "Jede Person kann ihn bis zu seinem Ende erneut öffnen."
-          },
           "ONCE": {
-            "label": "Einmal pro Person",
             "hint": "Jede Person kann ihn einmal öffnen. Er kann nicht erneut geöffnet werden, auch wenn ihre Verbindung mittendrin abbricht."
           }
         },
@@ -4085,10 +4074,16 @@
       "title": "Teilen",
       "back": "Zurück zum Bearbeiten",
       "altLabel": "Beschreibe deinen Flash für Menschen, die ihn nicht sehen können",
-      "altHint": "Bis zu {max} Zeichen. Screenreader lesen es vor.",
+      "altHint": "Optional. Bis zu {max} Zeichen. Screenreader lesen es vor.",
       "altCount": "{count} von {max}",
       "altTooLong": "Die Beschreibung ist zu lang: erlaubt sind höchstens {max} Zeichen.",
       "submit": "Teilen",
+      "matches": "Nur Matches",
+      "options": "Optionen",
+      "once": "Einmal ansehen",
+      "onceOn": "„Einmal ansehen“ ist an.",
+      "onceOff": "„Einmal ansehen“ ist aus.",
+      "notice": "Er läuft 24 Stunden, und wer ihn öffnet, kann ihn aufnehmen. Mit dem Teilen bestätigst du die Erklärung in <link>den Nutzungsbedingungen</link>.",
       "uploading": "Wird hochgeladen … {percent} %",
       "processing": "Wird verarbeitet …",
       "cancel": "Abbrechen",
@@ -4096,6 +4091,7 @@
       "notPublished": "Er wurde nicht veröffentlicht. Versuche es erneut.",
       "published": "Dein Flash ist online.",
       "retry": "Erneut versuchen",
+      "retryMatches": "Erneut versuchen, nur Matches",
       "retryIn": "Erneut in {seconds} s",
       "acceptRules": "Regeln öffnen",
       "signIn": "Anmelden",

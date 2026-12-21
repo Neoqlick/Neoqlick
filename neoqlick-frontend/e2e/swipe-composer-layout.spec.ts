@@ -109,7 +109,7 @@ async function measure(page: Page) {
           box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
           lines,
           // Cut off by the screen, unless a parent that scrolls on purpose (the filter row sideways,
-          // the share sheet up and down) is what hides the rest.
+          // the share step's controls up and down) is what hides the rest.
           outside: (() => {
             const left = box.left < -0.5 || box.right > vw + 0.5;
             const up = box.top < -0.5 || box.bottom > vh + 0.5;
@@ -199,7 +199,8 @@ test('the three screens fit the phone in every language: no sideways scroll, not
                 `${where}: the frame is only ${Math.round(frame.bottom - frame.top)} px`,
               );
             }
-            if (step !== '3-share') {
+            // The shutter and the bar of the camera are laid over a live picture on purpose.
+            if (step !== '1-camera') {
               for (const control of result.controls) {
                 const b = control.box;
                 const over =
@@ -207,8 +208,7 @@ test('the three screens fit the phone in every language: no sideways scroll, not
                   b.right > frame.left + 1 &&
                   b.top < frame.bottom - 1 &&
                   b.bottom > frame.top + 1;
-                // The shutter and the bar of the camera are laid over a live picture on purpose.
-                if (over && step === '2-editor') {
+                if (over) {
                   problems.push(`${where}: "${control.label}" sits on the frame`);
                 }
               }
@@ -246,7 +246,7 @@ test('the three screens fit the phone in every language: no sideways scroll, not
           })
           .click();
         await expect(
-          page.locator('dialog[open] textarea, dialog[open] input[type=radio]').first(),
+          page.locator('dialog[open] button[aria-haspopup=dialog]').first(),
         ).toBeVisible();
         await page.waitForTimeout(300);
         await note('3-share');

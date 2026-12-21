@@ -2350,8 +2350,6 @@
         "terms": "To publish new Flashes, you need to <link>accept Swipe’s rules</link>. Meanwhile, you can still see and delete the ones you already published here."
       },
       "form": {
-        "title": "Publish a Flash",
-        "explainTitle": "How it works",
         "facts": {
           "ends": "It ends 24 hours after you publish it and can’t be extended.",
           "audience": "You choose who can open it, and whether each person can open it once or as many times as they like.",
@@ -2360,24 +2358,15 @@
           "names": "While it lasts, you see everyone who opens it by name (their @username), live."
         },
         "audience": {
-          "legend": "Who can open it",
           "DECK": {
-            "label": "Swipe members whose filters match you",
             "hint": "People on Swipe whose search filters (age, gender, country) match your profile, including your matches when they match too."
           },
           "MATCHES": {
-            "label": "Only my matches",
             "hint": "Only people you have matched with."
           }
         },
         "mode": {
-          "legend": "How it opens",
-          "WINDOW": {
-            "label": "As many times as they like",
-            "hint": "Each person can open it again until it ends."
-          },
           "ONCE": {
-            "label": "Once per person",
             "hint": "Each person can open it once. It can’t be opened again, even if their connection drops halfway."
           }
         },
@@ -5038,10 +5027,16 @@
       "title": "Share",
       "back": "Back to editing",
       "altLabel": "Describe your Flash for people who cannot see it",
-      "altHint": "Up to {max} characters. Screen readers read it aloud.",
+      "altHint": "Optional. Up to {max} characters. Screen readers read it aloud.",
       "altCount": "{count} of {max}",
       "altTooLong": "The description is too long: the limit is {max} characters.",
       "submit": "Share",
+      "matches": "Matches only",
+      "options": "Options",
+      "once": "View once",
+      "onceOn": "View once is on.",
+      "onceOff": "View once is off.",
+      "notice": "It lasts 24 hours and anyone who opens it can capture it. By sharing you confirm the declaration in <link>the terms</link>.",
       "uploading": "Uploading… {percent} %",
       "processing": "Processing…",
       "cancel": "Cancel",
@@ -5049,6 +5044,7 @@
       "notPublished": "It was not published. Try again.",
       "published": "Your Flash is up.",
       "retry": "Try again",
+      "retryMatches": "Try again, matches only",
       "retryIn": "Try again in {seconds} s",
       "acceptRules": "Open the rules",
       "signIn": "Sign in",

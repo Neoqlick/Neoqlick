@@ -2350,8 +2350,6 @@
         "terms": "Para publicar Flashes nuevos tienes que <link>aceptar las normas de Swipe</link>. Mientras tanto, aquí puedes seguir viendo y borrando los que ya publicaste."
       },
       "form": {
-        "title": "Publicar un Flash",
-        "explainTitle": "Cómo funciona",
         "facts": {
           "ends": "Termina 24 horas después de publicarlo y no se puede alargar.",
           "audience": "Tú eliges quién puede verlo y si cada persona puede abrirlo una sola vez o las que quiera.",
@@ -2360,24 +2358,15 @@
           "names": "Mientras dure, verás en directo y por su nombre (@usuario) a todas las personas que lo abran."
         },
         "audience": {
-          "legend": "Quién puede abrirlo",
           "DECK": {
-            "label": "Personas de Swipe cuyos filtros encajan contigo",
             "hint": "Quienes usan Swipe y buscan un perfil como el tuyo (edad, género y país), incluidos tus matches si cumplen sus propios filtros."
           },
           "MATCHES": {
-            "label": "Solo mis matches",
             "hint": "Solo las personas con las que has hecho match."
           }
         },
         "mode": {
-          "legend": "Cómo se abre",
-          "WINDOW": {
-            "label": "Las veces que quieran",
-            "hint": "Cada persona puede volver a abrirlo hasta que termine."
-          },
           "ONCE": {
-            "label": "Una sola vez por persona",
             "hint": "Cada persona puede abrirlo una sola vez. No se puede volver a abrir, aunque se corte la conexión a medias."
           }
         },
@@ -5038,10 +5027,16 @@
       "title": "Compartir",
       "back": "Volver a editar",
       "altLabel": "Describe tu Flash para quien no pueda verlo",
-      "altHint": "Hasta {max} caracteres. Los lectores de pantalla lo leen en voz alta.",
+      "altHint": "Opcional. Hasta {max} caracteres. Los lectores de pantalla lo leen en voz alta.",
       "altCount": "{count} de {max}",
       "altTooLong": "La descripción es demasiado larga: el límite es de {max} caracteres.",
       "submit": "Compartir",
+      "matches": "Solo matches",
+      "options": "Opciones",
+      "once": "Ver una vez",
+      "onceOn": "«Ver una vez» activado.",
+      "onceOff": "«Ver una vez» desactivado.",
+      "notice": "Dura 24 horas y quien lo abra puede capturarlo. Al compartir confirmas la declaración de <link>las condiciones</link>.",
       "uploading": "Subiendo… {percent} %",
       "processing": "Procesando…",
       "cancel": "Cancelar",
@@ -5049,6 +5044,7 @@
       "notPublished": "No se publicó. Inténtalo de nuevo.",
       "published": "Tu Flash ya está publicado.",
       "retry": "Reintentar",
+      "retryMatches": "Reintentar, solo matches",
       "retryIn": "Reintenta en {seconds} s",
       "acceptRules": "Abrir las normas",
       "signIn": "Iniciar sesión",

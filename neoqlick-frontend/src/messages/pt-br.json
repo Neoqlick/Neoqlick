@@ -1786,8 +1786,6 @@
         "terms": "Para publicar novos Flashes, você precisa <link>aceitar as regras do Swipe</link>. Enquanto isso, aqui você ainda pode ver e excluir os que já publicou."
       },
       "form": {
-        "title": "Publicar um Flash",
-        "explainTitle": "Como funciona",
         "facts": {
           "ends": "Ele termina 24 horas depois de publicado e não pode ser prorrogado.",
           "audience": "Você escolhe quem pode abri-lo e se cada pessoa pode abrir uma vez ou quantas vezes quiser.",
@@ -1796,24 +1794,15 @@
           "names": "Enquanto estiver no ar, você vê quem o abre, pelo nome (@usuário), ao vivo."
         },
         "audience": {
-          "legend": "Quem pode abrir",
           "DECK": {
-            "label": "Membros do Swipe cujos filtros combinam com você",
             "hint": "Pessoas no Swipe cujos filtros de busca (idade, gênero, país) combinam com seu perfil, incluindo seus matches quando também combinam."
           },
           "MATCHES": {
-            "label": "Só meus matches",
             "hint": "Só as pessoas com quem você deu match."
           }
         },
         "mode": {
-          "legend": "Como abre",
-          "WINDOW": {
-            "label": "Quantas vezes quiserem",
-            "hint": "Cada pessoa pode abri-lo de novo até ele terminar."
-          },
           "ONCE": {
-            "label": "Uma vez por pessoa",
             "hint": "Cada pessoa pode abri-lo uma vez. Não dá para abrir de novo, mesmo que a conexão caia no meio."
           }
         },
@@ -4085,10 +4074,16 @@
       "title": "Compartilhar",
       "back": "Voltar à edição",
       "altLabel": "Descreva seu Flash para quem não consegue vê-lo",
-      "altHint": "Até {max} caracteres. Os leitores de tela leem em voz alta.",
+      "altHint": "Opcional. Até {max} caracteres. Os leitores de tela leem em voz alta.",
       "altCount": "{count} de {max}",
       "altTooLong": "A descrição é longa demais: o limite é de {max} caracteres.",
       "submit": "Compartilhar",
+      "matches": "Só matches",
+      "options": "Opções",
+      "once": "Visualização única",
+      "onceOn": "Visualização única ativada.",
+      "onceOff": "Visualização única desativada.",
+      "notice": "Dura 24 horas e quem abrir pode capturar a tela. Ao compartilhar, você confirma a declaração dos <link>termos</link>.",
       "uploading": "Enviando… {percent} %",
       "processing": "Processando…",
       "cancel": "Cancelar",
@@ -4096,6 +4091,7 @@
       "notPublished": "Não foi publicado. Tente de novo.",
       "published": "Seu Flash está no ar.",
       "retry": "Tentar de novo",
+      "retryMatches": "Tentar de novo, só matches",
       "retryIn": "Tente de novo em {seconds} s",
       "acceptRules": "Abrir as regras",
       "signIn": "Entrar",

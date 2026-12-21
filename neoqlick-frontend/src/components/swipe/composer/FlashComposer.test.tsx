@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UploadResult } from '@/lib/flash-composer/upload';
 
 const spy = vi.hoisted(() => ({
-  sends: [] as { path: string; form: FormData; resolve: (result: UploadResult) => void }[],
+  sends: [] as {
+    path: string;
+    form: FormData;
+    resolve: (result: UploadResult) => void;
+    onSent: () => void;
+  }[],
   cancelled: 0,
   released: 0,
   unwound: [] as number[],
@@ -63,10 +68,10 @@ vi.mock('@/lib/flash-composer/photo-io', () => ({
 }));
 vi.mock('@/lib/flash-composer/upload', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/flash-composer/upload')>()),
-  sendFlash: (path: string, form: FormData) => {
+  sendFlash: (path: string, form: FormData, handlers: { onSent: () => void }) => {
     let resolve!: (result: UploadResult) => void;
     const done = new Promise<UploadResult>((r) => (resolve = r));
-    spy.sends.push({ path, form, resolve });
+    spy.sends.push({ path, form, resolve, onSent: handlers.onSent });
     return {
       done,
       cancel: () => {
@@ -81,6 +86,10 @@ vi.mock('@/lib/flash-composer/history', () => ({
     spy.unwound.push(depth);
     then();
   },
+}));
+
+vi.mock('./FlashPreview', () => ({
+  FlashPreview: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 
 import { FlashComposer } from './FlashComposer';
@@ -225,7 +234,7 @@ describe('sharing from the composer', () => {
     expect(spy.sends[0]!.path).toBe('/es/swipe/api/flash');
     expect([...spy.sends[0]!.form.keys()].sort()).toEqual(['audience', 'crop', 'file', 'viewMode']);
     await act(async () => spy.sends[0]!.resolve({ kind: 'ok', id: 'f1' }));
-    // The composer's entries are undone first (two: the editor and the share sheet), then a full load.
+    // The composer's entries are undone first (two: the editor and the share step), then a full load.
     expect(spy.unwound).toEqual([2]);
     expect(location.replace).toHaveBeenCalledWith('/es/swipe/flash/f1');
   });
@@ -258,7 +267,7 @@ describe('sharing from the composer', () => {
     expect(spy.sends).toHaveLength(2);
   });
 
-  it('cancels before the body is out and goes back to the idle sheet, nothing published', async () => {
+  it('cancels before the body is out and goes back to the idle step, nothing published', async () => {
     await toShare();
     await act(async () => submit().click());
     await act(async () =>
@@ -268,7 +277,7 @@ describe('sharing from the composer', () => {
     );
     expect(spy.cancelled).toBe(1);
     expect(location.replace).not.toHaveBeenCalled();
-    expect(submit().disabled).toBe(false);
+    expect(submit().getAttribute('aria-disabled')).toBeNull();
   });
 
   it('after a lost answer looks in My Flashes, and finds the Flash that was published', async () => {
@@ -490,5 +499,156 @@ describe('the leaving of the page', () => {
     link.dispatchEvent(click);
     link.remove();
     expect(click.defaultPrevented).toBe(true);
+  });
+});
+
+describe('whom each button reaches, and how it opens', () => {
+  const named = (name: string) =>
+    [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === name || b.getAttribute('aria-label') === name,
+    )!;
+  const tap = (name: string) => act(async () => named(name).click());
+  const sent = (at = 0) => {
+    const { form } = spy.sends[at]!;
+    return [form.get('audience'), form.get('viewMode')];
+  };
+  const busyServer = {
+    kind: 'refused',
+    status: 500,
+    code: undefined,
+    retryAfter: undefined,
+  } as const;
+
+  beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      value: function (this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+      configurable: true,
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      value: function (this: HTMLDialogElement) {
+        this.removeAttribute('open');
+      },
+      configurable: true,
+    });
+    return () => {
+      delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal;
+      delete (HTMLDialogElement.prototype as { close?: unknown }).close;
+    };
+  });
+
+  it('Share goes to the deck, as many times as they like', async () => {
+    await toShare();
+    await tap('FlashComposer.share.submit');
+    expect(sent()).toEqual(['DECK', 'WINDOW']);
+  });
+
+  it('Matches only goes to the matches', async () => {
+    await toShare();
+    await tap('FlashComposer.share.matches');
+    expect(sent()).toEqual(['MATCHES', 'WINDOW']);
+  });
+
+  it('View once goes out with either button, and off again it does not', async () => {
+    await toShare();
+    const toggle = async () => {
+      await tap('FlashComposer.share.options');
+      await act(async () => container.querySelector<HTMLInputElement>('[role=switch]')!.click());
+      await act(async () =>
+        container
+          .querySelector<HTMLButtonElement>(
+            'dialog dialog[open] button[aria-label="FlashComposer.close"]',
+          )!
+          .click(),
+      );
+    };
+    await toggle();
+    await tap('FlashComposer.share.matches');
+    expect(sent()).toEqual(['MATCHES', 'ONCE']);
+    await act(async () => spy.sends[0]!.resolve({ kind: 'aborted' }));
+    await tap('FlashComposer.share.submit');
+    expect(sent(1)).toEqual(['DECK', 'ONCE']);
+    await act(async () => spy.sends[1]!.resolve({ kind: 'aborted' }));
+    await toggle();
+    await tap('FlashComposer.share.submit');
+    expect(sent(2)).toEqual(['DECK', 'WINDOW']);
+  });
+
+  it('Escape in a sheet closes the sheet only: the discard question does not open', async () => {
+    await toShare();
+    const asking = () =>
+      container
+        .querySelector('dialog[aria-labelledby="flash-discard-title"]')!
+        .hasAttribute('open');
+    const escape = (target: Element) =>
+      act(async () => {
+        target.dispatchEvent(new Event('cancel', { cancelable: true }));
+      });
+    for (const name of ['FlashComposer.share.options', 'FlashComposer.share.facts']) {
+      await tap(name);
+      await escape(container.querySelector('dialog dialog[open]')!);
+      expect(container.querySelector('dialog dialog[open]'), name).toBeNull();
+      expect(asking(), name).toBe(false);
+    }
+    await escape(container.querySelector('dialog')!);
+    expect(asking()).toBe(true);
+  });
+
+  it('the two buttons in the same instant publish once, to the first one pressed', async () => {
+    await toShare();
+    await act(async () => {
+      named('FlashComposer.share.matches').click();
+      named('FlashComposer.share.submit').click();
+    });
+    expect(spy.sends).toHaveLength(1);
+    expect(sent()).toEqual(['MATCHES', 'WINDOW']);
+  });
+
+  it('Try again repeats the audience that was refused, never the wider one', async () => {
+    await toShare();
+    await tap('FlashComposer.share.matches');
+    await act(async () => spy.sends[0]!.resolve(busyServer));
+    await tap('FlashComposer.share.retryMatches');
+    expect(sent(1)).toEqual(['MATCHES', 'WINDOW']);
+  });
+
+  it('the send after a refreshed session keeps the audience', async () => {
+    listMine.mockResolvedValue([]);
+    await toShare();
+    await tap('FlashComposer.share.matches');
+    await act(async () => spy.sends[0]!.resolve({ ...busyServer, status: 401 }));
+    await act(async () => {});
+    expect(sent(1)).toEqual(['MATCHES', 'WINDOW']);
+  });
+});
+
+describe('Back while the Flash goes out', () => {
+  const goBack = () =>
+    act(async () => {
+      window.history.replaceState({ flash: 1 }, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+  it('cancels it while the body is on its way, and the next press sends again', async () => {
+    await toShare();
+    await act(async () => submit().click());
+    await goBack();
+    expect(spy.cancelled).toBe(1);
+    expect(submit()).toBeUndefined();
+    await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
+    await act(async () => submit().click());
+    expect(spy.sends).toHaveLength(2);
+  });
+
+  it('stays once the body is out, since the Flash may be published', async () => {
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.onSent());
+    await goBack();
+    expect(spy.cancelled).toBe(0);
+    expect(text()).toContain('FlashComposer.share.processing');
+    await act(async () => spy.sends[0]!.resolve({ kind: 'ok', id: 'f1' }));
+    expect(location.replace).toHaveBeenCalledWith('/es/swipe/flash/f1');
   });
 });

@@ -47,7 +47,8 @@ import { CameraStep } from './CameraStep';
 import styles from './Composer.module.css';
 import { DiscardDialog } from './DiscardDialog';
 import { EditorStep } from './EditorStep';
-import { ShareSheet, type SendState } from './ShareSheet';
+import { FlashPreview } from './FlashPreview';
+import { ShareStep, type SendState } from './ShareStep';
 import { useElementHistory } from './useElementHistory';
 
 type FlashComposerProps = {
@@ -66,7 +67,7 @@ type FlashComposerProps = {
 
 const STEP_INDEX: Record<Step, number> = { camera: 0, editor: 1, share: 2 };
 
-/** The Flash composer: the camera, the editor and the share sheet in one full-screen layer. */
+/** The Flash composer: the camera, the editor and the share step in one full-screen layer. */
 export function FlashComposer({
   uploadPath,
   liveCount,
@@ -81,6 +82,7 @@ export function FlashComposer({
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [view, setView] = useState<CropView>(initialView);
   const [filter, setFilter] = useState<FlashFilter>('NONE');
+  // Whom the last press was for: a retry goes to the same people.
   const [audience, setAudience] = useState<FlashAudience>('DECK');
   const [mode, setMode] = useState<FlashMode>('WINDOW');
   // The description is the person's once they type in it; until then it follows the text boxes.
@@ -94,6 +96,8 @@ export function FlashComposer({
   const [busy, setBusy] = useState(false);
   const [readable, setReadable] = useState(true);
   const [send, setSend] = useState<SendState>({ phase: 'idle' });
+  const sendRef = useRef(send);
+  sendRef.current = send;
   const [intent, setIntent] = useState<'leave' | 'retake' | null>(null);
   // Every announcement is a new node of the live region: the same words said again (a meter that
   // goes full, over, full) are read again, which setting the same text twice would not do.
@@ -175,6 +179,16 @@ export function FlashComposer({
         return;
       }
       if (target === 1 && here === 2) {
+        if (inFlight.current) {
+          // Until the body is out Back cancels it; after that the Flash may be published, so the
+          // person stays to see what happened.
+          const now = sendRef.current;
+          if (now.phase !== 'sending' || now.sent || !cancel.current) {
+            push(here);
+            return;
+          }
+          cancel.current();
+        }
         setSend({ phase: 'idle' });
         setStep('editor');
         return;
@@ -363,12 +377,13 @@ export function FlashComposer({
     });
   }
 
-  async function share(retriedSession = false) {
+  async function share(to: FlashAudience, retriedSession = false) {
     // A second tap in the same instant finds the ref set, whatever the screen has caught up with.
     if (!photo || (inFlight.current && !retriedSession)) return;
-    // Never cut for the person: a description over the limit is refused, and the sheet says so.
+    // Never cut for the person: a description over the limit is refused, and the step says so.
     if (codePoints(alt) > ALT_TEXT_MAX) return;
     inFlight.current = true;
+    setAudience(to);
     const shareTime = Date.now();
     setSend({ phase: 'sending', fraction: 0, sent: false });
     // The overlay is drawn now, at the full size, each time: it is never kept between attempts.
@@ -403,7 +418,7 @@ export function FlashComposer({
     const maxZoom = maxZoomFor(photo.size, photo.size, FLASH_CROP);
     const form = buildFlashForm(photo.blob, {
       viewMode: mode,
-      audience,
+      audience: to,
       filter,
       crop: cropField(cropOf(view, photo.size, maxZoom, FLASH_CROP)),
       altText: alt,
@@ -424,7 +439,7 @@ export function FlashComposer({
         // then the upload goes once more; a second 401 is told to the person.
         return void listMine()
           .catch(() => null)
-          .then(() => share(true));
+          .then(() => share(to, true));
       }
       if (result.kind === 'lost') return void lookForIt(shareTime);
       inFlight.current = false;
@@ -501,12 +516,15 @@ export function FlashComposer({
       ref={root}
       open
       className={styles.root}
+      data-night-layer
       aria-label={t('title')}
       onClose={(event) => {
         // Chrome lets a repeated Escape close a dialog whose `cancel` was prevented: the layer is
         // never closed by the browser. Unless the composer is leaving, it is modal again at once
         // and the person is asked, as the close button asks.
+        // (React brings a sheet's own `close` and `cancel` here too: those are not the layer's.)
         const layer = event.currentTarget;
+        if (event.target !== layer) return;
         if (leaving.current || layer.open) return;
         if (typeof layer.showModal === 'function') layer.showModal();
         if (intent !== null) return;
@@ -515,6 +533,7 @@ export function FlashComposer({
       onCancel={(event) => {
         // Escape asks what the close button asks; the dialog is never closed by the browser.
         // With the question open, Escape answers it: Keep editing.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (intent !== null) keep();
         else if (!escape.current?.()) close();
@@ -552,21 +571,34 @@ export function FlashComposer({
           escapeRef={escape}
         />
       ) : null}
-      {step === 'share' ? (
-        <ShareSheet
+      {step === 'share' && photo ? (
+        <ShareStep
+          preview={(over) => (
+            <FlashPreview
+              photo={photo}
+              view={view}
+              filter={filter}
+              readable={readable}
+              elements={elements.elements}
+              strokes={elements.strokes}
+              label={t('editor.preview', { filter: t(`filters.${filter}`) })}
+            >
+              {over}
+            </FlashPreview>
+          )}
           audience={audience}
           mode={mode}
           alt={alt}
-          onAudience={setAudience}
           onMode={setMode}
           onAlt={(value) => {
             setAltTyped(value);
             if (send.phase === 'error' && send.field === 'alt') setSend({ phase: 'idle' });
           }}
           state={send}
-          onShare={() => void share()}
+          onShare={(to) => void share(to)}
           onCancel={() => cancel.current?.()}
           onBack={() => window.history.back()}
+          announce={announce}
         />
       ) : null}
       <DiscardDialog open={intent !== null} onKeep={keep} onDiscard={discard} />
