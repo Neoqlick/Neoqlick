@@ -144,6 +144,11 @@ export class AppConfigService {
     return this.get('ACCOUNT_URL') ?? this.siteUrl.replace('://', '://account.');
   }
 
+  /** The admin panel's host, without a trailing slash: admin.<SITE_URL's host>. */
+  get adminUrl(): string {
+    return this.siteUrl.replace('://', '://admin.');
+  }
+
   /** The API as browsers and email clients reach it, without a trailing slash. */
   get publicApiUrl(): string {
     return this.get('PUBLIC_API_URL').replace(/\/+$/, '');
@@ -226,7 +231,7 @@ export class AppConfigService {
       ...new Set([
         this.siteUrl,
         this.accountUrl,
-        this.siteUrl.replace('://', '://admin.'),
+        this.adminUrl,
         ...WEBAPPS.map((app) => this.webappUrl(app)),
       ]),
     ];

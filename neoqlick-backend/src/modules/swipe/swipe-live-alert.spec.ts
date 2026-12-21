@@ -7,9 +7,9 @@ import {
 } from './swipe-emails.js';
 
 const REASONS: LiveAlertReason[] = ['MINOR', 'NON_CONSENSUAL', 'STOLEN', 'ILLEGAL'];
-const SITE = 'https://neoqlick.com';
+const URLS = { site: 'https://neoqlick.com', admin: 'https://admin.neoqlick.com' };
 const mail = (reason: LiveAlertReason, live: LiveAfterReport) =>
-  swipeLiveAlertEmail('team@neoqlick.test', reason, 'report-1', SITE, live);
+  swipeLiveAlertEmail('team@neoqlick.test', reason, 'report-1', URLS, live);
 
 describe('the alert about a reported Live', () => {
   it('is sent at once for the four serious reasons only', () => {
@@ -32,7 +32,9 @@ describe('the alert about a reported Live', () => {
     expect(mail('MINOR', 'ended').text).toContain('ended automatically');
     expect(mail('MINOR', 'over').text).toContain('already over');
     expect(mail('ILLEGAL', 'on-air').text).toContain('still on air');
-    expect(mail('ILLEGAL', 'on-air').text).toContain(`${SITE}/es/admin/swipe?tab=lives`);
-    expect(mail('MINOR', 'ended').text).not.toContain('tab=lives');
+    expect(mail('ILLEGAL', 'on-air').text).toContain(`${URLS.admin}/es/swipe?tab=lives`);
+    for (const live of ['ended', 'over'] as const) {
+      expect(mail('MINOR', live).text).toContain(`${URLS.admin}/es/swipe?tab=reports`);
+    }
   });
 });

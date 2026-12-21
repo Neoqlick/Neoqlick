@@ -874,7 +874,7 @@ model SwipeReport {
   transcript            Json              @default("[]")
   /// Snapshot of a reported Now card (intention, line, cityId, nickname); cleared 30 days after decision.
   nowSnapshot           Json?             @map("now_snapshot")
-  /// Snapshot of a reported Live stream (title, audience, hostNickname, transcript); cleared 30 days after decision.
+  /// Snapshot of a reported Live stream (title, audience, hostNickname, transcript, endedLive); cleared 30 days after decision.
   liveSnapshot          Json?             @map("live_snapshot")
   status                SwipeReportStatus @default(OPEN)
   /// What the report is about, for good: `flashId` and the Now snapshot are cleared later.

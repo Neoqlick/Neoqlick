@@ -954,7 +954,7 @@ describe('Swipe Live broadcasts (e2e)', () => {
       expect(await statusOf(id)).toBe('LIVE');
       expect(alerts()).toHaveLength(1);
       expect(alerts()[0]!.text).toContain('still on air');
-      expect(alerts()[0]!.text).toContain('/es/admin/swipe?tab=lives');
+      expect(alerts()[0]!.text).toContain('://admin.localhost:3000/es/swipe?tab=lives');
       await report(viewers[2]!, id, 'MINOR').expect(204);
       expect(alerts()[1]!.text).toContain('ended automatically');
       await report(viewers[3]!, id, 'NON_CONSENSUAL').expect(204);

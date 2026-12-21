@@ -146,12 +146,12 @@ const LIVE_STATE_COPY: Record<LiveAfterReport, { now: string; todo: string }> = 
   },
 };
 
-/** Alert for the team about a reported Live. No personal data. */
+/** Alert for the team about a reported Live, with links to the admin host. No personal data. */
 export function swipeLiveAlertEmail(
   to: string,
   reason: LiveAlertReason,
   id: string,
-  siteUrl: string,
+  urls: { site: string; admin: string },
   live: LiveAfterReport,
 ): MailMessage {
   const copy = LIVE_ALERT_COPY[reason];
@@ -168,11 +168,11 @@ export function swipeLiveAlertEmail(
         details: [['Report id', id]],
         button:
           live === 'on-air'
-            ? { label: 'Open the list of Lives', url: `${siteUrl}/es/admin/swipe?tab=lives` }
-            : { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
+            ? { label: 'Open the list of Lives', url: `${urls.admin}/es/swipe?tab=lives` }
+            : { label: 'Open the reports', url: `${urls.admin}/es/swipe?tab=reports` },
         signoff: [],
       },
-      siteUrl,
+      urls.site,
     ),
   };
 }

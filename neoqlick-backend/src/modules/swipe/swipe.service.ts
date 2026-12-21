@@ -1793,7 +1793,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   private alertLive(reason: LiveAlertReason, id: string, live: LiveAfterReport): void {
     if (!this.config.teamNotifyTo) return;
     this.sendMail(
-      swipeLiveAlertEmail(this.config.teamNotifyTo, reason, id, this.config.siteUrl, live),
+      swipeLiveAlertEmail(
+        this.config.teamNotifyTo,
+        reason,
+        id,
+        { site: this.config.siteUrl, admin: this.config.adminUrl },
+        live,
+      ),
     );
   }
 
