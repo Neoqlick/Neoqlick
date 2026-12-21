@@ -4020,7 +4020,44 @@
       "filters": "Filtros",
       "next": "Próximo",
       "filterAnnounce": "Filtro: {filter}",
-      "limited": "Este navegador não consegue mostrar filtros aqui. O filtro continua sendo aplicado quando você compartilha."
+      "limited": "Este navegador não consegue mostrar filtros aqui. O filtro continua sendo aplicado quando você compartilha.",
+      "undo": "Desfazer",
+      "addText": "Adicionar texto",
+      "addSticker": "Adicionar um sticker",
+      "adjust": "Ajustar o item selecionado",
+      "elements": "Texto e stickers do seu Flash",
+      "elementKeys": "As setas movem o item, mais e menos mudam o tamanho, os colchetes giram e Delete remove. Enter edita um texto.",
+      "meter": "Espaço usado",
+      "meterValue": "{percent} %",
+      "meterFull": "Não há mais espaço para adicionar.",
+      "textLimit": "Você pode adicionar até {max} textos.",
+      "elementsLimit": "Você pode adicionar até {max} itens.",
+      "noCanvas": "Este navegador não consegue desenhar texto nem stickers. Você ainda pode compartilhar a foto.",
+      "element": {
+        "text": "Texto: {text}",
+        "emoji": "Emoji {emoji}",
+        "time": "Hora {time}"
+      },
+      "announce": {
+        "textAdded": "Texto adicionado.",
+        "emojiAdded": "Emoji adicionado.",
+        "timeAdded": "Hora adicionada.",
+        "textChanged": "Texto alterado.",
+        "nothingAdded": "Nada para adicionar.",
+        "deleted": "Excluído. Você pode desfazer.",
+        "undone": "Desfeito.",
+        "scale": "Tamanho {percent} %.",
+        "rotate": "Ângulo de {degrees} graus.",
+        "edge": "Na borda da foto.",
+        "largest": "Tamanho máximo.",
+        "smallest": "Tamanho mínimo."
+      },
+      "overlay": {
+        "over": "Você cobriu demais. Diminua ou remova algo para continuar.",
+        "full": "Não há mais espaço. Remova algo para adicionar mais.",
+        "tooBig": "Este Flash tem detalhes demais para ser enviado. Remova algo e tente de novo.",
+        "failed": "Não foi possível desenhar o texto e os stickers. Tente de novo."
+      }
     },
     "filters": {
       "NONE": "Nenhum",
@@ -4056,6 +4093,79 @@
       "body": "Sua foto e suas alterações serão perdidas.",
       "keep": "Continuar editando",
       "discard": "Descartar"
+    },
+    "text": {
+      "layer": "Editar texto",
+      "label": "Texto",
+      "placeholder": "Escreva algo",
+      "font": "Estilo",
+      "color": "Cor",
+      "background": "Fundo",
+      "align": "Alinhamento",
+      "done": "Concluir"
+    },
+    "fonts": {
+      "display600": "Limpo",
+      "display700": "Negrito",
+      "display800": "Extranegrito",
+      "body": "Simples",
+      "mono": "Código"
+    },
+    "backgrounds": {
+      "none": "Nenhum",
+      "solid": "Sólido",
+      "translucent": "Sombreado"
+    },
+    "aligns": {
+      "left": "Esquerda",
+      "center": "Centro",
+      "right": "Direita"
+    },
+    "colors": {
+      "white": "Branco",
+      "lilac": "Lilás",
+      "pink": "Rosa",
+      "coral": "Coral",
+      "lavender": "Lavanda",
+      "violet": "Violeta",
+      "deepViolet": "Violeta escuro",
+      "grape": "Uva",
+      "ink": "Tinta",
+      "green": "Verde",
+      "amber": "Âmbar",
+      "blue": "Azul"
+    },
+    "stickers": {
+      "title": "Stickers",
+      "close": "Fechar",
+      "categories": "Tipos de stickers",
+      "tabs": {
+        "faces": "Rostos",
+        "hearts": "Corações e mãos",
+        "party": "Festa",
+        "nature": "Natureza e comida",
+        "time": "Hora"
+      },
+      "timeChoice": "Hora, {style}: {time}"
+    },
+    "timeStyles": {
+      "plain": "Simples",
+      "pill": "Pílula",
+      "mono": "Código"
+    },
+    "adjust": {
+      "title": "Ajustar",
+      "done": "Concluir",
+      "left": "Esquerda",
+      "right": "Direita",
+      "up": "Para cima",
+      "down": "Para baixo",
+      "smaller": "Menor",
+      "larger": "Maior",
+      "rotateLeft": "Girar para a esquerda",
+      "rotateRight": "Girar para a direita",
+      "edit": "Editar texto",
+      "delete": "Excluir"
     }
   },
   "Verification": {

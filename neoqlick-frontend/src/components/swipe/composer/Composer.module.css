@@ -165,6 +165,8 @@
   background: var(--color-ink);
   overflow: hidden;
   touch-action: pan-y;
+  /* The elements are sized in units of the frame's width (cqw), so they scale with it. */
+  container-type: inline-size;
 }
 
 .stage:has(.filterSlider:focus-visible) {
@@ -230,6 +232,351 @@
 .nextBar {
   display: flex;
   justify-content: flex-end;
+}
+
+/* ---- Text, emoji and time over the frame -------------------------------------------------- */
+
+.elements {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.element {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+/*
+ * A hit area at least a finger wide around a small element, whatever its scale: 14 px around it,
+ * or as much as makes it 44 px across on the screen when it is smaller than that.
+ */
+.element::before {
+  content: '';
+  position: absolute;
+  inset: min(calc(-14px * var(--inverse-scale, 1)), calc(50% - 22px * var(--inverse-scale, 1)));
+}
+
+.elementLine {
+  position: absolute;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* The outlines are drawn at the same width on the screen whatever the element's scale. */
+.element[data-selected='true'] {
+  outline: calc(2px * var(--inverse-scale, 1)) dashed var(--color-white);
+  outline-offset: calc(6px * var(--inverse-scale, 1));
+}
+
+.element:focus-visible {
+  outline: calc(3px * var(--inverse-scale, 1)) solid var(--color-white);
+  outline-offset: calc(6px * var(--inverse-scale, 1));
+  box-shadow: none;
+}
+
+/* The trash target: at the bottom of the frame while an element is dragged. */
+.trash {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  transform: translateX(-50%);
+  border: 2px solid var(--color-white);
+  border-radius: var(--radius-pill);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  transition:
+    transform var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.trash[data-over='true'] {
+  transform: translateX(-50%) scale(1.2);
+  background: var(--color-danger);
+}
+
+/* What the meter says, over the top of the frame. */
+.stageNote {
+  position: absolute;
+  bottom: calc(var(--space-3) + var(--space-2));
+  left: 50%;
+  display: block;
+  max-width: calc(100% - var(--space-4));
+  padding: var(--space-2) var(--space-3);
+  transform: translateX(-50%);
+  border-radius: var(--radius-md);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  text-align: center;
+  pointer-events: none;
+}
+
+.stageNote[data-kind='over'],
+.stageNote[data-kind='tooBig'],
+.stageNote[data-kind='failed'] {
+  background: var(--color-white);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* The bar under the filters: the tools, the meter and Next. */
+.toolsBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.meter {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.meterTrack {
+  display: block;
+  height: var(--space-2);
+  background: color-mix(in srgb, var(--color-white) 28%, transparent);
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  background: var(--color-brand-light);
+}
+
+.meter[data-state='full'] .meterFill,
+.meter[data-state='over'] .meterFill {
+  background: var(--color-white);
+}
+
+.meter[data-state='over'] .meterTrack {
+  background: var(--color-danger);
+}
+
+/* The sticker tray and the Adjust panel: a sheet over the foot of the editor. */
+.tray {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: var(--z-float);
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  width: min(100%, 40rem);
+  max-height: min(60%, 24rem);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) calc(var(--space-4) + var(--safe-bottom));
+  transform: translateX(-50%);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-night);
+  border: 1px solid color-mix(in srgb, var(--color-white) 24%, transparent);
+  border-bottom: 0;
+}
+
+.trayHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.trayTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-title);
+}
+
+.trayGrid {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+  gap: var(--space-2);
+}
+
+.emojiChoice {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-white);
+  font-size: var(--text-stat);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emojiChoice:hover {
+  background: color-mix(in srgb, var(--color-white) 14%, transparent);
+}
+
+.timeChoice {
+  grid-column: span 3;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-white) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.timeChoice[data-style='plain'] {
+  font-family: var(--font-family-display);
+  font-size: var(--text-title-lg);
+  font-weight: 800;
+}
+
+.timeChoice[data-style='pill'] {
+  background: var(--color-white);
+  color: var(--color-ink);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-family-display);
+  font-size: var(--text-title);
+  font-weight: 700;
+}
+
+.timeChoice[data-style='mono'] {
+  background: var(--color-night);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-title);
+  font-weight: 500;
+}
+
+.adjustGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- The text layer: the box as it will look, the style controls above the keyboard ------- */
+
+.textLayer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-float);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  padding-top: var(--safe-top);
+  background: color-mix(in srgb, var(--color-night) 92%, transparent);
+}
+
+.textStage {
+  flex: 1;
+  min-height: 0;
+  width: var(--frame-w);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+}
+
+.textGrow {
+  display: grid;
+  min-width: 12ch;
+  max-width: 92cqw;
+}
+
+.textGrow::after {
+  content: attr(data-replicated) ' ';
+  grid-area: 1 / 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  visibility: hidden;
+}
+
+.textField {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.textField::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.textTools {
+  display: grid;
+  gap: var(--space-2);
+  width: min(100%, 40rem);
+  max-height: 55%;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));
+}
+
+.toolRow {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.toolRow[data-scroll='x'] {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.toolRowSplit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.swatch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.swatchDot {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  border: 2px solid color-mix(in srgb, var(--color-white) 60%, transparent);
+}
+
+.swatch[aria-pressed='true'] .swatchDot {
+  box-shadow: var(--ring-swatch);
 }
 
 /* ---- The share sheet ---------------------------------------------------------------------- */

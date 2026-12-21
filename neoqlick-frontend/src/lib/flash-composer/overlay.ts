@@ -1,0 +1,58 @@
+import type { FlashElement } from './elements';
+import { meterOf, type Meter } from './coverage';
+import { OVERLAY_MAX_BYTES, OVERLAY_WIDTH } from './limits';
+
+/** What the overlay of a Flash comes to when it is drawn to be sent. */
+export type OverlayResult =
+  /** Nothing is drawn: no `overlay` part. */
+  | { kind: 'none' }
+  | { kind: 'ok'; blob: Blob; meter: Meter }
+  /** More than the limit is covered: nothing is sent. */
+  | { kind: 'over'; meter: Meter }
+  /** The PNG is over what the request may carry. */
+  | { kind: 'tooBig'; meter: Meter; bytes: number }
+  /** The browser could not draw it, read it back or encode it. */
+  | { kind: 'failed' };
+
+/** The browser's part of drawing, so the decisions are tested without a canvas. */
+export type OverlayEnv = {
+  /** Waits for the faces to load; a false answer means some did not (the fallback is used). */
+  load(elements: readonly FlashElement[]): Promise<boolean>;
+  /** Draws at this width and answers the covered and total pixels, or null when it cannot. */
+  draw(
+    elements: readonly FlashElement[],
+    width: number,
+  ): { covered: number; total: number; png(): Promise<Blob | null> } | null;
+};
+
+/**
+ * Draws the overlay at the full size and decides what to do with it: nothing to send, send it,
+ * or stop (over the website's limit, or a PNG too big). The request carries no overlay when no
+ * element exists.
+ */
+export async function renderOverlay(
+  elements: readonly FlashElement[],
+  env: OverlayEnv,
+): Promise<OverlayResult> {
+  if (elements.length === 0) return { kind: 'none' };
+  await env.load(elements);
+  const drawn = env.draw(elements, OVERLAY_WIDTH);
+  if (!drawn) return { kind: 'failed' };
+  const meter = meterOf(drawn.covered, drawn.total);
+  if (meter.over) return { kind: 'over', meter };
+  const blob = await drawn.png();
+  if (!blob || blob.size === 0) return { kind: 'failed' };
+  if (blob.size > OVERLAY_MAX_BYTES) return { kind: 'tooBig', meter, bytes: blob.size };
+  return { kind: 'ok', blob, meter };
+}
+
+/** The live meter: the same drawing at half the size, or null while there is nothing to measure. */
+export function liveMeter(
+  elements: readonly FlashElement[],
+  env: Pick<OverlayEnv, 'draw'>,
+  width: number,
+): Meter | null {
+  if (elements.length === 0) return meterOf(0, 1);
+  const drawn = env.draw(elements, width);
+  return drawn ? meterOf(drawn.covered, drawn.total) : null;
+}

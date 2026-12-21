@@ -28,3 +28,30 @@ export const CAMERA_START_MS = 10_000;
 export const PUBLISHED_SKEW_MS = 60_000;
 /** The second look at `mine` after a lost answer. */
 export const RECHECK_MS = 20_000;
+
+/** The overlay is drawn at this size, over the cropped 9:16 frame (the API's own working size). */
+export const OVERLAY_WIDTH = 1080;
+export const OVERLAY_HEIGHT = 1920;
+/** The overlay part: at most this many bytes (3.5 MiB; the API takes 4 MiB). */
+export const OVERLAY_MAX_BYTES = 3_670_016;
+/** The API refuses an overlay with more than this share of pixels at alpha 128 or more. */
+export const COVERAGE_API_PERCENT = 35;
+/** The website stops two points under it: the server resizes the overlay and counts again. */
+export const COVERAGE_LIMIT_PERCENT = 33;
+/** A pixel counts as covered from this 8-bit alpha, as the API counts it. */
+export const COVERED_ALPHA = 128;
+/** The live meter draws at half the final size; the check at Share at the full one. */
+export const METER_WIDTH = 540;
+/** Text boxes: the API's `texts` limits, and the most elements of all kinds on one Flash. */
+export const MAX_TEXT_BOXES = 10;
+export const MAX_ELEMENTS = 30;
+export const TEXT_MAX = 200;
+/** The range of an element's scale: the API's range for a sticker. */
+export const SCALE_MIN = 0.25;
+export const SCALE_MAX = 4;
+/** Steps of undo for the elements. */
+export const UNDO_STEPS = 50;
+/** Keyboard presses on one element in one way within this time are one undo step. */
+export const COALESCE_MS = 800;
+/** How long the overlay waits for its fonts before it draws with what it has. */
+export const FONT_WAIT_MS = 3000;

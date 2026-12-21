@@ -4020,7 +4020,44 @@
       "filters": "Filter",
       "next": "Weiter",
       "filterAnnounce": "Filter: {filter}",
-      "limited": "Dieser Browser kann die Filter hier nicht anzeigen. Beim Teilen wird der Filter trotzdem angewendet."
+      "limited": "Dieser Browser kann die Filter hier nicht anzeigen. Beim Teilen wird der Filter trotzdem angewendet.",
+      "undo": "Rückgängig",
+      "addText": "Text hinzufügen",
+      "addSticker": "Sticker hinzufügen",
+      "adjust": "Ausgewähltes Element anpassen",
+      "elements": "Text und Sticker auf deinem Flash",
+      "elementKeys": "Mit den Pfeiltasten verschiebst du es, mit Plus und Minus änderst du die Größe, mit den eckigen Klammern drehst du es, mit Entf löschst du es. Die Eingabetaste bearbeitet einen Text.",
+      "meter": "Platz belegt",
+      "meterValue": "{percent} %",
+      "meterFull": "Es ist kein Platz mehr für weitere Elemente.",
+      "textLimit": "Du kannst bis zu {max} Texte hinzufügen.",
+      "elementsLimit": "Du kannst bis zu {max} Elemente hinzufügen.",
+      "noCanvas": "Dieser Browser kann keinen Text und keine Sticker zeichnen. Du kannst das Foto trotzdem teilen.",
+      "element": {
+        "text": "Text: {text}",
+        "emoji": "Emoji {emoji}",
+        "time": "Uhrzeit {time}"
+      },
+      "announce": {
+        "textAdded": "Text hinzugefügt.",
+        "emojiAdded": "Emoji hinzugefügt.",
+        "timeAdded": "Uhrzeit hinzugefügt.",
+        "textChanged": "Text geändert.",
+        "nothingAdded": "Nichts hinzuzufügen.",
+        "deleted": "Gelöscht. Rückgängig machen ist möglich.",
+        "undone": "Rückgängig gemacht.",
+        "scale": "Größe {percent} %.",
+        "rotate": "Winkel {degrees} Grad.",
+        "edge": "Am Rand des Fotos.",
+        "largest": "Größte Größe.",
+        "smallest": "Kleinste Größe."
+      },
+      "overlay": {
+        "over": "Zu viel ist bedeckt. Verkleinere oder entferne etwas, um fortzufahren.",
+        "full": "Kein Platz mehr. Entferne etwas, um mehr hinzuzufügen.",
+        "tooBig": "Dieser Flash hat zu viele Details zum Senden. Entferne etwas und versuche es noch einmal.",
+        "failed": "Text und Sticker konnten nicht gezeichnet werden. Versuche es noch einmal."
+      }
     },
     "filters": {
       "NONE": "Kein",
@@ -4056,6 +4093,79 @@
       "body": "Dein Foto und deine Änderungen gehen verloren.",
       "keep": "Weiter bearbeiten",
       "discard": "Verwerfen"
+    },
+    "text": {
+      "layer": "Text bearbeiten",
+      "label": "Text",
+      "placeholder": "Schreib etwas",
+      "font": "Stil",
+      "color": "Farbe",
+      "background": "Hintergrund",
+      "align": "Ausrichtung",
+      "done": "Fertig"
+    },
+    "fonts": {
+      "display600": "Schlicht",
+      "display700": "Fett",
+      "display800": "Extrafett",
+      "body": "Normal",
+      "mono": "Code"
+    },
+    "backgrounds": {
+      "none": "Keiner",
+      "solid": "Deckend",
+      "translucent": "Schattiert"
+    },
+    "aligns": {
+      "left": "Links",
+      "center": "Mittig",
+      "right": "Rechts"
+    },
+    "colors": {
+      "white": "Weiß",
+      "lilac": "Flieder",
+      "pink": "Rosa",
+      "coral": "Koralle",
+      "lavender": "Lavendel",
+      "violet": "Violett",
+      "deepViolet": "Dunkelviolett",
+      "grape": "Traube",
+      "ink": "Tinte",
+      "green": "Grün",
+      "amber": "Bernstein",
+      "blue": "Blau"
+    },
+    "stickers": {
+      "title": "Sticker",
+      "close": "Schließen",
+      "categories": "Stickerarten",
+      "tabs": {
+        "faces": "Gesichter",
+        "hearts": "Herzen und Hände",
+        "party": "Party",
+        "nature": "Natur und Essen",
+        "time": "Uhrzeit"
+      },
+      "timeChoice": "Uhrzeit, {style}: {time}"
+    },
+    "timeStyles": {
+      "plain": "Schlicht",
+      "pill": "Kapsel",
+      "mono": "Code"
+    },
+    "adjust": {
+      "title": "Anpassen",
+      "done": "Fertig",
+      "left": "Links",
+      "right": "Rechts",
+      "up": "Nach oben",
+      "down": "Nach unten",
+      "smaller": "Kleiner",
+      "larger": "Größer",
+      "rotateLeft": "Nach links drehen",
+      "rotateRight": "Nach rechts drehen",
+      "edit": "Text bearbeiten",
+      "delete": "Löschen"
     }
   },
   "Verification": {

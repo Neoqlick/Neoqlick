@@ -157,6 +157,8 @@ const ALLOWED = new Set<string>([
   'components/neoqlick/neoqlick.module.css | .circles | width: min(34rem, 90vw)',
   'components/swipe/composer/Composer.module.css | .bar | width: min(100vw, max(var(--frame-w), 22.5rem))',
   'components/swipe/composer/Composer.module.css | .sheet | width: min(100vw, 40rem)',
+  'components/swipe/composer/Composer.module.css | .tray | width: min(100%, 40rem)', // a tray over the editor, like the sheet
+  'components/swipe/composer/Composer.module.css | .textTools | width: min(100%, 40rem)', // the text layer's controls
   'components/swipe/Highlights.module.css | .editor | width: min(32rem, calc(100vw - 2 * var(--space-4)))',
   'components/swipe/PhotoCropper.module.css | .window | width: min(100%, 22rem, calc(55vh * var(--crop-w, 3) / var(--crop-h, 4)))',
   'components/swipe/PhotoCropper.module.css | .window | width: min(100%, 22rem, calc(55dvh * var(--crop-w, 3) / var(--crop-h, 4)))',

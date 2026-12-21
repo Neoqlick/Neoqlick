@@ -9,12 +9,17 @@ export type PublishChoice = {
   /** The crop as the form sends it (JSON fractions), or null for the whole picture. */
   crop: string | null;
   altText: string;
+  /** The overlay PNG of the text, emoji and time, or none. */
+  overlay?: Blob | null;
+  /** What the text boxes say, only for the API's check. */
+  texts?: readonly string[];
 };
 
 /**
  * The multipart of a Flash: `file` always; `filter` only when it is not `NONE`, `altText` only when
- * there is one. This step sends no `overlay`, `texts`, `stickers` or place: a Flash with none of
- * them is the old shape plus the two optional parts.
+ * there is one, `overlay` only when something is drawn and `texts` only when a text box says
+ * something. This step sends no `stickers`, drawing or place: a Flash with none of the optional
+ * parts is the old shape.
  */
 export function buildFlashForm(photo: Blob, choice: PublishChoice): FormData {
   const form = new FormData();
@@ -25,6 +30,8 @@ export function buildFlashForm(photo: Blob, choice: PublishChoice): FormData {
   if (choice.filter !== 'NONE') form.set('filter', choice.filter);
   const alt = cleanAltText(choice.altText);
   if (alt) form.set('altText', alt);
+  if (choice.overlay) form.set('overlay', choice.overlay, 'overlay.png');
+  if (choice.texts && choice.texts.length > 0) form.set('texts', JSON.stringify(choice.texts));
   return form;
 }
 

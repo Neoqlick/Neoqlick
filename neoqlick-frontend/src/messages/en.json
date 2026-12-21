@@ -4963,7 +4963,44 @@
       "filters": "Filters",
       "next": "Next",
       "filterAnnounce": "Filter: {filter}",
-      "limited": "This browser can’t show filters here. The filter is still applied when you share."
+      "limited": "This browser can’t show filters here. The filter is still applied when you share.",
+      "undo": "Undo",
+      "addText": "Add text",
+      "addSticker": "Add a sticker",
+      "adjust": "Adjust the selected item",
+      "elements": "Text and stickers on your Flash",
+      "elementKeys": "Arrow keys move it, plus and minus resize it, the square brackets rotate it, Delete removes it. Enter edits a text.",
+      "meter": "Room used",
+      "meterValue": "{percent} %",
+      "meterFull": "There is no room left to add more.",
+      "textLimit": "You can add up to {max} texts.",
+      "elementsLimit": "You can add up to {max} items.",
+      "noCanvas": "This browser can’t draw text or stickers. You can still share the photo.",
+      "element": {
+        "text": "Text: {text}",
+        "emoji": "Emoji {emoji}",
+        "time": "Time {time}"
+      },
+      "announce": {
+        "textAdded": "Text added.",
+        "emojiAdded": "Emoji added.",
+        "timeAdded": "Time added.",
+        "textChanged": "Text changed.",
+        "nothingAdded": "Nothing to add.",
+        "deleted": "Deleted. Undo is available.",
+        "undone": "Undone.",
+        "scale": "Size {percent} %.",
+        "rotate": "Angle {degrees} degrees.",
+        "edge": "At the edge of the photo.",
+        "largest": "Largest size.",
+        "smallest": "Smallest size."
+      },
+      "overlay": {
+        "over": "Too much is covered. Shrink or remove something to continue.",
+        "full": "No room left. Remove something to add more.",
+        "tooBig": "This Flash has too much detail to send. Remove something and try again.",
+        "failed": "The text and stickers couldn’t be drawn. Try again."
+      }
     },
     "filters": {
       "NONE": "None",
@@ -4999,6 +5036,79 @@
       "body": "Your photo and changes will be lost.",
       "keep": "Keep editing",
       "discard": "Discard"
+    },
+    "text": {
+      "layer": "Edit text",
+      "label": "Text",
+      "placeholder": "Type something",
+      "font": "Style",
+      "color": "Colour",
+      "background": "Background",
+      "align": "Alignment",
+      "done": "Done"
+    },
+    "fonts": {
+      "display600": "Clean",
+      "display700": "Bold",
+      "display800": "Heavy",
+      "body": "Plain",
+      "mono": "Code"
+    },
+    "backgrounds": {
+      "none": "None",
+      "solid": "Solid",
+      "translucent": "Shaded"
+    },
+    "aligns": {
+      "left": "Left",
+      "center": "Centre",
+      "right": "Right"
+    },
+    "colors": {
+      "white": "White",
+      "lilac": "Lilac",
+      "pink": "Pink",
+      "coral": "Coral",
+      "lavender": "Lavender",
+      "violet": "Violet",
+      "deepViolet": "Deep violet",
+      "grape": "Grape",
+      "ink": "Ink",
+      "green": "Green",
+      "amber": "Amber",
+      "blue": "Blue"
+    },
+    "stickers": {
+      "title": "Stickers",
+      "close": "Close",
+      "categories": "Sticker types",
+      "tabs": {
+        "faces": "Faces",
+        "hearts": "Hearts and hands",
+        "party": "Party",
+        "nature": "Nature and food",
+        "time": "Time"
+      },
+      "timeChoice": "Time, {style}: {time}"
+    },
+    "timeStyles": {
+      "plain": "Plain",
+      "pill": "Pill",
+      "mono": "Code"
+    },
+    "adjust": {
+      "title": "Adjust",
+      "done": "Done",
+      "left": "Left",
+      "right": "Right",
+      "up": "Up",
+      "down": "Down",
+      "smaller": "Smaller",
+      "larger": "Larger",
+      "rotateLeft": "Rotate left",
+      "rotateRight": "Rotate right",
+      "edit": "Edit text",
+      "delete": "Delete"
     }
   },
   "Verification": {

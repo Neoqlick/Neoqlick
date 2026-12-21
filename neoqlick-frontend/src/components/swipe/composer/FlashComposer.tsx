@@ -10,7 +10,17 @@ import {
   FLASH_CROP,
   maxZoomFor,
 } from '@/lib/photo-crop';
+import { DEFAULT_TEXT_STYLE, type TextStyle } from '@/lib/flash-composer/elements';
 import type { FlashFilter } from '@/lib/flash-composer/filters';
+import { renderOverlay } from '@/lib/flash-composer/overlay';
+import {
+  browserEnv,
+  canDrawOverlay,
+  createMeasurer,
+  readFamilies,
+} from '@/lib/flash-composer/overlay-canvas';
+import type { OverlayNote } from '@/lib/flash-composer/overlay-note';
+import { altFromTexts, buildTexts } from '@/lib/flash-composer/texts';
 import { hasWork, type Step } from '@/lib/flash-composer/dirty';
 import { unwind } from '@/lib/flash-composer/history';
 import { ALT_TEXT_MAX, RECHECK_MS } from '@/lib/flash-composer/limits';
@@ -37,6 +47,7 @@ import styles from './Composer.module.css';
 import { DiscardDialog } from './DiscardDialog';
 import { EditorStep } from './EditorStep';
 import { ShareSheet, type SendState } from './ShareSheet';
+import { useElementHistory } from './useElementHistory';
 
 type FlashComposerProps = {
   /** Where the upload goes (`flashUploadPath`). */
@@ -71,7 +82,12 @@ export function FlashComposer({
   const [filter, setFilter] = useState<FlashFilter>('NONE');
   const [audience, setAudience] = useState<FlashAudience>('DECK');
   const [mode, setMode] = useState<FlashMode>('WINDOW');
-  const [alt, setAlt] = useState('');
+  // The description is the person's once they type in it; until then it follows the text boxes.
+  const [altTyped, setAltTyped] = useState<string | null>(null);
+  const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
+  const [note, setNote] = useState<OverlayNote | null>(null);
+  const elements = useElementHistory();
+  const escape = useRef<(() => boolean) | null>(null);
   const [failure, setFailure] = useState<PhotoFailure | null>(null);
   const [busy, setBusy] = useState(false);
   const [readable, setReadable] = useState(true);
@@ -97,6 +113,8 @@ export function FlashComposer({
   const inFlight = useRef(false);
 
   const announce = useCallback((text: string) => setAnnouncement(text), []);
+  const texts = buildTexts(elements.elements);
+  const alt = altTyped ?? altFromTexts(texts);
 
   const unwindEnv = useCallback(
     () => ({
@@ -217,7 +235,9 @@ export function FlashComposer({
       setPhoto(next);
       setView(initialView());
       setFilter('NONE');
-      setAlt('');
+      setAltTyped(null);
+      elements.reset();
+      setNote(null);
       setSend({ phase: 'idle' });
       go('editor');
     } catch (error) {
@@ -236,13 +256,21 @@ export function FlashComposer({
       quiet.current = false;
       releasePhoto(photoRef.current);
       setPhoto(null);
+      elements.reset();
+      setAltTyped(null);
+      setNote(null);
       setSend({ phase: 'idle' });
       setStep('camera');
     });
   }
 
   const edited =
-    filter !== 'NONE' || alt !== '' || view.zoom !== 1 || view.cx !== 0.5 || view.cy !== 0.5;
+    filter !== 'NONE' ||
+    elements.elements.length > 0 ||
+    (altTyped ?? '') !== '' ||
+    view.zoom !== 1 ||
+    view.cx !== 0.5 ||
+    view.cy !== 0.5;
 
   function close() {
     if (hasWork(step)) setIntent('leave');
@@ -295,6 +323,8 @@ export function FlashComposer({
       'removedImage',
       'notImage',
       'cropTooSmall',
+      'overlayInvalid',
+      'textsInvalid',
     ].includes(why);
     setSend({
       phase: 'error',
@@ -325,12 +355,43 @@ export function FlashComposer({
     });
   }
 
-  function share(retriedSession = false) {
+  async function share(retriedSession = false) {
     // A second tap in the same instant finds the ref set, whatever the screen has caught up with.
     if (!photo || (inFlight.current && !retriedSession)) return;
     // Never cut for the person: a description over the limit is refused, and the sheet says so.
     if (codePoints(alt) > ALT_TEXT_MAX) return;
     inFlight.current = true;
+    const shareTime = Date.now();
+    setSend({ phase: 'sending', fraction: 0, sent: false });
+    // The overlay is drawn now, at the full size, each time: it is never kept between attempts.
+    let overlay: Blob | null = null;
+    if (elements.elements.length > 0) {
+      let stopped = false;
+      cancel.current = () => {
+        stopped = true;
+      };
+      const layer = root.current;
+      const families = layer ? readFamilies(layer) : null;
+      const measure = families ? createMeasurer(families) : null;
+      const result =
+        families && measure && canDrawOverlay()
+          ? await renderOverlay(elements.elements, browserEnv(families, measure))
+          : ({ kind: 'failed' } as const);
+      cancel.current = null;
+      if (stopped) {
+        inFlight.current = false;
+        return setSend({ phase: 'idle' });
+      }
+      if (result.kind === 'over' || result.kind === 'tooBig' || result.kind === 'failed') {
+        // Nothing was sent: back to the editor, which says what to change.
+        inFlight.current = false;
+        setNote({ kind: result.kind, elements: elements.elements });
+        setSend({ phase: 'idle' });
+        window.history.back();
+        return;
+      }
+      if (result.kind === 'ok') overlay = result.blob;
+    }
     const maxZoom = maxZoomFor(photo.size, photo.size, FLASH_CROP);
     const form = buildFlashForm(photo.blob, {
       viewMode: mode,
@@ -338,9 +399,9 @@ export function FlashComposer({
       filter,
       crop: cropField(cropOf(view, photo.size, maxZoom, FLASH_CROP)),
       altText: alt,
+      overlay,
+      texts: overlay ? texts : [],
     });
-    const shareTime = Date.now();
-    setSend({ phase: 'sending', fraction: 0, sent: false });
     const upload = sendFlash(uploadPath, form, {
       onProgress: (fraction) =>
         setSend((now) => (now.phase === 'sending' && !now.sent ? { ...now, fraction } : now)),
@@ -403,7 +464,11 @@ export function FlashComposer({
         ...layer.querySelectorAll<HTMLElement>(
           'a[href],button:not([disabled]),input:not([disabled]):not([tabindex="-1"]),textarea:not([disabled]),[tabindex="0"]',
         ),
-      ].filter((element) => element.offsetParent !== null || element === document.activeElement);
+      ].filter(
+        (element) =>
+          !element.closest('[inert]') &&
+          (element.offsetParent !== null || element === document.activeElement),
+      );
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) return;
@@ -444,7 +509,7 @@ export function FlashComposer({
         // With the question open, Escape answers it: Keep editing.
         event.preventDefault();
         if (intent !== null) keep();
-        else close();
+        else if (!escape.current?.()) close();
       }}
     >
       {step === 'camera' ? (
@@ -470,6 +535,11 @@ export function FlashComposer({
           onClose={close}
           onRetake={() => (edited ? setIntent('retake') : reset())}
           onNext={() => go('share')}
+          elements={elements}
+          textStyle={textStyle}
+          onTextStyle={setTextStyle}
+          note={note}
+          escapeRef={escape}
         />
       ) : null}
       {step === 'share' ? (
@@ -480,11 +550,11 @@ export function FlashComposer({
           onAudience={setAudience}
           onMode={setMode}
           onAlt={(value) => {
-            setAlt(value);
+            setAltTyped(value);
             if (send.phase === 'error' && send.field === 'alt') setSend({ phase: 'idle' });
           }}
           state={send}
-          onShare={() => share()}
+          onShare={() => void share()}
           onCancel={() => cancel.current?.()}
           onBack={() => window.history.back()}
         />
