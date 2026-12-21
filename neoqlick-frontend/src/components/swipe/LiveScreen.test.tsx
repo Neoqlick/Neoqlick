@@ -334,6 +334,72 @@ describe('before going live', () => {
       expect(asked).toHaveLength(3);
     });
 
+    it('with no camera coming back nobody can start, and it can be opened again', async () => {
+      let broken = false;
+      phone(() => {
+        if (broken) throw new Error('denied');
+      });
+      await setup();
+      const input = host.querySelector<HTMLInputElement>('#live-title')!;
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+        setter.call(input, 'Directo');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      const start = () => byName('studio.start') as HTMLButtonElement;
+      expect(start().disabled).toBe(false);
+      broken = true;
+      await picture(640, 360);
+      expect(start().disabled).toBe(true);
+      expect(host.textContent).toContain('Swipe.live.errors.cameraDenied');
+      broken = false;
+      await act(async () => (byName('studio.camOn') as HTMLButtonElement).click());
+      expect(start().disabled).toBe(false);
+      expect(tracks.at(-1)).toMatchObject({ readyState: 'live', enabled: true });
+      expect(host.textContent).not.toContain('Swipe.live.errors.cameraDenied');
+    });
+
+    it('turning the camera also brings a lost one back on', async () => {
+      let broken = false;
+      phone(() => {
+        if (broken) throw new Error('denied');
+      });
+      await setup();
+      broken = true;
+      await picture(640, 360);
+      broken = false;
+      await act(async () => (byName('studio.flipCam') as HTMLButtonElement).click());
+      expect(tracks.at(-1)).toMatchObject({ readyState: 'live', enabled: true });
+    });
+
+    it('a camera that opens after the page is gone is let go', async () => {
+      let open: () => void = () => undefined;
+      phone();
+      await setup();
+      const get = vi.mocked(navigator.mediaDevices.getUserMedia);
+      const real = get.getMockImplementation()!;
+      get.mockImplementationOnce(async (constraints) => {
+        await new Promise<void>((resolve) => (open = resolve));
+        return real(constraints);
+      });
+      await picture(640, 360);
+      await act(async () => root.render(null));
+      await act(async () => open());
+      expect(tracks.map((track) => track.readyState)).toEqual(['ended', 'ended']);
+    });
+
+    it('fits again when the window changes and the picture does not', async () => {
+      phone();
+      vi.stubGlobal('innerWidth', 1280);
+      vi.stubGlobal('innerHeight', 800);
+      await setup();
+      expect((await picture(1280, 720)).dataset.fit).toBe('contain');
+      vi.stubGlobal('innerWidth', 393);
+      vi.stubGlobal('innerHeight', 852);
+      await act(async () => window.dispatchEvent(new Event('resize')));
+      expect(host.querySelector('video')!.dataset.fit).toBe('cover');
+    });
+
     it('turning the camera keeps the sides swapped; only the front one is a mirror', async () => {
       phone();
       await setup();

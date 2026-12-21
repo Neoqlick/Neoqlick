@@ -567,6 +567,10 @@ export function LiveStudio({
     }
     const previousFacing = facingMode;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    const before = current.getVideoTracks()[0];
+    // A camera that was lost, not turned off by the person: the new one starts on.
+    const lost = !before || before.readyState === 'ended';
+    const shownDevice = before?.getSettings?.().deviceId;
     setSwitchingCam(true);
     setError(null);
     try {
@@ -589,10 +593,14 @@ export function LiveStudio({
         setError(tRef.current('errors.flipFailed'));
         return;
       }
+      if (lost) setCameraOff(false);
       const installed = await installVideoTrack(current, result.track);
       if (!installed) return;
       if (result.restored) setError(tRef.current('errors.flipFailed'));
-      else setFacingMode(nextFacing);
+      // A computer with one webcam answers with the same one: it is still the front camera.
+      else if (!shownDevice || result.track.getSettings?.().deviceId !== shownDevice) {
+        setFacingMode(nextFacing);
+      }
     } catch (error) {
       reportBrowserError(error);
       setError(tRef.current('errors.flipFailed'));
@@ -606,7 +614,16 @@ export function LiveStudio({
     current: MediaStream,
     newTrack: MediaStreamTrack,
   ): Promise<boolean> {
+    if (unmountedRef.current || mediaRef.current !== current) {
+      newTrack.stop();
+      return false;
+    }
     newTrack.enabled = !camOffRef.current;
+
+    // In the stream first: a viewer who comes in meanwhile is given the new one.
+    const replaced = current.getVideoTracks();
+    for (const old of replaced) current.removeTrack(old);
+    current.addTrack(newTrack);
 
     for (const pc of peersRef.current.values()) {
       for (const sender of pc.getSenders()) {
@@ -617,16 +634,11 @@ export function LiveStudio({
       void capVideoBitrate(pc);
     }
 
+    for (const old of replaced) old.stop();
     if (unmountedRef.current || mediaRef.current !== current) {
       newTrack.stop();
       return false;
     }
-
-    for (const old of current.getVideoTracks()) {
-      current.removeTrack(old);
-      old.stop();
-    }
-    current.addTrack(newTrack);
 
     if (videoRef.current) {
       // Let go first: the same stream set again would keep the size of the old picture.
@@ -670,7 +682,7 @@ export function LiveStudio({
     } catch (error) {
       reportBrowserError(error);
       setCameraOff(true);
-      setError(tRef.current('errors.flipFailed'));
+      setError(tRef.current('errors.cameraDenied'));
     } finally {
       if (!unmountedRef.current) setSwitchingCam(false);
     }
@@ -699,7 +711,7 @@ export function LiveStudio({
     } catch (error) {
       reportBrowserError(error);
       setCameraOff(true);
-      setError(tRef.current('errors.flipFailed'));
+      setError(tRef.current('errors.cameraDenied'));
     } finally {
       if (!unmountedRef.current) setSwitchingCam(false);
     }
@@ -801,7 +813,8 @@ export function LiveStudio({
   // The preview and the broadcast are the same video element in the same layer: going live changes
   // what is drawn over it, and nothing else.
   if (!stream) {
-    const missing = !cameraReady || !title.trim();
+    // Off here is only a camera that was lost: nobody goes live in the dark without knowing.
+    const missing = !cameraReady || camOff || !title.trim();
     return (
       <LiveLayer
         labelledBy="live-setup-title"
@@ -823,6 +836,19 @@ export function LiveStudio({
           <h1 id="live-setup-title" className={room.setupTitle}>
             {t('studio.title')}
           </h1>
+          {camOff ? (
+            <Button
+              variant="secondary"
+              iconOnly
+              onDark
+              disabled={switchingCam}
+              onClick={() => void reopenCamera()}
+              aria-label={t('studio.camOn')}
+              title={t('studio.camOn')}
+            >
+              <Icon name="videoOff" size="lg" />
+            </Button>
+          ) : null}
           {cameraReady ? (
             <Button
               variant="secondary"

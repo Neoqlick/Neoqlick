@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -110,12 +111,21 @@ export function LiveVideo({
   onSize?: (width: number, height: number) => void;
 }) {
   const [fit, setFit] = useState<'cover' | 'contain'>('cover');
-  function measure(event: React.SyntheticEvent<HTMLVideoElement>) {
-    const { videoWidth, videoHeight } = event.currentTarget;
+  function measure(video: HTMLVideoElement) {
+    const { videoWidth, videoHeight } = video;
     const fills = own && heldUpright(window.innerWidth, window.innerHeight);
     setFit(fills ? 'cover' : liveFit(videoWidth, videoHeight));
     onSize?.(videoWidth, videoHeight);
   }
+  // The host's fit also depends on how the phone is held, which may change with no new picture.
+  const refit = useEffectEvent(() => {
+    if (videoRef.current) measure(videoRef.current);
+  });
+  useEffect(() => {
+    if (!own) return;
+    window.addEventListener('resize', refit);
+    return () => window.removeEventListener('resize', refit);
+  }, [own]);
   return (
     // oxlint-disable-next-line jsx-a11y/media-has-caption -- live real-time WebRTC broadcast
     <video
@@ -125,8 +135,8 @@ export function LiveVideo({
       autoPlay
       playsInline
       muted={muted}
-      onLoadedMetadata={measure}
-      onResize={measure}
+      onLoadedMetadata={(event) => measure(event.currentTarget)}
+      onResize={(event) => measure(event.currentTarget)}
     />
   );
 }

@@ -735,6 +735,37 @@ describe('Swipe Live real-time signaling and playback', () => {
     expect(text()).not.toContain('Swipe.live.errors.flipFailed');
   });
 
+  it('a camera opened again upright reaches the viewers already there', async () => {
+    await hostWithViewers(['v1']);
+    const upright = track('video', 'upright');
+    gum.mockImplementationOnce(async () => stream(upright));
+    vi.stubGlobal('innerWidth', 393);
+    vi.stubGlobal('innerHeight', 852);
+    const video = container.querySelector('video')!;
+    Object.defineProperty(video, 'videoWidth', { configurable: true, value: 640 });
+    Object.defineProperty(video, 'videoHeight', { configurable: true, value: 360 });
+    await act(async () => {
+      video.dispatchEvent(new Event('resize'));
+    });
+    const senders = FakePeerConnection.instances[0]!.senders;
+    expect(senders.some((sender) => sender.track === upright)).toBe(true);
+    expect(senders.some((sender) => sender.track === audioTrack)).toBe(true);
+    expect(audioTrack.stop).not.toHaveBeenCalled();
+  });
+
+  it('turning a computer’s only webcam leaves the mirror on', async () => {
+    await hostWithViewers([]);
+    const same = Object.assign(track('video', 'same'), {
+      getSettings: () => ({ deviceId: 'webcam' }),
+    });
+    Object.assign(videoTrack, { getSettings: () => ({ deviceId: 'webcam' }) });
+    gum.mockImplementationOnce(async () => stream(same));
+    await act(async () => {
+      flipButton().click();
+    });
+    expect(container.querySelector('video')!.className).toContain('mirrored');
+  });
+
   it('when the other camera cannot start at all, the previous camera is restored and a notice shows', async () => {
     await hostWithViewers(['v1']);
     const restored = track('video', 'front again');
