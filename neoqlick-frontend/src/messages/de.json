@@ -2160,7 +2160,6 @@
         "reported": "Meldung gesendet. Danke, dass du das Team informiert hast.",
         "ended": "Diese Live-Übertragung ist beendet.",
         "kicked": "Du wurdest aus dieser Live-Übertragung entfernt.",
-        "full": "Diese Live-Übertragung hat ihr Limit an Zuschauenden erreicht.",
         "waitingHost": "Warten auf die Person, die überträgt…",
         "busy": "Bei Live ist viel los, versuch es gleich noch einmal.",
         "unavailable": "Live ist gerade nicht verfügbar.",
@@ -2179,6 +2178,7 @@
         "contactBlocked": "Telefonnummern, E-Mail-Adressen und Links sind in Live-Kommentaren nicht erlaubt.",
         "rateLimit": "Du kommentierst zu schnell. Warte ein paar Sekunden.",
         "generic": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
+        "busy": "Bei Live ist viel los, versuch es gleich noch einmal.",
         "unavailable": "Live ist gerade nicht verfügbar. Versuch es später noch einmal.",
         "flipFailed": "Die Kamera konnte nicht gewechselt werden. Versuch es noch einmal."
       },

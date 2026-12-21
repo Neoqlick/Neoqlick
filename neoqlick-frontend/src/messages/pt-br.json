@@ -2160,7 +2160,6 @@
         "reported": "Denúncia enviada. Obrigado por avisar a equipe.",
         "ended": "Esta transmissão ao vivo terminou.",
         "kicked": "Você foi removido desta transmissão ao vivo.",
-        "full": "Esta transmissão ao vivo atingiu o limite de espectadores.",
         "waitingHost": "Aguardando quem está transmitindo…",
         "busy": "As Lives estão movimentadas, tente de novo em instantes.",
         "unavailable": "As Lives não estão disponíveis agora.",
@@ -2179,6 +2178,7 @@
         "contactBlocked": "Telefones, e-mails e links não são permitidos nos comentários da Live.",
         "rateLimit": "Você está comentando rápido demais. Espere alguns segundos.",
         "generic": "Algo deu errado. Tente de novo.",
+        "busy": "As Lives estão movimentadas, tente de novo em instantes.",
         "unavailable": "As Lives não estão disponíveis agora. Tente de novo mais tarde.",
         "flipFailed": "Não foi possível trocar de câmera. Tente de novo."
       },

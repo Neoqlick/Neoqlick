@@ -755,8 +755,6 @@ export function addAdminNowCity(input: { countryCode: string; name: string }) {
 
 // ---- Member: Live broadcasts -----------------------------------------------------------------------
 
-export type LiveIceServer = { urls: string[]; username?: string; credential?: string };
-
 export type LiveCard = {
   id: string;
   title: string;
@@ -776,9 +774,8 @@ export type LiveTicket = {
   ticket: string;
   expiresIn: number;
   role: 'host' | 'viewer';
-  iceServers: LiveIceServer[];
-  /** Set by newer APIs: `relay` when Live media must go through TURN. Older ones omit it. */
-  iceTransportPolicy?: 'relay' | 'all';
+  /** The media room and a token for it. Only a Live started before Lives moved to the SFU has none. */
+  livekit?: { url: string; token: string };
 };
 
 export async function listLiveStreams(): Promise<LiveCard[]> {
@@ -805,7 +802,7 @@ export function startLiveStream(input: {
 }): Promise<LiveCard> {
   return apiFetch<LiveCard>('/swipe/live', {
     method: 'POST',
-    body: input,
+    body: { ...input, sfu: true },
     auth: 'required',
     forwardClientIp: true,
   });

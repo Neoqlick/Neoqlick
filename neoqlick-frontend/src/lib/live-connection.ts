@@ -1,0 +1,209 @@
+/**
+ * A page's connection to a Swipe Live: the chat socket (comments, reactions, who watches, removals,
+ * the end) and the media room, each with its own fate. An API deploy closes the socket and leaves
+ * the video running; a media restart leaves the chat. Whatever is missing comes back with one new
+ * ticket, and the Live is over for this page when the tries run out.
+ */
+import type { LiveMediaAccess, LiveMediaEvents, LiveMediaState } from './live-media';
+import { isRecoverableLiveClose, LIVE_RETRY_WAITS_MS } from './swipe-live';
+import { createRestartBackoff, isServiceRestart } from './ws-restart';
+
+type TicketParts = { ticket: string; livekit?: LiveMediaAccess };
+export type LiveTicketAnswer =
+  | { ok: true; ticket: TicketParts }
+  | { ok: false; reason: 'gone' | 'kicked' | 'error' | 'busy' | 'unavailable' };
+
+/** Why the Live is over for this page. */
+export type LiveEnd = 'ended' | 'kicked' | 'busy' | 'unavailable';
+
+export type LiveConnectionOptions = {
+  role: 'host' | 'viewer';
+  /** The host's first ticket comes with the start; a viewer asks for theirs. */
+  ticket?: TicketParts;
+  askTicket: () => Promise<LiveTicketAnswer>;
+  socketUrl: string;
+  openMedia: (access: LiveMediaAccess, events: LiveMediaEvents) => { close: () => void };
+  /** Everything the socket says but the end and a removal, which are `onEnd`. */
+  onMessage: (message: Record<string, unknown>) => void;
+  /** Whether the chat works. */
+  onChat: (up: boolean) => void;
+  onMedia: (state: LiveMediaState) => void;
+  onEnd: (why: LiveEnd) => void;
+};
+
+export type LiveConnection = {
+  /** Sends a message on the socket; false when it is not open. */
+  send: (message: Record<string, unknown>) => boolean;
+  close: () => void;
+};
+
+/** A removal from the media room usually comes with its reason on the socket: it gets this long. */
+const REASON_WAIT_MS = 2_000;
+
+export function connectLive(options: LiveConnectionOptions): LiveConnection {
+  const restart = createRestartBackoff();
+  const missing = new Set<'chat' | 'media'>(['chat', 'media']);
+  let tries = 0;
+  let over = false;
+  /** The media played (or was sent) at least once: later trouble is a drop, not a refusal. */
+  let joined = false;
+  let asking = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let reasonTimer: ReturnType<typeof setTimeout> | null = null;
+  let socket: WebSocket | null = null;
+  let media: { close: () => void } | null = null;
+
+  function close() {
+    over = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    if (reasonTimer) clearTimeout(reasonTimer);
+    retryTimer = null;
+    reasonTimer = null;
+    const [ws, room] = [socket, media];
+    socket = null;
+    media = null;
+    room?.close();
+    ws?.close();
+  }
+
+  function end(why: LiveEnd) {
+    if (over) return;
+    close();
+    options.onEnd(why);
+  }
+
+  function lost(part: 'chat' | 'media') {
+    if (over) return;
+    missing.add(part);
+    if (part === 'chat') options.onChat(false);
+    else options.onMedia('reconnecting');
+    retry();
+  }
+
+  function found(part: 'chat' | 'media') {
+    missing.delete(part);
+    if (missing.size === 0) tries = 0;
+  }
+
+  /** One ticket at a time, for everything that is missing when it arrives. */
+  function retry() {
+    if (over || asking || retryTimer) return;
+    const wait = restart.active ? restart.next() : (LIVE_RETRY_WAITS_MS[tries++] ?? null);
+    if (wait === null) {
+      end(joined ? 'ended' : 'unavailable');
+      return;
+    }
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      void ask();
+    }, wait);
+  }
+
+  async function ask() {
+    asking = true;
+    // A Server Action that never reached the server (the network, a deploy) rejects.
+    const answer = await options
+      .askTicket()
+      .catch((): LiveTicketAnswer => ({ ok: false, reason: 'error' }));
+    asking = false;
+    if (over) return;
+    if (answer.ok) {
+      open(answer.ticket);
+    } else if (answer.reason === 'kicked') {
+      end('kicked');
+    } else if (answer.reason === 'gone') {
+      end('ended');
+    } else if (answer.reason === 'error' || joined) {
+      // Busy or unavailable in the middle of a Live is a restart of the media server: it passes.
+      retry();
+    } else {
+      end(answer.reason);
+    }
+  }
+
+  function open(ticket: TicketParts) {
+    if (!ticket.livekit) {
+      end('unavailable');
+      return;
+    }
+    if (missing.has('chat')) openSocket(ticket.ticket);
+    if (missing.has('media')) openMedia(ticket.livekit);
+  }
+
+  function openMedia(access: LiveMediaAccess) {
+    media?.close();
+    media = options.openMedia(access, {
+      onState: (state) => {
+        if (over) return;
+        if (state !== 'reconnecting') {
+          joined = true;
+          found('media');
+        }
+        options.onMedia(state);
+      },
+      onLost: (why) => {
+        if (over) return;
+        media = null;
+        if (why === 'replaced') {
+          end('ended');
+        } else if (why === 'removed' && options.role === 'viewer') {
+          // Removed by the host, blocked, or watching another Live now: never a reason to go back.
+          reasonTimer = setTimeout(() => end('ended'), REASON_WAIT_MS);
+        } else {
+          lost('media');
+        }
+      },
+    });
+  }
+
+  function openSocket(ticket: string) {
+    const ws = new WebSocket(options.socketUrl);
+    socket = ws;
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket }));
+    ws.onmessage = (event) => {
+      if (over || socket !== ws) return;
+      let message: Record<string, unknown>;
+      try {
+        message = JSON.parse(String(event.data)) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (message.type === 'ended') {
+        end('ended');
+        return;
+      }
+      if (message.type === 'kicked' || (message.type === 'error' && message.code === 'KICKED')) {
+        end('kicked');
+        return;
+      }
+      if (message.type === 'ready') {
+        restart.reset();
+        found('chat');
+        options.onChat(true);
+      }
+      options.onMessage(message);
+    };
+    ws.onclose = (event) => {
+      if (over || socket !== ws) return;
+      socket = null;
+      if (!isRecoverableLiveClose(event.code)) {
+        end('ended');
+        return;
+      }
+      if (isServiceRestart(event.code)) restart.begin();
+      lost('chat');
+    };
+  }
+
+  if (options.ticket) open(options.ticket);
+  else void ask();
+
+  return {
+    send(message) {
+      if (socket?.readyState !== WebSocket.OPEN) return false;
+      socket.send(JSON.stringify(message));
+      return true;
+    },
+    close,
+  };
+}

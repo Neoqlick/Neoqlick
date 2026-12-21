@@ -1,0 +1,61 @@
+#!/bin/sh
+# Starts the media server of Swipe's Lives for the browser tests, in Docker on the host's network: the
+# version of production (read from docker-compose.prod.yml), one node, no Redis and no TURN. Browsers
+# and the API reach it on the machine's own address, printed as LIVEKIT_IP for the next steps.
+#
+# Usage: LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... .github/scripts/start-livekit.sh
+# LIVEKIT_BIN=/path/to/livekit-server runs that program instead of the image (no Docker).
+set -eu
+: "${LIVEKIT_API_KEY:?}" "${LIVEKIT_API_SECRET:?}"
+cd "$(dirname "$0")/../.."
+
+ip="${LIVEKIT_IP:-$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)}"
+test -n "$ip"
+
+# The same rooms and codecs as deploy/livekit/livekit.yaml.template.
+LIVEKIT_CONFIG="$(cat <<YAML
+port: 7885
+log_level: info
+rtc:
+  udp_port: 7896
+  tcp_port: 7895
+  use_external_ip: false
+  node_ip: $ip
+turn:
+  enabled: false
+room:
+  auto_create: false
+  empty_timeout: 60
+  departure_timeout: 30
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: video/h264
+    - mime: video/vp8
+webhook:
+  api_key: $LIVEKIT_API_KEY
+  urls:
+    - ${LIVEKIT_WEBHOOK_URL:-http://localhost:4000/v1/internal/livekit/webhook}
+YAML
+)"
+LIVEKIT_KEYS="$LIVEKIT_API_KEY: $LIVEKIT_API_SECRET"
+export LIVEKIT_CONFIG LIVEKIT_KEYS
+
+if [ -n "${LIVEKIT_BIN:-}" ]; then
+  nohup "$LIVEKIT_BIN" > "${LIVEKIT_LOG:-/tmp/livekit.log}" 2>&1 &
+else
+  image="$(sed -n 's/^    image: \(livekit\/livekit-server:.*\)$/\1/p' docker-compose.prod.yml)"
+  test -n "$image"
+  docker run -d --name livekit --network host -e LIVEKIT_CONFIG -e LIVEKIT_KEYS "$image"
+fi
+
+for _ in $(seq 1 30); do
+  if curl -fsS -o /dev/null http://127.0.0.1:7885/ 2> /dev/null; then
+    echo "LiveKit is up on $ip"
+    [ -z "${GITHUB_ENV:-}" ] || echo "LIVEKIT_IP=$ip" >> "$GITHUB_ENV"
+    exit 0
+  fi
+  sleep 1
+done
+echo "LiveKit did not start" >&2
+[ -n "${LIVEKIT_BIN:-}" ] || docker logs livekit >&2
+exit 1

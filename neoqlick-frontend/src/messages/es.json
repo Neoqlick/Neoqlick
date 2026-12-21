@@ -2724,7 +2724,6 @@
         "reported": "Denuncia enviada. Gracias por avisar al equipo.",
         "ended": "Este directo ha terminado.",
         "kicked": "Te han expulsado de este directo.",
-        "full": "Este directo ha alcanzado el máximo de espectadores.",
         "waitingHost": "Esperando al anfitrión…",
         "busy": "Los directos están muy ocupados ahora, inténtalo de nuevo en un momento.",
         "unavailable": "Los directos no están disponibles ahora mismo.",
@@ -2743,6 +2742,7 @@
         "contactBlocked": "No se permiten teléfonos, correos ni enlaces en los comentarios.",
         "rateLimit": "Estás comentando demasiado rápido. Espera unos segundos.",
         "generic": "Algo salió mal. Inténtalo de nuevo.",
+        "busy": "Los directos están muy ocupados ahora, inténtalo de nuevo en un momento.",
         "unavailable": "Los directos no están disponibles ahora mismo. Inténtalo más tarde.",
         "flipFailed": "No se pudo cambiar de cámara. Inténtalo de nuevo."
       },

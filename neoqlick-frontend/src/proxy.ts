@@ -145,13 +145,15 @@ function cspContext(request: NextRequest): CspContext {
         ? kind
         : webappForHost(host);
   const mainHost = mainHostOf(host);
-  const sockets = [process.env.VIDEOCHAT_WS_URL].flatMap((url) => {
+  const originOf = (url: string | undefined) => {
     try {
       return url ? [new URL(url).origin] : [];
     } catch {
       return [];
     }
-  });
+  };
+  const sockets = originOf(process.env.VIDEOCHAT_WS_URL);
+  const [media] = originOf(process.env.LIVEKIT_PUBLIC_URL);
   return {
     app,
     origin: `${protocol}//${host}`,
@@ -163,6 +165,7 @@ function cspContext(request: NextRequest): CspContext {
       ...WEBAPPS.map((name) => webappHost(name, mainHost)),
     ].map((name) => `${protocol}//${name}`),
     sockets,
+    media,
   };
 }
 

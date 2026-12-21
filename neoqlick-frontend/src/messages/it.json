@@ -2160,7 +2160,6 @@
         "reported": "Segnalazione inviata. Grazie per averlo fatto sapere al team.",
         "ended": "Questa diretta è terminata.",
         "kicked": "Sei stato/a rimosso/a da questa diretta.",
-        "full": "Questa diretta ha raggiunto il limite di spettatori.",
         "waitingHost": "In attesa di chi trasmette…",
         "busy": "Le Dirette sono molto affollate, riprova tra un momento.",
         "unavailable": "Le Dirette al momento non sono disponibili.",
@@ -2179,6 +2178,7 @@
         "contactBlocked": "Numeri di telefono, e-mail e link non sono consentiti nei commenti della diretta.",
         "rateLimit": "Stai commentando troppo in fretta. Aspetta qualche secondo.",
         "generic": "Qualcosa è andato storto. Riprova.",
+        "busy": "Le Dirette sono molto affollate, riprova tra un momento.",
         "unavailable": "Le Dirette al momento non sono disponibili. Riprova più tardi.",
         "flipFailed": "Non è stato possibile cambiare fotocamera. Riprova."
       },

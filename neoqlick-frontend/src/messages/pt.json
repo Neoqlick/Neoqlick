@@ -2160,7 +2160,6 @@
         "reported": "Denúncia enviada. Obrigado por avisares a equipa.",
         "ended": "Esta transmissão em direto terminou.",
         "kicked": "Foste removido desta transmissão em direto.",
-        "full": "Esta transmissão em direto atingiu o limite de espectadores.",
         "waitingHost": "À espera do anfitrião…",
         "busy": "O Direto está ocupado, tenta novamente daqui a pouco.",
         "unavailable": "O Direto não está disponível neste momento.",
@@ -2179,6 +2178,7 @@
         "contactBlocked": "Não são permitidos números de telefone, e-mails nem ligações nos comentários do direto.",
         "rateLimit": "Estás a comentar depressa de mais. Espera alguns segundos.",
         "generic": "Algo correu mal. Tenta novamente.",
+        "busy": "O Direto está ocupado, tenta novamente daqui a pouco.",
         "unavailable": "O Direto não está disponível neste momento. Tenta novamente mais tarde.",
         "flipFailed": "Não foi possível mudar de câmara. Tenta novamente."
       },

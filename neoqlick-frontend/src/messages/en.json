@@ -2724,7 +2724,6 @@
         "reported": "Report sent. Thank you for letting the team know.",
         "ended": "This live broadcast has ended.",
         "kicked": "You were removed from this live broadcast.",
-        "full": "This live broadcast has reached its viewer limit.",
         "waitingHost": "Waiting for the host…",
         "busy": "Live is busy, try again in a moment.",
         "unavailable": "Live is not available right now.",
@@ -2743,6 +2742,7 @@
         "contactBlocked": "Phone numbers, emails and links are not allowed in live comments.",
         "rateLimit": "You are commenting too fast. Wait a few seconds.",
         "generic": "Something went wrong. Try again.",
+        "busy": "Live is busy, try again in a moment.",
         "unavailable": "Live is not available right now. Try again later.",
         "flipFailed": "Could not switch the camera. Try again."
       },
