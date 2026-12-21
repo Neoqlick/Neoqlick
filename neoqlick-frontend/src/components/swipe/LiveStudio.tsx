@@ -849,6 +849,11 @@ export function LiveStudio({
             {t('studio.declaration')}
           </p>
 
+          {missing ? (
+            <p id="live-start-hint" className={room.hint}>
+              {t('studio.startHint')}
+            </p>
+          ) : null}
           <div className={room.start}>
             <Button
               type="submit"
@@ -859,11 +864,6 @@ export function LiveStudio({
             >
               {pending ? t('studio.starting') : t('studio.start')}
             </Button>
-            {missing ? (
-              <p id="live-start-hint" className={room.hint}>
-                {t('studio.startHint')}
-              </p>
-            ) : null}
           </div>
         </form>
       </LiveLayer>
