@@ -14,6 +14,7 @@ import {
   capVideoBitrate,
   isRecoverableLiveClose,
   LIVE_CAMERA,
+  LIVE_CAMERA_SWAPPED,
   LIVE_DISCONNECT_GRACE_MS,
   LIVE_PEER_CONNECT_TIMEOUT_MS,
   LIVE_PEER_FRESH_MS,
@@ -27,6 +28,7 @@ import {
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
+import { needsSwap } from '@/lib/live-layer';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
@@ -53,10 +55,7 @@ type LiveStudioProps = {
   /** The person's photo-blur switch: their own photo is blurred as everywhere else. */
   blur: boolean;
   existingStream?: LiveCard | null;
-  startAction: (
-    locale: string,
-    input: { title: string; audience: string; consent: boolean; ackScreenshots: boolean },
-  ) => Promise<StartLiveResult>;
+  startAction: (locale: string, input: { title: string }) => Promise<StartLiveResult>;
   endAction: (locale: string, streamId: string) => Promise<{ ok: boolean }>;
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
 };
@@ -79,9 +78,6 @@ export function LiveStudio({
 
   const [existing, setExisting] = useState<LiveCard | null>(existingStream);
   const [title, setTitle] = useState('');
-  const [audience, setAudience] = useState<'DECK' | 'MATCHES'>('DECK');
-  const [consent, setConsent] = useState(false);
-  const [ackScreenshots, setAckScreenshots] = useState(false);
 
   const [stream, setStream] = useState<LiveCard | null>(null);
   const [ended, setEnded] = useState(false);
@@ -106,6 +102,8 @@ export function LiveStudio({
   const keepRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRef = useRef<MediaStream | null>(null);
+  /** The camera track already asked to turn its picture upright. */
+  const uprightAskedRef = useRef<MediaStreamTrack | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
@@ -528,7 +526,7 @@ export function LiveStudio({
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await startAction(locale, { title, audience, consent, ackScreenshots });
+      const result = await startAction(locale, { title });
       if (!result.ok) {
         setError(result.message);
         return;
@@ -630,6 +628,21 @@ export function LiveStudio({
       videoRef.current.srcObject = current;
     }
     return true;
+  }
+
+  /**
+   * Some phones read the size asked for in the sensor's terms: held upright, they answer a
+   * vertical request with a horizontal picture. Asked once per track, with the sides swapped.
+   */
+  function keepUpright(width: number, height: number) {
+    // The track on screen, whose size this is.
+    const shown = videoRef.current?.srcObject as MediaStream | null | undefined;
+    const track = shown?.getVideoTracks()[0];
+    if (!track || uprightAskedRef.current === track) return;
+    if (!needsSwap(width, height, window.innerWidth, window.innerHeight)) return;
+    uprightAskedRef.current = track;
+    // Refused: the picture stays whole on the dark background, as any horizontal one.
+    void track.applyConstraints?.(LIVE_CAMERA_SWAPPED).catch(() => undefined);
   }
 
   function setCameraOff(off: boolean) {
@@ -765,14 +778,14 @@ export function LiveStudio({
   // The preview and the broadcast are the same video element in the same layer: going live changes
   // what is drawn over it, and nothing else.
   if (!stream) {
-    const missing = !cameraReady || !title.trim() || !consent || !ackScreenshots;
+    const missing = !cameraReady || !title.trim();
     return (
       <LiveLayer
         labelledBy="live-setup-title"
         step="setup"
         frame={
           <>
-            <LiveVideo videoRef={videoRef} muted />
+            <LiveVideo videoRef={videoRef} muted onSize={keepUpright} />
             {!cameraReady && !error ? <LiveStatus>{t('studio.cameraWait')}</LiveStatus> : null}
           </>
         }
@@ -827,49 +840,10 @@ export function LiveStudio({
             </p>
           </div>
 
-          <fieldset className={room.field}>
-            <legend className={room.label}>{t('studio.audience')}</legend>
-            <div className={room.choices}>
-              <label className={room.choice}>
-                <input
-                  type="radio"
-                  name="audience"
-                  value="DECK"
-                  checked={audience === 'DECK'}
-                  onChange={() => setAudience('DECK')}
-                />
-                <span>{t('studio.audienceDeck')}</span>
-              </label>
-              <label className={room.choice}>
-                <input
-                  type="radio"
-                  name="audience"
-                  value="MATCHES"
-                  checked={audience === 'MATCHES'}
-                  onChange={() => setAudience('MATCHES')}
-                />
-                <span>{t('studio.audienceMatches')}</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <label className={room.tick}>
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(event) => setConsent(event.target.checked)}
-            />
-            <span>{t('studio.consent')}</span>
-          </label>
-
-          <label className={room.tick}>
-            <input
-              type="checkbox"
-              checked={ackScreenshots}
-              onChange={(event) => setAckScreenshots(event.target.checked)}
-            />
-            <span>{t('studio.ackScreenshots')}</span>
-          </label>
+          {/* Pressing start is the declaration: it stands right above the button, never hidden. */}
+          <p id="live-declaration" className={room.hint}>
+            {t('studio.declaration')}
+          </p>
 
           <div className={room.start}>
             <Button
@@ -877,7 +851,7 @@ export function LiveStudio({
               variant="publish"
               disabled={pending || missing}
               aria-busy={pending}
-              aria-describedby={missing ? 'live-start-hint' : undefined}
+              aria-describedby={missing ? 'live-declaration live-start-hint' : 'live-declaration'}
             >
               {pending ? t('studio.starting') : t('studio.start')}
             </Button>
@@ -899,7 +873,7 @@ export function LiveStudio({
       step="room"
       frame={
         <>
-          <LiveVideo videoRef={videoRef} muted />
+          <LiveVideo videoRef={videoRef} muted onSize={keepUpright} />
           {reconnecting ? <LiveStatus>{t('studio.reconnecting')}</LiveStatus> : null}
           <LiveReactionsRise reactions={reactions} />
         </>

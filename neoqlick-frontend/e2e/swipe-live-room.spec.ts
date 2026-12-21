@@ -284,8 +284,10 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
 
     await test.step('the host goes live', async () => {
       await hostPage.getByLabel('Título del directo').fill('Charla de noche con un título largo');
-      await hostPage.getByLabel(/Soy mayor de 18 años, quien aparece consiente/).check();
-      await hostPage.getByLabel(/Entiendo que los espectadores podrían capturar/).check();
+      await expect(
+        hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
+      ).toBeVisible();
+      await expect(hostPage.locator('input[type="checkbox"], input[type="radio"]')).toHaveCount(0);
       await hostPage.getByRole('button', { name: 'Empezar directo' }).click();
       await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
       await expect(hostPage.getByText('ni el vídeo ni el audio se graban')).toBeVisible();
