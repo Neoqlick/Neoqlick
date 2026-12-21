@@ -2392,7 +2392,7 @@ Each step is its own pull request, checked in production before the next.
 
 1. **Measure** on a mid-range Android phone and an iPhone: sign-in from the installed app and back, since the account host is outside its window; time to change tab. If signing in cannot return to the installed app, stop: the sign-in of this host is designed again before step 2.
 2. **API and proxy:** the client `app`, the `shell` host, its cookies, `noindex`, the policies and the origin checks. The host has no DNS yet, so nobody reaches it.
-3. **Server:** DNS, certificate, Nginx. The certificate and the site are root steps, done by the owner.
+3. **Server:** DNS, certificate, Nginx, with `deploy/rtc-site.sh --site app` ("`app.neoqlick.com`" in `deploy/README.md`), run by the main session.
 4. **The bar, Create and Chats** on the app host.
 5. **Manifest, service worker and push** of the app host.
 6. **Redirects** of the members' pages from the app hosts, and the public pages' link to the app.
