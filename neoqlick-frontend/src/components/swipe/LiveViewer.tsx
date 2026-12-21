@@ -80,8 +80,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const [sheetOpen, setSheetOpen] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportBlock, setReportBlock] = useState(false);
-  // The bell's polling waits while a Live is on screen.
-  useRealtimeBusy();
+  // The bell's polling and the app host's bar wait while a Live is on screen, not on its last notice.
+  useRealtimeBusy(over === null);
   const [reported, setReported] = useState(false);
   const [attended, setAttended] = useState(false);
   const [endedAt, setEndedAt] = useState<number | null>(null);

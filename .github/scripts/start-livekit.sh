@@ -4,7 +4,7 @@
 # and the API reach it on the machine's own address, printed as LIVEKIT_IP for the next steps.
 #
 # Usage: LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... .github/scripts/start-livekit.sh
-# LIVEKIT_IP=... names another address: one of this machine's own, not loopback (LiveKit listens on it alone).
+# LIVEKIT_IP=... names another address: one of this machine's own, not loopback (its media listens there alone).
 # LIVEKIT_BIN=/path/to/livekit-server runs that program instead of the image (no Docker).
 set -eu
 : "${LIVEKIT_API_KEY:?}" "${LIVEKIT_API_SECRET:?}"

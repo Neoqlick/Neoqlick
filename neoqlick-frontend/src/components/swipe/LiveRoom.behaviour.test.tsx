@@ -769,6 +769,16 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(buttonWith('Swipe.live.viewer.report')).toBeUndefined();
   });
 
+  it.each(['ended', 'kicked'])('a viewer is in a Live only until it is %s', async (type) => {
+    const busy = () => document.documentElement.hasAttribute('data-nq-realtime');
+    const { ws } = await startViewer();
+    await say(ws, { type: 'ready', role: 'viewer', selfId: 'v', viewerCount: 1, hostOnline: true });
+    expect(busy()).toBe(true);
+    await say(ws, { type });
+    expect(text()).toContain(`Swipe.live.viewer.${type}`);
+    expect(busy()).toBe(false);
+  });
+
   it('someone who never got into the room is not offered a report for a Live that is gone', async () => {
     await startViewer(vi.fn().mockResolvedValue({ ok: false, reason: 'gone' }));
     await act(async () => {});
