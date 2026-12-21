@@ -25,6 +25,10 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 // The two pages are read for their viewport only.
+vi.mock('@/lib/live-media', () => {
+  const open = () => ({ close: vi.fn(), replaceVideo: vi.fn() });
+  return { broadcastLive: open, watchLive: open };
+});
 vi.mock('@/app/[locale]/swipe/live/actions', () => ({}));
 vi.mock('@/app/[locale]/swipe/Gate', () => ({}));
 vi.mock('@/lib/auth/session', () => ({}));
@@ -49,10 +53,6 @@ class FakeSocket {
     this.readyState = 3;
   }
 }
-class FakePeer {
-  connectionState = 'new';
-  close() {}
-}
 
 const STREAM = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -64,7 +64,12 @@ const STREAM = {
   mine: false,
   host: { nickname: 'Host_1', verified: true, photoId: 'p1' },
 };
-const TICKET = { ticket: 't', expiresIn: 30, role: 'host' as const, iceServers: [] };
+const TICKET = {
+  ticket: 't',
+  expiresIn: 30,
+  role: 'host' as const,
+  livekit: { url: 'wss://rtc.test', token: 'media-token' },
+};
 
 let page: HTMLDivElement;
 let host: HTMLElement;
@@ -73,7 +78,6 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal('WebSocket', FakeSocket);
-  vi.stubGlobal('RTCPeerConnection', FakePeer);
   Object.defineProperty(HTMLMediaElement.prototype, 'play', {
     configurable: true,
     value: vi.fn().mockResolvedValue(undefined),

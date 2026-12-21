@@ -1,7 +1,8 @@
 # Local development: the platform runs in Docker with hot reload.
 #   docker compose up --build        web :3000 · api :4000 (/docs) · db :5432 · Mailpit inbox :8025
 # Host ports can be changed in a git-ignored `.env` next to this file (API_PORT, DB_PORT,
-# SMTP_PORT, MAILPIT_PORT, WEB_PORT) when they clash with something else on your machine.
+# SMTP_PORT, MAILPIT_PORT, WEB_PORT) when they clash with something else on your machine. The media
+# server of Swipe's Lives uses 7885 (its API), 7895/tcp and 7896/udp, on this machine only.
 
 # Reinstalls dependencies into the node_modules volume when package-lock.json has changed since
 # the last install (the volume outlives image rebuilds), then runs the arguments as the command.
@@ -38,6 +39,42 @@ services:
       - "${SMTP_PORT:-1025}:1025" # SMTP
       - "${MAILPIT_PORT:-8025}:8025" # Web inbox
 
+  # The media server of Swipe's Lives, the version of production. Its keys are development-only
+  # placeholders, the same as the API's below. One node, no Redis, no TURN; browsers of this machine
+  # reach it on 127.0.0.1.
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    container_name: Neoqlick-LiveKit
+    restart: unless-stopped
+    environment:
+      LIVEKIT_KEYS: "dev-livekit-key: dev-livekit-secret-change-me-change-me-change-me"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        log_level: info
+        rtc:
+          udp_port: 7896
+          tcp_port: 7895
+          use_external_ip: false
+          node_ip: 127.0.0.1
+        turn:
+          enabled: false
+        room:
+          auto_create: false
+          empty_timeout: 60
+          departure_timeout: 30
+          enabled_codecs:
+            - mime: audio/opus
+            - mime: video/h264
+            - mime: video/vp8
+        webhook:
+          api_key: dev-livekit-key
+          urls:
+            - http://api:4000/v1/internal/livekit/webhook
+    ports:
+      - "127.0.0.1:7885:7880"
+      - "127.0.0.1:7895:7895/tcp"
+      - "127.0.0.1:7896:7896/udp"
+
   api:
     container_name: Neoqlick-Backend
     build:
@@ -67,6 +104,13 @@ services:
       WEBAUTHN_RP_ID: neoqlick.localhost
       # Development-only placeholder, same as .env.example. Production sets its own secret.
       JWT_ACCESS_SECRET: change-me-change-me-change-me-change-me-change-me-change-me
+      # The media server of Swipe's Lives (the `livekit` service above) and the key of the people's
+      # identities in it. Development-only placeholders; production sets its own.
+      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_PUBLIC_URL: ws://localhost:7885
+      LIVEKIT_API_KEY: dev-livekit-key
+      LIVEKIT_API_SECRET: dev-livekit-secret-change-me-change-me-change-me
+      SFU_IDENTITY_KEY: dev-sfu-identity-key-change-me-change-me
       # Satellite view: empty means off. Put a key in the git-ignored root .env to try it.
       ESRI_API_KEY: ${ESRI_API_KEY:-}
       ESRI_DAILY_TILE_CAP: ${ESRI_DAILY_TILE_CAP:-}
@@ -131,6 +175,8 @@ services:
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # The video chat's browsers open the API's WebSocket directly in development.
       VIDEOCHAT_WS_URL: ws://localhost:${API_PORT:-4000}/v1/videochat/ws
+      # The media server of Swipe's Lives, for the pages' Content Security Policy.
+      LIVEKIT_PUBLIC_URL: ws://localhost:7885
     command:
       - sh
       - -c

@@ -1,10 +1,10 @@
 name: Realtime
 
-# Real WebRTC through a real coturn, in a real browser. The
-# Playwright job of frontend.yml uses fake media and no TURN; this one starts coturn with the
-# SAME deploy/coturn/turnserver.conf as production, the API and the website, and drives two or more
-# Chromium instances with a fake camera: a 1:1 video chat relayed by coturn, a Swipe Live with its
-# viewers, the Live's cap, and a call that survives the loss of its WebSocket.
+# Real WebRTC in a real browser. This job starts coturn with the SAME deploy/coturn/turnserver.conf
+# as production, LiveKit in the version of production, the API and the website, and drives two or
+# more Chromium instances with a fake camera: a 1:1 video chat relayed by coturn, a Swipe Live with
+# its viewers through LiveKit (more than eight of them), and a call and a Live that survive the loss
+# of their WebSocket.
 #
 # Differences with production, on purpose: Swipe Live's page connects to `wss://<host>/ws`, which
 # Nginx forwards to the API, and the test process bridges it the same way (Origin, X-Real-IP,
@@ -19,6 +19,7 @@ on:
       - "neoqlick-frontend/**"
       - "deploy/coturn/**"
       - "docker-compose*.yml"
+      - ".github/scripts/start-livekit.sh"
       - ".github/workflows/realtime.yml"
   pull_request:
     paths:
@@ -26,6 +27,7 @@ on:
       - "neoqlick-frontend/**"
       - "deploy/coturn/**"
       - "docker-compose*.yml"
+      - ".github/scripts/start-livekit.sh"
       - ".github/workflows/realtime.yml"
   workflow_dispatch:
 
@@ -38,7 +40,7 @@ permissions:
 
 jobs:
   realtime:
-    name: Playwright (coturn + API + database + website)
+    name: Playwright (coturn + LiveKit + API + database + website)
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -67,6 +69,10 @@ jobs:
       # Dummy secrets: coturn and the API share the first; the second keys the opaque TURN usernames.
       TURN_SECRET: ci-turn-secret-0123456789abcdef
       TURN_USER_KEY: ci-turn-user-key-0123456789abcdef
+      # Dummy keys of the media server (LiveKit) and of the people's identities in it.
+      LIVEKIT_API_KEY: ci-livekit-key
+      LIVEKIT_API_SECRET: ci-livekit-secret-0123456789abcdef0123456789
+      SFU_IDENTITY_KEY: ci-sfu-identity-key-0123456789abcdef
 
     steps:
       - uses: actions/checkout@v7
@@ -118,6 +124,9 @@ jobs:
           ss -lun | grep ":3479\b"
           test "$(docker inspect -f '{{.State.Running}}' coturn)" = true
 
+      - name: Start LiveKit
+        run: .github/scripts/start-livekit.sh
+
       - name: Install the API's dependencies
         working-directory: neoqlick-backend
         run: npm ci
@@ -155,6 +164,8 @@ jobs:
         run: |
           # Browsers get these TURN servers in their tickets (UDP, the runner's address).
           export TURN_URLS="turn:${TURN_IP}:3479?transport=udp"
+          # The media server, on the runner's own address.
+          export LIVEKIT_URL=http://localhost:7885 LIVEKIT_PUBLIC_URL="ws://${LIVEKIT_IP}:7885"
           nohup npm start > /tmp/nq-rt/api.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
 
@@ -183,6 +194,7 @@ jobs:
           VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
           LEGAL_OWNER_NAME: Neoqlick E2E
         run: |
+          export LIVEKIT_PUBLIC_URL="ws://${LIVEKIT_IP}:7885"
           nohup npx next start --port 3100 > /tmp/nq-rt/web.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3100/en
 
@@ -194,9 +206,11 @@ jobs:
         working-directory: neoqlick-frontend
         run: npm run test:e2e-rt
 
-      - name: Keep coturn's log
+      - name: Keep the logs of coturn and LiveKit
         if: always()
-        run: docker logs coturn > /tmp/nq-rt/coturn.log 2>&1 || true
+        run: |
+          docker logs coturn > /tmp/nq-rt/coturn.log 2>&1 || true
+          docker logs livekit > /tmp/nq-rt/livekit.log 2>&1 || true
 
       - name: Keep the reports and the servers' logs
         if: failure()
@@ -210,7 +224,8 @@ jobs:
             /tmp/nq-rt/api.log
             /tmp/nq-rt/web.log
             /tmp/nq-rt/coturn.log
+            /tmp/nq-rt/livekit.log
 
-      - name: Stop coturn
+      - name: Stop coturn and LiveKit
         if: always()
-        run: docker rm -f coturn || true
+        run: docker rm -f coturn livekit || true

@@ -77,6 +77,8 @@ function openRoom(
     events.onLost(why);
   };
   room.on(RoomEvent.Disconnected, (reason) => lose(lossOf(reason)));
+  // `false`: LiveKit stops the local tracks by default, and the camera must outlive a lost room.
+  const leave = () => void room.disconnect(false);
   return {
     get over() {
       return state.over;
@@ -90,12 +92,12 @@ function openRoom(
         if (state.over) return;
         onError(error);
         lose('dropped');
-        void room.disconnect();
+        leave();
       }
     },
     close() {
       state.over = true;
-      void room.disconnect();
+      leave();
     },
   };
 }

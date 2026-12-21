@@ -207,6 +207,8 @@ services:
       NEXT_PUBLIC_SITE_URL: ${SITE_URL}
       ACCOUNT_URL: ${ACCOUNT_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.neoqlick.com/v1}
+      # Where browsers reach the media server of Swipe's Lives: the policy of the call apps allows it.
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-wss://rtc.neoqlick.com}
       # IndexNow: the website serves the key at /<key>.txt on Cruising's host; empty means no file.
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Analytics: the site proxies the tracker to this stack's own Umami (the `umami` service);

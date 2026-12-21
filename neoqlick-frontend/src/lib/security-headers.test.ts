@@ -96,6 +96,19 @@ describe('strictCsp', () => {
     }
   });
 
+  it('lets the call apps, and nobody else, reach the media server', () => {
+    const media = 'wss://rtc.neoqlick.com';
+    const connect = (app: string) =>
+      parse(strictCsp(context(app, { media }), NONCE))['connect-src'];
+    for (const app of ['swipe', 'videochat']) {
+      expect(connect(app)).toContain(media);
+      expect(connect(app)).toContain('https://rtc.neoqlick.com');
+    }
+    for (const app of ['cruising', 'portal', 'account', 'admin']) {
+      expect(connect(app)!.join(' ')).not.toContain('rtc.');
+    }
+  });
+
   it('adds sockets on another origin, and upgrades requests only over HTTPS', () => {
     const local = context('videochat', {
       origin: 'http://videochat.localhost:3000',

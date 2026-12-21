@@ -6,11 +6,13 @@ on:
     paths:
       - 'neoqlick-frontend/**'
       - 'neoqlick-backend/**'
+      - '.github/scripts/start-livekit.sh'
       - '.github/workflows/frontend.yml'
   pull_request:
     paths:
       - 'neoqlick-frontend/**'
       - 'neoqlick-backend/**'
+      - '.github/scripts/start-livekit.sh'
       - '.github/workflows/frontend.yml'
 
 concurrency:
@@ -110,7 +112,7 @@ jobs:
         run: npm test
 
   # The browser tests (neoqlick-frontend/e2e) against a real stack: PostgreSQL as a service (NODE_ENV=test keeps emails in a folder, so no mail server),
-  # the API built and started from neoqlick-backend, the website built with `next build` and started
+  # LiveKit in production's version for Swipe's Lives, the API built and started from neoqlick-backend, the website built with `next build` and started
   # with `next start`. Every secret is a dummy. *.localhost resolves to the runner in Chromium.
   e2e:
     name: Playwright (API + database + website)
@@ -142,6 +144,10 @@ jobs:
       # The website serves this as /<key>.txt on Cruising's host. The API is started without it, so no
       # job of the run can send a ping to the real IndexNow endpoint.
       E2E_INDEXNOW_KEY: 0123456789abcdef0123456789abcdef
+      # Dummy keys of the media server (LiveKit) and of the people's identities in it.
+      LIVEKIT_API_KEY: ci-livekit-key
+      LIVEKIT_API_SECRET: ci-livekit-secret-0123456789abcdef0123456789
+      SFU_IDENTITY_KEY: ci-sfu-identity-key-0123456789abcdef
 
     steps:
       - uses: actions/checkout@v7
@@ -158,6 +164,10 @@ jobs:
       - name: Resolve the Neoqlick hosts
         run: |
           echo "127.0.0.1 neoqlick.localhost account.neoqlick.localhost admin.neoqlick.localhost cruising.neoqlick.localhost swipe.neoqlick.localhost videochat.neoqlick.localhost app.neoqlick.localhost" | sudo tee -a /etc/hosts
+
+      - name: Start LiveKit
+        working-directory: .
+        run: .github/scripts/start-livekit.sh
 
       - name: Install the API's dependencies
         working-directory: neoqlick-backend
@@ -219,6 +229,8 @@ jobs:
           DISK_MIN_GB: '0'
         run: |
           mkdir -p "$MAIL_OUTBOX_DIR"
+          # The media server, on the runner's own address.
+          export LIVEKIT_URL=http://localhost:7885 LIVEKIT_PUBLIC_URL="ws://${LIVEKIT_IP}:7885"
           # Kept to start the API again with a different switch (the two-step verification run).
           export -p > /tmp/nq-e2e/api-env.sh
           nohup npm start > /tmp/nq-e2e/api.log 2>&1 &
@@ -248,6 +260,7 @@ jobs:
           LEGAL_OWNER_NAME: Neoqlick E2E
           INDEXNOW_KEY: ${{ env.E2E_INDEXNOW_KEY }}
         run: |
+          export LIVEKIT_PUBLIC_URL="ws://${LIVEKIT_IP}:7885"
           nohup npx next start --port 3000 > /tmp/nq-e2e/web.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3000/en
 
@@ -279,6 +292,11 @@ jobs:
           E2E_ENABLE_ADMIN_2FA: '1'
         run: npm run test:e2e -- --grep @admin-2fa
 
+      - name: Keep LiveKit's log
+        if: failure()
+        working-directory: .
+        run: docker logs livekit > /tmp/nq-e2e/livekit.log 2>&1 || true
+
       - name: Keep the reports and the servers' logs
         if: failure()
         uses: actions/upload-artifact@v7
@@ -290,3 +308,4 @@ jobs:
             neoqlick-frontend/test-results
             /tmp/nq-e2e/api.log
             /tmp/nq-e2e/web.log
+            /tmp/nq-e2e/livekit.log

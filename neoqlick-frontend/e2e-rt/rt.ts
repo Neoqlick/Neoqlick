@@ -29,6 +29,8 @@ export type PeerSummary = {
   localType: string | null;
   /** Type of the remote candidate of the selected pair. */
   remoteType: string | null;
+  /** Port of the remote candidate of the selected pair: whose door the media goes through. */
+  remotePort: number | null;
   /** `iceTransportPolicy` the product itself asked for (`all` when it set none). */
   requestedPolicy: string;
   /** `iceTransportPolicy` the connection really runs with. */
@@ -111,6 +113,7 @@ export function peers(page: Page): Promise<PeerSummary[]> {
           policy: pc.getConfiguration().iceTransportPolicy ?? 'all',
           localType: type(pair?.localCandidateId),
           remoteType: type(pair?.remoteCandidateId),
+          remotePort: Number(stats.get(String(pair?.remoteCandidateId ?? ''))?.port ?? 0) || null,
           framesDecoded,
         };
       }),

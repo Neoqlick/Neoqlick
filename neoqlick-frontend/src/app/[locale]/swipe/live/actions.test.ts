@@ -54,6 +54,23 @@ describe('Live Server Actions never trust the shape of their input', () => {
     });
   });
 
+  it('startLiveAction tells a full server from one that is off', async () => {
+    api.startLiveStream.mockRejectedValueOnce(
+      new ApiError(503, { title: 'Busy', code: 'LIVE_CAPACITY' }),
+    );
+    expect(await startLiveAction('en', good)).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.busy',
+    });
+    api.startLiveStream.mockRejectedValueOnce(
+      new ApiError(503, { title: 'Off', code: 'LIVE_UNAVAILABLE' }),
+    );
+    expect(await startLiveAction('en', good)).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.unavailable',
+    });
+  });
+
   it.each([
     null,
     undefined,

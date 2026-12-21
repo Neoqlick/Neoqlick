@@ -3,6 +3,29 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** The media rooms the page opened, with what a real one would say about them (`events`). */
+const rooms = vi.hoisted(
+  () =>
+    [] as {
+      access: { url: string; token: string };
+      source: () => unknown;
+      events: LiveMediaEvents;
+      close: ReturnType<typeof vi.fn>;
+      replaceVideo: ReturnType<typeof vi.fn>;
+    }[],
+);
+vi.mock('@/lib/live-media', () => {
+  const open = (
+    access: { url: string; token: string },
+    source: () => unknown,
+    events: LiveMediaEvents,
+  ) => {
+    const room = { access, source, events, close: vi.fn(), replaceVideo: vi.fn(async () => {}) };
+    rooms.push(room);
+    return room;
+  };
+  return { broadcastLive: open, watchLive: open };
+});
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
 }));
@@ -14,7 +37,8 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 
-import { LIVE_RECONNECT_MAX } from '@/lib/swipe-live';
+import type { LiveMediaEvents } from '@/lib/live-media';
+import { LIVE_RETRY_WAITS_MS } from '@/lib/swipe-live';
 import { LiveStudio } from './LiveStudio';
 import { LiveViewer } from './LiveViewer';
 
@@ -59,7 +83,7 @@ const STREAM = {
   mine: false,
   host: { nickname: 'Luna_22', verified: false, photoId: null },
 };
-const TICKET = { ticket: 'live-ticket', iceServers: [] };
+const TICKET = { ticket: 'live-ticket', livekit: { url: 'wss://rtc.test', token: 'media-token' } };
 
 let root: Root;
 let host: HTMLDivElement;
@@ -68,6 +92,12 @@ const advance = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms);
   });
 const text = () => host.textContent ?? '';
+/** The media plays and the chat is in: what a deploy of the API finds. */
+const playing = () =>
+  act(async () => {
+    rooms[0]!.events.onState('live');
+    FakeSocket.instances[0]!.serverSays({ type: 'ready' });
+  });
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -75,12 +105,7 @@ beforeEach(() => {
   });
   FakeSocket.instances = [];
   vi.stubGlobal('WebSocket', FakeSocket);
-  vi.stubGlobal(
-    'RTCPeerConnection',
-    class {
-      close() {}
-    },
-  );
+  rooms.length = 0;
   // happy-dom only takes a real MediaStream: keep whatever is assigned, as a browser does.
   Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
     configurable: true,
@@ -120,6 +145,7 @@ describe('a viewer when the API restarts (1012)', () => {
       );
     });
     await advance(0);
+    await playing();
   }
 
   it('waits 3 to 8 seconds for the first retry', async () => {
@@ -132,6 +158,9 @@ describe('a viewer when the API restarts (1012)', () => {
     expect(text()).toContain('viewer.reconnecting');
     await advance(200);
     expect(FakeSocket.instances).toHaveLength(2);
+    // The video never stopped: only the chat had to come back.
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0]!.close).not.toHaveBeenCalled();
   });
 
   it('a lost connection that is not a deploy retries after about a second', async () => {
@@ -141,26 +170,29 @@ describe('a viewer when the API restarts (1012)', () => {
     expect(FakeSocket.instances).toHaveLength(2);
   });
 
-  it(`keeps trying past LIVE_RECONNECT_MAX (${LIVE_RECONNECT_MAX}) tries for 3 minutes, and then ends`, async () => {
+  it('keeps trying for 3 minutes, past the usual tries, and then ends', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.01);
     await watch();
     await act(async () => FakeSocket.instances[0]!.closedBy(1012));
     // The API is still down: every ticket fails.
     ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
     await advance(100_000);
-    expect(ticketAction.mock.calls.length).toBeGreaterThan(LIVE_RECONNECT_MAX + 10);
+    expect(ticketAction.mock.calls.length).toBeGreaterThan(LIVE_RETRY_WAITS_MS.length + 6);
     expect(text()).toContain('viewer.reconnecting');
     expect(text()).not.toContain('viewer.ended');
     await advance(90_000);
     expect(text()).not.toContain('viewer.reconnecting');
   });
 
-  it('without a deploy the same failures end the Live after the usual two tries', async () => {
+  it('without a deploy the same failures end the Live after about a minute', async () => {
     await watch();
     await act(async () => FakeSocket.instances[0]!.closedBy(1006));
     ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
-    await advance(60_000);
-    expect(ticketAction.mock.calls.length).toBeLessThanOrEqual(LIVE_RECONNECT_MAX + 1);
+    await advance(50_000);
+    expect(text()).toContain('viewer.reconnecting');
+    await advance(10_000);
+    // The first ticket, and one for each wait.
+    expect(ticketAction).toHaveBeenCalledTimes(1 + LIVE_RETRY_WAITS_MS.length);
     expect(text()).not.toContain('viewer.reconnecting');
   });
 });
@@ -209,6 +241,7 @@ describe('a host when the API restarts (1012)', () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await advance(0);
+    await playing();
   }
 
   it('comes back on the restart schedule, not after the usual 1.2 seconds', async () => {
@@ -224,19 +257,19 @@ describe('a host when the API restarts (1012)', () => {
     expect(FakeSocket.instances).toHaveLength(2);
   });
 
-  it('keeps asking for a ticket while the API is down, past the usual two tries', async () => {
+  it('keeps asking for a ticket while the API is down, past the usual tries', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.01);
     ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
     await goLive();
     await act(async () => FakeSocket.instances[0]!.closedBy(1012));
     await advance(100_000);
-    expect(ticketAction.mock.calls.length).toBeGreaterThan(LIVE_RECONNECT_MAX + 10);
+    expect(ticketAction.mock.calls.length).toBeGreaterThan(LIVE_RETRY_WAITS_MS.length + 6);
     expect(text()).toContain('studio.reconnecting');
     await advance(90_000);
     expect(text()).not.toContain('studio.reconnecting');
   });
 
-  it.each(['gone', 'kicked', 'busy', 'unavailable'] as const)(
+  it.each(['gone', 'kicked'] as const)(
     'a final refusal (%s) during the backoff ends it at once, no retries for 3 minutes',
     async (reason) => {
       vi.spyOn(Math, 'random').mockReturnValue(0.01);
@@ -246,6 +279,20 @@ describe('a host when the API restarts (1012)', () => {
       await advance(100_000);
       expect(ticketAction).toHaveBeenCalledTimes(1);
       expect(text()).not.toContain('studio.reconnecting');
+    },
+  );
+
+  it.each(['busy', 'unavailable'] as const)(
+    'a media server that is starting again too (%s) does not end a Live that was on air',
+    async (reason) => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.01);
+      ticketAction.mockResolvedValueOnce({ ok: false, reason });
+      ticketAction.mockResolvedValue({ ok: true, ticket: TICKET });
+      await goLive();
+      await act(async () => FakeSocket.instances[0]!.closedBy(1012));
+      await advance(10_000);
+      expect(ticketAction).toHaveBeenCalledTimes(2);
+      expect(FakeSocket.instances).toHaveLength(2);
     },
   );
 });
