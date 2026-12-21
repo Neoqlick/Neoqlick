@@ -1832,8 +1832,6 @@
         "terms": "Per pubblicare nuovi Flash devi <link>accettare le regole di Swipe</link>. Nel frattempo puoi comunque vedere ed eliminare qui quelli che hai già pubblicato."
       },
       "form": {
-        "title": "Pubblica un Flash",
-        "explainTitle": "Come funziona",
         "facts": {
           "ends": "Termina 24 ore dopo la pubblicazione e non si può prolungare.",
           "audience": "Scegli chi può aprirlo, e se ogni persona può aprirlo una volta o quante volte vuole.",
@@ -1842,24 +1840,15 @@
           "names": "Finché dura, vedi in diretta chiunque lo apra, per nome (il suo @nome utente)."
         },
         "audience": {
-          "legend": "Chi può aprirlo",
           "DECK": {
-            "label": "Membri di Swipe i cui filtri corrispondono a te",
             "hint": "Persone su Swipe i cui filtri di ricerca (età, genere, paese) corrispondono al tuo profilo, compresi i tuoi match quando corrispondono anch’essi."
           },
           "MATCHES": {
-            "label": "Solo i miei match",
             "hint": "Solo le persone con cui hai fatto match."
           }
         },
         "mode": {
-          "legend": "Come si apre",
-          "WINDOW": {
-            "label": "Quante volte vogliono",
-            "hint": "Ogni persona può riaprirlo finché non termina."
-          },
           "ONCE": {
-            "label": "Una volta per persona",
             "hint": "Ogni persona può aprirlo una volta. Non si può riaprire, nemmeno se la connessione cade a metà."
           }
         },
@@ -4126,10 +4115,16 @@
       "title": "Condividi",
       "back": "Torna alla modifica",
       "altLabel": "Descrivi il tuo Flash per chi non può vederlo",
-      "altHint": "Fino a {max} caratteri. Gli screen reader lo leggono ad alta voce.",
+      "altHint": "Facoltativo. Fino a {max} caratteri. Gli screen reader lo leggono ad alta voce.",
       "altCount": "{count} di {max}",
       "altTooLong": "La descrizione è troppo lunga: il limite è di {max} caratteri.",
       "submit": "Condividi",
+      "matches": "Solo match",
+      "options": "Opzioni",
+      "once": "Visualizza una volta",
+      "onceOn": "«Visualizza una volta» attivo.",
+      "onceOff": "«Visualizza una volta» disattivato.",
+      "notice": "Dura 24 ore e chi lo apre può catturarlo. Condividendo confermi la dichiarazione contenuta nelle <link>condizioni d’uso</link>.",
       "uploading": "Caricamento… {percent} %",
       "processing": "Elaborazione…",
       "cancel": "Annulla",
@@ -4137,6 +4132,7 @@
       "notPublished": "Non è stato pubblicato. Riprova.",
       "published": "Il tuo Flash è online.",
       "retry": "Riprova",
+      "retryMatches": "Riprova, solo match",
       "retryIn": "Riprova tra {seconds} s",
       "acceptRules": "Apri le regole",
       "signIn": "Accedi",

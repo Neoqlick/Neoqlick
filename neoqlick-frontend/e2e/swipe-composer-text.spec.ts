@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inShareOptions } from './composer-share';
 import { testPng, uniquePng } from './images';
 import { sql } from './osm';
 import {
@@ -164,7 +165,9 @@ for (const screen of SCREENS) {
       await expect(elements(page)).toHaveCount(2);
       await page.getByRole('button', { name: 'Siguiente' }).click();
       // The description is filled from the text, until the person writes their own.
-      await expect(page.getByLabel(/Describe tu Flash/)).toHaveValue('Hola Neoqlick');
+      await inShareOptions(page, async () => {
+        await expect(page.getByLabel(/Describe tu Flash/)).toHaveValue('Hola Neoqlick');
+      });
       await page.getByRole('button', SHARE).click();
       await expect(page).toHaveURL(/\/es\/flash\/[0-9a-f-]{36}$/, { timeout: 60_000 });
       const sent = await posts();
@@ -298,7 +301,7 @@ test('the meter stops a Flash that covers too much, and publishing goes on once 
     await expect(next).toHaveAttribute('aria-disabled', 'true');
     // The button says it is not available (aria-disabled), so the click is forced past that check.
     await next.click({ force: true });
-    // Still in the editor: no share sheet, and nothing was sent.
+    // Still in the editor: no share step, and nothing was sent.
     await expect(page.getByRole('button', { name: 'Añadir texto' })).toBeVisible();
     expect(posts).toBe(0);
     await expect(page.getByRole('region', { name: 'Editar texto', exact: true })).toBeHidden();

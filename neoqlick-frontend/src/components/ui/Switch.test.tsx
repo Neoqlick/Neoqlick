@@ -27,6 +27,13 @@ describe('Switch', () => {
     expect(html).toContain('disabled=""');
   });
 
+  it('shows its label on a row that is all the target', () => {
+    const html = render(<Switch row id="o" label="View once" />);
+    expect(html).toMatch(/<label class="toggle row"><input/);
+    expect(html).toContain('<span class="text">View once</span>');
+    expect(html).not.toContain('visually-hidden');
+  });
+
   it('has no caption element when it has no reason', () => {
     expect(render(<Switch id="c" label="x" />)).not.toContain('caption');
   });

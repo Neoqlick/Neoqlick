@@ -19,6 +19,26 @@
   cursor: pointer;
 }
 
+/* A setting on a row of its own: the words at the left, the switch at the right. */
+.wide {
+  display: flex;
+  align-items: stretch;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.text {
+  order: -1;
+  font-weight: 600;
+  font-size: var(--text-ui);
+  color: var(--text);
+}
+
 .input {
   position: absolute;
   inset: 0;

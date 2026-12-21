@@ -1014,6 +1014,7 @@ function Stage({
       className={`${styles.root} ${state.held ? styles.held : ''}`}
       aria-label={t('label')}
       data-tabbar-hidden
+      data-night-layer
       data-phase={state.phase}
       data-held={state.held}
       data-paused={state.paused}

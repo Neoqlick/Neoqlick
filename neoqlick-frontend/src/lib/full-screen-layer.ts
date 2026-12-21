@@ -1,5 +1,8 @@
 import { useEffect, type RefObject } from 'react';
 
+/** Next's announcer says where the person has arrived: it shows nothing and is never silenced. */
+const UNTOUCHED = ['SCRIPT', 'STYLE', 'LINK', 'NEXT-ROUTE-ANNOUNCER'];
+
 /**
  * Covers the page with a layer: the page behind stops scrolling, and everything around the layer
  * (the site's header, tab bar and footer, still in the document) is out of reach and out of the
@@ -14,7 +17,7 @@ function coverPage(root: HTMLElement | null): () => void {
     const parent: HTMLElement | null = node.parentElement;
     for (const sibling of parent?.children ?? []) {
       if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
-        if (['SCRIPT', 'STYLE', 'LINK'].includes(sibling.tagName)) continue;
+        if (UNTOUCHED.includes(sibling.tagName)) continue;
         sibling.inert = true;
         inerted.push([sibling, sibling.getAttribute('aria-hidden')]);
         sibling.setAttribute('aria-hidden', 'true');

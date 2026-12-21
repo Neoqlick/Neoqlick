@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { describeFlash, shareOptions } from './composer-share';
 import { testPng } from './images';
 import {
   createNeoqlickUser,
@@ -10,7 +11,7 @@ import {
 } from './helpers';
 
 /*
- * The Flash composer: the camera (a fake device), the gallery, the filter, the share sheet, the
+ * The Flash composer: the camera (a fake device), the gallery, the filter, the share step, the
  * upload through our own route, the errors by code and the discard question. The browser never
  * calls the API: every request it makes goes to the Swipe host.
  */
@@ -77,7 +78,7 @@ test('a photo from the camera, a filter and Share: the Flash is published throug
     await page.getByRole('button', { name: 'Siguiente' }).click();
     expect(posts).toEqual([]);
 
-    await page.getByLabel(/Describe tu Flash/).fill('Una prueba del compositor');
+    await describeFlash(page, 'Una prueba del compositor');
     await page.getByRole('button', { name: 'Compartir', exact: true }).click();
     await expect(page).toHaveURL(/\/es\/flash\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     expect(posts).toHaveLength(1);
@@ -206,15 +207,17 @@ test('with the camera blocked the gallery works, and each refusal is told by its
     answer = { status: 400, body: { code: 'CONTACT_SHARING' } };
     await page.getByRole('button', { name: 'Reintentar' }).click();
     await expect(alerts(page)).toContainText('Un Flash no puede incluir un teléfono');
-    // The refused field has the focus.
+    // The refused field is open, with the focus.
     await expect(page.getByLabel(/Describe tu Flash/)).toBeFocused();
     expect(sent).toBe(2);
 
     answer = { status: 400, body: { code: 'IMAGE_REFUSED' } };
     await page.getByLabel(/Describe tu Flash/).fill('otra');
-    await page.getByRole('button', { name: /Compartir|Reintentar/ }).click();
+    await shareOptions(page).getByRole('button', { name: 'Cerrar' }).click();
+    await page.getByRole('button', { name: 'Compartir', exact: true }).click();
     await expect(alerts(page)).toContainText('Esta imagen se retiró de Swipe');
-    await expect(page.getByRole('button', { name: 'Compartir', exact: true })).toBeDisabled();
+    for (const name of ['Compartir', 'Solo matches'])
+      await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
   } finally {
     await context.close();
     await deleteNeoqlickUser(request, user);
