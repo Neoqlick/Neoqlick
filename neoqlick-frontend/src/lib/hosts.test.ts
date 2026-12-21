@@ -22,6 +22,12 @@ describe('lib/hosts', () => {
     ['account.neoqlick.com', 'account'],
     ['ACCOUNT.Neoqlick.com', 'account'],
     ['admin.neoqlick.com', 'admin'],
+    ['app.neoqlick.com', 'shell'],
+    ['APP.neoqlick.com:443', 'shell'],
+    // Only that name: neither one under it nor one that starts the same.
+    ['app.x.neoqlick.com', 'site'],
+    ['apps.neoqlick.com', 'site'],
+    ['app.evil.test', 'portal'],
     ['meetings.neoqlick.com', 'site'],
     ['stats.neoqlick.com', 'site'],
     // Not a subdomain of ours: nothing to route, the portal's defaults apply.
@@ -39,5 +45,6 @@ describe('lib/hosts', () => {
     expect(classifyHost('cruising.neoqlick.localhost:3000', dev).kind).toBe('app');
     expect(classifyHost('account.neoqlick.localhost:3000', dev).kind).toBe('account');
     expect(classifyHost('admin.neoqlick.localhost:3000', dev).kind).toBe('admin');
+    expect(classifyHost('app.neoqlick.localhost:3000', dev).kind).toBe('shell');
   });
 });

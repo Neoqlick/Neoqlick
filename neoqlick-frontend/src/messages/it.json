@@ -3801,6 +3801,7 @@
     },
     "clients": {
       "account": "Account Neoqlick",
+      "app": "Neoqlick",
       "site": "neoqlick.com"
     },
     "failed": {

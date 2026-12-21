@@ -12,13 +12,17 @@
  *    a session of its own.
  */
 import { ACCOUNT, accountHostFor, isAccountHost, isAdminHost, mainHostOf } from './account-host';
-import { classifyHost } from './hosts';
+import { SHELL_LABEL, classifyHost, isShellHost } from './hosts';
 import { localeFor, localeOf } from './locales';
+import { SHELL_HOME } from './shell-host';
 import { WEBAPPS, publicPath, webappForHost, type Webapp } from './webapps';
 
-/** The hosts that get sessions from the account host: the three apps. */
-export const SSO_CLIENTS = WEBAPPS;
-export type SsoClient = Webapp;
+/** The client the app host is (`app.neoqlick.com`): the three apps in one, so no app's name. */
+export const SHELL_CLIENT = SHELL_LABEL;
+
+/** The hosts that get sessions from the account host: the three apps' and the app host. */
+export const SSO_CLIENTS = [...WEBAPPS, SHELL_CLIENT] as const;
+export type SsoClient = Webapp | typeof SHELL_CLIENT;
 
 /** Prefix of the cookie that keeps one flow's state on the client host. */
 export const SSO_COOKIE_PREFIX = 'cq_sso_';
@@ -30,9 +34,9 @@ export function isSsoClient(value: unknown): value is SsoClient {
   return typeof value === 'string' && (SSO_CLIENTS as readonly string[]).includes(value);
 }
 
-/** The client a host is: the app for an app's host, null for every other host. */
+/** The client a host is: the app for an app's host, `app` for the app host, null for the others. */
 export function ssoClientForHost(host: string): SsoClient | null {
-  return webappForHost(host);
+  return isShellHost(host) ? SHELL_CLIENT : webappForHost(host);
 }
 
 /** A client's host next to the account host: never taken from a request's parameters. */
@@ -40,9 +44,9 @@ export function clientHost(client: SsoClient, anyHost: string): string {
   return `${client}.${mainHostOf(anyHost)}`;
 }
 
-/** The language a client's callback is in: the three apps speak all seven, like the account host. */
+/** The language a client's callback is in: every client speaks all seven, like the account host. */
 export function callbackLocale(client: SsoClient, locale: string): string {
-  return localeFor(client, locale);
+  return localeFor(client === SHELL_CLIENT ? 'shell' : client, locale);
 }
 
 /** The client's fixed callback, from the account host's own host and protocol. */
@@ -200,10 +204,11 @@ export async function startSso(input: {
 
 /**
  * Where the callback sends the person once signed in: the path they came from (as the short
- * address on the app's host), else the app's home.
+ * address on the app's host, whole on the app host, which keeps the app's folder), else the home.
  */
 export function landingPath(client: SsoClient, locale: string, returnTo: string): string {
   const path = safeReturnPath(returnTo, locale);
+  if (client === SHELL_CLIENT) return path ?? `/${locale}${SHELL_HOME}`;
   if (!path) return `/${locale}`;
   const rest = path.slice(locale.length + 1);
   return `/${locale}${publicPath(client, rest)}`;

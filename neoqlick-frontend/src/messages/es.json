@@ -339,6 +339,7 @@
     },
     "clients": {
       "account": "Cuenta de Neoqlick",
+      "app": "Neoqlick",
       "site": "neoqlick.com"
     },
     "failed": {

@@ -80,6 +80,13 @@ describe('the web app manifest', () => {
     expect(JSON.stringify(result)).not.toMatch(/codeqlick/i);
   });
 
+  it('is not there on the app host: 404, never the portal’s manifest', async () => {
+    onHost('app.neoqlick.com');
+    await expect(manifest()).rejects.toMatchObject({
+      digest: expect.stringContaining('404') as string,
+    });
+  });
+
   it('keeps the id every installed app already has', async () => {
     // An id is the app's identity: a new one installs a second app next to the first.
     const ids: Record<string, string | undefined> = {};

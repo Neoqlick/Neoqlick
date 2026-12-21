@@ -8,7 +8,8 @@ import { robotsDisallow } from '@/lib/robots-rules';
 
 /**
  * robots.txt of the host asking. The portal lists its own sitemap; the account and admin hosts
- * are never for search; each app's host lists its own sitemap and keeps its account-only pages out.
+ * are never for search; the app host (every answer of it is `noindex`) blocks nothing, because a
+ * crawler that may not read a page never sees its header, and has no sitemap; each app's host lists its own sitemap and keeps its account-only pages out.
  */
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const host = (await headers()).get('host');
@@ -16,6 +17,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   if (kind === 'account' || kind === 'admin') {
     return { rules: [{ userAgent: '*', disallow: '/' }] };
   }
+  if (kind === 'shell') return { rules: [{ userAgent: '*', allow: '/' }] };
   const app = webappForHost(host);
   if (app) {
     return {

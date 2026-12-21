@@ -6,6 +6,7 @@ import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import type { SwipeCard } from '@/lib/api/swipe';
 import { countryName } from '@/lib/cruising';
 import { photoFrame } from '@/lib/photo-frame';
+import { useOwnHost } from '@/i18n/webapp-context';
 import { profileFacts, swipeProfileHref } from '@/lib/swipe-profile';
 import {
   cardPhotoIds,
@@ -72,6 +73,7 @@ export function SwipeDeck({
   superLikesLeft,
   blur,
 }: SwipeDeckProps) {
+  const ownHost = useOwnHost();
   const t = useTranslations('Swipe.deck');
   const tp = useTranslations('Swipe.profileView');
   const tg = useTranslations('Swipe.genders');
@@ -533,7 +535,7 @@ export function SwipeDeck({
             {/* A real address (the middle button and "open in a new tab" work); a plain click opens the dialog. */}
             <a
               ref={profileLink}
-              href={swipeProfileHref(locale, card.nickname)}
+              href={swipeProfileHref(locale, card.nickname, ownHost)}
               className={styles.viewProfile}
               onClick={(event) => {
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;

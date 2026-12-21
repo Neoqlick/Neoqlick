@@ -34,6 +34,8 @@ import {
   swipeMeTab,
 } from '@/lib/swipe-me';
 import { hasLivePhoto } from '@/lib/swipe-photos';
+import { isShellHost } from '@/lib/hosts';
+import { requestHost } from '@/lib/request-host';
 import { requestWebapp } from '@/lib/webapp-request';
 import { uploadAlbumPhotoAction, uploadPhotoAction } from '../actions';
 import { loadSwipeMe, swipeMeMetadata } from './shell';
@@ -78,7 +80,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
     interests: profile.interests,
     gender: profile.gender,
   });
-  const seeIt = seeItHref(profile.nickname);
+  const seeIt = seeItHref(profile.nickname, isShellHost(await requestHost()) ? locale : undefined);
 
   const inTab = photos ? photosOfTab(photos, tab) : [];
   const anyMarked = photos ? photos.some(hasOldMark) : false;

@@ -11,7 +11,7 @@ import { isAccountHost } from '@/lib/account-host';
 import { createSsoCode, getAccountProfile } from '@/lib/api/auth';
 import { isApiError } from '@/lib/api/errors';
 import { getCurrentUser } from '@/lib/auth/session';
-import { callbackUrl, parseAuthorizeQuery } from '@/lib/sso';
+import { callbackUrl, parseAuthorizeQuery, SHELL_CLIENT } from '@/lib/sso';
 import { Page } from '@/components/ui/Page';
 
 type PageProps = {
@@ -56,10 +56,11 @@ export default async function AuthorizePage({ params, searchParams }: PageProps)
 
   // Back here after signing in: this very address, as a path of the account host.
   const self = `/${locale}/authorize?${query.toString()}`;
+  // The app host is no app: signing up or completing an account from it names none.
+  const app = authorize.client === SHELL_CLIENT ? '' : `&app=${authorize.client}`;
   const signIn = (): never => {
     if (!authorize.register) redirect(`/${locale}/login?next=${encodeURIComponent(self)}`);
-    const app = authorize.client;
-    redirect(`/${locale}/register?next=${encodeURIComponent(self)}${app ? `&app=${app}` : ''}`);
+    redirect(`/${locale}/register?next=${encodeURIComponent(self)}${app}`);
   };
 
   if (!(await getCurrentUser())) signIn();
@@ -68,7 +69,7 @@ export default async function AuthorizePage({ params, searchParams }: PageProps)
   // back here. The admin panel is not a client of this flow.
   try {
     if ((await getAccountProfile()).missing.length > 0) {
-      redirect(`/${locale}/complete?next=${encodeURIComponent(self)}&app=${authorize.client}`);
+      redirect(`/${locale}/complete?next=${encodeURIComponent(self)}${app}`);
     }
   } catch (error) {
     if (isApiError(error) && error.status === 401) signIn();

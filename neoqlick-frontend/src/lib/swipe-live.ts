@@ -1,4 +1,5 @@
 /** Pure constants and helpers for Swipe Live broadcasts. */
+import { appSocketPath } from './app-socket';
 
 export const LIVE_TITLE_MAX = 80;
 export const LIVE_COMMENT_MAX = 200;
@@ -111,8 +112,11 @@ export function shouldKeepLivePeer(
   return false;
 }
 
-/** Resolves the Swipe Live WebSocket URL for the current browser origin. */
-export function swipeLiveWsUrl(override?: string | null): string {
+/**
+ * Resolves the Swipe Live WebSocket URL for the current browser origin. `ownHost` is false on the
+ * app host, where the path has the app's name (`appSocketPath`).
+ */
+export function swipeLiveWsUrl(override?: string | null, ownHost = true): string {
   if (override) return override;
   if (typeof window === 'undefined') return '';
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -120,5 +124,5 @@ export function swipeLiveWsUrl(override?: string | null): string {
   if (window.location.port === '3000') {
     return `${proto}//${window.location.hostname}:4000/v1/swipe/ws`;
   }
-  return `${proto}//${window.location.host}/ws`;
+  return `${proto}//${window.location.host}${appSocketPath('swipe', ownHost)}`;
 }

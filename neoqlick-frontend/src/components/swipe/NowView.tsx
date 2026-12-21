@@ -15,6 +15,7 @@ import {
   type NowDuration,
   type NowIntention,
 } from '@/lib/swipe-now';
+import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { ReportForm } from './ReportForm';
 import { Button } from '@/components/ui/Button';
@@ -67,6 +68,7 @@ export function NowView({
   interestAction,
   reportAction,
 }: NowViewProps) {
+  const ownHost = useOwnHost();
   const t = useTranslations('Swipe.now');
   const tv = useTranslations('Swipe');
   const tg = useTranslations('Swipe.genders');
@@ -376,7 +378,7 @@ export function NowView({
                       <div className={styles.cardHead}>
                         <h3 className={styles.name}>
                           <a
-                            href={swipeProfileHref(locale, card.nickname)}
+                            href={swipeProfileHref(locale, card.nickname, ownHost)}
                             className={styles.nameLink}
                           >
                             {card.nickname}

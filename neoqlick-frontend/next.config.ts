@@ -1,7 +1,13 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { INDEXNOW_FILE_SOURCE } from './src/lib/indexnow-source';
-import { CALL_APPS, LOCATING_APPS, securityHeaders } from './src/lib/security-headers';
+import {
+  CALL_APPS,
+  LOCATING_APPS,
+  permissionsPolicy,
+  securityHeaders,
+} from './src/lib/security-headers';
+import { SHELL_LABEL } from './src/lib/hosts';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
@@ -9,7 +15,8 @@ const production = process.env.NODE_ENV === 'production';
 
 /**
  * Every path. The Content Security Policy is the proxy's (it needs a nonce per response); these are the rest, the same on every host but the Permissions-Policy of the
- * apps that make calls or locate the device.
+ * apps that make calls or locate the device. An app is told by its host, or by its folder on the
+ * app host.
  */
 const PAGES = '/:path*';
 /** Apps whose host gets its own Permissions-Policy: videochat.neoqlick.com, cruising.localhost… */
@@ -57,6 +64,19 @@ const nextConfig: NextConfig = {
         has: [{ type: 'host' as const, value: appHost(app) }],
         headers: securityHeaders(app, production),
       })),
+      // The app host serves the three apps under their folders, so there the Permissions-Policy is
+      // the folder's app's (the last rule that sets a header wins). Nothing of it is for search: the
+      // proxy says so too, but files do not pass through it.
+      ...OWN_POLICY_APPS.map((app) => ({
+        source: `/:locale/${app}/:path*`,
+        has: [{ type: 'host' as const, value: appHost(SHELL_LABEL) }],
+        headers: [{ key: 'Permissions-Policy', value: permissionsPolicy(app) }],
+      })),
+      {
+        source: PAGES,
+        has: [{ type: 'host' as const, value: appHost(SHELL_LABEL) }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
       // Flash viewer pages: never cached, never indexed, `strict-origin` so
       // Server Action POSTs still carry a real Origin header.
       ...[

@@ -5,6 +5,8 @@ describe('the link to a person on Swipe', () => {
   it('is the short address, in lower case, with no language', () => {
     expect(swipeProfileHref('es', 'Ana_88')).toBe('/ana_88');
     expect(swipeProfileHref('en', 'ana_88')).toBe('/ana_88');
+    // The app host has no short addresses.
+    expect(swipeProfileHref('es', 'Ana_88', false)).toBe('/es/swipe/people/ana_88');
   });
 
   it('is the app’s own route, with the language, for a name that is a page of the host', () => {

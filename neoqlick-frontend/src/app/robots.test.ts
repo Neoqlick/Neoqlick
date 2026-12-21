@@ -182,6 +182,15 @@ describe('robots.txt', () => {
   });
 });
 
+describe('robots.txt of the app host', () => {
+  it('blocks nothing, so the noindex of every answer is read, and names no sitemap', async () => {
+    host.value = 'app.neoqlick.com';
+    const answer = await robots();
+    expect(answer).toEqual({ rules: [{ userAgent: '*', allow: '/' }] });
+    expect(await sitemap()).toEqual([]);
+  });
+});
+
 describe('what robots.txt allows', () => {
   const HOSTS = [
     'neoqlick.com',

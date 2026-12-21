@@ -15,6 +15,9 @@ describe('the hosts of neoqlick.com', () => {
     expect(hostApp('neoqlick.com')).toBe('portal');
     expect(hostApp('account.neoqlick.com')).toBe('account');
     expect(hostApp('admin.neoqlick.com')).toBe('admin');
+    // The app host is no app: what a page is of comes from its folder.
+    expect(hostApp('app.neoqlick.com')).toBe('shell');
+    expect(webappForHost('app.neoqlick.com')).toBeNull();
   });
 
   it('serves the portal, the account and the three apps in seven languages, the admin in two', () => {
@@ -23,6 +26,7 @@ describe('the hosts of neoqlick.com', () => {
     expect(requestLocales('/fr', hostApp('cruising.neoqlick.com'))).toHaveLength(7);
     expect(requestLocales('/fr', hostApp('swipe.neoqlick.com'))).toHaveLength(7);
     expect(requestLocales('/fr', hostApp('videochat.neoqlick.com'))).toHaveLength(7);
+    expect(requestLocales('/fr', hostApp('app.neoqlick.com'))).toHaveLength(7);
     expect(requestLocales('/fr', hostApp('admin.neoqlick.com'))).toHaveLength(2);
     expect(localeRedirect('/de/users', hostApp('admin.neoqlick.com'))).toBe('/en/users');
   });
@@ -135,7 +139,8 @@ describe('the admin host', () => {
 });
 
 describe('single sign-on', () => {
-  it('has clients only on app hosts (the portal has no session)', () => {
+  it('has clients only on the apps’ hosts and the app host (the portal has no session)', () => {
+    expect(ssoClientForHost('app.neoqlick.com')).toBe('app');
     expect(ssoClientForHost('cruising.neoqlick.com')).toBe('cruising');
     expect(ssoClientForHost('neoqlick.com')).toBeNull();
     expect(ssoClientForHost('account.neoqlick.com')).toBeNull();
@@ -147,7 +152,7 @@ describe('single sign-on', () => {
     );
   });
 
-  it('accepts only the three apps as clients', () => {
+  it('accepts only the three apps and the app host as clients', () => {
     const query = (client: string) =>
       new URLSearchParams({
         client,
@@ -156,6 +161,7 @@ describe('single sign-on', () => {
         code_challenge_method: 'S256',
       });
     expect(parseAuthorizeQuery(query('cruising'))?.client).toBe('cruising');
+    expect(parseAuthorizeQuery(query('app'))?.client).toBe('app');
     expect(parseAuthorizeQuery(query('site'))).toBeNull();
     expect(parseAuthorizeQuery(query('admin'))).toBeNull();
     expect(parseAuthorizeQuery(query('meetings'))).toBeNull();

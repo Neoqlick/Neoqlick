@@ -10,6 +10,8 @@ import { getAdultReasonText } from '@/lib/adult-reason';
 import { getVideochatStatus } from '@/lib/api/videochat';
 import { requireUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
+import { appSocketPath } from '@/lib/app-socket';
+import { isShellHost } from '@/lib/hosts';
 import { videochatMeHref } from '@/lib/videochat-me';
 import { VIDEOCHAT_TERMS_VERSION } from '@/lib/videochat-terms';
 import adult from '@/components/adult/adult.module.css';
@@ -28,13 +30,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The signaling WebSocket as this browser opens it: VIDEOCHAT_WS_URL when set, else
- * wss://<this host>/ws in production (Nginx → API), else the local API.
+ * wss://<this host>/ws in production (Nginx → API), else the local API. On the app host the
+ * path has the app's name (`appSocketPath`).
  */
 async function websocketUrl(): Promise<string> {
   if (env.VIDEOCHAT_WS_URL) return env.VIDEOCHAT_WS_URL;
   if (!env.isProduction) return 'ws://localhost:4000/v1/videochat/ws';
   const host = (await headers()).get('host');
-  return `wss://${host}/ws`;
+  return `wss://${host}${appSocketPath('videochat', !isShellHost(host))}`;
 }
 
 export default async function VideochatRoomPage({ params, searchParams }: PageProps) {

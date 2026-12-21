@@ -9,6 +9,7 @@ import {
   revokeOtherSessionsAction,
   revokeSessionAction,
 } from '@/lib/auth/actions';
+import { SHELL_CLIENT } from '@/lib/sso';
 import { WEBAPPS } from '@/lib/webapps';
 import { formatDateTime } from '@/lib/format';
 import { describeUserAgent } from '@/lib/user-agent';
@@ -17,7 +18,7 @@ import styles from './app.module.css';
 
 /**
  * "Where you're signed in": the account's live sessions, each with a sign-out button and the app
- * it belongs to (single sign-on gives each app of a browser its own session), then
+ * it belongs to (single sign-on gives each app of a browser, and the app host, a session), then
  * "Sign out of this device everywhere" and "Sign out of all devices".
  */
 export async function ActiveSessions({ locale }: { locale: AppLocale }) {
@@ -29,6 +30,7 @@ export async function ActiveSessions({ locale }: { locale: AppLocale }) {
   const clientLabel = (client: string | null) => {
     const app = WEBAPPS.find((name) => name === client);
     if (app) return tapps(`apps.${app}.name`);
+    if (client === SHELL_CLIENT) return ta('clients.app');
     return client === 'site' ? ta('clients.site') : ta('clients.account');
   };
 
