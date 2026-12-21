@@ -83,7 +83,8 @@ Neoqlick shares nothing with any other project: no database, API, accounts, toke
 |---|---|---|
 | `neoqlick.com`, `www.neoqlick.com` (301 to the apex) | Portal: the three apps, company details, contact, legal pages, safety contact page | none (public) |
 | `account.neoqlick.com` | Sign-up, sign-in, recovery and every account setting; the single sign-on authority ([Authentication](#authentication)) | its own |
-| `cruising.neoqlick.com`, `swipe.neoqlick.com`, `videochat.neoqlick.com` | The apps | its own, from single sign-on |
+| `cruising.neoqlick.com`, `swipe.neoqlick.com`, `videochat.neoqlick.com` | The apps. **Planned** ([One app host and the shared bar](#one-app-host-and-the-shared-bar)): only their public pages; the rest redirects to `app.neoqlick.com` | its own, from single sign-on (none once the redirects ship) |
+| `app.neoqlick.com` | **Planned** ([One app host and the shared bar](#one-app-host-and-the-shared-bar)): the signed-in screens of the three apps | its own, from single sign-on |
 | `admin.neoqlick.com` | The moderation panel ([Admin and moderation](#admin-and-moderation)) | its own (own sign-in page today; see [Authentication](#authentication)) |
 | `api.neoqlick.com` | The API, base path `/v1` | Bearer token |
 
@@ -268,7 +269,7 @@ sequenceDiagram
 - **Sessions:** `GET /auth/sessions` lists devices (one entry per app of a browser, labelled with the client); a device can be signed out, all others can, or all (`revoke-device` also ends the sessions made from it). Sessions and reset tokens are deleted 30 days after they expire.
 - **New-device email:** an interactive sign-in from a browser and system pair the account has not used in about 60 days emails the account (time, browser, system, IP, a link to the account host's security page). Not sent for sign-up, single sign-on exchanges or when the agent cannot be told.
 - **Single sign-on.** The account host is where people sign in; every other host gets its own session by an authorization-code flow with PKCE, never through a cookie shared by the parent domain.
-  - **Clients (`SSO_CLIENTS`, `common/sso-clients.ts`):** `cruising`, `swipe`, `videochat` and `admin`. The portal has no session; the account host is not a client. A client's callback is never read from a request: it is `<protocol>//<client host>/{locale}/auth/callback`, the client host derived from the account host.
+  - **Clients (`SSO_CLIENTS`, `common/sso-clients.ts`):** `cruising`, `swipe`, `videochat` and `admin`; `app` is planned ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). The portal has no session; the account host is not a client. A client's callback is never read from a request: it is `<protocol>//<client host>/{locale}/auth/callback`, the client host derived from the account host.
   - **Start (client host):** the proxy turns `/{locale}/login?next=…` into a redirect to `account.<main>/{locale}/authorize?client=…&state=…&code_challenge=…&code_challenge_method=S256`; `state` (32 random bytes) and the PKCE `code_verifier` live in the httpOnly cookie `cq_sso_<state prefix>` (10 minutes, this host only). The return path never leaves the client host.
   - **Authorize (account host):** refuses an unknown client or malformed `state`/challenge; without a session it sends the person to sign in (password, two-step verification or passkey: those steps exist only there); with one it asks for a code and redirects to the callback.
   - **Code:** `POST /auth/sso/codes { client, codeChallenge }` needs a live account session that itself did not come from single sign-on. The code is 32 random bytes, stored hashed, bound to user, client, challenge and parent session, valid 60 seconds, single use. 30 a minute.
@@ -2192,6 +2193,7 @@ The "Daily limit" column says which kinds count toward and are held by the perso
 
 - **`PushSubscription`** (`push_subscriptions`): `id`, `userId`, `endpoint` (unique), `p256dh`, `auth`, `originApp` (`AdultApp`: the app host whose service worker made it), `locale` (one of the six languages, the account's at that moment; the language of the generic text), `createdAt`, `lastAcceptedAt?`. At most **10 per person**; a new one past that deletes the oldest. The migration's copy may leave a person with more than 10 (Cruising's old table allowed 5, Swipe's and Videochat's 10 each, three tables in all); the switch trims them to 10, the oldest dropped, **and deletes the dropped endpoints from the three old tables too** (the migration's trim names them), so a revert does not bring them back. A subscription whose push service answers 404 or 410 is deleted at once.
 - **Why `originApp` exists.** A Web Push subscription belongs to the service worker of one origin. Cruising's, Swipe's and Videochat's hosts each have their own worker (`/cruising-sw.js`, `/swipe-sw.js`, `/videochat-sw.js`), so one browser gets one endpoint per host. The account host and the portal have no service worker and cannot make a subscription. The API cannot tell that three endpoints are one browser: no identifier is shared across origins, and none is invented, because that would be tracking.
+- **Planned change:** the app host has one worker for the three apps, so its devices follow the rule in [One app host and the shared bar](#one-app-host-and-the-shared-bar).
 - **The routing rule (owner, 2026-12-18): no fallback.** A notification of app X goes **only** to the person's subscriptions with `originApp = X`. A person who turned push on in Cruising and not in Swipe gets no Swipe push on the Cruising device. One origin gives one endpoint per browser, so this never duplicates, and it needs no guess about devices. A person who wants an app silent uses its toggle below; one who wants one device less removes it in the list of devices.
 - **An app's push switch** (`NotificationAppSetting`, `notification_app_settings`: `userId`, `app`, `pushOn`, unique per pair, default false; account host's page and the app) is separate from the per-kind rows and is the only thing the toggle changes. **Off** sets `pushOn = false` and deletes the person's devices with that `originApp`; **on** is done on the app's own host (only its worker can subscribe), and the subscribe call sets `pushOn = true`. **Per-kind choices are never reset** by subscribing, by a second device, by re-subscribing after a 404 or 410, or by the toggle: the kind rows (`push`, `centre`) change only when the person changes them (or the default-off kinds the screen offered, through `enableKinds`, which only writes `push = true` for those). A push needs the app's `pushOn`, the kind's `push` and a device of that origin. A device lost to a 404 or 410, or removed from the list of devices, leaves `pushOn` as it is. **A removal is never undone by the website.**
 - **What the apps' own rules read.** Cruising's alert rule (`alertChannel`) takes `hasPush` as "the person has `pushOn` for Cruising and a device with `originApp = CRUISING`" and the switch as "push is on for that alert's kind". As today: with a device the alert goes by push if the kind is on and by nothing if it is off; with no device it goes by the daily email when the member turned the email on (the email switches stay on the profile). Videochat's waiting and peak rules, and Swipe's, read their own app's devices and kinds the same way.
@@ -2299,6 +2301,7 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 **Built.** A control in every app's header to go to another Neoqlick app without signing in again, showing each app's unread count from [Notification centre and push across the apps](#notification-centre-and-push-across-the-apps). Before it, the menu drawer listed the other two apps as plain links with no counts and nothing sat in the header; the switcher grew that list. The bell and the switcher of a page listen to one shared feed (`components/notifications/counts-feed.ts`): one request a minute between them, and one when either asks (the panel opens, the page changes). Both read `GET /auth/apps` and `GET /notifications/unread` through one per-request call each (`lib/api/switcher.ts`), so a header and its drawer cost one call of each. Where the person has not entered the page's app, the route handler would refuse (403), so the panel keeps the counts of the first paint and does not ask again. The footer's links to the other apps are unchanged.
 
+- **Planned change:** the app host does not have the switcher, because the shared bar replaces it ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). The account host keeps it.
 - **Where.** The `AppHeader` of Cruising, Swipe and Videochat: a button "Neoqlick apps" in the header from 64rem, and the same list in the drawer below that width (the drawer's section is rebuilt on this component, so there is one). The account host has no header and no drawer: its button sits in the `AppShell` sidebar (the top bar on narrow screens) at every width, and the account site's "Apps" page is the way without JavaScript. The admin panel, which is not an app, has none; the portal's header has the plain list. The portal has no session ([Hosts](#hosts)): it shows the three apps as plain links with no counts and no split.
 - **What it lists, for a signed-in person.** First **the apps the person has entered** (from `GET /auth/apps`, the admin panel left out: it is not an app and keeps its link in the account menu), the current one marked `aria-current="true"` and not a link to itself, each with its name and its unread count (nothing when zero, "99+" above 99). Then an **"Explore"** group with the apps not entered, each a link to that app's landing, which asks for the rules and consent as any first visit does, with no count. Then "All apps" (the portal). An account with no entered app sees only "Explore".
 - **How it goes there.** A plain link to the app's home on its host and in the page's language, not prefetched (other hosts), with no query. The target host starts single sign-on in the proxy, the account host already has the session and redirects back with a code ([Authentication](#authentication)), so there is no sign-in step; if the account session has ended the person lands on the sign-in page, as on any host. Leaving a call or a Live asks first: those screens set the page's busy mark (`data-nq-realtime`) and the switcher's links ask for confirmation while it is set (the form guard `LeaveGuard` only covers unsaved forms and is not used). A recording screen, when one exists, sets the same mark.
@@ -2317,23 +2320,32 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 | Address | Signed out | Signed in |
 |---|---|---|
-| Public pages of the app hosts: landings, `/map`, `/places/…`, `/spots/…`, `/health/…`, the Videochat supporting pages, rules, takedown, legal pages | The page, as today | The same page, with a link to open it in the app |
-| Members' pages of the app hosts (deck, matches, messages, room, `/me/…`, profiles and the rest) | Redirect to the same page on the app host, which asks to sign in | Redirect to the same page on the app host |
+| Public pages of the app hosts (the list below) | The page, as today | The same page as signed out, with an "Open in Neoqlick" link to its route on the app host |
+| Every other page of the app hosts | Redirect to its route on the app host, which asks to sign in | Redirect to its route on the app host |
 | `app.neoqlick.com` | Sign-in through the account host, then the page asked for | The app |
 | `account.`, `admin.`, `api.` and the portal | No change | No change |
 
+- **The public pages, by app.** Cruising: `/`, `/map`, `/places` and its countries and cities, `/spots/<slug>`, `/health` and its cities, `/rules`, `/takedown`, `/terms-of-use`, `/privacy-policy`. Swipe: `/`, `/rules`, `/takedown`, `/terms-of-use`, `/privacy-policy`. Videochat: `/`, `/rules`, `/random-video-chat`, `/safe-video-chat`, `/gay-video-chat`. **Any page not on this list moves.** The list is one constant, and a test fails for a page folder that is neither on it nor covered by the redirect.
+- **Public pages have no session once the redirects ship.** What a member sees on them today (the map's presence and alerts, the actions, reviews, meetups and room of a place, the meetups and visitors of a city) is on the same route of the app host (`/{locale}/cruising/map`, `/spots/<slug>`, `/places/…`), which is where the "Open in Neoqlick" link goes. The link is the same for everyone and does not depend on a session.
 - **Addresses on the app host keep the app's folder** (`/es/swipe/deck`, `/es/cruising/map`, `/es/videochat/room`), because the three apps repeat names (`/me`, `/rules`, `/notifications`). `/` opens Discover. The inbox is `/{locale}/chats`.
 - **Search does not change.** The four sitemaps, their addresses, canonicals, hreflang and IndexNow stay as they are. The app host has no sitemap and every answer carries `X-Robots-Tag: noindex`; its `robots.txt` does not block crawling, or the header would never be read. A page that also exists in public keeps its canonical on the public address.
 - **Shared links** (a place, a city, a health page) always copy the public address.
-- Redirects from the app hosts are temporary (307) until the last step, keep the path and the query, and apply only to page navigation, never to a form post or an upload in progress.
+- **Redirects add the app's folder.** `<app>.neoqlick.com/{locale}/<rest>` goes to `app.neoqlick.com/{locale}/<app>/<rest>`, with the query. A profile, `<app>.neoqlick.com/<username>`, goes to `app.neoqlick.com/{locale}/cruising/members/<username>` or `app.neoqlick.com/{locale}/swipe/people/<username>`, in the language the proxy chooses for that address today. The app host has no profile addresses at its root, because a username alone does not say which app it is of.
+- They are temporary (307) until the clean-up and apply only to page navigation, never to a form post, an image or an upload.
 
 ### Session, entry and privacy
 
-- `app` is a new single sign-on client, with the flow of [Authentication](#authentication): its own httpOnly cookies on its own host, never a cookie of the parent domain. Existing sessions of the app hosts stay valid until they expire; the first visit to the app host signs in silently through the account host.
-- **Entry stays per app.** One session does not mean one consent: a tab of an app the person has not entered opens that app's entry screen, and its rules, consent, terms version and suspension apply as today.
+- `app` is a new single sign-on client, with the flow of [Authentication](#authentication): its own httpOnly cookies on its own host, never a cookie of the parent domain. `SSO_CLIENTS` changes in the API and in the website, where the client of a host is no longer always one of the three apps. Existing sessions of the app hosts stay valid until they expire; the first visit to the app host signs in silently through the account host.
+- **Entry stays per app.** One session does not mean one consent: a tab of an app the person has not entered opens that app's entry screen, and its rules, consent, terms version and suspension apply as today, checked by the API on that app's routes; the host changes nothing.
 - **The bar is the same for everyone** and never shows which apps a person has entered. No route, page or header tells anyone else.
-- **Push.** The app host has one service worker, so one device has one subscription. Each app's push switch, the per-kind choices, quiet hours and the discreet text stay as they are: an app whose switch is off sends nothing, also to this device. Subscriptions made on the app hosts keep working; when a browser subscribes on the app host, the website asks to turn the old ones off so that nothing arrives twice.
-- The installed app is called "Neoqlick" and its icon is the Neoqlick one, so the home screen does not name an app.
+- **Push.** The app host has one service worker, so one browser has one subscription for the three apps.
+  - `PushSubscription` gains `appHost` (boolean, default false). On an app host's device it is false and nothing changes. On the app host's device it is true, and `originApp` is the app whose switch was turned on when it was made.
+  - **Routing:** a notification of app X goes to the person's devices with `originApp = X` and to those with `appHost = true`. X's switch, the kind, blocks and quiet hours are checked first, as today, so an app switched off sends nothing to any device. The rule that Cruising's alerts read (`hasPush`) counts both.
+  - **Switches:** turning X on from the app host sets X's `pushOn` and stores the device if it is new; a second app reuses the same row. Turning X off sets `pushOn = false` and deletes only the devices of X with `appHost = false`. A device of the app host is removed from the list of devices, on sign-out as today, or by the push service's 404 or 410.
+  - **Route:** `PUT /notifications/push/:app` takes `appHost`, filled by the website's server from the host it answers on, never from the browser.
+  - **No duplicates:** the website cannot read another host's subscription, so when the person turns push on in the app host and older devices exist, it lists them and offers to remove them, one by one, by id. Until then a browser with both may show a notification twice.
+  - **Going back:** the older code ignores the column and treats the row as a device of `originApp`.
+- The installed app is called "Neoqlick" and its icon is the Neoqlick one, so the home screen does not name an app; neither do its manifest, its offline page or its notifications.
 
 ### The bar
 
@@ -2346,6 +2358,7 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 | Chats | `/chats`, the list of [One inbox across the apps](#one-inbox-across-the-apps) | a count |
 
 - Under 64rem it is a bottom bar; from 64rem the same entries are in the header. Plain links with visible labels, `aria-current`, 44 px targets and safe-area padding; they work without JavaScript. Without it, Create opens a page with the same three links.
+- **Chats** is the combined list with its filters (all, Swipe, Cruising, unread only); each row says its app in text. The account host's `/inbox` and the "Inbox" links of the messages pages go there from the step that ships it.
 - The bar replaces Swipe's bottom bar and the app switcher on this host. The menu keeps only what the bar does not cover.
 
 | State | Bar |
@@ -2361,8 +2374,10 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 ### What must be ready on the app host
 
-- DNS, certificate and Nginx site, with the upload locations and limits of Swipe's and Cruising's sites; Content Security Policy and Permissions-Policy per route, never wider than the route has today.
-- The WebSocket origin checks accept the app host; media links and uploads work from it.
+- DNS, certificate and Nginx site, with the upload locations and limits of Swipe's and Cruising's sites; Content Security Policy and Permissions-Policy chosen by the route's app folder (today by the host), never wider than the route has today. The upload routes keep their addresses, because the folder is kept, and stay outside the proxy.
+- The account host's `form-action` and the list of the site's own origins include the app host, for the sign-on callback.
+- The WebSocket origin checks of Videochat, of Swipe's chat and of Lives accept the app host; media links and uploads work from it.
+- The host table gives it a kind of its own, `shell`: `app` already means one of the three apps' hosts there.
 - `GET /inbox` and the notification routes answer a session of the client `app`.
 - Tests that a host never serves another's private pages, and that no open redirect is possible through the new rules.
 
@@ -2370,19 +2385,21 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 Each step is its own pull request, checked in production before the next.
 
-1. **Measure** on a mid-range Android phone and an iPhone: sign-in from the installed app and back, since the account host is outside its window; time to change tab.
-2. **API and proxy:** the client `app`, the host kind, its cookies, `noindex`, the origin checks. The host is reachable and nothing links to it.
+1. **Measure** on a mid-range Android phone and an iPhone: sign-in from the installed app and back, since the account host is outside its window; time to change tab. If signing in cannot return to the installed app, stop: the sign-in of this host is designed again before step 2.
+2. **API and proxy:** the client `app`, the `shell` host, its cookies, `noindex`, the policies and the origin checks. The host has no DNS yet, so nobody reaches it.
 3. **Server:** DNS, certificate, Nginx. The certificate and the site are root steps, done by the owner.
 4. **The bar, Create and Chats** on the app host.
 5. **Manifest, service worker and push** of the app host.
-6. **Redirects** of the members' pages from the app hosts, and the public pages' link to the app. Undoing this step is one revert.
-7. **Clean-up:** the per-host bars, workers and manifests that nothing uses, after 30 days without problems.
+6. **Redirects** of the members' pages from the app hosts, and the public pages' link to the app.
+7. **Clean-up:** the per-host bars, workers and manifests that nothing uses, after 30 days without problems. The app hosts stop being single sign-on clients here.
+
+Steps 2, 4 and 6 are undone with one revert, step 3 by removing the site, and step 5 as its push rule says.
 
 ### Tests
 
 - Unit: host and route table for every page of the three apps, signed out and signed in; the bar's states above.
 - Playwright: sign in once and visit the five entries with no second sign-in; each state of the bar at 360, 390 and 1280 px in the seven languages; an app not entered shows its entry; a public page answers the same HTML head as before; the sitemaps do not change; every page of the app host is `noindex`.
-- API: a code for `app` is refused to another client and the reverse; push of an app switched off never reaches the app host's device.
+- API: a code for `app` is refused to another client and the reverse. Push: two apps on share one app host device; switching one off keeps the device and stops only that app; an older device of the same app still receives.
 
 ## Linked profiles
 
@@ -2515,6 +2532,7 @@ Small pull requests, each releasable at its own commit with CI green and no feat
 ### The inbox: rules
 
 - **It never joins identities.** (1) A row is one conversation of one app. Two conversations with the same name in two apps stay two rows: nothing groups them, merges them or marks them ("also in Swipe"), and nothing is shown that the apps do not already show the person (no photo, no badge, no age, no country). The name is each app's own, read from that app's profile (`SwipeProfile.nickname`, `CruisingProfile.nickname`), never a name taken from another app. (2) The other person learns nothing: the inbox writes nothing (no read mark, no log, no counter), so nobody can tell that it was opened. (3) It is the person's own: no route takes another person's id. (4) Only the apps the person has entered are listed; an app they have not entered has no rows, and `apps` reports it as `NOT_ENTERED` for the person's own page. Linked profiles ([Adult verification and shared safety](#adult-verification-and-shared-safety)) stay separate and optional: when they exist, they are the only way two names are shown as one person, and only with the owner of both profiles' consent.
+- **Planned change (owner, 2026-12-21):** the combined list becomes Chats on the app host ([One app host and the shared bar](#one-app-host-and-the-shared-bar)), which is the person's own screen for all the apps, so names from different apps appear in one list there. Every other rule of this section stays: rows are never joined, and no message text is shown.
 - **Where it lives: the account host.** The combined list is `account.neoqlick.com/inbox`, the one place that already holds the person's session for all apps and is not an app screen. **It is not shown inside an app's own host**: a screen shared in Cruising must not show names from Swipe, which is also why the app switcher shows counts and never names. Each app keeps its own messages page (`/<locale>/matches` on Swipe's host, `/<locale>/messages` on Cruising's) with only its own conversations, unchanged; that page gets a plain link "Inbox" (in the page's language, never "All messages", which would clash with Cruising's chat back link) to the account host's inbox, which names no app. **The link is shown to everyone who can see the page** (the page is already gated to people in that app) and costs no call and no condition, so its presence reveals nothing about the other app.
 - **Replying opens the app's chat.** The inbox has no reply box. Each row is a link to the conversation on its app's host (`swipe.neoqlick.com/<locale>/matches/<id>`, `cruising.neoqlick.com/<locale>/messages/<id>`: the public paths of an app host, which drop the app segment as [Host table and routing](#host-table-and-routing) says; absolute, not prefetched; the target host signs the person in as the app switcher does). This reuses each app's chat, its contact filter, its limits, its block and report buttons and its unread emails unchanged, and adds no second way to send a message that would have to repeat those checks.
 - **Read state stays per app.** Unread is each app's own mark (`readAAt` and `readBAt` of the row, compared with the partner's messages as the app's list does). The inbox only reads it; a conversation is marked read when it is opened in its app, as today, and that also marks the centre's `MESSAGE` entry of that conversation read ([Notification centre and push across the apps](#notification-centre-and-push-across-the-apps)). The inbox counts **conversations with unread messages**, and the centre and the switcher count entries; the two numbers need not match and the page does not claim they do. An unread count above 99 shows as "99+".
@@ -2987,6 +3005,8 @@ Why each page is where it is (the owner decided that the label stays only on exp
 The portal's home has a "Cities" block with the twelve cities that have the most places (ties by name) and how many each has, each a link to its page on Cruising's host in the page's language ("Cruising in Barcelona"), and a link to all places. The data is the public `GET /cruising/places`, read on the server, cached five minutes, with no visitor headers and a hard 2 s limit for the whole call (after a failure the API is not asked again for 20 s); when the API fails or answers no city, the block is left out and the page still answers 200. Every app's footer also links to the portal and to the other two apps (plain links, not prefetched, as they are other hosts), in the languages of the target host.
 
 ### Swipe social screens
+
+**Planned change:** on the app host the shared bar replaces Swipe's tab bar ([One app host and the shared bar](#one-app-host-and-the-shared-bar)).
 
 Under `swipe.neoqlick.com`; the route folder is `app/[locale]/swipe/…`. The website draws a tab only when `GET /swipe/me` says its feature is on (`social`); Flash screens (Create & My Flashes, circles & viewer, admin queues, notices & appeals, highlights) are built, as are the Now screens and the Live screens. Server calls to these routes set `forwardClientIp: true` so the API can limit per visitor.
 
