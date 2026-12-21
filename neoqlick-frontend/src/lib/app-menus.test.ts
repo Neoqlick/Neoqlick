@@ -7,6 +7,7 @@ import {
   cardAccountLinks,
   cruisingMenu,
   isCurrentPath,
+  shellMenu,
   swipeMenu,
   videochatMenu,
   type AppMenuConfig,
@@ -345,5 +346,72 @@ describe('the user card’s signed-out buttons', () => {
     expect(links.find((link) => link.id === 'register')?.href).toBe(
       '/register?next=%2Fes%2Fswipe%2Fdeck',
     );
+  });
+});
+
+describe('the menu of the app host', () => {
+  const context = { locale: 'es', siteUrl: 'https://neoqlick.com', legal: true };
+  const inside = { signedIn: true, entered: true };
+  const hrefs = (config: AppMenuConfig) => [
+    ...config.sections.flatMap((section) => section.items.map((item) => item.href)),
+    ...config.footer.map((item) => item.href),
+  ];
+
+  it('keeps what the bar does not cover, for the page’s app', () => {
+    expect(shape(shellMenu('cruising', inside, context))).toEqual({
+      discover: ['places', 'meetups', 'health'],
+      community: ['rooms', 'favorites', 'trips', 'notifications'],
+      me: ['my-spots'],
+    });
+    expect(shape(shellMenu('swipe', inside, context))).toEqual({ swipe: ['now', 'me'] });
+    expect(shape(shellMenu('videochat', inside, context))).toEqual({
+      videochat: ['room', 'contacts', 'me'],
+    });
+    // Before entering an app there is less of it, and a section with nothing is not drawn.
+    expect(shape(shellMenu('swipe', { signedIn: true }, context))).toEqual({ swipe: ['me'] });
+  });
+
+  it('has the links of the footers: the rules, the terms, privacy, the contact and the portal', () => {
+    const footer = (app: Webapp) => shellMenu(app, inside, context).footer.map((item) => item.href);
+    for (const app of ['cruising', 'swipe'] as const) {
+      expect(footer(app)).toEqual([
+        `/${app}/takedown`,
+        `/${app}/rules`,
+        `/${app}/terms-of-use`,
+        `/${app}/privacy-policy`,
+        'mailto:hello@neoqlick.com',
+        'https://neoqlick.com/es',
+      ]);
+    }
+    expect(footer('videochat')).toEqual([
+      '/videochat/rules',
+      'https://neoqlick.com/es/terms',
+      'https://neoqlick.com/es/privacy',
+      'mailto:hello@neoqlick.com',
+      'https://neoqlick.com/es',
+    ]);
+  });
+
+  it('names no app on a page of none, and has its legal links only when they exist', () => {
+    const menu = shellMenu(null, inside, context);
+    expect(menu.sections).toEqual([]);
+    expect(menu.profile).toBeNull();
+    expect(hrefs(menu)).toEqual([
+      'https://neoqlick.com/es/terms',
+      'https://neoqlick.com/es/privacy',
+      'mailto:hello@neoqlick.com',
+      'https://neoqlick.com/es',
+    ]);
+    expect(JSON.stringify(menu)).not.toMatch(/cruising|swipe|videochat/i);
+    expect(hrefs(shellMenu(null, inside, { ...context, legal: false }))).toHaveLength(2);
+  });
+
+  it('has nothing for the header or a second bar, and only messages that exist', () => {
+    for (const app of [...WEBAPPS, null]) {
+      const menu = shellMenu(app, inside, context);
+      expect(menu.main).toEqual([]);
+      expect(menu.tabs ?? []).toEqual([]);
+      for (const key of labels(menu)) expect(typeof message(key), key).toBe('string');
+    }
   });
 });

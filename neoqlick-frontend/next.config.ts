@@ -103,6 +103,14 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex' },
         ],
       })),
+      // The app host's Chats lists the same conversations, and its counts are the person's own.
+      {
+        source: '/:locale/chats/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      },
       // The switches of linked profiles reveal which apps a person uses: never cached, never indexed.
       ...['/:locale/account/linked-profiles', '/:locale/linked-profiles'].map((source) => ({
         source,

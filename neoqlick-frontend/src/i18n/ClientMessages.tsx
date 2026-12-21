@@ -43,19 +43,24 @@ export function pickMessages(all: Tree, paths: readonly string[]): Tree {
   return picked;
 }
 
-/** Hands Client Components below it the base paths plus `extra` (namespaces or `Namespace.part`). */
+/**
+ * Hands Client Components below it the base paths (`base`: the app host's frame has a smaller one)
+ * plus `extra` (namespaces or `Namespace.part`).
+ */
 export async function ClientMessages({
+  base = BASE_CLIENT_NAMESPACES,
   extra = [],
   locale,
   children,
 }: {
+  base?: readonly string[];
   extra?: readonly string[];
   /** Only where the request's locale isn't set (the root not-found page). */
   locale?: AppLocale;
   children: ReactNode;
 }) {
   const all = await getMessages(locale ? { locale } : undefined);
-  const messages = pickMessages(all as Tree, [...BASE_CLIENT_NAMESPACES, ...extra]);
+  const messages = pickMessages(all as Tree, [...base, ...extra]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       {children}

@@ -84,7 +84,7 @@ Neoqlick shares nothing with any other project: no database, API, accounts, toke
 | `neoqlick.com`, `www.neoqlick.com` (301 to the apex) | Portal: the three apps, company details, contact, legal pages, safety contact page | none (public) |
 | `account.neoqlick.com` | Sign-up, sign-in, recovery and every account setting; the single sign-on authority ([Authentication](#authentication)) | its own |
 | `cruising.neoqlick.com`, `swipe.neoqlick.com`, `videochat.neoqlick.com` | The apps. **Planned** ([One app host and the shared bar](#one-app-host-and-the-shared-bar)): only their public pages; the rest redirects to `app.neoqlick.com` | its own, from single sign-on (none once the redirects ship) |
-| `app.neoqlick.com` | The signed-in screens of the three apps ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). Routed by the website and accepted by the API; **no DNS yet**, so nobody reaches it | its own, from single sign-on |
+| `app.neoqlick.com` | The signed-in screens of the three apps ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). One bar for the three, Chats at `/{locale}/chats` and Create; nothing links to it yet | its own, from single sign-on |
 | `admin.neoqlick.com` | The moderation panel ([Admin and moderation](#admin-and-moderation)) | its own (own sign-in page today; see [Authentication](#authentication)) |
 | `api.neoqlick.com` | The API, base path `/v1` | Bearer token |
 
@@ -96,7 +96,7 @@ Old hosts of the product Neoqlick was split from are not served or redirected by
 
 `src/lib/hosts.ts` classifies every host from the request's host and `SITE_URL`: `portal` (the main host and anything that is not one of its subdomains), `account`, `admin`, `app` (the first label is one of `NEOQLICK_APPS`: `cruising`, `swipe`, `videochat`), `shell` (exactly `app.<main host>`, the app host) or `site` (any other subdomain, answered 404). `webapps.ts`, `account-host.ts`, `admin-host.ts`, `shell-host.ts` and `sso.ts` hold the per-kind rules; `src/proxy.ts` applies them; `src/proxy.test.ts` and `src/lib/routing.test.ts` pin them.
 
-- Route folders are `app/[locale]/{neoqlick,account,admin,cruising,swipe,videochat,auth}`. A host drops its folder name from its addresses: `videochat.neoqlick.com/es/room` is the route `/es/videochat/room`, `account.neoqlick.com/es/security` is `/es/account/security`, `admin.neoqlick.com/es/users` is `/es/admin/users`, `neoqlick.com/es/legal` is `/es/neoqlick/legal`. Old addresses that still carry the folder name redirect to the short ones.
+- Route folders are `app/[locale]/{neoqlick,account,admin,cruising,swipe,videochat,auth}`, and `(shell)` for the two pages of the app host that are no app's (`/{locale}/chats`, `/{locale}/create`; `SHELL_PAGES`). A host drops its folder name from its addresses: `videochat.neoqlick.com/es/room` is the route `/es/videochat/room`, `account.neoqlick.com/es/security` is `/es/account/security`, `admin.neoqlick.com/es/users` is `/es/admin/users`, `neoqlick.com/es/legal` is `/es/neoqlick/legal`. Old addresses that still carry the folder name redirect to the short ones.
 - On an app host, `/login` and `/register` go to the account host; the app's other auth pages (`forgot-password`, `reset-password`, `confirm-email`) redirect to the same address on the account host. The admin host serves its own `login` page and sends account recovery to the account host.
 - **Profile addresses.** A member's profile is at `<app host>/<username>` with no language in the address (`cruising.neoqlick.com/ana_88`); `PROFILE_ROUTES` in `src/lib/profile-address.ts` says which apps have one and the route it is (`cruising` → `members`), so Swipe's (a person's profile page, [Swipe](#swipe)) and Videochat's are one entry each; every app shows only its own, and a profile never exists for someone who has not entered that app (the page answers as before: [Cruising](#cruising)). The proxy reads a single segment of 3 to 20 of `A-Za-z0-9_` that is not a page address (`PAGE_ADDRESSES`: the app's folders, the shared and main-site sections, the apps' names, `robots`, `sitemap`, `manifest`, `avatar`, `api`, `_next`, `locales` and the static files of `public/`, and the pages of Swipe's and Videochat's hosts, planned ones included; a page always wins) as the profile route `/{locale}/<app>/members/<name>`. The language is the one the host's other addresses choose: the `NEXT_LOCALE` cookie, then `Accept-Language`, then English. Upper case redirects (308) to the lower-case address (names are stored lower-case), as does a trailing slash; the query is kept. The old addresses `/{locale}/members/<name>` and `/{locale}/cruising/members/<name>` redirect (308) to `/<name>` for every language, and `/{locale}/<name>` (what the language switcher writes) redirects (307) to it: both keep the address's language by setting a session `NEXT_LOCALE`, but only on a document navigation (`Sec-Fetch-Dest` absent or `document`), never on the router's prefetches and revalidations, which would overwrite a language just left. Every redirect of this feature is `Cache-Control: no-store` (a cached one would skip the cookie and outlive a page named like a member), and the profile and its redirects send `X-Robots-Tag: noindex, nofollow` (robots.txt's `/*/members` no longer covers them). Links to a profile are not prefetched: the address has no language, so the router's cache would hand one language's page to another. A name that equals a page address is refused to new usernames (`RESERVED_USERNAMES`, [One profile for the three apps](#one-profile-for-the-three-apps)); an account that already has one keeps its profile at the old address, which is then not redirected, and links to it use that one (`profileHref`). A test fails when a page is added at the root of a host without being reserved. Anything else on the host is as before, and the portal and the other hosts have no profile address.
 - The portal pages are `/` (the three apps as cards with an "18+" warning; a company block with the trade name, the operator's details and `hello@neoqlick.com`; legal links), `/legal`, `/privacy` (the account-level policy), `/terms` (the account terms) and `/safety-contact` (the trusted-contact page of Cruising's safety alerts, [Cruising](#cruising)). There is no contact form: the contact is the email address. The legal pages render only when `LEGAL_OWNER_NAME` is set. The legal operator is "Neoqlick", the trade name of the owner as a sole trader, taken from the `LEGAL_*` variables; if a company is created later, only the variables change. Terms are accepted at sign-up and again at each app's entry.
@@ -2343,7 +2343,7 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 **Built.** A control in every app's header to go to another Neoqlick app without signing in again, showing each app's unread count from [Notification centre and push across the apps](#notification-centre-and-push-across-the-apps). Before it, the menu drawer listed the other two apps as plain links with no counts and nothing sat in the header; the switcher grew that list. The bell and the switcher of a page listen to one shared feed (`components/notifications/counts-feed.ts`): one request a minute between them, and one when either asks (the panel opens, the page changes). Both read `GET /auth/apps` and `GET /notifications/unread` through one per-request call each (`lib/api/switcher.ts`), so a header and its drawer cost one call of each. Where the person has not entered the page's app, the route handler would refuse (403), so the panel keeps the counts of the first paint and does not ask again. The footer's links to the other apps are unchanged.
 
-- **Planned change:** the app host does not have the switcher, because the shared bar replaces it ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). The account host keeps it.
+- The app host does not have the switcher, because the shared bar replaces it ([One app host and the shared bar](#one-app-host-and-the-shared-bar)). The account host keeps it.
 - **Where.** The `AppHeader` of Cruising, Swipe and Videochat: a button "Neoqlick apps" in the header from 64rem, and the same list in the drawer below that width (the drawer's section is rebuilt on this component, so there is one). The account host has no header and no drawer: its button sits in the `AppShell` sidebar (the top bar on narrow screens) at every width, and the account site's "Apps" page is the way without JavaScript. The admin panel, which is not an app, has none; the portal's header has the plain list. The portal has no session ([Hosts](#hosts)): it shows the three apps as plain links with no counts and no split.
 - **What it lists, for a signed-in person.** First **the apps the person has entered** (from `GET /auth/apps`, the admin panel left out: it is not an app and keeps its link in the account menu), the current one marked `aria-current="true"` and not a link to itself, each with its name and its unread count (nothing when zero, "99+" above 99). Then an **"Explore"** group with the apps not entered, each a link to that app's landing, which asks for the rules and consent as any first visit does, with no count. Then "All apps" (the portal). An account with no entered app sees only "Explore".
 - **How it goes there.** A plain link to the app's home on its host and in the page's language, not prefetched (other hosts), with no query. The target host starts single sign-on in the proxy, the account host already has the session and redirects back with a code ([Authentication](#authentication)), so there is no sign-in step; if the account session has ended the person lands on the sign-in page, as on any host. Leaving a call or a Live asks first: those screens set the page's busy mark (`data-nq-realtime`) and the switcher's links ask for confirmation while it is set (the form guard `LeaveGuard` only covers unsaved forms and is not used). A recording screen, when one exists, sets the same mark.
@@ -2356,7 +2356,7 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 ## One app host and the shared bar
 
-**Status: the single sign-on client, the host's routing, its policies and the origin checks are built (build order, step 2); the host has no DNS and nothing links to it. The rest is planned.** Owner, 2026-12-21: Neoqlick is to feel like one app. Everything a person uses signed in moves to one host, `app.neoqlick.com`, with one bar: **Discover · Map · Create · Live · Chats**, and the profile at the top. The three app hosts keep the public pages. This replaces, for the signed-in screens only, the rule that each app has its own host. Why one host: each host is its own installed app (its manifest's scope is `/`), so a bar across hosts would take the person out of the installed app at every tab.
+**Status: built and live: the single sign-on client, the host's routing, its policies and the origin checks, the server, and the bar with Create and Chats (build order, steps 2 to 4). Nothing on the other hosts links to it yet. The rest is planned.** Owner, 2026-12-21: Neoqlick is to feel like one app. Everything a person uses signed in moves to one host, `app.neoqlick.com`, with one bar: **Discover · Map · Create · Live · Chats**, and the profile at the top. The three app hosts keep the public pages. This replaces, for the signed-in screens only, the rule that each app has its own host. Why one host: each host is its own installed app (its manifest's scope is `/`), so a bar across hosts would take the person out of the installed app at every tab.
 
 ### Which host serves what
 
@@ -2405,8 +2405,13 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 
 - Under 64rem it is a bottom bar; from 64rem the same entries are in the header. Plain links with visible labels, `aria-current`, 44 px targets and safe-area padding; they work without JavaScript. Without it, Create opens a page with the same three links.
 - **Chats shows only the apps the person has entered** (owner, 2026-12-21). Someone who uses Swipe and not Cruising sees a plain list of chats: no app filter, no app name on the rows, and no mention of Cruising, not even in the empty state. The same holds the other way round. With both entered, the list is combined, each row says its app in text, and the filters are all, Swipe, Cruising and unread only. It reads `apps` of `GET /inbox`: an app counts as entered in any state but `NOT_ENTERED`. In `TERMS` or `SUSPENDED` it has no rows, and the list shows one line instead, with a link to accept that app's new rules or to its suspension and appeal. With no app entered, the empty state names none and links to Discover.
-- The account host's `/inbox` and the "Inbox" links of the messages pages go there from the step that ships it.
+- The "Inbox" links of the messages pages go there on this host. On the other hosts they, and the account host's `/inbox`, stay as they are until the redirects step.
 - The bar replaces Swipe's bottom bar and the app switcher on this host. The menu keeps only what the bar does not cover.
+- **One header (built)** for the three apps, Chats and Create: the Neoqlick logo (to Discover) with no app name and no "18+" badge, the bar from 64rem, the bell, and the person's picture, which opens the menu. **No page footer on this host:** its links are in the menu, which has the sections of the page's app without what the bar covers, the account, the language, that app's removal form, rules, terms and privacy, the contact, the portal and signing out. On Chats and Create, which are no app's, the terms and privacy are the portal's and the menu names no app.
+- **The bell** counts the unread entries of every app the person has entered, and opens the notification centre of the page's app (the first one they have entered, on a page of an app they have not), with every app's entries when there is more than one. With no app entered there is no bell.
+- **The count of Chats** is the number of conversations with something unread, from one page of `GET /inbox?unread=true` (above 50 it shows "50+"). The bell and the bar share one route handler of this host, `/{locale}/chats/api/counts`, asked once a minute and when a page is shown again; a page load does not ask again, since the server has just counted.
+- **Every link of the header, the bar, Create and the rows of Chats is a plain `<a>` with a page load**, never the client router: the Permissions-Policy and the Content Security Policy are those of the document that was opened, so a page reached from the map by the router would have no camera.
+- **Links that led to an app's own host** stay on this one: the entries of the notification centre, the profile of the other app ("Also on"), Swipe's link to Cruising's safety timer, the rows of Chats and the way back from a conversation. Canonicals, structured data and what is meant to be shared keep the public address.
 
 | State | Bar |
 |---|---|
@@ -2418,6 +2423,41 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 | Account incomplete | Hidden; the completion page comes first |
 | Offline | Shown on the offline page |
 | Create, with no app of that action entered | The action opens that app's entry screen |
+
+How each is told, and what holds where the table is silent:
+
+| Case | What happens |
+|---|---|
+| In a call or a broadcast | The page has the realtime mark (`data-nq-realtime`): in the video chat from the search until the person leaves the room or its connection is over, "Stop" included (the camera is still on); in a Live for its host and its viewers. The bar is hidden at every width. The logo, the bell and the menu's links ask first ("You are in a call or a Live…"); the browser's own Back and closing the tab do not |
+| Flash viewer and composer, open conversation | The page has the mark `data-tabbar-hidden`. Hidden at every width. An open conversation has a "Back to Chats" link at its top |
+| The composer or a conversation behind an app's entry or a suspension | The entry or the suspension is shown, with the bar |
+| Account incomplete | The completion page is the account host's, which has no bar; signing in to this host goes through it first |
+| Offline | A page already open keeps its bar. The offline page, with the bar, comes with the service worker (step 5): until then a page load without a connection shows the browser's own error |
+| A text field has the focus on a touch screen | The bar steps aside for the keyboard, as Swipe's did |
+| A window under 20rem high | The bar is part of the page, under the header |
+| A page loaded before the deploy | It has its old header and footer until its next page load; its links work |
+| Something the header reads fails | It is not shown (a count, the bell); the bar is always drawn |
+
+| Page | Entry marked |
+|---|---|
+| The deck, Now, a person's Swipe page | Discover |
+| The map, a place, places, testing centres, meetups, city chats, trips, favourites, my spots, a member's Cruising page | Map |
+| Create, the Flash composer, going live, proposing a place | Create |
+| Videochat's home, room, contacts and guides; the Lives list and a Live | Live |
+| Chats, matches, a match, messages, a conversation | Chats |
+| My profile and its sections, settings, notifications, notices, rules and legal pages, My Flashes, the archive, a Highlight | None |
+
+The entry's own page says `aria-current="page"` and a page inside it `aria-current="true"`. The list is `lib/shell-bar.ts`, and a test fails on a page folder that is not in it.
+
+| Chats, by who looks | Filters | A row says | With no rows |
+|---|---|---|---|
+| Entered Swipe only, or Cruising only | None, and a filter in the address is ignored | The name, the count, "You replied" | How a chat starts in that app, with no app named |
+| Entered both | All, Swipe, Cruising, unread only | The same with the app first, in text | How a chat starts |
+| Entered neither | None | (no rows) | A sentence that names no app, and "Discover people" |
+| `TERMS` or `SUSPENDED` in an app they have entered | As above | (no rows of that app) | One line that names that app, with its link; no empty state when no other app is open |
+| The list cannot be read | None | (no rows) | An error that names no app, with "Refresh" |
+
+For a person of one app the other's name is nowhere in the page's HTML: not in the texts handed to the browser (the host has its own short list, `SHELL_BASE_NAMESPACES`), nor in the 404 page that travels in every page's payload. What is the same for everyone does hold the word: the addresses of the bar and of Create (`/cruising/map`) and the site's file names.
 
 ### What must be ready on the app host
 
@@ -2436,9 +2476,9 @@ Each step is its own pull request, checked in production before the next.
 
 1. **Measure** on a mid-range Android phone and an iPhone: sign-in from the installed app and back, since the account host is outside its window; time to change tab. If signing in cannot return to the installed app, stop: the sign-in of this host is designed again before step 2.
 2. **API and proxy:** the client `app`, the `shell` host, its cookies, `noindex`, the policies and the origin checks. The host has no DNS yet, so nobody reaches it.
-3. **Server:** DNS, certificate, Nginx, with `deploy/rtc-site.sh --site app` ("`app.neoqlick.com`" in `deploy/README.md`), run by the main session.
-4. **The bar, Create and Chats** on the app host.
-5. **Manifest, service worker and push** of the app host.
+3. **Server (done):** DNS, certificate, Nginx, with `deploy/rtc-site.sh --site app` ("`app.neoqlick.com`" in `deploy/README.md`), run by the main session.
+4. **The bar, Create and Chats** on the app host. **Built.**
+5. **Manifest, service worker and push** of the app host. **One app to install (owner, 2026-12-21):** the only app to install is Neoqlick, from `app.neoqlick.com`. The portal gets an "Open Neoqlick" button that leads there, and a person who has an older app installed (Cruising, Swipe, Videochat or the portal's) sees a notice in it to install the new one and remove the old.
 6. **Redirects** of the members' pages from the app hosts, and the public pages' link to the app.
 7. **Clean-up:** the per-host bars, workers and manifests that nothing uses, after 30 days without problems. A host's worker is removed only when no device with `appHost = false` remains for its app. The app hosts stop being single sign-on clients here.
 
@@ -2582,7 +2622,7 @@ Small pull requests, each releasable at its own commit with CI green and no feat
 ### The inbox: rules
 
 - **It never joins identities.** (1) A row is one conversation of one app. Two conversations with the same name in two apps stay two rows: nothing groups them, merges them or marks them ("also in Swipe"), and nothing is shown that the apps do not already show the person (no photo, no badge, no age, no country). The name is each app's own, read from that app's profile (`SwipeProfile.nickname`, `CruisingProfile.nickname`), never a name taken from another app. (2) The other person learns nothing: the inbox writes nothing (no read mark, no log, no counter), so nobody can tell that it was opened. (3) It is the person's own: no route takes another person's id. (4) Only the apps the person has entered are listed; an app they have not entered has no rows, and `apps` reports it as `NOT_ENTERED` for the person's own page. Linked profiles ([Adult verification and shared safety](#adult-verification-and-shared-safety)) stay separate and optional: when they exist, they are the only way two names are shown as one person, and only with the owner of both profiles' consent.
-- **Planned change (owner, 2026-12-21):** the combined list becomes Chats on the app host ([One app host and the shared bar](#one-app-host-and-the-shared-bar)), which is the person's own screen for all the apps, so names from different apps appear in one list there. Every other rule of this section stays: rows are never joined, and no message text is shown.
+- **On the app host (built; owner, 2026-12-21)** the combined list is Chats ([One app host and the shared bar](#one-app-host-and-the-shared-bar)), which is the person's own screen for all the apps, so names from different apps appear in one list there. Every other rule of this section stays: rows are never joined, and no message text is shown.
 - **Where it lives: the account host.** The combined list is `account.neoqlick.com/inbox`, the one place that already holds the person's session for all apps and is not an app screen. **It is not shown inside an app's own host**: a screen shared in Cruising must not show names from Swipe, which is also why the app switcher shows counts and never names. Each app keeps its own messages page (`/<locale>/matches` on Swipe's host, `/<locale>/messages` on Cruising's) with only its own conversations, unchanged; that page gets a plain link "Inbox" (in the page's language, never "All messages", which would clash with Cruising's chat back link) to the account host's inbox, which names no app. **The link is shown to everyone who can see the page** (the page is already gated to people in that app) and costs no call and no condition, so its presence reveals nothing about the other app.
 - **Replying opens the app's chat.** The inbox has no reply box. Each row is a link to the conversation on its app's host (`swipe.neoqlick.com/<locale>/matches/<id>`, `cruising.neoqlick.com/<locale>/messages/<id>`: the public paths of an app host, which drop the app segment as [Host table and routing](#host-table-and-routing) says; absolute, not prefetched; the target host signs the person in as the app switcher does). This reuses each app's chat, its contact filter, its limits, its block and report buttons and its unread emails unchanged, and adds no second way to send a message that would have to repeat those checks.
 - **Read state stays per app.** Unread is each app's own mark (`readAAt` and `readBAt` of the row, compared with the partner's messages as the app's list does). The inbox only reads it; a conversation is marked read when it is opened in its app, as today, and that also marks the centre's `MESSAGE` entry of that conversation read ([Notification centre and push across the apps](#notification-centre-and-push-across-the-apps)). The inbox counts **conversations with unread messages**, and the centre and the switcher count entries; the two numbers need not match and the page does not claim they do. An unread count above 99 shows as "99+".
@@ -2902,10 +2942,11 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 ```
 neoqlick-frontend/
   src/
-    app/                 [locale]/{neoqlick,account,admin,cruising,swipe,videochat,auth}, api/{csp-report,stats},
+    app/                 [locale]/{neoqlick,account,admin,cruising,swipe,videochat,auth}, [locale]/(shell)/{chats,create}
+                         (the app host's own pages), api/{csp-report,stats},
                          avatar/[file], manifest.ts, robots.ts, sitemap.ts, fonts.ts, layout.tsx
     components/          account, adult, app (header, footer, menus), brand, cruising, layout, markdown,
-                         neoqlick, seo, swipe, ui, videochat
+                         neoqlick, seo, shell (the app host's frame and bar), swipe, ui, videochat
     content/legal/       the legal texts per app and for the portal
     i18n/                routing, request, navigation, messages loading
     lib/                 hosts, webapps, account-host, admin-host, sso, locales, security-headers,
@@ -3056,7 +3097,7 @@ The portal's home has a "Cities" block with the twelve cities that have the most
 
 ### Swipe social screens
 
-**Planned change:** on the app host the shared bar replaces Swipe's tab bar ([One app host and the shared bar](#one-app-host-and-the-shared-bar)).
+On the app host the shared bar replaces Swipe's tab bar ([One app host and the shared bar](#one-app-host-and-the-shared-bar)).
 
 Under `swipe.neoqlick.com`; the route folder is `app/[locale]/swipe/…`. The website draws a tab only when `GET /swipe/me` says its feature is on (`social`); Flash screens (Create & My Flashes, circles & viewer, admin queues, notices & appeals, highlights) are built, as are the Now screens and the Live screens. Server calls to these routes set `forwardClientIp: true` so the API can limit per visitor.
 

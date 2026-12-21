@@ -22,6 +22,7 @@ import {
   type NotificationItem,
 } from '@/lib/notifications';
 import { markAllReadAction } from '@/lib/notifications-actions';
+import { onShellHost } from '@/lib/shell-request';
 import { webappUrl } from '@/lib/webapp-seo';
 import type { Webapp } from '@/lib/webapps';
 import { NotificationLink } from './NotificationLink';
@@ -46,9 +47,13 @@ export function entryText(t: Translator, item: NotificationItem): string | null 
   );
 }
 
-/** An entry's target on its own app's host: absolute, in a language the host speaks. */
-export function entryUrl(item: NotificationItem, locale: AppLocale): string {
+/**
+ * An entry's target: absolute on its own app's host, in a language the host speaks, or on the app
+ * host (`onShell`) its address there.
+ */
+export function entryUrl(item: NotificationItem, locale: AppLocale, onShell = false): string {
   const app = webApp(item.app);
+  if (onShell) return `/${locale}/${app}${notificationTarget(item)}`;
   return webappUrl(app, localeFor(app, locale), notificationTarget(item));
 }
 
@@ -75,6 +80,7 @@ export async function NotificationsCentre({
   const tp = await getTranslations({ locale, namespace: 'Pagination' });
   const base = notificationsHref(app);
   const href = (next: Partial<CentreFilter>) => centreHref(next, base);
+  const onShell = await onShellHost();
 
   let page: Awaited<ReturnType<typeof listNotifications>> | null = null;
   try {
@@ -178,7 +184,7 @@ export async function NotificationsCentre({
                   >
                     <NotificationLink
                       id={item.id}
-                      href={entryUrl(item, locale)}
+                      href={entryUrl(item, locale, onShell)}
                       read={item.read}
                       className={styles.link}
                     >

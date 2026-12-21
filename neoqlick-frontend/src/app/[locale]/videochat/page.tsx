@@ -14,6 +14,8 @@ import { VideochatGuides } from '@/components/videochat/SupportPage';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatOnline } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
+import { LIVES_HREF } from '@/lib/shell-bar';
+import { onShellHost } from '@/lib/shell-request';
 import { webappMetadata, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 import { VideochatArt } from '@/components/landing/VideochatArt';
@@ -48,6 +50,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function VideochatLandingPage({ params }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat.landing' });
+  const ts = await getTranslations({ locale, namespace: 'Shell' });
+  const onShell = await onShellHost();
   const user = await getCurrentUser();
   const room = `/${locale}/videochat/room`;
   const online = await getVideochatOnline();
@@ -83,7 +87,15 @@ export default async function VideochatLandingPage({ params }: PageProps) {
           actions={
             <>
               {user ? (
-                <Button href="/videochat/room">{t('enter')}</Button>
+                <>
+                  <Button href="/videochat/room">{t('enter')}</Button>
+                  {/* The bar's Live opens this page: the Lives list is one tap from it. */}
+                  {onShell ? (
+                    <Button href={`/${locale}${LIVES_HREF}`} external variant="secondary">
+                      {ts('livesLink')}
+                    </Button>
+                  ) : null}
+                </>
               ) : (
                 <LandingAccountButtons
                   registerLabel={t('createAccount')}

@@ -16,6 +16,8 @@ type AppMenuDrawerProps = {
   title: string;
   /** The signed-in person's small avatar, shown in the ☰ button (decorative: the name is in its label). */
   avatar?: ReactNode;
+  /** With an avatar, the button is the avatar alone, with no ☰ beside it. */
+  pictureOnly?: boolean;
   /** The panel's contents, rendered on the server. */
   children: ReactNode;
 };
@@ -30,6 +32,7 @@ export function AppMenuDrawer({
   closeLabel,
   title,
   avatar,
+  pictureOnly = false,
   children,
 }: AppMenuDrawerProps) {
   const dialogId = useId();
@@ -102,14 +105,18 @@ export function AppMenuDrawer({
       <button
         ref={triggerRef}
         type="button"
-        className={avatar ? `${styles.trigger} ${styles.triggerUser}` : styles.trigger}
+        className={
+          !avatar
+            ? styles.trigger
+            : `${styles.trigger} ${pictureOnly ? styles.triggerPicture : styles.triggerUser}`
+        }
         aria-label={openLabel}
         aria-expanded={open}
         aria-controls={dialogId}
         aria-haspopup="dialog"
         onClick={show}
       >
-        <Icon name="menu" size="lg" />
+        {avatar && pictureOnly ? null : <Icon name="menu" size="lg" />}
         {avatar ? (
           <span className={styles.triggerAvatar} aria-hidden="true">
             {avatar}

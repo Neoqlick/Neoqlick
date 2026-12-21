@@ -72,7 +72,7 @@ const CARDS: [file: string, selector: string, uses: string[]][] = [
     ['--card-radius', '--card-border', '--card-padding', '--card-shadow'],
   ],
   [
-    'app/[locale]/account/inbox/inbox.module.css',
+    'components/inbox/inbox.module.css',
     '.row',
     ['--card-radius', '--card-border', '--card-shadow'],
   ],

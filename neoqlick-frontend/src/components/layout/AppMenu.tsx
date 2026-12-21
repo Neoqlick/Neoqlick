@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
@@ -15,7 +16,6 @@ import {
 import { env } from '@/lib/env';
 import type { Webapp } from '@/lib/webapps';
 import { AppMenuDrawer, AppMenuLink } from './AppMenuDrawer';
-import { AppSwitcherSlot } from './AppSwitcherSlot';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import styles from './AppMenu.module.css';
 import { Icon } from '@/components/ui/Icon';
@@ -28,7 +28,8 @@ export const APP_MESSAGES: Record<Webapp, string> = {
 };
 
 type AppMenuProps = {
-  app: Webapp;
+  /** The page's app, or null on a page of none (the app host's Chats and Create). */
+  app: Webapp | null;
   locale: AppLocale;
   config: AppMenuConfig;
   /** The signed-in person, or null. */
@@ -37,6 +38,10 @@ type AppMenuProps = {
   verified?: boolean;
   /** The languages the switcher offers (Cruising's seven; else EN and ES). */
   locales?: readonly AppLocale[];
+  /** The app switcher's list, under the sections. */
+  switcher?: ReactNode;
+  /** Signed in, the button is the person's picture alone (the app host's header). */
+  pictureOnly?: boolean;
 };
 
 /**
@@ -53,16 +58,24 @@ function myAccountHref(locale: AppLocale): string {
 /**
  * The ☰ button and the drawer of a web app: the user card (who is signed in, the
  * app's profile and the account, or signing in and up), the app's sections from `config`, the
- * app switcher's list (below 64rem; the header has its button from there), then the rules, the language and signing out.
+ * app switcher's list (`switcher`), then the rules, the language and signing out.
  */
-export async function AppMenu({ app, locale, config, user, verified, locales }: AppMenuProps) {
+export async function AppMenu({
+  app,
+  locale,
+  config,
+  user,
+  verified,
+  locales,
+  switcher,
+  pictureOnly,
+}: AppMenuProps) {
   const intl = await getTranslations({ locale });
   // Keys come from each app's configuration (checked against en.json by app-menus.test.ts).
   const t = (key: string) => intl(key as never);
-  const ns = APP_MESSAGES[app];
 
   const link = (item: AppMenuItem, className: string) =>
-    item.external ? (
+    item.external || app === null ? (
       <a href={item.href} className={className}>
         {t(item.label)}
       </a>
@@ -92,7 +105,7 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
             </div>
           </div>
           <div className={styles.cardButtons}>
-            {config.profile ? (
+            {config.profile && app ? (
               <AppMenuLink href={config.profile.href} app={app} className={styles.cardPrimary}>
                 {t(config.profile.label)}
               </AppMenuLink>
@@ -104,7 +117,7 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
         </>
       ) : (
         <div className={styles.cardButtons}>
-          {cardAccountLinks(app, config).map(({ id, href }, index) => (
+          {cardAccountLinks(app ?? 'swipe', config).map(({ id, href }, index) => (
             <Link
               key={id}
               href={href}
@@ -123,28 +136,31 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
       openLabel={user ? intl('AppMenu.openFor', { name: user.name }) : t('AppMenu.open')}
       closeLabel={t('AppMenu.close')}
       title={t('AppMenu.title')}
+      pictureOnly={pictureOnly}
       avatar={user ? <Avatar file={user.avatar} name={user.name} size="sm" /> : null}
     >
       {card}
-      <nav className={styles.body} aria-label={t(`${ns}.brand`)}>
-        {config.sections.map((section) => (
-          <section
-            key={section.id}
-            className={styles.section}
-            aria-labelledby={`app-menu-${section.id}`}
-          >
-            <h2 id={`app-menu-${section.id}`} className={styles.heading}>
-              {t(section.heading)}
-            </h2>
-            <ul className={styles.list}>
-              {section.items.map((item) => (
-                <li key={item.id}>{link(item, styles.item)}</li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </nav>
-      <AppSwitcherSlot variant="list" current={app} locale={locale} user={user} />
+      {app && config.sections.length > 0 ? (
+        <nav className={styles.body} aria-label={t(`${APP_MESSAGES[app]}.brand`)}>
+          {config.sections.map((section) => (
+            <section
+              key={section.id}
+              className={styles.section}
+              aria-labelledby={`app-menu-${section.id}`}
+            >
+              <h2 id={`app-menu-${section.id}`} className={styles.heading}>
+                {t(section.heading)}
+              </h2>
+              <ul className={styles.list}>
+                {section.items.map((item) => (
+                  <li key={item.id}>{link(item, styles.item)}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </nav>
+      ) : null}
+      {switcher}
       <div className={styles.footer}>
         {config.footer.length > 0 ? (
           <ul className={styles.list}>
@@ -159,7 +175,7 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
           <form action={logoutAction} data-push-signout="">
             <input type="hidden" name="locale" value={locale} />
             <SubmitButton variant="secondary" size="sm" menuRow>
-              {t(`${ns}.signOut`)}
+              {t(app ? `${APP_MESSAGES[app]}.signOut` : 'App.logout')}
             </SubmitButton>
           </form>
         ) : null}

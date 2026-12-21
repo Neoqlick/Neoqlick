@@ -462,7 +462,7 @@
   /* Buttons within thumb reach: a bar held at the bottom of the screen, "Next" the widest. */
   .controls {
     position: sticky;
-    bottom: 0;
+    bottom: var(--bottom-bar, 0px);
     z-index: var(--z-menu);
     margin-inline: calc(-1 * var(--space-3));
     padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));

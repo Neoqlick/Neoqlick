@@ -107,14 +107,9 @@ test('one sign-in opens the three apps on the app host, each with its own entry'
     await expect(page).toHaveURL(`${app}/es/swipe/deck`);
 
     // Links keep the app's folder, and following one stays on this host.
-    const matches = page.locator('a[href$="/matches"]');
-    for (const href of await matches.evaluateAll((links) =>
-      links.map((link) => link.getAttribute('href')),
-    )) {
-      expect(href).toBe('/es/swipe/matches');
-    }
-    await matches.first().click();
-    await expect(page).toHaveURL(`${app}/es/swipe/matches`);
+    await page.getByRole('button', { name: /^Menú — / }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Ahora', exact: true }).click();
+    await expect(page).toHaveURL(`${app}/es/swipe/now`);
 
     // A person's page has no address at the root here: it is the app's route.
     await visit(page, '/es/swipe/me');
