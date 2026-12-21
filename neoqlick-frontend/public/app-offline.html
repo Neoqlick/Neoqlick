@@ -1,0 +1,241 @@
+<!doctype html>
+<!--
+  The app host's offline page, answered by its service worker (/app-sw.js) when a page cannot be
+  reached. It has every language and shows the one of <html lang>, which the worker writes from the
+  address that was asked for: a static page cannot know it, and this one runs no script.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Neoqlick</title>
+    <link rel="icon" href="/neoqlick/svg/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #160f2b;
+        font-family:
+          'IBM Plex Sans',
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        line-height: 1.5;
+      }
+      .page {
+        display: none;
+        min-height: 100vh;
+        min-height: 100dvh;
+        flex-direction: column;
+      }
+      [lang='en'] .page[lang='en'],
+      [lang='es'] .page[lang='es'],
+      [lang='fr'] .page[lang='fr'],
+      [lang='de'] .page[lang='de'],
+      [lang='it'] .page[lang='it'],
+      [lang='pt-PT'] .page[lang='pt-PT'],
+      [lang='pt-BR'] .page[lang='pt-BR'] {
+        display: flex;
+      }
+      main {
+        flex: 1;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: 2rem 1.5rem;
+        text-align: center;
+      }
+      h1 {
+        margin: 1rem 0 0.5rem;
+        font-family: Montserrat, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 1.6rem;
+      }
+      p {
+        margin: 0 0 1rem;
+        color: #4a4560;
+      }
+      a:focus-visible {
+        outline: 3px solid #160f2b;
+        outline-offset: -3px;
+      }
+      .retry {
+        padding: 0.65rem 1.25rem;
+        border-radius: 999px;
+        background: #7c3aed;
+        color: #ffffff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .retry:focus-visible {
+        outline-offset: 2px;
+      }
+      nav {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        border-top: 1px solid #eee8ef;
+        background: #ffffff;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      nav a {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 3.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.15rem;
+        color: #160f2b;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.2;
+        text-align: center;
+        text-decoration: none;
+      }
+      svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      @media (min-width: 64rem) {
+        nav {
+          order: -1;
+          position: static;
+          justify-content: center;
+          gap: 0.25rem;
+          border-top: 0;
+          border-bottom: 1px solid #eee8ef;
+          padding: 0.5rem;
+        }
+        nav a {
+          flex: 0 1 auto;
+          flex-direction: row;
+          gap: 0.5rem;
+          min-height: 2.75rem;
+          padding: 0 1rem;
+          font-size: 0.95rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page" lang="en">
+      <main>
+        <img src="/neoqlick/png/favicon-192.png" alt="" width="64" height="64" />
+        <h1>You're offline</h1>
+        <p>Check your connection and try again.</p>
+        <a class="retry" href="">Try again</a>
+      </main>
+      <nav aria-label="Neoqlick">
+        <a href="/en/swipe/deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/></svg>Discover</a>
+        <a href="/en/cruising/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Map</a>
+        <a href="/en/create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create</a>
+        <a href="/en/videochat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>Live</a>
+        <a href="/en/chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/></svg>Chats</a>
+      </nav>
+    </div>
+    <div class="page" lang="es">
+      <main>
+        <img src="/neoqlick/png/favicon-192.png" alt="" width="64" height="64" />
+        <h1>No tienes conexión</h1>
+        <p>Comprueba tu conexión y vuelve a intentarlo.</p>
+        <a class="retry" href="">Volver a intentarlo</a>
+      </main>
+      <nav aria-label="Neoqlick">
+        <a href="/es/swipe/deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/></svg>Descubrir</a>
+        <a href="/es/cruising/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mapa</a>
+        <a href="/es/create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear</a>
+        <a href="/es/videochat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>En directo</a>
+        <a href="/es/chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/></svg>Chats</a>
+      </nav>
+    </div>
+    <div class="page" lang="fr">
+      <main>
+        <img src="/neoqlick/png/favicon-192.png" alt="" width="64" height="64" />
+        <h1>Tu es hors ligne</h1>
+        <p>Vérifie ta connexion et réessaie.</p>
+        <a class="retry" href="">Réessayer</a>
+      </main>
+      <nav aria-label="Neoqlick">
+        <a href="/fr/swipe/deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/></svg>Découvrir</a>
+        <a href="/fr/cruising/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Carte</a>
+        <a href="/fr/create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Créer</a>
+        <a href="/fr/videochat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>En direct</a>
+        <a href="/fr/chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/></svg>Chats</a>
+      </nav>
+    </div>
+    <div class="page" lang="de">
+      <main>
+        <img src="/neoqlick/png/favicon-192.png" alt="" width="64" height="64" />
+        <h1>Du bist offline</h1>
+        <p>Prüfe deine Verbindung und versuche es erneut.</p>
+        <a class="retry" href="">Erneut versuchen</a>
+      </main>
+      <nav aria-label="Neoqlick">
+        <a href="/de/swipe/deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/></svg>Entdecken</a>
+        <a href="/de/cruising/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Karte</a>
+        <a href="/de/create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Erstellen</a>
+        <a href="/de/videochat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>Live</a>
+        <a href="/de/chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/></svg>Chats</a>
+      </nav>
+    </div>
+    <div class="page" lang="it">
+      <main>
+        <img src="/neoqlick/png/favicon-192.png" alt="" width="64" height="64" />
+        <h1>Sei offline</h1>
+        <p>Controlla la connessione e riprova.</p>
+        <a class="retry" href="">Riprova</a>
+      </main>
+      <nav aria-label="Neoqlick">
+        <a href="/it/swipe/deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/></svg>Scopri</a>
+        <a href="/it/cruising/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mappa</a>
+        <a href="/it/create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crea</a>
+        <a href="/it/videochat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>In diretta</a>
+        <a href="/it/chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/></svg>Chat</a>
+      </nav>
+    </div>
+    <div class="page" lang="pt-PT">
+      <main>
+        <img src="/neoqlick/png/favicon-192.png" alt="" width="64" height="64" />
+        <h1>Estás offline</h1>
+        <p>Verifica a tua ligação e tenta novamente.</p>
+        <a class="retry" href="">Tentar novamente</a>
+      </main>
+      <nav aria-label="Neoqlick">
+        <a href="/pt/swipe/deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/></svg>Descobrir</a>
+        <a href="/pt/cruising/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mapa</a>
+        <a href="/pt/create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar</a>
+        <a href="/pt/videochat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>Em direto</a>
+        <a href="/pt/chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/></svg>Chats</a>
+      </nav>
+    </div>
+    <div class="page" lang="pt-BR">
+      <main>
+        <img src="/neoqlick/png/favicon-192.png" alt="" width="64" height="64" />
+        <h1>Você está offline</h1>
+        <p>Verifique sua conexão e tente de novo.</p>
+        <a class="retry" href="">Tentar de novo</a>
+      </main>
+      <nav aria-label="Neoqlick">
+        <a href="/pt-br/swipe/deck"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="10" height="14" rx="2.5" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="14" rx="2.5" transform="rotate(10 15 11)"/></svg>Descobrir</a>
+        <a href="/pt-br/cruising/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mapa</a>
+        <a href="/pt-br/create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar</a>
+        <a href="/pt-br/videochat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>Ao vivo</a>
+        <a href="/pt-br/chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/></svg>Chats</a>
+      </nav>
+    </div>
+  </body>
+</html>

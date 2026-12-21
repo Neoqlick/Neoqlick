@@ -337,8 +337,13 @@ describe('the other hosts beside the app host', () => {
     ['account.neoqlick.com', '/es/swipe', '308 https://neoqlick.com/es/swipe'],
     ['cruising.neoqlick.com', '/es/app', 'rewrite /es/cruising/app'],
     // Chats and Create are the app host's: elsewhere those addresses are each host's own.
-    // (a member may be called `chats` there).
-    ['swipe.neoqlick.com', '/es/chats', '307 https://swipe.neoqlick.com/chats'],
+    // `chats` is no new member's name: an account that has it keeps its profile at the long route.
+    ['swipe.neoqlick.com', '/es/chats', 'rewrite /es/swipe/chats'],
+    [
+      'swipe.neoqlick.com',
+      '/es/people/chats',
+      '307 https://swipe.neoqlick.com/es/login?next=%2Fes%2Fswipe%2Fpeople%2Fchats',
+    ],
     ['swipe.neoqlick.com', '/es/chats/api/counts', 'rewrite /es/swipe/chats/api/counts'],
     ['neoqlick.com', '/es/chats', 'rewrite /es/neoqlick/chats'],
   ])('leaves %s%s as it was', async (host, path, expected) => {

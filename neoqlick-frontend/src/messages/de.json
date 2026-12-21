@@ -237,6 +237,12 @@
       "errorTitle": "Wir konnten deine Chats nicht laden"
     }
   },
+  "Install": {
+    "title": "Neoqlick installieren",
+    "ios": "Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
+    "button": "Installieren",
+    "old": "Neoqlick ist jetzt eine einzige App. Installiere sie und entferne diese hier."
+  },
   "Notifications": {
     "bell": "Benachrichtigungen",
     "bellUnread": "Benachrichtigungen, {count, plural, one {# ungelesen} other {# ungelesen}}",
@@ -302,7 +308,10 @@
     },
     "push": {
       "offHere": "Push ist für dein Konto eingeschaltet, auf diesem Gerät aber aus.",
-      "enableHere": "Auf diesem Gerät einschalten"
+      "enableHere": "Auf diesem Gerät einschalten",
+      "iosShared": "Auf dem iPhone installiere zuerst Neoqlick: Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
+      "turnOff": "Benachrichtigungen ausschalten",
+      "older": "Vielleicht bekommst du Benachrichtigungen doppelt. Entferne alte Apps, die du nicht nutzt:"
     },
     "settings": {
       "appTitle": "{app}: Benachrichtigungen",
@@ -310,7 +319,7 @@
       "pushOff": "Push-Benachrichtigungen sind für diese App ausgeschaltet.",
       "pushTurnOff": "Push für {app} ausschalten",
       "pushTurnOnIn": "Push für ein Gerät in {app} einschalten",
-      "pushOffDone": "Push ist aus und die Geräte dieser App wurden entfernt.",
+      "pushOffDone": "Push ist für diese App aus.",
       "centre": "Im Benachrichtigungscenter anzeigen",
       "push": "Einen Push an meine Geräte senden",
       "mandatory": "Wird immer angezeigt: Das sind Entscheidungen des Teams zu deinen Inhalten, deshalb lässt sich nur der Push ausschalten.",

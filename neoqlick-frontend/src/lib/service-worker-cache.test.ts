@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { stampBuildId } from '@/lib/build-id';
 
 /*
- * What the three service workers keep and answer, run as the browser runs them: each source is
+ * What the service workers keep and answer, run as the browser runs them: each source is
  * stamped like its route does and evaluated against a fake `self`, `caches` and `fetch`.
  */
 const APPS = [
@@ -36,6 +36,15 @@ const APPS = [
     old: ['neoqlick-videochat-shell-v1', 'neoqlick-videochat-shell-oldbuild'],
     other: ['neoqlick-swipe-shell-v1', 'neoqlick-cruising-shell-v3', 'unrelated'],
   },
+  {
+    name: 'app host',
+    file: 'app-sw-source.js',
+    origin: 'https://app.neoqlick.com',
+    offline: '/app-offline.html',
+    prefix: 'neoqlick-app-shell-',
+    old: ['neoqlick-app-shell-oldbuild'],
+    other: ['neoqlick-swipe-shell-v1', 'neoqlick-cruising-shell-v3', 'unrelated'],
+  },
 ] as const;
 
 type Handler = (event: unknown) => void;
@@ -43,7 +52,7 @@ type FakeRequest = { method: string; mode: string; url: string };
 
 function load(
   app: (typeof APPS)[number],
-  options: { existingCaches?: string[]; putFails?: boolean } = {},
+  options: { existingCaches?: string[]; putFails?: boolean; languages?: string[] } = {},
 ) {
   const source = stampBuildId(readFileSync(join(process.cwd(), 'public', app.file), 'utf8'), 'b1');
   const handlers = new Map<string, Handler>();
@@ -89,6 +98,7 @@ function load(
     clients: { claim: async () => undefined },
     location: { origin: app.origin },
     registration: {},
+    navigator: { languages: options.languages ?? [] },
   };
   vm.runInNewContext(source, { self, caches, fetch, URL, Response });
 
@@ -329,4 +339,41 @@ describe.each(APPS)('the $name worker', (app) => {
       'push',
     ]);
   });
+});
+
+describe('the app host’s offline page', () => {
+  const app = APPS.find(({ name }) => name === 'app host')!;
+  const page = readFileSync(join(process.cwd(), 'public', 'app-offline.html'), 'utf8');
+
+  async function langOf(path: string, languages: string[] = []) {
+    const worker = load(app, { languages });
+    await worker.lifecycle('install');
+    worker.store.get(`${app.prefix}b1`)!.set(app.origin + app.offline, new Response(page));
+    worker.network.online = false;
+    const html = await (await worker.request(path, { mode: 'navigate' }))!.text();
+    return /<html lang="([^"]+)">/.exec(html)?.[1];
+  }
+
+  it.each([
+    ['/es/swipe/deck', 'es'],
+    ['/pt/chats', 'pt-PT'],
+    ['/pt-br/cruising/map?x=1', 'pt-BR'],
+    ['/fr', 'fr'],
+  ])('speaks the language of the address: %s is %s', async (path, lang) => {
+    expect(await langOf(path, ['de-DE'])).toBe(lang);
+  });
+
+  it.each([
+    [['de-AT', 'en'], 'de'],
+    [['pt-BR'], 'pt-BR'],
+    [['pt-AO'], 'pt-PT'],
+    [['ja', 'it-IT'], 'it'],
+    [['ja'], 'en'],
+    [[], 'en'],
+  ])(
+    'at the root, where the installed app opens, speaks the browser’s: %j is %s',
+    async (languages, lang) => {
+      expect(await langOf('/', languages)).toBe(lang);
+    },
+  );
 });

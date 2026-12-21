@@ -1,8 +1,12 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { shellPushForgetAction } from '@/app/[locale]/(shell)/push-actions';
 import { Logo } from '@/components/brand/Logo';
+import { InstallNeoqlick } from '@/components/install/InstallNeoqlick';
 import { AppMenu } from '@/components/layout/AppMenu';
+import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { PushSignOut } from '@/components/notifications/PushSignOut';
 import { Page } from '@/components/ui/Page';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { SHELL_BASE_NAMESPACES, SHELL_NAMESPACES } from '@/i18n/client-namespaces';
@@ -52,6 +56,8 @@ export async function ShellFrame({
   children,
 }: ShellFrameProps) {
   const t = await getTranslations({ locale, namespace: 'Common' });
+  const ti = await getTranslations({ locale, namespace: 'Install' });
+  const tc = await getTranslations({ locale, namespace: 'Shell.create' });
   const [apps, unread, chats] = user
     ? await Promise.all([
         appsOnce().catch(() => null),
@@ -65,6 +71,8 @@ export async function ShellFrame({
 
   return (
     <div className={styles.frame}>
+      <AppServiceWorker script="/app-sw.js" />
+      {user ? <PushSignOut unsubscribeAction={shellPushForgetAction} /> : null}
       <ClientMessages base={SHELL_BASE_NAMESPACES} extra={SHELL_NAMESPACES}>
         <header className={styles.header} data-shell-header="">
           <a href={`/${locale}${SHELL_HOME}`} className={styles.home} aria-label={t('homeLabel')}>
@@ -97,6 +105,14 @@ export async function ShellFrame({
           </div>
         </header>
       </ClientMessages>
+      <InstallNeoqlick
+        texts={{
+          title: ti('title'),
+          ios: ti('ios'),
+          button: ti('button'),
+          close: tc('close'),
+        }}
+      />
       <main className={styles.main}>
         <Page width="wide">{children}</Page>
       </main>

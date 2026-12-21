@@ -151,7 +151,11 @@ function pageNames(): string[] {
   for (const app of NEOQLICK_APPS) {
     for (const name of dirs(`src/app/[locale]/${app}`)) names.add(name);
   }
-  for (const name of dirs('src/app/[locale]')) names.add(name);
+  for (const name of dirs('src/app/[locale]')) {
+    // A group is no part of the address: its folders are at the root (`(shell)/chats`).
+    const group = name.startsWith('(');
+    for (const at of group ? dirs(`src/app/[locale]/${name}`) : [name]) names.add(at);
+  }
   for (const name of dirs('src/app')) names.add(name);
   // Route files of the app's root: robots.txt, sitemap.xml, manifest.webmanifest.
   for (const entry of readdirSync(join(root, 'src/app'))) {
@@ -181,6 +185,7 @@ function reservedByTheApi(): Set<string> {
 describe('page addresses (a page always wins, and no new username can equal one)', () => {
   it('lists every page of the root of a host that could be a username', () => {
     // A name with a dot or a hyphen (`robots.txt`, `my-spots`) can never be a username.
+    expect(pageNames()).toContain('chats');
     const missing = pageNames()
       .map((name) => name.toLowerCase())
       .filter((name) => PROFILE_NAME.test(name) && !PAGE_ADDRESSES.includes(name));

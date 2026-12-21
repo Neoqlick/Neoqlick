@@ -432,3 +432,18 @@
   font-weight: 600;
   color: var(--link-strong);
 }
+
+/* The one main action, above the three apps' cards. */
+.heroAction {
+  margin: 0 0 var(--space-8);
+}
+
+/* The hero is the brand's violet, so its one filled button is white. */
+.heroAction .heroButton {
+  background: var(--surface-raised);
+  color: var(--link-strong);
+}
+
+.heroAction .heroButton:hover {
+  background: var(--surface-soft);
+}

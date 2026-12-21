@@ -23,6 +23,8 @@ export const TRANSLATED_NAMESPACES = [
   'AppMenu',
   // The app host's bar, Create and Chats.
   'Shell',
+  // The invitation to install Neoqlick, and the notice in the older installed apps.
+  'Install',
   // The notification centre: the bell, the page of every app and the account host's settings.
   'Notifications',
   'LocaleSwitcher',

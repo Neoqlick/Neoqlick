@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { HTML_LANG, routing } from '@/i18n/routing';
+import { SHELL_ENTRIES } from '@/lib/shell-bar';
 
 const SEVEN = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-BR'];
 
@@ -61,5 +63,50 @@ describe('the Videochat offline page', () => {
   it('says people are connected, not calls, in French and Portuguese', () => {
     expect(html).toContain('pour mettre les personnes en relation');
     expect(html).toContain('para emparelhar chamadas');
+  });
+});
+
+describe('the app host’s offline page', () => {
+  const html = readFileSync(join(process.cwd(), 'public', 'app-offline.html'), 'utf8');
+  const pages = [
+    ...html.matchAll(/<div class="page" lang="([^"]+)">([\s\S]*?)<\/nav>\s*<\/div>/g),
+  ].map((match) => ({ lang: match[1]!, body: match[2]! }));
+  const words = (part: string) =>
+    part
+      .replace(/<svg[\s\S]*?<\/svg>/g, '')
+      .replace(/<[^>]+>/g, '|')
+      .split('|')
+      .map((word) => word.trim())
+      .filter(Boolean);
+
+  it('has every language of the host, and shows the one of <html lang>', () => {
+    expect(pages.map(({ lang }) => lang)).toEqual(routing.locales.map((l) => HTML_LANG[l]));
+    for (const { lang } of pages) expect(html).toContain(`[lang='${lang}'] .page[lang='${lang}']`);
+    // The one the worker rewrites, once.
+    expect(html.split('<html lang="en">')).toHaveLength(2);
+  });
+
+  it.each(routing.locales)('has the bar in %s: its entries, words and links', (locale) => {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'src/messages', `${locale}.json`), 'utf8'),
+    ) as { Shell: { entries: Record<string, string> } };
+    const { body } = pages.find(({ lang }) => lang === HTML_LANG[locale])!;
+    const nav = body.slice(body.indexOf('<nav'));
+    expect([...nav.matchAll(/<a href="([^"]+)"/g)].map((match) => match[1])).toEqual(
+      SHELL_ENTRIES.map((entry) => `/${locale}${entry.href}`),
+    );
+    expect(words(nav)).toEqual(SHELL_ENTRIES.map((entry) => messages.Shell.entries[entry.id]));
+    // "Try again" asks for the very page that failed: the address is still the person's.
+    expect(body).toContain('<a class="retry" href="">');
+    expect(body).toMatch(/<h1>[^<]+<\/h1>\s*<p>[^<]+<\/p>/);
+  });
+
+  it('names no app, runs no script and is never indexed', () => {
+    for (const { lang, body } of pages) {
+      expect(words(body).join(' '), lang).not.toMatch(/cruising|swipe|videochat/i);
+    }
+    expect(html).toContain('<title>Neoqlick</title>');
+    expect(html).not.toMatch(/<script|\son[a-z]+=|javascript:/i);
+    expect(html).toContain('<meta name="robots" content="noindex" />');
   });
 });

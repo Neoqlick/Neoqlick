@@ -28,10 +28,15 @@ function read(file: string): Promise<string> {
  * when it takes over, so nobody has to remember to bump a number. The path has a dot, so the proxy
  * (src/proxy.ts) does not touch it. `no-cache`: the browser checks it on every visit and installs
  * it when its bytes changed. An app's worker is for the app's own host: its links are the short
- * addresses, and on the app host, which the three apps share, it would take the whole host.
+ * addresses, and on the app host, which the three apps share, it would take the whole host. That
+ * one has its own (`shell`), which no other host serves.
  */
-export async function serviceWorkerResponse(file: string): Promise<Response> {
-  if (isShellHost(await requestHost())) return new Response(null, { status: 404 });
+export async function serviceWorkerResponse(
+  file: string,
+  host: 'app' | 'shell' = 'app',
+): Promise<Response> {
+  if (isShellHost(await requestHost()) !== (host === 'shell'))
+    return new Response(null, { status: 404 });
   return new Response(stampBuildId(await read(file), buildId()), {
     headers: {
       'Content-Type': 'text/javascript; charset=utf-8',

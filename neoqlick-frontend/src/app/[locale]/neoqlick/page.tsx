@@ -13,7 +13,7 @@ import { NEOQLICK_TAGLINE } from '@/lib/neoqlick-tagline';
 import { TRADE_NAME, env, legalOwner } from '@/lib/env';
 import { portalJsonLd } from '@/lib/structured-data';
 import { pageMetadata } from '@/lib/seo';
-import { neoqlickAccountUrl } from '@/lib/portal-links';
+import { neoqlickAccountUrl, shellUrl } from '@/lib/portal-links';
 import { webappUrl } from '@/lib/webapp-seo';
 import { NEOQLICK_APPS } from '@/lib/webapps';
 import { localeFor } from '@/lib/locales';
@@ -88,6 +88,11 @@ export default async function PortalHomePage({ params }: PageProps) {
             {t.rich('heroTitle', { accent })}
           </h1>
           <p className={styles.lead}>{t('heroLead')}</p>
+          <p className={styles.heroAction}>
+            <Button href={shellUrl(locale)} external size="lg" className={styles.heroButton}>
+              {t('openApp', { app: BRAND.name })}
+            </Button>
+          </p>
           <ul className={styles.cards} aria-label={t('appsLabel')}>
             {NEOQLICK_APPS.map((app) => {
               const name = tapps(`apps.${app}.name`);

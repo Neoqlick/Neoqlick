@@ -1,27 +1,36 @@
 import 'server-only';
-import { checkPushDevice, subscribePush, unsubscribePush } from '@/lib/api/notifications';
+import {
+  checkPushDevice,
+  patchNotificationPreferences,
+  subscribePush,
+  unsubscribePush,
+} from '@/lib/api/notifications';
 import { webApp, type ApiApp } from '@/lib/notifications';
 import { pushEndpointSchema, pushInputSchema } from '@/lib/notifications-input';
 import { isShellHost } from '@/lib/hosts';
 import { requestHost } from '@/lib/request-host';
 import { requestWebapp } from '@/lib/webapp-request';
 
+/** Whether the request came to the app host, whose one device is for the three apps. */
+async function fromAppHost(): Promise<boolean> {
+  return isShellHost(await requestHost());
+}
+
 /**
  * A request that came to another app's host is refused: the action's app must be the host's own
- * (the portal and the dev address, which belong to no app, are let through). So is one that came to
- * the app host: its device is one for the three apps, which the API cannot store yet, and a row that
- * says it is one app's would send people to addresses this host does not have.
+ * (the app host serves the three; the portal and the dev address, which belong to no app, are let
+ * through).
  */
 async function onOwnHost(app: ApiApp): Promise<boolean> {
-  if (isShellHost(await requestHost())) return false;
+  if (await fromAppHost()) return true;
   const host = await requestWebapp();
   return host === null || host === webApp(app);
 }
 
 /**
  * What the three apps' Server Actions do to subscribe and unsubscribe a browser. Each action
- * passes its own app, the one of the route folder it lives in: the app is never a value the
- * browser sends, so a page of Cruising's host cannot subscribe a device for Swipe.
+ * passes its own app, the one of the route folder it lives in, and whether the device is the app
+ * host's is read from the request's host: neither is ever a value the browser sends, so a page of Cruising's host cannot subscribe a device for Swipe.
  */
 
 /**
@@ -43,7 +52,21 @@ export async function subscribeDevice(
       locale: parsed.data.locale,
       ...(parsed.data.timeZone ? { timeZone: parsed.data.timeZone } : {}),
       ...(enableKinds ? { enableKinds } : {}),
+      ...((await fromAppHost()) ? { appHost: true } : {}),
     });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Turns `app`'s push off (`PATCH /notifications/preferences`): what its switch does on the app host,
+ * where taking the browser's device away would silence the other apps too.
+ */
+export async function turnOffApp(app: ApiApp): Promise<{ ok: boolean }> {
+  try {
+    await patchNotificationPreferences({ apps: { [app]: { pushOn: false } } });
     return { ok: true };
   } catch {
     return { ok: false };
@@ -74,7 +97,7 @@ export async function deviceStored(
   const parsed = pushEndpointSchema.safeParse(endpoint);
   if (!parsed.success) return { stored: false };
   try {
-    return { stored: await checkPushDevice(app, parsed.data) };
+    return { stored: await checkPushDevice(app, parsed.data, await fromAppHost()) };
   } catch {
     // Throttled or down: not known, which is not "not stored".
     return { stored: null };

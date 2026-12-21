@@ -1,10 +1,12 @@
 import { getTranslations } from 'next-intl/server';
 import {
+  cruisingPushOffAction,
   cruisingPushStatusAction,
   cruisingPushSubscribeAction,
   cruisingPushUnsubscribeAction,
 } from '@/app/[locale]/cruising/push-actions';
 import { finishTourAction } from '@/app/[locale]/cruising/onboarding-actions';
+import { OlderDevices } from '@/components/notifications/OlderDevices';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
@@ -115,6 +117,9 @@ export async function OnboardingTour({
               namespace="Cruising.push"
               subscribeAction={cruisingPushSubscribeAction}
               unsubscribeAction={cruisingPushUnsubscribeAction}
+              offAction={cruisingPushOffAction}
+              shared={push.shared}
+              older={<OlderDevices locale={locale} devices={push.older} />}
             />
           ) : (
             <p>{tp('unavailable')}</p>

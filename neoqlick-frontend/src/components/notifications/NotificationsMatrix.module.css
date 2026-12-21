@@ -149,6 +149,17 @@ section.hasSaveBar {
   list-style: none;
 }
 
+/* The devices of the older apps, under an app's push switch on the app host. */
+.older {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.older > p {
+  margin: 0;
+}
+
 .pushApp {
   display: flex;
   flex-wrap: wrap;

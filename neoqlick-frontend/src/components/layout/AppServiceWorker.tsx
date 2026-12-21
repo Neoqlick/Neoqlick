@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react';
 
-/** The service workers of the apps that have no component of their own (Swipe, Videochat). */
-export type AppServiceWorkerScript = '/swipe-sw.js' | '/videochat-sw.js';
+/** The service workers with no component of their own: Swipe's, Videochat's and the app host's. */
+export type AppServiceWorkerScript = '/swipe-sw.js' | '/videochat-sw.js' | '/app-sw.js';
 
 /**
  * Registers an app's service worker as soon as the app opens, so the installed app shows its

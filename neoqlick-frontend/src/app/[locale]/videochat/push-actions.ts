@@ -1,7 +1,12 @@
 'use server';
 
 import type { PushInput } from '@/lib/notifications-input';
-import { deviceStored, subscribeDevice, unsubscribeDevice } from '@/lib/notifications-push';
+import {
+  deviceStored,
+  subscribeDevice,
+  turnOffApp,
+  unsubscribeDevice,
+} from '@/lib/notifications-push';
 
 /**
  * Videochat's push actions. The app a device is stored for is this file's own, the one of the route
@@ -21,6 +26,11 @@ export async function pushSubscribeAction(
 /** Forgets this browser's device (`DELETE /notifications/push`). */
 export async function pushUnsubscribeAction(endpoint: string): Promise<{ ok: boolean }> {
   return unsubscribeDevice(endpoint);
+}
+
+/** Turns Videochat off on the app host, whose device the other apps go on using. */
+export async function pushOffAction(): Promise<{ ok: boolean }> {
+  return turnOffApp('VIDEOCHAT');
 }
 
 /** Whether this browser's endpoint is a device of Videochat's for this account (only that is said). */
