@@ -2309,6 +2309,81 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 - **Build.** The switcher step of the notification centre's build order; website only: `components/layout/AppSwitcher.tsx` (client) with its server part, `lib/webapps.ts` (the list and the split), the messages in six languages, and the drawer section rebuilt on it.
 - **Tests.** Unit: the split by entered apps (none, one, all; admin left out), the count format and the accessible names, the anonymous render has no counts or split, the failure path. Playwright: open with Enter and with Space, focus goes to the first link, Escape returns it, Tab order, an outside click closes it; from Cruising to Swipe lands signed in with no sign-in page; the counts match the centre after a new notification; no request goes to the API host and every request is the page's own per-app route; the drawer without JavaScript lists the same apps.
 
+## One app host and the shared bar
+
+**Status: planned, not built.** Owner, 2026-12-21: Neoqlick is to feel like one app. Everything a person uses signed in moves to one host, `app.neoqlick.com`, with one bar: **Discover · Map · Create · Live · Chats**, and the profile at the top. The three app hosts keep the public pages. This replaces, for the signed-in screens only, the rule that each app has its own host. Why one host: each host is its own installed app (its manifest's scope is `/`), so a bar across hosts would take the person out of the installed app at every tab.
+
+### Which host serves what
+
+| Address | Signed out | Signed in |
+|---|---|---|
+| Public pages of the app hosts: landings, `/map`, `/places/…`, `/spots/…`, `/health/…`, the Videochat supporting pages, rules, takedown, legal pages | The page, as today | The same page, with a link to open it in the app |
+| Members' pages of the app hosts (deck, matches, messages, room, `/me/…`, profiles and the rest) | Redirect to the same page on the app host, which asks to sign in | Redirect to the same page on the app host |
+| `app.neoqlick.com` | Sign-in through the account host, then the page asked for | The app |
+| `account.`, `admin.`, `api.` and the portal | No change | No change |
+
+- **Addresses on the app host keep the app's folder** (`/es/swipe/deck`, `/es/cruising/map`, `/es/videochat/room`), because the three apps repeat names (`/me`, `/rules`, `/notifications`). `/` opens Discover. The inbox is `/{locale}/chats`.
+- **Search does not change.** The four sitemaps, their addresses, canonicals, hreflang and IndexNow stay as they are. The app host has no sitemap and every answer carries `X-Robots-Tag: noindex`; its `robots.txt` does not block crawling, or the header would never be read. A page that also exists in public keeps its canonical on the public address.
+- **Shared links** (a place, a city, a health page) always copy the public address.
+- Redirects from the app hosts are temporary (307) until the last step, keep the path and the query, and apply only to page navigation, never to a form post or an upload in progress.
+
+### Session, entry and privacy
+
+- `app` is a new single sign-on client, with the flow of [Authentication](#authentication): its own httpOnly cookies on its own host, never a cookie of the parent domain. Existing sessions of the app hosts stay valid until they expire; the first visit to the app host signs in silently through the account host.
+- **Entry stays per app.** One session does not mean one consent: a tab of an app the person has not entered opens that app's entry screen, and its rules, consent, terms version and suspension apply as today.
+- **The bar is the same for everyone** and never shows which apps a person has entered. No route, page or header tells anyone else.
+- **Push.** The app host has one service worker, so one device has one subscription. Each app's push switch, the per-kind choices, quiet hours and the discreet text stay as they are: an app whose switch is off sends nothing, also to this device. Subscriptions made on the app hosts keep working; when a browser subscribes on the app host, the website asks to turn the old ones off so that nothing arrives twice.
+- The installed app is called "Neoqlick" and its icon is the Neoqlick one, so the home screen does not name an app.
+
+### The bar
+
+| Entry | Opens | Unread |
+|---|---|---|
+| Discover | `/swipe/deck` | no |
+| Map | `/cruising/map` | no |
+| Create | A sheet: Flash, Go live, Propose a place | no |
+| Live | `/videochat`, with a link to the Lives list | no |
+| Chats | `/chats`, the list of [One inbox across the apps](#one-inbox-across-the-apps) | a count |
+
+- Under 64rem it is a bottom bar; from 64rem the same entries are in the header. Plain links with visible labels, `aria-current`, 44 px targets and safe-area padding; they work without JavaScript. Without it, Create opens a page with the same three links.
+- The bar replaces Swipe's bottom bar and the app switcher on this host. The menu keeps only what the bar does not cover.
+
+| State | Bar |
+|---|---|
+| Signed in, app entered | Shown, current entry marked |
+| Signed in, app not entered | Shown; the entry screen is in the page |
+| Suspended in one app | Shown; that app's page shows its suspension and appeal, the others work |
+| In a call or a broadcast | Hidden; leaving asks first |
+| Flash viewer or editor, open conversation | Hidden; Back returns to the list |
+| Account incomplete | Hidden; the completion page comes first |
+| Offline | Shown on the offline page |
+| Create, with no app of that action entered | The action opens that app's entry screen |
+
+### What must be ready on the app host
+
+- DNS, certificate and Nginx site, with the upload locations and limits of Swipe's and Cruising's sites; Content Security Policy and Permissions-Policy per route, never wider than the route has today.
+- The WebSocket origin checks accept the app host; media links and uploads work from it.
+- `GET /inbox` and the notification routes answer a session of the client `app`.
+- Tests that a host never serves another's private pages, and that no open redirect is possible through the new rules.
+
+### Build order
+
+Each step is its own pull request, checked in production before the next.
+
+1. **Measure** on a mid-range Android phone and an iPhone: sign-in from the installed app and back, since the account host is outside its window; time to change tab.
+2. **API and proxy:** the client `app`, the host kind, its cookies, `noindex`, the origin checks. The host is reachable and nothing links to it.
+3. **Server:** DNS, certificate, Nginx. The certificate and the site are root steps, done by the owner.
+4. **The bar, Create and Chats** on the app host.
+5. **Manifest, service worker and push** of the app host.
+6. **Redirects** of the members' pages from the app hosts, and the public pages' link to the app. Undoing this step is one revert.
+7. **Clean-up:** the per-host bars, workers and manifests that nothing uses, after 30 days without problems.
+
+### Tests
+
+- Unit: host and route table for every page of the three apps, signed out and signed in; the bar's states above.
+- Playwright: sign in once and visit the five entries with no second sign-in; each state of the bar at 360, 390 and 1280 px in the seven languages; an app not entered shows its entry; a public page answers the same HTML head as before; the sitemaps do not change; every page of the app host is `noindex`.
+- API: a code for `app` is refused to another client and the reverse; push of an app switched off never reaches the app host's device.
+
 ## Linked profiles
 
 **Built: the API and the website.** Decided by the owner on 2026-12-18: a person may turn on "Also on …" links between their profiles in the apps, and the links are visible to **anyone who can see the profile**. The owner chose this over "contacts only" knowing that it tells strangers the person uses another app, and that Cruising is the most sensitive of the three; so it is opt-in, off by default, per app, and the screen says plainly who will see it. Today nothing links a person's profiles: no page of an app names the person's other apps, and the app switcher ([App switcher](#app-switcher)) shows only the signed-in person's own list. The API step (the settings, the three routes, `alsoOn` on the two profile routes and on `GET /swipe/me/card`, the export) and the website step (the account page, the row on the two profile pages, the legal texts and the messages in the six languages of the account host) are built.
