@@ -9,6 +9,20 @@ export function liveFit(videoWidth: number, videoHeight: number): 'cover' | 'con
   return videoWidth > 0 && videoHeight > 0 && videoWidth >= videoHeight ? 'contain' : 'cover';
 }
 
+/**
+ * Whether the host's own camera has to be asked again with its sides swapped: the picture came
+ * horizontal while the phone is held upright. A computer's window is wider than it is tall, or
+ * wide enough to be one, and keeps its horizontal camera.
+ */
+export function needsSwap(
+  videoWidth: number,
+  videoHeight: number,
+  screenWidth: number,
+  screenHeight: number,
+): boolean {
+  return videoWidth > videoHeight && screenHeight > screenWidth && screenWidth < 600;
+}
+
 /** Less than this is a browser bar moving, not a keyboard. */
 export const KEYBOARD_MIN_PX = 120;
 
