@@ -281,6 +281,9 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
     // The team reads what the stickers said, and a held case keeps no mention.
     expect(held.stickers.map((sticker: { type: string }) => sticker.type)).toEqual(['POLL']);
     expect(held.stickers[0].prompt).toBe('Tea or coffee?');
+    for (const key of ['x', 'y', 'scale', 'rotation']) {
+      expect(held.stickers[0]).not.toHaveProperty(key);
+    }
     expect(JSON.stringify(held)).not.toContain(mentioned.id);
 
     // Orphan sweep must NOT delete the file referenced by SwipeHeldCase

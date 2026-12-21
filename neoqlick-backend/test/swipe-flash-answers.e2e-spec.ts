@@ -390,6 +390,16 @@ describe('Flash answers (e2e)', () => {
     const admin = await h.member({ role: Role.ADMIN });
     const flash = await h.flash(author, {
       altText: 'A quiet street',
+      placeKey: 'N1',
+      placeLat: 40.4,
+      placeLon: -3.7,
+      placeName: 'Cafe Luna',
+      placeKind: 'cafe',
+      placeX: 0.5,
+      placeY: 0.5,
+      placeW: 0.3,
+      placeH: 0.1,
+      placeRot: 0,
       stickers: [
         { id: POLL, type: 'POLL', prompt: 'Tea or coffee?', options: ['Tea', 'Coffee'], ...at },
         { id: QUESTION, type: 'QUESTION', prompt: 'Ask me anything', ...at },
@@ -409,6 +419,13 @@ describe('Flash answers (e2e)', () => {
     ]);
     expect(card.stickers[3].nickname).toBe(mentioned.nickname);
     expect(JSON.stringify(card)).not.toContain(mentioned.id);
+    // Texts only: no position, size or rotation of a sticker, and no box or key of the place.
+    for (const sticker of card.stickers) {
+      for (const key of ['x', 'y', 'scale', 'rotation', 'userId']) {
+        expect(sticker).not.toHaveProperty(key);
+      }
+    }
+    expect(card.place).toEqual({ name: 'Cafe Luna', kind: 'cafe' });
   });
 
   it('a block of the pair, from any side, deletes the answers between them', async () => {

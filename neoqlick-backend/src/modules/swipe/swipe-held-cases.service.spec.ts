@@ -137,6 +137,16 @@ describe('SwipeHeldCasesService.list (the stickers the team reads)', () => {
     const { items } = await service.list();
     expect(items[0]?.stickers.map((s) => s.type)).toEqual(['POLL', 'SLIDER']);
     expect(JSON.stringify(items)).not.toContain('55555555');
+    // Texts only: nothing says where a sticker sits or how big it is.
+    for (const sticker of items[0]?.stickers ?? []) {
+      for (const key of ['x', 'y', 'scale', 'rotation']) expect(sticker).not.toHaveProperty(key);
+    }
+    expect(items[0]?.stickers[0]).toEqual({
+      id: '11111111-1111-4111-8111-111111111111',
+      type: 'POLL',
+      prompt: 'Tea or coffee?',
+      options: ['Tea', 'Coffee'],
+    });
   });
 
   it('is an empty list when the held case kept no stickers or a value it cannot read', async () => {

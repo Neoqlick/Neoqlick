@@ -82,7 +82,7 @@ test('the admin card shows the stickers and a report about an answer keeps its s
      alt_text, place_key, place_lat, place_lon, place_name, place_kind, place_x, place_y, place_w, place_h, place_rot)
     values (${lit(flashId)}, ${lit(ref)}, ${lit(people.author.id)}, 1080, 1920, ${lit(hash)},
       'WINDOW', 'DECK', 'LIVE', now() + interval '10 hours', ${lit(stickers)}::jsonb,
-      ${lit(`A quiet street ${tag}`)}, 'node/1', 40.4, -3.7, ${lit(`Cafe Luna ${tag}`)}, 'cafe', 0.5, 0.5, 0.3, 0.1, 0)`);
+      ${lit(`A quiet street ${tag}`)}, 'N1', 40.4, -3.7, ${lit(`Cafe Luna ${tag}`)}, 'cafe', 0.5, 0.5, 0.3, 0.1, 0)`);
   // The viewer has had the file served and is in the author's list: the answers are open to them.
   sql(`insert into swipe_flash_views (flash_id, viewer_id, served_at, listed, viewer_name)
     values (${lit(flashId)}, ${lit(people.viewer.id)}, now(), true, ${lit(people.viewer.user.nickname)})`);
@@ -153,9 +153,19 @@ test('the admin card shows the stickers and a report about an answer keeps its s
     const listed = await request.get(`${API_URL}/admin/swipe/flashes?status=new`, {
       headers: await adminHeaders(),
     });
-    const items = ((await listed.json()) as { items: Array<{ id: string }> }).items;
+    const items = (
+      (await listed.json()) as { items: Array<{ id: string; stickers: object[]; place: object }> }
+    ).items;
     const mine = items.find((item) => item.id === flashId);
+    expect(mine).toBeTruthy();
     expect(JSON.stringify(mine)).not.toContain(people.mentioned.id);
+    // Texts only: nothing says where a sticker sits, and the place has no key or box.
+    for (const sticker of mine!.stickers) {
+      for (const key of ['x', 'y', 'scale', 'rotation', 'userId']) {
+        expect(sticker).not.toHaveProperty(key);
+      }
+    }
+    expect(mine!.place).toEqual({ name: `Cafe Luna ${tag}`, kind: 'cafe' });
 
     // --- The card, in Spanish. -----------------------------------------------------------------
     await openQueue(page, 'es', 'flashes', '&bucket=new');

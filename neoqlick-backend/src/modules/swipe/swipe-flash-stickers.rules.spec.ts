@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adminStickers,
   cleanAnswer,
   parseAltText,
   parseStickers,
@@ -118,5 +119,47 @@ describe('texts, alt text and answers', () => {
     for (const bad of ['', '   ', 'x'.repeat(201), 'a\u202Eb', 3, null]) {
       expect(cleanAnswer(bad)).toBeNull();
     }
+  });
+});
+
+describe('adminStickers: the texts the team reads, never a position', () => {
+  const stored = [
+    poll(1),
+    { id: id(2), type: 'QUESTION', prompt: 'Ask me', ...at },
+    { id: id(3), type: 'SLIDER', prompt: 'How much', emoji: '😍', ...at },
+    { id: id(4), type: 'MENTION', userId: id(99), ...at },
+  ];
+
+  it('keeps the texts and the id and nothing else', () => {
+    const out = adminStickers(stored, new Map([[id(99), 'ben_x']]));
+    expect(out).toEqual([
+      { id: id(1), type: 'POLL', prompt: 'Tea or coffee?', options: ['Tea', 'Coffee'] },
+      { id: id(2), type: 'QUESTION', prompt: 'Ask me' },
+      { id: id(3), type: 'SLIDER', prompt: 'How much', emoji: '😍' },
+      { id: id(4), type: 'MENTION', nickname: 'ben_x' },
+    ]);
+    for (const sticker of out) {
+      for (const key of ['x', 'y', 'scale', 'rotation', 'userId']) {
+        expect(sticker).not.toHaveProperty(key);
+      }
+    }
+  });
+
+  it('a mention without a name has a null nickname, and without names it is dropped', () => {
+    expect(adminStickers(stored, new Map())[3]).toEqual({
+      id: id(4),
+      type: 'MENTION',
+      nickname: null,
+    });
+    expect(adminStickers(stored).map((sticker) => sticker.type)).toEqual([
+      'POLL',
+      'QUESTION',
+      'SLIDER',
+    ]);
+  });
+
+  it('reads nothing from a value that is not a list', () => {
+    expect(adminStickers(null)).toEqual([]);
+    expect(adminStickers({ not: 'a list' })).toEqual([]);
   });
 });
