@@ -2122,7 +2122,7 @@
         "titleLabel": "Título da transmissão",
         "titlePlaceholder": "Ex.: papo de madrugada",
         "titleHint": "Não inclua telefones, e-mails nem links.",
-        "declaration": "Ao iniciar, você confirma que tem 18 anos ou mais, que todas as pessoas na câmera consentem e que segue as regras do Swipe. Quem assiste pode capturar a tela.",
+        "declaration": "Ao iniciar, você confirma que tem 18 anos ou mais, que todas as pessoas na câmera consentem e que segue as regras do Swipe. Quem assiste pode capturar ou gravar a tela.",
         "start": "Iniciar transmissão ao vivo",
         "starting": "Entrando ao vivo…",
         "startHint": "Para começar, permita a câmera e escreva um título.",

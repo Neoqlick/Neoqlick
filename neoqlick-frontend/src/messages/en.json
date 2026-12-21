@@ -2686,7 +2686,7 @@
         "titleLabel": "Broadcast title",
         "titlePlaceholder": "e.g. Late night chat",
         "titleHint": "Do not include phone numbers, emails or links.",
-        "declaration": "By starting you confirm that you are 18 or older, that everyone on camera consents and that you follow Swipe's rules. Viewers could capture their screen.",
+        "declaration": "By starting you confirm that you are 18 or older, that everyone on camera consents and that you follow Swipe's rules. Viewers could capture or record their screen.",
         "start": "Start live broadcast",
         "starting": "Going live…",
         "startHint": "To start, allow the camera and write a title.",

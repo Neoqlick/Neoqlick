@@ -2122,7 +2122,7 @@
         "titleLabel": "Titre de la diffusion",
         "titlePlaceholder": "p. ex. Discussion de fin de soirée",
         "titleHint": "N’inclus pas de numéros de téléphone, d’e-mails ni de liens.",
-        "declaration": "En commençant, tu confirmes que tu as 18 ans ou plus, que toutes les personnes à l’image consentent et que tu respectes les règles de Swipe. Les spectateurs pourraient capturer leur écran.",
+        "declaration": "En commençant, tu confirmes que tu as 18 ans ou plus, que toutes les personnes à l’image consentent et que tu respectes les règles de Swipe. Les spectateurs pourraient capturer ou enregistrer leur écran.",
         "start": "Démarrer la diffusion en direct",
         "starting": "Passage en direct…",
         "startHint": "Pour commencer, autorise la caméra et écris un titre.",

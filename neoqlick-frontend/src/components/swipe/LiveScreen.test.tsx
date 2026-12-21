@@ -278,6 +278,38 @@ describe('before going live', () => {
     }
   });
 
+  it.each([
+    ['refuses', { applyConstraints: vi.fn(async () => Promise.reject(new Error('no'))) }],
+    [
+      'throws',
+      {
+        applyConstraints: vi.fn(() => {
+          throw new Error('no');
+        }),
+      },
+    ],
+    ['cannot be asked', {}],
+  ])('a camera that %s keeps its horizontal picture, shown whole', async (_name, track) => {
+    await setup();
+    const video = host.querySelector('video')!;
+    Object.defineProperty(video, 'srcObject', {
+      configurable: true,
+      value: { getVideoTracks: () => [track] },
+    });
+    Object.defineProperty(video, 'videoWidth', { configurable: true, value: 640 });
+    Object.defineProperty(video, 'videoHeight', { configurable: true, value: 360 });
+    vi.stubGlobal('innerWidth', 393);
+    vi.stubGlobal('innerHeight', 852);
+    try {
+      await act(async () => {
+        video.dispatchEvent(new Event('resize'));
+      });
+      expect(video.dataset.fit).toBe('contain');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('with the camera refused it says so, and no longer that it is asking', async () => {
     camera(async () => {
       throw new Error('denied');

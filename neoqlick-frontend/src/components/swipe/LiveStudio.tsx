@@ -642,7 +642,11 @@ export function LiveStudio({
     if (!needsSwap(width, height, window.innerWidth, window.innerHeight)) return;
     uprightAskedRef.current = track;
     // Refused: the picture stays whole on the dark background, as any horizontal one.
-    void track.applyConstraints?.(LIVE_CAMERA_SWAPPED).catch(() => undefined);
+    try {
+      void track.applyConstraints?.(LIVE_CAMERA_SWAPPED).catch(() => undefined);
+    } catch {
+      // As when it refuses.
+    }
   }
 
   function setCameraOff(off: boolean) {

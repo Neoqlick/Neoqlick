@@ -2686,7 +2686,7 @@
         "titleLabel": "Título del directo",
         "titlePlaceholder": "Ej. Charlando un rato esta noche",
         "titleHint": "No incluyas teléfonos, correos ni enlaces.",
-        "declaration": "Al empezar confirmas que tienes 18 años o más, que quien aparece consiente y que cumples las normas de Swipe. Quienes te vean podrían capturar su pantalla.",
+        "declaration": "Al empezar confirmas que tienes 18 años o más, que quien aparece consiente y que cumples las normas de Swipe. Quienes te vean podrían capturar o grabar su pantalla.",
         "start": "Empezar directo",
         "starting": "Iniciando…",
         "startHint": "Para empezar, permite la cámara y escribe un título.",
