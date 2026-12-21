@@ -1,6 +1,7 @@
 import type { FlashElement } from './elements';
 import { meterOf, type Meter } from './coverage';
 import { OVERLAY_MAX_BYTES, OVERLAY_WIDTH } from './limits';
+import type { Stroke } from './strokes';
 
 /** What the overlay of a Flash comes to when it is drawn to be sent. */
 export type OverlayResult =
@@ -18,25 +19,30 @@ export type OverlayResult =
 export type OverlayEnv = {
   /** Waits for the faces to load; a false answer means some did not (the fallback is used). */
   load(elements: readonly FlashElement[]): Promise<boolean>;
-  /** Draws at this width and answers the covered and total pixels, or null when it cannot. */
+  /**
+   * Draws at this width, the strokes under the elements, and answers the covered and total pixels,
+   * or null when it cannot.
+   */
   draw(
     elements: readonly FlashElement[],
     width: number,
+    strokes?: readonly Stroke[],
   ): { covered: number; total: number; png(): Promise<Blob | null> } | null;
 };
 
 /**
  * Draws the overlay at the full size and decides what to do with it: nothing to send, send it,
- * or stop (over the website's limit, or a PNG too big). The request carries no overlay when no
- * element exists.
+ * or stop (over the website's limit, or a PNG too big). The request carries no overlay when there
+ * is no element and no stroke.
  */
 export async function renderOverlay(
   elements: readonly FlashElement[],
   env: OverlayEnv,
+  strokes: readonly Stroke[] = [],
 ): Promise<OverlayResult> {
-  if (elements.length === 0) return { kind: 'none' };
+  if (elements.length === 0 && strokes.length === 0) return { kind: 'none' };
   await env.load(elements);
-  const drawn = env.draw(elements, OVERLAY_WIDTH);
+  const drawn = env.draw(elements, OVERLAY_WIDTH, strokes);
   if (!drawn) return { kind: 'failed' };
   const meter = meterOf(drawn.covered, drawn.total);
   if (meter.over) return { kind: 'over', meter };
@@ -51,8 +57,9 @@ export function liveMeter(
   elements: readonly FlashElement[],
   env: Pick<OverlayEnv, 'draw'>,
   width: number,
+  strokes: readonly Stroke[] = [],
 ): Meter | null {
-  if (elements.length === 0) return meterOf(0, 1);
-  const drawn = env.draw(elements, width);
+  if (elements.length === 0 && strokes.length === 0) return meterOf(0, 1);
+  const drawn = env.draw(elements, width, strokes);
   return drawn ? meterOf(drawn.covered, drawn.total) : null;
 }

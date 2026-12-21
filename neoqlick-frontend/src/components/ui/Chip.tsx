@@ -1,7 +1,7 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import styles from './Chip.module.css';
 
-type ChipProps = Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'aria-pressed'> & {
+type ChipProps = Omit<ComponentPropsWithRef<'button'>, 'type' | 'aria-pressed'> & {
   /** Whether the choice is on. */
   pressed: boolean;
   /** On a dark surface (the Flash composer). */

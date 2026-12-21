@@ -34,14 +34,18 @@ import {
 import type { OverlayNote } from '@/lib/flash-composer/overlay-note';
 import type { PreparedPhoto } from '@/lib/flash-composer/photo-io';
 import { drawFrame, workingWidth } from '@/lib/flash-composer/preview';
+import type { Brush, Stroke } from '@/lib/flash-composer/strokes';
 import type { KeyAction } from '@/lib/flash-composer/transform';
 import { AdjustPanel } from './AdjustPanel';
 import styles from './Composer.module.css';
+import { DrawingCanvas, type DrawingHandle } from './DrawingCanvas';
+import { DrawPanel } from './DrawPanel';
 import { ElementsLayer } from './ElementsLayer';
 import { StickerTray } from './StickerTray';
 import { TextLayer } from './TextLayer';
 import { useElementGestures } from './useElementGestures';
 import type { ElementsApi } from './useElementHistory';
+import { useStrokeCapture, type Refusal } from './useStrokeCapture';
 
 /** How far a finger must travel sideways to change the filter. */
 const SWIPE_PX = 48;
@@ -60,8 +64,11 @@ type EditorStepProps = {
   onNext: () => void;
   /** Something the person must hear (a live region). */
   announce: (text: string) => void;
-  /** The text, emoji and time on the frame, with their undo steps. */
+  /** The text, emoji, time and strokes on the frame, with their undo steps. */
   elements: ElementsApi;
+  /** What the next stroke is made with: the last tool, colour and size used. */
+  brush: Brush;
+  onBrush: (brush: Brush) => void;
   /** The style the next text box starts with: the last one used. */
   textStyle: TextStyle;
   onTextStyle: (style: TextStyle) => void;
@@ -71,7 +78,7 @@ type EditorStepProps = {
   escapeRef: RefObject<(() => boolean) | null>;
 };
 
-type Panel = 'none' | 'stickers' | 'adjust' | 'text';
+type Panel = 'none' | 'stickers' | 'adjust' | 'text' | 'draw';
 
 /** The page's font stacks and a canvas to measure with (none where there is no 2D canvas). */
 function drawingTools(): {
@@ -97,6 +104,8 @@ export function EditorStep({
   onNext,
   announce,
   elements: api,
+  brush,
+  onBrush,
   textStyle,
   onTextStyle,
   note,
@@ -119,8 +128,11 @@ export function EditorStep({
   const focusAfter = useRef<{ id: string | null } | null>(null);
   const section = useRef<HTMLElement>(null);
   const textButton = useRef<HTMLButtonElement>(null);
+  const drawButton = useRef<HTMLButtonElement>(null);
   const endText = useRef<(() => void) | null>(null);
   const elements = api.elements;
+  const strokes = api.strokes;
+  const drawingHandle = useRef<DrawingHandle | null>(null);
   const maxZoom = maxZoomFor(photo.size, photo.size, FLASH_CROP);
   const crop = cropOf(view, photo.size, maxZoom, FLASH_CROP);
   const frame = useRef<HTMLDivElement>(null);
@@ -148,14 +160,14 @@ export function EditorStep({
     let stale = false;
     const timer = window.setTimeout(() => {
       void env.load(elements).then(() => {
-        if (!stale) setMeter(liveMeter(elements, env, METER_WIDTH));
+        if (!stale) setMeter(liveMeter(elements, env, METER_WIDTH, strokes));
       });
     }, METER_DELAY_MS);
     return () => {
       stale = true;
       window.clearTimeout(timer);
     };
-  }, [elements, drawing, fontsVersion]);
+  }, [elements, strokes, drawing, fontsVersion]);
 
   // Redraws the frame when the crop or the filter changes, at the size it is shown (at most 1080 wide).
   useEffect(() => {
@@ -218,7 +230,7 @@ export function EditorStep({
 
   // ---- Text, emoji and time -----------------------------------------------------------------
 
-  const over = meter?.over === true || (note !== null && note.elements === elements);
+  const over = meter?.over === true || (note !== null && note.edit === api.picture);
   const full = meter?.full === true;
   const limit = addBlock(elements, 'text');
   const addingStopped = full || !canDraw;
@@ -378,6 +390,23 @@ export function EditorStep({
     },
   });
 
+  const drawingMode = panel === 'draw';
+  const inkBlocked = full || over;
+  const capture = useStrokeCapture({
+    stage: frame,
+    enabled: drawingMode,
+    brush,
+    strokes,
+    inkBlocked,
+    onLive: (stroke: Stroke | null) => drawingHandle.current?.live(stroke),
+    onStroke: (stroke) => {
+      api.addStroke(stroke);
+      announce(t(stroke.tool === 'eraser' ? 'editor.announce.erased' : 'editor.announce.stroke'));
+    },
+    onRefuse: (why: Refusal) =>
+      announce(t(why === 'full' ? 'editor.announce.noRoom' : 'editor.announce.strokesLimit')),
+  });
+
   function undo() {
     if (!api.canUndo) return;
     api.undo();
@@ -404,6 +433,24 @@ export function EditorStep({
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  // The tray and the panel hand the focus back to the button that opened them.
+  const returnTo = useRef<HTMLElement | null>(null);
+  function openPanel(next: 'stickers' | 'adjust' | 'draw') {
+    returnTo.current = document.activeElement as HTMLElement | null;
+    setPanel(next);
+  }
+  function closePanel() {
+    // Drawing mode swaps the dock, so the button that opened it is a new one by the time it closes.
+    const fromDrawing = panel === 'draw';
+    setPanel('none');
+    const back = returnTo.current;
+    returnTo.current = null;
+    window.setTimeout(
+      () => (fromDrawing ? drawButton.current : back)?.focus({ preventScroll: true }),
+      0,
+    );
+  }
+
   // The composer's Escape closes a layer or tray first; the text layer keeps what was typed.
   useEffect(() => {
     escapeRef.current = () => {
@@ -411,8 +458,8 @@ export function EditorStep({
         endText.current?.();
         return true;
       }
-      if (panel === 'stickers' || panel === 'adjust') {
-        setPanel('none');
+      if (panel === 'stickers' || panel === 'adjust' || panel === 'draw') {
+        closePanel();
         return true;
       }
       return false;
@@ -422,23 +469,11 @@ export function EditorStep({
     };
   });
 
-  // The tray and the panel hand the focus back to the button that opened them.
-  const returnTo = useRef<HTMLElement | null>(null);
-  function openPanel(next: 'stickers' | 'adjust') {
-    returnTo.current = document.activeElement as HTMLElement | null;
-    setPanel(next);
-  }
-  function closePanel() {
-    setPanel('none');
-    const back = returnTo.current;
-    returnTo.current = null;
-    window.setTimeout(() => back?.focus({ preventScroll: true }), 0);
-  }
-
   const selected = elements.find((element) => element.id === selectedId);
-  const blocked = panel !== 'none';
+  // A layer or tray over the editor makes the rest inert; drawing mode keeps the frame live.
+  const blocked = panel === 'text' || panel === 'stickers' || panel === 'adjust';
   const stageNote =
-    note && note.elements === elements ? note.kind : over ? 'over' : full ? 'full' : null;
+    note && note.edit === api.picture ? note.kind : over ? 'over' : full ? 'full' : null;
   const noteId = useId();
 
   // Reaching full or over is said aloud once, as the note appears (the visible note is for the eyes).
@@ -453,7 +488,7 @@ export function EditorStep({
 
   return (
     <section ref={section} className={styles.editor} aria-label={t('editor.region')}>
-      <div className={styles.bar} inert={blocked}>
+      <div className={styles.bar} inert={blocked || drawingMode}>
         <Button variant="ghost" onDark iconOnly onClick={onClose} aria-label={t('close')}>
           <span aria-hidden="true">×</span>
         </Button>
@@ -491,7 +526,13 @@ export function EditorStep({
           ref={frame}
           className={styles.stage}
           inert={blocked}
+          data-drawing={drawingMode ? 'true' : undefined}
+          onContextMenu={drawingMode ? (event) => event.preventDefault() : undefined}
           onPointerDown={(event) => {
+            if (drawingMode) {
+              capture.handlers.down(event);
+              return;
+            }
             if (gestures.handlers.down(event)) {
               swipe.current = null;
               return;
@@ -499,11 +540,25 @@ export function EditorStep({
             setSelectedId(null);
             swipe.current = { x: event.clientX, y: event.clientY };
           }}
-          onPointerMove={(event) => gestures.handlers.move(event)}
+          onPointerMove={(event) => {
+            if (drawingMode) capture.handlers.move(event);
+            else gestures.handlers.move(event);
+          }}
+          onLostPointerCapture={(event) => {
+            if (drawingMode) capture.handlers.cancel(event);
+          }}
           onPointerCancel={(event) => {
+            if (drawingMode) {
+              capture.handlers.cancel(event);
+              return;
+            }
             if (!gestures.handlers.cancel(event)) swipe.current = null;
           }}
           onPointerUp={(event) => {
+            if (drawingMode) {
+              capture.handlers.up(event);
+              return;
+            }
             if (gestures.handlers.up(event)) return;
             const from = swipe.current;
             swipe.current = null;
@@ -519,6 +574,7 @@ export function EditorStep({
           {/* The keyboard's and the screen reader's way to the same change: arrows on a slider. */}
           <input
             type="range"
+            inert={drawingMode}
             className={`visually-hidden ${styles.filterSlider}`}
             aria-label={t('editor.stage')}
             min={0}
@@ -537,7 +593,11 @@ export function EditorStep({
             aria-hidden="true"
             style={!filtered ? { filter: CSS_APPROXIMATION[filter] } : undefined}
           />
+          {canDraw && (strokes.length > 0 || drawingMode) ? (
+            <DrawingCanvas strokes={strokes} handle={drawingHandle} />
+          ) : null}
           <ElementsLayer
+            inert={drawingMode}
             elements={elements}
             measure={measure}
             selectedId={selectedId}
@@ -546,7 +606,7 @@ export function EditorStep({
             onKey={(id, action, key) => act(id, action, key)}
             trash={gestures.trash}
           />
-          {elements.length > 0 ? (
+          {elements.length > 0 || strokes.length > 0 ? (
             <div className={styles.meter} data-state={over ? 'over' : full ? 'full' : 'ok'}>
               <meter
                 className="visually-hidden"
@@ -584,7 +644,19 @@ export function EditorStep({
         </output>
       ) : null}
 
-      {!cropping ? (
+      {!cropping && drawingMode ? (
+        <div className={styles.dock}>
+          <DrawPanel
+            brush={brush}
+            onBrush={onBrush}
+            canUndo={api.canUndo}
+            onUndo={undo}
+            onDone={closePanel}
+          />
+        </div>
+      ) : null}
+
+      {!cropping && !drawingMode ? (
         <div className={styles.dock} inert={blocked}>
           <fieldset ref={strip} className={styles.filters}>
             <legend className="visually-hidden">{t('editor.filters')}</legend>
@@ -639,6 +711,19 @@ export function EditorStep({
               onClick={() => openPanel('adjust')}
             >
               <Icon name="adjust" />
+            </Button>
+            <Button
+              ref={drawButton}
+              variant="ghost"
+              onDark
+              iconOnly
+              aria-label={t('editor.draw')}
+              aria-disabled={!canDraw || undefined}
+              onClick={() => {
+                if (canDraw) openPanel('draw');
+              }}
+            >
+              <Icon name="pen" />
             </Button>
             <Button
               variant="ghost"

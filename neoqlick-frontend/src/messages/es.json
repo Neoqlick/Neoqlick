@@ -4967,6 +4967,7 @@
       "undo": "Deshacer",
       "addText": "Añadir texto",
       "addSticker": "Añadir una pegatina",
+      "draw": "Dibujar",
       "adjust": "Ajustar el elemento seleccionado",
       "elements": "Texto y pegatinas de tu Flash",
       "elementKeys": "Las flechas lo mueven, más y menos cambian su tamaño, los corchetes lo giran y Supr lo elimina. Intro edita un texto.",
@@ -4975,7 +4976,7 @@
       "meterFull": "No queda espacio para añadir más.",
       "textLimit": "Puedes añadir hasta {max} textos.",
       "elementsLimit": "Puedes añadir hasta {max} elementos.",
-      "noCanvas": "Este navegador no puede dibujar texto ni pegatinas. Aun así puedes compartir la foto.",
+      "noCanvas": "Este navegador no puede dibujar texto, pegatinas ni dibujos. Aun así puedes compartir la foto.",
       "element": {
         "text": "Texto: {text}",
         "emoji": "Emoji {emoji}",
@@ -4985,6 +4986,10 @@
         "textAdded": "Texto añadido.",
         "emojiAdded": "Emoji añadido.",
         "timeAdded": "Hora añadida.",
+        "stroke": "Trazo añadido.",
+        "erased": "Borrado.",
+        "noRoom": "No queda espacio para dibujar. Aún puedes borrar o deshacer.",
+        "strokesLimit": "El dibujo no puede crecer más. Deshaz algo para seguir.",
         "textChanged": "Texto cambiado.",
         "nothingAdded": "No hay nada que añadir.",
         "deleted": "Eliminado. Puedes deshacerlo.",
@@ -5109,6 +5114,25 @@
       "rotateRight": "Girar a la derecha",
       "edit": "Editar texto",
       "delete": "Eliminar"
+    },
+    "draw": {
+      "title": "Herramientas de dibujo",
+      "hint": "Dibuja con un dedo, un lápiz o un ratón.",
+      "statement": "Dibujar necesita un dedo, un lápiz o un ratón y no tiene versión de teclado. El texto, las pegatinas, los filtros y el resto del editor se pueden usar con el teclado.",
+      "tool": "Herramienta",
+      "size": "Tamaño",
+      "tools": {
+        "pen": "Bolígrafo",
+        "marker": "Rotulador",
+        "highlighter": "Marcador",
+        "eraser": "Goma"
+      },
+      "sizes": {
+        "thin": "Fino",
+        "medium": "Medio",
+        "thick": "Grueso"
+      },
+      "done": "Hecho"
     }
   },
   "Verification": {

@@ -327,16 +327,19 @@ describe('the moved buttons keep no stylesheet of their own', () => {
     });
   }
 
-  it('the composer has raw <button>s only where Button cannot be: the shutter, the elements, the emoji and the colours', () => {
+  it('the composer has raw <button>s only where Button cannot be: the shutter, the elements, the emoji, the colours and the sizes', () => {
     const raw = files(join(SRC, 'components/swipe/composer'))
       .filter((path) => path.endsWith('.tsx') && !path.includes('.test.'))
       .flatMap((path) =>
         [...readFileSync(path, 'utf8').matchAll(/<button\b/g)].map(() => rel(path)),
       );
-    // An element over the frame, an emoji and a time of the tray (two lists) and a colour swatch
-    // are not buttons of the Button kind: they carry no label box, they are the thing itself.
+    // An element over the frame, an emoji and a time of the tray (two lists), a colour swatch and
+    // a brush size (a dot) are not buttons of the Button kind: they carry no label box, they are
+    // the thing itself.
     expect(raw).toEqual([
       'components/swipe/composer/CameraStep.tsx',
+      'components/swipe/composer/DrawPanel.tsx',
+      'components/swipe/composer/DrawPanel.tsx',
       'components/swipe/composer/ElementsLayer.tsx',
       'components/swipe/composer/StickerTray.tsx',
       'components/swipe/composer/StickerTray.tsx',

@@ -4024,6 +4024,7 @@
       "undo": "Annuler",
       "addText": "Ajouter du texte",
       "addSticker": "Ajouter un autocollant",
+      "draw": "Dessiner",
       "adjust": "Ajuster l’élément sélectionné",
       "elements": "Texte et autocollants de ton Flash",
       "elementKeys": "Les flèches le déplacent, plus et moins changent sa taille, les crochets le font pivoter et Suppr le supprime. Entrée modifie un texte.",
@@ -4032,7 +4033,7 @@
       "meterFull": "Il n’y a plus de place pour en ajouter.",
       "textLimit": "Tu peux ajouter jusqu’à {max} textes.",
       "elementsLimit": "Tu peux ajouter jusqu’à {max} éléments.",
-      "noCanvas": "Ce navigateur ne peut pas dessiner de texte ni d’autocollants. Tu peux quand même partager la photo.",
+      "noCanvas": "Ce navigateur ne peut pas dessiner de texte, d’autocollants ni de dessins. Tu peux quand même partager la photo.",
       "element": {
         "text": "Texte : {text}",
         "emoji": "Emoji {emoji}",
@@ -4042,6 +4043,10 @@
         "textAdded": "Texte ajouté.",
         "emojiAdded": "Emoji ajouté.",
         "timeAdded": "Heure ajoutée.",
+        "stroke": "Trait ajouté.",
+        "erased": "Effacé.",
+        "noRoom": "Il n’y a plus de place pour dessiner. Tu peux encore effacer ou annuler.",
+        "strokesLimit": "Le dessin ne peut plus grandir. Annule quelque chose pour continuer.",
         "textChanged": "Texte modifié.",
         "nothingAdded": "Rien à ajouter.",
         "deleted": "Supprimé. Tu peux annuler.",
@@ -4166,6 +4171,25 @@
       "rotateRight": "Pivoter à droite",
       "edit": "Modifier le texte",
       "delete": "Supprimer"
+    },
+    "draw": {
+      "title": "Outils de dessin",
+      "hint": "Dessine avec un doigt, un stylet ou une souris.",
+      "statement": "Dessiner demande un doigt, un stylet ou une souris et n’a pas de version au clavier. Le texte, les autocollants, les filtres et le reste de l’éditeur s’utilisent au clavier.",
+      "tool": "Outil",
+      "size": "Taille",
+      "tools": {
+        "pen": "Stylo",
+        "marker": "Feutre",
+        "highlighter": "Surligneur",
+        "eraser": "Gomme"
+      },
+      "sizes": {
+        "thin": "Fin",
+        "medium": "Moyen",
+        "thick": "Épais"
+      },
+      "done": "Terminé"
     }
   },
   "Verification": {

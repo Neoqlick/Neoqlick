@@ -27,11 +27,15 @@ vi.mock('@/lib/flash-composer/overlay-canvas', async (original) => ({
 }));
 
 import { DEFAULT_TEXT_STYLE } from '@/lib/flash-composer/elements';
+import { DEFAULT_BRUSH } from '@/lib/flash-composer/strokes';
 import { EditorStep } from './EditorStep';
 import type { ElementsApi } from './useElementHistory';
 
 const NO_ELEMENTS: ElementsApi = {
   elements: [],
+  strokes: [],
+  picture: { elements: [], strokes: [] },
+  addStroke: () => {},
   canUndo: false,
   live: () => {},
   settle: () => {},
@@ -68,6 +72,8 @@ function Editor(props: {
       onNext={() => {}}
       announce={props.say}
       elements={NO_ELEMENTS}
+      brush={DEFAULT_BRUSH}
+      onBrush={() => {}}
       textStyle={DEFAULT_TEXT_STYLE}
       onTextStyle={() => {}}
       note={null}

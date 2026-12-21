@@ -2,6 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { COVERAGE_LIMIT_PERCENT, OVERLAY_MAX_BYTES, OVERLAY_WIDTH } from './limits';
 import { liveMeter, renderOverlay, type OverlayEnv } from './overlay';
 import { textBox } from './test-elements';
+import type { Stroke } from './strokes';
+
+const stroke = (patch: Partial<Stroke> = {}): Stroke => ({
+  id: 's1',
+  tool: 'pen',
+  color: 'white',
+  size: 'medium',
+  points: [
+    [0.1, 0.1],
+    [0.9, 0.9],
+  ],
+  ...patch,
+});
 
 const TOTAL = 1000;
 
@@ -24,7 +37,7 @@ describe('renderOverlay', () => {
   it('draws at the full size and gives the PNG when the cover is within the limit', async () => {
     const draw = vi.fn(env(100).draw);
     const result = await renderOverlay([textBox()], { load: async () => true, draw });
-    expect(draw).toHaveBeenCalledWith(expect.anything(), OVERLAY_WIDTH);
+    expect(draw).toHaveBeenCalledWith(expect.anything(), OVERLAY_WIDTH, []);
     expect(result.kind).toBe('ok');
   });
 
@@ -80,12 +93,45 @@ describe('liveMeter', () => {
   it('measures what is drawn at the width given', () => {
     const draw = vi.fn(env(165).draw);
     const meter = liveMeter([textBox()], { draw }, 540);
-    expect(draw).toHaveBeenCalledWith(expect.anything(), 540);
+    expect(draw).toHaveBeenCalledWith(expect.anything(), 540, []);
     expect(meter?.percent).toBe(50);
   });
 
   it('is empty with no element and unknown when it cannot be drawn', () => {
     expect(liveMeter([], { draw: () => null }, 540)?.percent).toBe(0);
     expect(liveMeter([textBox()], { draw: () => null }, 540)).toBeNull();
+  });
+});
+
+describe('the drawing in the overlay', () => {
+  it('is an overlay of its own: strokes alone are not "nothing to send"', async () => {
+    const draw = vi.fn(env(100).draw);
+    const strokes = [stroke()];
+    const result = await renderOverlay([], { load: async () => true, draw }, strokes);
+    expect(result.kind).toBe('ok');
+    expect(draw).toHaveBeenCalledWith([], OVERLAY_WIDTH, strokes);
+  });
+
+  it('sends nothing when there is neither a stroke nor an element', async () => {
+    const draw = vi.fn();
+    expect(await renderOverlay([], { load: async () => true, draw }, [])).toEqual({ kind: 'none' });
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  it('counts what the strokes cover against the same limit as the elements', async () => {
+    const over = (TOTAL * COVERAGE_LIMIT_PERCENT) / 100 + 1;
+    const result = await renderOverlay([], env(over), [stroke()]);
+    expect(result.kind).toBe('over');
+    const at = await renderOverlay([], env(over - 1), [stroke()]);
+    expect(at.kind).toBe('ok');
+  });
+
+  it('measures the live meter with the strokes, and a picture of strokes only is not empty', () => {
+    const draw = vi.fn(env(330).draw);
+    const strokes = [stroke()];
+    const meter = liveMeter([], { draw }, 540, strokes);
+    expect(draw).toHaveBeenCalledWith([], 540, strokes);
+    expect(meter?.full).toBe(true);
+    expect(liveMeter([], { draw: () => null }, 540, [])?.percent).toBe(0);
   });
 });

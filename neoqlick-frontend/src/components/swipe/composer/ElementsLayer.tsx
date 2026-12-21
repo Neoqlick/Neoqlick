@@ -111,6 +111,8 @@ type ElementsLayerProps = {
   onKey: (id: string, action: KeyAction, key: string) => void;
   /** The trash target: shown while an element is dragged, lit when it is over it. */
   trash: { over: boolean } | null;
+  /** Drawing mode: the elements can be neither selected nor moved. */
+  inert?: boolean;
 };
 
 /** The text, emoji and time of the Flash over the frame, and the trash target. */
@@ -122,12 +124,13 @@ export function ElementsLayer({
   onSelect,
   onKey,
   trash,
+  inert,
 }: ElementsLayerProps) {
   const t = useTranslations('FlashComposer.editor');
   const helpId = useId();
   void fontsVersion;
   return (
-    <section className={styles.elements} aria-label={t('elements')}>
+    <section className={styles.elements} aria-label={t('elements')} inert={inert}>
       <p id={helpId} className="visually-hidden">
         {t('elementKeys')}
       </p>

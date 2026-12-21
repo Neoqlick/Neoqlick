@@ -4967,6 +4967,7 @@
       "undo": "Undo",
       "addText": "Add text",
       "addSticker": "Add a sticker",
+      "draw": "Draw",
       "adjust": "Adjust the selected item",
       "elements": "Text and stickers on your Flash",
       "elementKeys": "Arrow keys move it, plus and minus resize it, the square brackets rotate it, Delete removes it. Enter edits a text.",
@@ -4975,7 +4976,7 @@
       "meterFull": "There is no room left to add more.",
       "textLimit": "You can add up to {max} texts.",
       "elementsLimit": "You can add up to {max} items.",
-      "noCanvas": "This browser can’t draw text or stickers. You can still share the photo.",
+      "noCanvas": "This browser can’t draw text, stickers or drawings. You can still share the photo.",
       "element": {
         "text": "Text: {text}",
         "emoji": "Emoji {emoji}",
@@ -4985,6 +4986,10 @@
         "textAdded": "Text added.",
         "emojiAdded": "Emoji added.",
         "timeAdded": "Time added.",
+        "stroke": "Stroke added.",
+        "erased": "Erased.",
+        "noRoom": "There is no room left to draw. You can still erase or undo.",
+        "strokesLimit": "The drawing can’t get any bigger. Undo something to go on.",
         "textChanged": "Text changed.",
         "nothingAdded": "Nothing to add.",
         "deleted": "Deleted. Undo is available.",
@@ -5109,6 +5114,25 @@
       "rotateRight": "Rotate right",
       "edit": "Edit text",
       "delete": "Delete"
+    },
+    "draw": {
+      "title": "Drawing tools",
+      "hint": "Draw with a finger, a pen or a mouse.",
+      "statement": "Drawing needs a finger, a pen or a mouse and has no keyboard version. Text, stickers, filters and the rest of the editor can be used with the keyboard.",
+      "tool": "Tool",
+      "size": "Size",
+      "tools": {
+        "pen": "Pen",
+        "marker": "Marker",
+        "highlighter": "Highlighter",
+        "eraser": "Eraser"
+      },
+      "sizes": {
+        "thin": "Thin",
+        "medium": "Medium",
+        "thick": "Thick"
+      },
+      "done": "Done"
     }
   },
   "Verification": {

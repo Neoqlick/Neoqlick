@@ -10,6 +10,8 @@ import { coveredPixels } from './coverage';
 import type { FlashElement } from './elements';
 import { FONT_WAIT_MS, OVERLAY_HEIGHT, OVERLAY_WIDTH } from './limits';
 import type { OverlayEnv } from './overlay';
+import { paintStrokes } from './stroke-paint';
+import type { Stroke } from './strokes';
 
 /** The CSS font stacks of the three brand fonts, as the page defines them (`tokens.css`). */
 export type Families = Record<FontRole, string>;
@@ -168,20 +170,23 @@ function drawBlock(
 }
 
 /**
- * Draws the elements on a transparent canvas whose width is `width` and height 16/9 of it, in the
- * order they were added. Returns false when the browser gave no 2D context.
+ * Draws the overlay on a transparent canvas whose width is `width` and height 16/9 of it: the
+ * strokes first, then the elements in the order they were added. Returns false when the browser
+ * gave no 2D context.
  */
 export function drawOverlay(
   canvas: HTMLCanvasElement,
   elements: readonly FlashElement[],
   families: Families,
   measure: Measurer,
+  strokes: readonly Stroke[] = [],
 ): boolean {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return false;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.save();
   context.scale(canvas.width / OVERLAY_WIDTH, canvas.height / OVERLAY_HEIGHT);
+  paintStrokes(context, strokes);
   for (const element of elements) drawBlock(context, blockOf(element, measure), element, families);
   context.restore();
   return true;
@@ -221,9 +226,9 @@ export function emojiMeasure(families: Families): ((text: string) => number) | n
 export function browserEnv(families: Families, measure: Measurer): OverlayEnv {
   return {
     load: (elements) => loadFaces(elements, families, measure),
-    draw(elements, width) {
+    draw(elements, width, strokes = []) {
       const canvas = makeCanvas(width);
-      if (!drawOverlay(canvas, elements, families, measure)) return null;
+      if (!drawOverlay(canvas, elements, families, measure, strokes)) return null;
       const read = readCoverage(canvas);
       if (!read) return null;
       return { ...read, png: () => toPng(canvas) };

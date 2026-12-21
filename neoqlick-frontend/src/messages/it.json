@@ -4024,6 +4024,7 @@
       "undo": "Annulla",
       "addText": "Aggiungi testo",
       "addSticker": "Aggiungi uno sticker",
+      "draw": "Disegna",
       "adjust": "Regola l’elemento selezionato",
       "elements": "Testo e sticker del tuo Flash",
       "elementKeys": "Le frecce lo spostano, più e meno ne cambiano la dimensione, le parentesi quadre lo ruotano e Canc lo elimina. Invio modifica un testo.",
@@ -4032,7 +4033,7 @@
       "meterFull": "Non c’è più spazio per aggiungere altro.",
       "textLimit": "Puoi aggiungere fino a {max} testi.",
       "elementsLimit": "Puoi aggiungere fino a {max} elementi.",
-      "noCanvas": "Questo browser non può disegnare testo né sticker. Puoi comunque condividere la foto.",
+      "noCanvas": "Questo browser non può disegnare testo, sticker né disegni. Puoi comunque condividere la foto.",
       "element": {
         "text": "Testo: {text}",
         "emoji": "Emoji {emoji}",
@@ -4042,6 +4043,10 @@
         "textAdded": "Testo aggiunto.",
         "emojiAdded": "Emoji aggiunta.",
         "timeAdded": "Ora aggiunta.",
+        "stroke": "Tratto aggiunto.",
+        "erased": "Cancellato.",
+        "noRoom": "Non c’è più spazio per disegnare. Puoi ancora cancellare o annullare.",
+        "strokesLimit": "Il disegno non può diventare più grande. Annulla qualcosa per continuare.",
         "textChanged": "Testo modificato.",
         "nothingAdded": "Niente da aggiungere.",
         "deleted": "Eliminato. Puoi annullare.",
@@ -4166,6 +4171,25 @@
       "rotateRight": "Ruota a destra",
       "edit": "Modifica testo",
       "delete": "Elimina"
+    },
+    "draw": {
+      "title": "Strumenti di disegno",
+      "hint": "Disegna con un dito, una penna o un mouse.",
+      "statement": "Per disegnare servono un dito, una penna o un mouse e non esiste una versione da tastiera. Testo, sticker, filtri e il resto dell’editor si usano con la tastiera.",
+      "tool": "Strumento",
+      "size": "Dimensione",
+      "tools": {
+        "pen": "Penna",
+        "marker": "Pennarello",
+        "highlighter": "Evidenziatore",
+        "eraser": "Gomma"
+      },
+      "sizes": {
+        "thin": "Sottile",
+        "medium": "Medio",
+        "thick": "Spesso"
+      },
+      "done": "Fatto"
     }
   },
   "Verification": {

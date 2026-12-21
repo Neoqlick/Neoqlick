@@ -4024,6 +4024,7 @@
       "undo": "Rückgängig",
       "addText": "Text hinzufügen",
       "addSticker": "Sticker hinzufügen",
+      "draw": "Zeichnen",
       "adjust": "Ausgewähltes Element anpassen",
       "elements": "Text und Sticker auf deinem Flash",
       "elementKeys": "Mit den Pfeiltasten verschiebst du es, mit Plus und Minus änderst du die Größe, mit den eckigen Klammern drehst du es, mit Entf löschst du es. Die Eingabetaste bearbeitet einen Text.",
@@ -4032,7 +4033,7 @@
       "meterFull": "Es ist kein Platz mehr für weitere Elemente.",
       "textLimit": "Du kannst bis zu {max} Texte hinzufügen.",
       "elementsLimit": "Du kannst bis zu {max} Elemente hinzufügen.",
-      "noCanvas": "Dieser Browser kann keinen Text und keine Sticker zeichnen. Du kannst das Foto trotzdem teilen.",
+      "noCanvas": "Dieser Browser kann weder Text noch Sticker noch Zeichnungen darstellen. Du kannst das Foto trotzdem teilen.",
       "element": {
         "text": "Text: {text}",
         "emoji": "Emoji {emoji}",
@@ -4042,6 +4043,10 @@
         "textAdded": "Text hinzugefügt.",
         "emojiAdded": "Emoji hinzugefügt.",
         "timeAdded": "Uhrzeit hinzugefügt.",
+        "stroke": "Strich hinzugefügt.",
+        "erased": "Radiert.",
+        "noRoom": "Es ist kein Platz mehr zum Zeichnen. Du kannst noch radieren oder rückgängig machen.",
+        "strokesLimit": "Die Zeichnung kann nicht größer werden. Mach etwas rückgängig, um weiterzumachen.",
         "textChanged": "Text geändert.",
         "nothingAdded": "Nichts hinzuzufügen.",
         "deleted": "Gelöscht. Rückgängig machen ist möglich.",
@@ -4166,6 +4171,25 @@
       "rotateRight": "Nach rechts drehen",
       "edit": "Text bearbeiten",
       "delete": "Löschen"
+    },
+    "draw": {
+      "title": "Zeichenwerkzeuge",
+      "hint": "Zeichne mit dem Finger, einem Stift oder der Maus.",
+      "statement": "Zum Zeichnen braucht es einen Finger, einen Stift oder eine Maus; es gibt keine Tastaturversion. Text, Sticker, Filter und der Rest des Editors lassen sich mit der Tastatur bedienen.",
+      "tool": "Werkzeug",
+      "size": "Größe",
+      "tools": {
+        "pen": "Stift",
+        "marker": "Filzstift",
+        "highlighter": "Textmarker",
+        "eraser": "Radierer"
+      },
+      "sizes": {
+        "thin": "Dünn",
+        "medium": "Mittel",
+        "thick": "Dick"
+      },
+      "done": "Fertig"
     }
   },
   "Verification": {

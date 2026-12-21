@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { luminance } from '@/lib/flash-composer/blocks';
 
-const css = readFileSync(join(import.meta.dirname, 'Composer.module.css'), 'utf8').replace(
+const source = readFileSync(join(import.meta.dirname, 'Composer.module.css'), 'utf8').replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 );
@@ -15,18 +15,64 @@ const token = (name: string): string => {
   return match[1]!;
 };
 
+type Rule = {
+  /** One selector of the rule's list. */
+  selector: string;
+  declarations: Record<string, string>;
+  /** The same declarations in source order, each one as written (a name may come twice). */
+  ordered: [string, string][];
+  /** The at-rules it sits in (`@media ...`), empty at the top level. */
+  context: string;
+};
+
+const orderedOf = (body: string): [string, string][] =>
+  body
+    .split(';')
+    .map((line) => line.split(/:(.*)/s).map((part) => part.trim()))
+    .filter(([name, value]) => name && value)
+    .map(([name, value]) => [name!, value!]);
+
+const declarationsOf = (body: string): Record<string, string> =>
+  Object.fromEntries(orderedOf(body));
+
+/** Every rule of the stylesheet, one per selector, those inside `@media` and the like included. */
+function rulesOf(text: string, context = ''): Rule[] {
+  const out: Rule[] = [];
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf('{', from);
+    if (open === -1) return out;
+    const prelude = text.slice(from, open).trim();
+    let depth = 1;
+    let at = open + 1;
+    while (at < text.length && depth > 0) {
+      if (text[at] === '{') depth += 1;
+      else if (text[at] === '}') depth -= 1;
+      at += 1;
+    }
+    const body = text.slice(open + 1, at - 1);
+    if (prelude.startsWith('@')) out.push(...rulesOf(body, `${context} ${prelude}`.trim()));
+    else {
+      for (const selector of prelude.split(',').map((one) => one.trim())) {
+        out.push({
+          selector,
+          declarations: declarationsOf(body),
+          ordered: orderedOf(body),
+          context,
+        });
+      }
+    }
+    from = at;
+  }
+}
+
+const css = rulesOf(source);
+
 /** The declarations of the rule with exactly this selector. */
 function rule(selector: string): Record<string, string> {
-  const escaped = selector.replace(/[.[\]'()]/g, '\\$&');
-  const match = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`, 'm').exec(css);
-  if (!match) throw new Error(`no rule for ${selector}`);
-  return Object.fromEntries(
-    match[1]!
-      .split(';')
-      .map((line) => line.split(/:(.*)/s).map((part) => part.trim()))
-      .filter(([name, value]) => name && value)
-      .map(([name, value]) => [name, value]),
-  ) as Record<string, string>;
+  const found = css.find((one) => one.selector === selector && one.context === '');
+  if (!found) throw new Error(`no rule for ${selector}`);
+  return found.declarations;
 }
 
 const colour = (value: string | undefined, fallback: string): string => {
@@ -42,17 +88,108 @@ const contrast = (a: string, b: string): number => {
   return (light! + 0.05) / (dark! + 0.05);
 };
 
-describe('the time choices of the tray', () => {
-  const base = rule('.timeChoice');
-  const tray = token('color-night');
+/**
+ * The background the layers of rules end with, in source order: `background` and `background-color`
+ * both set it, so whichever comes last (in its rule or in a later one) is the one that shows.
+ */
+export function backgroundOf(layers: readonly Rule[]): string | undefined {
+  let value: string | undefined;
+  for (const layer of layers) {
+    for (const [name, one] of layer.ordered) {
+      if (name === 'background' || name === 'background-color') value = one;
+    }
+  }
+  return value;
+}
 
-  it.each(['plain', 'pill', 'mono'])('%s is readable: at least 4.5 to 1', (style) => {
-    const own = rule(`.timeChoice[data-style='${style}']`);
-    const background = colour(own.background ?? base.background, tray);
-    const text = colour(own.color ?? base.color, '#ffffff');
-    expect(contrast(text, background), `${style}: ${text} on ${background}`).toBeGreaterThanOrEqual(
-      4.5,
+const COLOUR_PROPERTIES = ['color', 'background', 'background-color'] as const;
+const night = token('color-night');
+
+/** Every rule whose selector starts with one of these, in any state, query or order. */
+const startingWith = (...prefixes: string[]): Rule[] =>
+  css.filter((one) => prefixes.some((prefix) => one.selector.startsWith(prefix)));
+
+describe('the colours of what carries text on the dark composer', () => {
+  // The time choices of the tray, and the drawing tools' hint: text on the night layer.
+  const carrying = startingWith('.timeChoice', '.drawHint', '.sizeChoice');
+
+  it('finds the rules it is about (a renamed class must not make this pass by finding none)', () => {
+    expect(carrying.some((one) => one.selector === '.timeChoice')).toBe(true);
+    expect(carrying.some((one) => one.selector === ".timeChoice[data-style='pill']")).toBe(true);
+    expect(carrying.some((one) => one.selector === '.drawHint')).toBe(true);
+  });
+
+  it.each(
+    carrying.flatMap((one) =>
+      COLOUR_PROPERTIES.filter((name) => one.declarations[name] !== undefined).map(
+        (name) => [`${one.context} ${one.selector} { ${name} }`.trim(), one, name] as const,
+      ),
+    ),
+  )('%s is a plain token, so its contrast can be measured', (_, one, name) => {
+    expect(() => colour(one.declarations[name], night)).not.toThrow();
+  });
+});
+
+describe('the time choices of the tray', () => {
+  const choices = startingWith('.timeChoice');
+  const base = rule('.timeChoice');
+
+  it.each(['plain', 'pill', 'mono'])(
+    '%s is readable in every state it can be in: at least 4.5 to 1',
+    (style) => {
+      const mine = choices.filter(
+        (one) => !one.selector.includes('[data-style=') || one.selector.includes(`'${style}'`),
+      );
+      const cascade = mine.filter((one) => !one.selector.includes(':'));
+      const states = mine.filter((one) => one.selector.includes(':'));
+      // The rest state, then each state rule laid over it (hover, focus, in a query).
+      for (const extra of [undefined, ...states]) {
+        const layers = extra ? [...cascade, extra] : cascade;
+        const merged: Record<string, string> = { ...base };
+        for (const one of layers) Object.assign(merged, one.declarations);
+        const background = colour(backgroundOf(layers), night);
+        const text = colour(merged.color, '#ffffff');
+        expect(
+          contrast(text, background),
+          `${style} ${extra?.selector ?? ''}: ${text} on ${background}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+});
+
+describe('the cascade of a background', () => {
+  const layers = (text: string) => rulesOf(text);
+
+  it('takes the later of background and background-color within one rule', () => {
+    expect(backgroundOf(layers('.a { background: var(--x); background-color: var(--y); }'))).toBe(
+      'var(--y)',
     );
+    expect(backgroundOf(layers('.a { background-color: var(--y); background: var(--x); }'))).toBe(
+      'var(--x)',
+    );
+  });
+
+  it('takes the one of a later rule, whichever of the two properties it uses', () => {
+    expect(
+      backgroundOf(layers('.a { background: var(--x); } .a:hover { background-color: var(--y); }')),
+    ).toBe('var(--y)');
+    expect(
+      backgroundOf(layers('.a { background-color: var(--x); } .a:hover { background: var(--y); }')),
+    ).toBe('var(--y)');
+  });
+
+  it('keeps the earlier one when nothing later sets a background', () => {
+    expect(backgroundOf(layers('.a { background: var(--x); } .a:hover { color: red; }'))).toBe(
+      'var(--x)',
+    );
+  });
+});
+
+describe('the hint of the drawing tools', () => {
+  it('is readable on the night layer: at least 4.5 to 1', () => {
+    const hint = rule('.drawHint');
+    expect(contrast(colour(hint.color, '#ffffff'), night)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -63,5 +200,11 @@ describe('the hit area of an element', () => {
     expect(inset.replace(/\s+/g, '')).toBe(
       'min(calc(-14px*var(--inverse-scale,1)),calc(50%-22px*var(--inverse-scale,1)))',
     );
+  });
+});
+
+describe('the size choices of the drawing tools', () => {
+  it('are 44 px targets', () => {
+    expect(rule('.sizeChoice')).toMatchObject({ width: '44px', height: '44px' });
   });
 });

@@ -4024,6 +4024,7 @@
       "undo": "Anular",
       "addText": "Adicionar texto",
       "addSticker": "Adicionar um autocolante",
+      "draw": "Desenhar",
       "adjust": "Ajustar o elemento selecionado",
       "elements": "Texto e autocolantes do teu Flash",
       "elementKeys": "As setas movem-no, mais e menos alteram o tamanho, os parênteses retos rodam-no e Delete remove-o. Enter edita um texto.",
@@ -4032,7 +4033,7 @@
       "meterFull": "Já não há espaço para adicionar mais.",
       "textLimit": "Podes adicionar até {max} textos.",
       "elementsLimit": "Podes adicionar até {max} elementos.",
-      "noCanvas": "Este navegador não consegue desenhar texto nem autocolantes. Podes na mesma partilhar a foto.",
+      "noCanvas": "Este navegador não consegue desenhar texto, autocolantes nem desenhos. Podes na mesma partilhar a foto.",
       "element": {
         "text": "Texto: {text}",
         "emoji": "Emoji {emoji}",
@@ -4042,6 +4043,10 @@
         "textAdded": "Texto adicionado.",
         "emojiAdded": "Emoji adicionado.",
         "timeAdded": "Hora adicionada.",
+        "stroke": "Traço adicionado.",
+        "erased": "Apagado.",
+        "noRoom": "Já não há espaço para desenhar. Ainda podes apagar ou anular.",
+        "strokesLimit": "O desenho não pode crescer mais. Anula algo para continuar.",
         "textChanged": "Texto alterado.",
         "nothingAdded": "Nada para adicionar.",
         "deleted": "Removido. Podes anular.",
@@ -4166,6 +4171,25 @@
       "rotateRight": "Rodar para a direita",
       "edit": "Editar texto",
       "delete": "Remover"
+    },
+    "draw": {
+      "title": "Ferramentas de desenho",
+      "hint": "Desenha com um dedo, uma caneta ou um rato.",
+      "statement": "Desenhar precisa de um dedo, uma caneta ou um rato e não tem versão para teclado. O texto, os autocolantes, os filtros e o resto do editor usam-se com o teclado.",
+      "tool": "Ferramenta",
+      "size": "Tamanho",
+      "tools": {
+        "pen": "Caneta",
+        "marker": "Marcador",
+        "highlighter": "Marcador fluorescente",
+        "eraser": "Borracha"
+      },
+      "sizes": {
+        "thin": "Fino",
+        "medium": "Médio",
+        "thick": "Grosso"
+      },
+      "done": "Concluído"
     }
   },
   "Verification": {
