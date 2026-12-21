@@ -14,6 +14,9 @@ import { SHARED_PAGES, SITE_SECTIONS, WEBAPPS, type Webapp, type WebappRoute } f
 /** What the app host opens with: Discover. */
 export const SHELL_HOME = '/swipe/deck';
 
+/** The pages of the app host that are no app's: Chats and Create (`app/[locale]/(shell)`). */
+export const SHELL_PAGES: readonly string[] = ['chats', 'create'];
+
 const SOCKET_PATHS = SOCKET_APPS.map((app) => appSocketPath(app, false));
 
 /** The app whose folder an address of the app host is in (`/es/swipe/deck` → swipe), or null. */
@@ -34,19 +37,19 @@ export const HANDLER_SEGMENTS: Readonly<Record<Webapp, readonly string[]>> = {
 };
 
 /**
- * Whether an address of the app host is a page of an app. Every one of them asks to sign in, also
+ * Whether an address of the app host is a page of an app or one of its own. Every one of them asks to sign in, also
  * those that are public on the app's own host (the map, the rules).
  */
 export function isShellPage(pathname: string): boolean {
   const app = shellApp(pathname);
-  if (!app) return false;
   const segment = pathname.split('/')[3] ?? '';
+  if (!app) return SHELL_PAGES.includes(localeOf(pathname)?.section ?? '') && segment !== 'api';
   return !HANDLER_SEGMENTS[app].includes(segment);
 }
 
 /**
  * Where a request goes on the app host:
- * - the apps' addresses and the shared sign-in pages are served as they are;
+ * - the apps' addresses, Chats, Create and the shared sign-in pages are served as they are;
  * - the home is Discover (temporary: what the host opens with may change);
  * - the account's pages go to the account host, the portal's sections to the portal, and the
  *   moderation panel is not here;

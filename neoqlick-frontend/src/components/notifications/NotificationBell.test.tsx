@@ -65,6 +65,31 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+describe('the bell of the app host', () => {
+  it('is a plain link to the address it is given, and asks only when the page moves on', async () => {
+    answer(3);
+    await act(async () => {
+      root.render(
+        <NotificationBell
+          app="swipe"
+          initial={3}
+          endpoint="/en/chats/api/counts"
+          href="/en/swipe/notifications?app=all"
+        />,
+      );
+    });
+    expect(container.querySelector('a')!.getAttribute('href')).toBe(
+      '/en/swipe/notifications?app=all',
+    );
+    expect(label()).toBe('bellUnread:3');
+    // The server has just counted: nothing is asked until a minute goes by.
+    expect(fetchMock).not.toHaveBeenCalled();
+    answer(4);
+    await minute();
+    expect(label()).toBe('bellUnread:4');
+  });
+});
+
 describe('the bell', () => {
   it('shows the server’s first count, named in words, linking to the app’s page', async () => {
     answer(3);

@@ -1619,6 +1619,52 @@
       "appsLabel": "Neoqlick apps"
     }
   },
+  "Shell": {
+    "label": "Neoqlick",
+    "description": "Neoqlick, for adults only (18+).",
+    "entries": {
+      "discover": "Discover",
+      "map": "Map",
+      "create": "Create",
+      "live": "Live",
+      "chats": "Chats"
+    },
+    "unread": "{count, plural, one {# unread chat} other {# unread chats}}",
+    "unreadMany": "more than 50 unread chats",
+    "leaveBusy": "You are in a call or a Live. Leaving this page ends it. Leave anyway?",
+    "livesLink": "See the Lives",
+    "create": {
+      "title": "Create",
+      "lead": "What do you want to share?",
+      "close": "Close",
+      "flash": {
+        "title": "Flash",
+        "body": "A photo that disappears after 24 hours"
+      },
+      "live": {
+        "title": "Go live",
+        "body": "Broadcast live video"
+      },
+      "place": {
+        "title": "Propose a place",
+        "body": "Add a place to the map"
+      }
+    },
+    "chats": {
+      "title": "Chats",
+      "lead": "Your conversations, newest first. Only you can see this list, and it never shows what was written.",
+      "emptyTitle": "No chats yet",
+      "empty": {
+        "swipe": "When you match with someone, your chat appears here.",
+        "cruising": "When you write to a member, or a member writes to you, the chat appears here.",
+        "both": "When you match with someone or write to a member, the chat appears here.",
+        "none": "When you meet someone, your chats appear here."
+      },
+      "discover": "Discover people",
+      "back": "Back to Chats",
+      "errorTitle": "We couldn’t load your chats"
+    }
+  },
   "Notifications": {
     "bell": "Notifications",
     "bellUnread": "Notifications, {count, plural, one {# unread} other {# unread}}",

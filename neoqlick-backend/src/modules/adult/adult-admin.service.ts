@@ -229,9 +229,7 @@ export class AdultAdminService implements OnApplicationBootstrap, OnApplicationS
       const verifications = await this.repository.countPendingVerifications();
       this.lastDigestAt = now.getTime();
       this.mail
-        .send(
-          adultDigestEmail(this.config.teamNotifyTo, sections, verifications, this.config.siteUrl),
-        )
+        .send(adultDigestEmail(this.config.teamNotifyTo, sections, verifications, this.config))
         .catch((error: unknown) => this.logger.error(`18+ apps digest not sent: ${String(error)}`));
       return true;
     } catch (error) {

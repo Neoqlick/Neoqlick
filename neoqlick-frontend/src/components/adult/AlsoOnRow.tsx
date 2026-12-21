@@ -3,6 +3,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { accountUrl } from '@/lib/account-links';
 import { visibleAlsoOn, type AlsoOnEntry, type LinkApp } from '@/lib/linked-profiles';
 import { alsoOnUrl } from '@/lib/linked-profiles-links';
+import { onShellHost } from '@/lib/shell-request';
 import styles from './AlsoOnRow.module.css';
 
 type AlsoOnRowProps = {
@@ -27,6 +28,8 @@ export async function AlsoOnRow({ locale, page, alsoOn, mine = false }: AlsoOnRo
   const t = await getTranslations({ locale, namespace: 'LinkedProfiles.row' });
   const names = await getTranslations({ locale, namespace: 'AppSwitcher.apps' });
 
+  const onShell = await onShellHost();
+
   return (
     <div className={styles.row}>
       {rows.length > 0 ? (
@@ -40,7 +43,7 @@ export async function AlsoOnRow({ locale, page, alsoOn, mine = false }: AlsoOnRo
               return (
                 <li key={row.app}>
                   <a
-                    href={alsoOnUrl(row.app, row.nickname, locale)}
+                    href={alsoOnUrl(row.app, row.nickname, locale, onShell)}
                     rel="noopener noreferrer"
                     className={styles.link}
                     aria-label={t('link', { app, nickname: row.nickname })}

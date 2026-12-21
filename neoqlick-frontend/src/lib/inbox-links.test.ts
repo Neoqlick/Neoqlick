@@ -16,6 +16,12 @@ describe('the inbox link of an app’s messages page', () => {
   });
 });
 
+describe('the inbox link from the app host', () => {
+  it('is Chats, on the same host', () => {
+    expect(inboxPageUrl('es', true)).toBe('/es/chats');
+  });
+});
+
 describe('the links into an app', () => {
   it('uses the page’s language for both apps', () => {
     expect(inboxAppUrl('cruising', 'fr', '/messages/c1')).toBe(

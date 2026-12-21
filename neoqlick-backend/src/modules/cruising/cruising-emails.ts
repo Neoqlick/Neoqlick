@@ -1,5 +1,5 @@
 import type { AccountLocale } from '../../common/schemas/common.schemas.js';
-import { renderEmail } from '../mail/email-layout.js';
+import { renderEmail, type TeamEmailUrls } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 import { CRUISING_COPY, cruisingDateLocale } from './copy/index.js';
 
@@ -8,7 +8,7 @@ export function cruisingAlertEmail(
   to: string,
   kind: 'minor-report' | 'takedown',
   id: string,
-  siteUrl: string,
+  urls: TeamEmailUrls,
 ): MailMessage {
   const minor = kind === 'minor-report';
   const title = minor ? 'Cruising: possible minor reported' : 'Cruising: removal request';
@@ -32,10 +32,13 @@ export function cruisingAlertEmail(
               'Answer within 24 hours.',
             ],
         details: [[minor ? 'Report id' : 'Request id', id]],
-        button: { label: 'Open Cruising moderation', url: `${siteUrl}/es/admin/cruising` },
+        button: {
+          label: 'Open Cruising moderation',
+          url: `${urls.adminUrl}/es/cruising?tab=${minor ? 'reports' : 'takedowns'}`,
+        },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
     ),
   };
 }
@@ -154,7 +157,7 @@ export function cruisingDigestEmail(
     media: number;
     verifications: number;
   },
-  siteUrl: string,
+  urls: TeamEmailUrls,
 ): MailMessage {
   const total =
     counts.spots + counts.reports + counts.takedowns + counts.media + counts.verifications;
@@ -174,10 +177,10 @@ export function cruisingDigestEmail(
           ['New photos and videos', String(counts.media)],
           ['Verification photos', String(counts.verifications)],
         ],
-        button: { label: 'Open Cruising moderation', url: `${siteUrl}/es/admin/cruising` },
+        button: { label: 'Open Cruising moderation', url: `${urls.adminUrl}/es/cruising` },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
     ),
   };
 }

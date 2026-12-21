@@ -27,6 +27,7 @@ import { appPath, requestWebapp } from '@/lib/webapp-request';
 import adult from '@/components/adult/adult.module.css';
 import { blockConversationAction, leaveConversationAction, sendMessageAction } from '../../actions';
 import { CruisingGate } from '../../Gate';
+import { ChatsBack } from '@/components/shell/ChatsBack';
 import { MemberLink } from '@/components/cruising/MemberLink';
 import { Page } from '@/components/ui/Page';
 
@@ -69,12 +70,14 @@ export default async function CruisingChatPage({ params }: PageProps) {
   const ta = await getTranslations({ locale, namespace: 'Cruising.album' });
 
   return (
-    <Page width="narrow">
-      <p>
-        <Link href="/cruising/messages" className={adult.inlineLink}>
-          {t('back')}
-        </Link>
-      </p>
+    <Page width="narrow" data-tabbar-hidden>
+      <ChatsBack locale={locale}>
+        <p>
+          <Link href="/cruising/messages" className={adult.inlineLink}>
+            {t('back')}
+          </Link>
+        </p>
+      </ChatsBack>
       <h1 className={adult.pageTitle}>
         <MemberName locale={locale} member={conversation.partner}>
           <MemberLink nickname={partner} className={styles.convName}>

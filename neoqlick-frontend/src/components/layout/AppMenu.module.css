@@ -132,6 +132,11 @@
   padding: 0 0.3rem 0 0.6rem;
 }
 
+/* The app host: the picture alone opens the menu, a 44px circle. */
+.triggerPicture {
+  border-color: transparent;
+}
+
 .triggerAvatar {
   display: inline-flex;
 }
