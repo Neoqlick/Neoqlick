@@ -21,6 +21,11 @@ rtc:
   tcp_port: 7895
   use_external_ip: false
   node_ip: $ip
+  # That address alone, as in production. On Docker's bridge address too, an answer sent from it leaves
+  # through Docker's address translation with another port, and the browser may settle on that one.
+  ips:
+    includes:
+      - $ip/32
 turn:
   enabled: false
 room:
