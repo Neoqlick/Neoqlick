@@ -34,7 +34,7 @@ import {
   liveModAction,
   nowModAction,
 } from './actions';
-import { HighlightMarks } from './parts';
+import { HighlightMarks, StickerMarks } from './parts';
 import swipe from './swipe-admin.module.css';
 
 export function AdminSocialHealthBanner({
@@ -112,6 +112,7 @@ export async function AdminFlashesTab({
               {flash.preserve ? ` · ${ts('preserved')}` : ''}
             </p>
             <HighlightMarks locale={locale} highlights={flash.highlights} />
+            <StickerMarks stickers={flash.stickers} place={flash.place} altText={flash.altText} />
             {flash.hasFile ? (
               <p>
                 <a
@@ -292,6 +293,7 @@ export async function AdminHeldCasesTab({ locale }: { locale: SiteLocale }) {
                 : ''}
               {item.preserve ? ` · ${th('preserved')}` : ''}
             </p>
+            <StickerMarks stickers={item.stickers} mentions={false} />
             {item.hasFile ? (
               <p>
                 <a

@@ -36,6 +36,7 @@ vi.mock('@/components/ui/SubmitButton', () => ({
   ),
 }));
 
+import type { AdminSticker } from '@/lib/api/swipe-social';
 import {
   ArchiveBanner,
   CaseCopies,
@@ -43,6 +44,7 @@ import {
   HighlightMarks,
   PhotoDecision,
   PhotoMarks,
+  StickerMarks,
 } from './parts';
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
@@ -198,5 +200,108 @@ describe('CaseCopies', () => {
   it('shows nothing without copies or from an old API', () => {
     expect(html(<CaseCopies locale="en" copies={[]} />)).toBe('');
     expect(html(<CaseCopies locale="en" copies={undefined} />)).toBe('');
+  });
+});
+
+describe('StickerMarks: what the team reads of a Flash', () => {
+  const id = (n: number) => `${n}`.repeat(8) + '-1111-4111-8111-111111111111';
+  const poll: AdminSticker = {
+    id: id(1),
+    type: 'POLL',
+    prompt: 'Tea or coffee?',
+    options: ['Tea', 'Coffee'],
+  };
+  const question: AdminSticker = { id: id(2), type: 'QUESTION', prompt: 'Ask me anything' };
+  const slider: AdminSticker = { id: id(3), type: 'SLIDER', prompt: 'How much', emoji: '😍' };
+  const mention = { id: id(4), type: 'MENTION', nickname: 'ben_x' } as const;
+
+  it('a poll: the prompt and both options, in order', () => {
+    const out = html(<StickerMarks stickers={[poll]} />);
+    expect(out).toContain('AdminSwipe.stickers.poll');
+    expect(out).toContain('Tea or coffee?');
+    expect(out.indexOf('<li>Tea</li>')).toBeGreaterThan(-1);
+    expect(out.indexOf('<li>Tea</li>')).toBeLessThan(out.indexOf('<li>Coffee</li>'));
+  });
+
+  it('a question: the prompt only', () => {
+    const out = html(<StickerMarks stickers={[question]} />);
+    expect(out).toContain('AdminSwipe.stickers.question');
+    expect(out).toContain('Ask me anything');
+  });
+
+  it('a slider: the emoji and the prompt', () => {
+    const out = html(<StickerMarks stickers={[slider]} />);
+    expect(out).toContain('AdminSwipe.stickers.slider');
+    expect(out).toContain('😍 How much');
+  });
+
+  it('a mention: the nickname, and a fixed line when the person has none', () => {
+    expect(html(<StickerMarks stickers={[mention]} />)).toContain('ben_x');
+    const none = html(<StickerMarks stickers={[{ ...mention, nickname: null }]} />);
+    expect(none).toContain('AdminSwipe.stickers.mentionNoNickname');
+    expect(none).not.toContain('null');
+  });
+
+  it('never prints an account id, an answer or a count', () => {
+    const out = html(
+      <StickerMarks
+        stickers={[
+          poll,
+          { ...mention, userId: '99999999-9999-4999-8999-999999999999' } as never,
+          { ...question, answers: [{ text: 'secret' }], tally: { count: 3 } } as never,
+        ]}
+      />,
+    );
+    expect(out).not.toContain('99999999');
+    expect(out).not.toContain('secret');
+    expect(out).not.toContain('tally');
+    expect(out).not.toContain(id(4));
+  });
+
+  it('a place: the name and the kind; a label has no kind', () => {
+    expect(
+      html(<StickerMarks stickers={[]} place={{ name: 'Café Luna', kind: 'cafe' }} />),
+    ).toContain('Café Luna (cafe)');
+    const label = html(<StickerMarks stickers={[]} place={{ name: 'My corner', kind: null }} />);
+    expect(label).toContain('My corner');
+    expect(label).not.toContain('(');
+  });
+
+  it('a place that was cleared draws no line', () => {
+    expect(html(<StickerMarks stickers={[poll]} place={null} />)).not.toContain(
+      'AdminSwipe.stickers.place',
+    );
+  });
+
+  it('the alt text', () => {
+    expect(html(<StickerMarks stickers={[]} altText="A quiet street" />)).toContain(
+      'A quiet street',
+    );
+  });
+
+  it.each([
+    ['undefined stickers (an old API)', undefined, undefined, undefined],
+    ['an empty list, no place, no alt text', [], null, null],
+  ])('draws nothing for %s', (_name, stickers, place, altText) => {
+    expect(html(<StickerMarks stickers={stickers} place={place} altText={altText} />)).toBe('');
+  });
+
+  it('skips a kind it does not know and draws the rest', () => {
+    const out = html(
+      <StickerMarks stickers={[{ id: id(5), type: 'QUIZ', prompt: 'x' } as never, question]} />,
+    );
+    expect(out).toContain('Ask me anything');
+    expect(out).not.toContain('QUIZ');
+  });
+
+  it('a held case has no mention even if one is sent', () => {
+    const out = html(<StickerMarks stickers={[poll, mention]} mentions={false} />);
+    expect(out).toContain('Tea or coffee?');
+    expect(out).not.toContain('ben_x');
+    expect(out).not.toContain('AdminSwipe.stickers.mention');
+  });
+
+  it('a held case with only a mention draws nothing', () => {
+    expect(html(<StickerMarks stickers={[mention]} mentions={false} />)).toBe('');
   });
 });

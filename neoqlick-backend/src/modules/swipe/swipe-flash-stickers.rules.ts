@@ -168,6 +168,35 @@ export function withoutMentions(value: unknown): StoredSticker[] {
   return readStored(value).filter((entry) => entry.type !== 'MENTION');
 }
 
+/** What the team reads of a sticker: its texts only. `id` is the list's key, never a position. */
+export type AdminSticker =
+  | { id: string; type: 'POLL'; prompt: string; options: [string, string] }
+  | { id: string; type: 'QUESTION'; prompt: string }
+  | { id: string; type: 'SLIDER'; prompt: string; emoji: string }
+  | { id: string; type: 'MENTION'; nickname: string | null };
+
+/**
+ * The stickers of a row for the moderation panel: the texts, a mention's nickname (`names` maps
+ * the person's id; without it, or without a name, null) and never a position, a size, a rotation
+ * or an account id. A held case passes no `names` and drops its mentions.
+ */
+export function adminStickers(value: unknown, names?: Map<string, string | null>): AdminSticker[] {
+  return readStored(value).flatMap((entry): AdminSticker[] => {
+    switch (entry.type) {
+      case 'POLL':
+        return [{ id: entry.id, type: 'POLL', prompt: entry.prompt, options: entry.options }];
+      case 'QUESTION':
+        return [{ id: entry.id, type: 'QUESTION', prompt: entry.prompt }];
+      case 'SLIDER':
+        return [{ id: entry.id, type: 'SLIDER', prompt: entry.prompt, emoji: entry.emoji }];
+      case 'MENTION':
+        return names
+          ? [{ id: entry.id, type: 'MENTION', nickname: names.get(entry.userId) ?? null }]
+          : [];
+    }
+  });
+}
+
 /** The `texts` part: strings that are only checked, never stored. */
 export function parseTexts(value: unknown): void {
   if (value === undefined || value === '') return;

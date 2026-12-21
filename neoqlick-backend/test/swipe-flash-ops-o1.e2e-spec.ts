@@ -238,7 +238,25 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
     admin = await h.member({ role: Role.ADMIN });
     const author = await h.member();
     const reporter = await h.member();
-    const flash = await h.flash(author);
+    const mentioned = await h.member();
+    const at = { x: 0.5, y: 0.5, scale: 1, rotation: 0 };
+    const flash = await h.flash(author, {
+      stickers: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          type: 'POLL',
+          prompt: 'Tea or coffee?',
+          options: ['Tea', 'Coffee'],
+          ...at,
+        },
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          type: 'MENTION',
+          userId: mentioned.id,
+          ...at,
+        },
+      ],
+    });
     await h.serve(reporter, flash.id);
 
     // Open serious MINOR report on author's Flash
@@ -260,6 +278,13 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
     const held = casesRes.body.items.find((c: { flashRef: string }) => c.flashRef === flash.ref);
     expect(held).toBeTruthy();
     expect(held.hasFile).toBe(true);
+    // The team reads what the stickers said, and a held case keeps no mention.
+    expect(held.stickers.map((sticker: { type: string }) => sticker.type)).toEqual(['POLL']);
+    expect(held.stickers[0].prompt).toBe('Tea or coffee?');
+    for (const key of ['x', 'y', 'scale', 'rotation']) {
+      expect(held.stickers[0]).not.toHaveProperty(key);
+    }
+    expect(JSON.stringify(held)).not.toContain(mentioned.id);
 
     // Orphan sweep must NOT delete the file referenced by SwipeHeldCase
     const life = h.app.get(SwipeFlashLifeService);

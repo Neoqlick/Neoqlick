@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { ActivityService } from '../activity/activity.service.js';
+import { adminStickers } from './swipe-flash-stickers.rules.js';
 import { SwipeHeldCasesRepository } from './swipe-held-cases.repository.js';
 import type { DecideHeldCaseInput, PreserveHeldCaseInput } from './swipe-social-ops.schemas.js';
 import { FlashStorage } from './swipe.storage.js';
@@ -34,6 +35,8 @@ export class SwipeHeldCasesService {
         category: row.category,
         reports: row.reports,
         authorNickname: row.authorNickname,
+        // What the Flash's stickers said: texts and emoji only: no mention and no position.
+        stickers: adminStickers(row.stickers),
         openedAt: row.openedAt.toISOString(),
         decidedAt: row.decidedAt?.toISOString() ?? null,
         decision: row.decision,

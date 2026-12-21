@@ -5,8 +5,7 @@ import { isSuspended } from './swipe-allowed.js';
 import { SwipeFlashModRepository, type FlashModResult } from './swipe-flash-mod.repository.js';
 import { flashTarget } from './swipe-flash-mod.rules.js';
 import type { PreserveFlashInput, RemoveFlashInput } from './swipe-flash-mod.schemas.js';
-import { readStored } from './swipe-flash-stickers.rules.js';
-import { placeView } from './swipe-places.view.js';
+import { adminStickers, readStored } from './swipe-flash-stickers.rules.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
@@ -91,13 +90,11 @@ export class SwipeFlashModService {
         overdue: target?.overdue ?? false,
         daysLeft,
         altText: row.altText,
-        place: placeView(row),
-        // The team reads what the Flash says: a mention shows the name, never an account id.
-        stickers: readStored(row.stickers).map((entry) => {
-          if (entry.type !== 'MENTION') return entry;
-          const { userId, ...rest } = entry;
-          return { ...rest, nickname: names.get(userId) ?? null };
-        }),
+        // The team reads the place's name and kind, never its box or its key.
+        place: row.placeName === null ? null : { name: row.placeName, kind: row.placeKind },
+        // And the texts of the stickers: a mention shows the name, never an account id, and no
+        // sticker shows where it sits.
+        stickers: adminStickers(row.stickers, names),
         owner: {
           id: row.owner.id,
           name: row.owner.name,

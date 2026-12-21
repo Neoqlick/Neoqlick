@@ -369,6 +369,19 @@ export type AdminSocialStatRow = {
   count: number;
 };
 
+/**
+ * A sticker as the team reads it: the texts only. A mention carries the nickname and never an
+ * account id; a held case's list never has a mention.
+ */
+export type AdminSticker =
+  | { id: string; type: 'POLL'; prompt: string; options: [string, string] }
+  | { id: string; type: 'QUESTION'; prompt: string }
+  | { id: string; type: 'SLIDER'; prompt: string; emoji: string }
+  | { id: string; type: 'MENTION'; nickname: string | null };
+
+/** The place of a Flash as the team reads it: a label has no kind. */
+export type AdminPlace = { name: string; kind: string | null };
+
 export type AdminFlash = {
   id: string;
   ref: string;
@@ -394,6 +407,10 @@ export type AdminFlash = {
   targetAt: string | null;
   overdue: boolean;
   daysLeft: number | null;
+  /** The stickers' texts; empty when it has none, or after the Flash ended (absent from an old API). */
+  stickers?: AdminSticker[];
+  place?: AdminPlace | null;
+  altText?: string | null;
   owner: {
     id: string;
     name: string;
@@ -430,6 +447,8 @@ export type AdminHeldCase = {
   flashRef: string | null;
   category: string;
   authorNickname: string | null;
+  /** The texts and emoji of the detached Flash's stickers; never a mention (absent from an old API). */
+  stickers?: AdminSticker[];
   hasFile: boolean;
   fileKeepUntil: string | null;
   preserve: boolean;
