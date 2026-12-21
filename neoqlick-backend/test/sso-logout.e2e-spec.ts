@@ -83,6 +83,7 @@ describe('SSO sign-out across browser hosts (e2e)', () => {
     ).body as Tokens;
     const swipe = await ssoSession(browserAccount, 'swipe');
     const cruising = await ssoSession(browserAccount, 'cruising');
+    const appHost = await ssoSession(browserAccount, 'app');
     const otherDevice = (
       await request(server()).post('/v1/auth/login').send({ email, password }).expect(200)
     ).body as Tokens;
@@ -93,7 +94,7 @@ describe('SSO sign-out across browser hosts (e2e)', () => {
       .send({ refreshToken: swipe.refreshToken })
       .expect(204);
 
-    for (const tokens of [browserAccount, swipe, cruising]) {
+    for (const tokens of [browserAccount, swipe, cruising, appHost]) {
       expect(await signedOut(tokens)).toBe(true);
       // GET /auth/me immediately rejects the revoked session's still-unexpired access token, so
       // neither /authorize nor /login treats the browser as still signed in.
@@ -111,6 +112,21 @@ describe('SSO sign-out across browser hosts (e2e)', () => {
     // Another device of the same account stays signed in.
     expect(await signedOut(otherDevice)).toBe(false);
     await request(server()).get('/v1/auth/me').set(bearer(otherDevice)).expect(200);
+  });
+
+  it('signing out on the app host ends the sessions of the apps’ hosts and the account too', async () => {
+    const browserAccount = (
+      await request(server()).post('/v1/auth/login').send({ email, password }).expect(200)
+    ).body as Tokens;
+    const swipe = await ssoSession(browserAccount, 'swipe');
+    const appHost = await ssoSession(browserAccount, 'app');
+    await request(server())
+      .post('/v1/auth/logout')
+      .send({ refreshToken: appHost.refreshToken })
+      .expect(204);
+    for (const tokens of [browserAccount, swipe, appHost]) {
+      expect(await signedOut(tokens)).toBe(true);
+    }
   });
 
   it('signing out on the account host also ends all SSO app sessions of this browser', async () => {
