@@ -377,23 +377,23 @@ test('the bar is hidden in a broadcast, the Flash viewer and composer and an ope
       }
     }
 
-    // A broadcast, at the widest and the narrowest: one Live, started once.
+    // Going live and the broadcast itself are a layer of their own, with their own way out.
     await page.goto(`${app}/es/swipe/live/go`);
-    await expect(entry(page, 'Crear')).toHaveAttribute('aria-current', 'true');
+    await expect(bar(page)).toBeHidden();
     await page.getByLabel('Título del directo').fill('Un rato de charla');
     await page.getByLabel(/Soy mayor de 18 años/).check();
     await page.getByLabel(/Entiendo que los espectadores/).check();
     await page.getByRole('button', { name: 'Empezar directo' }).click();
     const end = page.getByRole('button', { name: 'Finalizar directo' });
-    await expect(end).toBeVisible();
+    await expect(end.first()).toBeVisible();
     for (const size of SIZES) {
       await page.setViewportSize(size);
       await expect(bar(page), `${size.width}px, on air`).toBeHidden();
     }
-    page.once('dialog', (dialog) => void dialog.dismiss());
-    await page.getByTestId('notification-bell').click();
-    await expect(page).toHaveURL(`${app}/es/swipe/live/go`);
-    await end.click();
+    // Its button asks before it ends; then the bar is back.
+    await end.first().click();
+    await expect(page.locator('html')).toHaveAttribute('data-nq-realtime', '1');
+    await end.last().click();
     await expect(page.getByText('Tu directo ha terminado')).toBeVisible();
     await expect(bar(page)).toBeVisible();
   } finally {
