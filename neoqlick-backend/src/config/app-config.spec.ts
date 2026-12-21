@@ -53,6 +53,7 @@ describe('AppConfigService', () => {
     const c = config();
     expect(c.siteUrl).toBe('https://neoqlick.com');
     expect(c.accountUrl).toBe('https://account.neoqlick.com');
+    expect(c.adminUrl).toBe('https://admin.neoqlick.com');
     expect(c.webappUrl('cruising')).toBe('https://cruising.neoqlick.com');
     expect(c.webappUrl('swipe')).toBe('https://swipe.neoqlick.com');
     expect(c.webappUrl('videochat')).toBe('https://videochat.neoqlick.com');

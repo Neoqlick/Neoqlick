@@ -351,6 +351,15 @@ ${headline}<p style="margin:0 0 6px;">${copy.replyable}</p>
 </html>`;
 }
 
+/**
+ * What an email to the team links to: the portal (the logo and the footer) and the admin host, the
+ * only one that serves the panel. There, `/es/swipe` is the panel's Swipe page.
+ */
+export interface TeamEmailUrls {
+  siteUrl: string;
+  adminUrl: string;
+}
+
 /** Plain-text and branded HTML bodies of one email. `siteUrl` hosts the logo and the links. */
 export function renderEmail(content: EmailContent, siteUrl: string): RenderedEmail {
   return { text: renderText(content), html: renderHtml(content, siteUrl) };

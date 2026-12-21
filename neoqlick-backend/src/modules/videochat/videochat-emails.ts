@@ -1,8 +1,8 @@
-import { renderEmail } from '../mail/email-layout.js';
+import { renderEmail, type TeamEmailUrls } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 
 /** Alert for the team: someone reported a person who may be a minor. No personal data in it. */
-export function minorReportEmail(to: string, reportId: string, siteUrl: string): MailMessage {
+export function minorReportEmail(to: string, reportId: string, urls: TeamEmailUrls): MailMessage {
   return {
     to,
     subject: 'Video chat: possible minor reported',
@@ -16,10 +16,10 @@ export function minorReportEmail(to: string, reportId: string, siteUrl: string):
           'Review the report and suspend the account if it is confirmed.',
         ],
         details: [['Report id', reportId]],
-        button: { label: 'Open the reports', url: `${siteUrl}/es/admin/videochat` },
+        button: { label: 'Open the reports', url: `${urls.adminUrl}/es/videochat` },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
     ),
   };
 }

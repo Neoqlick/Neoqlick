@@ -606,7 +606,7 @@ export class VideochatService {
     if (input.reason === 'MINOR') {
       // The team looks at these first; the email has no personal data, only the link.
       this.mail
-        .send(minorReportEmail(this.config.teamNotifyTo, report.id, this.config.siteUrl))
+        .send(minorReportEmail(this.config.teamNotifyTo, report.id, this.config))
         .catch((error: unknown) => this.logger.error(`Report alert not sent: ${String(error)}`));
     }
   }
