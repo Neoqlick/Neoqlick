@@ -186,6 +186,7 @@ function build() {
     cruisingTermsVersion: VERSION,
     teamNotifyTo: 'team@neoqlick.com',
     siteUrl: 'https://neoqlick.com',
+    adminUrl: 'https://admin.neoqlick.com',
 
     webappUrl: () => 'https://cruising.neoqlick.com',
   };

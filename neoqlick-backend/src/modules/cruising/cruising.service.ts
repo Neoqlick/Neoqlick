@@ -462,7 +462,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
 
   private alert(kind: 'minor-report' | 'takedown', id: string): void {
     if (!this.config.teamNotifyTo) return;
-    this.sendMail(cruisingAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl));
+    this.sendMail(cruisingAlertEmail(this.config.teamNotifyTo, kind, id, this.config));
   }
 
   private sendMail(message: Parameters<MailService['send']>[0]): void {

@@ -1786,7 +1786,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     about: 'photo' | 'chat' | 'answer' = 'photo',
   ): void {
     if (!this.config.teamNotifyTo) return;
-    this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl, about));
+    this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config, about));
   }
 
   /** A Live has its own alert: it is no photo, and it may still be on air. */

@@ -34,6 +34,7 @@ function build() {
     isTest: true,
     teamNotifyTo: 'team@neoqlick.com',
     siteUrl: 'https://neoqlick.com',
+    adminUrl: 'https://admin.neoqlick.com',
   };
   const service = new AdultAdminService(
     repository as unknown as AdultRepository,
