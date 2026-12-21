@@ -394,6 +394,50 @@ describe('sending a Live', () => {
     expect(room().disconnect.mock.calls).toEqual([[false]]);
   });
 
+  it('a flip that LiveKit cannot take after a restart loses the room, told once', async () => {
+    const cast = start();
+    await flush();
+    events.onState.mockReset();
+    const back = room().restart();
+    await cast.replaceVideo(raw('video', 'back'));
+    sent(Track.Source.Camera).replaceTrack.mockRejectedValueOnce(new Error('unpublished'));
+    back();
+    await flush();
+    expect(onError).toHaveBeenCalledOnce();
+    expect(events.onLost.mock.calls).toEqual([['dropped']]);
+    expect(events.onState.mock.calls).toEqual([['reconnecting']]);
+  });
+
+  it('a second restart in the middle of a flip waits for the end of that one', async () => {
+    const cast = start();
+    await flush();
+    events.onState.mockReset();
+    const first = room().restart();
+    const next = raw('video', 'back');
+    await cast.replaceVideo(next);
+    let taken = () => {};
+    const camera = sent(Track.Source.Camera);
+    camera.replaceTrack.mockImplementationOnce(async (track) => {
+      await new Promise<void>((resolve) => (taken = resolve));
+      camera.mediaStreamTrack = track;
+      track.enabled = !camera.isMuted;
+    });
+    first();
+    await flush();
+    const second = room().restart();
+    await press(cast, 'video', true, next);
+    taken();
+    await flush();
+    expect(events.onState).not.toHaveBeenCalledWith('live');
+    // What LiveKit wrote; the page turns its own track off again (LiveStudio).
+    next.enabled = false;
+    second();
+    await flush();
+    expectAgreed();
+    expect(events.onState).toHaveBeenLastCalledWith('live');
+    expect(events.onLost).not.toHaveBeenCalled();
+  });
+
   it('a room that heals before the first publication ends is live only after it', async () => {
     let publish = () => {};
     lk.Room.publish = () => new Promise((resolve) => (publish = resolve));

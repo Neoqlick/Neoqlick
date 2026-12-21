@@ -101,6 +101,8 @@ export function LiveStudio({
   const liveRef = useRef<LiveConnection | null>(null);
   const castRef = useRef<LiveBroadcast | null>(null);
   const camOffRef = useRef(false);
+  /** The new camera of a flip, until the preview has it: the camera button acts on it too. */
+  const incomingRef = useRef<MediaStreamTrack | null>(null);
   const micOffRef = useRef(false);
   const unmountedRef = useRef(false);
   const tRef = useRef(t);
@@ -306,9 +308,12 @@ export function LiveStudio({
     current: MediaStream,
     newTrack: MediaStreamTrack,
   ): Promise<boolean> {
+    incomingRef.current = newTrack;
     newTrack.enabled = !camOffRef.current;
-
     await castRef.current?.replaceVideo(newTrack).catch(reportBrowserError);
+    // LiveKit wrote it from its own mute, which is behind while the room is being restarted.
+    newTrack.enabled = !camOffRef.current;
+    incomingRef.current = null;
 
     if (unmountedRef.current || mediaRef.current !== current) {
       newTrack.stop();
@@ -331,6 +336,7 @@ export function LiveStudio({
     camOffRef.current = off;
     setCamOff(off);
     for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !off;
+    if (incomingRef.current) incomingRef.current.enabled = !off;
     void castRef.current?.applyOff().catch(reportBrowserError);
   }
 

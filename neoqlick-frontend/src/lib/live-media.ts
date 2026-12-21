@@ -235,6 +235,8 @@ export function broadcastLive(
       const track = next;
       await camera.replaceTrack(track, true);
       if (next === track) next = null;
+      // A restart began meanwhile: the next `Reconnected` settles again.
+      if (healing) return;
       await mute();
     }
     if (session.over || healing) return;
@@ -303,7 +305,7 @@ export function broadcastLive(
       await camera?.replaceTrack(track, true);
       if (next === track) next = null;
       // LiveKit mutes a camera that the system took away: the new one starts as the host has it.
-      await mute();
+      if (!healing) await mute();
     },
     async applyOff() {
       if (ready && !healing) await mute();

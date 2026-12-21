@@ -50,6 +50,8 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   /** The media played (or was sent) at least once: later trouble is a drop, not a refusal. */
   let joined = false;
   let asking = false;
+  /** The media room is healing by itself: not missing, and not working either. */
+  let healing = false;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let reasonTimer: ReturnType<typeof setTimeout> | null = null;
   let stableTimer: ReturnType<typeof setTimeout> | null = null;
@@ -89,7 +91,7 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
 
   function found(part: 'chat' | 'media') {
     missing.delete(part);
-    if (missing.size > 0 || stableTimer) return;
+    if (missing.size > 0 || healing || stableTimer) return;
     stableTimer = setTimeout(() => {
       stableTimer = null;
       tries = 0;
@@ -143,10 +145,12 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
 
   function openMedia(access: LiveMediaAccess) {
     media?.close();
+    healing = false;
     media = options.openMedia(access, {
       onState: (state) => {
         if (over) return;
-        if (state !== 'reconnecting') {
+        healing = state === 'reconnecting';
+        if (!healing) {
           joined = true;
           found('media');
         } else if (stableTimer) {
@@ -158,6 +162,7 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
       onLost: (why) => {
         if (over) return;
         media = null;
+        healing = false;
         if (why === 'replaced') {
           end('ended');
         } else if (why === 'removed' && options.role === 'viewer') {

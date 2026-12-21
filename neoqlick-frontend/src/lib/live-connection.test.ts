@@ -219,6 +219,20 @@ describe('the connection to a Live', () => {
     expect(ends).toEqual(['ended']);
   });
 
+  it('a chat that returns while the media heals does not start that time either', async () => {
+    await onAir();
+    for (const wait of LIVE_RETRY_WAITS_MS) {
+      rooms[0]!.events.onState('reconnecting');
+      FakeSocket.all.at(-1)!.dies(1006);
+      await advance(wait);
+      FakeSocket.all.at(-1)!.says({ type: 'ready' });
+      await advance(12_000);
+    }
+    expect(ends).toEqual([]);
+    FakeSocket.all.at(-1)!.dies(1006);
+    expect(ends).toEqual(['ended']);
+  });
+
   it('a chat still opening when the next ticket comes gives its place, and nothing is left', async () => {
     connect();
     await advance(0);
