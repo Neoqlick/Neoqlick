@@ -124,6 +124,8 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-2);
+  /* Room for five round tools and Next in 360 px, in the longest of the seven languages. */
+  padding-inline: var(--space-3);
 }
 
 .shutter {
@@ -179,6 +181,25 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* The drawing sits over the photo and under the elements; it takes no pointer. */
+.drawing {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* In drawing mode the frame is for drawing: the page neither scrolls nor zooms under the finger. */
+.stage[data-drawing='true'] {
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .cropper {
@@ -340,7 +361,8 @@
 .toolsBar {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  /* Five round tools and Next in 328 px: a quarter of a rem apart, each still 44 px across. */
+  gap: var(--space-1);
 }
 
 .meter {
@@ -576,6 +598,52 @@
 }
 
 .swatch[aria-pressed='true'] .swatchDot {
+  box-shadow: var(--ring-swatch);
+}
+
+/* ---- Drawing tools in the dock ------------------------------------------------------------ */
+
+.drawTools {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.drawHint {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--text-sm);
+}
+
+.sizeChoice {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sizeDot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+}
+
+.sizeDot[data-step='1'] {
+  width: 14px;
+  height: 14px;
+}
+
+.sizeDot[data-step='2'] {
+  width: 22px;
+  height: 22px;
+}
+
+.sizeChoice[aria-pressed='true'] .sizeDot {
   box-shadow: var(--ring-swatch);
 }
 

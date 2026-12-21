@@ -49,9 +49,20 @@ export const TEXT_MAX = 200;
 /** The range of an element's scale: the API's range for a sticker. */
 export const SCALE_MIN = 0.25;
 export const SCALE_MAX = 4;
-/** Steps of undo for the elements. */
-export const UNDO_STEPS = 50;
+/** Steps of undo for the whole editor: the elements and the strokes, in one history. */
+export const UNDO_STEPS = 100;
 /** Keyboard presses on one element in one way within this time are one undo step. */
 export const COALESCE_MS = 800;
 /** How long the overlay waits for its fonts before it draws with what it has. */
 export const FONT_WAIT_MS = 3000;
+/** A picture holds at most this many strokes and points (the layer is replayed from them). */
+export const MAX_STROKES = 200;
+export const MAX_DRAWING_POINTS = 40_000;
+/** While one stroke is drawn, at most this many points are taken; the rest are ignored. */
+export const MAX_STROKE_POINTS = 3000;
+/** A point closer than this (in px of the 1080 frame) to the last one is dropped. */
+export const MIN_POINT_GAP = 2;
+/** On release a stroke is simplified within this distance (px of the 1080 frame). */
+export const SIMPLIFY_TOLERANCE = 0.75;
+/** The highlighter's opacity. */
+export const HIGHLIGHTER_ALPHA = 0.4;

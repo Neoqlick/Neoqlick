@@ -22,6 +22,7 @@ vi.mock('@/lib/flash-composer/overlay-canvas', async (original) => {
 });
 
 import { DEFAULT_TEXT_STYLE } from '@/lib/flash-composer/elements';
+import { DEFAULT_BRUSH } from '@/lib/flash-composer/strokes';
 import { MAX_ELEMENTS, MAX_TEXT_BOXES } from '@/lib/flash-composer/limits';
 import { EditorStep } from './EditorStep';
 import { click, key, mounted } from './test-support';
@@ -52,6 +53,8 @@ function Harness({
       onNext={spies.next}
       announce={(text) => spies.said.push(text)}
       elements={elements}
+      brush={DEFAULT_BRUSH}
+      onBrush={() => {}}
       textStyle={DEFAULT_TEXT_STYLE}
       onTextStyle={() => {}}
       note={null}

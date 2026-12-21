@@ -9,6 +9,7 @@ import {
   TIME_STYLES,
 } from '@/lib/flash-composer/elements';
 import { FLASH_FILTERS } from '@/lib/flash-composer/filters';
+import { DRAW_SIZES, DRAW_TOOLS } from '@/lib/flash-composer/strokes';
 import { ptBrViolations } from '@/lib/pt-br-style';
 import de from './de.json';
 import en from './en.json';
@@ -134,6 +135,27 @@ describe('the Flash composer’s words in the seven languages', () => {
       code,
     ).toMatch(/\{style\}.*\{time\}|\{time\}.*\{style\}/);
   });
+
+  it.each(Object.keys(ALL))(
+    '%s names every drawing tool and size, and says drawing needs a pointer',
+    (code) => {
+      const composer = ALL[code]!.FlashComposer as Tree;
+      const draw = composer.draw as Tree;
+      for (const tool of DRAW_TOOLS)
+        expect((draw.tools as Tree)[tool], `${code} ${tool}`).toBeTypeOf('string');
+      for (const size of DRAW_SIZES)
+        expect((draw.sizes as Tree)[size], `${code} ${size}`).toBeTypeOf('string');
+      for (const key of ['hint', 'statement', 'title', 'tool', 'size', 'done']) {
+        expect((draw[key] as string).trim(), `${code} draw.${key}`).not.toBe('');
+      }
+      // What the keyboard gets is a statement, not a promise: the hint and the statement differ.
+      expect(draw.statement, code).not.toBe(draw.hint);
+      const announce = (composer.editor as Tree).announce as Tree;
+      for (const key of ['stroke', 'erased', 'noRoom', 'strokesLimit']) {
+        expect(announce[key], `${code} announce.${key}`).toBeTypeOf('string');
+      }
+    },
+  );
 
   it('gives Brazilian Portuguese no European form', () => {
     const texts = leaves(ptBr.FlashComposer as unknown as Tree).map(([, text]) => text);

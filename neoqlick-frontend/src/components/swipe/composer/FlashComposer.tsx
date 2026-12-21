@@ -11,6 +11,7 @@ import {
   maxZoomFor,
 } from '@/lib/photo-crop';
 import { DEFAULT_TEXT_STYLE, type TextStyle } from '@/lib/flash-composer/elements';
+import { DEFAULT_BRUSH, type Brush } from '@/lib/flash-composer/strokes';
 import type { FlashFilter } from '@/lib/flash-composer/filters';
 import { renderOverlay } from '@/lib/flash-composer/overlay';
 import {
@@ -85,6 +86,7 @@ export function FlashComposer({
   // The description is the person's once they type in it; until then it follows the text boxes.
   const [altTyped, setAltTyped] = useState<string | null>(null);
   const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
+  const [brush, setBrush] = useState<Brush>(DEFAULT_BRUSH);
   const [note, setNote] = useState<OverlayNote | null>(null);
   const elements = useElementHistory();
   const escape = useRef<(() => boolean) | null>(null);
@@ -93,11 +95,13 @@ export function FlashComposer({
   const [readable, setReadable] = useState(true);
   const [send, setSend] = useState<SendState>({ phase: 'idle' });
   const [intent, setIntent] = useState<'leave' | 'retake' | null>(null);
-  const [announcement, setAnnouncement] = useState('');
+  // Every announcement is a new node of the live region: the same words said again (a meter that
+  // goes full, over, full) are read again, which setting the same text twice would not do.
+  const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
   // A new step starts with an empty live region: what the last one said is not heard again.
   const setStep = useCallback((next: Step) => {
     showStep(next);
-    setAnnouncement('');
+    setAnnouncement((now) => ({ text: '', count: now.count + 1 }));
   }, []);
   const stepRef = useRef(step);
   stepRef.current = step;
@@ -112,8 +116,12 @@ export function FlashComposer({
   // One upload at a time: set from the press to the answer (or the end of the look-up).
   const inFlight = useRef(false);
 
-  const announce = useCallback((text: string) => setAnnouncement(text), []);
+  const announce = useCallback(
+    (text: string) => setAnnouncement((now) => ({ text, count: now.count + 1 })),
+    [],
+  );
   const texts = buildTexts(elements.elements);
+  const drawn = elements.elements.length > 0 || elements.strokes.length > 0;
   const alt = altTyped ?? altFromTexts(texts);
 
   const unwindEnv = useCallback(
@@ -266,7 +274,7 @@ export function FlashComposer({
 
   const edited =
     filter !== 'NONE' ||
-    elements.elements.length > 0 ||
+    drawn ||
     (altTyped ?? '') !== '' ||
     view.zoom !== 1 ||
     view.cx !== 0.5 ||
@@ -365,7 +373,7 @@ export function FlashComposer({
     setSend({ phase: 'sending', fraction: 0, sent: false });
     // The overlay is drawn now, at the full size, each time: it is never kept between attempts.
     let overlay: Blob | null = null;
-    if (elements.elements.length > 0) {
+    if (drawn) {
       let stopped = false;
       cancel.current = () => {
         stopped = true;
@@ -375,7 +383,7 @@ export function FlashComposer({
       const measure = families ? createMeasurer(families) : null;
       const result =
         families && measure && canDrawOverlay()
-          ? await renderOverlay(elements.elements, browserEnv(families, measure))
+          ? await renderOverlay(elements.elements, browserEnv(families, measure), elements.strokes)
           : ({ kind: 'failed' } as const);
       cancel.current = null;
       if (stopped) {
@@ -385,7 +393,7 @@ export function FlashComposer({
       if (result.kind === 'over' || result.kind === 'tooBig' || result.kind === 'failed') {
         // Nothing was sent: back to the editor, which says what to change.
         inFlight.current = false;
-        setNote({ kind: result.kind, elements: elements.elements });
+        setNote({ kind: result.kind, edit: elements.picture });
         setSend({ phase: 'idle' });
         window.history.back();
         return;
@@ -536,6 +544,8 @@ export function FlashComposer({
           onRetake={() => (edited ? setIntent('retake') : reset())}
           onNext={() => go('share')}
           elements={elements}
+          brush={brush}
+          onBrush={setBrush}
           textStyle={textStyle}
           onTextStyle={setTextStyle}
           note={note}
@@ -561,7 +571,7 @@ export function FlashComposer({
       ) : null}
       <DiscardDialog open={intent !== null} onKeep={keep} onDiscard={discard} />
       <output className="visually-hidden" aria-live="polite">
-        {announcement}
+        <span key={announcement.count}>{announcement.text}</span>
       </output>
     </dialog>
   );

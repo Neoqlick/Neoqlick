@@ -4024,6 +4024,7 @@
       "undo": "Desfazer",
       "addText": "Adicionar texto",
       "addSticker": "Adicionar um sticker",
+      "draw": "Desenhar",
       "adjust": "Ajustar o item selecionado",
       "elements": "Texto e stickers do seu Flash",
       "elementKeys": "As setas movem o item, mais e menos mudam o tamanho, os colchetes giram e Delete remove. Enter edita um texto.",
@@ -4032,7 +4033,7 @@
       "meterFull": "Não há mais espaço para adicionar.",
       "textLimit": "Você pode adicionar até {max} textos.",
       "elementsLimit": "Você pode adicionar até {max} itens.",
-      "noCanvas": "Este navegador não consegue desenhar texto nem stickers. Você ainda pode compartilhar a foto.",
+      "noCanvas": "Este navegador não consegue desenhar texto, stickers nem desenhos. Você ainda pode compartilhar a foto.",
       "element": {
         "text": "Texto: {text}",
         "emoji": "Emoji {emoji}",
@@ -4042,6 +4043,10 @@
         "textAdded": "Texto adicionado.",
         "emojiAdded": "Emoji adicionado.",
         "timeAdded": "Hora adicionada.",
+        "stroke": "Traço adicionado.",
+        "erased": "Apagado.",
+        "noRoom": "Não há mais espaço para desenhar. Você ainda pode apagar ou desfazer.",
+        "strokesLimit": "O desenho não pode ficar maior. Desfaça algo para continuar.",
         "textChanged": "Texto alterado.",
         "nothingAdded": "Nada para adicionar.",
         "deleted": "Excluído. Você pode desfazer.",
@@ -4166,6 +4171,25 @@
       "rotateRight": "Girar para a direita",
       "edit": "Editar texto",
       "delete": "Excluir"
+    },
+    "draw": {
+      "title": "Ferramentas de desenho",
+      "hint": "Desenhe com o dedo, uma caneta ou um mouse.",
+      "statement": "Desenhar exige um dedo, uma caneta ou um mouse e não tem versão para teclado. Texto, stickers, filtros e o resto do editor podem ser usados com o teclado.",
+      "tool": "Ferramenta",
+      "size": "Tamanho",
+      "tools": {
+        "pen": "Caneta",
+        "marker": "Marcador",
+        "highlighter": "Marca-texto",
+        "eraser": "Borracha"
+      },
+      "sizes": {
+        "thin": "Fino",
+        "medium": "Médio",
+        "thick": "Grosso"
+      },
+      "done": "Concluir"
     }
   },
   "Verification": {
