@@ -2130,6 +2130,16 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     expect(sentOn(1).map((message) => message.type)).toEqual(['resume', 'join']);
   });
 
+  it('says a call is on until the room has closed, not after', async () => {
+    const busy = () => document.documentElement.hasAttribute('data-nq-realtime');
+    await inCall();
+    expect(busy()).toBe(true);
+    // The camera is off and the start panel is back: what steps aside for a call may return.
+    await says(0, { type: 'suspended' });
+    expect(pcs[0]!.closed).toBe(true);
+    expect(busy()).toBe(false);
+  });
+
   it.each([4401, 4403, 4429])(
     'a close the server meant (%i) does not keep the call',
     async (code) => {
