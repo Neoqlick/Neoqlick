@@ -2358,7 +2358,8 @@ Backend unit and e2e (`test/notifications.e2e-spec.ts`), then Playwright:
 | Chats | `/chats`, the list of [One inbox across the apps](#one-inbox-across-the-apps) | a count |
 
 - Under 64rem it is a bottom bar; from 64rem the same entries are in the header. Plain links with visible labels, `aria-current`, 44 px targets and safe-area padding; they work without JavaScript. Without it, Create opens a page with the same three links.
-- **Chats** is the combined list with its filters (all, Swipe, Cruising, unread only); each row says its app in text. The account host's `/inbox` and the "Inbox" links of the messages pages go there from the step that ships it.
+- **Chats shows only the apps the person has entered** (owner, 2026-12-21). Someone who uses Swipe and not Cruising sees a plain list of chats: no app filter, no app name on the rows, and no mention of Cruising, not even in the empty state. The same holds the other way round. With both entered, the list is combined, each row says its app in text, and the filters are all, Swipe, Cruising and unread only. It reads `apps` of `GET /inbox`, where an app not entered is `NOT_ENTERED`.
+- The account host's `/inbox` and the "Inbox" links of the messages pages go there from the step that ships it.
 - The bar replaces Swipe's bottom bar and the app switcher on this host. The menu keeps only what the bar does not cover.
 
 | State | Bar |
@@ -2398,6 +2399,7 @@ Steps 2, 4 and 6 are undone with one revert, step 3 by removing the site, and st
 ### Tests
 
 - Unit: host and route table for every page of the three apps, signed out and signed in; the bar's states above.
+- Playwright, Chats: a person with only Swipe, one with only Cruising, one with both and one with neither; the first two never see the other app's name on the page.
 - Playwright: sign in once and visit the five entries with no second sign-in; each state of the bar at 360, 390 and 1280 px in the seven languages; an app not entered shows its entry; a public page answers the same HTML head as before; the sitemaps do not change; every page of the app host is `noindex`.
 - API: a code for `app` is refused to another client and the reverse. Push: two apps on share one app host device; switching one off keeps the device and stops only that app; an older device of the same app still receives.
 
