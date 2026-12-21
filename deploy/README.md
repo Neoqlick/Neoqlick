@@ -446,13 +446,12 @@ add() { grep -q "^$1=." .env || printf "%s=%s\n" "$1" "$2" >> .env; }
 add LIVEKIT_API_KEY "NQ$(openssl rand -hex 8)"
 add LIVEKIT_API_SECRET "$(openssl rand -hex 32)"
 add LIVEKIT_REDIS_PASSWORD "$(openssl rand -hex 24)"
-add LIVE_MAX_VIEWERS_TOTAL 150
 add LIVEKIT_URL http://livekit:7880
 add LIVEKIT_PUBLIC_URL wss://rtc.neoqlick.com
 grep -c "^LIVEKIT_[A-Z_]*=." .env'
 ```
 
-It must print `5` (the five `LIVEKIT_` names; `LIVE_MAX_VIEWERS_TOTAL` is the sixth line added). A new server gets the pair from `setup-server.sh`; `rotate-secrets.sh` regenerates it.
+It must print `5` (the five `LIVEKIT_` names). A new server gets the pair from `setup-server.sh`; `rotate-secrets.sh` regenerates it.
 Rotating the pair only invalidates tokens of 120 seconds and the webhook signature until the API is
 recreated (`deploy.sh` does both).
 
@@ -623,8 +622,8 @@ does every step but the first (`ssh neoqlick`, as `easyfeliu`).
    the new `turn-firewall.sh` (its rule for 7896/udp; steps 1 to 3 of "coturn firewall" with `<sha256-fw>`,
    `--dry-run` first), because without it a viewer behind TURN could not reach the SFU through coturn's relay.
 6. **Merge, in this order: this pull request (#98) first, with the `LIVEKIT_*` keys already in `.env` (step 4),
-   and the backend pull request (#97) after it.** #98 puts `LIVEKIT_URL`, `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY`,
-   `LIVEKIT_API_SECRET` and `LIVE_MAX_VIEWERS_TOTAL` into the `api` service's environment (Compose passes them whether
+   and the backend pull request (#97) after it.** #98 puts `LIVEKIT_URL`, `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY`
+   and `LIVEKIT_API_SECRET` into the `api` service's environment (Compose passes them whether
    or not the API reads them); merged the other way round, #97's API would start without those variables, which it
    requires in production, and refuse to boot: the API would be down until #98 is deployed. **The first Deploy run after #98 fails, safely, before anything is started; run the Deploy
    workflow again.** What happens: `ci-deploy.sh` runs the release script on the server (`deploy.sh`, the OLD text);

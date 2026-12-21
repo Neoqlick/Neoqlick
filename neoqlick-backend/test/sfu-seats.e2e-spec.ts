@@ -136,6 +136,39 @@ describe('SFU seats and revocations (e2e)', () => {
     await seats.releaseRoom(room('join'), later);
   });
 
+  it('the room as the SFU lists it: a lost join is confirmed, a lost leave frees the seat', async () => {
+    const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1_000);
+    const end = at(7_200);
+    for (const who of ['v_in', 'v_gone', 'v_new', 'v_coming']) {
+      await capacity.reserve(room('sync'), who, 'LIVE_VIEWER', NOW);
+    }
+    await capacity.reserve(room('sync'), 'h_a', 'LIVE_PUBLISHER', NOW);
+    await capacity.confirmJoined(room('sync'), 'v_gone', end, NOW);
+    await capacity.confirmJoined(room('sync'), 'h_a', end, NOW);
+    // Joined while the SFU was answering: not in its list, and not gone.
+    await capacity.confirmJoined(room('sync'), 'v_new', end, at(31));
+    await capacity.syncRoom({
+      room: room('sync'),
+      kind: 'LIVE_VIEWER',
+      present: ['v_in'],
+      listedAt: at(30),
+      roomEndsAt: end,
+      now: at(32),
+    });
+    const rows = await prisma.sfuSeat.findMany({
+      where: { room: room('sync') },
+      orderBy: { identity: 'asc' },
+    });
+    expect(rows.map((r) => [r.identity, r.joinedAt !== null, r.releasedAt !== null])).toEqual([
+      ['h_a', true, false],
+      ['v_coming', false, false],
+      ['v_gone', true, true],
+      ['v_in', true, false],
+      ['v_new', true, false],
+    ]);
+    await seats.releaseRoom(room('sync'), at(33));
+  });
+
   it('a late join confirmation does not revive a seat that already expired', async () => {
     await capacity.reserve(room('late'), 'p_a', 'VIDEOCHAT', NOW);
     const late = new Date(NOW.getTime() + 151_000);

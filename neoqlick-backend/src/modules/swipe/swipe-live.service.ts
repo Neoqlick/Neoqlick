@@ -606,8 +606,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if ('held' in result) throw new ForbiddenException('Publishing is not available');
 
     if (input.sfu) {
-      // K2: no room, no Live: the row ends `sfu-error` and the host hears 503.
+      // K2 and K14: no room or no capacity, no Live: the row ends `sfu-error` and the host hears 503.
       try {
+        await this.sfu.reserveHost(result.stream.id, user.id, now);
         await this.sfu.ensureRoom(result.stream.id);
       } catch (error) {
         await this.endStreamSafely(result.stream.id, 'sfu-error', {
@@ -680,7 +681,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     let livekit: SfuAccess | undefined;
     if (onSfu) {
       livekit = isHost
-        ? await this.sfu.hostAccess(stream.id, nickname, now)
+        ? await this.sfu.hostAccess(stream.id, user.id, nickname, now)
         : await this.sfu.viewerAccess(stream.id, user.id, now);
     }
 

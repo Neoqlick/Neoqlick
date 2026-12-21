@@ -118,8 +118,13 @@ export class SfuSeatRepository {
   }
 
   /** The person left, was removed or the token went unused. */
-  async release(room: string, identity: string, now: Date): Promise<void> {
-    await this.prisma.sfuSeat.updateMany({
+  async release(
+    room: string,
+    identity: string,
+    now: Date,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
+    await db.sfuSeat.updateMany({
       where: { room, identity, releasedAt: null },
       data: { releasedAt: now },
     });
@@ -140,6 +145,31 @@ export class SfuSeatRepository {
       data: { releasedAt: now },
     });
     return result.count;
+  }
+
+  /**
+   * The room's truth as the SFU lists it, for seats of `kind`: who is in the room and never
+   * confirmed is confirmed (a lost `participant_joined`), and who had joined before `listedAt` and is
+   * not there any more is released (a lost `participant_left`), so a seat never stays taken until
+   * the room's end by someone who is gone.
+   */
+  async syncRoom(input: {
+    room: string;
+    kind: SfuSeatKind;
+    present: string[];
+    listedAt: Date;
+    roomEndsAt: Date;
+    now: Date;
+  }): Promise<void> {
+    const seats = { room: input.room, kind: input.kind, releasedAt: null };
+    await this.prisma.sfuSeat.updateMany({
+      where: { ...seats, joinedAt: null, identity: { in: input.present } },
+      data: { joinedAt: input.now, expiresAt: input.roomEndsAt },
+    });
+    await this.prisma.sfuSeat.updateMany({
+      where: { ...seats, joinedAt: { lt: input.listedAt }, identity: { notIn: input.present } },
+      data: { releasedAt: input.now },
+    });
   }
 
   /** Rows that stopped counting before `before` (released or expired). */

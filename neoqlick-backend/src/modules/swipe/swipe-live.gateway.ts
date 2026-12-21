@@ -27,7 +27,14 @@ export const SWIPE_WS_PATH = WS_PATHS.swipe;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const AUTH_TIMEOUT_MS = 5_000;
 const HEARTBEAT_MS = 30_000;
-const MAX_SOCKETS_PER_IP = 10;
+/**
+ * Sockets of one address that have not shown a valid ticket yet. Not the ones that have: a mobile
+ * network puts many people behind one address, and an account holds one viewer socket anyway.
+ */
+const MAX_PENDING_SOCKETS_PER_IP = 10;
+/** Above this many viewers, their count goes out at most once in `COUNT_EVERY_MS`. */
+const COUNT_AT_ONCE_UP_TO = 20;
+const COUNT_EVERY_MS = 1_000;
 const MSG_WINDOW_MS = 10_000;
 const VIEWER_MSG_LIMIT = 150;
 const HOST_MSG_LIMIT = 800;
@@ -48,6 +55,8 @@ interface LiveConnection {
   alive: boolean;
   authenticating: boolean;
   authTimer?: NodeJS.Timeout;
+  /** Counted in `pendingPerIp`: no valid ticket yet. */
+  pending: boolean;
   session?: LiveTicketPayload;
   msgTimes: number[];
   signalTimes: number[];
@@ -62,6 +71,9 @@ interface LiveRoom {
   hostUserId: string;
   host: LiveConnection | null;
   hostGraceTimer?: NodeJS.Timeout;
+  /** A viewer count of a big room waiting to go out. */
+  countTimer?: NodeJS.Timeout;
+  countSentAt: number;
   viewers: Map<string, LiveConnection>;
   kickedUsers: Set<string>;
   /** Every viewer account that joined, for the room's life (it survives a kick). */
@@ -84,7 +96,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   private heartbeat: NodeJS.Timeout | null = null;
   private httpServer: Server | null = null;
   private readonly connections = new Set<LiveConnection>();
-  private readonly socketsPerIp = new Map<string, number>();
+  private readonly pendingPerIp = new Map<string, number>();
   private readonly rooms = new Map<string, LiveRoom>();
 
   constructor(
@@ -121,6 +133,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (this.httpServer) this.httpServer.off('upgrade', this.onUpgrade);
     for (const room of this.rooms.values()) {
       if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
+      if (room.countTimer) clearTimeout(room.countTimer);
     }
     this.rooms.clear();
     this.connections.clear();
@@ -146,7 +159,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
 
     const ip = clientIp(request);
-    if ((this.socketsPerIp.get(ip) ?? 0) >= MAX_SOCKETS_PER_IP) {
+    if ((this.pendingPerIp.get(ip) ?? 0) >= MAX_PENDING_SOCKETS_PER_IP) {
       rejectUpgrade(socket, 429, 'Too Many Requests');
       return;
     }
@@ -158,7 +171,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
   private onConnection(socket: WebSocket, request: IncomingMessage): void {
     const ip = clientIp(request);
-    this.socketsPerIp.set(ip, (this.socketsPerIp.get(ip) ?? 0) + 1);
+    this.pendingPerIp.set(ip, (this.pendingPerIp.get(ip) ?? 0) + 1);
 
     const conn: LiveConnection = {
       id: randomUUID(),
@@ -166,6 +179,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       ip,
       alive: true,
       authenticating: false,
+      pending: true,
       msgTimes: [],
       signalTimes: [],
       commentTimes: [],
@@ -276,6 +290,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         conn.socket.close(4003, 'Invalid ticket');
         return;
       }
+      this.notPending(conn);
 
       if (conn.authTimer) {
         clearTimeout(conn.authTimer);
@@ -304,6 +319,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           hostUserId: payload.hostId,
           host: null,
           viewers: new Map(),
+          countSentAt: 0,
           kickedUsers: new Set(),
           attendees: new Set(),
           blocks: new Map(),
@@ -370,7 +386,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         if (left && other !== room) this.broadcastViewerCount(other);
       }
 
-      // The mesh's room cap; an SFU Live is capped by LIVE_MAX_VIEWERS_TOTAL when the token is issued.
+      // The mesh's room cap. An SFU Live has none: only the server's capacity, checked at the token.
       if (!payload.sfu && room.viewers.size >= LIVE_MAX_VIEWERS) {
         this.send(conn, { type: 'error', code: 'ROOM_FULL' });
         conn.socket.close(4008, 'Room full');
@@ -506,12 +522,19 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
+  /** The socket showed a ticket or closed: it stops counting for its address. */
+  private notPending(conn: LiveConnection): void {
+    if (!conn.pending) return;
+    conn.pending = false;
+    const count = (this.pendingPerIp.get(conn.ip) ?? 1) - 1;
+    if (count <= 0) this.pendingPerIp.delete(conn.ip);
+    else this.pendingPerIp.set(conn.ip, count);
+  }
+
   private onClose(conn: LiveConnection): void {
     this.connections.delete(conn);
     if (conn.authTimer) clearTimeout(conn.authTimer);
-    const count = (this.socketsPerIp.get(conn.ip) ?? 1) - 1;
-    if (count <= 0) this.socketsPerIp.delete(conn.ip);
-    else this.socketsPerIp.set(conn.ip, count);
+    this.notPending(conn);
 
     if (!conn.session) return;
     const room = this.rooms.get(conn.session.streamId);
@@ -544,6 +567,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     const room = this.rooms.get(streamId);
     if (!room) return null;
     if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
+    if (room.countTimer) clearTimeout(room.countTimer);
     this.rooms.delete(streamId);
 
     if (room.host) {
@@ -601,7 +625,27 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
+  /**
+   * How many are watching, to everyone in the room (and who, to the host). Every join and leave is a
+   * message for each viewer, so in a big room they are gathered: one a second, the last word always
+   * sent.
+   */
   private broadcastViewerCount(room: LiveRoom): void {
+    if (room.countTimer) return;
+    const wait = room.countSentAt + COUNT_EVERY_MS - Date.now();
+    if (room.viewers.size <= COUNT_AT_ONCE_UP_TO || wait <= 0) {
+      this.sendViewerCount(room);
+      return;
+    }
+    room.countTimer = setTimeout(() => {
+      room.countTimer = undefined;
+      if (this.rooms.get(room.streamId) === room) this.sendViewerCount(room);
+    }, wait);
+    room.countTimer.unref();
+  }
+
+  private sendViewerCount(room: LiveRoom): void {
+    room.countSentAt = Date.now();
     const count = room.viewers.size;
     const viewers = [...room.viewers.values()].map((viewer) => ({
       viewerId: viewer.id,

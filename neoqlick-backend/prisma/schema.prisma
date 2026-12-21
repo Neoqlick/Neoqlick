@@ -1343,7 +1343,7 @@ model SwipeLiveAttendance {
   userId    String        @map("user_id") @db.Uuid
   role      SwipeLiveRole @default(VIEWER)
   identity  String        @db.VarChar(64)
-  /// When the person's current token was issued (a pending join counts for capacity for its 120 s).
+  /// When the person's current token was issued; the epoch once they left or moved to another Live.
   joinedAt  DateTime      @default(now()) @map("joined_at") @db.Timestamptz(3)
   connected Boolean       @default(false)
   kickedAt  DateTime?     @map("kicked_at") @db.Timestamptz(3)

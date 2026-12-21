@@ -75,8 +75,8 @@ export class SfuCapacityService {
     return this.seats.confirmJoined(room, identity, roomEndsAt, now);
   }
 
-  release(room: string, identity: string, now = new Date()) {
-    return this.seats.release(room, identity, now);
+  release(room: string, identity: string, now = new Date(), db?: Prisma.TransactionClient) {
+    return this.seats.release(room, identity, now, db);
   }
 
   releaseRoom(room: string, now = new Date()) {
@@ -85,6 +85,10 @@ export class SfuCapacityService {
 
   releaseAbsent(room: string, present: string[], now = new Date()) {
     return this.seats.releaseAbsent(room, present, now);
+  }
+
+  syncRoom(input: Parameters<SfuSeatRepository['syncRoom']>[0]) {
+    return this.seats.syncRoom(input);
   }
 
   prune(now = new Date()) {

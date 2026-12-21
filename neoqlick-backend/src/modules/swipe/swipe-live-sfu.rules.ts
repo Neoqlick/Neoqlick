@@ -1,5 +1,4 @@
-import { randomBytes } from 'node:crypto';
-import { SFU_TOKEN_TTL_SECONDS, type SfuEvent } from '../../common/sfu/sfu-event.js';
+import type { SfuEvent } from '../../common/sfu/sfu-event.js';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 
 /**
@@ -24,8 +23,8 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | W7 | stale event (older than the last applied)           | ignore                                           |
  * | W8 | host identity joined, HOST_AWAY                     | ON_AIR                                           |
  * | W9 | host identity joined, STARTING or ON_AIR            | no phase change                                  |
- * | W10| another `h_` identity joined (host token replaced)  | remove it                                        |
- * | W11| unknown identity joined (overwritten by a 2nd token)| remove it                                        |
+ * | W10| an `h_` identity that is not this Live's host joined| remove it                                        |
+ * | W11| an identity with no attendance row joined           | remove it                                        |
  * | W12| kicked identity joined                              | remove it (the backstop of a kick)               |
  * | W13| identity of someone no longer allowed joined        | remove it (standing, block with the host)        |
  * | W14| allowed viewer joined                               | attendance connected                             |
@@ -33,6 +32,8 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | W16| host identity left, HOST_AWAY                        | no-op                                            |
  * | W17| viewer identity left                                | attendance not connected                         |
  * | W18| unknown identity left                               | no-op                                            |
+ * | W25| the replaced session of an identity left (host or    | no-op: the newer session is in the room           |
+ * |    | viewer: second tab, reconnect)                      |                                                  |
  * | W19| host track published, STARTING or HOST_AWAY         | ON_AIR (recording will start here once built)    |
  * | W20| host track published, ON_AIR                        | no-op                                            |
  * | W21| a non-host identity published                       | no-op                                            |
@@ -52,26 +53,29 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | K1 | start asks for the SFU, not configured              | 503 LIVE_UNAVAILABLE, no row                     |
  * | K2 | start asks for the SFU, createRoom fails            | row ended `sfu-error`, 503 LIVE_UNAVAILABLE      |
  * | K3 | start without the SFU                               | a mesh row, nothing here                         |
- * | K4 | host ticket                                         | room ensured, new `h_` identity, the old host    |
- * |    |                                                     | identity removed, token 120 s                    |
+ * | K4 | host ticket                                         | room ensured, seat taken, the same `h_` identity |
+ * |    |                                                     | every time, token 120 s                          |
  * | K5 | viewer ticket, not visible / kicked                 | 404 / 403                                        |
- * | K6 | viewer ticket, viewers at LIVE_MAX_VIEWERS_TOTAL    | 503 LIVE_CAPACITY (counted under a lock)         |
- * | K7 | viewer ticket, the person has another identity      | the old one is removed (same Live or another)    |
- * | K8 | viewer ticket                                       | `v_` identity, subscribe only, hidden, no data   |
+ * | K6 | viewer ticket, Live's share of the SFU budget full  | 503 LIVE_CAPACITY, nothing changed (no Live has  |
+ * |    |                                                     | a viewer cap of its own)                         |
+ * | K7 | viewer ticket, the person watches another Live      | removed from it, its seat released in the same   |
+ * |    |                                                     | transaction as the new one is taken              |
+ * | K8 | viewer ticket                                       | the person's `v_` identity in this Live (always  |
+ * |    |                                                     | the same), subscribe only, hidden, no data       |
  * | K9 | kick (host)                                         | kickedAt, participant removed, WS                |
  * |    |                                                     | kicked; new tickets 403                          |
  * | K10| block between host and viewer, or standing lost     | the viewer is removed from the room              |
  * | K11| any end                                             | the room is deleted                              |
  * | K12| reconcile: LIVE row without a room                  | HOST_AWAY, attendance cleared                    |
  * | K13| reconcile: room without a LIVE row                  | the room is deleted                              |
+ * | K14| start, the budget has no seat for the host          | row ended `sfu-error`, 503 LIVE_CAPACITY         |
+ * | K15| reconcile: seats against the people in the room     | confirmed, or released when the person is gone   |
  */
 
 /** The host has this long to publish, and to come back after leaving. */
 export const SFU_PHASE_GRACE_MS = 60_000;
 /** An SFU Live lasts up to 4 hours (a mesh Live up to 2). */
 export const SFU_MAX_DURATION_MS = 4 * 60 * 60 * 1000;
-/** A token issued this recently and not yet joined still takes a slot of the capacity. */
-export const SFU_PENDING_JOIN_MS = SFU_TOKEN_TTL_SECONDS * 1000;
 /** Webhook event ids are kept this long for idempotency. */
 export const SFU_EVENT_KEEP_MS = 24 * 60 * 60 * 1000;
 /** Attendance of a Live that ended is kept this long for the reports. */
@@ -81,8 +85,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Our rooms are named with the Live's id; anything else on the SFU is not ours. */
 export const isSfuRoomName = (name: string): boolean => UUID.test(name);
 
-export const newHostIdentity = (): string => `h_${randomBytes(12).toString('base64url')}`;
-export const newViewerIdentity = (): string => `v_${randomBytes(12).toString('base64url')}`;
 export const isHostIdentity = (identity: string): boolean => identity.startsWith('h_');
 
 export interface SfuStreamState {
@@ -195,6 +197,8 @@ export function decideSfuEvent(
     }
     case 'participant_left': {
       if (!event.identity) return ignore('noop');
+      // W25: not stamped either, or it could make the newer session's events look old.
+      if (event.replaced) return decision.adopt ? decision : ignore('noop');
       if (isHost) {
         return {
           ...decision,
@@ -226,6 +230,3 @@ export function sfuTimeout(
   if (state.phase === 'HOST_AWAY') return 'host-left';
   return null;
 }
-
-/** Capacity (K6): whether one more viewer fits. */
-export const sfuHasRoom = (viewersNow: number, cap: number): boolean => viewersNow < cap;

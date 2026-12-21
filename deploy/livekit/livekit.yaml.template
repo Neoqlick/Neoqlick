@@ -57,8 +57,9 @@ room:
     - mime: video/vp8
 
 limit:
-  # 100 Mbps in bytes per second (decision 50); raise it from the admin health numbers.
-  bytes_per_sec: 12500000
+  # 200 Mbps in bytes per second: the second guard behind the API's own budget (SFU_BUDGET_UNITS, 400
+  # units of about 0.5 Mbps). Raise both together, from measured numbers.
+  bytes_per_sec: 25000000
 
 # Signed with the same key pair; the API verifies it and answers only what it can verify.
 webhook:

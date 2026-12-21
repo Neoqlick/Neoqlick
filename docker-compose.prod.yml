@@ -119,8 +119,6 @@ services:
       LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-wss://rtc.neoqlick.com}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env (deploy/README.md, "LiveKit keys")}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env (deploy/README.md, "LiveKit keys")}
-      # Viewers across every Live the SFU may carry; beyond it a ticket answers 503 LIVE_CAPACITY. A size, not a switch.
-      LIVE_MAX_VIEWERS_TOTAL: ${LIVE_MAX_VIEWERS_TOTAL:-150}
       # Keys the stable, opaque identity of a person in an SFU room (a secret of its own). Required:
       # compose refuses to start without it (deploy/README.md says how to add it before the deploy).
       SFU_IDENTITY_KEY: ${SFU_IDENTITY_KEY:?set SFU_IDENTITY_KEY in .env (openssl rand -hex 32)}
@@ -303,15 +301,15 @@ services:
       - no-new-privileges:true
     # Lets LiveKit close its rooms on a deploy of its own.
     stop_grace_period: 30s
-    cpus: "2"
-    # Sized for 150 viewers (LIVE_MAX_VIEWERS_TOTAL) plus the host and up to 3 guests: about 100 MB
-    # of Go runtime and room state plus at most 8 MB for each of about 160 participants (SRTP and DTLS
-    # contexts, NACK and pacing buffers, one forwarded layer) is about 1.4 GB, with 40 percent of garbage
-    # collection headroom 2 GB. An estimate, to check against the admin health numbers; the VPS has 22 GB.
+    cpus: "3"
+    # Sized for the budget (SFU_BUDGET_UNITS): Live's share is 240 viewers. About 100 MB of Go runtime and
+    # room state plus at most 8 MB for each participant (SRTP and DTLS contexts, NACK and pacing buffers,
+    # one forwarded layer) is about 2 GB, with garbage collection headroom 3 GB. An estimate, to check
+    # against the admin health numbers; the VPS has 22 GB and 8 CPUs, shared.
     # GOMEMLIMIT makes the Go runtime collect before the container is killed.
-    mem_limit: 2g
+    mem_limit: 3g
     environment:
-      GOMEMLIMIT: 1800MiB
+      GOMEMLIMIT: 2700MiB
       LIVEKIT_CONFIG: ${LIVEKIT_CONFIG:?rendered by deploy.sh from deploy/livekit/livekit.yaml.template}
       # "key: secret": signs the tokens and the webhook; the secret never enters the rendered file.
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}"

@@ -21,6 +21,11 @@ export interface SfuEvent {
   /** When that room was created (0 when the event does not say). */
   roomCreatedAt: Date;
   identity: string | null;
+  /**
+   * A `participant_left` of a session that a newer one of the same identity replaced (a second tab, a
+   * reconnect before the old session timed out): the person is still in the room.
+   */
+  replaced: boolean;
   /** The event's own time (seconds resolution). */
   at: Date;
 }
@@ -30,6 +35,9 @@ export function roomCreatedAt(room?: { creationTime?: bigint; creationTimeMs?: b
   const ms = Number(room?.creationTimeMs ?? 0n);
   return new Date(ms > 0 ? ms : Number(room?.creationTime ?? 0n) * 1000);
 }
+
+/** `livekit.DisconnectReason.DUPLICATE_IDENTITY` of the protocol, which the server SDK does not export. */
+const DUPLICATE_IDENTITY = 2;
 
 const KINDS: Record<string, SfuEventKind> = {
   room_started: 'room_started',
@@ -48,6 +56,7 @@ export function toSfuEvent(event: WebhookEvent): SfuEvent {
     sid: event.room?.sid ?? '',
     roomCreatedAt: roomCreatedAt(event.room),
     identity: event.participant?.identity || null,
+    replaced: event.participant?.disconnectReason === DUPLICATE_IDENTITY,
     at: new Date(Number(event.createdAt) * 1000),
   };
 }

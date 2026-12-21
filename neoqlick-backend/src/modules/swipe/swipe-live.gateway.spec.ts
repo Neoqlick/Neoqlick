@@ -247,7 +247,7 @@ describe('SwipeLiveGateway', () => {
     expect(mesh.live.endFromGateway).toHaveBeenCalledTimes(1);
   });
 
-  it('SFU Live: no 8-viewer room cap (capacity is LIVE_MAX_VIEWERS_TOTAL, checked at the token)', async () => {
+  it('SFU Live: no 8-viewer room cap (the capacity is the server, checked at the token)', async () => {
     const t = setup();
     await t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true });
     const sockets = [];
@@ -263,6 +263,57 @@ describe('SwipeLiveGateway', () => {
       );
     }
     expect(sockets.every((socket) => socket.readyState === OPEN)).toBe(true);
+  });
+
+  it('a big room hears its viewer count once a second, and the last count always', async () => {
+    const t = setup();
+    const host = await t.connect({
+      userId: HOST,
+      hostId: HOST,
+      role: 'host',
+      nickname: 'host',
+      sfu: true,
+    });
+    const join = (i: number) =>
+      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}`, sfu: true });
+    for (let i = 0; i < 20; i += 1) await join(i);
+    const counts = () => host.of('viewers').map((message) => message.count);
+    expect(counts()).toHaveLength(20);
+
+    for (let i = 20; i < 40; i += 1) await join(i);
+    expect(counts()).toHaveLength(20);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(counts()).toHaveLength(21);
+    expect(counts().at(-1)).toBe(40);
+    // A second later one more join goes out at once.
+    await vi.advanceTimersByTimeAsync(1_000);
+    await join(40);
+    expect(counts().at(-1)).toBe(41);
+  });
+
+  it('limits the sockets of an address without a ticket, not the people behind it', async () => {
+    const t = setup();
+    const pending = () =>
+      (t.gateway as unknown as { pendingPerIp: Map<string, number> }).pendingPerIp.get('10.0.0.1');
+    const open = () => {
+      const socket = new FakeSocket();
+      (
+        t.gateway as unknown as {
+          onConnection: (socket: FakeSocket, request: Partial<IncomingMessage>) => void;
+        }
+      ).onConnection(socket, { headers: {}, socket: { remoteAddress: '10.0.0.1' } } as never);
+      return socket;
+    };
+    const silent = open();
+    open();
+    expect(pending()).toBe(2);
+    const people = [];
+    for (let i = 0; i < 12; i += 1) people.push(await t.viewer(`v${i}`, STREAM));
+    expect(pending()).toBe(2);
+    // Closing counts once, whether or not a ticket was shown.
+    people[0]!.close();
+    silent.close();
+    expect(pending()).toBe(1);
   });
 
   it('SFU Live: a kick is also stored and sent to the SFU; a mesh kick is not', async () => {

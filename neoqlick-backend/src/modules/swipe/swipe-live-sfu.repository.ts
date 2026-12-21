@@ -5,15 +5,16 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { withDeadlockRetry } from '../adult/pair-lock.js';
 import {
   isSfuRoomName,
-  SFU_PENDING_JOIN_MS,
-  sfuHasRoom,
   type SfuAttendanceState,
   type SfuDecision,
   type SfuStreamState,
 } from './swipe-live-sfu.rules.js';
 
-/** `joinedAt` of a row that no longer counts for capacity (the epoch: older than any pending window). */
+/** `joinedAt` of someone who left the room or moved to another Live (the epoch). */
 const RELEASED = new Date(0);
+
+/** Undoes an admission the capacity budget has no room for. */
+class BudgetFull extends Error {}
 
 const STREAM_STATE = {
   status: true,
@@ -147,7 +148,7 @@ export class SwipeLiveSfuRepository {
             where: { streamId: event.room, identity: event.identity },
             data: {
               connected: decision.attendance.connected,
-              // Gone: the pending window of its token is over with it.
+              // Gone: not in this Live any more, for the next ticket's look at the others.
               ...(decision.attendance.connected ? {} : { joinedAt: RELEASED }),
               ...(decision.stampIdentity ? { eventAt: event.at } : {}),
             },
@@ -171,8 +172,8 @@ export class SwipeLiveSfuRepository {
   }
 
   /**
-   * Stores the host's new identity; returns the previous one (to remove from the room) or null,
-   * or `false` when the Live is not on air.
+   * Stores the host's identity (the same one every time); returns another one that was there, to
+   * remove from the room, or null; `false` when the Live is not on air.
    */
   claimHostIdentity(streamId: string, identity: string): Promise<string | null | false> {
     return withDeadlockRetry(() =>
@@ -193,84 +194,70 @@ export class SwipeLiveSfuRepository {
   }
 
   /**
-   * A viewer's ticket (K5 to K8), under one advisory lock so two tickets never both take the last
-   * slot: not kicked, a slot free (the others' joined or still-pending tokens count, the person's
-   * own do not: they are moving), then the new identity replaces the old one and any identity in
-   * another Live. Returns the identities to remove from their rooms.
+   * A viewer's ticket (K5 to K8) in one transaction, one at a time per person: not kicked, out of any
+   * other Live they were in (its seat is released first: they are moving), a seat in this one, then
+   * the attendance row. `seats.reserve` runs on this transaction and takes the capacity lock last;
+   * when the budget is full everything is undone, so the person stays where they were. Returns the
+   * identities to remove from their rooms.
    */
-  admitViewer(input: {
-    streamId: string;
-    userId: string;
-    identity: string;
-    cap: number;
-    now: Date;
-  }): Promise<AdmitResult> {
-    const pendingSince = new Date(input.now.getTime() - SFU_PENDING_JOIN_MS);
-    return withDeadlockRetry(() =>
-      this.prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('neoqlick:live-sfu-capacity', 0))`;
-        const stream = await tx.swipeLiveStream.findFirst({
-          where: { id: input.streamId, status: 'LIVE', sfuRoom: { not: null } },
-          select: { id: true },
-        });
-        if (!stream) return { gone: true as const };
-        const mine = await tx.swipeLiveAttendance.findUnique({
-          where: { streamId_userId: { streamId: input.streamId, userId: input.userId } },
-        });
-        if (mine?.kickedAt) return { kicked: true as const };
+  async admitViewer(
+    input: { streamId: string; userId: string; identity: string; now: Date },
+    seats: {
+      release: (room: string, identity: string, db: Prisma.TransactionClient) => Promise<void>;
+      reserve: (db: Prisma.TransactionClient) => Promise<boolean>;
+    },
+  ): Promise<AdmitResult> {
+    try {
+      return await withDeadlockRetry(() =>
+        this.prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`neoqlick:live-viewer:${input.userId}`}, 0))`;
+          const stream = await tx.swipeLiveStream.findFirst({
+            where: { id: input.streamId, status: 'LIVE', sfuRoom: { not: null } },
+            select: { id: true },
+          });
+          if (!stream) return { gone: true as const };
+          const mine = await tx.swipeLiveAttendance.findUnique({
+            where: { streamId_userId: { streamId: input.streamId, userId: input.userId } },
+          });
+          if (mine?.kickedAt) return { kicked: true as const };
 
-        const others = await tx.swipeLiveAttendance.count({
-          where: {
-            userId: { not: input.userId },
-            kickedAt: null,
-            stream: { status: 'LIVE', sfuRoom: { not: null } },
-            OR: [{ connected: true }, { joinedAt: { gt: pendingSince } }],
-          },
-        });
-        if (!sfuHasRoom(others, input.cap)) return { full: true as const };
-
-        const elsewhere = await tx.swipeLiveAttendance.findMany({
-          where: {
-            userId: input.userId,
-            streamId: { not: input.streamId },
-            stream: { status: 'LIVE', sfuRoom: { not: null } },
-            OR: [{ connected: true }, { joinedAt: { gt: pendingSince } }],
-          },
-          select: { streamId: true, identity: true },
-        });
-        const previous = [...elsewhere];
-        if (mine && mine.identity !== input.identity) {
-          previous.push({ streamId: mine.streamId, identity: mine.identity });
-        }
-        if (elsewhere.length > 0) {
-          await tx.swipeLiveAttendance.updateMany({
+          // The other Lives on air they are in, or hold a token for that they may still use.
+          const elsewhere = await tx.swipeLiveAttendance.findMany({
             where: {
               userId: input.userId,
-              identity: { in: elsewhere.map((row) => row.identity) },
+              streamId: { not: input.streamId },
+              stream: { status: 'LIVE', sfuRoom: { not: null } },
+              OR: [{ connected: true }, { joinedAt: { gt: RELEASED } }],
             },
-            // Released: a row the person leaves no longer counts as pending either (one account
-            // hopping between Lives holds one slot, not one per Live for 120 s).
-            data: { connected: false, joinedAt: RELEASED },
+            select: { streamId: true, identity: true },
+            orderBy: { streamId: 'asc' },
           });
-        }
-        await tx.swipeLiveAttendance.upsert({
-          where: { streamId_userId: { streamId: input.streamId, userId: input.userId } },
-          create: {
-            streamId: input.streamId,
-            userId: input.userId,
-            identity: input.identity,
-            joinedAt: input.now,
-          },
-          update: {
-            identity: input.identity,
-            joinedAt: input.now,
-            connected: false,
-            eventAt: null,
-          },
-        });
-        return { ok: true as const, previous };
-      }),
-    );
+          if (elsewhere.length > 0) {
+            await tx.swipeLiveAttendance.updateMany({
+              where: { userId: input.userId, streamId: { in: elsewhere.map((e) => e.streamId) } },
+              data: { connected: false, joinedAt: RELEASED },
+            });
+          }
+          await tx.swipeLiveAttendance.upsert({
+            where: { streamId_userId: { streamId: input.streamId, userId: input.userId } },
+            create: {
+              streamId: input.streamId,
+              userId: input.userId,
+              identity: input.identity,
+              joinedAt: input.now,
+            },
+            // `connected` and `eventAt` stay: the identity is the same, and its session may be on.
+            update: { identity: input.identity, joinedAt: input.now },
+          });
+          for (const row of elsewhere) await seats.release(row.streamId, row.identity, tx);
+          if (!(await seats.reserve(tx))) throw new BudgetFull();
+          return { ok: true as const, previous: elsewhere };
+        }),
+      );
+    } catch (error) {
+      if (error instanceof BudgetFull) return { full: true };
+      throw error;
+    }
   }
 
   /** The person was removed by the host: they cannot get a token again. The identity to remove. */
