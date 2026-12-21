@@ -326,8 +326,11 @@ describe('Swipe Live real-time signaling and playback', () => {
   };
 
   const text = () => container.textContent ?? '';
+  /** A button by its text; an icon button by what pressing it does (its title), or its name. */
   const buttonWith = (label: string) =>
-    [...container.querySelectorAll('button')].find((item) => item.textContent?.includes(label));
+    [...container.querySelectorAll('button')].find((item) =>
+      (item.textContent || item.title || (item.getAttribute('aria-label') ?? '')).includes(label),
+    );
 
   // --------------------------------------------------------------------------- host
 
@@ -350,6 +353,7 @@ describe('Swipe Live real-time signaling and playback', () => {
         <LiveStudio
           locale="es"
           nickname="Host_1"
+          blur={false}
           startAction={startAction}
           endAction={endAction}
         />,
@@ -401,6 +405,7 @@ describe('Swipe Live real-time signaling and playback', () => {
         <LiveStudio
           locale="es"
           nickname="Host_1"
+          blur={false}
           startAction={startAction}
           endAction={endAction}
         />,
@@ -430,6 +435,7 @@ describe('Swipe Live real-time signaling and playback', () => {
         <LiveStudio
           locale="es"
           nickname="Host_1"
+          blur={false}
           existingStream={{ ...sampleStream, mine: true }}
           startAction={startAction}
           endAction={endAction}
@@ -811,6 +817,7 @@ describe('Swipe Live real-time signaling and playback', () => {
         <LiveViewer
           locale="es"
           stream={sampleStream}
+          blur={false}
           ticketAction={ticketAction}
           reportAction={reportAction}
         />,
@@ -837,6 +844,7 @@ describe('Swipe Live real-time signaling and playback', () => {
         <LiveViewer
           locale="es"
           stream={sampleStream}
+          blur={false}
           ticketAction={ticketAction}
           reportAction={reportAction}
         />,
@@ -849,6 +857,7 @@ describe('Swipe Live real-time signaling and playback', () => {
         <LiveViewer
           locale="es"
           stream={sampleStream}
+          blur={false}
           ticketAction={vi.fn()}
           reportAction={vi.fn()}
         />,

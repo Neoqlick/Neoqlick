@@ -292,6 +292,13 @@ const MOVED: Record<string, string[]> = {
     'secondary',
   ],
   'components/swipe/Live.module.css': ['primary', 'ghost', 'danger', 'stageControl'],
+  'components/swipe/LiveRoom.module.css': [
+    'primary',
+    'secondary',
+    'ghost',
+    'danger',
+    'stageControl',
+  ],
   'components/swipe/FlashViewer.module.css': [
     'primary',
     'secondary',
