@@ -206,6 +206,19 @@ describe('the connection to a Live', () => {
     expect(ends).toEqual(['ended']);
   });
 
+  it('the time a room spends healing is not time that worked', async () => {
+    await onAir();
+    for (const wait of LIVE_RETRY_WAITS_MS) {
+      rooms.at(-1)!.events.onState('reconnecting');
+      await advance(12_000);
+      rooms.at(-1)!.events.onLost('dropped');
+      await advance(wait);
+      rooms.at(-1)!.events.onState('live');
+    }
+    rooms.at(-1)!.events.onLost('dropped');
+    expect(ends).toEqual(['ended']);
+  });
+
   it('a chat still opening when the next ticket comes gives its place, and nothing is left', async () => {
     connect();
     await advance(0);

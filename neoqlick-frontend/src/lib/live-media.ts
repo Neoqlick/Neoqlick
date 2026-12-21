@@ -92,9 +92,13 @@ function openRoom(
       } catch (error) {
         if (state.over) return;
         onError(error);
-        lose('dropped');
-        leave();
+        this.drop();
       }
+    },
+    /** Gives the room up from here, as a loss. */
+    drop() {
+      lose('dropped');
+      leave();
     },
     close() {
       state.over = true;
@@ -207,17 +211,43 @@ export function broadcastLive(
   const session = openRoom(room, access, events, onError);
   let camera: LocalVideoTrack | null = null;
   let microphone: LocalAudioTrack | null = null;
-  let published = false;
-  /** The camera of a flip made while the room was still publishing the first one. */
+  /** The first publication is done, and LiveKit is not healing the room: the tracks are its own. */
+  let ready = false;
+  let healing = false;
+  /** The camera of a flip that LiveKit has not taken yet. */
   let next: MediaStreamTrack | null = null;
 
   const match = (track: LocalVideoTrack | LocalAudioTrack | null, off: boolean) =>
     off ? track?.mute() : track?.unmute();
-  async function applyOff() {
-    await Promise.all([
-      match(camera, source.isOff('video')),
-      match(microphone, source.isOff('audio')),
-    ]);
+  const mute = () =>
+    Promise.all([match(camera, source.isOff('video')), match(microphone, source.isOff('audio'))]);
+
+  /**
+   * Gives LiveKit what the page wants now, once it holds the tracks. A mute or a flip made while they
+   * are being published (the first time, or again after a restart) would be lost: the server is only
+   * told about tracks it knows. Until then the page's own `enabled` keeps what is off, off.
+   */
+  async function settle() {
+    if (session.over) return;
+    // Before the flip too: LiveKit turns a new camera on or off by the mute it has at that moment.
+    await mute();
+    if (next && camera) {
+      const track = next;
+      await camera.replaceTrack(track, true);
+      if (next === track) next = null;
+      await mute();
+    }
+    if (session.over || healing) return;
+    // LiveKit says it is back also when a track could not be published again.
+    const { localParticipant } = room;
+    if (
+      (camera && !localParticipant.getTrackPublication(Track.Source.Camera)) ||
+      (microphone && !localParticipant.getTrackPublication(Track.Source.Microphone))
+    ) {
+      session.drop();
+      return;
+    }
+    events.onState('live');
   }
 
   async function publish() {
@@ -226,7 +256,7 @@ export function broadcastLive(
       else microphone = new LocalAudioTrack(track, undefined, true);
     }
     // Before anything is sent: what is off never goes out, not even for an instant.
-    await applyOff();
+    await mute();
     if (camera && !session.over) {
       await room.localParticipant.publishTrack(camera, {
         source: Track.Source.Camera,
@@ -247,30 +277,37 @@ export function broadcastLive(
         red: true,
       });
     }
-    if (session.over) return;
-    published = true;
-    if (next) await camera?.replaceTrack(next, true);
-    await applyOff();
-    if (!session.over) events.onState('live');
+    ready = true;
+    if (!healing) await settle();
   }
 
   room.on(RoomEvent.Reconnecting, () => {
+    healing = true;
     if (!session.over) events.onState('reconnecting');
   });
   room.on(RoomEvent.Reconnected, () => {
-    if (!session.over) events.onState('live');
+    healing = false;
+    if (!ready) return;
+    settle().catch((error: unknown) => {
+      if (session.over || healing) return;
+      onError(error);
+      session.drop();
+    });
   });
   void session.connect(publish);
 
   return {
     async replaceVideo(track) {
       next = track;
-      if (!published) return;
+      if (!ready || healing) return;
       await camera?.replaceTrack(track, true);
+      if (next === track) next = null;
       // LiveKit mutes a camera that the system took away: the new one starts as the host has it.
-      await applyOff();
+      await mute();
     },
-    applyOff,
+    async applyOff() {
+      if (ready && !healing) await mute();
+    },
     close: () => session.close(),
   };
 }

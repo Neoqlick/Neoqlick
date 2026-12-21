@@ -149,6 +149,9 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
         if (state !== 'reconnecting') {
           joined = true;
           found('media');
+        } else if (stableTimer) {
+          clearTimeout(stableTimer);
+          stableTimer = null;
         }
         options.onMedia(state);
       },
