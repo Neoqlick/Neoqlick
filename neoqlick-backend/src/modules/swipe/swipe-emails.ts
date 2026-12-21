@@ -1,5 +1,5 @@
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
-import { renderEmail } from '../mail/email-layout.js';
+import { renderEmail, type TeamEmailUrls } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 
 /** What the team is told first, by kind: a photo reported for a reason that hides it at once, or a removal request. */
@@ -79,7 +79,7 @@ export function swipeAlertEmail(
   to: string,
   kind: SwipeAlertKind,
   id: string,
-  siteUrl: string,
+  urls: TeamEmailUrls,
   about: 'photo' | 'chat' | 'answer' = 'photo',
 ): MailMessage {
   const copy = ALERT_COPY[kind];
@@ -95,10 +95,13 @@ export function swipeAlertEmail(
           (about === 'chat' ? copy.chatIntro : about === 'answer' ? copy.answerIntro : undefined) ??
           copy.intro,
         details: [[kind === 'takedown' ? 'Request id' : 'Report id', id]],
-        button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
+        button: {
+          label: 'Open Swipe moderation',
+          url: `${urls.adminUrl}/es/swipe?tab=${kind === 'takedown' ? 'takedowns' : 'reports'}`,
+        },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
     ),
   };
 }
@@ -429,7 +432,7 @@ export function swipeDecisionEmail(
 }
 
 /** Watchdog alert to TEAM_NOTIFY_TO for overdue hidden Flashes, overdue files, or serious cases. */
-export function swipeWatchdogEmail(to: string, lines: string[], siteUrl: string): MailMessage {
+export function swipeWatchdogEmail(to: string, lines: string[], urls: TeamEmailUrls): MailMessage {
   return {
     to,
     subject: 'Swipe social watchdog: items need attention',
@@ -439,10 +442,10 @@ export function swipeWatchdogEmail(to: string, lines: string[], siteUrl: string)
         preheader: 'Overdue hidden Flashes, overdue files or unresolved serious cases waiting.',
         title: 'Swipe social watchdog',
         intro: lines,
-        button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
+        button: { label: 'Open Swipe moderation', url: `${urls.adminUrl}/es/swipe` },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
     ),
   };
 }

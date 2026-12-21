@@ -1782,7 +1782,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     about: 'photo' | 'chat' | 'answer' = 'photo',
   ): void {
     if (!this.config.teamNotifyTo) return;
-    this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl, about));
+    this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config, about));
   }
 
   private sendMail(message: Parameters<MailService['send']>[0]): void {
