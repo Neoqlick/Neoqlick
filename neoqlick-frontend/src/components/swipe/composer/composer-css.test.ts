@@ -208,3 +208,55 @@ describe('the size choices of the drawing tools', () => {
     expect(rule('.sizeChoice')).toMatchObject({ width: '44px', height: '44px' });
   });
 });
+
+describe('the controls of the share step over any photo', () => {
+  /** A `color-mix(in srgb, var(--token) N%, transparent)` laid over a colour. */
+  const over = (value: string, under: string): string => {
+    const mix = /^color-mix\(in srgb, var\(--([\w-]+)\) (\d+)%, transparent\)$/.exec(value);
+    if (!mix) throw new Error(`${value} is not a token over the photo`);
+    const top = token(mix[1]!);
+    const share = Number(mix[2]) / 100;
+    const part = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+    return `#${[1, 3, 5]
+      .map((at) => Math.round(part(top, at) * share + part(under, at) * (1 - share)))
+      .map((one) => one.toString(16).padStart(2, '0'))
+      .join('')}`;
+  };
+
+  it.each(['#ffffff', '#000000', '#ff5a7a'])('read at 4.5 to 1 with %s behind them', (photo) => {
+    const ground = over(rule('.shareDock').background!, photo);
+    expect(contrast(colour(rule('.notice').color, ''), ground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colour(rule('.notice a').color, ''), ground)).toBeGreaterThanOrEqual(4.5);
+    const scrim = /--scrim-strong:\s*([^;]+);/.exec(tokens)![1]!;
+    expect(rule('.onceMark').background).toBe('var(--scrim-strong)');
+    expect(
+      contrast(colour(rule('.onceMark').color, ''), over(scrim, photo)),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('what shows below a full-screen layer', () => {
+  const globals = readFileSync(join(import.meta.dirname, '../../../styles/globals.css'), 'utf8');
+  const page = rulesOf(globals.replace(/\/\*[\s\S]*?\*\//g, ''));
+  const layers = '[data-night-layer], [data-live-layer]';
+  const of = (text: string) =>
+    // `rulesOf` cuts a selector at its commas: the pieces of one `:has()` list carry one body.
+    page.find((one) => `${one.selector}`.endsWith(text))?.declarations;
+
+  it('is night, and nothing of the page behind is painted', () => {
+    expect(globals).toContain(`html:has(${layers}) {`);
+    expect(of('[data-live-layer])')).toMatchObject({ background: 'var(--color-night)' });
+    expect(of('[data-live-layer]) body')).toMatchObject({
+      visibility: 'hidden',
+      background: 'var(--color-night)',
+    });
+    expect(rule('.root::backdrop')).toMatchObject({ background: 'var(--color-night)' });
+  });
+
+  it('is asked for by the composer, the Flash viewer and the Live', () => {
+    const read = (path: string) => readFileSync(join(import.meta.dirname, path), 'utf8');
+    expect(read('FlashComposer.tsx')).toMatch(/className=\{styles\.root\}\s+data-night-layer/);
+    expect(read('../FlashViewer.tsx')).toContain('data-night-layer');
+    expect(read('../LiveRoomParts.tsx')).toContain('data-live-layer=');
+  });
+});

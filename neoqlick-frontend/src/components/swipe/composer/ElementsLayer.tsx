@@ -47,6 +47,44 @@ export function lineStyle(block: Block, line: { width: number }, at: number): CS
   };
 }
 
+/** The lines of an element, positioned as the overlay draws them: the same left edge and baseline. */
+function ElementLines({ block }: { block: Block }) {
+  return block.lines.map((line, at) => (
+    <span
+      key={`${at}:${line.text}`}
+      className={styles.elementLine}
+      style={lineStyle(block, line, at)}
+    >
+      {line.text}
+    </span>
+  ));
+}
+
+/** The elements as they will be published, to look at: nothing to select, move or reach by Tab. */
+export function StillElements({
+  elements,
+  measure,
+  fontsVersion,
+}: Pick<ElementsLayerProps, 'elements' | 'measure' | 'fontsVersion'>) {
+  void fontsVersion;
+  return (
+    <div className={styles.elements}>
+      {elements.map((element) => {
+        const block = blockOf(element, measure);
+        return (
+          <span
+            key={element.id}
+            className={styles.stillElement}
+            style={elementStyle(element, block)}
+          >
+            <ElementLines block={block} />
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 type ElementViewProps = {
   element: FlashElement;
   block: Block;
@@ -87,16 +125,7 @@ function ElementView({ element, block, selected, helpId, onSelect, onKey }: Elem
       onFocus={() => onSelect(element.id)}
       onKeyDown={keydown}
     >
-      {block.lines.map((line, at) => (
-        <span
-          // The lines are positioned as the overlay draws them: the same left edge and baseline.
-          key={`${at}:${line.text}`}
-          className={styles.elementLine}
-          style={lineStyle(block, line, at)}
-        >
-          {line.text}
-        </span>
-      ))}
+      <ElementLines block={block} />
     </button>
   );
 }

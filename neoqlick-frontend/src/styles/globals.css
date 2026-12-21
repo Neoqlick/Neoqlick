@@ -123,6 +123,27 @@ html[data-app-menu-open] {
   overflow: hidden;
 }
 
+/*
+ * A full-screen layer (the Flash composer, the Flash viewer, a Live) is as tall as the visible page.
+ * Safari on iOS floats its bar over what is below that, and paints there the page behind the layer,
+ * which is light. While a layer is on the page, everything behind it is night: the page's own
+ * background, and nothing of the page is painted.
+ */
+html:has([data-night-layer], [data-live-layer]) {
+  overflow: hidden;
+  background: var(--color-night);
+}
+
+html:has([data-night-layer], [data-live-layer]) body {
+  visibility: hidden;
+  background: var(--color-night);
+}
+
+/* The layer, and Next's route announcer, which paints nothing and must still be heard. */
+:is([data-night-layer], [data-live-layer], next-route-announcer) {
+  visibility: visible;
+}
+
 /* Public site: the footer stays at the bottom of short pages. */
 .site-shell {
   display: flex;

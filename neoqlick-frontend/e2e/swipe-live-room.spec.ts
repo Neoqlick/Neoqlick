@@ -8,6 +8,7 @@ import {
 } from '@playwright/test';
 import { bridgeLiveSocket, closeBridges, onboardSwipe, signInWithToken } from '../e2e-rt/rt';
 import { API_URL, createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag } from './helpers';
+import { behindTheLayer, ONLY_NIGHT } from './night-layer';
 
 /*
  * A Live on screen ("The Live room on screen" in "Swipe Live (Directos)" of the architecture): a
@@ -236,6 +237,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
         await checkLayout(hostPage, size, 'the setup', 4);
         await declarationInSight(hostPage, size.height, `${size.width}x${size.height}`);
         await shot(hostPage, 'setup', size);
+        expect(await behindTheLayer(hostPage), 'behind the setup').toEqual(ONLY_NIGHT);
       }
       // With the keyboard open on the smallest phone (Chromium has none: the visible viewport is
       // told it is shorter, as the browser does), every field and the button are still reached.

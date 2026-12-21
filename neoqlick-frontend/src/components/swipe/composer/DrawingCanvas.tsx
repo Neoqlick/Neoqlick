@@ -19,7 +19,8 @@ export type DrawingHandle = { live(stroke: Stroke | null): void };
 
 type DrawingCanvasProps = {
   strokes: readonly Stroke[];
-  handle: Ref<DrawingHandle>;
+  /** Where the stroke in progress is shown from; none for a drawing that is only looked at. */
+  handle?: Ref<DrawingHandle>;
 };
 
 /**
