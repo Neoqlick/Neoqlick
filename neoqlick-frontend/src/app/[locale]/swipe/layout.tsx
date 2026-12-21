@@ -17,6 +17,8 @@ import { appLocales } from '@/lib/locales';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getCurrentUser } from '@/lib/auth/session';
 import { swipePushUnsubscribeAction } from './push-actions';
+import { ShellFrame } from '@/components/shell/ShellFrame';
+import { onShellHost } from '@/lib/shell-request';
 import { requestWebapp } from '@/lib/webapp-request';
 import { BRAND } from '@/lib/brand';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
@@ -65,6 +67,18 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
     } catch {
       // The frame still works when Swipe's state can't be read.
     }
+  }
+
+  if (await onShellHost()) {
+    return (
+      <ClientMessages extra={APP_NAMESPACES.swipe}>
+        <WebappProvider app={null}>
+          <ShellFrame app="swipe" locale={locale} user={user} entered={entered} verified={verified}>
+            {children}
+          </ShellFrame>
+        </WebappProvider>
+      </ClientMessages>
+    );
   }
 
   const config = swipeMenu(locale, { signedIn: Boolean(user), entered });

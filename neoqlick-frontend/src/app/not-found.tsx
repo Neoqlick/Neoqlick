@@ -2,6 +2,7 @@ import '@/styles/globals.css';
 import { getLocale } from 'next-intl/server';
 import { NeoqlickNotFound } from '@/components/neoqlick/NeoqlickNotFound';
 import { ClientMessages } from '@/i18n/ClientMessages';
+import { SHELL_BASE_NAMESPACES } from '@/i18n/client-namespaces';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { HTML_LANG } from '@/i18n/routing';
 import { BRAND } from '@/lib/brand';
@@ -34,8 +35,9 @@ export default async function RootNotFound() {
         {kind === 'shell' ? null : <link rel="manifest" href="/manifest.webmanifest" />}
       </head>
       <body>
-        <ClientMessages locale={locale}>
-          <NeoqlickNotFound locale={locale} account={kind !== 'account'} />
+        {/* This page is in the payload of every other one, so on the app host it names no app. */}
+        <ClientMessages locale={locale} base={kind === 'shell' ? SHELL_BASE_NAMESPACES : undefined}>
+          <NeoqlickNotFound locale={locale} account={kind !== 'account'} shell={kind === 'shell'} />
         </ClientMessages>
       </body>
     </html>

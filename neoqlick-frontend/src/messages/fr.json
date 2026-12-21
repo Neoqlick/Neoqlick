@@ -191,6 +191,52 @@
       "appsLabel": "Applications Neoqlick"
     }
   },
+  "Shell": {
+    "label": "Neoqlick",
+    "description": "Neoqlick, réservé aux adultes (18+).",
+    "entries": {
+      "discover": "Découvrir",
+      "map": "Carte",
+      "create": "Créer",
+      "live": "En direct",
+      "chats": "Chats"
+    },
+    "unread": "{count, plural, one {# chat non lu} other {# chats non lus}}",
+    "unreadMany": "plus de 50 chats non lus",
+    "leaveBusy": "Tu es en appel ou en Direct. Quitter cette page y met fin. Quitter quand même ?",
+    "livesLink": "Voir les Directs",
+    "create": {
+      "title": "Créer",
+      "lead": "Que veux-tu partager ?",
+      "close": "Fermer",
+      "flash": {
+        "title": "Flash",
+        "body": "Une photo qui disparaît au bout de 24 heures"
+      },
+      "live": {
+        "title": "Passer en direct",
+        "body": "Diffuse une vidéo en direct"
+      },
+      "place": {
+        "title": "Proposer un lieu",
+        "body": "Ajoute un lieu à la carte"
+      }
+    },
+    "chats": {
+      "title": "Chats",
+      "lead": "Tes conversations, les plus récentes d’abord. Toi seul peux voir cette liste, et elle ne montre jamais ce qui a été écrit.",
+      "emptyTitle": "Pas encore de chats",
+      "empty": {
+        "swipe": "Quand tu matches avec quelqu’un, votre chat apparaît ici.",
+        "cruising": "Quand tu écris à un membre, ou qu’un membre t’écrit, le chat apparaît ici.",
+        "both": "Quand tu matches avec quelqu’un ou que tu écris à un membre, le chat apparaît ici.",
+        "none": "Quand tu rencontres quelqu’un, tes chats apparaissent ici."
+      },
+      "discover": "Découvrir des gens",
+      "back": "Retour aux chats",
+      "errorTitle": "Nous n’avons pas pu charger tes chats"
+    }
+  },
   "Notifications": {
     "bell": "Notifications",
     "bellUnread": "Notifications, {count, plural, one {# non lue} other {# non lues}}",
