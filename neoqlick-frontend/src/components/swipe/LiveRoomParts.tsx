@@ -96,13 +96,18 @@ export function LiveLayer({ labelledBy, step, frame, children, sheet }: LiveLaye
 export function LiveVideo({
   videoRef,
   muted,
+  onSize,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   muted: boolean;
+  /** The picture's size, each time it is known or changes. */
+  onSize?: (width: number, height: number) => void;
 }) {
   const [fit, setFit] = useState<'cover' | 'contain'>('cover');
   function measure(event: React.SyntheticEvent<HTMLVideoElement>) {
-    setFit(liveFit(event.currentTarget.videoWidth, event.currentTarget.videoHeight));
+    const { videoWidth, videoHeight } = event.currentTarget;
+    setFit(liveFit(videoWidth, videoHeight));
+    onSize?.(videoWidth, videoHeight);
   }
   return (
     // oxlint-disable-next-line jsx-a11y/media-has-caption -- live real-time WebRTC broadcast

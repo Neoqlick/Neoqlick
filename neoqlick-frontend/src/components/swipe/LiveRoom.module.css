@@ -447,6 +447,8 @@ a.who:hover {
 /* ---- Before going live: the settings, in a sheet over the preview. ------------------------- */
 
 .setup {
+  --foot: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+
   position: relative;
   z-index: var(--z-raised);
   grid-area: 4 / 1 / 6 / -1;
@@ -460,10 +462,11 @@ a.who:hover {
   margin: 0 calc(-1 * (var(--edge) + env(safe-area-inset-right, 0px)))
     calc(-1 * (var(--edge) + env(safe-area-inset-bottom, 0px)))
     calc(-1 * (var(--edge) + env(safe-area-inset-left, 0px)));
-  padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px))
-    calc(var(--space-4) + env(safe-area-inset-bottom, 0px))
+  padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--foot)
     calc(var(--space-4) + env(safe-area-inset-left, 0px));
   overflow-y: auto;
+  /* What is brought into view stops above the declaration and the button. */
+  scroll-padding-bottom: 12rem;
   overscroll-behavior: contain;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--surface-raised);
@@ -472,14 +475,22 @@ a.who:hover {
 }
 
 .root[data-keyboard='open'] .setup {
+  --foot: var(--space-4);
+
   max-height: 100%;
   margin-bottom: calc(-1 * var(--space-2));
-  padding-bottom: var(--space-4);
 }
 
 /* The keyboard leaves little room: the sentence under the heading makes way for the sheet. */
 .root[data-keyboard='open'] .lead {
   display: none;
+}
+
+/* So does a phone on its side. */
+@media (max-height: 26rem) {
+  .lead {
+    display: none;
+  }
 }
 
 .setup > * {
@@ -525,62 +536,16 @@ legend.label {
   font-size: var(--text-sm);
 }
 
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.choice {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: var(--space-1) var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.choice input {
-  accent-color: var(--link);
-}
-
-.choice:has(input:checked) {
-  border-color: var(--link);
-  background: var(--surface-soft);
-  box-shadow: var(--ring-selected);
-}
-
-.tick {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: var(--space-1) 0;
-  color: var(--text);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  cursor: pointer;
-}
-
-.tick input {
-  flex: none;
-  width: 1.2rem;
-  height: 1.2rem;
-  margin-top: 0.1rem;
-  accent-color: var(--link);
-}
-
+/* The declaration and its button, always in sight: on a short screen the title scrolls behind. */
 .start {
   display: grid;
   gap: var(--space-2);
   justify-items: start;
+  position: sticky;
+  bottom: calc(-1 * var(--foot));
+  margin-bottom: calc(-1 * var(--foot));
+  padding: var(--space-2) 0 var(--foot);
+  background: var(--surface-raised);
 }
 
 /* ---- The sheets: a modal dialog at the bottom of the screen. ------------------------------- */
@@ -757,11 +722,13 @@ legend.label {
 
   .setup,
   .root[data-keyboard='open'] .setup {
+    --foot: var(--space-4);
+
     grid-area: 4 / 3 / 6 / 4;
     align-self: start;
     max-height: 100%;
     margin: 0;
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--foot);
     border-radius: var(--radius-lg);
   }
 

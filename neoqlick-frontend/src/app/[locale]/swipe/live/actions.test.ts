@@ -24,14 +24,14 @@ vi.mock('next-intl/server', () => ({
 import { endLiveAction, liveTicketAction, reportLiveAction, startLiveAction } from './actions';
 
 const ID = '11111111-1111-4111-8111-111111111111';
-const good = { title: 'Hola', audience: 'DECK', consent: true, ackScreenshots: true };
+const good = { title: 'Hola' };
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe('Live Server Actions never trust the shape of their input', () => {
-  it.each([null, undefined, 'x', 42, [], {}, { ...good, title: 5 }, { ...good, consent: 'yes' }])(
+  it.each([null, undefined, 'x', 42, [], {}, { ...good, title: 5 }])(
     'startLiveAction(%j) answers invalid and calls nothing',
     async (bad) => {
       const result = await startLiveAction('en', bad);
@@ -44,6 +44,12 @@ describe('Live Server Actions never trust the shape of their input', () => {
     api.startLiveStream.mockResolvedValue({ id: ID });
     api.issueLiveTicket.mockResolvedValue({ ticket: 't' });
     expect(await startLiveAction('en', good)).toMatchObject({ ok: true });
+    expect(api.startLiveStream).toHaveBeenCalledWith({
+      title: 'Hola',
+      audience: 'DECK',
+      consent: true,
+      ackScreenshots: true,
+    });
   });
 
   it.each([

@@ -82,8 +82,6 @@ async function swipePage(browser: Browser, base: string, account: Account): Prom
 async function goLive(page: Page, request: APIRequestContext, host: Account): Promise<string> {
   await page.goto('/es/live/go');
   await page.getByLabel('Título del directo').fill('Directo de pruebas');
-  await page.getByLabel(/Soy mayor de 18 años, quien aparece consiente/).check();
-  await page.getByLabel(/Entiendo que los espectadores podrían capturar/).check();
   await page.getByRole('button', { name: 'Empezar directo' }).click();
   await expect(page.getByRole('button', { name: 'Finalizar directo' })).toBeVisible({
     timeout: 30_000,

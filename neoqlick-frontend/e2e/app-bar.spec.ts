@@ -381,8 +381,6 @@ test('the bar is hidden in a broadcast, the Flash viewer and composer and an ope
     await page.goto(`${app}/es/swipe/live/go`);
     await expect(bar(page)).toBeHidden();
     await page.getByLabel('Título del directo').fill('Un rato de charla');
-    await page.getByLabel(/Soy mayor de 18 años/).check();
-    await page.getByLabel(/Entiendo que los espectadores/).check();
     await page.getByRole('button', { name: 'Empezar directo' }).click();
     const end = page.getByRole('button', { name: 'Finalizar directo' });
     await expect(end.first()).toBeVisible();

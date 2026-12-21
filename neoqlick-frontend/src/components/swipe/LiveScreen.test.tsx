@@ -239,8 +239,75 @@ describe('before going live', () => {
     await setup();
     const start = byName('studio.start') as HTMLButtonElement;
     expect(start.disabled).toBe(true);
-    const hint = document.getElementById(start.getAttribute('aria-describedby')!);
-    expect(hint?.textContent).toBe('Swipe.live.studio.startHint');
+    const said = start
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(said).toEqual(['Swipe.live.studio.declaration', 'Swipe.live.studio.startHint']);
+  });
+
+  it('asks once for an upright picture when a phone held upright gives a horizontal one', async () => {
+    const applyConstraints = vi.fn(async () => undefined);
+    const track = { applyConstraints };
+    await setup();
+    const video = host.querySelector('video')!;
+    Object.defineProperty(video, 'srcObject', {
+      configurable: true,
+      value: { getVideoTracks: () => [track] },
+    });
+    const size = async (width: number, height: number) => {
+      Object.defineProperty(video, 'videoWidth', { configurable: true, value: width });
+      Object.defineProperty(video, 'videoHeight', { configurable: true, value: height });
+      await act(async () => {
+        video.dispatchEvent(new Event('resize'));
+      });
+    };
+    vi.stubGlobal('innerWidth', 393);
+    vi.stubGlobal('innerHeight', 852);
+    try {
+      await size(360, 640);
+      expect(applyConstraints).not.toHaveBeenCalled();
+      await size(640, 360);
+      await size(640, 480);
+      expect(applyConstraints).toHaveBeenCalledTimes(1);
+      expect(applyConstraints).toHaveBeenCalledWith(
+        expect.objectContaining({ width: { ideal: 640 }, height: { ideal: 360 } }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['refuses', { applyConstraints: vi.fn(async () => Promise.reject(new Error('no'))) }],
+    [
+      'throws',
+      {
+        applyConstraints: vi.fn(() => {
+          throw new Error('no');
+        }),
+      },
+    ],
+    ['cannot be asked', {}],
+  ])('a camera that %s keeps its horizontal picture, shown whole', async (_name, track) => {
+    await setup();
+    const video = host.querySelector('video')!;
+    Object.defineProperty(video, 'srcObject', {
+      configurable: true,
+      value: { getVideoTracks: () => [track] },
+    });
+    Object.defineProperty(video, 'videoWidth', { configurable: true, value: 640 });
+    Object.defineProperty(video, 'videoHeight', { configurable: true, value: 360 });
+    vi.stubGlobal('innerWidth', 393);
+    vi.stubGlobal('innerHeight', 852);
+    try {
+      await act(async () => {
+        video.dispatchEvent(new Event('resize'));
+      });
+      expect(video.dataset.fit).toBe('contain');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('with the camera refused it says so, and no longer that it is asking', async () => {
