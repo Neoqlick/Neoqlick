@@ -1,5 +1,5 @@
 import type { AccountLocale } from '../../common/schemas/common.schemas.js';
-import { renderEmail } from '../mail/email-layout.js';
+import { renderEmail, type TeamEmailUrls } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 
 /**
@@ -279,7 +279,7 @@ export function adultDigestEmail(
   to: string,
   sections: Array<{ app: string; rows: Array<[string, number]> }>,
   verifications: number,
-  siteUrl: string,
+  urls: TeamEmailUrls,
 ): MailMessage {
   const total =
     verifications +
@@ -302,10 +302,10 @@ export function adultDigestEmail(
             ]),
           ),
         ],
-        button: { label: 'Open the moderation', url: `${siteUrl}/es/admin/cruising` },
+        button: { label: 'Open the moderation', url: `${urls.adminUrl}/es` },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
     ),
   };
 }

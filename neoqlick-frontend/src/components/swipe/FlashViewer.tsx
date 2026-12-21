@@ -30,6 +30,7 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { AppLocale } from '@/i18n/routing';
 import type { FlashViewer as FlashViewerRow } from '@/lib/api/swipe-social';
 import { mergeViewers, refreshDelay } from '@/lib/flash-viewers';
+import { useFullScreenLayer } from '@/lib/full-screen-layer';
 import {
   canReport,
   classify,
@@ -495,35 +496,7 @@ function Stage({
   }, [state.ready]);
 
   // ---- The page: scroll locked, the page behind inert, leaving, the cache of the browser. ----
-  useEffect(() => {
-    const root = rootRef.current;
-    const html = document.documentElement;
-    const previousOverflow = html.style.overflow;
-    html.style.overflow = 'hidden';
-    const inerted: [HTMLElement, string | null][] = [];
-    // The site header, the tab bar and the footer are still in the page: out of reach and out of
-    // the reading order while the viewer is open.
-    for (let node: HTMLElement | null = root; node && node !== document.body;) {
-      const parent: HTMLElement | null = node.parentElement;
-      for (const sibling of parent?.children ?? []) {
-        if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
-          if (['SCRIPT', 'STYLE', 'LINK'].includes(sibling.tagName)) continue;
-          sibling.inert = true;
-          inerted.push([sibling, sibling.getAttribute('aria-hidden')]);
-          sibling.setAttribute('aria-hidden', 'true');
-        }
-      }
-      node = parent;
-    }
-    return () => {
-      html.style.overflow = previousOverflow;
-      for (const [element, hidden] of inerted) {
-        element.inert = false;
-        if (hidden === null) element.removeAttribute('aria-hidden');
-        else element.setAttribute('aria-hidden', hidden);
-      }
-    };
-  }, []);
+  useFullScreenLayer(rootRef);
 
   useEffect(() => {
     if (state.phase !== 'end' || leaving.current) return;

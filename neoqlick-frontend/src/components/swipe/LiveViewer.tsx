@@ -7,11 +7,10 @@ import { useRealtimeBusy } from '@/components/notifications/busy';
 import type { LiveTicketResult } from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
-import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { Icon } from '@/components/ui/Icon';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import {
   isRecoverableLiveClose,
-  LIVE_COMMENT_MAX,
   LIVE_REACTION_EMOJI,
   LIVE_REACTIONS,
   LIVE_RECONNECT_BASE_MS,
@@ -27,26 +26,34 @@ import { swipeProfileHref } from '@/lib/swipe-profile';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import { ReportForm } from './ReportForm';
+import {
+  LiveComments,
+  LiveCompose,
+  LiveInfo,
+  LiveLayer,
+  LiveNotice,
+  LiveReactionsRise,
+  LiveSheet,
+  LiveStatus,
+  LiveTop,
+  LiveVideo,
+  type CommentItem,
+  type FloatingReaction,
+} from './LiveRoomParts';
 import styles from './Live.module.css';
-import { Page } from '@/components/ui/Page';
+import room from './LiveRoom.module.css';
 
 type LiveViewerProps = {
   locale: string;
   stream: LiveCard;
+  /** The viewer's photo-blur switch: the host's photo is blurred as in the list. */
+  blur: boolean;
   ticketAction: (streamId: string) => Promise<LiveTicketResult>;
   reportAction: (
     locale: string,
     input: { liveId: string; reason: string; details?: string; block?: boolean },
   ) => Promise<{ ok: boolean; gone?: boolean }>;
 };
-
-type CommentItem = {
-  id: string;
-  from: { nickname: string; verified: boolean; isHost: boolean };
-  text: string;
-};
-
-type FloatingReaction = { id: string; emoji: string };
 
 type ViewerStatus =
   | 'connecting'
@@ -69,10 +76,9 @@ const LIVE_REPORT_REASONS = [
 ] as const;
 
 /** Live viewer room: live WebRTC playback, comments, floating reactions & report. */
-export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveViewerProps) {
+export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }: LiveViewerProps) {
   const ownHost = useOwnHost();
   const t = useTranslations('Swipe.live');
-  const tv = useTranslations('Swipe');
 
   const [status, setStatus] = useState<ViewerStatus>('connecting');
   const [viewerCount, setViewerCount] = useState(stream.viewerCount);
@@ -82,6 +88,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
+  /** The report's sheet in the room: it stays to say that the report was sent. */
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [reportBlock, setReportBlock] = useState(false);
   // The bell's polling waits while a Live is on screen.
   useRealtimeBusy();
@@ -487,7 +496,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   }
 
   async function handleReport(reason: string, details: string) {
-    setError(null);
+    setReportError(null);
     const result = await reportAction(locale, {
       liveId: stream.id,
       reason,
@@ -500,42 +509,29 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       setReported(true);
     } else {
       // The API's answer, not a made-up success: a Live it no longer accepts reports for says so.
-      setError(result.gone ? t('viewer.reportGone') : t('errors.generic'));
+      setReportError(result.gone ? t('viewer.reportGone') : t('errors.generic'));
     }
   }
 
-  // The report form, in the room and on the screens after it (ended, removed): 30 minutes.
-  const reportBox = !stream.mine ? (
-    <div className={styles.reportBox}>
-      {reported ? (
-        <p className={styles.hint}>{t('viewer.reported')}</p>
-      ) : !reporting ? (
-        <div>
-          <Button variant="secondary" size="sm" onClick={() => setReporting(true)}>
-            {t('viewer.report')}
-          </Button>
-        </div>
-      ) : (
-        <>
-          <ChoiceRow
-            name="alsoBlock"
-            id="live-also-block"
-            checked={reportBlock}
-            onChange={(event) => setReportBlock(event.target.checked)}
-            label={t('viewer.alsoBlock')}
-          />
-          <ReportForm
-            reasons={LIVE_REPORT_REASONS}
-            onSend={handleReport}
-            onCancel={() => {
-              setReporting(false);
-              setReportBlock(false);
-            }}
-          />
-        </>
-      )}
-    </div>
-  ) : null;
+  function closeReport() {
+    setSheetOpen(false);
+    setReporting(false);
+    setReportBlock(false);
+    setReportError(null);
+  }
+
+  const reportForm = (
+    <>
+      <ChoiceRow
+        name="alsoBlock"
+        id="live-also-block"
+        checked={reportBlock}
+        onChange={(event) => setReportBlock(event.target.checked)}
+        label={t('viewer.alsoBlock')}
+      />
+      <ReportForm reasons={LIVE_REPORT_REASONS} onSend={handleReport} onCancel={closeReport} />
+    </>
+  );
 
   if (
     status === 'ended' ||
@@ -556,142 +552,148 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
               : 'viewer.ended';
     // Only someone who was in the room can report it (the API answers 404 to anyone else).
     const canReport = (status === 'kicked' || (status === 'ended' && attended)) && !reportExpired;
+    const problem = reportError ?? error;
     return (
-      <Page width="wide" className={styles.page}>
-        <section className={styles.notice}>
-          <h1 className={styles.title}>{t(key)}</h1>
-          {error ? (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          ) : null}
-          {status === 'busy' ? (
-            <Button
-              onClick={() => {
-                setError(null);
-                setStatus('connecting');
-                setRetryKey((value) => value + 1);
-              }}
-            >
-              {t('viewer.retry')}
-            </Button>
-          ) : null}
-          <Button href="/swipe/live" prefetch={false} variant="secondary">
-            {t('backToDirectory')}
+      <LiveNotice title={t(key)} replacesLayer>
+        {problem ? (
+          <p className={styles.error} role="alert">
+            {problem}
+          </p>
+        ) : null}
+        {status === 'busy' ? (
+          <Button
+            onClick={() => {
+              setError(null);
+              setStatus('connecting');
+              setRetryKey((value) => value + 1);
+            }}
+          >
+            {t('viewer.retry')}
           </Button>
-          {canReport ? reportBox : null}
-        </section>
-      </Page>
+        ) : null}
+        <Button href="/swipe/live" prefetch={false} variant="secondary">
+          {t('backToDirectory')}
+        </Button>
+        {canReport && !stream.mine ? (
+          <div className={styles.reportBox}>
+            {reported ? (
+              <p className={styles.hint}>{t('viewer.reported')}</p>
+            ) : reporting ? (
+              reportForm
+            ) : (
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => setReporting(true)}>
+                  {t('viewer.report')}
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </LiveNotice>
     );
   }
 
   return (
-    <Page width="wide" className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <div className={styles.roomLayout}>
-        <div className={styles.stage}>
-          {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- live real-time WebRTC broadcast */}
-          <video ref={videoRef} className={styles.video} autoPlay playsInline muted={muted} />
-
-          <div className={styles.stageTop}>
-            <span className={styles.hostChip}>
-              <span className={styles.liveBadge}>
-                <span className={styles.liveDot} aria-hidden="true" />
-                {t('liveBadge')}
-              </span>
-              <a href={swipeProfileHref(locale, stream.host.nickname, ownHost)}>
-                {stream.host.nickname}
-              </a>
-              {stream.host.verified ? <VerifiedBadge label={tv('verified')} /> : null}
-            </span>
-            <span className={styles.viewerPill}>{t('viewersCount', { count: viewerCount })}</span>
-          </div>
-
+    <LiveLayer
+      labelledBy="live-room-title"
+      step="room"
+      frame={
+        <>
+          <LiveVideo videoRef={videoRef} muted={muted} />
           {status === 'connecting' || status === 'waiting' || status === 'reconnecting' ? (
-            <div className={styles.stageCenter}>
-              <p>
-                {status === 'reconnecting'
-                  ? t('viewer.reconnecting')
-                  : status === 'waiting'
-                    ? t('viewer.waitingHost')
-                    : t('viewer.connecting')}
-              </p>
-            </div>
+            <LiveStatus>
+              {status === 'reconnecting'
+                ? t('viewer.reconnecting')
+                : status === 'waiting'
+                  ? t('viewer.waitingHost')
+                  : t('viewer.connecting')}
+            </LiveStatus>
           ) : null}
-
-          <div className={styles.floatingBar} aria-hidden="true">
-            {reactions.map((item) => (
-              <span key={item.id} className={styles.floatingEmoji}>
-                {item.emoji}
-              </span>
-            ))}
-          </div>
-
-          <div className={styles.stageBottom}>
-            <Button variant="secondary" size="sm" onDark onClick={toggleAudio}>
-              {muted ? t('viewer.unmute') : t('viewer.mute')}
-            </Button>
-            <Button href="/swipe/live" prefetch={false} variant="secondary" size="sm" onDark>
-              {t('viewer.leave')}
-            </Button>
-          </div>
-        </div>
-
-        <aside className={styles.sidePanel}>
-          <div className={styles.panelHead}>
-            <h1 className={styles.streamTitle}>{stream.title}</h1>
-            <p className={styles.hint}>{t('noRecordingHint')}</p>
-          </div>
-
-          <ul className={styles.comments} aria-live="polite">
-            {comments.length === 0 ? <li className={styles.hint}>{t('commentsEmpty')}</li> : null}
-            {comments.map((item) => (
-              <li key={item.id} className={styles.commentItem}>
-                <strong className={item.from.isHost ? styles.commentHost : undefined}>
-                  {item.from.nickname}
-                </strong>
-                {item.from.verified ? <VerifiedBadge label={tv('verified')} /> : null}: {item.text}
-              </li>
-            ))}
-          </ul>
-
-          <div className={styles.panelFoot}>
-            <div className={styles.reactionsRow} aria-label={t('viewer.reactionsLabel')}>
-              {LIVE_REACTIONS.map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  className={styles.reactButton}
-                  onClick={() => handleReact(kind)}
-                  aria-label={t(`reactions.${kind}`)}
-                >
-                  {LIVE_REACTION_EMOJI[kind]}
-                </button>
-              ))}
-            </div>
-
-            <form className={styles.compose} onSubmit={handleSendComment}>
-              <input
-                value={commentText}
-                onChange={(event) => setCommentText(event.target.value)}
-                maxLength={LIVE_COMMENT_MAX}
-                placeholder={t('commentPlaceholder')}
-                aria-label={t('commentPlaceholder')}
-              />
-              <Button type="submit" disabled={!commentText.trim()}>
-                {t('send')}
-              </Button>
-            </form>
-
-            {reportBox}
-          </div>
-        </aside>
+          <LiveReactionsRise reactions={reactions} />
+        </>
+      }
+      sheet={
+        sheetOpen ? (
+          <LiveSheet title={t('viewer.report')} onClose={closeReport}>
+            {reportError ? (
+              <p className={room.error} role="alert">
+                {reportError}
+              </p>
+            ) : null}
+            {reported ? (
+              <output className={room.sheetText}>{t('viewer.reported')}</output>
+            ) : (
+              reportForm
+            )}
+          </LiveSheet>
+        ) : null
+      }
+    >
+      <LiveTop
+        locale={locale}
+        host={stream.host}
+        profileHref={swipeProfileHref(locale, stream.host.nickname, ownHost)}
+        blur={blur}
+        viewerCount={viewerCount}
+        close={
+          <Button
+            href="/swipe/live"
+            prefetch={false}
+            variant="secondary"
+            iconOnly
+            onDark
+            aria-label={t('viewer.leave')}
+          >
+            <Icon name="close" size="lg" />
+          </Button>
+        }
+      />
+      <LiveInfo title={{ id: 'live-room-title', text: stream.title }} error={error} />
+      <div className={room.controls}>
+        <Button
+          variant="secondary"
+          iconOnly
+          onDark
+          onClick={toggleAudio}
+          aria-pressed={muted}
+          aria-label={t('viewer.mute')}
+          title={muted ? t('viewer.unmute') : t('viewer.mute')}
+        >
+          <Icon name={muted ? 'soundOff' : 'sound'} size="lg" />
+        </Button>
+        {stream.mine ? null : (
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            onClick={() => {
+              setReporting(true);
+              setSheetOpen(true);
+            }}
+            aria-haspopup="dialog"
+            aria-label={t('viewer.report')}
+            title={t('viewer.report')}
+          >
+            <Icon name="flag" size="lg" />
+          </Button>
+        )}
       </div>
-    </Page>
+      <LiveComments comments={comments} />
+      <LiveCompose text={commentText} onText={setCommentText} onSubmit={handleSendComment}>
+        <fieldset className={room.reactionsRow} aria-label={t('viewer.reactionsLabel')}>
+          {LIVE_REACTIONS.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className={room.reactButton}
+              onClick={() => handleReact(kind)}
+              aria-label={t(`reactions.${kind}`)}
+            >
+              {LIVE_REACTION_EMOJI[kind]}
+            </button>
+          ))}
+        </fieldset>
+      </LiveCompose>
+    </LiveLayer>
   );
 }

@@ -2156,6 +2156,8 @@
       "viewersCount": "{count} a ver",
       "backToDirectory": "Voltar ao Direto",
       "noRecordingHint": "Só em direto: o vídeo e o áudio nunca são gravados nem guardados.",
+      "commentsLabel": "Comentários",
+      "closeSheet": "Fechar",
       "commentsEmpty": "Ainda não há comentários. Diz olá.",
       "commentPlaceholder": "Escreve um comentário…",
       "send": "Enviar",
@@ -2173,6 +2175,7 @@
         "ackScreenshots": "Sei que quem vê pode capturar ou gravar o seu ecrã.",
         "start": "Começar a transmissão em direto",
         "starting": "A entrar em direto…",
+        "startHint": "Para começar, permite a câmara, escreve um título e marca as duas caixas.",
         "muteMic": "Silenciar o microfone",
         "unmuteMic": "Ativar o microfone",
         "camOff": "Câmara desligada",
@@ -2185,7 +2188,11 @@
         "endedBody": "Não foi guardado vídeo nem áudio.",
         "viewersHeading": "Espectadores ({count})",
         "kick": "Remover",
-        "kickBlock": "Remover e bloquear"
+        "kickBlock": "Remover e bloquear",
+        "viewersEmpty": "Ainda ninguém está a ver.",
+        "endQuestion": "Terminar o teu direto?",
+        "endBody": "Termina para todas as pessoas que estão a ver.",
+        "endCancel": "Continuar em direto"
       },
       "viewer": {
         "connecting": "A ligar à transmissão em direto…",

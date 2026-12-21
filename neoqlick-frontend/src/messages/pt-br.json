@@ -2156,6 +2156,8 @@
       "viewersCount": "{count} assistindo",
       "backToDirectory": "Voltar para as Lives",
       "noRecordingHint": "Só ao vivo: o vídeo e o áudio nunca são gravados nem armazenados.",
+      "commentsLabel": "Comentários",
+      "closeSheet": "Fechar",
       "commentsEmpty": "Nenhum comentário ainda. Diga oi.",
       "commentPlaceholder": "Escreva um comentário…",
       "send": "Enviar",
@@ -2173,6 +2175,7 @@
         "ackScreenshots": "Entendo que quem assiste pode capturar ou gravar a tela.",
         "start": "Iniciar transmissão ao vivo",
         "starting": "Entrando ao vivo…",
+        "startHint": "Para começar, permita a câmera, escreva um título e marque as duas caixas.",
         "muteMic": "Silenciar microfone",
         "unmuteMic": "Ativar microfone",
         "camOff": "Câmera desligada",
@@ -2185,7 +2188,11 @@
         "endedBody": "Nenhum vídeo nem áudio foi salvo.",
         "viewersHeading": "Espectadores ({count})",
         "kick": "Remover",
-        "kickBlock": "Remover e bloquear"
+        "kickBlock": "Remover e bloquear",
+        "viewersEmpty": "Ninguém está assistindo ainda.",
+        "endQuestion": "Encerrar sua Live?",
+        "endBody": "Ela termina para todas as pessoas que estão assistindo.",
+        "endCancel": "Continuar ao vivo"
       },
       "viewer": {
         "connecting": "Conectando à transmissão ao vivo…",

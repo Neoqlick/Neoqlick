@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { LiveViewer } from '@/components/swipe/LiveViewer';
 import { resolveCruisingLocale } from '@/i18n/locale';
@@ -10,6 +10,9 @@ import { SwipeGate } from '../../Gate';
 import { liveTicketAction, reportLiveAction } from '../actions';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+/** The room is a full-screen layer under the notch and the home bar: here only, as the Flash viewer. */
+export const viewport: Viewport = { viewportFit: 'cover' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,6 +42,7 @@ export default async function SwipeLiveRoomPage({ params }: PageProps) {
     <LiveViewer
       locale={locale}
       stream={stream}
+      blur={status.profile?.blurPhotos ?? false}
       ticketAction={liveTicketAction}
       reportAction={reportLiveAction}
     />

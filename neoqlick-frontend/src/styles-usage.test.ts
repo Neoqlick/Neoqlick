@@ -53,6 +53,8 @@ function usedFrom(sheet: string): Set<string> {
 const SHEETS = [
   'components/app/MeSections.module.css',
   'components/swipe/SwipeMe.module.css',
+  'components/swipe/Live.module.css',
+  'components/swipe/LiveRoom.module.css',
   'components/adult/adult.module.css',
   'components/cruising/CruisingProfile.module.css',
 ];

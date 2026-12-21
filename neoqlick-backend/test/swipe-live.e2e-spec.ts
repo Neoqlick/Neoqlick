@@ -10,6 +10,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { SwipeLiveService } from '../src/modules/swipe/swipe-live.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -470,6 +471,12 @@ describe('Swipe Live broadcasts (e2e)', () => {
     return res.body.id as string;
   }
 
+  const tryStart = (host: Member) =>
+    request(server())
+      .post('/v1/swipe/live')
+      .set(host.auth)
+      .send({ title: 'Again', audience: 'DECK', consent: true, ackScreenshots: true });
+
   /** Opens the room as `member` (host or viewer) and waits for `ready`. */
   async function join(member: Member, streamId: string) {
     const ticket = await request(server())
@@ -889,6 +896,78 @@ describe('Swipe Live broadcasts (e2e)', () => {
       expect(await statusOf(id)).toBe('LIVE');
       await report(clean, id, 'NON_CONSENSUAL').expect(204);
       expect(await statusOf(id)).toBe('ENDED_BY_TEAM');
+    });
+
+    it('keeps the host from starting again after a NON_CONSENSUAL end until the team decides, without a time limit', async () => {
+      const admin = await makeMember(Role.ADMIN);
+      for (const decision of ['dismiss', 'action'] as const) {
+        const host = await makeMember();
+        const viewer = await makeMember();
+        const id = await startLive(host);
+        await join(host, id);
+        await join(viewer, id);
+        await report(viewer, id, 'NON_CONSENSUAL').expect(204);
+        expect(await statusOf(id)).toBe('ENDED_BY_TEAM');
+
+        const refused = await tryStart(host);
+        expect([refused.status, refused.body.detail]).toEqual([403, 'Publishing is not available']);
+        // Two days later it still holds: unlike a MINOR report, it does not lift by itself.
+        const held = await prisma.swipeReport.findFirstOrThrow({ where: { reportedId: host.id } });
+        expect(held.liveSnapshot).toMatchObject({ streamId: id, endedLive: true });
+        await prisma.swipeReport.update({
+          where: { id: held.id },
+          data: { createdAt: new Date(Date.now() - 48 * 3_600_000) },
+        });
+        expect((await tryStart(host)).status).toBe(403);
+        // Only starting a Live: the host still sees the others'.
+        await request(server()).get('/v1/swipe/live').set(host.auth).expect(200);
+
+        await request(server())
+          .post(`/v1/admin/swipe/reports/${held.id}/${decision}`)
+          .set(admin.auth)
+          .send({})
+          .expect(204);
+        expect((await tryStart(host)).status).toBe(201);
+      }
+    });
+
+    it('does not keep the host from starting for a NON_CONSENSUAL report that ended nothing', async () => {
+      const host = await makeMember();
+      const viewer = await makeMember();
+      const id = await startLive(host);
+      await join(host, id);
+      await join(viewer, id);
+      await prisma.swipeLiveStream.update({ where: { id }, data: { reviewedAt: new Date() } });
+      await report(viewer, id, 'NON_CONSENSUAL').expect(204);
+      expect(await statusOf(id)).toBe('LIVE');
+      const open = await prisma.swipeReport.findFirstOrThrow({ where: { reportedId: host.id } });
+      expect(open.liveSnapshot).toMatchObject({ endedLive: false });
+      await request(server()).post(`/v1/swipe/live/${id}/end`).set(host.auth).expect(204);
+      expect((await tryStart(host)).status).toBe(201);
+    });
+
+    it('emails the team at once about a Live, saying whether it is still on air', async () => {
+      const host = await makeMember();
+      const viewers = await Promise.all([makeMember(), makeMember(), makeMember(), makeMember()]);
+      const id = await startLive(host);
+      await join(host, id);
+      for (const viewer of viewers) await join(viewer, id);
+      const send = vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
+      const team = app.get(AppConfigService).teamNotifyTo;
+      const alerts = () => send.mock.calls.map(([mail]) => mail).filter((mail) => mail.to === team);
+
+      await report(viewers[0]!, id, 'SPAM').expect(204);
+      expect(alerts()).toHaveLength(0);
+      await report(viewers[1]!, id, 'ILLEGAL').expect(204);
+      expect(await statusOf(id)).toBe('LIVE');
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]!.text).toContain('still on air');
+      expect(alerts()[0]!.text).toContain('://admin.localhost:3000/es/swipe?tab=lives');
+      await report(viewers[2]!, id, 'MINOR').expect(204);
+      expect(alerts()[1]!.text).toContain('ended automatically');
+      await report(viewers[3]!, id, 'NON_CONSENSUAL').expect(204);
+      expect(alerts()[2]!.text).toContain('already over');
+      for (const mail of alerts()) expect(mail.text).not.toMatch(/photo/i);
     });
 
     it('never ends at once for an attendee who was kicked or blocked, and accepts it for review', async () => {

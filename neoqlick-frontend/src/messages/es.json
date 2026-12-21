@@ -2720,6 +2720,8 @@
       "viewersCount": "{count} viendo",
       "backToDirectory": "Volver a Directos",
       "noRecordingHint": "Solo en directo: ni el vídeo ni el audio se graban ni se guardan.",
+      "commentsLabel": "Comentarios",
+      "closeSheet": "Cerrar",
       "commentsEmpty": "Aún no hay comentarios. Saluda.",
       "commentPlaceholder": "Escribe un comentario…",
       "send": "Enviar",
@@ -2737,6 +2739,7 @@
         "ackScreenshots": "Entiendo que los espectadores podrían capturar o grabar su pantalla.",
         "start": "Empezar directo",
         "starting": "Iniciando…",
+        "startHint": "Para empezar, permite la cámara, escribe un título y marca las dos casillas.",
         "muteMic": "Silenciar micro",
         "unmuteMic": "Activar micro",
         "camOff": "Apagar cámara",
@@ -2749,7 +2752,11 @@
         "endedBody": "No se ha guardado ningún vídeo ni audio.",
         "viewersHeading": "Espectadores ({count})",
         "kick": "Expulsar",
-        "kickBlock": "Expulsar y bloquear"
+        "kickBlock": "Expulsar y bloquear",
+        "viewersEmpty": "Todavía no lo ve nadie.",
+        "endQuestion": "¿Finalizar tu directo?",
+        "endBody": "Terminará para todas las personas que lo están viendo.",
+        "endCancel": "Seguir en directo"
       },
       "viewer": {
         "connecting": "Conectando con el directo…",

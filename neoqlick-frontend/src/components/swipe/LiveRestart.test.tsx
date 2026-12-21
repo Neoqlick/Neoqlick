@@ -113,6 +113,7 @@ describe('a viewer when the API restarts (1012)', () => {
         <LiveViewer
           locale="en"
           stream={STREAM}
+          blur={false}
           ticketAction={ticketAction}
           reportAction={vi.fn()}
         />,
@@ -192,6 +193,7 @@ describe('a host when the API restarts (1012)', () => {
         <LiveStudio
           locale="en"
           nickname="Host_1"
+          blur={false}
           startAction={startAction}
           endAction={vi.fn()}
           ticketAction={ticketAction}

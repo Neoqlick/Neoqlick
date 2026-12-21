@@ -78,7 +78,7 @@ export class SwipeSocialMetricsService {
 
     if (lines.length === 0) return false;
     this.mail
-      .send(swipeWatchdogEmail(this.config.teamNotifyTo, lines, this.config.siteUrl))
+      .send(swipeWatchdogEmail(this.config.teamNotifyTo, lines, this.config))
       .catch((error: unknown) => {
         this.logger.error(`Swipe watchdog email not sent: ${String(error)}`);
       });

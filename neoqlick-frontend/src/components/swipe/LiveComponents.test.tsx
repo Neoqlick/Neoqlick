@@ -66,7 +66,7 @@ describe('Swipe Live components', () => {
 
   it('renders LiveStudio pre-flight setup with consent and screenshot ticks', () => {
     const out = renderToStaticMarkup(
-      <LiveStudio locale="en" nickname="Host_1" startAction={noop} endAction={noop} />,
+      <LiveStudio locale="en" nickname="Host_1" blur={false} startAction={noop} endAction={noop} />,
     );
     expect(out).toContain('Swipe.live.studio.title');
     expect(out).toContain('Swipe.live.studio.consent');
@@ -76,7 +76,13 @@ describe('Swipe Live components', () => {
 
   it('renders LiveViewer with title, reactions bar, comment input and report button', () => {
     const out = renderToStaticMarkup(
-      <LiveViewer locale="es" stream={sampleStream} ticketAction={noop} reportAction={noop} />,
+      <LiveViewer
+        locale="es"
+        stream={sampleStream}
+        blur={false}
+        ticketAction={noop}
+        reportAction={noop}
+      />,
     );
     expect(out).toContain('Late night Q&amp;A');
     expect(out).toContain('Luna_22');
@@ -104,6 +110,7 @@ describe('Swipe Live components', () => {
       <LiveStudio
         locale="en"
         nickname="Host_1"
+        blur={false}
         existingStream={ownStream}
         startAction={noop}
         endAction={noop}

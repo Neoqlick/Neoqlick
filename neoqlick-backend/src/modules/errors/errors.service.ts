@@ -224,11 +224,8 @@ export class ErrorsService implements OnApplicationBootstrap, OnApplicationShutd
               ...(group.reference
                 ? ([['Reference', group.reference]] as Array<[string, string]>)
                 : []),
+              ['Error id', group.id],
             ],
-            button: {
-              label: 'Open the error',
-              url: `${this.config.siteUrl}/es/admin/errors/${group.id}`,
-            },
             signoff: [],
           },
           this.config.siteUrl,

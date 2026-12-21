@@ -1,5 +1,5 @@
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
-import { renderEmail } from '../mail/email-layout.js';
+import { renderEmail, type TeamEmailUrls } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 
 /** What the team is told first, by kind: a photo reported for a reason that hides it at once, or a removal request. */
@@ -79,7 +79,7 @@ export function swipeAlertEmail(
   to: string,
   kind: SwipeAlertKind,
   id: string,
-  siteUrl: string,
+  urls: TeamEmailUrls,
   about: 'photo' | 'chat' | 'answer' = 'photo',
 ): MailMessage {
   const copy = ALERT_COPY[kind];
@@ -95,10 +95,87 @@ export function swipeAlertEmail(
           (about === 'chat' ? copy.chatIntro : about === 'answer' ? copy.answerIntro : undefined) ??
           copy.intro,
         details: [[kind === 'takedown' ? 'Request id' : 'Report id', id]],
-        button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
+        button: {
+          label: 'Open Swipe moderation',
+          url: `${urls.adminUrl}/es/swipe?tab=${kind === 'takedown' ? 'takedowns' : 'reports'}`,
+        },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
+    ),
+  };
+}
+
+/** The reasons of a report about a Live that email the team at once; the rest wait for the digest. */
+const LIVE_ALERT_COPY = {
+  MINOR: {
+    title: 'Swipe: possible minor in a Live',
+    what: 'A Live in Swipe was reported as showing someone who may be under 18.',
+  },
+  NON_CONSENSUAL: {
+    title: 'Swipe: Live reported as non-consensual',
+    what: 'A Live in Swipe was reported as showing someone without their consent.',
+  },
+  STOLEN: {
+    title: "Swipe: Live reported as using someone else's images",
+    what: "A Live in Swipe was reported as using someone else's images.",
+  },
+  ILLEGAL: {
+    title: 'Swipe: Live reported for illegal content',
+    what: 'A Live in Swipe was reported for illegal content.',
+  },
+} as const;
+
+export type LiveAlertReason = keyof typeof LIVE_ALERT_COPY;
+
+export const isLiveAlertReason = (reason: string): reason is LiveAlertReason =>
+  Object.hasOwn(LIVE_ALERT_COPY, reason);
+
+/** The Live once the report is written: this report ended it, it goes on, or it was over already. */
+export type LiveAfterReport = 'ended' | 'on-air' | 'over';
+
+const LIVE_STATE_COPY: Record<LiveAfterReport, { now: string; todo: string }> = {
+  ended: {
+    now: 'The Live was ended automatically.',
+    todo: 'Review the report and suspend the account if it is confirmed.',
+  },
+  'on-air': {
+    now: 'The Live was still on air when the report arrived.',
+    todo: 'Open the list of Lives and end it if needed. Then review the report and suspend the account if it is confirmed.',
+  },
+  over: {
+    now: 'The Live was already over when the report arrived.',
+    todo: 'Review the report and suspend the account if it is confirmed.',
+  },
+};
+
+/** Alert for the team about a reported Live, with links to the admin host. No personal data. */
+export function swipeLiveAlertEmail(
+  to: string,
+  reason: LiveAlertReason,
+  id: string,
+  urls: { site: string; admin: string },
+  live: LiveAfterReport,
+): MailMessage {
+  const copy = LIVE_ALERT_COPY[reason];
+  const state = LIVE_STATE_COPY[live];
+  return {
+    to,
+    subject: copy.title,
+    ...renderEmail(
+      {
+        locale: 'en',
+        preheader: `Review it first. ${state.now}`,
+        title: copy.title,
+        intro: [`${copy.what} ${state.now}`, state.todo],
+        details: [['Report id', id]],
+        button:
+          live === 'on-air'
+            ? { label: 'Open the list of Lives', url: `${urls.admin}/es/swipe?tab=lives` }
+            : { label: 'Open the reports', url: `${urls.admin}/es/swipe?tab=reports` },
+        signoff: [],
+      },
+      urls.site,
     ),
   };
 }
@@ -429,7 +506,7 @@ export function swipeDecisionEmail(
 }
 
 /** Watchdog alert to TEAM_NOTIFY_TO for overdue hidden Flashes, overdue files, or serious cases. */
-export function swipeWatchdogEmail(to: string, lines: string[], siteUrl: string): MailMessage {
+export function swipeWatchdogEmail(to: string, lines: string[], urls: TeamEmailUrls): MailMessage {
   return {
     to,
     subject: 'Swipe social watchdog: items need attention',
@@ -439,10 +516,10 @@ export function swipeWatchdogEmail(to: string, lines: string[], siteUrl: string)
         preheader: 'Overdue hidden Flashes, overdue files or unresolved serious cases waiting.',
         title: 'Swipe social watchdog',
         intro: lines,
-        button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
+        button: { label: 'Open Swipe moderation', url: `${urls.adminUrl}/es/swipe` },
         signoff: [],
       },
-      siteUrl,
+      urls.siteUrl,
     ),
   };
 }

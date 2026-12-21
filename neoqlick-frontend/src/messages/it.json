@@ -2156,6 +2156,8 @@
       "viewersCount": "{count} spettatori",
       "backToDirectory": "Torna alle Dirette",
       "noRecordingHint": "Solo in diretta: video e audio non vengono mai registrati né conservati.",
+      "commentsLabel": "Commenti",
+      "closeSheet": "Chiudi",
       "commentsEmpty": "Ancora nessun commento. Saluta.",
       "commentPlaceholder": "Scrivi un commento…",
       "send": "Invia",
@@ -2173,6 +2175,7 @@
         "ackScreenshots": "So che gli spettatori potrebbero catturare o registrare il proprio schermo.",
         "start": "Avvia la diretta",
         "starting": "Avvio della diretta…",
+        "startHint": "Per iniziare, consenti la fotocamera, scrivi un titolo e seleziona le due caselle.",
         "muteMic": "Disattiva il microfono",
         "unmuteMic": "Attiva il microfono",
         "camOff": "Fotocamera spenta",
@@ -2185,7 +2188,11 @@
         "endedBody": "Nessun video né audio è stato salvato.",
         "viewersHeading": "Spettatori ({count})",
         "kick": "Rimuovi",
-        "kickBlock": "Rimuovi e blocca"
+        "kickBlock": "Rimuovi e blocca",
+        "viewersEmpty": "Nessuno sta ancora guardando.",
+        "endQuestion": "Terminare la tua diretta?",
+        "endBody": "Finirà per tutte le persone che la stanno guardando.",
+        "endCancel": "Continua la diretta"
       },
       "viewer": {
         "connecting": "Connessione alla diretta…",
