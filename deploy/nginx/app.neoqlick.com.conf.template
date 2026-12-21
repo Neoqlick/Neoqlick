@@ -1,0 +1,112 @@
+# managed by /usr/local/sbin/neoqlick-rtc-site, do not edit
+# app.neoqlick.com: the signed-in screens of the three apps. The website serves the pages; /swipe/ws and
+# /videochat/ws are the apps' WebSockets in the API. Reviewed copy of what deploy/rtc-site.sh writes
+# with `--site app`: CI fails when the two differ.
+
+# Named for this site: map variables and zones are global to Nginx, and the other sites define their own.
+map $http_upgrade $neoqlick_shell_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+limit_req_zone $binary_remote_addr zone=neoqlick_shell_flash_upload:1m rate=10r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name app.neoqlick.com;
+    access_log /var/log/nginx/neoqlick/app.neoqlick.com.access.log;
+    error_log /var/log/nginx/neoqlick/app.neoqlick.com.error.log;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/neoqlick-acme;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name app.neoqlick.com;
+    access_log /var/log/nginx/neoqlick/app.neoqlick.com.access.log;
+    error_log /var/log/nginx/neoqlick/app.neoqlick.com.error.log;
+
+    ssl_certificate /etc/letsencrypt/live/app.neoqlick.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/app.neoqlick.com/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    client_max_body_size 1m;
+    # Nothing on this host is ever indexed, Nginx's own answers (413, 429, 502) included.
+    add_header X-Robots-Tag "noindex" always;
+
+    # Compression of what the website sends, as in deploy/nginx/gzip.conf.inc.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 512;
+    gzip_types text/plain text/css text/xml text/x-component text/javascript application/javascript application/json application/manifest+json application/xml application/rss+xml image/svg+xml;
+
+    # Cruising's photo and video uploads (deploy/nginx/cruising-upload.conf.inc): up to 100 MB, streamed.
+    location ~ "^/(en|es|fr|de|it|pt|pt-br)/cruising/api/media$" {
+        client_max_body_size 101m;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_pass http://127.0.0.1:3030;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Swipe's Flash upload (deploy/nginx/swipe-upload.conf.inc): up to 16 MB, streamed and throttled.
+    location ~ "^/(en|es|fr|de|it|pt|pt-br)/swipe/api/flash$" {
+        limit_req zone=neoqlick_shell_flash_upload burst=8 nodelay;
+        limit_req_status 429;
+        client_max_body_size 16m;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_pass http://127.0.0.1:3030;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # The apps' WebSockets: exact paths, to each app's own gateway. The API pings every 30 s.
+    location ~ ^/(swipe|videochat)/ws$ {
+        proxy_pass http://127.0.0.1:4030/v1/$1/ws$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $neoqlick_shell_connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3030;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}

@@ -285,9 +285,9 @@ jobs:
 
       - name: Scripts are valid shell
         run: |
-          for f in deploy/livekit/*.sh deploy/rtc-site.sh deploy/tests/rtc-site-in-container.sh; do sh -n "$f"; done
+          for f in deploy/livekit/*.sh deploy/rtc-site.sh deploy/tests/rtc-site-in-container.sh deploy/tests/app-site-in-container.sh; do sh -n "$f"; done
           shellcheck --severity=warning deploy/livekit/render.sh deploy/rtc-site.sh \
-            deploy/tests/rtc-site-in-container.sh
+            deploy/tests/rtc-site-in-container.sh deploy/tests/app-site-in-container.sh
 
       - name: rtc-site.sh in a throwaway container (site, proxy paths, no token in any log, hook, roll-back)
         run: |
@@ -298,6 +298,11 @@ jobs:
           # log is written or the token reaches any log, the hook runs for another certificate or
           # reloads a broken configuration.
           docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 sh /deploy/tests/rtc-site-in-container.sh
+
+      - name: The app.neoqlick.com site is its reviewed copy, and works in a throwaway container
+        run: |
+          sh deploy/rtc-site.sh --site app --render | diff - deploy/nginx/app.neoqlick.com.conf.template
+          docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 sh /deploy/tests/app-site-in-container.sh
 
       - name: The rendered configuration is valid and holds no secret
         run: |

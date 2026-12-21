@@ -1,11 +1,17 @@
 #!/bin/sh
-# Neoqlick's rtc.neoqlick.com: the Nginx site of Swipe Live's SFU and its Let's Encrypt certificate,
-# done by one root-owned script. Run as root, from a ROOT-OWNED copy, in exactly this form (the only one
-# /etc/sudoers.d/neoqlick-ops allows, together with `ufw` and the other /usr/local/sbin/neoqlick-* files):
+# Neoqlick's rtc.neoqlick.com (the Nginx site of Swipe Live's SFU) and, with `--site app`,
+# app.neoqlick.com (the signed-in screens of the three apps), each with its Let's Encrypt certificate,
+# done by one root-owned script. One file for both because this name is the one sudo lets the team
+# install. Without `--site`, everything below is about rtc.neoqlick.com, as before.
+#
+# Run as root, from a ROOT-OWNED copy, in exactly these forms (the only ones /etc/sudoers.d/neoqlick-ops
+# allows, together with `ufw` and the other /usr/local/sbin/neoqlick-* files):
 #
 #   sudo /usr/bin/install -o root -g root -m 0755 /tmp/neoqlick-rtc-site /usr/local/sbin/neoqlick-rtc-site
 #   sudo /usr/local/sbin/neoqlick-rtc-site --install --dry-run
 #   sudo /usr/local/sbin/neoqlick-rtc-site --install
+#   sudo /usr/local/sbin/neoqlick-rtc-site --site app --install --dry-run
+#   sudo /usr/local/sbin/neoqlick-rtc-site --site app --install
 #
 # Never run it from /srv/neoqlick: nqadmin can edit that folder, and root must not run a file a
 # project user can edit (deploy/README.md, "rtc.neoqlick.com"). /tmp/neoqlick-rtc-site is the reviewed
@@ -30,12 +36,46 @@
 #   --render               prints the full site to stdout and touches nothing (works without root; CI
 #                          compares it with the template and runs nginx -t on it).
 #
-# It touches only: /etc/nginx/sites-{available,enabled}/rtc.neoqlick.com.conf, /var/www/neoqlick-acme
-# (shared with neoqlick-turn-cert, root-owned), and the certificate lineage "rtc.neoqlick.com" of
+# `--site app` writes app.neoqlick.com the same way: port 80 redirects to HTTPS once there is a
+# certificate, 443 proxies the website (127.0.0.1:3030), the upload routes with their own limits and the
+# two apps' WebSockets (127.0.0.1:4030). Its reviewed copy is deploy/nginx/app.neoqlick.com.conf.template,
+# and its hook is "<this script> --site app --hook".
+#
+# It touches only: /etc/nginx/sites-{available,enabled}/{rtc,app}.neoqlick.com.conf (the chosen one), /var/www/neoqlick-acme
+# (shared with neoqlick-turn-cert, root-owned), and that site's own certificate lineage of
 # certbot. Never another project's site, certificate or container. Safe to run again.
 set -eu
 
-DOMAIN=rtc.neoqlick.com
+MODE=""
+SITE=""
+DRY_RUN=0
+PURGE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --install | --hook | --remove | --render)
+      [ -z "$MODE" ] || { echo "only one of --install, --hook, --remove, --render" >&2; exit 2; }
+      MODE="${1#--}"
+      ;;
+    --site)
+      [ -z "$SITE" ] || { echo "only one --site" >&2; exit 2; }
+      shift
+      case "${1:-}" in
+        rtc | app) SITE="$1" ;;
+        *) echo "--site takes rtc or app" >&2; exit 2 ;;
+      esac
+      ;;
+    --dry-run) DRY_RUN=1 ;;
+    --purge) PURGE=1 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+SITE="${SITE:-rtc}"
+[ -n "$MODE" ] || { echo "usage: $0 [--site rtc|app] --install [--dry-run] | --hook | --remove [--purge] | --render" >&2; exit 2; }
+[ "$DRY_RUN" -eq 0 ] || [ "$MODE" = install ] || { echo "--dry-run goes with --install" >&2; exit 2; }
+[ "$PURGE" -eq 0 ] || [ "$MODE" = remove ] || { echo "--purge goes with --remove" >&2; exit 2; }
+
+DOMAIN="$SITE.neoqlick.com"
 CONTACT=hello@neoqlick.com
 SELF=/usr/local/sbin/neoqlick-rtc-site
 WEBROOT=/var/www/neoqlick-acme
@@ -48,27 +88,12 @@ TLS_OPTIONS=/etc/letsencrypt/options-ssl-nginx.conf
 TLS_DHPARAMS=/etc/letsencrypt/ssl-dhparams.pem
 RENEWAL="/etc/letsencrypt/renewal/$DOMAIN.conf"
 UPSTREAM=127.0.0.1:7885
+# This stack's loopback ports (deploy/README.md); fixed here, because root reads no .env.
+WEB=127.0.0.1:3030
+API=127.0.0.1:4030
 MARK='# managed by /usr/local/sbin/neoqlick-rtc-site, do not edit'
-HOOK_CMD="$SELF --hook"
+if [ "$SITE" = rtc ]; then HOOK_CMD="$SELF --hook"; else HOOK_CMD="$SELF --site $SITE --hook"; fi
 
-MODE=""
-DRY_RUN=0
-PURGE=0
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --install | --hook | --remove | --render)
-      [ -z "$MODE" ] || { echo "only one of --install, --hook, --remove, --render" >&2; exit 2; }
-      MODE="${1#--}"
-      ;;
-    --dry-run) DRY_RUN=1 ;;
-    --purge) PURGE=1 ;;
-    *) echo "unknown option: $1" >&2; exit 2 ;;
-  esac
-  shift
-done
-[ -n "$MODE" ] || { echo "usage: $0 --install [--dry-run] | --hook | --remove [--purge] | --render" >&2; exit 2; }
-[ "$DRY_RUN" -eq 0 ] || [ "$MODE" = install ] || { echo "--dry-run goes with --install" >&2; exit 2; }
-[ "$PURGE" -eq 0 ] || [ "$MODE" = remove ] || { echo "--purge goes with --remove" >&2; exit 2; }
 
 log() {
   printf '%s\n' "$*"
@@ -101,6 +126,119 @@ server {
 EOF
 }
 
+# The headers every proxied request of the app site carries, as the other sites send them.
+render_web_proxy() {
+  cat <<EOF
+        proxy_pass http://$WEB;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+EOF
+}
+
+render_app_site() {
+  cat <<EOF
+# $DOMAIN: the signed-in screens of the three apps. The website serves the pages; /swipe/ws and
+# /videochat/ws are the apps' WebSockets in the API. Reviewed copy of what deploy/rtc-site.sh writes
+# with \`--site app\`: CI fails when the two differ.
+
+# Named for this site: map variables and zones are global to Nginx, and the other sites define their own.
+map \$http_upgrade \$neoqlick_shell_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+limit_req_zone \$binary_remote_addr zone=neoqlick_shell_flash_upload:1m rate=10r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $DOMAIN;
+    access_log $LOG_DIR/$DOMAIN.access.log;
+    error_log $LOG_DIR/$DOMAIN.error.log;
+
+    location /.well-known/acme-challenge/ {
+        root $WEBROOT;
+        default_type text/plain;
+        try_files \$uri =404;
+    }
+
+    location / {
+        return 301 https://\$host\$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name $DOMAIN;
+    access_log $LOG_DIR/$DOMAIN.access.log;
+    error_log $LOG_DIR/$DOMAIN.error.log;
+
+    ssl_certificate $LIVE/fullchain.pem;
+    ssl_certificate_key $LIVE/privkey.pem;
+    include $TLS_OPTIONS;
+    ssl_dhparam $TLS_DHPARAMS;
+
+    client_max_body_size 1m;
+    # Nothing on this host is ever indexed, Nginx's own answers (413, 429, 502) included.
+    add_header X-Robots-Tag "noindex" always;
+
+    # Compression of what the website sends, as in deploy/nginx/gzip.conf.inc.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 512;
+    gzip_types text/plain text/css text/xml text/x-component text/javascript application/javascript application/json application/manifest+json application/xml application/rss+xml image/svg+xml;
+
+    # Cruising's photo and video uploads (deploy/nginx/cruising-upload.conf.inc): up to 100 MB, streamed.
+    location ~ "^/(en|es|fr|de|it|pt|pt-br)/cruising/api/media\$" {
+        client_max_body_size 101m;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+EOF
+  render_web_proxy
+  cat <<EOF
+
+    # Swipe's Flash upload (deploy/nginx/swipe-upload.conf.inc): up to 16 MB, streamed and throttled.
+    location ~ "^/(en|es|fr|de|it|pt|pt-br)/swipe/api/flash\$" {
+        limit_req zone=neoqlick_shell_flash_upload burst=8 nodelay;
+        limit_req_status 429;
+        client_max_body_size 16m;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+EOF
+  render_web_proxy
+  cat <<EOF
+
+    # The apps' WebSockets: exact paths, to each app's own gateway. The API pings every 30 s.
+    location ~ ^/(swipe|videochat)/ws\$ {
+        proxy_pass http://$API/v1/\$1/ws\$is_args\$args;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$neoqlick_shell_connection_upgrade;
+        proxy_set_header Host \$host;
+        proxy_set_header Origin \$http_origin;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    location / {
+EOF
+  render_web_proxy
+  echo "}"
+}
+
 # render_site acme|full
 render_site() {
   echo "$MARK"
@@ -109,6 +247,10 @@ render_site() {
 # $DOMAIN, before its certificate exists: port 80 only, the ACME HTTP-01 challenge and nothing else.
 EOF
     render_http_server
+    return 0
+  fi
+  if [ "$SITE" = app ]; then
+    render_app_site
     return 0
   fi
   cat <<EOF

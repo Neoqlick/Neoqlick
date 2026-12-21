@@ -571,6 +571,27 @@ routes are not)
 before `location / {` in `/etc/nginx/sites-available/api.neoqlick.com.conf` (the owner, as root) or run
 `deploy/switch-to-neoqlick.sh` for that host.
 
+### `app.neoqlick.com`: the signed-in screens
+
+The same script writes this site with `--site app` (one file for both, because its path is the one sudo
+lets the team install). Without `--site` it does exactly what it did for `rtc.neoqlick.com`. The reviewed
+copy of the site is `deploy/nginx/app.neoqlick.com.conf.template`; CI fails when they differ and runs
+`deploy/tests/app-site-in-container.sh`. The site sends pages to the website, `/swipe/ws` and
+`/videochat/ws` to each app's gateway, and gives the two upload routes their own limits. It logs every request, Flash included. Its Flash upload throttle
+is its own, so until the redirects ship a person has one allowance on each host.
+
+The main session does every step (`ssh neoqlick`, as `easyfeliu`), once the release that knows the host is
+in production. `<head-sha>` and `<sha256>` are the approved commit and the script's hash at it.
+
+1. `A` record of `app` in the `neoqlick.com` zone (OVH API); wait until `getent hosts app.neoqlick.com` is
+   the server's IPv4.
+2. Install the script exactly as in step 3 of "Release order for the SFU", with the new hash.
+3. `sudo /usr/local/sbin/neoqlick-rtc-site --site app --install --dry-run`, then without `--dry-run`.
+4. Check: `https://app.neoqlick.com/es` redirects to sign in, `http://` redirects to `https://`, the answer
+   carries `X-Robots-Tag: noindex`, and every other Neoqlick host and `rtc.neoqlick.com` answer as before.
+
+Undo: `sudo /usr/local/sbin/neoqlick-rtc-site --site app --remove --purge`, and delete the DNS record.
+
 ### Release order for the SFU
 
 `<head-sha>` is the pull request's head commit; `<sha256-rtc>` and `<sha256-fw>` are the sha256 of
