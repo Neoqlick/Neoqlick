@@ -15,6 +15,30 @@ export const BASE_CLIENT_NAMESPACES = [
   'LocaleSwitcher',
 ] as const;
 
+/**
+ * The base of the app host: no text of it names an app, because it is in the HTML of Chats, whose
+ * page never tells a person of one app about another (`AppSwitcher` and `Account.username` name all
+ * three). The apps' own layouts hand the whole base below it.
+ */
+export const SHELL_BASE_NAMESPACES = ['Common', 'Error', 'LocaleSwitcher'] as const;
+
+/**
+ * What the frame of the app host adds for its own header: the bar's words and the bell's, and
+ * nothing of Chats (whose texts are told apart by app).
+ */
+export const SHELL_NAMESPACES = [
+  'Shell.label',
+  'Shell.entries',
+  'Shell.unread',
+  'Shell.unreadMany',
+  'Shell.leaveBusy',
+  'Shell.create',
+  'Notifications.bell',
+  'Notifications.bellUnread',
+  'Notifications.bellMany',
+  'Notifications.newAnnouncement',
+] as const;
+
 /** What each section's own Client Components add, given by its layout. */
 export const APP_NAMESPACES = {
   admin: ['CruisingSpotImport'],

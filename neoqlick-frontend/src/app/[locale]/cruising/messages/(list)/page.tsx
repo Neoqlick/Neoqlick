@@ -15,6 +15,7 @@ import { requireUser } from '@/lib/auth/session';
 import { inboxPageUrl } from '@/lib/inbox-links';
 import { conversationHref, isUnread, previewMessage } from '@/lib/cruising';
 import { firstParam, formatDateTime } from '@/lib/format';
+import { onShellHost } from '@/lib/shell-request';
 import { appPath } from '@/lib/webapp-request';
 import adult from '@/components/adult/adult.module.css';
 import { CruisingGate } from '../../Gate';
@@ -46,7 +47,7 @@ export default async function CruisingMessagesPage({ params, searchParams }: Pag
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <p>
-        <a href={inboxPageUrl(locale)} className="link-alone">
+        <a href={inboxPageUrl(locale, await onShellHost())} className="link-alone">
           {t('inbox')}
         </a>
       </p>

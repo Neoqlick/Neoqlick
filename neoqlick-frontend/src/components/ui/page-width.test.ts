@@ -155,6 +155,7 @@ const ALLOWED = new Set<string>([
   'components/layout/AppMenu.module.css | .drawer | width: min(22.5rem, 100vw)',
   'components/layout/AppSwitcher.module.css | .panel | width: min(20rem, calc(100vw - 2rem))',
   'components/neoqlick/neoqlick.module.css | .circles | width: min(34rem, 90vw)',
+  'components/shell/Shell.module.css | .sheet | width: min(26rem, calc(100vw - 2 * var(--gutter)))', // the sheet of Create
   'components/swipe/composer/Composer.module.css | .bar | width: min(100vw, max(var(--frame-w), 22.5rem))',
   'components/swipe/composer/Composer.module.css | .sheet | width: min(100vw, 40rem)',
   'components/swipe/composer/Composer.module.css | .tray | width: min(100%, 40rem)', // a tray over the editor, like the sheet

@@ -371,3 +371,77 @@ export function appFooter(
       );
   }
 }
+
+/** What the bar of the app host already leads to, by app: left out of the menu there. */
+const COVERED_BY_THE_BAR: Readonly<Record<Webapp, readonly string[]>> = {
+  cruising: ['map', 'messages', 'propose'],
+  swipe: ['deck', 'live', 'create', 'matches'],
+  videochat: ['home'],
+};
+
+/**
+ * The menu of the app host: the sections of the page's app without what the bar covers, then what
+ * the footers of the other hosts hold (there is none here): the app's rules and legal pages, the
+ * contact and the portal. A page of no app (Chats, Create) has no section and names no app: its
+ * terms and privacy are the portal's.
+ */
+export function shellMenu(
+  app: Webapp | null,
+  state: MenuState,
+  context: AppFooterContext,
+): AppMenuConfig {
+  const { locale, siteUrl, legal } = context;
+  const site = `${siteUrl.replace(/\/$/, '')}/${locale}`;
+  const portal: AppMenuItem = {
+    id: 'portal',
+    href: site,
+    label: 'AppMenu.footer.portal',
+    external: true,
+  };
+  if (app === null) {
+    return {
+      sections: [],
+      main: [],
+      footer: items(
+        {
+          id: 'terms',
+          href: `${site}/terms`,
+          label: 'AppMenu.footer.terms',
+          external: true,
+          when: legal,
+        },
+        {
+          id: 'privacy',
+          href: `${site}/privacy`,
+          label: 'AppMenu.footer.privacy',
+          external: true,
+          when: legal,
+        },
+        {
+          id: 'contact',
+          href: `mailto:${CONTACT_EMAIL}`,
+          label: 'AppMenu.footer.contact',
+          external: true,
+        },
+        portal,
+      ),
+      signInHref: signIn(locale, '/chats'),
+      registerHref: register(locale, '/chats'),
+      profile: null,
+    };
+  }
+  const build = { cruising: cruisingMenu, swipe: swipeMenu, videochat: videochatMenu }[app];
+  const own = build(locale, state);
+  return {
+    ...own,
+    sections: sections(
+      ...own.sections.map((section) => ({
+        ...section,
+        items: section.items.filter((item) => !COVERED_BY_THE_BAR[app].includes(item.id)),
+      })),
+    ),
+    main: [],
+    tabs: [],
+    footer: [...appFooter(app, context), portal],
+  };
+}

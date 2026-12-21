@@ -105,6 +105,13 @@ describe('the address of the other profile', () => {
   });
 });
 
+describe('the other profile from the app host', () => {
+  it('is its page there, in the page’s language, whatever the name', () => {
+    expect(alsoOnUrl('swipe', 'Ana_88', 'fr', true)).toBe('/fr/swipe/people/ana_88');
+    expect(alsoOnUrl('cruising', 'map', 'de', true)).toBe('/de/cruising/members/map');
+  });
+});
+
 describe('what a switch posts', () => {
   it('needs the version of the text to turn on, and nothing to turn off', () => {
     expect(linkFormSchema.safeParse({ app: 'swipe', enabled: true, textVersion: '' }).success).toBe(

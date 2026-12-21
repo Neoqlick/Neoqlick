@@ -18,6 +18,8 @@ import { getCruisingStatus } from '@/lib/api/cruising';
 import { getCurrentUser } from '@/lib/auth/session';
 import { cruisingPushUnsubscribeAction } from './push-actions';
 import { BRAND } from '@/lib/brand';
+import { ShellFrame } from '@/components/shell/ShellFrame';
+import { onShellHost } from '@/lib/shell-request';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 
@@ -66,6 +68,24 @@ export default async function CruisingLayout({ children, params }: LayoutProps) 
     } catch {
       // The frame still works when Cruising's state can't be read.
     }
+  }
+
+  if (await onShellHost()) {
+    return (
+      <ClientMessages extra={APP_NAMESPACES.cruising}>
+        <WebappProvider app={null}>
+          <ShellFrame
+            app="cruising"
+            locale={locale}
+            user={user}
+            entered={entered}
+            verified={verified}
+          >
+            {children}
+          </ShellFrame>
+        </WebappProvider>
+      </ClientMessages>
+    );
   }
 
   const webapp = (await requestWebapp()) === 'cruising' ? 'cruising' : null;

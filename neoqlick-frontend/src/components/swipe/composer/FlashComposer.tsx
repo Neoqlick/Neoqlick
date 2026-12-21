@@ -501,6 +501,7 @@ export function FlashComposer({
       ref={root}
       open
       className={styles.root}
+      data-tabbar-hidden
       aria-label={t('title')}
       onClose={(event) => {
         // Chrome lets a repeated Escape close a dialog whose `cancel` was prevented: the layer is

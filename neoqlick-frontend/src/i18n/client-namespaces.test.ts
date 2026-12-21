@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { APP_NAMESPACES, BASE_CLIENT_NAMESPACES } from './client-namespaces';
+import { APP_NAMESPACES, BASE_CLIENT_NAMESPACES, SHELL_NAMESPACES } from './client-namespaces';
 
 const SRC = fileURLToPath(new URL('..', import.meta.url));
 
@@ -31,7 +31,7 @@ function clientNamespaces(): Set<string> {
 describe('client namespaces', () => {
   it('hands Client Components every namespace they read', () => {
     const handed = new Set<string>(
-      [...BASE_CLIENT_NAMESPACES, ...Object.values(APP_NAMESPACES).flat()].map(
+      [...BASE_CLIENT_NAMESPACES, ...SHELL_NAMESPACES, ...Object.values(APP_NAMESPACES).flat()].map(
         (path) => path.split('.')[0]!,
       ),
     );

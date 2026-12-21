@@ -5,7 +5,7 @@ import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import nextConfig from '../next.config';
-import { HANDLER_SEGMENTS } from './lib/shell-host';
+import { HANDLER_SEGMENTS, SHELL_PAGES } from './lib/shell-host';
 import { WEBAPPS, type Webapp } from './lib/webapps';
 import proxy from './proxy';
 
@@ -65,6 +65,12 @@ describe('the app host: address x signed in or out', () => {
     ['/es/cruising/rules', login('/es/cruising/rules'), 'served'],
     ['/es/videochat', login('/es/videochat'), 'served'],
     ['/es/videochat/room', login('/es/videochat/room'), 'served'],
+    // Its own pages, of no app; what the bar asks for answers for itself.
+    ['/es/chats', login('/es/chats'), 'served'],
+    ['/es/chats?app=swipe', login('/es/chats?app=swipe'), 'served'],
+    ['/es/create', login('/es/create'), 'served'],
+    ['/es/chats/api/counts', 'served', 'served'],
+    ['/es/chatsy', 'served', 'served'],
     // What a page asks for answers for itself.
     ['/es/cruising/api/spots', 'served', 'served'],
     ['/es/swipe/og', 'served', 'served'],
@@ -125,6 +131,12 @@ describe('the app host: address x signed in or out', () => {
         expect(here === 'served', `${app}/${segment}`).toBe(there.startsWith('rewrite'));
       }
     }
+  });
+
+  it('has Chats and Create and no other page of its own', () => {
+    expect(walk(join(APP_DIR, '(shell)'), /^page\.tsx$/, '').toSorted()).toEqual(
+      SHELL_PAGES.map((page) => `/${page}`).toSorted(),
+    );
   });
 
   it('knows every route handler folder of the apps, so none asks for a page of sign-in', () => {
@@ -270,8 +282,16 @@ describe('the app host: a page gets the policies of its app, never wider', () =>
   it('gives a page of no app the narrow ones: no camera, position, ads or map tiles', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('CSP_ENFORCE', 'true');
-    for (const path of ['/es/auth/failed', '/es/login', '/es/nothing-here']) {
-      const policy = (await visit(SHELL, path)).headers.get('content-security-policy')!;
+    for (const path of [
+      '/es/auth/failed',
+      '/es/login',
+      '/es/nothing-here',
+      '/es/chats',
+      '/es/create',
+    ]) {
+      const policy = (await visit(SHELL, path, { signedIn: true })).headers.get(
+        'content-security-policy',
+      )!;
       expect(policy, path).not.toMatch(/openstreetmap|exoclick|magsrv/);
       const permissions = (await configHeaders(SHELL, path))['Permissions-Policy'];
       expect(permissions, path).toContain('camera=()');
@@ -316,6 +336,11 @@ describe('the other hosts beside the app host', () => {
     ['neoqlick.com', '/es/swipe/deck', '308 https://swipe.neoqlick.com/es/deck'],
     ['account.neoqlick.com', '/es/swipe', '308 https://neoqlick.com/es/swipe'],
     ['cruising.neoqlick.com', '/es/app', 'rewrite /es/cruising/app'],
+    // Chats and Create are the app host's: elsewhere those addresses are each host's own.
+    // (a member may be called `chats` there).
+    ['swipe.neoqlick.com', '/es/chats', '307 https://swipe.neoqlick.com/chats'],
+    ['swipe.neoqlick.com', '/es/chats/api/counts', 'rewrite /es/swipe/chats/api/counts'],
+    ['neoqlick.com', '/es/chats', 'rewrite /es/neoqlick/chats'],
   ])('leaves %s%s as it was', async (host, path, expected) => {
     expect(outcome(await visit(host, path))).toBe(expected);
   });
