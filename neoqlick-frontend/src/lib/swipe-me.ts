@@ -1,5 +1,6 @@
 import type { MeFragmentMap } from './me-fragments';
 import { profileHref } from './profile-address';
+import { swipeProfileHref } from './swipe-profile';
 
 /**
  * Swipe's "My profile" (design "My profile", version 3): the pages, where the old anchors of
@@ -95,12 +96,17 @@ export function swipeCompleteness(input: {
 
 /**
  * The link to "See it as others do": the short address of the username. None for a name the
- * short address cannot hold (a dot) or that equals a page of the host (reserved).
+ * short address cannot hold (a dot) or that equals a page of the host (reserved). On the app host
+ * (`routeLocale`: the page's language) it is the profile's own route.
  */
-export function seeItHref(username: string | null | undefined): string | null {
+export function seeItHref(
+  username: string | null | undefined,
+  routeLocale?: string,
+): string | null {
   if (!username) return null;
   const { href, short } = profileHref('swipe', username);
-  return short ? href : null;
+  if (!short) return null;
+  return routeLocale ? swipeProfileHref(routeLocale, username, false) : href;
 }
 
 type PhotoLike = { status: string; inAlbum: boolean };

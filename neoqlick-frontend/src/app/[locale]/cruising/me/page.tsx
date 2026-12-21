@@ -15,6 +15,8 @@ import { listAdultBlocks } from '@/lib/api/adult';
 import { getMyTimer } from '@/lib/api/cruising-safety';
 import { accountUrl } from '@/lib/account-links';
 import { profileHref } from '@/lib/profile-address';
+import { isShellHost } from '@/lib/hosts';
+import { requestHost } from '@/lib/request-host';
 import {
   ME_FRAGMENTS,
   meHref,
@@ -133,7 +135,9 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
     );
   };
 
-  const seeIt = profile?.nickname ? profileHref('cruising', profile.nickname) : null;
+  const seeIt = profile?.nickname
+    ? profileHref('cruising', profile.nickname, !isShellHost(await requestHost()))
+    : null;
   const aside =
     profile?.nickname && seeIt ? (
       <section className={panel} aria-labelledby="me-preview">

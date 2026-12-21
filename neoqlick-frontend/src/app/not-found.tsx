@@ -31,7 +31,7 @@ export default async function RootNotFound() {
           />
         ))}
         <link rel="apple-touch-icon" href={BRAND.icons.apple} />
-        <link rel="manifest" href="/manifest.webmanifest" />
+        {kind === 'shell' ? null : <link rel="manifest" href="/manifest.webmanifest" />}
       </head>
       <body>
         <ClientMessages locale={locale}>

@@ -8,18 +8,20 @@ Components, Server Actions and `src/proxy.ts` do, and the tokens live in the htt
 
 ## Hosts
 
-| Host                                              | What it is                                                                          | Languages |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------- | --------- |
-| `neoqlick.com` (`www.` redirects to it)           | Portal: home, company, legal pages, safety contact. Tagline "Closer than you think" | 6         |
-| `account.neoqlick.com`                            | Sign up and in, confirm email, password recovery, settings, passkeys, SSO           | 6         |
-| `cruising.` / `swipe.` / `videochat.neoqlick.com` | The three 18+ apps (SEO, sitemaps, manifests, service workers, ExoClick ads)        | 6 / 2 / 2 |
-| `admin.neoqlick.com`                              | Moderation panel and its own sign-in: only users with the ADMIN role enter          | 2         |
+| Host                                              | What it is                                                                                            | Languages |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------- |
+| `neoqlick.com` (`www.` redirects to it)           | Portal: home, company, legal pages, safety contact. Tagline "Closer than you think"                   | 6         |
+| `account.neoqlick.com`                            | Sign up and in, confirm email, password recovery, settings, passkeys, SSO                             | 6         |
+| `cruising.` / `swipe.` / `videochat.neoqlick.com` | The three 18+ apps (SEO, sitemaps, manifests, service workers, ExoClick ads)                          | 6 / 2 / 2 |
+| `app.neoqlick.com`                                | The signed-in screens of the three apps under their folders (`/es/swipe/deck`), `noindex`. No DNS yet | 7         |
+| `admin.neoqlick.com`                              | Moderation panel and its own sign-in: only users with the ADMIN role enter                            | 2         |
 
 An app's host drops the app's name from its addresses (`videochat.neoqlick.com/es/room` is the
 route `/es/videochat/room`), the admin host drops `admin` (`/es/users` is `/es/admin/users`) and
 the account host drops `account`. `src/lib/hosts.ts`, `webapps.ts`, `account-host.ts`,
-`admin-host.ts` and `sso.ts` hold the rules; the unit tests in `src/lib/routing.test.ts` and
-`src/proxy.test.ts` pin them. Any other subdomain of the main host answers 404.
+`admin-host.ts`, `shell-host.ts` and `sso.ts` hold the rules; the unit tests in
+`src/lib/routing.test.ts` and `src/proxy.test.ts` pin them, and `src/shell-host.test.ts` those of
+the app host. Any other subdomain of the main host answers 404.
 
 ## Quick start
 

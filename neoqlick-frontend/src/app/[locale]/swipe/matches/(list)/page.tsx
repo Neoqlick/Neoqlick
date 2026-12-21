@@ -14,6 +14,8 @@ import { SwipeGate } from '../../Gate';
 import { MatchList } from '@/components/swipe/MatchList';
 import layout from '@/components/swipe/Matches.module.css';
 import { listMatches } from '@/lib/swipe-matches';
+import { isShellHost } from '@/lib/hosts';
+import { requestHost } from '@/lib/request-host';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -68,6 +70,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
             matches={matches}
             blur={status.profile?.blurPhotos ?? false}
             className={layout.pageList}
+            ownHost={!isShellHost(await requestHost())}
             labels={labels}
           />
           <div className={layout.pick}>

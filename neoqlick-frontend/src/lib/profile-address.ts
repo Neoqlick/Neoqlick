@@ -161,11 +161,16 @@ export function routeProfile(
 /**
  * A link to a member's profile, as written in the code: the short address (`/ana_88`, for a plain
  * `<a>`: it has no language) or, for a name that equals a page address, the app's own route
- * (`/cruising/members/map`, for the language-aware `Link`). `short` says which one it is.
+ * (`/cruising/members/map`, for the language-aware `Link`). `short` says which one it is. Only an
+ * app's own host has short addresses: on the app host (`ownHost` false) it is always the route.
  */
-export function profileHref(app: string, nickname: string): { href: string; short: boolean } {
+export function profileHref(
+  app: string,
+  nickname: string,
+  ownHost = true,
+): { href: string; short: boolean } {
   const name = profileName(nickname);
   const route = PROFILE_ROUTES[app];
-  if (name && route) return { href: `/${name}`, short: true };
-  return { href: `/${app}/${route ?? 'members'}/${nickname}`, short: false };
+  if (name && route && ownHost) return { href: `/${name}`, short: true };
+  return { href: `/${app}/${route ?? 'members'}/${name ?? nickname}`, short: false };
 }

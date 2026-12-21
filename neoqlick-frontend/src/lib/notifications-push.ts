@@ -2,13 +2,18 @@ import 'server-only';
 import { checkPushDevice, subscribePush, unsubscribePush } from '@/lib/api/notifications';
 import { webApp, type ApiApp } from '@/lib/notifications';
 import { pushEndpointSchema, pushInputSchema } from '@/lib/notifications-input';
+import { isShellHost } from '@/lib/hosts';
+import { requestHost } from '@/lib/request-host';
 import { requestWebapp } from '@/lib/webapp-request';
 
 /**
  * A request that came to another app's host is refused: the action's app must be the host's own
- * (the portal and the dev address, which belong to no app, are let through).
+ * (the portal and the dev address, which belong to no app, are let through). So is one that came to
+ * the app host: its device is one for the three apps, which the API cannot store yet, and a row that
+ * says it is one app's would send people to addresses this host does not have.
  */
 async function onOwnHost(app: ApiApp): Promise<boolean> {
+  if (isShellHost(await requestHost())) return false;
   const host = await requestWebapp();
   return host === null || host === webApp(app);
 }

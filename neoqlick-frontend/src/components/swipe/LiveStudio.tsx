@@ -27,6 +27,7 @@ import {
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
+import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import styles from './Live.module.css';
@@ -62,6 +63,7 @@ export function LiveStudio({
   endAction,
   ticketAction,
 }: LiveStudioProps) {
+  const ownHost = useOwnHost();
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
 
@@ -345,7 +347,7 @@ export function LiveStudio({
 
   function connectHostSocket(liveTicket: LiveTicket) {
     rtcConfigRef.current = liveRtcConfig(liveTicket);
-    const ws = new WebSocket(swipeLiveWsUrl());
+    const ws = new WebSocket(swipeLiveWsUrl(null, ownHost));
     wsRef.current = ws;
 
     ws.onopen = () => {
