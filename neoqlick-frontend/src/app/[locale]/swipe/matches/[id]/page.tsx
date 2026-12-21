@@ -8,7 +8,8 @@ import { listMatches } from '@/lib/swipe-matches';
 import { getTranslations } from 'next-intl/server';
 import styles from '@/components/swipe/Swipe.module.css';
 import { requireUser } from '@/lib/auth/session';
-import { webappUrl } from '@/lib/webapp-seo';
+import { ChatsBack } from '@/components/shell/ChatsBack';
+import { appPageUrl } from '@/lib/shell-request';
 import { messagesAction, reportAction, sendMessageAction, unmatchAction } from '../../actions';
 import { SwipeGate } from '../../Gate';
 
@@ -43,6 +44,7 @@ export default async function SwipeChatPage({ params }: PageProps) {
 
   return (
     <>
+      <ChatsBack locale={locale} />
       {album.length > 0 ? (
         <details className={styles.album}>
           <summary>
@@ -73,7 +75,7 @@ export default async function SwipeChatPage({ params }: PageProps) {
         bio={match.partner.bio}
         verified={match.partner.verified}
         safetyUntil={match.safetyUntil ?? null}
-        safetyTimerHref={webappUrl('cruising', locale, '/me/safety#timer')}
+        safetyTimerHref={await appPageUrl('cruising', locale, '/me/safety#timer')}
         initial={messages}
         loadAction={messagesAction}
         sendAction={sendMessageAction}

@@ -23,6 +23,7 @@ export async function PortalFrame({
   children,
   account = true,
   notFound = false,
+  shell = false,
 }: {
   locale: AppLocale;
   children: ReactNode;
@@ -30,6 +31,8 @@ export async function PortalFrame({
   account?: boolean;
   /** The 404 on an app's host: the legal links lead to the portal, so they are not prefetched. */
   notFound?: boolean;
+  /** The 404 on the app host, which has no app switcher and no footer. */
+  shell?: boolean;
 }) {
   const t = await getTranslations({ locale, namespace: 'Neoqlick' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
@@ -55,7 +58,9 @@ export async function PortalFrame({
       <header className={styles.header}>
         <Logo href="/" size="sm" label={tc('homeLabel')} />
         <div className={styles.headerActions}>
-          <AppSwitcherSlot variant="panel" current={null} locale={locale} user={null} />
+          {shell ? null : (
+            <AppSwitcherSlot variant="panel" current={null} locale={locale} user={null} />
+          )}
           {account ? (
             <a href={neoqlickAccountUrl(locale)} className={styles.account}>
               {t('accountCta')}
@@ -67,36 +72,38 @@ export async function PortalFrame({
       <main id="main" className={styles.main}>
         {children}
       </main>
-      <footer className={footer.footer}>
-        <div className={footer.footerInner}>
-          <div>
-            <p className={footer.copyright}>{t('copyright', { year })}</p>
-            <p className={footer.copyright} lang="en">
-              {NEOQLICK_TAGLINE}
-            </p>
-          </div>
-          <nav aria-label={t('legalLabel')}>
-            <ul className={footer.links}>
-              {links.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className={footer.link}
-                    prefetch={notFound ? false : undefined}
-                  >
-                    {item.label}
-                  </Link>
+      {shell ? null : (
+        <footer className={footer.footer}>
+          <div className={footer.footerInner}>
+            <div>
+              <p className={footer.copyright}>{t('copyright', { year })}</p>
+              <p className={footer.copyright} lang="en">
+                {NEOQLICK_TAGLINE}
+              </p>
+            </div>
+            <nav aria-label={t('legalLabel')}>
+              <ul className={footer.links}>
+                {links.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className={footer.link}
+                      prefetch={notFound ? false : undefined}
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <a href={`mailto:${CONTACT_EMAIL}`} className={footer.link}>
+                    {CONTACT_EMAIL}
+                  </a>
                 </li>
-              ))}
-              <li>
-                <a href={`mailto:${CONTACT_EMAIL}`} className={footer.link}>
-                  {CONTACT_EMAIL}
-                </a>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </footer>
+              </ul>
+            </nav>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

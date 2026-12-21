@@ -10,7 +10,7 @@
   z-index: var(--z-tour);
   /* Just inside the map's left edge (the content column's). */
   left: calc(max(var(--gutter), (100vw - var(--wrap)) / 2 + var(--gutter)) + var(--space-3));
-  bottom: var(--space-16);
+  bottom: calc(var(--space-16) + var(--bottom-bar, 0px));
   display: grid;
   gap: var(--space-3);
   width: min(35rem, calc(100vw - 2 * var(--gutter) - 2 * var(--space-3)));
@@ -41,7 +41,7 @@
   .tour {
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--bottom-bar, 0px); /* above the app host's bar, when there is one */
     width: auto;
     max-height: 38vh;
     max-height: 38dvh;

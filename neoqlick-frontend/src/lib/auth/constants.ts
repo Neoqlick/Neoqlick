@@ -26,8 +26,8 @@ export const PROTECTED_PATH = new RegExp(
 /**
  * Paths open to everyone that still show the signed-in person when there is one: the proxy
  * refreshes an expiring session there, but never sends anyone to sign in. Videochat's page is open
- * only for its bell's route handler.
+ * only for its bell's route handler, and Chats for the counts of the app host's bar.
  */
 export const OPTIONAL_SESSION_PATH = new RegExp(
-  `^/(${LOCALE_PATTERN})/(swipe|cruising|videochat\\/api\\/notifications|account|auth\\/authorize)(\\/|$)`,
+  `^/(${LOCALE_PATTERN})/(swipe|cruising|videochat\\/api\\/notifications|account|auth\\/authorize|chats\\/api)(\\/|$)`,
 );

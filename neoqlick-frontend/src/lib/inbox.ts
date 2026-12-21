@@ -113,3 +113,8 @@ export function standingNotes(
   }
   return notes;
 }
+
+/** The apps the person has entered: every state but `NOT_ENTERED`, old terms and suspensions too. */
+export function enteredApps(apps: InboxPage['apps']): InboxApp[] {
+  return INBOX_APPS.filter((app) => apps[app === 'swipe' ? 'SWIPE' : 'CRUISING'] !== 'NOT_ENTERED');
+}

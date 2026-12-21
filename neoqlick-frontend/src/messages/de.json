@@ -191,6 +191,52 @@
       "appsLabel": "Neoqlick-Apps"
     }
   },
+  "Shell": {
+    "label": "Neoqlick",
+    "description": "Neoqlick, nur für Erwachsene (18+).",
+    "entries": {
+      "discover": "Entdecken",
+      "map": "Karte",
+      "create": "Erstellen",
+      "live": "Live",
+      "chats": "Chats"
+    },
+    "unread": "{count, plural, one {# ungelesener Chat} other {# ungelesene Chats}}",
+    "unreadMany": "mehr als 50 ungelesene Chats",
+    "leaveBusy": "Du bist in einem Anruf oder einem Live. Wenn du diese Seite verlässt, endet er. Trotzdem verlassen?",
+    "livesLink": "Lives ansehen",
+    "create": {
+      "title": "Erstellen",
+      "lead": "Was möchtest du teilen?",
+      "close": "Schließen",
+      "flash": {
+        "title": "Flash",
+        "body": "Ein Foto, das nach 24 Stunden verschwindet"
+      },
+      "live": {
+        "title": "Live gehen",
+        "body": "Sende Live-Video"
+      },
+      "place": {
+        "title": "Ort vorschlagen",
+        "body": "Füge der Karte einen Ort hinzu"
+      }
+    },
+    "chats": {
+      "title": "Chats",
+      "lead": "Deine Unterhaltungen, die neuesten zuerst. Nur du siehst diese Liste, und sie zeigt nie, was geschrieben wurde.",
+      "emptyTitle": "Noch keine Chats",
+      "empty": {
+        "swipe": "Wenn du mit jemandem ein Match hast, erscheint euer Chat hier.",
+        "cruising": "Wenn du einem Mitglied schreibst oder ein Mitglied dir schreibt, erscheint der Chat hier.",
+        "both": "Wenn du ein Match hast oder einem Mitglied schreibst, erscheint der Chat hier.",
+        "none": "Wenn du jemanden kennenlernst, erscheinen deine Chats hier."
+      },
+      "discover": "Leute entdecken",
+      "back": "Zurück zu Chats",
+      "errorTitle": "Wir konnten deine Chats nicht laden"
+    }
+  },
   "Notifications": {
     "bell": "Benachrichtigungen",
     "bellUnread": "Benachrichtigungen, {count, plural, one {# ungelesen} other {# ungelesen}}",

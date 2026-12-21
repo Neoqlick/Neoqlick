@@ -87,6 +87,7 @@ export async function AppHeader({
           user={user}
           verified={verified}
           locales={locales}
+          switcher={<AppSwitcherSlot variant="list" current={app} locale={locale} user={user} />}
         />
       </div>
     </header>

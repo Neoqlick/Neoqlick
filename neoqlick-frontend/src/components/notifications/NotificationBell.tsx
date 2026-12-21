@@ -15,6 +15,11 @@ type NotificationBellProps = {
   initial: number;
   /** The route handler of this app the bell asks (never the API). */
   endpoint: string;
+  /**
+   * The page's address as a plain link with a page load of its own (the app host, where the bell can
+   * lead from one app to another); without it, the app's own page through the router.
+   */
+  href?: string;
 };
 
 /**
@@ -24,7 +29,7 @@ type NotificationBellProps = {
  * call or Live is on, and a visually hidden polite region says "N new notifications" when the
  * count rises (at most once a minute).
  */
-export function NotificationBell({ app, initial, endpoint }: NotificationBellProps) {
+export function NotificationBell({ app, initial, endpoint, href }: NotificationBellProps) {
   const t = useTranslations('Notifications');
   // The last count asked, with the server's count it was asked under: a fresh server count wins.
   const [asked, setAsked] = useState<{ initial: number; unread: number } | null>(null);
@@ -33,6 +38,9 @@ export function NotificationBell({ app, initial, endpoint }: NotificationBellPro
   const known = useRef(initial);
   const lastSpoke = useRef<number | null>(null);
   const pathname = usePathname();
+  // On the app host every entry of the bar is a page load whose counts the server has just read:
+  // asking again at once would double the calls of someone who only moves about.
+  const fresh = useRef(href !== undefined);
 
   // What the bell shows now is what a rise is measured against (a fresh server count included).
   useEffect(() => {
@@ -52,29 +60,42 @@ export function NotificationBell({ app, initial, endpoint }: NotificationBellPro
         setSpoken(t('newAnnouncement', { count: rise }));
       }
     });
-    refreshCounts(endpoint);
+    if (fresh.current) fresh.current = false;
+    else refreshCounts(endpoint);
     return stop;
   }, [endpoint, pathname, initial, t]);
 
   const count = bellCount(unread);
+  const shared = {
+    className: styles.bell,
+    'data-testid': 'notification-bell',
+    'aria-label': count
+      ? unread > 99
+        ? t('bellMany')
+        : t('bellUnread', { count: unread })
+      : t('bell'),
+  };
+  const face = (
+    <>
+      <Icon name="bell" />
+      {count ? (
+        <span className={styles.count} aria-hidden="true">
+          {count}
+        </span>
+      ) : null}
+    </>
+  );
   return (
     <>
-      <Link
-        href={notificationsHref(app)}
-        prefetch={false}
-        className={styles.bell}
-        data-testid="notification-bell"
-        aria-label={
-          count ? (unread > 99 ? t('bellMany') : t('bellUnread', { count: unread })) : t('bell')
-        }
-      >
-        <Icon name="bell" />
-        {count ? (
-          <span className={styles.count} aria-hidden="true">
-            {count}
-          </span>
-        ) : null}
-      </Link>
+      {href ? (
+        <a href={href} {...shared}>
+          {face}
+        </a>
+      ) : (
+        <Link href={notificationsHref(app)} prefetch={false} {...shared}>
+          {face}
+        </Link>
+      )}
       <output className={styles.live} aria-live="polite" aria-atomic="true">
         {spoken}
       </output>

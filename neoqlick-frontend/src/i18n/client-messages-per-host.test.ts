@@ -2,10 +2,19 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { APP_NAMESPACES, BASE_CLIENT_NAMESPACES } from './client-namespaces';
+import en from '../messages/en.json';
+import {
+  APP_NAMESPACES,
+  BASE_CLIENT_NAMESPACES,
+  SHELL_BASE_NAMESPACES,
+  SHELL_NAMESPACES,
+} from './client-namespaces';
+import { pickMessages } from './ClientMessages';
 
 const SRC = fileURLToPath(new URL('..', import.meta.url));
 const LOCALE_DIR = join(SRC, 'app', '[locale]');
+/** The app host's frame hands its own header its messages, apart from the page's: see its own test. */
+const SHELL_FRAME = join(SRC, 'components', 'shell', 'ShellFrame.tsx');
 
 /**
  * What each place hands its Client Components against what the components that run in the browser
@@ -96,7 +105,7 @@ function closure(roots: string[]): Set<string> {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
-    queue.push(...imports(file));
+    if (file !== SHELL_FRAME || roots.includes(file)) queue.push(...imports(file));
   }
   return seen;
 }
@@ -171,5 +180,35 @@ describe('client messages of each host', () => {
 
   it('sees a component that has no "use client" but runs in the browser (the map search)', () => {
     expect(usedBy.cruising).toContain('Cruising.search');
+  });
+});
+
+describe('client messages of the app host’s frame', () => {
+  const reachable = closure([SHELL_FRAME]);
+  const inBrowser = closure([...reachable].filter((f) => /^\s*['"]use client['"]/.test(read(f))));
+  const handed = [...SHELL_BASE_NAMESPACES, ...SHELL_NAMESPACES];
+
+  /** Every message the browser's part of the frame reads, down to its first key. */
+  function keysRead(): string[] {
+    return [...inBrowser].flatMap((file) => {
+      const text = read(file);
+      const namespace = /useTranslations\(\s*'([A-Za-z.]+)'/.exec(text)?.[1];
+      if (!namespace) return [];
+      return [...text.matchAll(/\bt\(\s*['"`]([A-Za-z]+)/g)].map((m) => `${namespace}.${m[1]}`);
+    });
+  }
+
+  it('hands every message its browser components read, and no namespace nothing reads', () => {
+    const keys = keysRead();
+    expect(keys).toContain('Shell.entries');
+    expect(keys).toContain('Notifications.bellUnread');
+    expect(keys.filter((key) => !covers(handed, key))).toEqual([]);
+    expect(SHELL_NAMESPACES.filter((h) => !keys.some((k) => covers([h], k)))).toEqual([]);
+  });
+
+  it('names no app: these messages are in the HTML of Chats', () => {
+    const messages = JSON.stringify(pickMessages(en, handed));
+    expect(messages).toContain('Discover');
+    expect(messages).not.toMatch(/cruising|swipe|videochat/i);
   });
 });

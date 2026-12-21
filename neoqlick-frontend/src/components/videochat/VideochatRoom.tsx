@@ -449,7 +449,8 @@ export function VideochatRoom({
     translationRef.current = translation;
   }, [translation]);
   // The bell's polling waits while the camera and the call are on.
-  useRealtimeBusy(phase !== 'idle' || group !== null);
+  // Not once it has closed (the connection was lost, or it was ended): the camera is off by then.
+  useRealtimeBusy((phase !== 'idle' && phase !== 'closed') || group !== null);
   /** Liked the current (or last) partner. */
   const [liked, setLiked] = useState(false);
   const [chat, setChat] = useState<ChatLine[]>([]);

@@ -1,0 +1,361 @@
+/* The app host's frame: one header, the bar (at the bottom under 64rem, in the header from there),
+   the page and the sheet of Create. */
+
+.frame {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--surface-app);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+
+/* The room the bar takes at the bottom. What sticks to the bottom of the screen reads it
+   (`--bottom-bar`), so nothing is ever under the bar; it is nothing where the bar is not. */
+@media (max-width: 63.999rem) and (min-height: 20.001rem) {
+  .frame {
+    --bottom-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+
+    padding-bottom: var(--bottom-bar);
+  }
+
+  :global(html[data-nq-realtime]) .frame,
+  .frame:has([data-tabbar-hidden]) {
+    --bottom-bar: 0px;
+  }
+
+  /* A focused control scrolled into view stays clear of the bar (WCAG 2.4.11). */
+  :global(html:not([data-nq-realtime])):has(.frame):not(:has([data-tabbar-hidden])) {
+    scroll-padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-4));
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  /* The bar spans the page; its logo and buttons line up with the content (--wrap, like .main). */
+  padding: var(--space-2) max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
+  min-height: 3.75rem;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter) var(--space-12);
+}
+
+/* The bar */
+
+.bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: var(--z-bar);
+  background: var(--surface-raised);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  /* It comes back 0.3 s after a field loses the focus: a tap on a button the bar would cover is
+     not lost to the bar (the focus leaves before the click arrives). */
+  transition: visibility 0s linear var(--duration-slow);
+}
+
+.entries {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  box-sizing: border-box;
+  min-height: 3.5rem;
+  padding: 0 0.1rem;
+  border-top: 3px solid transparent;
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* The focus ring stays inside the link: the bar is flush with the screen's edges. */
+.entry:focus-visible {
+  outline-offset: -3px;
+}
+
+.entry:hover {
+  background: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+/* The current entry is bold and carries a bar, not only a colour. */
+.entry[aria-current] {
+  border-top-color: var(--link-strong);
+  color: var(--link-strong);
+  font-weight: 700;
+}
+
+.icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  position: absolute;
+  top: -4px;
+  left: 60%;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* On a touch screen a text field has the focus (the keyboard is up): the bar steps aside. */
+@media (hover: none) and (pointer: coarse) and (max-width: 63.999rem) {
+  :global(body):has(
+      input:is(
+          :not([type]),
+          [type='text'],
+          [type='search'],
+          [type='email'],
+          [type='password'],
+          [type='url'],
+          [type='tel'],
+          [type='number']
+        ):focus,
+      textarea:focus
+    )
+    .bar {
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+}
+
+/* A very short window (a phone on its side with the keyboard up): the bar is part of the page. */
+@media (max-width: 63.999rem) and (max-height: 20rem) {
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .bar {
+    position: static;
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* From 64rem the same entries are in the header, in a row. */
+@media (min-width: 64rem) {
+  /* Wraps rather than overlaps when text spacing or a long language needs the room (WCAG 1.4.12). */
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .bar {
+    position: static;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border-top: 0;
+    transition: none;
+  }
+
+  .entries {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1);
+  }
+
+  .item {
+    flex: 0 1 auto;
+  }
+
+  .entry {
+    flex-direction: row;
+    gap: var(--space-2);
+    min-height: 2.75rem;
+    padding: 0 var(--space-4);
+    border-top: 0;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-ui);
+    white-space: nowrap;
+  }
+
+  .entry:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .entry[aria-current] {
+    background: var(--surface-soft);
+  }
+}
+
+/* A call, a broadcast, the Flash viewer and composer and an open conversation have the screen to
+   themselves, whatever its size: the way out is theirs. */
+:global(html[data-nq-realtime]) .bar,
+:global(body):has([data-tabbar-hidden]) .bar {
+  display: none;
+}
+
+/* The sheet of Create: from the bottom on a phone, a box in the middle from 64rem. */
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 100vh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+.sheet::backdrop {
+  background: var(--overlay);
+}
+
+@media (min-width: 40rem) {
+  .sheet {
+    inset: 0;
+    width: min(26rem, calc(100vw - 2 * var(--gutter)));
+    height: fit-content;
+    margin: auto;
+    border-radius: var(--radius-lg);
+  }
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 4rem;
+  padding: var(--space-3) var(--card-padding);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--surface-raised);
+  color: var(--link-strong);
+  text-decoration: none;
+}
+
+.action:hover {
+  border-color: var(--line-hover);
+  background: var(--surface-soft);
+}
+
+.actionText {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.actionName {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.actionBody {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Chats and Create, one column under their title. */
+.page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+}

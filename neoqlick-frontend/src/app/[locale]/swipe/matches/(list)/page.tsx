@@ -14,8 +14,7 @@ import { SwipeGate } from '../../Gate';
 import { MatchList } from '@/components/swipe/MatchList';
 import layout from '@/components/swipe/Matches.module.css';
 import { listMatches } from '@/lib/swipe-matches';
-import { isShellHost } from '@/lib/hosts';
-import { requestHost } from '@/lib/request-host';
+import { onShellHost } from '@/lib/shell-request';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -41,6 +40,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
     unread: (count: number) => t('unread', { count }),
     viewProfileOf: (nickname: string) => tp('viewProfileOf', { nickname }),
   };
+  const onShell = await onShellHost();
   const [matches, photos] = await Promise.all([
     listMatches(),
     listMySwipePhotos().catch(() => null),
@@ -53,7 +53,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
         {photos === null || hasLivePhoto(photos) ? t('lead') : t('leadNoPhotos')}
       </p>
       <p>
-        <a href={inboxPageUrl(locale)} className="link-alone">
+        <a href={inboxPageUrl(locale, onShell)} className="link-alone">
           {t('inbox')}
         </a>
       </p>
@@ -70,7 +70,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
             matches={matches}
             blur={status.profile?.blurPhotos ?? false}
             className={layout.pageList}
-            ownHost={!isShellHost(await requestHost())}
+            ownHost={!onShell}
             labels={labels}
           />
           <div className={layout.pick}>

@@ -16,6 +16,8 @@ import { appLocales } from '@/lib/locales';
 import { getVideochatStatus } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
 import { pushUnsubscribeAction } from './push-actions';
+import { ShellFrame } from '@/components/shell/ShellFrame';
+import { onShellHost } from '@/lib/shell-request';
 import { requestWebapp } from '@/lib/webapp-request';
 import { BRAND } from '@/lib/brand';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
@@ -66,6 +68,24 @@ export default async function VideochatLayout({ children, params }: LayoutProps)
     } catch {
       // The frame still works when the video chat's state can't be read.
     }
+  }
+
+  if (await onShellHost()) {
+    return (
+      <ClientMessages extra={APP_NAMESPACES.videochat}>
+        <WebappProvider app={null}>
+          <ShellFrame
+            app="videochat"
+            locale={locale}
+            user={user}
+            entered={entered}
+            verified={verified}
+          >
+            {children}
+          </ShellFrame>
+        </WebappProvider>
+      </ClientMessages>
+    );
   }
 
   const webapp = (await requestWebapp()) === 'videochat' ? 'videochat' : null;

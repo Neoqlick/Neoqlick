@@ -191,6 +191,52 @@
       "appsLabel": "App di Neoqlick"
     }
   },
+  "Shell": {
+    "label": "Neoqlick",
+    "description": "Neoqlick, solo per adulti (18+).",
+    "entries": {
+      "discover": "Scopri",
+      "map": "Mappa",
+      "create": "Crea",
+      "live": "In diretta",
+      "chats": "Chat"
+    },
+    "unread": "{count, plural, one {# chat non letta} other {# chat non lette}}",
+    "unreadMany": "più di 50 chat non lette",
+    "leaveBusy": "Sei in una chiamata o in una Diretta. Uscire da questa pagina la termina. Uscire comunque?",
+    "livesLink": "Guarda le Dirette",
+    "create": {
+      "title": "Crea",
+      "lead": "Che cosa vuoi condividere?",
+      "close": "Chiudi",
+      "flash": {
+        "title": "Flash",
+        "body": "Una foto che scompare dopo 24 ore"
+      },
+      "live": {
+        "title": "Vai in diretta",
+        "body": "Trasmetti video in diretta"
+      },
+      "place": {
+        "title": "Proponi un luogo",
+        "body": "Aggiungi un luogo alla mappa"
+      }
+    },
+    "chats": {
+      "title": "Chat",
+      "lead": "Le tue conversazioni, dalle più recenti. Solo tu vedi questo elenco, che non mostra mai ciò che è stato scritto.",
+      "emptyTitle": "Ancora nessuna chat",
+      "empty": {
+        "swipe": "Quando fai match con qualcuno, la vostra chat appare qui.",
+        "cruising": "Quando scrivi a un membro, o un membro ti scrive, la chat appare qui.",
+        "both": "Quando fai match con qualcuno o scrivi a un membro, la chat appare qui.",
+        "none": "Quando conosci qualcuno, le tue chat appaiono qui."
+      },
+      "discover": "Scopri persone",
+      "back": "Torna alle chat",
+      "errorTitle": "Non siamo riusciti a caricare le tue chat"
+    }
+  },
   "Notifications": {
     "bell": "Notifiche",
     "bellUnread": "Notifiche, {count, plural, one {# non letta} other {# non lette}}",

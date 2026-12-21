@@ -326,8 +326,8 @@
 
 /* Down to the fold under the header, the title row and the toolbar. */
 .map {
-  height: calc(100vh - 14.25rem);
-  height: calc(100dvh - 14.25rem);
+  height: calc(100vh - 14.25rem - var(--bottom-bar, 0px));
+  height: calc(100dvh - 14.25rem - var(--bottom-bar, 0px));
   min-height: 20rem;
   max-height: 56rem;
 }

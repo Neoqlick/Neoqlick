@@ -1,6 +1,7 @@
 import 'server-only';
 import { accountUrl } from '@/lib/account-links';
 import { webappUrl } from '@/lib/webapp-seo';
+import { CHATS_HREF } from '@/lib/shell-bar';
 import type { InboxApp } from './inbox';
 import { localeFor } from '@/lib/locales';
 
@@ -15,8 +16,9 @@ export function inboxAppUrl(app: InboxApp, locale: string, path = ''): string {
 /**
  * The inbox as an app's messages page links it: absolute on the account host (or on this host
  * where single sign-on is off). Shown to everyone who sees that page and naming no app, so its
- * presence says nothing about the other app.
+ * presence says nothing about the other app. On the app host (`onShell`) it is Chats.
  */
-export function inboxPageUrl(locale: string): string {
+export function inboxPageUrl(locale: string, onShell = false): string {
+  if (onShell) return `/${locale}${CHATS_HREF}`;
   return accountUrl(locale, '/inbox');
 }

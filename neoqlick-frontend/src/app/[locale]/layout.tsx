@@ -5,11 +5,13 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { ErrorReporter } from '@/components/layout/ErrorReporter';
 import { ClientMessages } from '@/i18n/ClientMessages';
+import { SHELL_BASE_NAMESPACES } from '@/i18n/client-namespaces';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { HTML_LANG, OG_LOCALES } from '@/i18n/routing';
 import { BRAND } from '@/lib/brand';
 import { env } from '@/lib/env';
 import { localeAlternates } from '@/lib/seo';
+import { onShellHost } from '@/lib/shell-request';
 import { fontVariables } from '../fonts';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
@@ -55,7 +57,9 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   return (
     <html lang={HTML_LANG[locale]} className={fontVariables}>
       <body>
-        <ClientMessages>{children}</ClientMessages>
+        <ClientMessages base={(await onShellHost()) ? SHELL_BASE_NAMESPACES : undefined}>
+          {children}
+        </ClientMessages>
         <ErrorReporter />
       </body>
     </html>

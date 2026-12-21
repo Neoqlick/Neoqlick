@@ -21,6 +21,8 @@ export const TRANSLATED_NAMESPACES = [
   'App',
   'AppSwitcher',
   'AppMenu',
+  // The app host's bar, Create and Chats.
+  'Shell',
   // The notification centre: the bell, the page of every app and the account host's settings.
   'Notifications',
   'LocaleSwitcher',

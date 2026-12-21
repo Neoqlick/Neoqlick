@@ -1619,6 +1619,52 @@
       "appsLabel": "Apps de Neoqlick"
     }
   },
+  "Shell": {
+    "label": "Neoqlick",
+    "description": "Neoqlick, solo para adultos (18+).",
+    "entries": {
+      "discover": "Descubrir",
+      "map": "Mapa",
+      "create": "Crear",
+      "live": "En directo",
+      "chats": "Chats"
+    },
+    "unread": "{count, plural, one {# chat sin leer} other {# chats sin leer}}",
+    "unreadMany": "más de 50 chats sin leer",
+    "leaveBusy": "Estás en una llamada o en un Directo. Salir de esta página lo termina. ¿Salir de todos modos?",
+    "livesLink": "Ver los Directos",
+    "create": {
+      "title": "Crear",
+      "lead": "¿Qué quieres compartir?",
+      "close": "Cerrar",
+      "flash": {
+        "title": "Flash",
+        "body": "Una foto que desaparece a las 24 horas"
+      },
+      "live": {
+        "title": "Emitir en directo",
+        "body": "Emite vídeo en directo"
+      },
+      "place": {
+        "title": "Proponer un lugar",
+        "body": "Añade un lugar al mapa"
+      }
+    },
+    "chats": {
+      "title": "Chats",
+      "lead": "Tus conversaciones, las más recientes primero. Solo tú ves esta lista, y nunca muestra lo que se escribió.",
+      "emptyTitle": "Aún no hay chats",
+      "empty": {
+        "swipe": "Cuando hagas match con alguien, vuestro chat aparecerá aquí.",
+        "cruising": "Cuando escribas a un miembro, o un miembro te escriba, el chat aparecerá aquí.",
+        "both": "Cuando hagas match con alguien o escribas a un miembro, el chat aparecerá aquí.",
+        "none": "Cuando conozcas a alguien, tus chats aparecerán aquí."
+      },
+      "discover": "Descubrir gente",
+      "back": "Volver a Chats",
+      "errorTitle": "No hemos podido cargar tus chats"
+    }
+  },
   "Notifications": {
     "bell": "Notificaciones",
     "bellUnread": "Notificaciones, {count, plural, one {# sin leer} other {# sin leer}}",
