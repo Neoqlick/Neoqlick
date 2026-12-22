@@ -39,7 +39,6 @@
       'notice chat'
       'invite chat'
       'controls chat'
-      'devices chat'
       'ad chat';
     align-items: start;
   }
@@ -60,10 +59,6 @@
     grid-area: controls;
   }
 
-  .deviceBar {
-    grid-area: devices;
-  }
-
   .groupInvite {
     grid-area: invite;
   }
@@ -81,12 +76,6 @@
 
 .stage:focus {
   outline: none;
-}
-
-/* Hidden in full screen: the room fills the screen with the call alone. */
-.immersive .ad,
-.immersive .deviceBar {
-  display: none;
 }
 
 .remote {
@@ -125,15 +114,71 @@
 }
 
 .tag {
-  position: absolute;
-  left: var(--space-2);
-  top: var(--space-2);
   font-family: var(--font-family-mono);
   font-size: var(--text-xs);
   padding: 0.1rem var(--space-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--scrim);
   color: var(--color-white);
+}
+
+/* The top of the call, over the picture: the way out, who is there, and the rest at the end. */
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: var(--z-float);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  /* Only its buttons are to be touched. */
+  pointer-events: none;
+}
+
+.top > * {
+  pointer-events: auto;
+}
+
+.top .tag {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topEnd {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.top .topButton {
+  position: relative;
+  flex: none;
+  background: color-mix(in srgb, var(--color-night) 60%, transparent);
+}
+
+.unread {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* The self view's own tag. */
+.local .tag {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
 }
 
 .overlay {
@@ -264,26 +309,12 @@
   min-width: 0;
 }
 
+/* Sound, camera, like and the next person: one row, whatever the screen. */
 .controls {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-4);
   align-items: center;
-}
-
-.spacer {
-  flex: 1;
-}
-
-/* The controls are two rows: the call's own (next, stop, sound, camera) and the quieter ones
-   (like, block, report). The break is an empty full-width item. */
-.rowBreak {
-  flex-basis: 100%;
-  height: 0;
-}
-
-.immersive .rowBreak {
-  display: none;
+  justify-content: center;
 }
 
 .chatInput:focus-visible,
@@ -459,24 +490,6 @@
     padding-bottom: min(calc(42.7cqw + var(--space-2) * 2), calc(40cqh + var(--space-3) * 2));
   }
 
-  /* Buttons within thumb reach: a bar held at the bottom of the screen, "Next" the widest. */
-  .controls {
-    position: sticky;
-    bottom: var(--bottom-bar, 0px);
-    z-index: var(--z-menu);
-    margin-inline: calc(-1 * var(--space-3));
-    /* The bar, when there is one, already keeps clear of the screen's edge. */
-    padding: var(--space-2) var(--space-3)
-      calc(var(--space-2) + max(0px, env(safe-area-inset-bottom, 0px) - var(--bottom-bar, 0px)));
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    border-top: 1px solid var(--line);
-    backdrop-filter: blur(8px);
-  }
-
-  .spacer {
-    display: none;
-  }
-
   .chat {
     min-height: 12rem;
     max-height: 18rem;
@@ -497,12 +510,13 @@
   color: var(--link-strong);
 }
 
-/* The partner's interests, under their tag; the shared ones stand out. */
+/* The partner's interests, at the foot of their picture; the shared ones stand out. */
 .interests {
   position: absolute;
   left: var(--space-2);
-  top: calc(var(--space-2) + 1.6rem);
-  right: var(--space-2);
+  bottom: var(--space-2);
+  /* Clear of the self view, which is at the right. */
+  max-width: 66%;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
@@ -561,8 +575,9 @@
 /* Weak connection badge on the partner's video */
 .weak {
   position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
+  /* Under the top's buttons. */
+  top: calc(44px + 2 * var(--space-2));
+  left: var(--space-2);
   padding: 0.15rem 0.6rem;
   border-radius: var(--radius-pill);
   background: var(--scrim-strong);
@@ -581,118 +596,255 @@
   background: var(--color-away);
 }
 
-/* Full screen: the call fills the screen, the buttons over the video */
+/*
+ * The call has the whole screen: always on a phone, by choice elsewhere. The picture takes it down
+ * to the buttons, which have a strip of their own under it (at its right with a phone on its side)
+ * and cover nothing. `--edge-*` are the screen's edges: the clock, the camera, the home indicator.
+ */
 .immersive {
+  --edge-top: env(safe-area-inset-top, 0px);
+  --edge-right: env(safe-area-inset-right, 0px);
+  --edge-bottom: env(safe-area-inset-bottom, 0px);
+  --edge-left: env(safe-area-inset-left, 0px);
+  /* What is under the top's buttons starts here. */
+  --under-top: calc(var(--edge-top) + 44px + 2 * var(--space-2));
+
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
-  display: block;
-  background: var(--color-black);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  background: var(--color-night);
 }
 
-.immersive .stage,
+.immersive .stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
 .immersive .remote {
   width: 100%;
   height: 100%;
-}
-
-.immersive .remote {
   aspect-ratio: auto;
   max-height: none;
-  border-radius: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.immersive .top {
+  padding: calc(var(--space-2) + var(--edge-top)) calc(var(--space-2) + var(--edge-right))
+    var(--space-2) calc(var(--space-2) + var(--edge-left));
+}
+
+.immersive .weak {
+  top: var(--under-top);
+  left: calc(var(--space-2) + var(--edge-left));
+}
+
+.immersive .interests {
+  left: calc(var(--space-2) + var(--edge-left));
 }
 
 .immersive .local {
-  top: calc(var(--space-3) + env(safe-area-inset-top));
-  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
+  top: var(--under-top);
+  right: calc(var(--space-2) + var(--edge-right));
   bottom: auto;
-  width: clamp(6rem, 26%, 12rem);
+  width: clamp(5rem, 24%, 9rem);
 }
 
-/* What is written on the partner's video keeps clear of the screen's edges too. */
-.immersive .tag,
-.immersive .weak {
-  top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+/* Searching, connecting and paused: dark, like the call around it. */
+.immersive .overlay {
+  /* Under the self view (24% wide, 3:4, within its limits), so neither covers the other. */
+  padding: calc(var(--under-top) + clamp(6.75rem, 32cqw, 12rem) + var(--space-3)) var(--space-4)
+    var(--space-4);
+  background: var(--color-night);
 }
 
-.immersive .tag,
-.immersive .interests {
-  left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
+.immersive .status,
+.immersive .online,
+.immersive .statusHint {
+  color: color-mix(in srgb, var(--color-white) 82%, transparent);
 }
 
-.immersive .interests,
-.immersive .weak {
-  right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+.immersive .statusHint a {
+  color: var(--color-brand-light);
 }
 
-.immersive .interests {
-  top: calc(var(--space-2) + 1.6rem + env(safe-area-inset-top, 0px));
+/* Last, under the ad of the wait, so they stay where they are when it goes. */
+.immersive .controls {
+  flex: none;
+  order: 1;
+  padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--edge-bottom));
 }
 
-/* The self view's own tag: its box is already clear of them. */
-.immersive .local .tag {
-  top: var(--space-2);
-  left: var(--space-2);
+/* "Next" is the one that stands out: violet, round and a little bigger. */
+.immersive .controls .next.next {
+  width: 56px;
+  min-width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
 }
 
+.immersive .nextLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.immersive .noticeBox,
+.immersive .groupInvite {
+  position: absolute;
+  top: var(--under-top);
+  left: calc(var(--space-3) + var(--edge-left));
+  right: calc(var(--space-3) + var(--edge-right));
+  z-index: var(--z-float-top);
+}
+
+/* The ad of the wait (never during a call) under the picture, where there is height for it. */
+.immersive .ad {
+  display: none;
+}
+
+@media (min-height: 44rem) and (orientation: portrait) {
+  .immersive .ad {
+    display: grid;
+    flex: none;
+    margin-top: var(--space-3);
+    /* Its label, on the dark. */
+    --text-muted: color-mix(in srgb, var(--color-white) 82%, transparent);
+  }
+}
+
+/* The chat: a panel from the bottom, opened with its button. */
 .immersive .chat {
   display: none;
 }
 
-.immersive .noticeBox {
+.immersive .chat.chatOpen {
   position: absolute;
-  top: calc(var(--space-3) + env(safe-area-inset-top));
-  left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
-  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
-  z-index: var(--z-float);
-}
-
-.immersive .controls {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-float);
-  margin: 0;
-  padding: var(--space-6) calc(var(--space-3) + env(safe-area-inset-right, 0px))
-    calc(var(--space-3) + env(safe-area-inset-bottom))
-    calc(var(--space-3) + env(safe-area-inset-left, 0px));
-  background: linear-gradient(transparent, color-mix(in srgb, var(--color-black) 65%, transparent));
-  border: 0;
-  backdrop-filter: none;
-  /* One row over the video; it scrolls sideways when it doesn't fit. */
+  inset: auto 0 var(--kb, 0px);
+  z-index: var(--z-menu);
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  height: min(26rem, calc(100vh - var(--kb, 0px) - var(--under-top)));
+  height: min(26rem, calc(100dvh - var(--kb, 0px) - var(--under-top)));
+  min-height: 0;
+  max-height: none;
+  padding-bottom: max(0px, var(--edge-bottom) - var(--kb, 0px));
+  border-width: 1px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
-.immersive .controls > * {
+.chatHead,
+.menuHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.chatHead {
   flex: none;
-  white-space: nowrap;
-  order: 2;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--line);
 }
 
-/* "Next", then the way out of full screen, always in view. */
-.immersive .controls > :first-child {
-  order: 0;
+.menuTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-title);
+  font-weight: 600;
 }
 
-.immersive .fullToggle {
-  order: 1;
-}
+/* A phone on its side: the buttons in a column at the right, the chat beside the picture. */
+@media (max-height: 30rem) and (orientation: landscape) {
+  .immersive {
+    flex-direction: row;
+  }
 
-.immersive .controls > :first-child {
-  min-width: 8rem;
-}
+  .immersive .remote {
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
 
-.immersive .spacer {
-  display: none;
-}
+  /* The column has the right edge, so the picture's own things need not keep clear of it. */
+  .immersive .top {
+    padding-right: var(--space-2);
+  }
 
-@media (min-width: 64rem) {
   .immersive .local {
-    bottom: calc(5rem + env(safe-area-inset-bottom));
+    right: var(--space-2);
+    width: clamp(5rem, 18%, 8rem);
+    max-height: 40%;
+  }
+
+  /* Beside the self view: there is no height to be under it. */
+  .immersive .overlay {
+    padding: var(--space-2) calc(clamp(5rem, 18cqw, 8rem) + 2 * var(--space-3)) var(--space-2)
+      calc(var(--space-3) + var(--edge-left));
+  }
+
+  .immersive .controls {
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: calc(var(--space-2) + var(--edge-top)) calc(var(--space-3) + var(--edge-right))
+      calc(var(--space-2) + var(--edge-bottom)) var(--space-3);
+  }
+
+  .immersive .chat.chatOpen {
+    inset: 0 0 var(--kb, 0px) auto;
+    width: min(24rem, 60%);
+    height: auto;
+    padding-right: var(--edge-right);
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+  }
+}
+
+/* "More": a sheet from the bottom on a phone, a box in the middle elsewhere. */
+.menu {
+  box-sizing: border-box;
+  width: min(24rem, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+.menu::backdrop {
+  background: var(--scrim);
+}
+
+.menuBody {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.menuBody .menuRow {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding-inline: var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .menu {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .menuBody {
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -868,36 +1020,13 @@
   margin: 0;
 }
 
-.immersive .groupInvite {
-  position: absolute;
-  top: calc(var(--space-3) + env(safe-area-inset-top));
-  left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
-  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
-  z-index: var(--z-float-top);
-}
-
-/* A phone held sideways (or any short window): the stage takes most of the height, the buttons
-   follow it in the page instead of a sticky bar hiding half of the screen and the call's panel. */
+/* A phone held sideways (or any short window): before the camera, and in the group
+   call, the stage takes most of the height. */
 @media (max-height: 30rem) and (orientation: landscape) {
   .remote {
     aspect-ratio: auto;
     height: 78svh;
     max-height: none;
-  }
-
-  .controls {
-    position: static;
-    display: flex;
-    flex-wrap: wrap;
-    margin-inline: 0;
-    padding: 0;
-    background: none;
-    border-top: 0;
-    backdrop-filter: none;
-  }
-
-  .controls > :first-child {
-    flex: 1 1 100%;
   }
 
   /* Little height to share: a small self view, little padding, so a call's panel fits above it. */
@@ -963,18 +1092,6 @@
   height: 0.6rem;
   width: 100%;
   accent-color: var(--color-brand);
-}
-
-.deviceBar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
-}
-
-.deviceBar .deviceField {
-  flex: 1 1 12rem;
-  min-width: 0;
 }
 
 .paused {

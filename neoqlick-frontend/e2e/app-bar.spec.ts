@@ -307,8 +307,16 @@ test('the camera opens in the video chat room after coming from the map', async 
       await expect(page.getByText('Buscando a alguien…')).toBeVisible();
       await expect(page.locator('video:visible').first()).toBeVisible();
 
-      // In a call there is no bar, and the header's links ask before they end it.
       await expect(bar(page)).toBeHidden();
+      if (size.width < 640) {
+        // On a phone the call has the whole screen: the way out is its X, twice (end, then leave).
+        await page.getByRole('button', { name: 'Parar', exact: true }).click();
+        await page.getByRole('button', { name: 'Salir', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Activar cámara y empezar' })).toBeVisible();
+        await expect(bar(page)).toBeVisible();
+        continue;
+      }
+      // Elsewhere the header is there, and its links ask before they end the call.
       const asked: string[] = [];
       page.once('dialog', (dialog) => {
         asked.push(dialog.message());

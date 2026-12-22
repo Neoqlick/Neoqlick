@@ -355,7 +355,7 @@ describe('the moved buttons keep no stylesheet of their own', () => {
   });
 
   it('the call controls and the chat send buttons are Button, not a raw <button>', () => {
-    const call = readFileSync(join(SRC, 'components/videochat/VideochatRoom.tsx'), 'utf8');
+    const call = readFileSync(join(SRC, 'components/videochat/CallScreen.tsx'), 'utf8');
     const group = readFileSync(join(SRC, 'components/videochat/GroupCall.tsx'), 'utf8');
     for (const source of [call, group]) {
       expect(source).not.toMatch(
@@ -373,7 +373,7 @@ describe('the moved buttons keep no stylesheet of their own', () => {
 
   it('sound, camera and full screen are round icon buttons with a name and a tooltip', () => {
     for (const [file, count] of [
-      ['components/videochat/VideochatRoom.tsx', 3],
+      ['components/videochat/CallScreen.tsx', 7],
       ['components/videochat/GroupCall.tsx', 2],
     ] as const) {
       const source = readFileSync(join(SRC, file), 'utf8');
