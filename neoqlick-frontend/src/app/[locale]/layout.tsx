@@ -44,8 +44,18 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   };
 }
 
-/** Light-only browser chrome colour. */
-export const viewport: Viewport = { themeColor: BRAND.chromeColor, colorScheme: 'light' };
+/**
+ * Light-only browser chrome colour. The app host is installed as an app, so it draws to the edges of
+ * the screen and its frame keeps clear of them: without `cover` an iPhone answers 0 for every
+ * safe-area inset, and the bar ends up under the home indicator.
+ */
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    themeColor: BRAND.chromeColor,
+    colorScheme: 'light',
+    ...((await onShellHost()) ? { viewportFit: 'cover' } : {}),
+  };
+}
 
 export default async function LocaleLayout({ children, params }: LayoutProps) {
   // Every page renders per request: its scripts carry the response's CSP nonce, which the proxy

@@ -465,7 +465,9 @@
     bottom: var(--bottom-bar, 0px);
     z-index: var(--z-menu);
     margin-inline: calc(-1 * var(--space-3));
-    padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+    /* The bar, when there is one, already keeps clear of the screen's edge. */
+    padding: var(--space-2) var(--space-3)
+      calc(var(--space-2) + max(0px, env(safe-area-inset-bottom, 0px) - var(--bottom-bar, 0px)));
     background: color-mix(in srgb, var(--surface) 94%, transparent);
     border-top: 1px solid var(--line);
     backdrop-filter: blur(8px);

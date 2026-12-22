@@ -10,9 +10,11 @@ vi.mock('@/styles/globals.css', () => ({}));
 vi.mock('@/i18n/ClientMessages', () => ({ ClientMessages: () => null }));
 vi.mock('@/components/layout/ErrorReporter', () => ({ ErrorReporter: () => null }));
 vi.mock('../fonts', () => ({ fontVariables: 'fonts' }));
+const shell = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/shell-request', () => ({ onShellHost: async () => shell.on }));
 vi.mock('@/lib/env', () => ({ env: { SITE_URL: 'https://neoqlick.com' } }));
 
-import LocaleLayout, { viewport } from './layout';
+import LocaleLayout, { generateViewport } from './layout';
 
 async function html(): Promise<ReactElement<Record<string, unknown>>> {
   return (await LocaleLayout({
@@ -26,7 +28,11 @@ describe('the root layout', () => {
     expect((await html()).props['data-theme']).toBeUndefined();
   });
 
-  it('always exports the light viewport colour scheme', () => {
-    expect(viewport).toEqual({ themeColor: '#ffffff', colorScheme: 'light' });
+  it('always has the light colour scheme, and draws to the screen’s edges on the app host only', async () => {
+    const light = { themeColor: '#ffffff', colorScheme: 'light' };
+    expect(await generateViewport()).toEqual(light);
+    shell.on = true;
+    expect(await generateViewport()).toEqual({ ...light, viewportFit: 'cover' });
+    shell.on = false;
   });
 });

@@ -6,6 +6,9 @@
  */
 
 .tour {
+  /* The bar, when there is one, already keeps clear of the screen's edge. */
+  --edge: max(0px, env(safe-area-inset-bottom, 0px) - var(--bottom-bar, 0px));
+
   position: fixed;
   z-index: var(--z-tour);
   /* Just inside the map's left edge (the content column's). */
@@ -45,7 +48,7 @@
     width: auto;
     max-height: 38vh;
     max-height: 38dvh;
-    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--edge));
     border-width: 1px 0 0;
     border-top: 3px solid var(--link);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -181,9 +184,9 @@
 
 @media (max-width: 40rem) {
   .nav {
-    bottom: calc(-1 * (var(--space-3) + env(safe-area-inset-bottom)));
-    margin-bottom: calc(-1 * (var(--space-3) + env(safe-area-inset-bottom)));
-    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    bottom: calc(-1 * (var(--space-3) + var(--edge)));
+    margin-bottom: calc(-1 * (var(--space-3) + var(--edge)));
+    padding-bottom: calc(var(--space-3) + var(--edge));
   }
 }
 
