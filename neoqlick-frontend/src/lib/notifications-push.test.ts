@@ -1,19 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { shellPushForgetAction, shellPushReleaseAction } from '@/app/[locale]/(shell)/push-actions';
 import {
+  cruisingPushOffAction,
   cruisingPushStatusAction,
   cruisingPushSubscribeAction,
   cruisingPushUnsubscribeAction,
 } from '@/app/[locale]/cruising/push-actions';
 import {
+  swipePushOffAction,
   swipePushStatusAction,
   swipePushSubscribeAction,
   swipePushUnsubscribeAction,
 } from '@/app/[locale]/swipe/push-actions';
 import {
+  pushOffAction,
   pushStatusAction,
   pushSubscribeAction,
   pushUnsubscribeAction,
 } from '@/app/[locale]/videochat/push-actions';
+import { getPushState } from '@/lib/api/notifications';
 
 const client = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 const host = vi.hoisted(() => ({ webapp: null as string | null, name: null as string | null }));
@@ -83,14 +88,22 @@ describe('subscribing fills :app from the action’s own route folder', () => {
   });
 
   it.each([
-    ['Cruising', cruisingPushSubscribeAction],
-    ['Swipe', swipePushSubscribeAction],
-    ['Videochat', pushSubscribeAction],
-  ] as const)('%s stores no device of the app host as one app’s', async (_n, action) => {
-    host.name = 'app.neoqlick.com';
-    expect(await action(SUBSCRIPTION as never)).toEqual({ ok: false });
-    expect(client.apiFetch).not.toHaveBeenCalled();
-  });
+    ['Cruising', cruisingPushSubscribeAction, 'CRUISING'],
+    ['Swipe', swipePushSubscribeAction, 'SWIPE'],
+    ['Videochat', pushSubscribeAction, 'VIDEOCHAT'],
+  ] as const)(
+    '%s says the device is the app host’s when the request came to it, and only then',
+    async (_n, action, app) => {
+      host.name = 'app.neoqlick.com';
+      expect(await action({ ...SUBSCRIPTION, appHost: false } as never)).toEqual({ ok: true });
+      expect(client.apiFetch.mock.calls[0]![0]).toBe(`/notifications/push/${app}`);
+      expect(client.apiFetch.mock.calls[0]![1].body.appHost).toBe(true);
+      // A page of any other host cannot make the claim.
+      host.name = 'neoqlick.com';
+      await action({ ...SUBSCRIPTION, appHost: true } as never);
+      expect(client.apiFetch.mock.calls[1]![1].body).not.toHaveProperty('appHost');
+    },
+  );
 
   it('turns on only the kind its own screen offered ("someone is waiting" on Videochat)', async () => {
     await pushSubscribeAction(FORGED as never, true);
@@ -124,23 +137,25 @@ describe('subscribing fills :app from the action’s own route folder', () => {
 });
 
 describe('unsubscribing', () => {
-  it.each([cruisingPushUnsubscribeAction, swipePushUnsubscribeAction, pushUnsubscribeAction])(
-    'deletes the endpoint, and only a string endpoint',
-    async (action) => {
-      client.apiFetch.mockClear();
-      expect(await action(ENDPOINT)).toEqual({ ok: true });
-      expect(client.apiFetch).toHaveBeenCalledWith('/notifications/push', {
-        method: 'DELETE',
-        body: { endpoint: ENDPOINT },
-        auth: 'required',
-        forwardClientIp: true,
-      });
-      client.apiFetch.mockClear();
-      expect(await action({ endpoint: ENDPOINT } as never)).toEqual({ ok: false });
-      expect(await action('' as never)).toEqual({ ok: false });
-      expect(client.apiFetch).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    cruisingPushUnsubscribeAction,
+    swipePushUnsubscribeAction,
+    pushUnsubscribeAction,
+    shellPushForgetAction,
+  ])('deletes the endpoint, and only a string endpoint', async (action) => {
+    client.apiFetch.mockClear();
+    expect(await action(ENDPOINT)).toEqual({ ok: true });
+    expect(client.apiFetch).toHaveBeenCalledWith('/notifications/push', {
+      method: 'DELETE',
+      body: { endpoint: ENDPOINT },
+      auth: 'required',
+      forwardClientIp: true,
+    });
+    client.apiFetch.mockClear();
+    expect(await action({ endpoint: ENDPOINT } as never)).toEqual({ ok: false });
+    expect(await action('' as never)).toEqual({ ok: false });
+    expect(client.apiFetch).not.toHaveBeenCalled();
+  });
 });
 
 describe('asking whether this browser’s endpoint is stored', () => {
@@ -170,5 +185,68 @@ describe('asking whether this browser’s endpoint is stored', () => {
   it('says it could not tell (null) when the API is throttled or down', async () => {
     client.apiFetch.mockRejectedValue(new Error('429'));
     expect(await swipePushStatusAction(ENDPOINT)).toEqual({ stored: null });
+  });
+});
+
+describe('the switches on the app host', () => {
+  it.each([
+    ['Cruising', cruisingPushOffAction, 'CRUISING'],
+    ['Swipe', swipePushOffAction, 'SWIPE'],
+    ['Videochat', pushOffAction, 'VIDEOCHAT'],
+  ] as const)('%s off turns that app off and removes no device', async (_n, action, app) => {
+    expect(await action()).toEqual({ ok: true });
+    expect(client.apiFetch).toHaveBeenCalledTimes(1);
+    expect(client.apiFetch).toHaveBeenCalledWith(
+      '/notifications/preferences',
+      expect.objectContaining({ method: 'PATCH', body: { apps: { [app]: { pushOn: false } } } }),
+    );
+    client.apiFetch.mockRejectedValue(new Error('503'));
+    expect(await action()).toEqual({ ok: false });
+  });
+
+  it('asks whether the shared device is stored, which is every app’s', async () => {
+    host.name = 'app.neoqlick.com';
+    client.apiFetch.mockResolvedValue({ stored: true });
+    await swipePushStatusAction(ENDPOINT);
+    expect(client.apiFetch.mock.calls[0]![1].body).toEqual({ endpoint: ENDPOINT, appHost: true });
+  });
+
+  it('lets a subscription of another account go only on the app host, and says when it cannot tell', async () => {
+    client.apiFetch.mockResolvedValue({ released: true });
+    host.name = 'swipe.neoqlick.com';
+    expect(await shellPushReleaseAction(ENDPOINT)).toEqual({ released: null });
+    expect(client.apiFetch).not.toHaveBeenCalled();
+    host.name = 'app.neoqlick.com';
+    expect(await shellPushReleaseAction('javascript:1')).toEqual({ released: null });
+    expect(await shellPushReleaseAction(ENDPOINT)).toEqual({ released: true });
+    expect(client.apiFetch).toHaveBeenCalledWith(
+      '/notifications/push/release',
+      expect.objectContaining({ method: 'POST', body: { endpoint: ENDPOINT } }),
+    );
+    // An API that has no such route: the browser keeps what it has.
+    client.apiFetch.mockRejectedValue(new Error('404'));
+    expect(await shellPushReleaseAction(ENDPOINT)).toEqual({ released: null });
+  });
+
+  it('knows the older devices on the app host, and none on an app’s own', async () => {
+    const devices = [
+      { id: '1', originApp: 'SWIPE', appHost: true, createdAt: 'x' },
+      { id: '2', originApp: 'CRUISING', appHost: false, createdAt: 'x' },
+      // An API that does not say it yet: not offered for removal.
+      { id: '3', originApp: 'SWIPE', createdAt: 'x' },
+    ];
+    client.apiFetch.mockImplementation(async (path: string) =>
+      path === '/notifications/push'
+        ? { publicKey: 'k', devices }
+        : { apps: { SWIPE: { pushOn: true } } },
+    );
+    host.name = 'app.neoqlick.com';
+    expect(await getPushState('SWIPE')).toMatchObject({
+      shared: true,
+      pushOn: true,
+      older: [{ id: '2' }],
+    });
+    host.name = 'swipe.neoqlick.com';
+    expect(await getPushState('SWIPE')).toMatchObject({ shared: false, older: [] });
   });
 });

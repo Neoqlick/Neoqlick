@@ -22,6 +22,7 @@ import {
 } from '@/lib/videochat-me';
 import { languageName } from '@/lib/videochat-options';
 import { BackToRoom, loadVideochatMe, RulesNotice, videochatMeMetadata } from './shell';
+import { onShellHost } from '@/lib/shell-request';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -174,7 +175,10 @@ export default async function VideochatMePage({ params }: PageProps) {
         </ul>
       </section>
 
-      <InstallApp className={`${styles.panel} ${cardStyles.install}`} />
+      {/* The app host has its own invitation, to install Neoqlick. */}
+      {(await onShellHost()) ? null : (
+        <InstallApp className={`${styles.panel} ${cardStyles.install}`} />
+      )}
       <div>
         <BackToRoom locale={locale} />
         <AccountSettingsLink locale={locale} />

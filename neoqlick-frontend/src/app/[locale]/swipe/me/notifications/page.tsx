@@ -3,10 +3,12 @@ import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
 import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { OlderDevices } from '@/components/notifications/OlderDevices';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { getPushState } from '@/lib/api/notifications';
 import { notificationsSectionAction } from '../../actions';
 import {
+  swipePushOffAction,
   swipePushStatusAction,
   swipePushSubscribeAction,
   swipePushUnsubscribeAction,
@@ -62,6 +64,9 @@ export default async function SwipeMeNotificationsPage({
             namespace="Swipe.push"
             subscribeAction={swipePushSubscribeAction}
             unsubscribeAction={swipePushUnsubscribeAction}
+            offAction={swipePushOffAction}
+            shared={push.shared}
+            older={<OlderDevices locale={locale} devices={push.older} />}
           />
         </section>
       ) : null}

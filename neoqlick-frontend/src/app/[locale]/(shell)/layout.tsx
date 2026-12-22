@@ -7,7 +7,7 @@ import { WebappProvider } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getCurrentUser } from '@/lib/auth/session';
 import { BRAND } from '@/lib/brand';
-import { onShellHost } from '@/lib/shell-request';
+import { installName, onShellHost } from '@/lib/shell-request';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -27,6 +27,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     robots: { index: false, follow: false },
     other: { rating: 'adult' },
     icons: BRAND.icons,
+    ...(await installName(BRAND.name)),
   };
 }
 

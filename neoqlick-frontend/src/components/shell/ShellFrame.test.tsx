@@ -44,7 +44,7 @@ vi.mock('./ShellBar', () => ({
 
 import { bellApp, ShellFrame } from './ShellFrame';
 
-const user = { name: 'Ana', username: 'ana_88', avatar: null } as AuthUser;
+const user = { id: 'u-1', name: 'Ana', username: 'ana_88', avatar: null } as AuthUser;
 async function frame(props: Partial<Parameters<typeof ShellFrame>[0]> = {}) {
   const element = (await ShellFrame({
     app: 'swipe',

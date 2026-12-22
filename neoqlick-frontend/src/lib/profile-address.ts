@@ -50,6 +50,8 @@ export const PAGE_ADDRESSES: readonly string[] = [
   'privacy',
   'register',
   'terms',
+  // The app host's own pages.
+  'chats',
   // The pages of the other apps' hosts (their profiles come later), planned ones included.
   'contacts',
   'archive',

@@ -10,6 +10,12 @@ import {
 
 export const adultAppSchema = z.enum(['CRUISING', 'SWIPE', 'VIDEOCHAT']);
 
+/**
+ * The website's server says a device is the app host's, from the host it answers on (never from the
+ * browser). Absent: an app's own host, as before the app host existed.
+ */
+const appHostSchema = z.boolean().default(false);
+
 const booleanQuery = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 /** `GET /notifications`: a cursor, never pages (the head of the list moves while it is read). */
@@ -113,12 +119,21 @@ export const subscribeSchema = z.object({
   locale: accountLocaleSchema,
   timeZone: timeZoneSchema.optional(),
   enableKinds: z.array(z.string().min(1).max(40)).max(10).optional(),
+  appHost: appHostSchema,
 });
 export type SubscribeInput = z.infer<typeof subscribeSchema>;
+
+/** `GET /notifications/push`: with `appHost=true` each device says whether it is the app host's. */
+export const devicesQuerySchema = z.object({ appHost: booleanQuery.optional() });
+export type DevicesQuery = z.infer<typeof devicesQuerySchema>;
 
 export const unsubscribeSchema = z.object({ endpoint: z.string().min(1).max(2_000) });
 export type UnsubscribeInput = z.infer<typeof unsubscribeSchema>;
 
+/** `POST /notifications/push/release`. */
+export const releaseDeviceSchema = z.object({ endpoint: endpointSchema });
+export type ReleaseDeviceInput = z.infer<typeof releaseDeviceSchema>;
+
 /** `POST /notifications/push/:app/check`: the endpoint is validated as the subscribe route does. */
-export const checkDeviceSchema = z.object({ endpoint: endpointSchema });
+export const checkDeviceSchema = z.object({ endpoint: endpointSchema, appHost: appHostSchema });
 export type CheckDeviceInput = z.infer<typeof checkDeviceSchema>;

@@ -1665,6 +1665,12 @@
       "errorTitle": "We couldn’t load your chats"
     }
   },
+  "Install": {
+    "title": "Install Neoqlick",
+    "ios": "Tap Share, then “Add to Home Screen”.",
+    "button": "Install",
+    "old": "Neoqlick is now one app. Install it and remove this one."
+  },
   "Notifications": {
     "bell": "Notifications",
     "bellUnread": "Notifications, {count, plural, one {# unread} other {# unread}}",
@@ -1730,7 +1736,11 @@
     },
     "push": {
       "offHere": "Push is on for your account, but off on this device.",
-      "enableHere": "Turn on for this device"
+      "enableHere": "Turn on for this device",
+      "iosShared": "On iPhone, install Neoqlick first: tap Share, then “Add to Home Screen”.",
+      "turnOff": "Turn off notifications",
+      "older": "Your older apps can notify you too. Stop them here:",
+      "olderStop": "Stop notifications"
     },
     "settings": {
       "appTitle": "{app}: notifications",
@@ -1738,7 +1748,7 @@
       "pushOff": "Push notifications are off for this app.",
       "pushTurnOff": "Turn off push for {app}",
       "pushTurnOnIn": "Turn on push for a device in {app}",
-      "pushOffDone": "Push is off and this app's devices were removed.",
+      "pushOffDone": "Push is off for this app.",
       "centre": "Show in the notification centre",
       "push": "Send a push to my devices",
       "mandatory": "Always shown: these are the team's decisions about your content, so only the push can be turned off.",

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isApiError } from '@/lib/api/errors';
 import { getUnreadCounts } from '@/lib/api/notifications';
-import { chatsUnreadOnce, onShellHost } from '@/lib/shell-request';
+import { chatsUnreadPoll, onShellHost } from '@/lib/shell-request';
 
 const PRIVATE = { 'Cache-Control': 'private, no-store' };
 /** The refusals passed through: not signed in, and slowed down. */
@@ -18,7 +18,7 @@ export async function GET(): Promise<NextResponse> {
   try {
     const [unread, chats] = await Promise.all([
       getUnreadCounts(),
-      chatsUnreadOnce().catch(() => null),
+      chatsUnreadPoll().catch(() => null),
     ]);
     return NextResponse.json({ app: unread.total, chats }, { headers: PRIVATE });
   } catch (error) {

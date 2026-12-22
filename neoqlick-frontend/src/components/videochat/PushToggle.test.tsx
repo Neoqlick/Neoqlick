@@ -29,6 +29,7 @@ vi.mock('@/components/ui/Button', () => ({
   ),
 }));
 vi.mock('@/app/[locale]/videochat/push-actions', () => ({
+  pushOffAction: vi.fn(),
   pushStatusAction: vi.fn(),
   pushSubscribeAction: vi.fn(),
   pushUnsubscribeAction: vi.fn(),
@@ -42,6 +43,8 @@ const unsubscribeBrowser = vi.fn();
 const status = vi.fn();
 const subscribe = vi.fn();
 const unsubscribe = vi.fn();
+const off = vi.fn();
+const register = vi.fn();
 
 function browser(subscribed: boolean) {
   const subscription = {
@@ -57,7 +60,10 @@ function browser(subscribed: boolean) {
     configurable: true,
     value: {
       getRegistration: async () => ({ pushManager: manager }),
-      register: async () => ({ pushManager: manager }),
+      register: async (script: string) => {
+        register(script);
+        return { pushManager: manager };
+      },
       ready: Promise.resolve(),
     },
   });
@@ -68,7 +74,7 @@ function browser(subscribed: boolean) {
   });
 }
 
-async function render(pushOn: boolean | null) {
+async function render(pushOn: boolean | null, shared = false) {
   await act(async () => {
     root.render(
       <PushToggle
@@ -78,6 +84,9 @@ async function render(pushOn: boolean | null) {
         statusAction={status}
         subscribeAction={subscribe}
         unsubscribeAction={unsubscribe}
+        shared={shared}
+        offAction={off}
+        older={<i>older devices</i>}
       />,
     );
   });
@@ -95,7 +104,8 @@ const press = async () => {
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  for (const mock of [unsubscribeBrowser, status, subscribe, unsubscribe]) mock.mockReset();
+  for (const mock of [unsubscribeBrowser, status, subscribe, unsubscribe, off, register])
+    mock.mockReset();
   subscribe.mockResolvedValue({ ok: true });
   unsubscribeBrowser.mockResolvedValue(true);
   container = document.createElement('div');
@@ -179,5 +189,61 @@ describe('the push toggle reconciles with the server by this browser’s own end
     await press();
     // Not a known "off": the first-enable offer is not made.
     expect(subscribe.mock.calls[0]![1]).toBe(false);
+  });
+});
+
+describe('on the app host, whose one subscription is the three apps’', () => {
+  it('keeps the subscription when this app is off: another app may be using it', async () => {
+    browser(true);
+    await render(false, true);
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
+    expect(text()).toContain('Videochat.push.enable');
+    expect(text()).not.toContain('older devices');
+  });
+
+  it('turns on with the app host’s worker and shows the older devices then', async () => {
+    browser(true);
+    await render(false, true);
+    await press();
+    expect(register).toHaveBeenCalledWith('/app-sw.js');
+    expect(text()).toContain('Videochat.push.on');
+    expect(text()).toContain('older devices');
+  });
+
+  it('turns this app off and leaves the browser and its stored device alone', async () => {
+    browser(true);
+    status.mockResolvedValue({ stored: true });
+    off.mockResolvedValue({ ok: true });
+    await render(true, true);
+    expect(text()).toContain('Notifications.push.turnOff');
+    await press();
+    expect(off).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
+    expect(text()).toContain('Videochat.push.enable');
+  });
+
+  it('stays on, with the error, when it could not be turned off', async () => {
+    browser(true);
+    status.mockResolvedValue({ stored: true });
+    off.mockResolvedValue({ ok: false });
+    await render(true, true);
+    await press();
+    expect(text()).toContain('Videochat.push.on');
+    expect(text()).toContain('Videochat.push.error');
+  });
+
+  it('a refused switch drops only a subscription it has just made', async () => {
+    subscribe.mockResolvedValue({ ok: false });
+    browser(true);
+    await render(false, true);
+    await press();
+    expect(text()).toContain('Videochat.push.error');
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
+    cleanup();
+    browser(false);
+    await render(false, true);
+    await press();
+    expect(unsubscribeBrowser).toHaveBeenCalledTimes(1);
   });
 });

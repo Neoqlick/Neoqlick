@@ -16,6 +16,7 @@ vi.mock('@/components/layout/AppSwitcherSlot', () => ({
     <span data-switcher data-user={String(props.user)} data-current={String(props.current)} />
   ),
 }));
+vi.mock('@/components/install/OldAppSlot', () => ({ OldAppSlot: () => <span data-old-app /> }));
 vi.mock('@/lib/env', () => ({ legalOwner: undefined }));
 vi.mock('@/lib/portal-links', () => ({
   neoqlickAccountUrl: () => 'https://account.neoqlick.com',
@@ -30,6 +31,13 @@ describe('PortalFrame', () => {
     const html = renderToStaticMarkup(await PortalFrame({ locale: 'es', children: null }));
     expect(html).toContain('data-user="null" data-current="null"');
     expect(html.indexOf('data-switcher')).toBeLessThan(html.indexOf('<main'));
+  });
+
+  it('has the notice for who installed it before Neoqlick was one app, not on the app host', async () => {
+    const portal = await PortalFrame({ locale: 'es', children: null });
+    expect(renderToStaticMarkup(portal)).toContain('data-old-app');
+    const shell = await PortalFrame({ locale: 'es', children: null, shell: true });
+    expect(renderToStaticMarkup(shell)).not.toContain('data-old-app');
   });
 
   it('shows the tagline in the footer, in English, away from the logo', async () => {

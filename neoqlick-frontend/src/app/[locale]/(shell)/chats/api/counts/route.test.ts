@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({ unread: vi.fn(), chats: vi.fn(), shell: true }))
 vi.mock('@/lib/api/notifications', () => ({ getUnreadCounts: api.unread }));
 vi.mock('@/lib/shell-request', () => ({
   onShellHost: async () => api.shell,
-  chatsUnreadOnce: api.chats,
+  chatsUnreadPoll: api.chats,
 }));
 
 beforeEach(() => {

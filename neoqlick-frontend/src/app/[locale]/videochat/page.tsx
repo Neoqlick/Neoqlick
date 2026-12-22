@@ -115,7 +115,8 @@ export default async function VideochatLandingPage({ params }: PageProps) {
           </AdultNotice>
         </PageHeader>
         {user ? null : <p className={landingStyles.note}>{t('accountNote')}</p>}
-        <InstallApp className={styles.install} />
+        {/* The app host has its own invitation, to install Neoqlick. */}
+        {(await onShellHost()) ? null : <InstallApp className={styles.install} />}
       </LandingHero>
 
       <LandingSteps title={t('howTitle')} steps={steps} />

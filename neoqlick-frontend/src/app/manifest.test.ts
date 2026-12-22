@@ -29,6 +29,8 @@ afterEach(() => {
 
 /** Each host, and what it installs as. */
 const HOSTS = [
+  // The one app people are asked to install: it names none of the three.
+  { host: 'app.neoqlick.com', id: '/neoqlick', name: 'Neoqlick', short: 'Neoqlick', start: '/' },
   { host: 'neoqlick.com', id: '/en', name: 'Neoqlick', short: 'Neoqlick', start: '/' },
   {
     host: 'account.neoqlick.com',
@@ -80,11 +82,9 @@ describe('the web app manifest', () => {
     expect(JSON.stringify(result)).not.toMatch(/codeqlick/i);
   });
 
-  it('is not there on the app host: 404, never the portal’s manifest', async () => {
+  it('names no app on the app host: the home screen shows the name', async () => {
     onHost('app.neoqlick.com');
-    await expect(manifest()).rejects.toMatchObject({
-      digest: expect.stringContaining('404') as string,
-    });
+    expect(JSON.stringify(await manifest())).not.toMatch(/cruising|swipe|video/i);
   });
 
   it('keeps the id every installed app already has', async () => {
@@ -95,6 +95,7 @@ describe('the web app manifest', () => {
       ids[host] = (await manifest()).id;
     }
     expect(ids).toEqual({
+      'app.neoqlick.com': '/neoqlick',
       'neoqlick.com': '/en',
       'account.neoqlick.com': '/en',
       'admin.neoqlick.com': '/en',

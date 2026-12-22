@@ -1,15 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import type { AppLocale } from '@/i18n/routing';
 import { Button } from '@/components/ui/Button';
 import {
+  pushOffAction,
   pushStatusAction,
   pushSubscribeAction,
   pushUnsubscribeAction,
 } from '@/app/[locale]/videochat/push-actions';
+import { withPushLock } from '@/lib/push-lock';
 import { isIosNotInstalled } from './pwa';
 
 type Subscription = {
@@ -37,6 +39,9 @@ function browserTimeZone(): string | undefined {
   }
 }
 
+/** The app host's worker, which the three apps share. */
+const SHARED_WORKER = '/app-sw.js';
+
 /** VAPID keys come base64url-encoded; pushManager.subscribe wants the raw bytes. */
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const base64 = (base64url + '='.repeat((4 - (base64url.length % 4)) % 4))
@@ -60,6 +65,10 @@ function supported(): boolean {
  * It reconciles with the server on load and never subscribes by itself: with the app's push on and
  * this browser's endpoint not stored for the account (asked of the server with the endpoint) it says "off on this device" and waits for the button; with
  * the app's push off it drops this browser's subscription and shows off.
+ *
+ * On the app host (`shared`) the browser has one subscription for the three apps, so this switch is
+ * the app's alone: off turns the app's push off and leaves the subscription, and nothing here drops
+ * one that another app may be using.
  */
 export function PushToggle({
   publicKey,
@@ -69,7 +78,10 @@ export function PushToggle({
   subscribeAction = pushSubscribeAction,
   unsubscribeAction = pushUnsubscribeAction,
   statusAction = pushStatusAction,
+  offAction = pushOffAction,
   pushOn,
+  shared = false,
+  older = null,
 }: {
   publicKey: string;
   locale: AppLocale;
@@ -82,6 +94,12 @@ export function PushToggle({
   unsubscribeAction?: (endpoint: string) => Promise<{ ok: boolean }>;
   /** Whether this exact endpoint is stored for the account and the app (null: could not tell). */
   statusAction?: (endpoint: string) => Promise<{ stored: boolean | null }>;
+  /** The page is on the app host, as the server says. */
+  shared?: boolean;
+  /** Turns the app's push off for the account: what off means on the app host. */
+  offAction?: () => Promise<{ ok: boolean }>;
+  /** Shown while push is on: the devices of the apps' own hosts, to remove. */
+  older?: ReactNode;
 }) {
   const t = useTranslations(namespace);
   const tn = useTranslations('Notifications.push');
@@ -112,8 +130,9 @@ export function PushToggle({
             : false;
           next = subscription && stored !== false ? 'on' : 'off';
         } else {
-          // Off for the account: this browser keeps no subscription of its own.
-          await subscription?.unsubscribe().catch(() => false);
+          // Off for the account: this browser keeps no subscription of its own (the app host's is
+          // the other apps' too).
+          if (!shared) await subscription?.unsubscribe().catch(() => false);
           next = 'off';
         }
       }
@@ -124,7 +143,7 @@ export function PushToggle({
     return () => {
       cancelled = true;
     };
-  }, [pushOn, statusAction]);
+  }, [pushOn, statusAction, shared]);
 
   async function enable() {
     setBusy(true);
@@ -132,33 +151,17 @@ export function PushToggle({
     try {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
-        setState(permission === 'denied' ? 'denied' : pushOn ? 'offHere' : 'off');
+        if (permission === 'denied') setState('denied');
         return;
       }
-      const registration = await navigator.serviceWorker.register(serviceWorker, { scope: '/' });
-      await navigator.serviceWorker.ready;
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: keyBytes(publicKey),
-        }));
-      const json = subscription.toJSON();
-      const result = await subscribeAction(
-        {
-          endpoint: json.endpoint ?? subscription.endpoint,
-          keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
-          locale,
-          timeZone: browserTimeZone(),
-        },
-        pushOn === false,
+      const registration = await navigator.serviceWorker.register(
+        shared ? SHARED_WORKER : serviceWorker,
+        { scope: '/' },
       );
-      if (!result.ok) {
-        await subscription.unsubscribe();
-        setError(true);
-        return;
-      }
-      setState('on');
+      await navigator.serviceWorker.ready;
+      const ok = await withPushLock(() => subscribe(registration));
+      if (ok) setState('on');
+      else setError(true);
     } catch {
       setError(true);
     } finally {
@@ -166,10 +169,39 @@ export function PushToggle({
     }
   }
 
+  /** Stores this browser's subscription, made now if there is none; false when it was refused. */
+  async function subscribe(registration: ServiceWorkerRegistration): Promise<boolean> {
+    const existing = await registration.pushManager.getSubscription();
+    const subscription =
+      existing ??
+      (await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: keyBytes(publicKey),
+      }));
+    const json = subscription.toJSON();
+    const result = await subscribeAction(
+      {
+        endpoint: json.endpoint ?? subscription.endpoint,
+        keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
+        locale,
+        timeZone: browserTimeZone(),
+      },
+      pushOn === false,
+    );
+    // One that was there before may be another app's device on the app host.
+    if (!result.ok && (!shared || !existing)) await subscription.unsubscribe();
+    return result.ok;
+  }
+
   async function disable() {
     setBusy(true);
     setError(false);
     try {
+      if (shared) {
+        if ((await offAction()).ok) setState('off');
+        else setError(true);
+        return;
+      }
       const registration = await navigator.serviceWorker.getRegistration('/');
       const subscription = await registration?.pushManager.getSubscription();
       if (subscription) {
@@ -190,7 +222,7 @@ export function PushToggle({
       {state === 'on' ? <p>{t('on')}</p> : null}
       {state === 'offHere' ? <p>{tn('offHere')}</p> : null}
       {state === 'unsupported' ? <p>{t('unsupported')}</p> : null}
-      {state === 'ios' ? <p>{t('iosInstall')}</p> : null}
+      {state === 'ios' ? <p>{shared ? tn('iosShared') : t('iosInstall')}</p> : null}
       {state === 'denied' ? <p>{t('denied')}</p> : null}
       {error ? <Alert tone="error">{t('error')}</Alert> : null}
       {state === 'off' || state === 'offHere' ? (
@@ -200,9 +232,10 @@ export function PushToggle({
       ) : null}
       {state === 'on' ? (
         <Button type="button" variant="secondary" onClick={disable} disabled={busy}>
-          {busy ? t('working') : t('disable')}
+          {busy ? t('working') : shared ? tn('turnOff') : t('disable')}
         </Button>
       ) : null}
+      {state === 'on' ? older : null}
     </div>
   );
 }

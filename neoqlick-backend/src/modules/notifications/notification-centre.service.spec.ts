@@ -58,6 +58,7 @@ describe('NotificationCentreService.subscribe', () => {
         p256dh: 'p',
         auth: 'a',
         originApp: 'CRUISING',
+        appHost: false,
         locale: 'ES',
       },
       enableKinds: [],
@@ -212,7 +213,9 @@ describe('NotificationCentreService.deviceStored', () => {
     await expect(t.service.deviceStored(ME, 'SWIPE', input.endpoint)).resolves.toEqual({
       stored: true,
     });
-    expect(t.devices.holdsDevice).toHaveBeenCalledWith(ME, 'SWIPE', input.endpoint);
+    expect(t.devices.holdsDevice).toHaveBeenCalledWith(ME, 'SWIPE', input.endpoint, false);
+    await t.service.deviceStored(ME, 'SWIPE', input.endpoint, true);
+    expect(t.devices.holdsDevice).toHaveBeenLastCalledWith(ME, 'SWIPE', input.endpoint, true);
   });
 
   it('answers false when nothing is stored, with no standing or server check', async () => {

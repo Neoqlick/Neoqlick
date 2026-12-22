@@ -183,6 +183,36 @@ describe('client messages of each host', () => {
   });
 });
 
+describe('client messages of the three apps on the app host', () => {
+  // There the frame is the app host's: no `AppHeader`, whose switcher needs the rest of the base.
+  const HEADER = join(SRC, 'components', 'layout', 'AppHeader.tsx');
+
+  it.each(['cruising', 'swipe', 'videochat'] as const)(
+    '%s: the smaller base covers what its pages read',
+    (app) => {
+      const seen = new Set<string>();
+      const queue = allSourceFiles(join(LOCALE_DIR, app));
+      while (queue.length > 0) {
+        const file = queue.pop()!;
+        if (seen.has(file) || file === SHELL_FRAME || file === HEADER) continue;
+        seen.add(file);
+        queue.push(...imports(file));
+      }
+      const inBrowser = closure([...seen].filter((f) => /^\s*['"]use client['"]/.test(read(f))));
+      const own = app === 'swipe' ? APP_NAMESPACES.swipeCompose : [];
+      const handed = [...SHELL_BASE_NAMESPACES, ...APP_NAMESPACES[app], ...own];
+      const missing = [...inBrowser].flatMap((file) =>
+        namespacesRead(file)
+          .filter((ns) => !covers(handed, ns))
+          .map((ns) => `${ns} in ${file.slice(SRC.length)}`),
+      );
+      expect(missing).toEqual([]);
+      // And the layout hands that base.
+      expect(read(join(LOCALE_DIR, app, 'layout.tsx'))).toContain('base={SHELL_BASE_NAMESPACES}');
+    },
+  );
+});
+
 describe('client messages of the app host’s frame', () => {
   const reachable = closure([SHELL_FRAME]);
   const inBrowser = closure([...reachable].filter((f) => /^\s*['"]use client['"]/.test(read(f))));

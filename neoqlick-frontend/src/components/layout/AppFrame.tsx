@@ -8,11 +8,14 @@ import { Page } from '@/components/ui/Page';
  */
 export function AppFrame({
   header,
+  notice,
   footer,
   tabbar,
   children,
 }: {
   header: ReactNode;
+  /** One line under the header: the notice of an installed older app. */
+  notice?: ReactNode;
   footer: ReactNode;
   /** A bottom bar under 64rem (Swipe's tabs); the frame leaves room for it. */
   tabbar?: ReactNode;
@@ -21,6 +24,7 @@ export function AppFrame({
   return (
     <div className={tabbar ? `${styles.frame} ${styles.withTabbar}` : styles.frame}>
       {header}
+      {notice}
       <main className={styles.main}>
         <Page width="wide">{children}</Page>
       </main>

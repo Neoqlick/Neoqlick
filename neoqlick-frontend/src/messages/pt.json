@@ -237,6 +237,12 @@
       "errorTitle": "Não conseguimos carregar os teus chats"
     }
   },
+  "Install": {
+    "title": "Instala o Neoqlick",
+    "ios": "Toca em Partilhar e depois em «Adicionar ao ecrã principal».",
+    "button": "Instalar",
+    "old": "O Neoqlick agora é uma só app. Instala-a e remove esta."
+  },
   "Notifications": {
     "bell": "Notificações",
     "bellUnread": "Notificações, {count, plural, one {# por ler} other {# por ler}}",
@@ -302,7 +308,11 @@
     },
     "push": {
       "offHere": "O push está ativo na tua conta, mas desativado neste dispositivo.",
-      "enableHere": "Ativar neste dispositivo"
+      "enableHere": "Ativar neste dispositivo",
+      "iosShared": "No iPhone, instala primeiro o Neoqlick: toca em Partilhar e depois em «Adicionar ao ecrã principal».",
+      "turnOff": "Desativar as notificações",
+      "older": "As tuas apps antigas também te podem enviar notificações. Para-as aqui:",
+      "olderStop": "Parar as notificações"
     },
     "settings": {
       "appTitle": "{app}: notificações",
@@ -310,7 +320,7 @@
       "pushOff": "As notificações push estão desativadas para esta app.",
       "pushTurnOff": "Desativar o push de {app}",
       "pushTurnOnIn": "Ativar o push de um dispositivo em {app}",
-      "pushOffDone": "O push está desativado e os dispositivos desta app foram removidos.",
+      "pushOffDone": "O push está desativado nesta app.",
       "centre": "Mostrar no centro de notificações",
       "push": "Enviar um push para os meus dispositivos",
       "mandatory": "Mostrada sempre: são decisões da equipa sobre o teu conteúdo, por isso só se pode desativar o push.",

@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/brand/Logo';
+import { OldAppSlot } from '@/components/install/OldAppSlot';
 import { AppSwitcherSlot } from '@/components/layout/AppSwitcherSlot';
 import { LocaleSwitcher } from '@/components/layout/LocaleSwitcher';
 import footer from '@/components/layout/AppFrame.module.css';
@@ -69,6 +70,7 @@ export async function PortalFrame({
           <LocaleSwitcher locales={CRUISING_LOCALES} />
         </div>
       </header>
+      {shell ? null : <OldAppSlot locale={locale} />}
       <main id="main" className={styles.main}>
         {children}
       </main>

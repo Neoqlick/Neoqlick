@@ -2574,15 +2574,18 @@ model AdultCall {
 }
 
 /// A browser's Web Push subscription, shared by the three apps. It belongs to the service worker of
-/// one app's host (`originApp`), and a notification of an app goes only to the devices of that
-/// origin. At most 10 a person; deleted when the push service answers 404 or 410.
+/// one host: an app's own (`originApp`), whose devices receive that app only, or the app host
+/// (`appHost`), whose devices receive the three. At most 10 a person; deleted when the push service answers 404 or 410.
 model PushSubscription {
   id             String    @id @default(uuid()) @db.Uuid
   userId         String    @map("user_id") @db.Uuid
   endpoint       String    @unique
   p256dh         String
   auth           String
+  /// The app whose host made it; on the app host, the app whose switch was turned on when it was made.
   originApp      AdultApp  @map("origin_app")
+  /// Made by the app host's worker, which the three apps share.
+  appHost        Boolean   @default(false) @map("app_host")
   /// The account's language when it subscribed: the language of the generic push text.
   locale         Locale
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

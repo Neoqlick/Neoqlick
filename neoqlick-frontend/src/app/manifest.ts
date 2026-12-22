@@ -1,6 +1,5 @@
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
-import { notFound } from 'next/navigation';
 import { NEOQLICK_APP_ICONS, BRAND } from '@/lib/brand';
 import { classifyHost } from '@/lib/hosts';
 import { NEOQLICK_TAGLINE } from '@/lib/neoqlick-tagline';
@@ -52,6 +51,15 @@ const APPS: Record<Webapp, AppManifest> = {
   },
 };
 
+/** The app host: the one app to install. It names none of the three, and opens Discover. */
+const SHELL: AppManifest = {
+  id: '/neoqlick',
+  name: 'Neoqlick',
+  short_name: 'Neoqlick',
+  description: 'Neoqlick, for adults only (18+).',
+  start_url: '/',
+};
+
 const ACCOUNT: AppManifest = {
   id: PORTAL_ID,
   name: 'Neoqlick Account',
@@ -80,15 +88,22 @@ const PORTAL: AppManifest = {
  * The installable app's description, per host: each app on its own host, the account and the
  * admin panel on theirs, and Neoqlick's own everywhere else. The colours come from the brand: the
  * window is violet, the splash is the light surface (the site is light only), and the icons are
- * the mark on night. The app host is not installable yet: it answers 404, never the portal's.
+ * the mark on night. The app host is the one people are asked to install.
  */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const incoming = await headers();
   const host = incoming.get('x-forwarded-host')?.split(',')[0]?.trim() || incoming.get('host');
   const app = webappForHost(host);
   const kind = classifyHost(host).kind;
-  if (kind === 'shell') notFound();
-  const own = app ? APPS[app] : kind === 'account' ? ACCOUNT : kind === 'admin' ? ADMIN : PORTAL;
+  const own = app
+    ? APPS[app]
+    : kind === 'shell'
+      ? SHELL
+      : kind === 'account'
+        ? ACCOUNT
+        : kind === 'admin'
+          ? ADMIN
+          : PORTAL;
   return {
     ...own,
     scope: '/',
