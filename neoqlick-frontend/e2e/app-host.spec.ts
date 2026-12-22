@@ -155,7 +155,7 @@ test('the app host has no sitemap, panel or app’s worker, and blocks no crawle
     '/sitemap.xml',
     '/swipe-sw.js',
     '/es/admin',
-    '/es/deck',
+    '/es/notifications',
     '/es/shell_nobody',
     '/swipe/ws',
   ]) {

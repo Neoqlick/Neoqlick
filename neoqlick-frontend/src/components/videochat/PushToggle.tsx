@@ -11,6 +11,7 @@ import {
   pushSubscribeAction,
   pushUnsubscribeAction,
 } from '@/app/[locale]/videochat/push-actions';
+import { withPushLock } from '@/lib/push-lock';
 import { isIosNotInstalled } from './pwa';
 
 type Subscription = {
@@ -158,35 +159,38 @@ export function PushToggle({
         { scope: '/' },
       );
       await navigator.serviceWorker.ready;
-      const existing = await registration.pushManager.getSubscription();
-      const subscription =
-        existing ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: keyBytes(publicKey),
-        }));
-      const json = subscription.toJSON();
-      const result = await subscribeAction(
-        {
-          endpoint: json.endpoint ?? subscription.endpoint,
-          keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
-          locale,
-          timeZone: browserTimeZone(),
-        },
-        pushOn === false,
-      );
-      if (!result.ok) {
-        // One that was there before may be another app's device on the app host.
-        if (!shared || !existing) await subscription.unsubscribe();
-        setError(true);
-        return;
-      }
-      setState('on');
+      const ok = await withPushLock(() => subscribe(registration));
+      if (ok) setState('on');
+      else setError(true);
     } catch {
       setError(true);
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Stores this browser's subscription, made now if there is none; false when it was refused. */
+  async function subscribe(registration: ServiceWorkerRegistration): Promise<boolean> {
+    const existing = await registration.pushManager.getSubscription();
+    const subscription =
+      existing ??
+      (await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: keyBytes(publicKey),
+      }));
+    const json = subscription.toJSON();
+    const result = await subscribeAction(
+      {
+        endpoint: json.endpoint ?? subscription.endpoint,
+        keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
+        locale,
+        timeZone: browserTimeZone(),
+      },
+      pushOn === false,
+    );
+    // One that was there before may be another app's device on the app host.
+    if (!result.ok && (!shared || !existing)) await subscription.unsubscribe();
+    return result.ok;
   }
 
   async function disable() {

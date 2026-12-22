@@ -1,11 +1,13 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { shellPushForgetAction } from '@/app/[locale]/(shell)/push-actions';
+import { createHash } from 'node:crypto';
+import { shellPushForgetAction, shellPushReleaseAction } from '@/app/[locale]/(shell)/push-actions';
 import { Logo } from '@/components/brand/Logo';
 import { InstallNeoqlick } from '@/components/install/InstallNeoqlick';
 import { AppMenu } from '@/components/layout/AppMenu';
 import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { PushOwner } from '@/components/notifications/PushOwner';
 import { PushSignOut } from '@/components/notifications/PushSignOut';
 import { Page } from '@/components/ui/Page';
 import { ClientMessages } from '@/i18n/ClientMessages';
@@ -32,6 +34,9 @@ type ShellFrameProps = {
   verified?: boolean;
   children: ReactNode;
 };
+
+/** Tells one account from another in the browser without saying which it is. */
+const markOf = (id: string) => createHash('sha256').update(id).digest('base64url').slice(0, 12);
 
 /**
  * The bell's app on the app host: the page's own when the person has entered it, else the first
@@ -72,7 +77,12 @@ export async function ShellFrame({
   return (
     <div className={styles.frame}>
       <AppServiceWorker script="/app-sw.js" />
-      {user ? <PushSignOut unsubscribeAction={shellPushForgetAction} /> : null}
+      {user ? (
+        <>
+          <PushSignOut unsubscribeAction={shellPushForgetAction} />
+          <PushOwner account={markOf(user.id)} releaseAction={shellPushReleaseAction} />
+        </>
+      ) : null}
       <ClientMessages base={SHELL_BASE_NAMESPACES} extra={SHELL_NAMESPACES}>
         <header className={styles.header} data-shell-header="">
           <a href={`/${locale}${SHELL_HOME}`} className={styles.home} aria-label={t('homeLabel')}>

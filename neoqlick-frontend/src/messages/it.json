@@ -311,7 +311,8 @@
       "enableHere": "Attiva su questo dispositivo",
       "iosShared": "Su iPhone, installa prima Neoqlick: tocca Condividi e poi «Aggiungi alla schermata Home».",
       "turnOff": "Disattiva le notifiche",
-      "older": "Potresti ricevere notifiche doppie. Rimuovi le vecchie app che non usi:"
+      "older": "Anche le tue vecchie app possono inviarti notifiche. Interrompile qui:",
+      "olderStop": "Interrompi le notifiche"
     },
     "settings": {
       "appTitle": "{app}: notifiche",

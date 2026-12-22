@@ -10,7 +10,7 @@ import matrix from './NotificationsMatrix.module.css';
 
 /**
  * On the app host, with push on: the devices the person has from the apps' own hosts, each with its
- * "Remove". A page cannot tell which of them are this same browser, so the person chooses.
+ * button that stops them. A page cannot tell which of them are this same browser, so the person chooses.
  */
 export async function OlderDevices({
   locale,
@@ -37,7 +37,7 @@ export async function OlderDevices({
               <p>{name}</p>
               <ActionForm action={removeDeviceAction.bind(null, locale, device.id)}>
                 <SubmitButton variant="secondary" size="sm" pendingLabel={tc('saving')}>
-                  {t('settings.remove')}
+                  {t('push.olderStop')}
                   <span className="visually-hidden"> {name}</span>
                 </SubmitButton>
               </ActionForm>

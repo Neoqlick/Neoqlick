@@ -37,6 +37,49 @@ export const HANDLER_SEGMENTS: Readonly<Record<Webapp, readonly string[]>> = {
 };
 
 /**
+ * The page folders that only one of the three apps has, by app: a short address in one of them
+ * (`/es/matches`) says which app it is of. A folder two apps share (`me`, `rules`, `notifications`…)
+ * is in none, and neither is `create`, a page of this host. A test reads the route folders.
+ */
+export const OWN_SEGMENTS: Readonly<Record<Webapp, readonly string[]>> = {
+  cruising: [
+    'favorites',
+    'health',
+    'map',
+    'meetups',
+    'members',
+    'messages',
+    'my-spots',
+    'new',
+    'places',
+    'rooms',
+    'spots',
+    'trips',
+  ],
+  swipe: [
+    'archive',
+    'deck',
+    'flash',
+    'highlight',
+    'live',
+    'matches',
+    'my-flashes',
+    'notices',
+    'now',
+    'people',
+    'photos',
+  ],
+  videochat: [
+    'contacts',
+    'gay-video-chat',
+    'random-video-chat',
+    'room',
+    'safe-video-chat',
+    'settings',
+  ],
+};
+
+/**
  * Whether an address of the app host is a page of an app or one of its own. Every one of them asks to sign in, also
  * those that are public on the app's own host (the map, the rules).
  */
@@ -53,11 +96,18 @@ export function isShellPage(pathname: string): boolean {
  * - the home is Discover (temporary: what the host opens with may change);
  * - the account's pages go to the account host, the portal's sections to the portal, and the
  *   moderation panel is not here;
- * - anything else is left to the routes: a 404. A short address of an app (`/es/deck`) or a
- *   username alone does not say which app it is of, so neither exists here.
+ * - a short address that only one app has (`/es/matches`) goes to that app's folder, temporarily:
+ *   a push stored by an API older than this host opens those;
+ * - anything else is left to the routes: a 404. An address two apps share (`/es/me`) or a username
+ *   alone does not say which app it is of, so neither exists here.
  * Paths without a locale are left to next-intl, which adds it first.
  */
-export function routeShell(pathname: string, host: string, protocol: string): WebappRoute {
+export function routeShell(
+  pathname: string,
+  host: string,
+  protocol: string,
+  navigation = true,
+): WebappRoute {
   // Nginx sends these to the API before they get here (`appSocketPath`): never a page.
   if (SOCKET_PATHS.includes(pathname)) return { action: 'notFound' };
   const prefix = localeOf(pathname);
@@ -79,6 +129,10 @@ export function routeShell(pathname: string, host: string, protocol: string): We
   }
   if (SITE_SECTIONS.includes(section)) {
     return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
+  }
+  const owner = WEBAPPS.find((app) => OWN_SEGMENTS[app].includes(section));
+  if (owner && navigation) {
+    return { action: 'redirect', to: `/${locale}/${owner}${rest}`, temporary: true };
   }
   return { action: 'pass' };
 }

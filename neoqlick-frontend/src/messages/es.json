@@ -1739,7 +1739,8 @@
       "enableHere": "Activar en este dispositivo",
       "iosShared": "En iPhone, primero instala Neoqlick: toca Compartir y luego «Añadir a pantalla de inicio».",
       "turnOff": "Desactivar las notificaciones",
-      "older": "Puede que te lleguen avisos repetidos. Quita las apps antiguas que no uses:"
+      "older": "Tus apps antiguas también pueden avisarte. Deja de recibir sus avisos aquí:",
+      "olderStop": "Dejar de recibir avisos"
     },
     "settings": {
       "appTitle": "{app}: notificaciones",

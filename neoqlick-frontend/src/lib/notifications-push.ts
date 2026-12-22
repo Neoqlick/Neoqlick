@@ -2,6 +2,7 @@ import 'server-only';
 import {
   checkPushDevice,
   patchNotificationPreferences,
+  releasePushDevice,
   subscribePush,
   unsubscribePush,
 } from '@/lib/api/notifications';
@@ -83,6 +84,23 @@ export async function unsubscribeDevice(endpoint: unknown): Promise<{ ok: boolea
     return { ok: true };
   } catch {
     return { ok: false };
+  }
+}
+
+/**
+ * On the app host, lets go of a subscription the last account left in this browser. `released` is
+ * null when it could not be told (another host, no session, throttled, an API that does not know
+ * the route): the browser then keeps what it has.
+ */
+export async function releaseSharedDevice(
+  endpoint: unknown,
+): Promise<{ released: boolean | null }> {
+  const parsed = pushEndpointSchema.safeParse(endpoint);
+  if (!parsed.success || !(await fromAppHost())) return { released: null };
+  try {
+    return { released: await releasePushDevice(parsed.data) };
+  } catch {
+    return { released: null };
   }
 }
 

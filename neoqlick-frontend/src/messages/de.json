@@ -311,7 +311,8 @@
       "enableHere": "Auf diesem Gerät einschalten",
       "iosShared": "Auf dem iPhone installiere zuerst Neoqlick: Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
       "turnOff": "Benachrichtigungen ausschalten",
-      "older": "Vielleicht bekommst du Benachrichtigungen doppelt. Entferne alte Apps, die du nicht nutzt:"
+      "older": "Deine alten Apps können dich auch benachrichtigen. Hier stellst du das ab:",
+      "olderStop": "Benachrichtigungen beenden"
     },
     "settings": {
       "appTitle": "{app}: Benachrichtigungen",

@@ -3,7 +3,7 @@
  * `/app-sw.js` is served by `src/app/app-sw.js/route.ts`, which puts the build's id where
  * `__BUILD_ID__` is, so every build is a new worker with its own cache and the old ones are deleted when it takes over. It has
  * the shape of the three apps' workers, with two differences: the offline page speaks the language
- * of the address, and a push never takes a window out of a call or a broadcast.
+ * of the address, and a push never takes a window out of a call, a broadcast or unsaved work.
  * - Shows a push's title and body and nothing else (the text never names the app, a person or the
  *   content) and opens the page its url names on this origin, or the host's home.
  * - Keeps the offline page, the icons and the build's static files (`/_next/static/`, named by
@@ -145,11 +145,23 @@ function pathOf(value) {
 }
 
 /**
- * The pages with a camera or a microphone on: the video chat's room, a Live and a call. Sending
- * such a window elsewhere would end it with nobody asked, so a push opens another one.
+ * The pages a push never takes away from the person, who was asked nothing: those with a camera or a
+ * microphone on (the video chat's room, a Live, a call) and those with work that is not saved or a
+ * file on its way (the Flash composer, a place being written, photos, videos and the verification's
+ * photo). Another window is opened instead. The forms of a profile ask by themselves before they are
+ * left.
  */
-const IN_A_CALL =
-  /^\/[a-z-]+\/(videochat\/room|swipe\/live\/[^/]+|(swipe\/matches|cruising\/messages)\/[^/]+\/call)\/?$/;
+const KEPT = [
+  'videochat/room',
+  'swipe/live/[^/]+',
+  '(swipe/matches|cruising/messages)/[^/]+/call',
+  'swipe/create',
+  'swipe/photos',
+  'cruising/new',
+  'cruising/my-spots/[^/]+',
+  'cruising/me/media',
+  '(cruising|swipe|videochat)/me/verification',
+].map((page) => new RegExp(`^/[a-z-]+/${page}/?$`));
 
 self.addEventListener('push', (event) => {
   let data = {};
@@ -181,11 +193,11 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const own = windows.filter((client) => new URL(client.url).origin === self.location.origin);
-      const inCall = (client) => IN_A_CALL.test(new URL(client.url).pathname);
-      // The very call the push is about, already open: only shown.
-      const same = own.find((client) => client.url === url && inCall(client));
+      const kept = (client) => KEPT.some((page) => page.test(new URL(client.url).pathname));
+      // The very page the push is about, already open (a call): only shown.
+      const same = own.find((client) => client.url === url && kept(client));
       if (same) return same.focus();
-      const open = own.find((client) => !inCall(client));
+      const open = own.find((client) => !kept(client));
       if (!open) return self.clients.openWindow(url);
       // A window this worker does not control yet cannot be sent anywhere.
       return open.navigate(url).then(

@@ -190,6 +190,12 @@ describe('the app host’s worker, which the three apps share', () => {
     ['going live', '/pt-br/swipe/live/go'],
     ['a call of a match', '/es/swipe/matches/m1/call'],
     ['a call of a conversation', '/es/cruising/messages/c1/call?x=1'],
+    ['the Flash composer', '/pt-br/swipe/create'],
+    ['the photos of Swipe', '/es/swipe/photos'],
+    ['a place being proposed', '/es/cruising/new'],
+    ['a place being edited', '/es/cruising/my-spots/s1'],
+    ['the photos and videos of Cruising', '/es/cruising/me/media'],
+    ['the verification', '/es/videochat/me/verification'],
   ])('leaves a window in %s alone and opens another', async (_name, path) => {
     const worker = load('app-sw-source.js', origin);
     await worker.click('/es/swipe/matches', [{ url: `${origin}${path}` }]);
@@ -202,6 +208,15 @@ describe('the app host’s worker, which the three apps share', () => {
     ]);
     expect(worker.navigated).toEqual([`${origin}/es/swipe/matches`]);
   });
+
+  it.each(['/es/swipe/deck', '/es/swipe/matches/m1', '/es/cruising/my-spots', '/es/create'])(
+    'uses the window at %s',
+    async (path) => {
+      const worker = load('app-sw-source.js', origin);
+      await worker.click('/es/chats', [{ url: `${origin}${path}` }]);
+      expect(worker.navigated).toEqual([`${origin}/es/chats`]);
+    },
+  );
 
   it('only shows the window of the call the push is about', async () => {
     const worker = load('app-sw-source.js', origin);

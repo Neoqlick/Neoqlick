@@ -450,14 +450,14 @@ test.describe('push', () => {
       await expect(off(page)).toBeVisible();
       for (const size of SIZES) {
         await page.setViewportSize(size);
-        const remove = page.getByRole('button', { name: /^Quitar/ });
+        const remove = page.getByRole('button', { name: /^Dejar de recibir avisos/ });
         await expect(remove).toHaveCount(1);
         await remove.scrollIntoViewIfNeeded();
         await expect(remove).toBeInViewport({ ratio: 1 });
         expect(await overflow(page), `${size.width}px`).toEqual([]);
       }
-      await page.getByRole('button', { name: /^Quitar/ }).click();
-      await expect(page.getByRole('button', { name: /^Quitar/ })).toHaveCount(0);
+      await page.getByRole('button', { name: /^Dejar de recibir avisos/ }).click();
+      await expect(page.getByRole('button', { name: /^Dejar de recibir avisos/ })).toHaveCount(0);
       await expect(off(page)).toBeVisible();
       await expect
         .poll(async () => (await devices(request)).devices.map((d) => d.appHost))
@@ -487,6 +487,52 @@ test.describe('push', () => {
       expect((await devices(request)).devices).toEqual([]);
     } finally {
       await context.close();
+    }
+  });
+
+  test('a browser that changes account stops the last person’s notifications, and keeps one’s own', async ({
+    browser,
+    request,
+  }) => {
+    const { publicKey } = await devices(request);
+    test.skip(!process.env.CI && publicKey === null, 'the API has no VAPID keys');
+    const tag = runTag();
+    const ben = {
+      name: 'ben',
+      username: `ben_${tag}`,
+      email: `e2e-install-ben-${tag}@neoqlick.test`,
+      password: `install-pass-${tag}-0`,
+    };
+    const token = await createNeoqlickUser(request, ben);
+    const { context, page } = await as(browser);
+    await withPush(context);
+    const asked: string[] = [];
+    page.on('request', (sent) => {
+      if (sent.method() === 'POST' && sent.postData()?.includes('push.example.test')) {
+        asked.push(new URL(sent.url()).pathname);
+      }
+    });
+    const subscribed = () => page.evaluate(() => localStorage.getItem('e2e.push'));
+    try {
+      await page.goto(`${app}${SWITCH.swipe.path}`);
+      await page.getByRole('button', { name: /^Activar/ }).click();
+      await expect(off(page)).toBeVisible();
+      // Her own pages ask once and keep it.
+      asked.length = 0;
+      for (const path of ['/es/chats', '/es/create', '/es/chats']) {
+        await page.goto(`${app}${path}`, { waitUntil: 'networkidle' });
+      }
+      expect(asked).toEqual(['/es/chats']);
+      expect(await subscribed()).not.toBeNull();
+
+      // Ben signs in here and Ana never signed out: the first page he opens lets hers go.
+      await context.addCookies([{ name: 'cq_at', value: token, url: app, httpOnly: true }]);
+      await page.goto(`${app}/es/chats`);
+      await expect.poll(subscribed).toBeNull();
+      expect((await devices(request)).devices.filter((d) => d.appHost)).toEqual([]);
+    } finally {
+      await context.close();
+      await deleteNeoqlickUser(request, ben);
     }
   });
 });

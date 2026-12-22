@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { shellPushForgetAction } from '@/app/[locale]/(shell)/push-actions';
+import { shellPushForgetAction, shellPushReleaseAction } from '@/app/[locale]/(shell)/push-actions';
 import {
   cruisingPushOffAction,
   cruisingPushStatusAction,
@@ -209,6 +209,23 @@ describe('the switches on the app host', () => {
     client.apiFetch.mockResolvedValue({ stored: true });
     await swipePushStatusAction(ENDPOINT);
     expect(client.apiFetch.mock.calls[0]![1].body).toEqual({ endpoint: ENDPOINT, appHost: true });
+  });
+
+  it('lets a subscription of another account go only on the app host, and says when it cannot tell', async () => {
+    client.apiFetch.mockResolvedValue({ released: true });
+    host.name = 'swipe.neoqlick.com';
+    expect(await shellPushReleaseAction(ENDPOINT)).toEqual({ released: null });
+    expect(client.apiFetch).not.toHaveBeenCalled();
+    host.name = 'app.neoqlick.com';
+    expect(await shellPushReleaseAction('javascript:1')).toEqual({ released: null });
+    expect(await shellPushReleaseAction(ENDPOINT)).toEqual({ released: true });
+    expect(client.apiFetch).toHaveBeenCalledWith(
+      '/notifications/push/release',
+      expect.objectContaining({ method: 'POST', body: { endpoint: ENDPOINT } }),
+    );
+    // An API that has no such route: the browser keeps what it has.
+    client.apiFetch.mockRejectedValue(new Error('404'));
+    expect(await shellPushReleaseAction(ENDPOINT)).toEqual({ released: null });
   });
 
   it('knows the older devices on the app host, and none on an app’s own', async () => {

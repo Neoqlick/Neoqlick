@@ -1739,7 +1739,8 @@
       "enableHere": "Turn on for this device",
       "iosShared": "On iPhone, install Neoqlick first: tap Share, then “Add to Home Screen”.",
       "turnOff": "Turn off notifications",
-      "older": "You may get notifications twice. Remove the old apps you don’t use:"
+      "older": "Your older apps can notify you too. Stop them here:",
+      "olderStop": "Stop notifications"
     },
     "settings": {
       "appTitle": "{app}: notifications",

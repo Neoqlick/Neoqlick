@@ -158,6 +158,20 @@ export function unsubscribePush(endpoint: string): Promise<void> {
   });
 }
 
+/**
+ * Whether this browser's endpoint is not the caller's; another account's device with it is deleted
+ * (`POST /notifications/push/release`).
+ */
+export async function releasePushDevice(endpoint: string): Promise<boolean> {
+  const result = await apiFetch<{ released: boolean }>('/notifications/push/release', {
+    method: 'POST',
+    body: { endpoint },
+    auth: 'required',
+    cache: 'no-store',
+  });
+  return result.released === true;
+}
+
 export function removePushDevice(id: string): Promise<void> {
   return apiFetch(`/notifications/push/${encodeURIComponent(id)}`, {
     method: 'DELETE',
