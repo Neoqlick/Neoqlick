@@ -130,6 +130,10 @@ export type DevicesQuery = z.infer<typeof devicesQuerySchema>;
 export const unsubscribeSchema = z.object({ endpoint: z.string().min(1).max(2_000) });
 export type UnsubscribeInput = z.infer<typeof unsubscribeSchema>;
 
+/** `POST /notifications/push/release`. */
+export const releaseDeviceSchema = z.object({ endpoint: endpointSchema });
+export type ReleaseDeviceInput = z.infer<typeof releaseDeviceSchema>;
+
 /** `POST /notifications/push/:app/check`: the endpoint is validated as the subscribe route does. */
 export const checkDeviceSchema = z.object({ endpoint: endpointSchema, appHost: appHostSchema });
 export type CheckDeviceInput = z.infer<typeof checkDeviceSchema>;

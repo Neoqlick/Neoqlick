@@ -23,6 +23,9 @@ const subscription = (name: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+/** An hour of the day as the settings take it. */
+const hh = (value: number) => `${String((value + 24) % 24).padStart(2, '0')}:00`;
+
 describe('Push devices of the app host (e2e)', () => {
   let h: Harness;
   let push: NotificationPushService;
@@ -104,6 +107,12 @@ describe('Push devices of the app host (e2e)', () => {
       await push.notify({ userId: who.id, app, kind, data: {} });
     }
     return sent.map((one) => `${one.device} ${one.url}`).toSorted();
+  };
+
+  /** Something a person of their own does to `who` in Swipe. */
+  const fromSomeone = async (who: Member) => {
+    const from = await h.member('Someone');
+    return { userId: who.id, app: 'SWIPE' as const, actorId: from.id };
   };
 
   it('is one device for two apps, each with its own switch, and opens the page of its host', async () => {
@@ -250,6 +259,81 @@ describe('Push devices of the app host (e2e)', () => {
     // Nothing of the first account is left in it, not even the app it had turned on.
     expect((await rows(next)).map((row) => row.originApp)).toEqual(['SWIPE']);
     expect(await stored(first, 'CRUISING', body.endpoint, true)).toBe(false);
+  });
+
+  it('a browser that changed account lets the last one go, and never takes one’s own', async () => {
+    const first = await h.member('LeftOn');
+    const next = await h.member('NextHere');
+    const body = subscription('shared', { appHost: true });
+    const release = async (who: Member, endpoint = body.endpoint) =>
+      (await call(who, 'post', '/notifications/push/release', { endpoint }).expect(200)).body;
+    await on(first, 'SWIPE', body);
+    const elsewhere = subscription('phone');
+    await on(first, 'SWIPE', elsewhere);
+    // Its own person is told no, whatever app they ask from, and keeps it.
+    expect(await release(first)).toEqual({ released: false });
+    expect(await rows(first)).toHaveLength(2);
+    expect(await release(next)).toEqual({ released: true });
+    // Only that browser stops: the first person's other device goes on.
+    expect(await told(first, 'SWIPE')).toEqual(['phone /es/matches']);
+    // An endpoint nobody stored answers the same.
+    expect(await release(next)).toEqual({ released: true });
+    // Once it is the second person's, the first one's visit does not find it theirs either.
+    await on(next, 'CRUISING', body);
+    expect(await release(next)).toEqual({ released: false });
+    expect(await told(next, 'CRUISING')).toEqual(['shared /es/cruising/notifications']);
+    await call(next, 'post', '/notifications/push/release', { endpoint: 'x' }).expect(400);
+  });
+
+  describe('the person’s limits hold on the shared device', () => {
+    it('quiet hours: nothing but what is urgent', async () => {
+      const me = await h.member('Quiet');
+      const body = subscription('shared', { appHost: true, timeZone: 'UTC' });
+      await on(me, 'SWIPE', body);
+      await on(me, 'CRUISING', body);
+      const hour = new Date().getUTCHours();
+      await call(me, 'patch', '/notifications/preferences', {
+        settings: { quietEnabled: true, quietFrom: hh(hour - 1), quietTo: hh(hour + 2) },
+      }).expect(200);
+      expect(await told(me, 'SWIPE')).toEqual([]);
+      expect(await told(me, 'CRUISING')).toEqual([]);
+      const tieId = randomUUID();
+      await push.notify({
+        ...(await fromSomeone(me)),
+        kind: 'INCOMING_CALL',
+        data: { callId: randomUUID(), tieId },
+      });
+      expect(sent).toEqual([{ device: 'shared', url: `/es/swipe/matches/${tieId}/call` }]);
+      await call(me, 'patch', '/notifications/preferences', {
+        settings: { quietEnabled: false },
+      }).expect(200);
+      expect(await told(me, 'SWIPE')).toEqual(['shared /es/swipe/matches']);
+    });
+
+    it('the daily limit is one for the apps together, and messages pass it', async () => {
+      const me = await h.member('Daily');
+      const body = subscription('shared', { appHost: true });
+      await on(me, 'SWIPE', body);
+      await on(me, 'CRUISING', body);
+      await call(me, 'patch', '/notifications/preferences', {
+        settings: { dailyLimit: 5 },
+      }).expect(200);
+      for (let i = 0; i < 4; i += 1) expect(await told(me, 'SWIPE')).toHaveLength(1);
+      const wink = { userId: me.id, app: 'CRUISING' as const, kind: 'WINK', data: { count: 1 } };
+      sent = [];
+      await push.notify(wink);
+      expect(sent).toHaveLength(1);
+      // Five: no more of either app today.
+      expect(await told(me, 'SWIPE')).toEqual([]);
+      await push.notify(wink);
+      expect(sent).toEqual([]);
+      await push.notify({
+        ...(await fromSomeone(me)),
+        kind: 'MESSAGE',
+        data: { matchId: randomUUID() },
+      });
+      expect(sent).toHaveLength(1);
+    });
   });
 
   it('a push service that no longer knows the shared device removes it once, for every app', async () => {

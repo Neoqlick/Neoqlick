@@ -244,6 +244,19 @@ export class NotificationDevicesRepository {
     );
   }
 
+  /**
+   * The browser of this endpoint is `userId`'s now: another account's device with it goes. False,
+   * and nothing is touched, when the device is their own.
+   */
+  releaseFromOthers(userId: string, endpoint: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const own = await tx.pushSubscription.count({ where: { endpoint, userId } });
+      if (own > 0) return false;
+      await removeDevicesWhere(tx, { endpoint, userId: { not: userId } });
+      return true;
+    });
+  }
+
   removeOwned(userId: string, id: string): Promise<number> {
     return this.prisma.$transaction((tx) => removeDevicesWhere(tx, { id, userId }));
   }

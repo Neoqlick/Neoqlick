@@ -273,6 +273,14 @@ export class NotificationCentreService {
     await this.devices.removeByEndpoint(endpoint, userId);
   }
 
+  /**
+   * A browser that changed account without the last one signing out. `released: true` says only that
+   * the subscription is not the caller's, whoever's it was, so the browser can drop it.
+   */
+  async releaseDevice(userId: string, endpoint: string): Promise<{ released: boolean }> {
+    return { released: await this.devices.releaseFromOthers(userId, endpoint) };
+  }
+
   async removeDevice(userId: string, id: string): Promise<void> {
     await this.devices.removeOwned(userId, id);
   }
