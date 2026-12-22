@@ -866,7 +866,7 @@
       "leaveRoom": "Salir",
       "moreActions": "Más",
       "closePanel": "Cerrar",
-      "chatUnread": "Chat, {count} sin leer",
+      "chatUnread": "Chat, {count, plural, one {# sin leer} other {# sin leer}}",
       "exitFullScreen": "Salir de pantalla completa",
       "typing": "Escribiendo…",
       "reactions": "Reacciones rápidas",

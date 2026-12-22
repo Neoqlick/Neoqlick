@@ -124,6 +124,8 @@ type CallControlsProps = {
   canLike: boolean;
   onLike: () => void;
   stopped: boolean;
+  /** Not while the connection is being made: the press would be lost. */
+  canNext: boolean;
   onNext: () => void;
   onResume: () => void;
 };
@@ -140,6 +142,7 @@ export function CallControls({
   canLike,
   onLike,
   stopped,
+  canNext,
   onNext,
   onResume,
 }: CallControlsProps) {
@@ -192,6 +195,7 @@ export function CallControls({
           className={styles.next}
           onDark={wide}
           onClick={onNext}
+          disabled={!canNext}
           aria-keyshortcuts="Escape"
           title={t('next')}
         >

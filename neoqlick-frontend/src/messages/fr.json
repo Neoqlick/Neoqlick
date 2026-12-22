@@ -747,7 +747,7 @@
       "leaveRoom": "Quitter",
       "moreActions": "Plus",
       "closePanel": "Fermer",
-      "chatUnread": "Chat, {count} non lus",
+      "chatUnread": "Chat, {count, plural, one {# non lu} other {# non lus}}",
       "exitFullScreen": "Quitter le plein écran",
       "typing": "En train d’écrire…",
       "reactions": "Réactions rapides",

@@ -426,6 +426,23 @@ describe('a block or a report that could not be saved', () => {
     expect(text()).toContain('reported');
   });
 
+  it('the X pauses, then leaves with the camera off, and a new start searches at once', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await click('stop');
+    await click('leaveRoom');
+    expect(controlsShown()).toBe(false);
+    expect(allStopped(streams[0]!)).toBe(true);
+    expect(FakeSocket.instances[0]!.readyState).toBe(3);
+    await click('start');
+    const again = FakeSocket.instances.at(-1)!;
+    expect(again).not.toBe(FakeSocket.instances[0]);
+    await act(async () => again.serverSays({ type: 'ready' }));
+    expect(again.sent.map((line) => JSON.parse(line).type)).toContain('join');
+    expect(button('resume')).toBeUndefined();
+    expect(text()).toContain('searching');
+  });
+
   it('blocked while searching still searches again', async () => {
     await startRoom();
     await says({ type: 'ready' });
@@ -479,6 +496,28 @@ describe('a report, block or like names the call it is about', () => {
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
   };
+
+  it('on a phone the chat button counts what is unread, for the person on screen only', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const chat = () => host.querySelector('button[aria-expanded]')!;
+    const line = (words: string) => says({ type: 'chat', text: words });
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    expect(chat().textContent).toBe('');
+    await line('one');
+    await line('two');
+    expect(chat().textContent).toBe('2');
+    // Someone else: the chat is another one, and so is its count.
+    await says({ type: 'partner-left' });
+    await says(matched(R2));
+    expect(chat().textContent).toBe('');
+    await line('three');
+    expect(chat().textContent).toBe('1');
+    await act(async () => (chat() as HTMLButtonElement).click());
+    expect(chat().getAttribute('aria-expanded')).toBe('true');
+    expect(chat().textContent).toBe('');
+  });
 
   it('the report sent after the person changed still names the one it was opened for', async () => {
     await startRoom();

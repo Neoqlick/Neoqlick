@@ -339,9 +339,7 @@ test('two people who like each other become contacts and call each other', async
             a.top < b.bottom - 0.5 &&
             b.top < a.bottom - 0.5;
           const own = [...document.querySelectorAll('[class*="_controls"] > button')];
-          const top = [
-            ...document.querySelectorAll('[class*="_top_"] button, [class*="_top"] > button'),
-          ];
+          const top = [...document.querySelectorAll('[class*="_top"] button')];
           if (own.length !== 4) found.push(`${own.length} buttons under the picture`);
           if (top.length < 2) found.push(`${top.length} buttons at the top`);
           const self = rect(document.querySelector('[class*="_local"]')!);
@@ -413,6 +411,9 @@ test('two people who like each other become contacts and call each other', async
     await cai.getByRole('button', { name: 'Salir', exact: true }).click();
     await expect(cai.getByRole('button', { name: 'Activar cámara y empezar' })).toBeFocused();
     await expect(cai.locator('video:visible')).toHaveCount(0);
+    // And starting again looks for someone at once.
+    await cai.getByRole('button', { name: 'Activar cámara y empezar' }).click();
+    await expect(cai.getByText('Buscando a alguien…')).toBeVisible();
   } finally {
     await leave();
     for (const user of users) await deleteNeoqlickUser(request, user);

@@ -747,7 +747,7 @@
       "leaveRoom": "Sair",
       "moreActions": "Mais",
       "closePanel": "Fechar",
-      "chatUnread": "Chat, {count} não lidas",
+      "chatUnread": "Chat, {count, plural, one {# não lida} other {# não lidas}}",
       "exitFullScreen": "Sair da tela cheia",
       "typing": "Digitando…",
       "reactions": "Reações rápidas",

@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -849,6 +850,8 @@ export function VideochatRoom({
       socket.current?.close();
       socket.current = null;
       if (over) releaseMedia();
+      // Left on purpose: the next start looks for someone, it does not come back paused.
+      if (finalPhase === 'idle') paused.current = false;
       setPhase(finalPhase);
     },
     [closePeer, leaveSaving, releaseMedia],
@@ -2374,6 +2377,13 @@ export function VideochatRoom({
   const wide = live && phase !== 'group' && (phone || immersive);
   useFullScreenLayer(roomRef, wide);
   useKeyboardInset(roomRef, wide && chatOpen);
+  // The panel is of the full screen only: out of it, it does not wait open for the next time.
+  if (!wide && chatOpen) setChatOpen(false);
+  // Into it with the focus in the chat, which is behind its button now: the focus goes to the button.
+  const chatSection = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (wide && chatSection.current?.contains(document.activeElement)) chatButton.current?.focus();
+  }, [wide]);
   // What is on screen has been read.
   const lastLine = chat.at(-1)?.id ?? 0;
   if ((chatOpen || !wide) && lastLine > chatSeen) setChatSeen(lastLine);
@@ -2779,6 +2789,7 @@ export function VideochatRoom({
             canLike={hadPartner && inRoom && !liked && !waitingOnCall}
             onLike={likePressed}
             stopped={phase === 'stopped'}
+            canNext={inRoom}
             onNext={() => {
               setNotice(null);
               next();
@@ -2791,6 +2802,7 @@ export function VideochatRoom({
           {phase === 'stopped' ? <AdZone zone="between" className={styles.ad} /> : null}
 
           <section
+            ref={chatSection}
             className={`${styles.chat} ${chatOpen ? styles.chatOpen : ''}`}
             aria-label={t('chatLabel')}
           >
