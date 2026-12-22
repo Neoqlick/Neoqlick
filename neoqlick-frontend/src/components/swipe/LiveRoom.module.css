@@ -55,9 +55,9 @@
   object-fit: contain;
 }
 
-/* Before going live the sheet covers the middle of a phone: the picture sits above it, in sight. */
-.root[data-live-layer='setup'] .video[data-fit='contain'] {
-  object-position: center 6.5rem;
+/* The host's front camera, for the host: as in a mirror. */
+.mirrored {
+  transform: scaleX(-1);
 }
 
 .status {
