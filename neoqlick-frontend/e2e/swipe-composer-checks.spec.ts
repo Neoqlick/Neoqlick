@@ -1,5 +1,6 @@
 import { request as nodeRequest } from 'node:http';
 import { expect, test, type Page } from '@playwright/test';
+import { describeFlash, shareOptions } from './composer-share';
 import { testPng } from './images';
 import {
   createNeoqlickUser,
@@ -238,7 +239,7 @@ test('nothing but reads leave the page before Share, the camera is let go, and B
     await expect.poll(tracks).not.toContain('live');
     await page.getByRole('button', { name: 'Vivo', exact: true }).click();
     await page.getByRole('button', { name: 'Siguiente' }).click();
-    await page.getByLabel(/Describe tu Flash/).fill('Un Flash de prueba');
+    await describeFlash(page, 'Un Flash de prueba');
     // A marker that a new document would not have.
     await page.evaluate(() => ((window as unknown as { __marker: number }).__marker = 1));
     expect(written).toEqual([]);
@@ -503,16 +504,22 @@ test('every control of the three screens has a name and a role a screen reader c
     }
 
     await layer.getByRole('button', { name: 'Siguiente' }).click();
-    // Share: two groups of radios, a labelled description with its hint, one primary button.
+    // Share: a button for each audience that says whom it reaches, and the options in a sheet with
+    // a switch and a labelled description.
+    await expect(layer.getByRole('heading', { name: 'Compartir', level: 2 })).toBeFocused();
     await expect(
-      layer.getByRole('group', { name: 'Quién puede abrirlo' }).getByRole('radio'),
-    ).toHaveCount(2);
-    await expect(layer.getByRole('group', { name: 'Cómo se abre' }).getByRole('radio')).toHaveCount(
-      2,
+      layer.getByRole('button', { name: 'Compartir', exact: true }),
+    ).toHaveAccessibleDescription(/buscan un perfil como el tuyo.*Al compartir confirmas/);
+    await expect(layer.getByRole('button', { name: 'Solo matches' })).toHaveAccessibleDescription(
+      /Solo las personas con las que has hecho match/,
     );
-    await expect(layer.getByRole('textbox', { name: /Describe tu Flash/ })).toBeVisible();
-    await expect(layer.getByRole('heading', { name: 'Compartir', level: 2 })).toBeVisible();
-    await expect(layer.getByRole('button', { name: 'Compartir', exact: true })).toBeEnabled();
+    await layer.getByRole('button', { name: 'Opciones' }).click();
+    const options = shareOptions(page);
+    await expect(options.getByRole('switch', { name: 'Ver una vez' })).not.toBeChecked();
+    await expect(options.getByRole('textbox', { name: /Describe tu Flash/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(options).toBeHidden();
+    await expect(layer.getByRole('button', { name: 'Opciones' })).toBeFocused();
 
     // The discard question is a modal dialog with its own name, and Keep editing has the focus.
     await layer.getByRole('button', { name: 'Volver a editar' }).click();

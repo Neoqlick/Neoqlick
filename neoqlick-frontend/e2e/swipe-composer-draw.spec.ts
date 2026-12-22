@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { inShareOptions } from './composer-share';
 import { testPng, uniquePng } from './images';
 import { sql } from './osm';
 import {
@@ -266,7 +267,9 @@ for (const screen of SCREENS) {
 
       await page.getByRole('button', { name: 'Siguiente' }).click();
       // A drawing has no text of its own: nothing fills the description.
-      await expect(page.getByLabel(/Describe tu Flash/)).toHaveValue('');
+      await inShareOptions(page, async () => {
+        await expect(page.getByLabel(/Describe tu Flash/)).toHaveValue('');
+      });
       await page.getByRole('button', SHARE).click();
       await expect(page).toHaveURL(/\/es\/flash\/[0-9a-f-]{36}$/, { timeout: 60_000 });
       const sent = await uploadsSent(page);

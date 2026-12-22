@@ -77,15 +77,14 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
         expect(has(flash, `mine.stateText.${status}`), status).toBeTypeOf('string');
       }
       for (const value of FLASH_AUDIENCES) {
-        expect(has(flash, `form.audience.${value}.label`)).toBeTypeOf('string');
         expect(has(flash, `form.audience.${value}.hint`)).toBeTypeOf('string');
         expect(has(flash, `mine.audience.${value}`)).toBeTypeOf('string');
       }
       for (const value of FLASH_MODES) {
-        expect(has(flash, `form.mode.${value}.label`)).toBeTypeOf('string');
-        expect(has(flash, `form.mode.${value}.hint`)).toBeTypeOf('string');
         expect(has(flash, `mine.mode.${value}`)).toBeTypeOf('string');
       }
+      // View once is the one way of opening that is explained: without it there is nothing to say.
+      expect(has(flash, 'form.mode.ONCE.hint')).toBeTypeOf('string');
       for (const kind of REACTION_KINDS) {
         expect(has(flash, `viewers.reactions.${kind}`), kind).toBeTypeOf('string');
       }

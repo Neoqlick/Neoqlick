@@ -7,7 +7,6 @@ import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { PhotoCropper } from '@/components/swipe/PhotoCropper';
 import { cropOf, FLASH_CROP, maxZoomFor, type CropView } from '@/lib/photo-crop';
-import type { Measurer } from '@/lib/flash-composer/blocks';
 import type { Meter } from '@/lib/flash-composer/coverage';
 import { actOnElement } from '@/lib/flash-composer/element-actions';
 import {
@@ -23,14 +22,7 @@ import {
 import { CSS_APPROXIMATION, FLASH_FILTERS, type FlashFilter } from '@/lib/flash-composer/filters';
 import { MAX_ELEMENTS, MAX_TEXT_BOXES, METER_WIDTH } from '@/lib/flash-composer/limits';
 import { liveMeter } from '@/lib/flash-composer/overlay';
-import {
-  browserEnv,
-  createMeasurer,
-  emojiMeasure,
-  readFamilies,
-  roughMeasurer,
-  type Families,
-} from '@/lib/flash-composer/overlay-canvas';
+import { browserEnv, roughMeasurer } from '@/lib/flash-composer/overlay-canvas';
 import type { OverlayNote } from '@/lib/flash-composer/overlay-note';
 import type { PreparedPhoto } from '@/lib/flash-composer/photo-io';
 import { drawFrame, workingWidth } from '@/lib/flash-composer/preview';
@@ -43,6 +35,7 @@ import { DrawPanel } from './DrawPanel';
 import { ElementsLayer } from './ElementsLayer';
 import { StickerTray } from './StickerTray';
 import { TextLayer } from './TextLayer';
+import { useDrawingTools } from './useDrawingTools';
 import { useElementGestures } from './useElementGestures';
 import type { ElementsApi } from './useElementHistory';
 import { useStrokeCapture, type Refusal } from './useStrokeCapture';
@@ -80,17 +73,6 @@ type EditorStepProps = {
 
 type Panel = 'none' | 'stickers' | 'adjust' | 'text' | 'draw';
 
-/** The page's font stacks and a canvas to measure with (none where there is no 2D canvas). */
-function drawingTools(): {
-  families: Families | null;
-  measure: Measurer | null;
-  emoji: ((text: string) => number) | null;
-} {
-  if (typeof document === 'undefined') return { families: null, measure: null, emoji: null };
-  const families = readFamilies(document.documentElement);
-  return { families, measure: createMeasurer(families), emoji: emojiMeasure(families) };
-}
-
 /** The editor: the frame with its filter, text, emoji and time, Crop, the filter strip and Next. */
 export function EditorStep({
   photo,
@@ -121,10 +103,9 @@ export function EditorStep({
     style: textStyle,
   });
   const [meter, setMeter] = useState<Meter | null>(null);
-  const [fontsVersion, setFontsVersion] = useState(0);
   // The drawing tools: the font stacks of the page and a canvas to measure with. Without a 2D
   // canvas the text and sticker tools are off (the rest of the composer works).
-  const [drawing] = useState(drawingTools);
+  const { drawing, fontsVersion } = useDrawingTools();
   const focusAfter = useRef<{ id: string | null } | null>(null);
   const section = useRef<HTMLElement>(null);
   const textButton = useRef<HTMLButtonElement>(null);
@@ -142,15 +123,6 @@ export function EditorStep({
   const name = t(`filters.${filter}`);
   const measure = drawing.measure ?? roughMeasurer;
   const canDraw = drawing.measure !== null;
-
-  // Fonts that finish loading change the width of the text: the lines are laid out again.
-  useEffect(() => {
-    const fonts = document.fonts;
-    if (!fonts?.addEventListener) return;
-    const again = () => setFontsVersion((version) => version + 1);
-    fonts.addEventListener('loadingdone', again);
-    return () => fonts.removeEventListener('loadingdone', again);
-  }, []);
 
   // The meter: the overlay drawn at half size, a moment after the last change.
   useEffect(() => {

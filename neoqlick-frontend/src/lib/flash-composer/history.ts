@@ -1,5 +1,5 @@
 /**
- * The composer pushes one history entry per step after the camera (the editor, the share sheet), so
+ * The composer pushes one history entry per step after the camera (the editor, the share step), so
  * Back goes back one step. Leaving for good undoes them first (`history.go(-depth)`), so Back from
  * wherever the person lands is the page before the composer, never the composer.
  */

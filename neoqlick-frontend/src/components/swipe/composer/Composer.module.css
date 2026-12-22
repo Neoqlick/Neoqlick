@@ -647,23 +647,189 @@
   box-shadow: var(--ring-swatch);
 }
 
-/* ---- The share sheet ---------------------------------------------------------------------- */
+/* ---- The share step: the finished Flash with the controls over it -------------------------- */
 
-.sheet {
+.root::backdrop {
+  background: var(--color-night);
+}
+
+.share {
+  /* Nothing is kept free under the frame: it is the largest 9:16 box, as in the viewer. */
+  --frame-w: min(100vw, calc(var(--avail-h) * 9 / 16));
+  --frame-h: calc(var(--frame-w) * 16 / 9);
+
+  position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  flex: 1;
+  align-items: center;
   min-height: 0;
-  width: min(100vw, 40rem);
-  margin: 0 auto;
   padding-top: var(--safe-top);
 }
 
-.sheetHeader {
+.share .bar {
+  position: relative;
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
+}
+
+.stillElement {
+  position: absolute;
+  display: block;
+}
+
+/* "View once", over the photo and under the bar. */
+.onceMark {
+  position: absolute;
+  top: 4rem;
+  left: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The controls stand on their own ground, so they read over any photo. */
+.shareDock {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: var(--z-float);
+  display: grid;
+  gap: var(--space-3);
+  width: min(100vw, max(var(--frame-w), 22.5rem));
+  max-height: calc(100% - var(--safe-top) - 4rem);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-3) calc(var(--space-2) + var(--safe-bottom));
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--color-ink) 88%, transparent);
+}
+
+.shareRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.shareRow button,
+.progress button {
+  min-height: 44px;
+}
+
+.notice {
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.notice p,
+.refusal p,
+.progress p {
+  margin: 0;
+}
+
+.notice button {
+  padding-inline: 0;
+}
+
+.notice a {
+  color: var(--color-brand-light);
+}
+
+.refusal {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.refusal a {
+  color: var(--color-brand-dark);
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.progress progress {
+  width: 100%;
+  height: 12px;
+}
+
+.sendNote {
+  display: block;
+}
+
+/* A sheet over the share step: a light card at the foot of the screen, above the keyboard. */
+.sheet {
+  --kb: 0px;
+
+  position: fixed;
+  inset: auto 0 var(--kb);
+  width: 100%;
+  max-width: var(--form);
+  max-height: calc(100vh - var(--kb) - var(--space-10));
+  max-height: calc(100dvh - var(--kb) - var(--space-10));
+  margin: 0 auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+  color: var(--text);
+}
+
+.sheet::backdrop {
+  background: var(--overlay);
+}
+
+.sheet :focus-visible {
+  outline-color: var(--focus);
+  box-shadow: none;
+}
+
+.sheetBody {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) calc(var(--space-4) + var(--safe-bottom));
+}
+
+.sheetBody p,
+.sheetBody dl,
+.sheetBody dd,
+.sheetBody ul {
+  margin: 0;
+}
+
+.sheetBody textarea {
+  min-height: 5.5rem;
+}
+
+.sheetHead {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
 }
 
 .sheetTitle {
@@ -672,130 +838,28 @@
   font-size: var(--text-title);
 }
 
-.sheetBody {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-2) var(--space-4) var(--space-4);
-  display: grid;
-  gap: var(--space-4);
-  align-content: start;
+.sheetBody .sheetTitle:focus {
+  outline: none;
 }
 
-.sheetFooter {
-  display: grid;
-  gap: var(--space-3);
-  max-height: 45%;
-  overflow-y: auto;
-  padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));
-}
-
-.sheetFooter .publishButton {
-  justify-self: end;
-}
-
-.choice {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.choice legend {
-  margin-bottom: var(--space-2);
-  font-weight: 700;
-}
-
-.option {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-brand-light);
-  border-radius: var(--radius-md);
-}
-
-.option input {
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-top: 2px;
-  accent-color: var(--color-accent);
-}
-
-.hint {
-  display: block;
-  color: var(--color-muted-on-ink);
+.sheetHint,
+.howList dd {
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
-.field {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.textarea {
-  width: 100%;
-  padding: var(--space-3);
-  border: 1px solid var(--color-brand-light);
-  border-radius: var(--radius-md);
-  background: var(--color-ink);
-  color: var(--color-white);
-  resize: vertical;
-}
-
-.over {
-  color: var(--color-white);
-  font-weight: 700;
-  text-decoration: underline wavy var(--color-accent);
-}
-
-.fieldError {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-white);
-  color: var(--color-danger);
+.howList dt {
   font-weight: 600;
 }
 
-.facts {
-  color: var(--color-muted-on-ink);
-  font-size: var(--text-sm);
+.howList dd + dt {
+  margin-top: var(--space-2);
 }
 
-.factsTitle {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-body);
-  color: var(--color-white);
-}
-
-.facts a,
-.error a {
-  color: var(--color-brand-light);
-}
-
-.error {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-white);
-  color: var(--color-danger);
-  font-weight: 600;
-}
-
-.error a {
-  color: var(--color-brand-dark);
-}
-
-.progress {
+.howFacts {
   display: grid;
   gap: var(--space-2);
-}
-
-.progress progress {
-  width: 100%;
-  height: 12px;
+  padding-left: var(--space-5);
 }
 
 /* ---- The discard question ------------------------------------------------------------------ */
@@ -944,6 +1008,52 @@
     grid-column: 2;
     margin: 0;
   }
+
+  /* The share step: the photo on the left, the controls in a column on its right. */
+  .share {
+    --frame-h: calc(var(--avail-h) - var(--space-3));
+    --frame-w: calc(var(--frame-h) * 9 / 16);
+
+    display: grid;
+    grid-template-columns: var(--frame-w) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    column-gap: var(--space-4);
+    padding: var(--safe-top) var(--space-3) 0 var(--space-4);
+  }
+
+  .share .stage {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    margin-top: calc(var(--space-3) / 2);
+  }
+
+  .share .bar {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    padding: var(--space-2) 0;
+  }
+
+  .onceMark {
+    top: var(--space-3);
+  }
+
+  .shareDock {
+    position: static;
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    width: auto;
+    max-height: 100%;
+    padding: 0 0 var(--safe-bottom);
+    transform: none;
+    background: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -955,11 +1065,4 @@
 
 .note {
   display: block;
-}
-
-.option label {
-  display: grid;
-  gap: var(--space-1);
-  flex: 1;
-  cursor: pointer;
 }

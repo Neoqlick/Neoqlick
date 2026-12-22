@@ -123,6 +123,21 @@ const alt = () => container.querySelector<HTMLTextAreaElement>('textarea')!;
 const count = () => container.querySelector('[data-testid="count"]')!.textContent;
 const note = () => container.querySelector('[data-testid="note"]')!.textContent;
 const submit = () => button('FlashComposer.share.submit');
+/** The description is in the Options sheet: opens it (it stays open until `closeSheet`). */
+const openOptions = () =>
+  act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="FlashComposer.share.options"]')!
+      .click(),
+  );
+const closeSheet = () =>
+  act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        'dialog dialog[open] button[aria-label="FlashComposer.close"]',
+      )!
+      .click(),
+  );
 
 async function toEditor() {
   await act(async () =>
@@ -185,7 +200,9 @@ describe('what goes to the API with the elements', () => {
     await press('add text');
     await press('add emoji');
     await press('next');
+    await openOptions();
     expect(alt().value).toBe('Hello world');
+    await closeSheet();
     await act(async () => submit().click());
     expect(spy.rendered).toBe(1);
     const form = spy.sends[0]!.form;
@@ -217,6 +234,7 @@ describe('what goes to the API with the elements', () => {
     await toEditor();
     await press('add text');
     await press('next');
+    await openOptions();
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
         alt(),
@@ -224,6 +242,7 @@ describe('what goes to the API with the elements', () => {
       );
       alt().dispatchEvent(new Event('input', { bubbles: true }));
     });
+    await closeSheet();
     await act(async () => submit().click());
     expect(spy.sends[0]!.form.get('altText')).toBe('My own words');
   });

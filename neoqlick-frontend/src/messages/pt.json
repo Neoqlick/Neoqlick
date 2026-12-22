@@ -1841,8 +1841,6 @@
         "terms": "Para publicares Flashes novos, tens de <link>aceitar as regras do Swipe</link>. Entretanto, aqui ainda podes ver e eliminar os que já publicaste."
       },
       "form": {
-        "title": "Publicar um Flash",
-        "explainTitle": "Como funciona",
         "facts": {
           "ends": "Termina 24 horas depois de o publicares e não pode ser prolongado.",
           "audience": "Escolhes quem o pode abrir, e se cada pessoa o pode abrir uma só vez ou as vezes que quiser.",
@@ -1851,24 +1849,15 @@
           "names": "Enquanto durar, vês em direto todas as pessoas que o abrem, pelo nome (o seu @nome de utilizador)."
         },
         "audience": {
-          "legend": "Quem o pode abrir",
           "DECK": {
-            "label": "Membros do Swipe cujos filtros te correspondem",
             "hint": "Pessoas no Swipe cujos filtros de pesquisa (idade, género, país) correspondem ao teu perfil, incluindo os teus matches quando também correspondem."
           },
           "MATCHES": {
-            "label": "Só os meus matches",
             "hint": "Só as pessoas com quem fizeste match."
           }
         },
         "mode": {
-          "legend": "Como se abre",
-          "WINDOW": {
-            "label": "As vezes que quiserem",
-            "hint": "Cada pessoa pode abri-lo de novo até terminar."
-          },
           "ONCE": {
-            "label": "Uma vez por pessoa",
             "hint": "Cada pessoa pode abri-lo uma só vez. Não pode ser aberto de novo, mesmo que a ligação caia a meio."
           }
         },
@@ -4135,10 +4124,16 @@
       "title": "Partilhar",
       "back": "Voltar a editar",
       "altLabel": "Descreve o teu Flash para quem não o consegue ver",
-      "altHint": "Até {max} carateres. Os leitores de ecrã leem-no em voz alta.",
+      "altHint": "Opcional. Até {max} carateres. Os leitores de ecrã leem-no em voz alta.",
       "altCount": "{count} de {max}",
       "altTooLong": "A descrição é demasiado longa: o limite é de {max} caracteres.",
       "submit": "Partilhar",
+      "matches": "Só matches",
+      "options": "Opções",
+      "once": "Visualização única",
+      "onceOn": "Visualização única ativada.",
+      "onceOff": "Visualização única desativada.",
+      "notice": "Dura 24 horas e quem o abrir pode capturá-lo. Ao partilhares, confirmas a declaração das <link>condições</link>.",
       "uploading": "A enviar… {percent} %",
       "processing": "A processar…",
       "cancel": "Cancelar",
@@ -4146,6 +4141,7 @@
       "notPublished": "Não foi publicado. Tenta de novo.",
       "published": "O teu Flash está no ar.",
       "retry": "Tentar de novo",
+      "retryMatches": "Tentar de novo, só matches",
       "retryIn": "Tenta de novo em {seconds} s",
       "acceptRules": "Abrir as regras",
       "signIn": "Iniciar sessão",

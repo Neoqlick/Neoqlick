@@ -1841,8 +1841,6 @@
         "terms": "Pour publier de nouveaux Flashes, tu dois <link>accepter les règles de Swipe</link>. En attendant, tu peux toujours voir et supprimer ici ceux que tu as déjà publiés."
       },
       "form": {
-        "title": "Publier un Flash",
-        "explainTitle": "Comment ça marche",
         "facts": {
           "ends": "Il se termine 24 heures après sa publication et ne peut pas être prolongé.",
           "audience": "Tu choisis qui peut l’ouvrir, et si chaque personne peut l’ouvrir une seule fois ou autant de fois qu’elle veut.",
@@ -1851,24 +1849,15 @@
           "names": "Tant qu’il dure, tu vois en direct toutes les personnes qui l’ouvrent, par leur nom (leur @nom d’utilisateur)."
         },
         "audience": {
-          "legend": "Qui peut l’ouvrir",
           "DECK": {
-            "label": "Les membres de Swipe dont les filtres te correspondent",
             "hint": "Les personnes sur Swipe dont les filtres de recherche (âge, genre, pays) correspondent à ton profil, y compris tes matchs quand ils correspondent aussi."
           },
           "MATCHES": {
-            "label": "Seulement mes matchs",
             "hint": "Uniquement les personnes avec qui tu as un match."
           }
         },
         "mode": {
-          "legend": "Comment il s’ouvre",
-          "WINDOW": {
-            "label": "Autant de fois qu’elles veulent",
-            "hint": "Chaque personne peut le rouvrir jusqu’à sa fin."
-          },
           "ONCE": {
-            "label": "Une fois par personne",
             "hint": "Chaque personne peut l’ouvrir une seule fois. Il ne peut pas être rouvert, même si sa connexion se coupe en cours de route."
           }
         },
@@ -4135,10 +4124,16 @@
       "title": "Partager",
       "back": "Retour à la modification",
       "altLabel": "Décris ton Flash pour les personnes qui ne peuvent pas le voir",
-      "altHint": "Jusqu’à {max} caractères. Les lecteurs d’écran le lisent à voix haute.",
+      "altHint": "Facultatif. Jusqu’à {max} caractères. Les lecteurs d’écran le lisent à voix haute.",
       "altCount": "{count} sur {max}",
       "altTooLong": "La description est trop longue : la limite est de {max} caractères.",
       "submit": "Partager",
+      "matches": "Matchs seulement",
+      "options": "Options",
+      "once": "Vue unique",
+      "onceOn": "« Vue unique » activé.",
+      "onceOff": "« Vue unique » désactivé.",
+      "notice": "Il dure 24 heures et toute personne qui l’ouvre peut le capturer. En partageant, tu confirmes la déclaration des <link>conditions d’utilisation</link>.",
       "uploading": "Envoi… {percent} %",
       "processing": "Traitement…",
       "cancel": "Annuler",
@@ -4146,6 +4141,7 @@
       "notPublished": "Il n’a pas été publié. Réessaie.",
       "published": "Ton Flash est en ligne.",
       "retry": "Réessayer",
+      "retryMatches": "Réessayer, matchs seulement",
       "retryIn": "Réessaie dans {seconds} s",
       "acceptRules": "Ouvrir les règles",
       "signIn": "Se connecter",

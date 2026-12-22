@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, ComponentPropsWithRef, ReactNode } from 'react';
 import { ChoiceRow, type ChoiceRowProps } from './ChoiceRow';
 import { controlId } from './controlId';
 import styles from './Field.module.css';
@@ -118,11 +118,16 @@ export function Input({
 }
 
 export type TextareaProps = FieldBaseProps &
-  Omit<ComponentPropsWithoutRef<'textarea'>, 'className'> & { mono?: boolean };
+  Omit<ComponentPropsWithRef<'textarea'>, 'className'> & {
+    mono?: boolean;
+    /** `alert`: the error is announced as soon as it appears, as `role="alert"`. */
+    errorRole?: 'alert';
+  };
 
 export function Textarea({
   label,
   error,
+  errorRole,
   hint,
   optionalLabel,
   className,
@@ -136,6 +141,7 @@ export function Textarea({
       id={fieldId}
       label={label}
       error={error}
+      errorRole={errorRole}
       hint={hint}
       optionalLabel={optionalLabel}
       className={className}

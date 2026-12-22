@@ -43,7 +43,7 @@ export const TRANSLATED_NAMESPACES = [
   'Sessions',
   'ConfirmEmail',
   // The video chat: its pages, rules, profile and push text.
-  // The Flash composer: the camera, the editor and the share sheet.
+  // The Flash composer: the camera, the editor and the share step.
   'FlashComposer',
   'Videochat',
   // Swipe: its pages, the tab bar, the rules, the profile and the push text (Swipe's legal texts live in src/content/legal/swipe-texts).
