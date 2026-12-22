@@ -465,7 +465,9 @@
     bottom: var(--bottom-bar, 0px);
     z-index: var(--z-menu);
     margin-inline: calc(-1 * var(--space-3));
-    padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+    /* The bar, when there is one, already keeps clear of the screen's edge. */
+    padding: var(--space-2) var(--space-3)
+      calc(var(--space-2) + max(0px, env(safe-area-inset-bottom, 0px) - var(--bottom-bar, 0px)));
     background: color-mix(in srgb, var(--surface) 94%, transparent);
     border-top: 1px solid var(--line);
     backdrop-filter: blur(8px);
@@ -602,8 +604,35 @@
 
 .immersive .local {
   top: calc(var(--space-3) + env(safe-area-inset-top));
+  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
   bottom: auto;
   width: clamp(6rem, 26%, 12rem);
+}
+
+/* What is written on the partner's video keeps clear of the screen's edges too. */
+.immersive .tag,
+.immersive .weak {
+  top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+}
+
+.immersive .tag,
+.immersive .interests {
+  left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
+}
+
+.immersive .interests,
+.immersive .weak {
+  right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+}
+
+.immersive .interests {
+  top: calc(var(--space-2) + 1.6rem + env(safe-area-inset-top, 0px));
+}
+
+/* The self view's own tag: its box is already clear of them. */
+.immersive .local .tag {
+  top: var(--space-2);
+  left: var(--space-2);
 }
 
 .immersive .chat {
@@ -613,8 +642,8 @@
 .immersive .noticeBox {
   position: absolute;
   top: calc(var(--space-3) + env(safe-area-inset-top));
-  left: var(--space-3);
-  right: var(--space-3);
+  left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
   z-index: var(--z-float);
 }
 
@@ -625,7 +654,9 @@
   bottom: 0;
   z-index: var(--z-float);
   margin: 0;
-  padding: var(--space-6) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  padding: var(--space-6) calc(var(--space-3) + env(safe-area-inset-right, 0px))
+    calc(var(--space-3) + env(safe-area-inset-bottom))
+    calc(var(--space-3) + env(safe-area-inset-left, 0px));
   background: linear-gradient(transparent, color-mix(in srgb, var(--color-black) 65%, transparent));
   border: 0;
   backdrop-filter: none;
@@ -840,8 +871,8 @@
 .immersive .groupInvite {
   position: absolute;
   top: calc(var(--space-3) + env(safe-area-inset-top));
-  left: var(--space-3);
-  right: var(--space-3);
+  left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+  right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
   z-index: var(--z-float-top);
 }
 

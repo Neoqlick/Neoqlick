@@ -279,8 +279,38 @@ test('two people who like each other become contacts and call each other', async
     await inCall(cai);
     await inCall(dan);
 
-    // Full screen and back.
     const full = cai.getByRole('button', { name: 'Pantalla completa' });
+    // An iPhone on its side: the first button and the self view are clear of the notch, on either side.
+    // An iPhone has no full screen of its own for an element: the page's own layer does it.
+    await cai.evaluate(() => {
+      Object.assign(Element.prototype, { native: Element.prototype.requestFullscreen });
+      Object.assign(Element.prototype, { requestFullscreen: undefined });
+    });
+    const before = cai.viewportSize()!;
+    const cdp = await cai.context().newCDPSession(cai);
+    const insets = { top: 0, bottom: 21, left: 59, right: 59 };
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await cai.setViewportSize({ width: 874, height: 402 });
+    await full.click();
+    await expect(full).toHaveAttribute('aria-pressed', 'true');
+    if (process.env.SHOTS) await cai.screenshot({ path: `${process.env.SHOTS}/edges-call.png` });
+    const nextBox = (await cai
+      .locator('[class*="_immersive"] [class*="_controls"] > :first-child')
+      .boundingBox())!;
+    expect(nextBox.x).toBeGreaterThanOrEqual(insets.left);
+    expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(402 - insets.bottom);
+    const self = (await cai.getByText('Tú', { exact: true }).locator('xpath=..').boundingBox())!;
+    expect(self.x + self.width).toBeLessThanOrEqual(874 - insets.right);
+    await full.click();
+    await expect(full).toHaveAttribute('aria-pressed', 'false');
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+    await cai.setViewportSize(before);
+    await cai.evaluate(() => {
+      const { native } = Element.prototype as unknown as { native: () => Promise<void> };
+      Object.assign(Element.prototype, { requestFullscreen: native });
+    });
+
+    // Full screen and back.
     await full.click();
     await expect(full).toHaveAttribute('aria-pressed', 'true');
     await full.click();

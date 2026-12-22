@@ -3,7 +3,10 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
+  --side: max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
+
+  padding: var(--space-2) calc(var(--side) + env(safe-area-inset-right, 0px)) var(--space-2)
+    calc(var(--side) + env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--line);
   background: var(--surface-soft);
   color: var(--text);
