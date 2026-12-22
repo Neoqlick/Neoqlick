@@ -802,7 +802,6 @@ test('the first visit’s tour of the map sits above the bar', async ({ browser,
   }
 });
 
-/** Pictures of the five sections, only when a folder is asked for (`BAR_SHOTS`). */
 test('on an iPhone the bar, the header, the menu and a conversation keep clear of the screen’s edges', async ({
   browser,
   w,
@@ -859,6 +858,7 @@ test('on an iPhone the bar, the header, the menu and a conversation keep clear o
   }
 });
 
+/** Pictures of the five sections, only when a folder is asked for (`BAR_SHOTS`). */
 test('pictures of the five sections', async ({ browser, request, w }) => {
   test.skip(!process.env.BAR_SHOTS, 'no folder for the pictures');
   const fay = await signUp(request, 'fay');

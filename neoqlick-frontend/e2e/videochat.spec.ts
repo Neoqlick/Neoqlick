@@ -283,6 +283,22 @@ test('two people who like each other become contacts and call each other', async
     const full = cai.getByRole('button', { name: 'Pantalla completa' });
     await full.click();
     await expect(full).toHaveAttribute('aria-pressed', 'true');
+    // An iPhone on its side: the first button and the self view are clear of the notch, on either side.
+    const before = cai.viewportSize()!;
+    const cdp = await cai.context().newCDPSession(cai);
+    const insets = { top: 0, bottom: 21, left: 59, right: 59 };
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await cai.setViewportSize({ width: 874, height: 402 });
+    if (process.env.SHOTS) await cai.screenshot({ path: `${process.env.SHOTS}/edges-call.png` });
+    const nextBox = (await cai
+      .locator('[class*="_immersive"] [class*="_controls"] > :first-child')
+      .boundingBox())!;
+    expect(nextBox.x).toBeGreaterThanOrEqual(insets.left);
+    expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(402 - insets.bottom);
+    const self = (await cai.getByText('Tú', { exact: true }).locator('xpath=..').boundingBox())!;
+    expect(self.x + self.width).toBeLessThanOrEqual(874 - insets.right);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+    await cai.setViewportSize(before);
     await full.click();
     await expect(full).toHaveAttribute('aria-pressed', 'false');
   } finally {

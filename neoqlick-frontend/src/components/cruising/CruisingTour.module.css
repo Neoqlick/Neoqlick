@@ -12,7 +12,10 @@
   position: fixed;
   z-index: var(--z-tour);
   /* Just inside the map's left edge (the content column's). */
-  left: calc(max(var(--gutter), (100vw - var(--wrap)) / 2 + var(--gutter)) + var(--space-3));
+  left: calc(
+    max(var(--gutter), (100vw - var(--wrap)) / 2 + var(--gutter)) + var(--space-3) +
+      env(safe-area-inset-left, 0px)
+  );
   bottom: calc(var(--space-16) + var(--bottom-bar, 0px));
   display: grid;
   gap: var(--space-3);
