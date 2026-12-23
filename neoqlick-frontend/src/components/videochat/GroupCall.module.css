@@ -111,3 +111,42 @@
     grid-area: invite;
   }
 }
+
+.tag {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  border-radius: var(--radius-pill);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Phones: the buttons within thumb reach, held at the bottom of the screen. */
+@media (max-width: 40rem) and (min-height: 30.001rem),
+  (max-width: 40rem) and (orientation: portrait) {
+  .controls {
+    position: sticky;
+    bottom: var(--bottom-bar, 0px);
+    z-index: var(--z-menu);
+    margin-inline: calc(-1 * var(--space-3));
+    /* The bar, when there is one, already keeps clear of the screen's edge. */
+    padding: var(--space-2) var(--space-3)
+      calc(var(--space-2) + max(0px, env(safe-area-inset-bottom, 0px) - var(--bottom-bar, 0px)));
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+
+  .spacer {
+    display: none;
+  }
+}

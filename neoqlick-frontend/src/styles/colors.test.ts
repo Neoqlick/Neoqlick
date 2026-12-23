@@ -36,6 +36,7 @@ const FIXED_BRAND = [
   'components/swipe/FlashViewer.module.css: background: var(--color-white);',
   'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
   'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 35%, transparent);',
+  'components/videochat/VideochatRoom.module.css: color: var(--color-ink);', // the unread count: ink on coral
   'components/swipe/FlashViewer.module.css: color: var(--color-ink);', // the Match pill: ink on coral
   // The composer is a night layer over the camera and the photo in both themes, like the viewer.
   'components/swipe/composer/Composer.module.css: background: var(--color-white);',

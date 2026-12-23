@@ -140,6 +140,8 @@ const ALLOWED = new Set<string>([
   'components/swipe/FlashViewer.module.css | .goneShell | 28rem',
   'components/videochat/VideochatRoom.module.css | .startBox | 26rem',
   'components/videochat/VideochatRoom.module.css | .dialog | 28rem',
+  'components/videochat/VideochatRoom.module.css | .immersive .chat.chatOpen | width: min(24rem, 60%)',
+  'components/videochat/VideochatRoom.module.css | .menu | width: min(24rem, calc(100% - 2 * var(--space-4)))',
   'components/videochat/VideochatRoom.module.css | .incoming | 22rem',
   // Media: an illustration, a preview, an ad slot, a chart, a map control.
   'components/cruising/Cruising.module.css | .hoursChart | 40rem',

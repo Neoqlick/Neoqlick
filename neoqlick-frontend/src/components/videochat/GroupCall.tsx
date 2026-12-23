@@ -464,7 +464,7 @@ export function GroupCall({
               muted
               className={mirror ? `${room.video} ${room.mirror}` : room.video}
             />
-            <span className={room.tag}>{tr('you')}</span>
+            <span className={`${room.tag} ${styles.tag}`}>{tr('you')}</span>
           </li>
           {members.map((member) => (
             <li key={member.memberId} className={styles.tile}>
@@ -475,7 +475,7 @@ export function GroupCall({
               {away[member.memberId] ? (
                 <output className={styles.connecting}>{tr('tileReconnecting')}</output>
               ) : null}
-              <span className={room.tag}>
+              <span className={`${room.tag} ${styles.tag}`}>
                 {member.profile.nickname ?? tr('stranger')}
                 {member.profile.connectedCountry
                   ? ` ${countryFlag(member.profile.connectedCountry)}`
@@ -505,7 +505,7 @@ export function GroupCall({
         {members.length === 0 ? <p className={styles.alone}>{t('alone')}</p> : null}
       </div>
 
-      <div className={room.controls}>
+      <div className={styles.controls}>
         <Button size="sm" onClick={openInvite} disabled={full || reconnecting}>
           {full ? t('full') : t('invite')}
         </Button>
@@ -529,7 +529,7 @@ export function GroupCall({
         >
           <Icon name={camOn ? 'video' : 'videoOff'} size="lg" />
         </Button>
-        <span className={room.spacer} />
+        <span className={styles.spacer} />
         <Button size="sm" variant="danger" onClick={onLeave}>
           {t('leave')}
         </Button>

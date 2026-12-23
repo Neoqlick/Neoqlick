@@ -35,7 +35,7 @@ function coverPage(root: HTMLElement | null): () => void {
   };
 }
 
-/** A layer over the whole page (the Flash viewer, a Live), for as long as it is mounted. */
-export function useFullScreenLayer(rootRef: RefObject<HTMLElement | null>): void {
-  useEffect(() => coverPage(rootRef.current), [rootRef]);
+/** A layer over the whole page (the Flash viewer, a Live, a call), while it is mounted and `on`. */
+export function useFullScreenLayer(rootRef: RefObject<HTMLElement | null>, on = true): void {
+  useEffect(() => (on ? coverPage(rootRef.current) : undefined), [rootRef, on]);
 }
