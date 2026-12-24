@@ -248,11 +248,21 @@ export const voteSchema = z.object({
 });
 export type VoteInput = z.infer<typeof voteSchema>;
 
-/** `flashId`: the partner's Flash this message answers; absent for any other. */
-export const messageSchema = z.object({
-  text: z.string().trim().min(1).max(1000),
-  flashId: z.uuid().optional(),
-});
+/**
+ * `flashId`: the partner's Flash this message answers; absent for any other. `liveId`: a Live shared
+ * in the chat, alone: with it there is no `text` and no `flashId`; without it `text` is required.
+ */
+export const messageSchema = z
+  .object({
+    text: z.string().trim().min(1).max(1000).optional(),
+    flashId: z.uuid().optional(),
+    liveId: z.uuid().optional(),
+  })
+  .refine((body) =>
+    body.liveId === undefined
+      ? body.text !== undefined
+      : body.text === undefined && body.flashId === undefined,
+  );
 export type MessageInput = z.infer<typeof messageSchema>;
 
 export const messagesQuerySchema = z.object({ after: z.iso.datetime({ offset: true }).optional() });

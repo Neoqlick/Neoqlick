@@ -114,6 +114,21 @@ export interface EndedLive {
   title: string;
 }
 
+/** A shared Live as a card needs it. */
+export interface ShareRow {
+  id: string;
+  hostId: string;
+  title: string;
+  audience: SwipeFlashAudience;
+  status: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM';
+  sfuRoom: string | null;
+  host: {
+    swipeProfile: { nickname: string | null } | null;
+    adultVerification: { status: string } | null;
+    swipePhotos: { id: string }[];
+  };
+}
+
 export interface LiveRowWithHost {
   id: string;
   hostId: string;
@@ -426,6 +441,33 @@ export class SwipeLiveRepository {
         endedAt: true,
         reviewedAt: true,
         sfuRoom: true,
+      },
+    });
+  }
+
+  /** The rows of shared Lives, on air or ended, with what a card shows of the host: one query. */
+  findForShare(ids: string[]): Promise<ShareRow[]> {
+    return this.prisma.swipeLiveStream.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        hostId: true,
+        title: true,
+        audience: true,
+        status: true,
+        sfuRoom: true,
+        host: {
+          select: {
+            swipeProfile: { select: { nickname: true } },
+            adultVerification: { select: { status: true } },
+            swipePhotos: {
+              where: { status: 'LIVE', inAlbum: false },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: { id: true },
+            },
+          },
+        },
       },
     });
   }

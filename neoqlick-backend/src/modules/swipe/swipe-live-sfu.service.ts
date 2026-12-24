@@ -298,6 +298,11 @@ export class SwipeLiveSfuService {
     return this.repository.wasKicked(streamId, userId);
   }
 
+  /** Which of these Lives removed the person (durable kicks), in one read. */
+  kickedAmong(userId: string, streamIds: string[]): Promise<Set<string>> {
+    return this.repository.kickedAmong(userId, streamIds);
+  }
+
   /** Whether the person is known to have been in this Live (for the reports). */
   attended(streamId: string, userId: string): Promise<boolean> {
     return this.repository.attended(streamId, userId);

@@ -102,6 +102,7 @@ import {
   type CardView,
   type MatchView,
   type SwipeStats,
+  type MessagesPage,
   type MessageView,
   type MyPhotoView,
   type PersonView,
@@ -606,8 +607,8 @@ export class SwipeController {
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
     @Query({ schema: messagesQuerySchema }) query: MessagesQuery,
-  ): Promise<{ items: MessageView[] }> {
-    return { items: await this.swipe.messages(user.id, params.id, query.after) };
+  ): Promise<MessagesPage> {
+    return this.swipe.messages(user.id, params.id, query.after);
   }
 
   @Post('matches/:id/messages')
@@ -618,7 +619,8 @@ export class SwipeController {
     @Body({ schema: messageSchema }) body: MessageInput,
   ): Promise<MessageView> {
     const reply = body.flashId ? { flashId: body.flashId } : undefined;
-    return this.swipe.sendMessage(user.id, params.id, body.text, new Date(), reply);
+    const share = body.liveId ? { liveId: body.liveId } : undefined;
+    return this.swipe.sendMessage(user.id, params.id, body.text ?? '', new Date(), reply, share);
   }
 
   @Delete('matches/:id')

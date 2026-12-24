@@ -302,7 +302,8 @@ export class AccountRepository {
       p.swipeMessage.findMany({
         where: { senderId: userId },
         orderBy: { createdAt: 'asc' },
-        select: { text: true, createdAt: true, flashReply: true },
+        // Never the Live's id: a share is only said to be one, with its empty text.
+        select: { text: true, createdAt: true, flashReply: true, liveShare: true },
       }),
       p.swipeReport.findMany({
         where: { reporterId: userId },

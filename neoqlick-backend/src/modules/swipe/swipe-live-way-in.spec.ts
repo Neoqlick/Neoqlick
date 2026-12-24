@@ -241,3 +241,23 @@ describe('SwipeLiveService.liveIdsFor: the ring on avatars', () => {
     expect((await t.service.liveIdsFor(VIEWER, ['deck'], NOW)).has('deck')).toBe(false);
   });
 });
+
+describe('the Live card says it can be shared', () => {
+  it('has share: true in the answer of one Live and in the list', async () => {
+    const world: World = {
+      streams: [{ id: 'live-deck', hostId: 'deck', audience: 'DECK' }],
+      outOfStanding: new Set(),
+      blocked: new Set(),
+      matched: new Set(),
+    };
+    const t = setup(world);
+    expect(await t.service.getOne(user, 'live-deck', NOW)).toMatchObject({ share: true });
+    (t.repository as Record<string, unknown>).listActiveForViewer = vi.fn(async () => ({
+      streams: [await t.repository.findActiveById('live-deck')],
+      matchHostIds: new Set<string>(),
+    })) as never;
+    const { items } = await t.service.list(user, NOW);
+    expect(items).toHaveLength(1);
+    expect(items.every((card) => card.share === true)).toBe(true);
+  });
+});

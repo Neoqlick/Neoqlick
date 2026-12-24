@@ -210,7 +210,8 @@ export class CallsRepository {
     const rows =
       app === 'SWIPE'
         ? await db.swipeMessage.findMany({
-            where: { matchId: tieId },
+            // A shared Live is a card, not something written.
+            where: { matchId: tieId, liveShare: false },
             distinct: ['senderId'],
             select: { senderId: true },
           })

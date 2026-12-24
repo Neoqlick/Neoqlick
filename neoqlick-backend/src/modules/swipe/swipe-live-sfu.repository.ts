@@ -286,6 +286,16 @@ export class SwipeLiveSfuRepository {
     return row?.kickedAt != null;
   }
 
+  /** Which of these Lives removed the person: one query for a page of cards. */
+  async kickedAmong(userId: string, streamIds: string[]): Promise<Set<string>> {
+    if (streamIds.length === 0) return new Set();
+    const rows = await this.prisma.swipeLiveAttendance.findMany({
+      where: { userId, streamId: { in: streamIds }, kickedAt: { not: null } },
+      select: { streamId: true },
+    });
+    return new Set(rows.map((row) => row.streamId));
+  }
+
   /** Whether the person has an attendance row (they were in, or about to be): for the reports. */
   async attended(streamId: string, userId: string): Promise<boolean> {
     return (await this.prisma.swipeLiveAttendance.count({ where: { streamId, userId } })) > 0;
