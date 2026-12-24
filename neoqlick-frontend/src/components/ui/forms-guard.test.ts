@@ -14,6 +14,7 @@ const OWN_CONTROLS: Record<string, string> = {
   'components/ui/FilePicker.tsx': 'the shared file input itself',
   'components/ui/Switch.tsx': 'the shared switch of a settings matrix itself',
   'components/app/ChipGroup.tsx': 'chips: a pill that is a checkbox',
+  'components/swipe/LiveLooks.tsx': 'the looks of a Live: a radio pill over a dark picture',
   'components/swipe/NowView.tsx': 'pill choices of Now (44 px, brand-ringed when chosen)',
   'components/swipe/composer/CameraStep.tsx': 'the Flash composer’s own picker',
 

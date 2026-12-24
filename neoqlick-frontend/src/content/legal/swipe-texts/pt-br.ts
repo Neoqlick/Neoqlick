@@ -108,6 +108,7 @@ As fotos íntimas e o que você diz sobre quem quer ver revelam sua **vida sexua
 - **Palavras ocultas:** as palavras que você escolhe para ocultar comentários nas suas transmissões são privadas: ninguém mais as vê. Elas ficam guardadas até você removê-las ou excluir a conta, e são incluídas quando você baixa seus dados.
 - **Ensaio:** um ensaio só quem transmite vê e nada fica guardado: ele não está no seu download.
 - **Lives agendadas:** o título, o horário e as pessoas que pediram lembrete ficam guardados só até a Live começar ou, no máximo, uma hora depois do seu horário; quem transmite não sabe quem pediu. Depois disso, não estão mais no seu download.
+- **Filtros:** um filtro é aplicado no seu próprio dispositivo e o que você escolhe fica no seu navegador: não o recebemos nem o guardamos.
 - **Notificações:** a central de notificações guarda, para cada notificação, o tipo, o app, uma referência interna e, quando uma pessoa a causou, quem foi, quando chegou e quando foi lida, **por 30 dias, lida ou não, e depois a exclui**. Se você ativar as notificações push, a assinatura do seu dispositivo é guardada até você removê-la ou o serviço de push informar que ela não existe mais; o fuso horário do seu navegador é guardado só para aplicar o horário silencioso e o limite diário.
 - **Segurança:** o endereço IP e o navegador de cada sessão (interesse legítimo, artigo 6.1.f).
 

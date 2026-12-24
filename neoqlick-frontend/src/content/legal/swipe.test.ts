@@ -327,3 +327,26 @@ describe('A scheduled Live in Swipe’s texts', () => {
     },
   );
 });
+
+describe('Looks in Swipe’s privacy text', () => {
+  const privacy = {
+    en: '- **Looks:** a look is applied on your own device, and the one you choose stays in your browser: we do not receive or store it.',
+    es: '- **Filtros:** un filtro se aplica en tu propio dispositivo y el que eliges se queda en tu navegador: no lo recibimos ni lo guardamos.',
+    fr: '- **Filtres :** un filtre est appliqué sur ton propre appareil et celui que tu choisis reste dans ton navigateur : nous ne le recevons ni ne le conservons.',
+    de: '- **Filter:** Ein Filter wird auf deinem eigenen Gerät angewendet, und der gewählte bleibt in deinem Browser: Wir erhalten oder speichern ihn nicht.',
+    it: '- **Filtri:** un filtro viene applicato sul tuo dispositivo e quello che scegli resta nel tuo browser: non lo riceviamo né lo conserviamo.',
+    pt: '- **Filtros:** um filtro é aplicado no teu próprio dispositivo e o que escolhes fica no teu navegador: não o recebemos nem o guardamos.',
+    'pt-br':
+      '- **Filtros:** um filtro é aplicado no seu próprio dispositivo e o que você escolhe fica no seu navegador: não o recebemos nem o guardamos.',
+  } as const;
+
+  it.each(Object.keys(privacy) as (keyof typeof privacy)[])(
+    'says in %s, once, that a look is applied on the person’s own device and not received or stored',
+    (locale) => {
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      expect(policy.split(privacy[locale])).toHaveLength(2);
+      expect(terms).not.toContain(privacy[locale]);
+    },
+  );
+});

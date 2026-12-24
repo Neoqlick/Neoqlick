@@ -195,6 +195,7 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 - **Palabras ocultas:** las palabras que eliges para ocultar comentarios en tus Directos son privadas: nadie más las ve. Se guardan hasta que las quites o borres tu cuenta, y se incluyen cuando descargas tus datos.
 - **Ensayo:** un ensayo solo lo ve quien emite y no se guarda: no está en tu descarga.
 - **Directos programados:** el título, la hora y las personas que pidieron aviso se guardan solo hasta que el directo empieza o, como máximo, una hora después de su hora; a quien emite no se le dice quién lo pidió. Una vez pasado, no está en tu descarga.
+- **Filtros:** un filtro se aplica en tu propio dispositivo y el que eliges se queda en tu navegador: no lo recibimos ni lo guardamos.
 - **Notificaciones:** el centro de notificaciones guarda, de cada una, su tipo, la app, una referencia interna y, cuando la causó una persona, quién, cuándo llegó y cuándo se leyó, **durante 30 días, leída o no, y luego la borra**. Si activas las notificaciones push, la suscripción de tu dispositivo se guarda hasta que la quites o el servicio de push informe de que ya no existe; la zona horaria de tu navegador se guarda solo para aplicar las horas de silencio y el límite diario.
 - **Seguridad:** la dirección IP y el navegador de cada sesión (interés legítimo, artículo 6.1.f).
 
@@ -243,6 +244,7 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 - **Hidden words:** the words you choose to hide comments with in your Live broadcasts are private: nobody else sees them. They are kept until you remove them or delete your account, and they are included when you download your data.
 - **Practice:** a practice is seen only by the host and is not kept: it is not in your download.
 - **Scheduled Lives:** the title, the time and the people who asked to be reminded are kept only until the Live starts or, at the latest, an hour after its time; the host is not told who asked. They are not in your download once gone.
+- **Looks:** a look is applied on your own device, and the one you choose stays in your browser: we do not receive or store it.
 - **Notifications:** the notification centre keeps, for each notification, its kind, the app, an internal reference, and, where one person caused it, who, when it arrived and when it was read, **for 30 days, read or not, and then deletes it**. If you turn on push notifications, your device's subscription is kept until you remove it or the push service reports it gone; your browser's time zone is stored only to apply quiet hours and the daily limit.
 - **Security:** the IP address and browser of each session (legitimate interest, article 6.1.f).
 

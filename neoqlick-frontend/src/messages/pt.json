@@ -2358,6 +2358,18 @@
         "cancelLive": "Cancelar o direto",
         "back": "Voltar",
         "changeTitle": "Alterar o direto"
+      },
+      "looks": {
+        "title": "Filtros",
+        "names": {
+          "NONE": "Nenhum",
+          "WARM": "Quente",
+          "COOL": "Frio",
+          "MONO": "Mono",
+          "FADE": "Desbotado",
+          "VIVID": "Vivo",
+          "NOIR": "Noir"
+        }
       }
     },
     "highlights": {

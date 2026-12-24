@@ -2922,6 +2922,18 @@
         "cancelLive": "Cancel the Live",
         "back": "Back",
         "changeTitle": "Change the Live"
+      },
+      "looks": {
+        "title": "Looks",
+        "names": {
+          "NONE": "None",
+          "WARM": "Warm",
+          "COOL": "Cool",
+          "MONO": "Mono",
+          "FADE": "Fade",
+          "VIVID": "Vivid",
+          "NOIR": "Noir"
+        }
       }
     },
     "highlights": {
