@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   liveCalls: 0,
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
 }));

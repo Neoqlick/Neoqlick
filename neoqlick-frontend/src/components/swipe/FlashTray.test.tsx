@@ -35,7 +35,13 @@ let root: Root;
 
 function show(
   data: FlashTrayData,
-  extra: { ownFlashId?: string | null; blur?: boolean; base?: string; lives?: LiveCard[] } = {},
+  extra: {
+    ownFlashId?: string | null;
+    blur?: boolean;
+    base?: string;
+    lives?: LiveCard[];
+    refreshAction?: React.ComponentProps<typeof FlashTray>['refreshAction'];
+  } = {},
 ) {
   act(() => {
     root.render(
@@ -46,6 +52,7 @@ function show(
         blur={extra.blur ?? false}
         base={extra.base ?? '/en/swipe'}
         lives={extra.lives}
+        refreshAction={extra.refreshAction}
       />,
     );
   });
@@ -325,40 +332,69 @@ describe('rowOf', () => {
 });
 
 describe('asking again', () => {
-  const visibility = (state: 'visible' | 'hidden') => {
+  const visibility = async (state: 'visible' | 'hidden') => {
     Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
-    act(() => {
+    await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
   };
-  afterEach(() => visibility('visible'));
+  afterEach(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+  const names = () => links().map((a) => a.getAttribute('href'));
 
-  it('when the tab is visible again, and not when it is hidden', () => {
-    show(tray([]), { lives: [live('Cleo')] });
-    spy.refresh.mockClear();
-    visibility('hidden');
+  it('reads only the row when the tab is visible again, never the page, and not when hidden', async () => {
+    const refreshAction = vi.fn(async () => ({
+      tray: tray([person('Ana')], 1),
+      ownFlashId: 'mine-1',
+      lives: [live('Dana')],
+    }));
+    show(tray([]), { lives: [live('Cleo')], refreshAction });
+    await visibility('hidden');
+    expect(refreshAction).not.toHaveBeenCalled();
+    await visibility('visible');
+    expect(refreshAction).toHaveBeenCalledTimes(1);
     expect(spy.refresh).not.toHaveBeenCalled();
-    visibility('visible');
-    expect(spy.refresh).toHaveBeenCalledTimes(1);
+    expect(names()).toEqual([
+      '/en/swipe/flash/mine-1',
+      '/en/swipe/create',
+      '/en/swipe/live/live-Dana',
+      '/en/swipe/flash/Ana-1',
+    ]);
   });
 
-  it('never on a timer', () => {
+  it('keeps what it had of a part that could not be read, and all of it with no network', async () => {
+    const refreshAction = vi
+      .fn<() => Promise<{ tray: null; ownFlashId: null; lives: LiveCard[] | null }>>()
+      .mockResolvedValueOnce({ tray: null, ownFlashId: null, lives: [] })
+      .mockRejectedValueOnce(new Error('offline'));
+    show(tray([person('Ana')], 1), { ownFlashId: 'mine-1', lives: [live('Cleo')], refreshAction });
+    await visibility('visible');
+    const kept = ['/en/swipe/flash/mine-1', '/en/swipe/create', '/en/swipe/flash/Ana-1'];
+    expect(names()).toEqual(kept);
+    await visibility('visible');
+    expect(refreshAction).toHaveBeenCalledTimes(2);
+    expect(names()).toEqual(kept);
+  });
+
+  it('takes what the page brings when the page itself comes again', async () => {
+    show(tray([]), { lives: [live('Cleo')] });
+    show(tray([]), { lives: [live('Dana')] });
+    expect(names()).toContain('/en/swipe/live/live-Dana');
+    expect(names()).not.toContain('/en/swipe/live/live-Cleo');
+  });
+
+  it('never on a timer, and not once the row is gone', async () => {
     vi.useFakeTimers();
+    const refreshAction = vi.fn(async () => ({ tray: null, ownFlashId: null, lives: null }));
     try {
-      show(tray([]), { lives: [live('Cleo')] });
-      spy.refresh.mockClear();
+      show(tray([]), { lives: [live('Cleo')], refreshAction });
       vi.advanceTimersByTime(10 * 60_000);
-      expect(spy.refresh).not.toHaveBeenCalled();
+      act(() => root.render(null));
+      await visibility('visible');
+      expect(refreshAction).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('stops listening once the row is gone', () => {
-    show(tray([]));
-    act(() => root.render(null));
-    spy.refresh.mockClear();
-    visibility('visible');
-    expect(spy.refresh).not.toHaveBeenCalled();
   });
 });

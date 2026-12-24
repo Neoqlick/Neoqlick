@@ -440,6 +440,11 @@
   min-width: 0;
 }
 
+/* The name is what gets cut: the verified badge beside it stays whole. */
+.matchText strong > :not(.matchName) {
+  flex: none;
+}
+
 .matchText .matchName {
   color: inherit;
   font-size: inherit;

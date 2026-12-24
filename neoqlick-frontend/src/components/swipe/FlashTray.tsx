@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { FlashTrayData, LiveCard, TrayPerson } from '@/lib/api/swipe-social';
 import { MAX_LIVE_FLASHES } from '@/lib/swipe-flash';
@@ -20,7 +20,15 @@ type FlashTrayProps = {
   base: string;
   /** The people who are live now (`GET /swipe/live`, read by the page): the same list, blocks and all. */
   lives?: LiveCard[];
+  /** Reads the row again for a tab that comes back; a part it could not read is null. */
+  refreshAction?: () => Promise<{
+    tray: FlashTrayData | null;
+    ownFlashId: string | null;
+    lives: LiveCard[] | null;
+  }>;
 };
+
+const NO_LIVES: LiveCard[] = [];
 
 /** The first Flash the viewer has not seen of a person, or the oldest when all are seen. */
 export function firstUnseenId(person: TrayPerson): string | null {
@@ -59,32 +67,63 @@ const RING_AVATAR = 'calc(var(--ring) - 10px)';
  * by the browser's Back button (`pageshow` with `persisted`) asks the server for the page again, so
  * a ring is never stale. Nothing here shows an author id or a time of a view.
  */
-export function FlashTray({ locale, tray, ownFlashId, blur, base, lives = [] }: FlashTrayProps) {
+export function FlashTray({
+  locale,
+  blur,
+  base,
+  refreshAction,
+  tray: loadedTray,
+  ownFlashId: loadedOwnFlashId,
+  lives: loadedLives = NO_LIVES,
+}: FlashTrayProps) {
   const t = useTranslations('Swipe.flash.tray');
   const tv = useTranslations('Swipe');
   const tl = useTranslations('Swipe.live');
   const router = useRouter();
+  const loaded = { tray: loadedTray, ownFlashId: loadedOwnFlashId, lives: loadedLives };
+  const [row, setRow] = useState(loaded);
+  // The page came again from the server (`router.refresh()`): what it brings is the newest.
+  const [seenTray, setSeenTray] = useState(loadedTray);
+  if (seenTray !== loadedTray) {
+    setSeenTray(loadedTray);
+    setRow(loaded);
+  }
+  const { tray, ownFlashId, lives } = row;
 
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) router.refresh();
     };
-    // A tab that comes back to the screen asks again, so a Live that began or ended meanwhile
-    // shows at once; there is no timer.
+    // A tab that comes back to the screen reads the row again, so a Live that began or ended
+    // meanwhile shows at once; there is no timer. Only the row: the cards, an open profile and a
+    // half-written report stay, and with no network yet the row stays as it was.
+    let gone = false;
     const onVisible = () => {
-      if (document.visibilityState === 'visible') router.refresh();
+      if (document.visibilityState !== 'visible' || !refreshAction) return;
+      refreshAction().then(
+        (fresh) => {
+          if (gone) return;
+          setRow((old) => ({
+            tray: fresh.tray ?? old.tray,
+            ownFlashId: fresh.tray ? fresh.ownFlashId : old.ownFlashId,
+            lives: fresh.lives ?? old.lives,
+          }));
+        },
+        () => undefined,
+      );
     };
     window.addEventListener('pageshow', onPageShow);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      gone = true;
       window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [router]);
+  }, [router, refreshAction]);
 
   const { mine } = tray;
-  const row = rowOf(tray.people, lives);
-  const ownLive = row.own;
+  const circles = rowOf(tray.people, lives);
+  const ownLive = circles.own;
   const createHref = `${base}/create`;
   const hasOwn = mine.live > 0;
   const ownName = mine.nickname ?? t('member');
@@ -133,7 +172,7 @@ export function FlashTray({ locale, tray, ownFlashId, blur, base, lives = [] }: 
             </span>
           ) : null}
         </li>
-        {row.lives.map((live, index) => (
+        {circles.lives.map((live, index) => (
           <li key={live.id} className={styles.circleItem}>
             <a
               href={`${base}/live/${encodeURIComponent(live.id)}`}
@@ -162,7 +201,7 @@ export function FlashTray({ locale, tray, ownFlashId, blur, base, lives = [] }: 
             </a>
           </li>
         ))}
-        {row.people.map((person, index) => {
+        {circles.people.map((person, index) => {
           const id = firstUnseenId(person);
           if (!id) return null;
           const name = person.nickname ?? t('member');

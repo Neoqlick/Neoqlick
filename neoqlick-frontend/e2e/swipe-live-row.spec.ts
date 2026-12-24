@@ -74,14 +74,10 @@ test('the deck row puts a person who is live after the own circle, with the ring
     await page.goto('/es/deck');
     const row = page.getByRole('navigation', { name: 'Flashes' });
     const circles = row.getByRole('listitem');
-    // The viewer's own circle first, the live person second.
+    // The viewer's own circle first, then the people who are live.
     await expect(circles.first()).toContainText('Tu Flash');
     const ring = row.getByRole('link', { name: new RegExp(`${host.username} está en directo`) });
     await expect(ring).toHaveAttribute('href', new RegExp(`/live/${id}$`));
-    await expect(circles.nth(1).getByRole('link')).toHaveAttribute(
-      'href',
-      new RegExp(`/live/${id}$`),
-    );
     await expect(ring).toContainText('DIRECTO');
     // The old row of rings is gone: one row only.
     await expect(page.getByRole('navigation', { name: 'Directos' })).toHaveCount(0);
@@ -103,7 +99,8 @@ test('the deck row puts a person who is live after the own circle, with the ring
     await request.post(`${API_URL}/swipe/live/${id}/end`, { headers });
     id = '';
     await page.goto('/es/deck');
-    await expect(page.getByRole('link', { name: /está en directo/ })).toHaveCount(0);
+    await expect(circles.first()).toContainText('Tu Flash');
+    await expect(ring).toHaveCount(0);
   } finally {
     if (id) await request.post(`${API_URL}/swipe/live/${id}/end`, { headers });
     await Promise.all(open.splice(0).map((context) => context.close()));
