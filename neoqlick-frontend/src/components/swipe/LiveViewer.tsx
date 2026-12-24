@@ -191,10 +191,10 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         // Every way back to watching ends here: the answer of the server, or a page that reconnected.
         if (!wantsCamera(next.you)) leaveStage();
         // Not "gone": there another tab or another Live of the same person has the media now.
+        // The server has ended it, whatever the cause: no later ticket is the one that does.
+        if (msg.type === 'guest-you' && next.you === 'viewer') turnEndedRef.current = false;
         if (next.why === 'left' || next.why === 'off' || next.why === 'refused') {
           offAirRef.current = Date.now();
-          // The server has ended it: no later ticket is the one that does.
-          turnEndedRef.current = false;
         } else if (next.you === 'guest') {
           goingRef.current = false;
           setGoing(false);
@@ -346,7 +346,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
    * chat does; the server is told as soon as it can be.
    */
   function handleBack() {
-    if (stageRef.current.you === 'guest') turnEndedRef.current = true;
+    // Also before the answer to "Go live": the turn may be open without this page knowing.
+    if (stageRef.current.you === 'guest' || wantRef.current) turnEndedRef.current = true;
     guestStage.leave();
     leaveStage();
   }
@@ -364,6 +365,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   useEffect(() => {
     if (!going) return undefined;
     const timer = setTimeout(() => {
+      turnEndedRef.current = true;
       leave();
       leaveStage();
       showGuestError(tRef.current('guest.refused'));

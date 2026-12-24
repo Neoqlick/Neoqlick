@@ -329,6 +329,8 @@ function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
     close() {
       for (const track of drawn.values()) track.detach();
       drawn.clear();
+      // A late event of this room must not empty an element that another room draws in by then.
+      seated.clear();
       pictures.clear();
     },
   };

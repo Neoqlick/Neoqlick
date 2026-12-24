@@ -1710,6 +1710,25 @@ describe('a Live: its chat, its media and its camera', () => {
         expect(text()).not.toContain('Swipe.live.viewer.ended');
       });
 
+      it('a person who cancels before the answer to "Go live" is not told that the Live ended', async () => {
+        const { ws, ticketAction } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await click(goLive());
+        // The chat drops with the turn open and unknown here, and the person gives up.
+        await act(async () => ws.close(1006));
+        await click(buttonWith('Swipe.live.guest.cancel'));
+        // The plain ticket of the recovery ends the turn; the API then takes the page off the media.
+        await advance(6_000);
+        expect(stageFlag(ticketAction)).toEqual([sampleStream.id, false]);
+        const again = FakeWebSocket.instances.at(-1)!;
+        await act(async () => again.emitOpen());
+        await say(again, { type: 'ready', role: 'viewer', selfId: 'v-1', viewerCount: 1, ...OPEN });
+        await act(async () => rooms.at(-1)!.events.onLost('removed'));
+        await advance(2_000 + 6_000);
+        expect(text()).not.toContain('Swipe.live.viewer.ended');
+      });
+
       it('a removal whose turn went to another tab or another Live is the end of this page', async () => {
         const { ws, ticketAction } = await onCamera();
         await you(ws, 'viewer', 'gone');
@@ -2014,8 +2033,23 @@ describe('a Live: its chat, its media and its camera', () => {
         await act(async () => rooms.at(-1)!.events.onSoundBlocked?.());
         expect(guest.muted).toBe(true);
         await act(async () => {
-          document.dispatchEvent(new Event('pointerdown'));
+          document.dispatchEvent(new Event('click'));
         });
+        expect(guest.muted).toBe(false);
+      });
+
+      it('goes on muted when the browser refuses the sound again, and tries at the next tap', async () => {
+        await hosting({ ...HOST_V3, guestAsks: undefined, guests: { open: true, on: [turn] } });
+        const guest = container.querySelector<HTMLVideoElement>('figure[data-slot="1"] video')!;
+        const play = vi
+          .spyOn(guest, 'play')
+          .mockRejectedValueOnce(new DOMException('', 'NotAllowedError'))
+          .mockResolvedValue(undefined);
+        await act(async () => rooms.at(-1)!.events.onSoundBlocked?.());
+        await act(async () => void document.dispatchEvent(new Event('click')));
+        expect(guest.muted).toBe(true);
+        expect(play).toHaveBeenCalledTimes(2);
+        await act(async () => void document.dispatchEvent(new Event('click')));
         expect(guest.muted).toBe(false);
       });
 

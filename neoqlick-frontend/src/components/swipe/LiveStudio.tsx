@@ -11,7 +11,12 @@ import { Icon } from '@/components/ui/Icon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard, LiveTicket } from '@/lib/api/swipe-social';
 import { connectLive, type LiveConnection } from '@/lib/live-connection';
-import { broadcastLive, type LiveBroadcast, type LiveMediaState } from '@/lib/live-media';
+import {
+  broadcastLive,
+  soundRefused,
+  type LiveBroadcast,
+  type LiveMediaState,
+} from '@/lib/live-media';
 import { LIVE_TITLE_MAX, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
@@ -76,8 +81,9 @@ export function LiveStudio({
   const [error, setError] = useState<string | null>(null);
   /** The last thing asked about a comment was an invitation, not a pin: what "gone" is about. */
   const invitingRef = useRef(false);
-  /** Waiting for a tap to bring the sound back. */
-  const hearing = useRef(false);
+  /** Waiting for a tap to bring the sound back: what stops waiting. */
+  const hearing = useRef<(() => void) | null>(null);
+  useEffect(() => () => hearing.current?.(), []);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(errorTimer.current), []);
   const [viewers, setViewers] = useState<ViewerItem[]>([]);
@@ -139,17 +145,27 @@ export function LiveStudio({
    */
   function hearAtNextTouch() {
     if (hearing.current) return;
-    hearing.current = true;
-    const events = ['pointerdown', 'keydown'] as const;
-    const hear = () => {
+    // Not `pointerdown`: with a finger only its end counts as a gesture for the browser.
+    const events = ['click', 'keydown'] as const;
+    const stop = () => {
       for (const event of events) document.removeEventListener(event, hear, true);
-      hearing.current = false;
+      hearing.current = null;
+    };
+    function hear() {
+      stop();
       for (const element of tiles.all()) {
         if (element === camera.videoRef.current) continue;
         element.muted = false;
-        void element.play().catch(() => undefined);
+        void element.play().catch((reason: unknown) => {
+          if (!soundRefused(reason)) return;
+          // Refused again: the picture goes on without sound, and the next tap tries once more.
+          element.muted = true;
+          void element.play().catch(() => undefined);
+          hearAtNextTouch();
+        });
       }
-    };
+    }
+    hearing.current = stop;
     for (const event of events) document.addEventListener(event, hear, true);
   }
 

@@ -866,8 +866,10 @@ test('guests go on camera next to the host, are drawn in tiles at every size, an
         await expect(page.locator('figure[data-slot]')).toHaveCount(2);
         await expect(tile(page, 1)).toHaveCount(0);
       }
-      // The guest is a viewer again: the picture of the host, no controls of a guest, and they may ask.
-      await expect(onePage.locator('figure[data-slot]')).toHaveCount(1);
+      // The guest is a viewer again, as anybody else: the host and the guest who stays are drawn, there
+      // are no controls of a guest, and they may ask.
+      await expect(onePage.locator('figure[data-slot]')).toHaveCount(2);
+      await expect(tile(onePage, 1)).toHaveCount(0);
       await expect(onePage.getByRole('button', { name: 'Volver a mirar' })).toHaveCount(0);
       await expect(onePage.getByRole('button', { name: 'Pedir unirme' })).toBeVisible();
       // The one who stays is still drawn and heard, and the host's picture goes on.
