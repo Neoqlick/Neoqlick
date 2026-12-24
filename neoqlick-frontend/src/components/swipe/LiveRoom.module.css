@@ -786,6 +786,8 @@ button.heartButton[data-pulse] {
     grid-area: 4 / 3 / 5 / 4;
     align-self: stretch;
     max-height: none;
+    /* Beside the picture, not over it: the whole list is a list. */
+    pointer-events: auto;
   }
 
   /* The newest at the bottom also when they are few. */

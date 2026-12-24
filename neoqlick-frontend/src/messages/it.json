@@ -2220,6 +2220,7 @@
         "noCamera": "Il tuo browser non supporta l’accesso alla fotocamera.",
         "cameraDenied": "Consenti i permessi per fotocamera e microfono per andare in diretta.",
         "titleTooLong": "Il titolo può avere al massimo {max} caratteri.",
+        "commentGone": "Questo commento non si può più fissare.",
         "titleForbidden": "Non scrivere dati di contatto né link nel titolo.",
         "cannotStart": "Al momento non puoi andare in diretta.",
         "alreadyLive": "Hai già una diretta attiva.",

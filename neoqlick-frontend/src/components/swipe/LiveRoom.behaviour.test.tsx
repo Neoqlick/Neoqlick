@@ -1135,6 +1135,8 @@ describe('a Live: its chat, its media and its camera', () => {
       await click(line.querySelector('button'));
       await click(buttonWith('Swipe.live.pin'));
       expect(sentOf(ws, 'pin')).toEqual([{ type: 'pin', commentId: COMMENT_ID }]);
+      // The button went: the focus is on its comment, not lost.
+      expect(document.activeElement).toBe(line.querySelector('button'));
       // Nothing changes until the room says so.
       expect(pinLine()).toBeNull();
       await say(ws, { type: 'pinned', comment: PINNED });
@@ -1146,6 +1148,13 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(sentOf(ws, 'unpin')).toEqual([{ type: 'unpin' }]);
       await click(pinLine()!.querySelector('button'));
       expect(sentOf(ws, 'unpin')).toHaveLength(2);
+      expect(document.activeElement).toBe(container.querySelector('[data-live-layer]'));
+    });
+
+    it('says so when the comment can no longer be pinned', async () => {
+      const ws = await hosting();
+      await say(ws, { type: 'error', code: 'COMMENT_GONE' });
+      expect(text()).toContain('Swipe.live.errors.commentGone');
     });
 
     it('is not offered to the host by an API that does not say v: 2', async () => {
@@ -1183,6 +1192,13 @@ describe('a Live: its chat, its media and its camera', () => {
       await reconnect(second, { ...V2, commentsOn: false });
       expect(commentBox()).toBeNull();
       expect(text()).toContain('Swipe.live.commentsOff');
+    });
+
+    it('keep the focus in the room when they go off while someone is writing', async () => {
+      const ws = await watching();
+      (commentBox() as HTMLInputElement).focus();
+      await say(ws, { type: 'comments', on: false });
+      expect(document.activeElement).toBe(container.querySelector('[data-live-layer]'));
     });
 
     it('are not turned off by an API that does not say v: 2', async () => {

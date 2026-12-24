@@ -188,6 +188,8 @@ export function LiveStudio({
       if (Array.isArray(msg.list)) setViewers(msg.list as ViewerItem[]);
     } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
       setError(tRef.current('errors.contactBlocked'));
+    } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE') {
+      setError(tRef.current('errors.commentGone'));
     }
   }
 

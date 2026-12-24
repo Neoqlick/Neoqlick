@@ -2220,6 +2220,7 @@
         "noCamera": "Seu navegador não permite o acesso à câmera.",
         "cameraDenied": "Permita o acesso à câmera e ao microfone para entrar ao vivo.",
         "titleTooLong": "O título pode ter até {max} caracteres.",
+        "commentGone": "Esse comentário não pode mais ser fixado.",
         "titleForbidden": "Não escreva dados de contato nem links no título.",
         "cannotStart": "Você não pode entrar ao vivo agora.",
         "alreadyLive": "Você já tem uma transmissão ao vivo ativa.",

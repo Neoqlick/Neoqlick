@@ -2220,6 +2220,7 @@
         "noCamera": "Dein Browser unterstützt keinen Kamerazugriff.",
         "cameraDenied": "Erlaube den Zugriff auf Kamera und Mikrofon, um live zu gehen.",
         "titleTooLong": "Der Titel darf höchstens {max} Zeichen lang sein.",
+        "commentGone": "Dieser Kommentar kann nicht mehr angeheftet werden.",
         "titleForbidden": "Schreib keine Kontaktdaten oder Links in den Titel.",
         "cannotStart": "Du kannst gerade nicht live gehen.",
         "alreadyLive": "Du hast schon eine aktive Live-Übertragung.",

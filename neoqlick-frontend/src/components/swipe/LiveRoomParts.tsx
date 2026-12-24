@@ -29,6 +29,11 @@ import { PhotoAvatar } from './PhotoAvatar';
 
 /** The parts a Live's two screens share: what they look like, never what they do. */
 
+/** Focuses the layer `from` is in: for a control that goes away while it has the focus. */
+function focusLayer(from: Element | null) {
+  from?.closest<HTMLElement>('[data-live-layer]')?.focus();
+}
+
 type LiveLayerProps = {
   /** The id of the heading that names the layer. */
   labelledBy: string;
@@ -279,7 +284,11 @@ export function LiveInfo({
               variant="ghost"
               iconOnly
               onDark
-              onClick={onUnpin}
+              onClick={(event) => {
+                onUnpin();
+                // The line goes with its button: the focus stays in the room.
+                focusLayer(event.currentTarget);
+              }}
               aria-label={t('unpin')}
               title={t('unpin')}
             >
@@ -399,9 +408,11 @@ export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: 
                   size="sm"
                   onDark
                   className={styles.pinButton}
-                  onClick={() => {
+                  onClick={(event) => {
                     if (pinned) hostPin.onUnpin();
                     else hostPin.onPin(item.id);
+                    // This button goes: the focus stays on its comment.
+                    event.currentTarget.closest('li')?.querySelector('button')?.focus();
                     setChosen(null);
                   }}
                 >
@@ -434,8 +445,13 @@ export function LiveCompose({
   heart?: ReactNode;
 }) {
   const t = useTranslations('Swipe.live');
+  const footRef = useRef<HTMLDivElement>(null);
+  // The box went while someone was writing in it: the focus stays in the room.
+  useEffect(() => {
+    if (!commentsOn && document.activeElement === document.body) focusLayer(footRef.current);
+  }, [commentsOn]);
   return (
-    <div className={styles.foot}>
+    <div ref={footRef} className={styles.foot}>
       {commentsOn ? (
         <form className={styles.compose} onSubmit={onSubmit}>
           <input

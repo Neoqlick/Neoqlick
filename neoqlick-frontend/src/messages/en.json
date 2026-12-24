@@ -2784,6 +2784,7 @@
         "noCamera": "Your browser does not support camera access.",
         "cameraDenied": "Allow camera and microphone permissions to go live.",
         "titleTooLong": "The title can have up to {max} characters.",
+        "commentGone": "That comment can't be pinned any more.",
         "titleForbidden": "Do not write contact details or links in the title.",
         "cannotStart": "You cannot go live right now.",
         "alreadyLive": "You already have an active live broadcast.",

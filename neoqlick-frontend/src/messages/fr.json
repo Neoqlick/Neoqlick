@@ -2220,6 +2220,7 @@
         "noCamera": "Ton navigateur ne prend pas en charge l’accès à la caméra.",
         "cameraDenied": "Autorise l’accès à la caméra et au micro pour passer en direct.",
         "titleTooLong": "Le titre peut compter jusqu’à {max} caractères.",
+        "commentGone": "Ce commentaire ne peut plus être épinglé.",
         "titleForbidden": "N’écris pas de coordonnées ni de liens dans le titre.",
         "cannotStart": "Tu ne peux pas passer en direct pour le moment.",
         "alreadyLive": "Tu as déjà une diffusion en direct active.",

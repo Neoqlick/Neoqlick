@@ -2220,6 +2220,7 @@
         "noCamera": "O teu navegador não suporta o acesso à câmara.",
         "cameraDenied": "Permite o acesso à câmara e ao microfone para emitires em direto.",
         "titleTooLong": "O título pode ter até {max} caracteres.",
+        "commentGone": "Esse comentário já não pode ser fixado.",
         "titleForbidden": "Não escrevas dados de contacto nem ligações no título.",
         "cannotStart": "Neste momento não podes emitir em direto.",
         "alreadyLive": "Já tens uma transmissão em direto ativa.",
