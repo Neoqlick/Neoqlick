@@ -1,4 +1,4 @@
-import type { HiddenWord, HiddenWordsPage } from '@/lib/api/swipe';
+import type { HiddenWord } from '@/lib/api/swipe';
 
 /**
  * Hidden words in Swipe's settings: the sizes the form and its action share and the plain
@@ -7,8 +7,6 @@ import type { HiddenWord, HiddenWordsPage } from '@/lib/api/swipe';
 
 /** A word or phrase is 1 to 40 characters as typed (the API measures it again). */
 export const MAX_WORD_LENGTH = 40;
-/** The pages the add action reads again: the API answers 30 requests a minute to one member. */
-export const MAX_REREAD_PAGES = 10;
 
 /** A word as the field sends it: surrounding spaces gone, inner runs of spaces one. */
 export function cleanWord(text: string): string {
@@ -28,15 +26,19 @@ export type HiddenWordsAddState = {
   error?: string;
   /** What was typed, given back with an error so it is not typed again. */
   value?: string;
-  /** The word that was added (success). */
+  /** The word that was added, as typed (success). */
   added?: string;
-  /** The list as the API holds it now, from its first page (success). */
-  page?: HiddenWordsPage;
-  /** How many pages `page` holds. */
-  pages?: number;
+  /** The same word as the API keeps it (success). */
+  items?: HiddenWord[];
 };
 
 export const initialHiddenWordsState: HiddenWordsAddState = { status: 'idle', stamp: 0 };
+
+/** Words just added go first; one that is on screen already stays where it is. */
+export function prependWords(shown: HiddenWord[], added: HiddenWord[]): HiddenWord[] {
+  const known = new Set(shown.map((item) => item.id));
+  return [...added.filter((item) => !known.has(item.id)), ...shown];
+}
 
 /** More words after the ones shown: none that are already shown, in the order they came. */
 export function appendWords(shown: HiddenWord[], more: HiddenWord[]): HiddenWord[] {

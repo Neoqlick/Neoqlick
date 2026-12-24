@@ -29,6 +29,13 @@ describe('addHiddenWordsSchema', () => {
     expect(parse(['fine', '$$']).success).toBe(false);
   });
 
+  it('refuses text the database cannot keep: control characters and half of a pair', () => {
+    for (const word of ['a\u0000b', 'a\nb', 'a\u0085b', 'a\ud800', '\udc00a']) {
+      expect(parse([word]).success).toBe(false);
+    }
+    expect(parse(['😀 ok']).success).toBe(true);
+  });
+
   it('never repeats a word in its messages', () => {
     const result = parse(['secret$$phrase'.repeat(5), '$$']);
     expect(result.success).toBe(false);

@@ -95,12 +95,12 @@ vi.mock('@/components/swipe/HiddenWords', () => ({
     initial,
   }: {
     locale: string;
-    initial: { items: Array<{ word: string }>; next: string | null };
+    initial: { items: Array<{ word: string }>; next: string | null } | null;
   }) => (
     <div
-      data-hidden-words={initial.items.map((item) => item.word).join(',')}
+      data-hidden-words={initial?.items.map((item) => item.word).join(',') ?? 'unread'}
       data-locale={locale}
-      data-next={String(initial.next)}
+      data-next={String(initial?.next)}
     />
   ),
 }));
@@ -596,8 +596,9 @@ describe('Swipe, My profile: the sections', () => {
     for (const status of [503, 500, 429]) {
       state.hidden = status;
       const out = await page(SwipeMePrivacyPage as never);
-      expect(out).toContain('Swipe.me.hiddenWords.loadError');
-      expect(out).not.toContain('data-hidden-words');
+      // The section itself says that the words could not be read.
+      expect(out).toContain('Swipe.me.hiddenWords.title');
+      expect(out).toContain('data-hidden-words="unread"');
       expect(out).toContain('Swipe.me.privacy.keepArchiveHint');
     }
   });

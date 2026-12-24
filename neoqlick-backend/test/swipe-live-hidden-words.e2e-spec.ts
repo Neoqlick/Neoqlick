@@ -74,6 +74,7 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
   let jwt: JwtService;
   let baseWsUrl: string;
   let seq = 0;
+  let markers = 0;
   const pages: Page[] = [];
 
   const server = () => app.getHttpServer();
@@ -154,7 +155,9 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
    * socket may send 5 comments in 10 seconds).
    */
   async function say(viewer: Page, host: Page, ...texts: string[]): Promise<void> {
-    const marker = `marker ${randomUUID()}`;
+    // Letters only: a run of digits reads as a phone number, and the room refuses it.
+    markers += 1;
+    const marker = `marker ${String.fromCharCode(96 + markers)}`;
     for (const text of [...texts, marker]) viewer.send({ type: 'comment', text });
     await host.next((msg) => msg.type === 'comment' && msg.text === marker);
   }
@@ -220,10 +223,15 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
 
     it('add words once per normalised key and list them as { id, word }', async () => {
       const ana = await makeMember();
-      await add(ana, ['Café', 'red flag']).expect(204);
+      const first = await add(ana, ['Café', 'red flag']).expect(200);
+      expect((first.body.items as { word: string }[]).map((item) => item.word).toSorted()).toEqual([
+        'Café',
+        'red flag',
+      ]);
       // The same word again, in other letters and in other requests, changes nothing.
-      await add(ana, ['cafe', 'CAFÉ', 'Red-Flag']).expect(204);
-      await add(ana, ['Café']).expect(204);
+      await add(ana, ['cafe', 'CAFÉ', 'Red-Flag']).expect(200);
+      const again = await add(ana, ['CAFE']).expect(200);
+      expect(again.body.items).toEqual([{ id: expect.any(String) as string, word: 'Café' }]);
       const page = (await list(ana).expect(200)).body as {
         items: { id: string; word: string }[];
         next: string | null;
@@ -244,6 +252,8 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
         ['x'.repeat(41)],
         ['ﬃ'.repeat(14)],
         ['fine', '   '],
+        ['a\u0000b'],
+        ['a\ud800'],
         [7],
       ]) {
         await add(ana, body).expect(400);
@@ -260,15 +270,15 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       await add(
         ana,
         Array.from({ length: 50 }, (_, i) => `first${i}`),
-      ).expect(204);
+      ).expect(200);
       await add(
         ana,
         Array.from({ length: 50 }, (_, i) => `second${i}`),
-      ).expect(204);
+      ).expect(200);
       await add(
         ana,
         Array.from({ length: 7 }, (_, i) => `third${i}`),
-      ).expect(204);
+      ).expect(200);
 
       const first = (await list(ana).expect(200)).body as {
         items: { id: string }[];
@@ -300,8 +310,8 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       await add(
         ana,
         Array.from({ length: 50 }, (_, i) => `w${i}`),
-      ).expect(204);
-      await add(ana, ['more1', 'more2']).expect(204);
+      ).expect(200);
+      await add(ana, ['more1', 'more2']).expect(200);
       const first = (await list(ana).expect(200)).body as {
         items: { id: string }[];
         next: string;
@@ -317,8 +327,8 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
     it("never show or delete another person's word", async () => {
       const ana = await makeMember();
       const ben = await makeMember();
-      await add(ana, ['mine']).expect(204);
-      await add(ben, ['mine', 'his']).expect(204);
+      await add(ana, ['mine']).expect(200);
+      await add(ben, ['mine', 'his']).expect(200);
       expect(await wordsOf(ana)).toEqual(['mine']);
       const anaWord = await prisma.swipeLiveHiddenWord.findFirstOrThrow({
         where: { userId: ana.id },
@@ -336,7 +346,7 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
 
     it('delete a word, 204 also when it is gone or never was, 400 for a bad id', async () => {
       const ana = await makeMember();
-      await add(ana, ['one', 'two']).expect(204);
+      await add(ana, ['one', 'two']).expect(200);
       const [one] = (await list(ana).expect(200)).body.items as { id: string; word: string }[];
       await request(server()).delete(`/v1/swipe/hidden-words/${one!.id}`).set(ana.auth).expect(204);
       await request(server()).delete(`/v1/swipe/hidden-words/${one!.id}`).set(ana.auth).expect(204);
@@ -347,7 +357,7 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       await request(server()).delete('/v1/swipe/hidden-words/nope').set(ana.auth).expect(400);
       expect(await wordsOf(ana)).toHaveLength(1);
       // Typing the removed word again keeps it again.
-      await add(ana, [one!.word]).expect(204);
+      await add(ana, [one!.word]).expect(200);
       expect(await wordsOf(ana)).toHaveLength(2);
     });
   });
@@ -358,7 +368,7 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       const viewer = await makeMember();
       const second = await makeMember();
       const other = await makeMember();
-      await add(host, ['secret', 'red flag', '🍑', 'año']).expect(204);
+      await add(host, ['secret', 'red flag', '🍑', 'año']).expect(200);
       const streamId = await startLive(host);
       const hostPage = await enter(host, streamId);
       const viewerPage = await enter(viewer, streamId);
@@ -397,7 +407,7 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       viewerPage.send({ type: 'comment', text: 'later is fine now' });
       await hears(hostPage, 'later is fine now');
 
-      await add(host, ['later']).expect(204);
+      await add(host, ['later']).expect(200);
       await say(viewerPage, hostPage, 'later is hidden now');
       expect(hostPage.texts()).not.toContain('later is hidden now');
       expect(viewerPage.texts()).toContain('later is hidden now');
@@ -421,8 +431,8 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       const host = await makeMember();
       const otherHost = await makeMember();
       const viewer = await makeMember();
-      await add(otherHost, ['secret']).expect(204);
-      await add(host, ['hidden']).expect(204);
+      await add(otherHost, ['secret']).expect(200);
+      await add(host, ['hidden']).expect(200);
       const streamId = await startLive(host);
       const hostPage = await enter(host, streamId);
       const ticket = await request(server())
@@ -447,8 +457,8 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
     it('the export lists the words and their dates, and only the caller’s own', async () => {
       const ana = await makeMember();
       const ben = await makeMember();
-      await add(ana, ['Café', 'red flag']).expect(204);
-      await add(ben, ['his']).expect(204);
+      await add(ana, ['Café', 'red flag']).expect(200);
+      await add(ben, ['his']).expect(200);
       const res = await request(server()).get('/v1/auth/me/export').set(ana.auth).expect(200);
       const exported = res.body.swipe.liveHiddenWords as { word: string; date: string }[];
       expect(exported.map((entry) => entry.word).toSorted()).toEqual(['Café', 'red flag']);
@@ -472,8 +482,8 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       const admin = await makeMember({ role: Role.ADMIN });
       const ana = await makeMember();
       const ben = await makeMember();
-      await add(ana, ['one', 'two']).expect(204);
-      await add(ben, ['one']).expect(204);
+      await add(ana, ['one', 'two']).expect(200);
+      await add(ben, ['one']).expect(200);
       await request(server()).delete(`/v1/admin/users/${ana.id}`).set(admin.auth).expect(204);
       expect(await prisma.swipeLiveHiddenWord.count({ where: { userId: ana.id } })).toBe(0);
       expect(await wordsOf(ben)).toEqual(['one']);

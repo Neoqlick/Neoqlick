@@ -23,13 +23,14 @@ import {
 } from './swipe-live-hidden-words.schemas.js';
 import {
   SwipeLiveHiddenWordsService,
+  type HiddenWordItem,
   type HiddenWordsPage,
 } from './swipe-live-hidden-words.service.js';
 
 /**
  * The words a member hides from the comments of their Lives. Not under `/swipe/live`, where an old
- * API would read the path as `live/:id`. Private to the caller; 30 a minute, with the gate of the
- * profile's own routes (terms accepted, not suspended).
+ * API would read the path as `live/:id`. Private to the caller, with the gate of the profile's own
+ * routes (terms accepted, not suspended). 120 a minute is a brake on scripts: nobody types that fast.
  */
 @ApiTags('swipe: live')
 @ApiBearerAuth()
@@ -39,7 +40,7 @@ export class SwipeLiveHiddenWordsController {
   constructor(private readonly words: SwipeLiveHiddenWordsService) {}
 
   @Get()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   list(
     @CurrentUser() user: AuthUser,
     @Query({ schema: hiddenWordsQuerySchema }) query: HiddenWordsQuery,
@@ -48,18 +49,18 @@ export class SwipeLiveHiddenWordsController {
   }
 
   @Post()
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   add(
     @CurrentUser() user: AuthUser,
     @Body({ schema: addHiddenWordsSchema }) body: AddHiddenWordsInput,
-  ): Promise<void> {
+  ): Promise<{ items: HiddenWordItem[] }> {
     return this.words.add(user.id, body.words);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   remove(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,

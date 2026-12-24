@@ -3,6 +3,7 @@ import {
   appendWords,
   cleanWord,
   focusAfterRemoval,
+  prependWords,
   putBack,
   wordLength,
 } from './swipe-hidden-words';
@@ -18,6 +19,11 @@ describe('hidden words, the plain functions', () => {
 
   it('adds a page without repeating a word, in the order they came', () => {
     expect(appendWords([w('a'), w('b')], [w('b'), w('c')])).toEqual([w('a'), w('b'), w('c')]);
+  });
+
+  it('puts a new word first and leaves one that is shown where it is', () => {
+    expect(prependWords([w('a'), w('b')], [w('n')])).toEqual([w('n'), w('a'), w('b')]);
+    expect(prependWords([w('a'), w('b')], [w('b')])).toEqual([w('a'), w('b')]);
   });
 
   it('puts a word back where it was, clamped to the list, and never twice', () => {

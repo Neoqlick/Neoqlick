@@ -15,6 +15,7 @@ function setup(profile: SwipeProfile | null = member()) {
     findProfile: vi.fn(async () => profile),
     page: vi.fn(async (): Promise<{ id: string; word: string }[]> => []),
     addAll: vi.fn(async () => undefined),
+    withKeys: vi.fn(async (): Promise<{ id: string; word: string }[]> => []),
     removeOwn: vi.fn(async () => undefined),
     hasAny: vi.fn(async () => true),
     hasAnyKey: vi.fn(async (_userId: string, _keys: readonly string[]) => false),
@@ -90,6 +91,15 @@ describe('SwipeLiveHiddenWordsService', () => {
       expect(t.added).toHaveBeenCalledWith(ME);
     });
 
+    it('answers the words as they are kept, read by their keys', async () => {
+      const t = setup();
+      t.repository.withKeys.mockResolvedValueOnce([{ id: 'a', word: 'Café' }]);
+      expect(await t.service.add(ME, ['cafe', 'CAFÉ'])).toEqual({
+        items: [{ id: 'a', word: 'Café' }],
+      });
+      expect(t.repository.withKeys).toHaveBeenCalledWith(ME, ['cafe']);
+    });
+
     it('tells the rooms also when every word was there already: any POST sets the flag', async () => {
       const t = setup();
       await t.service.add(ME, ['again']);
@@ -109,7 +119,7 @@ describe('SwipeLiveHiddenWordsService', () => {
       t.added.mockImplementation(() => {
         throw new Error('listener');
       });
-      await expect(t.service.add(ME, ['x'])).resolves.toBeUndefined();
+      await expect(t.service.add(ME, ['x'])).resolves.toEqual({ items: [] });
     });
   });
 

@@ -32,6 +32,15 @@ export class SwipeLiveHiddenWordsRepository {
     });
   }
 
+  /** The person's words kept under these keys, the latest first. */
+  withKeys(userId: string, keys: readonly string[]) {
+    return this.prisma.swipeLiveHiddenWord.findMany({
+      where: { userId, key: { in: [...keys] } },
+      orderBy: { id: 'desc' },
+      select: { id: true, word: true },
+    });
+  }
+
   /** Only the caller's own: someone else's id, or one that is gone, deletes nothing. */
   async removeOwn(userId: string, id: string): Promise<void> {
     await this.prisma.swipeLiveHiddenWord.deleteMany({ where: { id, userId } });
@@ -45,12 +54,16 @@ export class SwipeLiveHiddenWordsRepository {
     return row !== null;
   }
 
-  /** Whether one of these keys is a word of the person: one query on the unique index. */
+  /**
+   * Whether one of these keys is a word of the person: one query on the unique index. The keys go as
+   * one array: a comment can need thousands, and an `IN` would send a parameter for each.
+   */
   async hasAnyKey(userId: string, keys: readonly string[]): Promise<boolean> {
-    const row = await this.prisma.swipeLiveHiddenWord.findFirst({
-      where: { userId, key: { in: [...keys] } },
-      select: { id: true },
-    });
-    return row !== null;
+    const [row] = await this.prisma.$queryRaw<{ found: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM swipe_live_hidden_words
+        WHERE user_id = ${userId}::uuid AND key = ANY(${[...keys]}::text[])
+      ) AS found`;
+    return row?.found === true;
   }
 }

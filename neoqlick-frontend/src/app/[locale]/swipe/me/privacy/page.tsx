@@ -79,11 +79,8 @@ export default async function SwipeMePrivacyPage({
           <h2 id="swipe-me-hidden-words" className={styles.panelTitle}>
             {t('hiddenWords.title')}
           </h2>
-          {hidden === 'error' ? (
-            <p role="alert">{t('hiddenWords.loadError')}</p>
-          ) : (
-            <HiddenWords locale={locale} initial={hidden} />
-          )}
+          {/* The section keeps its words if a later read of this page fails. */}
+          <HiddenWords locale={locale} initial={hidden === 'error' ? null : hidden} />
         </section>
       )}
     </SwipeMeFrame>

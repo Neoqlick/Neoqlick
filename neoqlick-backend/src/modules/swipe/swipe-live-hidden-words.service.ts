@@ -3,8 +3,13 @@ import { assertAllowedProfile } from './swipe-allowed.js';
 import { SwipeLiveHiddenWordsRepository } from './swipe-live-hidden-words.repository.js';
 import { entriesOf, HIDDEN_WORDS_PAGE, lookupKeys } from './swipe-live-hidden-words.rules.js';
 
+export interface HiddenWordItem {
+  id: string;
+  word: string;
+}
+
 export interface HiddenWordsPage {
-  items: { id: string; word: string }[];
+  items: HiddenWordItem[];
   next: string | null;
 }
 
@@ -39,15 +44,21 @@ export class SwipeLiveHiddenWordsService {
     };
   }
 
-  /** Adding what is there already is accepted and changes nothing; the room hears of every add. */
-  async add(userId: string, words: readonly string[]): Promise<void> {
+  /**
+   * Adding what is there already is accepted and changes nothing; the room hears of every add.
+   * Answers the words as they are kept (the first typed of each), so the page needs no other read.
+   */
+  async add(userId: string, words: readonly string[]): Promise<{ items: HiddenWordItem[] }> {
     await this.allowed(userId);
-    await this.repository.addAll(userId, entriesOf(words));
+    const entries = entriesOf(words);
+    await this.repository.addAll(userId, entries);
     try {
       this.listener?.(userId);
     } catch (error) {
       this.logger.error(`A hidden words change was not delivered: ${String(error)}`);
     }
+    const keys = entries.map((entry) => entry.key);
+    return { items: await this.repository.withKeys(userId, keys) };
   }
 
   /** Removing never tells the room: it keeps looking until the Live ends. */

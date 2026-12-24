@@ -18,6 +18,7 @@ import {
   appendWords,
   focusAfterRemoval,
   initialHiddenWordsState,
+  prependWords,
   putBack,
 } from '@/lib/swipe-hidden-words';
 import styles from './HiddenWords.module.css';
@@ -26,19 +27,27 @@ import styles from './HiddenWords.module.css';
  * The member's hidden words, in the privacy page of Swipe's settings. The section saves by itself:
  * a word is added with the line and its button (or Enter) and removed with the cross of its chip,
  * each at once, with no Save. The words come 50 at a time; "Show more" asks for the next page by
- * the id of the last word seen, so words removed meanwhile never skip or repeat one. Both the
- * line and the crosses are forms of server actions, so they also work before the page is ready.
+ * the id of the last word seen, so words added or removed meanwhile never skip or repeat one. Both
+ * the line and the crosses are forms of server actions, so they also work before the page is ready.
+ * `initial` is null when the words could not be read: the section says so until a read works, and a
+ * read that fails later never takes away what is on screen.
  */
-export function HiddenWords({ locale, initial }: { locale: AppLocale; initial: HiddenWordsPage }) {
+export function HiddenWords({
+  locale,
+  initial,
+}: {
+  locale: AppLocale;
+  initial: HiddenWordsPage | null;
+}) {
   const t = useTranslations('Swipe.me.hiddenWords');
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
   const [state, formAction, adding] = useActionState(addHiddenWordAction, initialHiddenWordsState);
   // What is typed. It empties as the word leaves, so the next one can be typed while it is saved.
   const [typed, setTyped] = useState(state.status === 'error' ? (state.value ?? '') : '');
-  const [items, setItems] = useState(initial.items);
-  const [cursor, setCursor] = useState(initial.next);
-  const [pages, setPages] = useState(1);
+  const [unread, setUnread] = useState(initial === null);
+  const [items, setItems] = useState(initial?.items ?? []);
+  const [cursor, setCursor] = useState(initial?.next ?? null);
   const [problem, setProblem] = useState<'remove' | 'more' | null>(null);
   // What the polite line says, kept as the event and its word so it reads in the page's language.
   const [heard, setHeard] = useState<{ kind: 'added' | 'removed'; word: string; n: number } | null>(
@@ -56,27 +65,35 @@ export function HiddenWords({ locale, initial }: { locale: AppLocale; initial: H
   const say = (kind: 'added' | 'removed', word: string) =>
     setHeard((last) => ({ kind, word, n: (last?.n ?? 0) + 1 }));
 
-  // An answer to the line that saved a word brings the list as the API has it (taken in while
+  if (unread && initial !== null) {
+    setUnread(false);
+    setItems(initial.items);
+    setCursor(initial.next);
+  }
+
+  // An answer to the line that saved a word brings the word as the API keeps it (taken in while
   // rendering, not in an effect, so the list and the answer are never on screen apart).
   const [answered, setAnswered] = useState(0);
   if (state.stamp !== answered) {
     setAnswered(state.stamp);
     // A refused word comes back to the line, unless another one is being typed there.
     if (state.status === 'error' && typed === '') setTyped(state.value ?? '');
-    if (state.status === 'success' && state.page) {
-      setItems(state.page.items);
-      setCursor(state.page.next);
-      setPages(state.pages ?? 1);
+    if (state.status === 'success') {
+      setItems((shown) => prependWords(shown, state.items ?? []));
       setProblem(null);
       setHeard((last) => ({ kind: 'added', word: state.added ?? '', n: (last?.n ?? 0) + 1 }));
     }
   }
 
-  // After every answer the focus is in the line (the button that sent it is disabled meanwhile).
+  // After an answer the focus is in the line (the button that sent it is disabled meanwhile), unless
+  // the person has gone on to something else.
   useEffect(() => {
     if (state.stamp === 0) return;
     sending.current = false;
-    field.current?.focus();
+    const active = document.activeElement;
+    if (!active || active === document.body || field.current?.form?.contains(active)) {
+      field.current?.focus();
+    }
   }, [state]);
 
   useEffect(() => {
@@ -100,7 +117,7 @@ export function HiddenWords({ locale, initial }: { locale: AppLocale; initial: H
       setItems((shown) => putBack(shown, item, index));
       setProblem('remove');
     };
-    void removeHiddenWordAction(item.id).then((ok) => {
+    void removeHiddenWordAction(item.id, locale).then((ok) => {
       if (!ok) return failed();
       removing.current.delete(item.id);
       say('removed', item.word);
@@ -122,7 +139,6 @@ export function HiddenWords({ locale, initial }: { locale: AppLocale; initial: H
         focusTo.current = page.items.find((other) => !known.has(other.id))?.id;
         setItems((shown) => appendWords(shown, page.items));
         setCursor(page.next);
-        setPages((count) => count + 1);
       } catch {
         setProblem('more');
       } finally {
@@ -132,6 +148,8 @@ export function HiddenWords({ locale, initial }: { locale: AppLocale; initial: H
   }
 
   const lineError = state.status === 'error' ? state.error : undefined;
+
+  if (unread) return <p role="alert">{t('loadError')}</p>;
 
   return (
     <div className={styles.root}>
@@ -149,7 +167,6 @@ export function HiddenWords({ locale, initial }: { locale: AppLocale; initial: H
         }}
       >
         <input type="hidden" name="locale" value={locale} />
-        <input type="hidden" name="pages" value={pages} />
         <div className={styles.addField}>
           <label htmlFor={fieldId} className="visually-hidden">
             {t('fieldLabel')}

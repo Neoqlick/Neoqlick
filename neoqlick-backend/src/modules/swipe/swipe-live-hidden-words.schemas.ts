@@ -13,6 +13,8 @@ const hiddenWordSchema = z
   .string()
   .trim()
   .min(1)
+  // Text the database cannot keep (a NUL, half of a pair) or that nobody types in a line.
+  .refine((word) => !/[\p{Cc}\p{Cs}]/u.test(word), { message: 'Not plain text' })
   .refine((word) => [...word].length <= HIDDEN_WORD_MAX, { message: 'Too long' })
   .refine(
     (word) => {

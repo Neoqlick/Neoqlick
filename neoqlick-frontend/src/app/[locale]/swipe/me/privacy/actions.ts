@@ -8,13 +8,11 @@ import {
   addHiddenWords,
   listHiddenWords,
   removeHiddenWord,
-  type HiddenWord,
   type HiddenWordsPage,
 } from '@/lib/api/swipe';
 import { formText } from '@/lib/forms';
 import {
   cleanWord,
-  MAX_REREAD_PAGES,
   MAX_WORD_LENGTH,
   wordLength,
   type HiddenWordsAddState,
@@ -24,11 +22,10 @@ import {
 const ID = /^[0-9a-zA-Z_-]{1,64}$/;
 
 /**
- * Adds one word or phrase to my hidden words (POST /swipe/hidden-words) and answers the list from
- * its first page, as many pages as the person had open (up to a few), so a new word shows where it
- * belongs and a word that was there already changes nothing. An empty line does nothing and says
- * nothing. A refusal of the API (400: nothing to match, too long) is a short error at the field;
- * what was typed comes back with it.
+ * Adds one word or phrase to my hidden words (POST /swipe/hidden-words) and answers it as the API
+ * keeps it, so nothing is read again and a word that was there already changes nothing. An empty
+ * line does nothing and says nothing. A refusal of the API (400: nothing to match, too long) is a
+ * short error at the field; what was typed comes back with it.
  */
 export async function addHiddenWordAction(
   previous: HiddenWordsAddState,
@@ -43,48 +40,32 @@ export async function addHiddenWordAction(
     return { status: 'error', stamp, error: t('invalid'), value };
   }
   try {
-    await addHiddenWords([value]);
+    const { items } = await addHiddenWords([value]);
+    // Coming back to the page later shows it too.
+    revalidatePath(`/${locale}/swipe/me/privacy`);
+    return { status: 'success', stamp, added: value, items };
   } catch (error) {
     const invalid = isApiError(error) && error.status === 400;
     return { status: 'error', stamp, error: t(invalid ? 'invalid' : 'saveError'), value };
   }
-  revalidatePath(`/${locale}/swipe/me/privacy`);
-  const wanted = Math.min(
-    Math.max(Number.parseInt(String(formData.get('pages') ?? '1'), 10) || 1, 1),
-    MAX_REREAD_PAGES,
-  );
-  const items: HiddenWord[] = [];
-  let next: string | null = null;
-  let pages = 0;
-  try {
-    do {
-      const page: HiddenWordsPage = await listHiddenWords(next);
-      items.push(...page.items);
-      next = page.next;
-      pages += 1;
-    } while (next !== null && pages < wanted);
-  } catch {
-    // The word is saved; the list could not be read again.
-    return { status: 'error', stamp, error: t('loadError') };
-  }
-  return { status: 'success', stamp, added: value, page: { items, next }, pages };
 }
 
 /** Removes one of my hidden words. True when it is gone (also when it was), false when it is not known to be. */
-export async function removeHiddenWordAction(id: string): Promise<boolean> {
+export async function removeHiddenWordAction(id: string, locale: string): Promise<boolean> {
   if (!ID.test(id)) return false;
   try {
     await removeHiddenWord(id);
   } catch {
     return false;
   }
+  revalidatePath(`/${cruisingLocaleOrDefault(locale)}/swipe/me/privacy`);
   return true;
 }
 
 /** The same for a form that is sent without JavaScript: the page is read again. */
 export async function removeHiddenWordFormAction(formData: FormData): Promise<void> {
   const locale = cruisingLocaleOrDefault(formData.get('locale'));
-  await removeHiddenWordAction(formText(formData, 'id'));
+  await removeHiddenWordAction(formText(formData, 'id'), locale);
   revalidatePath(`/${locale}/swipe/me/privacy`);
 }
 

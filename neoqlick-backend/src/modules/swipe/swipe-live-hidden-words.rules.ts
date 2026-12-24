@@ -29,6 +29,8 @@ import { LIVE_COMMENT_MAX } from './swipe-live.rules.js';
  * | K8 | a plain "1" next to "1️⃣"                                       | the word `1` and the emoji `1⃣`   |
  * | K9 | "word 🍑"                                                      | `word`, `🍑`                       |
  * | K10| "$$", "...", only combining marks                              | no token                          |
+ * | K11| "se" + a zero-width space + "cret", a soft hyphen inside     | `secret`: what cannot be seen     |
+ * |    |                                                                | does not count                    |
  *
  * The key of an entry is its tokens joined by one space (`keyOf`):
  *
@@ -56,7 +58,7 @@ import { LIVE_COMMENT_MAX } from './swipe-live.rules.js';
  * The largest number of keys for one comment: a comment has at most 200 characters, a token takes at
  * least one, and a run of tokens of one character fits in 40 characters up to 20 tokens (20 + 19
  * spaces). So there are at most 200 starts of 20 runs less the runs cut by the end: 3,810 keys
- * (`MAX_LOOKUP_KEYS`), all in one `IN (...)`.
+ * (`MAX_LOOKUP_KEYS`), all in one array of one query.
  */
 
 /** A word is 1 to 40 characters as typed, and so is its key (the column is `varchar(40)`). */
@@ -76,6 +78,9 @@ export const MAX_LOOKUP_KEYS = (() => {
 const EMOJI_START = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
 const KEYCAP = /^[0-9#*]\uFE0F?\u20E3/u;
 const VARIATION_SELECTORS = /[\uFE0E\uFE0F]/g;
+/** Characters that are never drawn (zero-width, soft hyphen): they would split a word unseen. */
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
+const TRAILING_JOINER = /\u200D+$/;
 const MARK = /^\p{M}$/u;
 const WORD = /[\p{L}\p{N}]+/gu;
 
@@ -88,7 +93,7 @@ const SKIN_TONES = /\p{Emoji_Modifier}/gu;
 
 /** Lower case, accents and other marks removed (the tilde of the ñ stays), then the words in it. */
 function wordsOf(text: string): string[] {
-  const decomposed = text.normalize('NFKD').toLowerCase();
+  const decomposed = text.replace(INVISIBLE, '').normalize('NFKD').toLowerCase();
   let folded = '';
   for (const char of decomposed) {
     if (MARK.test(char)) {
@@ -115,7 +120,12 @@ export function tokensOf(text: string): string[] {
   for (const { segment } of segmenter.segment(text)) {
     if (EMOJI_START.test(segment) || KEYCAP.test(segment)) {
       flush();
-      tokens.push(segment.replace(VARIATION_SELECTORS, '').replace(SKIN_TONES, ''));
+      tokens.push(
+        segment
+          .replace(VARIATION_SELECTORS, '')
+          .replace(SKIN_TONES, '')
+          .replace(TRAILING_JOINER, ''),
+      );
     } else {
       pending += segment;
     }

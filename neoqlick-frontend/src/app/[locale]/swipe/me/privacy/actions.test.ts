@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
-import { initialHiddenWordsState, type HiddenWordsAddState } from '@/lib/swipe-hidden-words';
+import { initialHiddenWordsState } from '@/lib/swipe-hidden-words';
 import {
   addHiddenWordAction,
   moreHiddenWordsAction,
@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   removed: [] as string[],
   listed: [] as (string | null | undefined)[],
   revalidated: [] as string[],
-  add: async (): Promise<void> => {},
+  add: async (): Promise<{ items: { id: string; word: string }[] }> => ({ items: [] }),
   remove: async (): Promise<void> => {},
   pages: [] as { items: { id: string; word: string }[]; next: string | null }[],
   failList: false,
@@ -59,23 +59,23 @@ beforeEach(() => {
   api.removed = [];
   api.listed = [];
   api.revalidated = [];
-  api.add = async () => {};
+  api.add = async () => ({ items: [word('n')] });
   api.remove = async () => {};
   api.failList = false;
   api.pages = [{ items: [word('a'), word('b')], next: null }];
 });
 
 describe('adding a hidden word', () => {
-  it('sends the word cleaned of stray spaces, reads the list again and refreshes the page', async () => {
+  it('sends the word cleaned of stray spaces, answers it as it is kept and reads nothing again', async () => {
     const answer = await add('  red   flag ');
     expect(api.added).toEqual([['red flag']]);
     expect(answer).toEqual({
       status: 'success',
       stamp: 1,
       added: 'red flag',
-      page: { items: [word('a'), word('b')], next: null },
-      pages: 1,
+      items: [word('n')],
     });
+    expect(api.listed).toEqual([]);
     expect(api.revalidated).toEqual(['/es/swipe/me/privacy']);
   });
 
@@ -88,13 +88,6 @@ describe('adding a hidden word', () => {
   it('counts a stamp on from the one before, so the page can tell one answer from the next', async () => {
     const first = await add('a');
     expect((await add('a', {}, first)).stamp).toBe(2);
-  });
-
-  it('a word that exists already is accepted by the API and the list comes back as it was', async () => {
-    const answer = await add('word a');
-    expect(answer.status).toBe('success');
-    expect(answer.error).toBeUndefined();
-    expect(answer.page?.items).toEqual([word('a'), word('b')]);
   });
 
   it('refuses a word of more than 40 characters at the field without calling the API', async () => {
@@ -138,32 +131,6 @@ describe('adding a hidden word', () => {
     },
   );
 
-  it('reads as many pages again as the person had open, and no more than ten', async () => {
-    api.pages = Array.from({ length: 12 }, (_, index) => ({
-      items: [word(`p${index}`)],
-      next: index < 11 ? `p${index}` : null,
-    }));
-    const two = await add('x', { pages: '2' });
-    expect(two.pages).toBe(2);
-    expect(two.page?.items.map((item) => item.id)).toEqual(['p0', 'p1']);
-    expect(two.page?.next).toBe('p1');
-    api.listed = [];
-    const many = await add('x', { pages: '99' });
-    expect(many.pages).toBe(10);
-    expect(api.listed).toHaveLength(10);
-    expect(await add('x', { pages: 'nonsense' })).toMatchObject({ pages: 1 });
-  });
-
-  it('keeps the word and says the list could not be read when only the second call fails', async () => {
-    api.failList = true;
-    expect(await add('red flag')).toEqual({
-      status: 'error',
-      stamp: 1,
-      error: 'Swipe.me.hiddenWords.loadError',
-    } satisfies HiddenWordsAddState);
-    expect(api.added).toEqual([['red flag']]);
-  });
-
   it('answers in the language of the form, never one outside the site’s', async () => {
     await add('a', { locale: 'zz' });
     expect(api.revalidated).toEqual(['/en/swipe/me/privacy']);
@@ -172,8 +139,9 @@ describe('adding a hidden word', () => {
 
 describe('removing a hidden word', () => {
   it('asks the API to remove it and says it is gone', async () => {
-    expect(await removeHiddenWordAction('abc-123_X')).toBe(true);
+    expect(await removeHiddenWordAction('abc-123_X', 'es')).toBe(true);
     expect(api.removed).toEqual(['abc-123_X']);
+    expect(api.revalidated).toEqual(['/es/swipe/me/privacy']);
   });
 
   it.each([404, 500, 503])(
@@ -182,13 +150,13 @@ describe('removing a hidden word', () => {
       api.remove = async () => {
         throw new ApiError(status, {});
       };
-      expect(await removeHiddenWordAction('abc')).toBe(false);
+      expect(await removeHiddenWordAction('abc', 'es')).toBe(false);
     },
   );
 
   it('sends nothing to the API for an id that is not one', async () => {
     for (const id of ['', '../x', 'a b', 'x'.repeat(65), 'a/b']) {
-      expect(await removeHiddenWordAction(id)).toBe(false);
+      expect(await removeHiddenWordAction(id, 'es')).toBe(false);
     }
     expect(api.removed).toEqual([]);
   });
@@ -196,12 +164,13 @@ describe('removing a hidden word', () => {
   it('the form without JavaScript removes it and refreshes the page, failing or not', async () => {
     await removeHiddenWordFormAction(form({ locale: 'es', id: 'abc' }));
     expect(api.removed).toEqual(['abc']);
-    expect(api.revalidated).toEqual(['/es/swipe/me/privacy']);
+    expect(new Set(api.revalidated)).toEqual(new Set(['/es/swipe/me/privacy']));
+    api.revalidated = [];
     api.remove = async () => {
       throw new ApiError(503, {});
     };
     await removeHiddenWordFormAction(form({ locale: 'es', id: 'abd' }));
-    expect(api.revalidated).toHaveLength(2);
+    expect(api.revalidated).toEqual(['/es/swipe/me/privacy']);
   });
 });
 

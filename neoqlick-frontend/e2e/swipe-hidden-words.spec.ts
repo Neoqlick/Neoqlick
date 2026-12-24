@@ -82,13 +82,14 @@ async function expectWords(list: Locator, words: string[]) {
     .toEqual(words.toSorted());
 }
 
-/** Removes one word and checks where the focus went: the next chip's cross, or the line after the last. */
+/** Removes one word, waits for the answer (a reload before it would bring the word back) and checks where the focus went: the next chip's cross, or the line after the last. */
 async function remove(page: Page, word: string) {
   const before = (await chips(page).allInnerTexts()).map((text) => text.trim());
   const next = before[before.indexOf(word) + 1];
   await crossOf(page, word).click();
   await expect(chips(page)).toHaveCount(before.length - 1);
   await expect(next === undefined ? line(page) : crossOf(page, next)).toBeFocused();
+  await expect(said(page)).toHaveText(`Quitada: ${word}`);
 }
 
 test('hidden words: add, a word again, a refusal, remove, reload, at 360 and 1280 px', async ({
@@ -176,7 +177,6 @@ test('hidden words: add, a word again, a refusal, remove, reload, at 360 and 128
       await test.step(`${at}: the cross of a word removes it, the focus goes on (to the next chip, or to the line after the last), and it is gone after a reload`, async () => {
         await remove(page, 'alfa');
         await expectWords(chips(page), ['beta gamma', LONG]);
-        await expect(said(page)).toHaveText('Quitada: alfa');
         await page.reload();
         await expectWords(chips(page), ['beta gamma', LONG]);
         await remove(page, LONG);

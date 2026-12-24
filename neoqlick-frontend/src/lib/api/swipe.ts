@@ -393,9 +393,9 @@ export function listHiddenWords(after?: string | null) {
   });
 }
 
-/** Adds words (adding one that exists is accepted and changes nothing). */
+/** Adds words and answers them as they are kept (one that exists is accepted and changes nothing). */
 export function addHiddenWords(words: string[]) {
-  return apiFetch<unknown>('/swipe/hidden-words', {
+  return apiFetch<{ items: HiddenWord[] }>('/swipe/hidden-words', {
     method: 'POST',
     body: { words },
     auth: 'required',

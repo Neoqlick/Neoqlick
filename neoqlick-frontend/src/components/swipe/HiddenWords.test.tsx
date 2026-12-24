@@ -23,7 +23,7 @@ vi.mock('next-intl', () => ({
 }));
 vi.mock('@/app/[locale]/swipe/me/privacy/actions', () => ({
   addHiddenWordAction: (previous: HiddenWordsAddState, data: FormData) => api.add(previous, data),
-  removeHiddenWordAction: (id: string) => api.remove(id),
+  removeHiddenWordAction: (id: string, locale: string) => api.remove(id, locale),
   moreHiddenWordsAction: (after: string) => api.more(after),
   removeHiddenWordFormAction: (data: FormData) => api.removeForm(data),
 }));
@@ -37,7 +37,7 @@ const page = (ids: string[], next: string | null = null): HiddenWordsPage => ({
 let container: HTMLDivElement;
 let root: Root;
 
-async function show(initial: HiddenWordsPage) {
+async function show(initial: HiddenWordsPage | null) {
   await act(async () => {
     root.render(<HiddenWords locale="es" initial={initial} />);
   });
@@ -139,22 +139,20 @@ describe('the words as chips', () => {
 });
 
 describe('adding a word', () => {
-  it('sends the line, brings the list as the API has it, empties the line and keeps the focus there', async () => {
+  it('sends the line, puts the word first as the API keeps it, empties the line and keeps the focus there', async () => {
     await show(page(['a']));
     api.add.mockResolvedValue({
       status: 'success',
       stamp: 1,
       added: 'new one',
-      page: page(['a', 'n']),
-      pages: 1,
+      items: [word('n')],
     } satisfies HiddenWordsAddState);
     await type('new one');
     await act(async () => addButton().click());
     const data = api.add.mock.calls[0]![1] as FormData;
     expect(data.get('word')).toBe('new one');
     expect(data.get('locale')).toBe('es');
-    expect(data.get('pages')).toBe('1');
-    expect(chips()).toEqual(['word a', 'word n']);
+    expect(chips()).toEqual(['word n', 'word a']);
     expect(field().value).toBe('');
     expect(document.activeElement).toBe(field());
     expect(heard()).toBe('added {"word":"new one"}');
@@ -166,8 +164,7 @@ describe('adding a word', () => {
       status: 'success',
       stamp: 1,
       added: 'x',
-      page: page(['x']),
-      pages: 1,
+      items: [word('x')],
     });
     await type('x');
     await act(async () => pressEnter());
@@ -182,8 +179,7 @@ describe('adding a word', () => {
       status: 'success',
       stamp: 1,
       added: 'word a',
-      page: page(['a', 'b']),
-      pages: 1,
+      items: [word('a')],
     });
     await type('word a');
     await act(async () => addButton().click());
@@ -218,13 +214,12 @@ describe('adding a word', () => {
       status: 'success',
       stamp: 2,
       added: 'ok',
-      page: page(['a', 'o']),
-      pages: 1,
+      items: [word('o')],
     });
     await type('ok');
     await act(async () => addButton().click());
     expect(alertText()).toBeUndefined();
-    expect(chips()).toEqual(['word a', 'word o']);
+    expect(chips()).toEqual(['word o', 'word a']);
   });
 
   it('says nothing for an empty line', async () => {
@@ -246,19 +241,51 @@ describe('adding a word', () => {
     await act(async () => addButton().click());
     await act(async () => pressEnter());
     expect(api.add).toHaveBeenCalledTimes(1);
-    await act(async () =>
-      finish({ status: 'success', stamp: 1, added: 'x', page: page(['x']), pages: 1 }),
-    );
+    await act(async () => finish({ status: 'success', stamp: 1, added: 'x', items: [word('x')] }));
     expect(addButton().disabled).toBe(false);
   });
 
-  it('tells the next call how many pages are open', async () => {
-    await show(page(['a'], 'a'));
-    api.more.mockResolvedValue(page(['b']));
-    await act(async () => moreButton()!.click());
-    api.add.mockResolvedValue({ status: 'idle', stamp: 1 });
+  it('leaves the focus where the person took it while the word was saved', async () => {
+    await show(page(['a']));
+    let finish: (state: HiddenWordsAddState) => void = () => {};
+    api.add.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    await type('x');
     await act(async () => addButton().click());
-    expect((api.add.mock.calls[0]![1] as FormData).get('pages')).toBe('2');
+    cross('a').focus();
+    await act(async () => finish({ status: 'success', stamp: 1, added: 'x', items: [word('x')] }));
+    expect(document.activeElement).toBe(cross('a'));
+  });
+
+  it('while words are left to show, keeps the ones on screen and the place of the next page', async () => {
+    await show(page(['b', 'a'], 'a'));
+    api.add.mockResolvedValue({ status: 'success', stamp: 1, added: 'n', items: [word('n')] });
+    await type('n');
+    await act(async () => addButton().click());
+    expect(chips()).toEqual(['word n', 'word b', 'word a']);
+    api.more.mockResolvedValue(page(['0']));
+    await act(async () => moreButton()!.click());
+    expect(api.more).toHaveBeenCalledWith('a');
+    expect(chips()).toEqual(['word n', 'word b', 'word a', 'word 0']);
+  });
+});
+
+describe('a list that cannot be read', () => {
+  it('says so, and shows the words when a later read works', async () => {
+    await show(null);
+    expect(alertText()).toBe('loadError');
+    expect(container.querySelector('form')).toBeNull();
+    await show(page(['a']));
+    expect(alertText()).toBeUndefined();
+    expect(chips()).toEqual(['word a']);
+  });
+
+  it('never takes away what is on screen nor what is being typed', async () => {
+    await show(page(['a']));
+    await type('half a wo');
+    await show(null);
+    expect(chips()).toEqual(['word a']);
+    expect(field().value).toBe('half a wo');
+    expect(alertText()).toBeUndefined();
   });
 });
 
@@ -268,7 +295,7 @@ describe('removing a word', () => {
     await act(async () => cross('b').click());
     expect(chips()).toEqual(['word a', 'word c']);
     expect(api.remove).toHaveBeenCalledTimes(1);
-    expect(api.remove).toHaveBeenCalledWith('b');
+    expect(api.remove).toHaveBeenCalledWith('b', 'es');
     // With JavaScript on, the form's own action (for a page not ready yet) is not the one that runs.
     expect(api.removeForm).not.toHaveBeenCalled();
     expect(heard()).toBe('removed {"word":"word b"}');
