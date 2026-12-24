@@ -21,7 +21,7 @@ import type {
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
 import { activeWhere } from '../adult/adult.repository.js';
-import { lockPair } from '../adult/pair-lock.js';
+import { lockPair, withDeadlockRetry } from '../adult/pair-lock.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
 import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schemas.js';
@@ -174,30 +174,34 @@ export async function recomputeSpotsLive(
 /**
  * Deletes an account. Its Cruising reviews go with it (cascade), so the ratings of the spots it
  * reviewed are worked out again in the same transaction; so are the counters of the members whose
- * reviews it found helpful (its votes go too).
+ * reviews it found helpful (its votes go too). The deletion cascades into rows that other
+ * transactions lock in their own order (a start linking the host's schedule, a reminder being
+ * written), so a deadlock is repeated: the whole transaction, callback included, rolled back first.
  */
 export async function deleteUserRecomputingRatings(
   prisma: Pick<PrismaService, '$transaction'>,
   id: string,
   beforeDelete?: (tx: Prisma.TransactionClient) => Promise<void>,
 ): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    if (beforeDelete) await beforeDelete(tx);
-    const reviewed = await tx.cruisingReview.findMany({
-      where: { userId: id },
-      select: { spotId: true },
-    });
-    const voted = await tx.cruisingReviewVote.findMany({
-      where: { userId: id },
-      select: { review: { select: { userId: true } } },
-    });
-    await tx.user.delete({ where: { id } });
-    for (const spotId of new Set(reviewed.map((review) => review.spotId))) {
-      await recomputeSpotRating(tx, spotId);
-    }
-    const authors = voted.map((vote) => vote.review.userId).filter((author) => author !== id);
-    if (authors.length > 0) await recomputeReviewCounters(tx, authors);
-  });
+  await withDeadlockRetry(() =>
+    prisma.$transaction(async (tx) => {
+      if (beforeDelete) await beforeDelete(tx);
+      const reviewed = await tx.cruisingReview.findMany({
+        where: { userId: id },
+        select: { spotId: true },
+      });
+      const voted = await tx.cruisingReviewVote.findMany({
+        where: { userId: id },
+        select: { review: { select: { userId: true } } },
+      });
+      await tx.user.delete({ where: { id } });
+      for (const spotId of new Set(reviewed.map((review) => review.spotId))) {
+        await recomputeSpotRating(tx, spotId);
+      }
+      const authors = voted.map((vote) => vote.review.userId).filter((author) => author !== id);
+      if (authors.length > 0) await recomputeReviewCounters(tx, authors);
+    }),
+  );
 }
 
 @Injectable()

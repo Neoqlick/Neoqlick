@@ -316,7 +316,7 @@ describe('A practice Live (e2e)', () => {
     expect((await row(started.body.id))?.status).toBe('PRACTICE');
     expect((await row(started.body.id))?.sfuRoom).toBe(started.body.id);
     const list = await request(server()).get('/v1/swipe/live').set(host.auth).expect(200);
-    expect(list.body.can).toEqual({ practice: true });
+    expect(list.body.can).toEqual({ practice: true, schedule: true });
     // An old page's body is still valid, and a Live that is no practice still needs the declaration.
     await request(server())
       .post('/v1/swipe/live')

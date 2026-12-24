@@ -21,6 +21,7 @@ import {
   LIVE_REPORT_WINDOW_MS,
   shouldEndLiveOnReport,
 } from './swipe-live.rules.js';
+import { SCHEDULE_LINK_WINDOW_MS } from './swipe-live-schedule.rules.js';
 import { closeGuestsForEnd, guestsForSnapshot } from './swipe-live-guest.repository.js';
 import { notSuspended } from './swipe.repository.js';
 
@@ -292,25 +293,57 @@ export class SwipeLiveRepository {
   }
 
   /**
-   * Claims the announcement of a Live's start: one conditional write, so only the first caller gets
-   * the Live (a repeated event, a return of the host or a second process get null). Only a Live that
-   * is on air and runs on the SFU: a mesh row is never announced.
+   * Claims the announcement of a Live's start and links the host's schedule: one transaction, the
+   * Live first and then the schedule (the order of everything that touches both), inside the retry
+   * of a deadlock because an account's deletion touches the same tables. The first write is
+   * conditional, so only the first caller gets the Live (a repeated event, a return of the host or a
+   * second process get null); only a Live that is on air and runs on the SFU, never a mesh row. If
+   * it was won, the host's nearest upcoming schedule within an hour of now, before or after, takes
+   * the Live's id and the Live takes its title when it has none; the schedule's reminders are
+   * frozen from then on (their routes lock the row and demand it is not linked). The schedule's id
+   * is returned for the round, which deletes it when it ends.
    */
   async claimStartNotified(
     id: string,
     now: Date,
-  ): Promise<{ hostId: string; audience: SwipeFlashAudience } | null> {
-    const rows = await this.prisma.$queryRaw<{ host_id: string; audience: SwipeFlashAudience }[]>`
-      UPDATE swipe_live_streams
-      SET start_notified_at = ${now}
-      WHERE id = ${id}::uuid
-        AND start_notified_at IS NULL
-        AND status = 'LIVE'
-        AND sfu_room IS NOT NULL
-      RETURNING host_id, audience
-    `;
-    const row = rows[0];
-    return row ? { hostId: row.host_id, audience: row.audience } : null;
+  ): Promise<{ hostId: string; audience: SwipeFlashAudience; scheduleId: string | null } | null> {
+    return withDeadlockRetry(() =>
+      this.prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<{ host_id: string; audience: SwipeFlashAudience }[]>`
+          UPDATE swipe_live_streams
+          SET start_notified_at = ${now}
+          WHERE id = ${id}::uuid
+            AND start_notified_at IS NULL
+            AND status = 'LIVE'
+            AND sfu_room IS NOT NULL
+          RETURNING host_id, audience
+        `;
+        const row = rows[0];
+        if (!row) return null;
+        const from = new Date(now.getTime() - SCHEDULE_LINK_WINDOW_MS);
+        const to = new Date(now.getTime() + SCHEDULE_LINK_WINDOW_MS);
+        const schedules = await tx.$queryRaw<{ id: string; title: string }[]>`
+          SELECT id, title FROM swipe_live_schedules
+          WHERE host_id = ${row.host_id}::uuid
+            AND live_id IS NULL
+            AND starts_at BETWEEN ${from}::timestamptz AND ${to}::timestamptz
+          ORDER BY abs(extract(epoch FROM (starts_at - ${now}::timestamptz))), id
+          LIMIT 1
+          FOR UPDATE
+        `;
+        const schedule = schedules[0];
+        if (!schedule) return { hostId: row.host_id, audience: row.audience, scheduleId: null };
+        await tx.$executeRaw`
+          UPDATE swipe_live_schedules SET live_id = ${id}::uuid WHERE id = ${schedule.id}::uuid
+        `;
+        if (schedule.title !== '') {
+          await tx.$executeRaw`
+            UPDATE swipe_live_streams SET title = ${schedule.title} WHERE id = ${id}::uuid AND title = ''
+          `;
+        }
+        return { hostId: row.host_id, audience: row.audience, scheduleId: schedule.id };
+      }),
+    );
   }
 
   /** The Live as it is now when it is still on air and its host is in good standing; else null. */

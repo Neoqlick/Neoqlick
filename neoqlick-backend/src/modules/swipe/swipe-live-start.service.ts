@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { liveVisibility } from './swipe-live.rules.js';
 import { SwipeLiveRepository } from './swipe-live.repository.js';
+import { SwipeLiveScheduleRepository } from './swipe-live-schedule.repository.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import { SwipePushService } from './swipe-push.service.js';
 
@@ -13,38 +14,151 @@ export const LIVE_START_BATCH = 200;
 export const LIVE_START_PARALLEL = 3;
 
 /**
- * Tells the host's matches that a Live is on air: one entry in the centre and, within the push
- * service's rules, one push per person per Live. It runs in the background after the host's track
- * first goes on air (never inside the start or the webhook's request), and a failure is logged and
- * never reaches the Live. The claim of `startNotifiedAt` is the only way in, so a repeated webhook,
- * a return of the host and a second process send nothing; the rest of a round interrupted by a
- * restart is not sent later (a late alert for a Live is worse than none).
+ * Tells people that a Live is on air: the ones who asked to be reminded of its schedule get one
+ * `LIVE_REMINDER`, and the host's matches who did not ask get one `LIVE_STARTED`, so nobody gets
+ * both and nobody is left out. One entry in the centre and, within the push service's rules, one push
+ * per person per Live. It runs in the background after the host's track first goes on air (never
+ * inside the start or the webhook's request), and a failure is logged and never reaches the Live. The
+ * claim of `startNotifiedAt` (which also links the schedule) is the only way in, so a repeated
+ * webhook, a return of the host and a second process send nothing; the rest of a round interrupted by
+ * a restart is not sent later (a late alert for a Live is worse than none), and the schedule it had
+ * linked is deleted when the API starts.
  */
 @Injectable()
-export class SwipeLiveStartService {
+export class SwipeLiveStartService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SwipeLiveStartService.name);
+  /** The clean-up of what a restart cut, made once and before any round of this process. */
+  private booted: Promise<void> | null = null;
 
   constructor(
     sfu: SwipeLiveSfuService,
     private readonly repository: SwipeLiveRepository,
+    private readonly schedules: SwipeLiveScheduleRepository,
     private readonly push: SwipePushService,
   ) {
     sfu.registerOnAir((streamId, now) => this.onAir(streamId, now));
   }
 
-  /** The host's track is on air: claim the announcement and, only if won, tell the matches. */
+  onApplicationBootstrap(): void {
+    void this.boot();
+  }
+
+  /**
+   * No round outlives a restart: the schedules a dead round had linked are deleted, once, before the
+   * first round of this process claims (a boot's reconcile may announce a Live at once).
+   */
+  boot(): Promise<void> {
+    this.booted ??= this.schedules.deleteAllLinked().then(
+      () => undefined,
+      (error: unknown) => {
+        this.logger.error(`The schedules of a cut round were not deleted: ${String(error)}`);
+      },
+    );
+    return this.booted;
+  }
+
+  /** The host's track is on air: claim the announcement and, only if won, tell the people. */
   async onAir(streamId: string, now = new Date()): Promise<void> {
+    let scheduleId: string | null = null;
     try {
+      await this.boot();
       const claimed = await this.repository.claimStartNotified(streamId, now);
       if (!claimed) return;
-      await this.tellMatches(streamId, claimed.hostId, now);
+      scheduleId = claimed.scheduleId;
+      if (scheduleId) await this.tellReminded(streamId, claimed.hostId, scheduleId, now);
+      await this.tellMatches(streamId, claimed.hostId, scheduleId, now);
     } catch (error) {
       this.logger.error(`The start of Live ${streamId} was not announced: ${String(error)}`);
+    } finally {
+      // However the round ended, the schedule it announced is finished: no row outlives its Live.
+      if (scheduleId) {
+        await this.schedules.deleteLinked(scheduleId).catch((error: unknown) => {
+          this.logger.error(`A finished schedule was not deleted: ${String(error)}`);
+        });
+      }
+    }
+  }
+
+  /** Whoever of these people may be told: in standing, no block, and the Live's audience as it is now. */
+  private async recipientsOf(
+    ids: string[],
+    hostId: string,
+    live: { hostId: string; audience: 'DECK' | 'MATCHES' },
+    now: Date,
+  ): Promise<string[]> {
+    const [entered, blocked, matched] = await Promise.all([
+      this.repository.allowedViewers(ids, now),
+      this.repository.blockedAmong(hostId, ids),
+      live.audience === 'MATCHES' ? this.repository.matchedAmong(hostId, ids) : new Set<string>(),
+    ]);
+    return ids.filter(
+      (id) =>
+        entered.has(id) &&
+        liveVisibility(id, live, {
+          hostAllowed: true,
+          blocked: blocked.has(id),
+          matched: matched.has(id),
+        }).visible,
+    );
+  }
+
+  private async send(
+    recipients: string[],
+    hostId: string,
+    kind: 'LIVE_STARTED' | 'LIVE_REMINDER',
+    streamId: string,
+    now: Date,
+  ): Promise<void> {
+    for (let from = 0; from < recipients.length; from += LIVE_START_PARALLEL) {
+      // The centre re-reads the block and the push checks standing, switches and the limit.
+      await Promise.all(
+        recipients
+          .slice(from, from + LIVE_START_PARALLEL)
+          .map((userId) =>
+            this.push
+              .notify(userId, hostId, kind, { liveId: streamId }, { now })
+              .catch((error) => this.logger.error(`A Live's start was not told: ${String(error)}`)),
+          ),
+      );
+    }
+  }
+
+  /**
+   * The people who asked to be reminded, in rounds, each read again: the Live (still on air, its host
+   * in standing), the people's standing and blocks, and the audience as it is now (a match that ended
+   * after the reminder is told for a DECK Live and not for a MATCHES one).
+   */
+  private async tellReminded(
+    streamId: string,
+    hostId: string,
+    scheduleId: string,
+    now: Date,
+  ): Promise<void> {
+    let after: string | null = null;
+    for (;;) {
+      const live = await this.repository.stillOnAir(streamId, now);
+      if (!live) return;
+      const page = await this.schedules.remindersPage(scheduleId, after, LIVE_START_BATCH);
+      if (page.length === 0) return;
+      after = page[page.length - 1]!;
+      await this.send(
+        await this.recipientsOf(page, hostId, live, now),
+        hostId,
+        'LIVE_REMINDER',
+        streamId,
+        now,
+      );
+      if (page.length < LIVE_START_BATCH) return;
     }
   }
 
   /** Rounds of the host's matches, each read again, until the matches or the Live are over. */
-  private async tellMatches(streamId: string, hostId: string, now: Date): Promise<void> {
+  private async tellMatches(
+    streamId: string,
+    hostId: string,
+    scheduleId: string | null,
+    now: Date,
+  ): Promise<void> {
     let after: string | null = null;
     for (;;) {
       // The Live is read before every round: once it ended, or its host is out of standing, the
@@ -55,35 +169,21 @@ export class SwipeLiveStartService {
       if (page.length === 0) return;
       after = page[page.length - 1]!.id;
 
-      // The people are read for this round, so a match ended or a block made meanwhile is seen.
+      // The people are read for this round, so a match ended or a block made meanwhile is seen. The
+      // ones who asked to be reminded were told by their own round: nobody gets both.
       const partnerIds = page.map((match) => match.partnerId);
-      const [entered, blocked] = await Promise.all([
-        this.repository.allowedViewers(partnerIds, now),
-        this.repository.blockedAmong(hostId, partnerIds),
-      ]);
-      const recipients = partnerIds.filter(
-        (partnerId) =>
-          entered.has(partnerId) &&
-          liveVisibility(partnerId, live, {
-            hostAllowed: true,
-            blocked: blocked.has(partnerId),
-            matched: true,
-          }).visible,
+      const reminded = scheduleId
+        ? await this.schedules.remindersAmong(scheduleId, partnerIds)
+        : new Set<string>();
+      const recipients = await this.recipientsOf(
+        partnerIds.filter((partnerId) => !reminded.has(partnerId)),
+        hostId,
+        // They are the host's matches as they were read for this round: the Live is visible to them
+        // whatever its audience (the DECK stand-in only says so; no match is read twice).
+        { hostId, audience: 'DECK' },
+        now,
       );
-      for (let from = 0; from < recipients.length; from += LIVE_START_PARALLEL) {
-        // The centre re-reads the block and the push checks standing, switches and the limit.
-        await Promise.all(
-          recipients
-            .slice(from, from + LIVE_START_PARALLEL)
-            .map((userId) =>
-              this.push
-                .notify(userId, hostId, 'LIVE_STARTED', { liveId: streamId }, { now })
-                .catch((error) =>
-                  this.logger.error(`A Live's start was not told: ${String(error)}`),
-                ),
-            ),
-        );
-      }
+      await this.send(recipients, hostId, 'LIVE_STARTED', streamId, now);
       if (page.length < LIVE_START_BATCH) return;
     }
   }
