@@ -2337,6 +2337,25 @@
         "ended": "Ensaio terminado",
         "end": "Terminar o ensaio",
         "goLive": "Emitir em direto"
+      },
+      "schedule": {
+        "title": "Agendar um direto",
+        "schedule": "Agendar",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "change": "Alterar",
+        "comingUp": "Em breve",
+        "startingSoon": "A começar em breve",
+        "remindMe": "Lembrar-me",
+        "reminderOn": "Lembrete ativo",
+        "remindNamed": "Lembrar-me: {name}, {time}",
+        "optionsNamed": "Opções de {time}",
+        "changeNamed": "Alterar {time}",
+        "cancelNamed": "Cancelar {time}",
+        "when": "Data e hora",
+        "storedAs": "Fica guardado como {time}",
+        "timeRange": "Escolhe uma hora entre 5 minutos e um ano à frente",
+        "gone": "Este direto já começou ou já não existe."
       }
     },
     "highlights": {

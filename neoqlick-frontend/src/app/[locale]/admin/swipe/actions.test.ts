@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
-import { photoAction, takedownAction } from './actions';
+import { liveScheduleRemoveAction, photoAction, takedownAction } from './actions';
 
 const api = vi.hoisted(() => {
   const state = { fail: null as unknown };
@@ -13,8 +13,13 @@ const api = vi.hoisted(() => {
     hideSwipePhoto: call,
     rejectSwipePhoto: call,
     decideSwipeTakedown: call,
+    deleteAdminLiveSchedule: vi.fn(call),
   };
 });
+vi.mock('@/lib/api/swipe-social', async (original) => ({
+  ...(await original<object>()),
+  deleteAdminLiveSchedule: api.deleteAdminLiveSchedule,
+}));
 vi.mock('@/lib/api/swipe', async (original) => ({ ...(await original<object>()), ...api }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -77,6 +82,24 @@ describe('a photo decision the API refuses with 409', () => {
     api.state.fail = new ApiError(409, { detail: 'Some other conflict' });
     expect(await takedownAction('en', PHOTO, init, form('remove'))).toMatchObject({
       message: 'Some other conflict',
+    });
+  });
+});
+
+describe('removing a scheduled Live from the team’s screen', () => {
+  it('asks the API to delete that one and says it is done', async () => {
+    expect(await liveScheduleRemoveAction('en', 'sched-1', init, new FormData())).toEqual({
+      status: 'success',
+      message: 'AdminSwipe.done',
+    });
+    expect(api.deleteAdminLiveSchedule).toHaveBeenCalledWith('sched-1');
+  });
+
+  it('shows the API’s refusal, not a success', async () => {
+    api.state.fail = new ApiError(403, { detail: 'Forbidden thing' });
+    expect(await liveScheduleRemoveAction('en', 'sched-1', init, new FormData())).toMatchObject({
+      status: 'error',
+      message: 'Forbidden thing',
     });
   });
 });

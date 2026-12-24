@@ -6,7 +6,8 @@ const notFoundMock = vi.fn(() => {
 });
 const requireUserMock = vi.fn();
 const getSwipeStatusMock = vi.fn();
-const listLiveStreamsMock = vi.fn();
+const getLiveListingMock = vi.fn();
+const listCardsMock = vi.fn();
 const swipeGateMock = vi.fn();
 
 vi.mock('next/navigation', () => ({ notFound: () => notFoundMock() }));
@@ -17,11 +18,14 @@ vi.mock('@/lib/api/swipe', () => ({
   getSwipeStatus: () => getSwipeStatusMock(),
 }));
 vi.mock('@/lib/api/swipe-social', () => ({
-  listLiveStreams: () => listLiveStreamsMock(),
+  getLiveListing: () => getLiveListingMock(),
+  listLiveScheduleCards: (after?: string | null) => listCardsMock(after),
 }));
 vi.mock('../Gate', () => ({ SwipeGate: (...args: unknown[]) => swipeGateMock(...args) }));
 vi.mock('./actions', () => ({
   refreshLivesAction: vi.fn(),
+  reminderAction: vi.fn(),
+  scheduleCardsAction: vi.fn(),
 }));
 vi.mock('@/components/swipe/LiveDirectory', () => ({
   LiveDirectory: (props: Record<string, unknown>) => ({ type: 'LiveDirectory', props }),
@@ -42,11 +46,12 @@ describe('SwipeLivePage', () => {
     requireUserMock.mockResolvedValue(undefined);
     swipeGateMock.mockResolvedValue(null);
     getSwipeStatusMock.mockResolvedValue(baseStatus);
-    listLiveStreamsMock.mockResolvedValue([]);
+    getLiveListingMock.mockResolvedValue({ items: [], can: { practice: true } });
+    listCardsMock.mockResolvedValue({ items: [], next: null });
   });
 
   it('calls notFound when the Live API answers 404', async () => {
-    listLiveStreamsMock.mockRejectedValue(new ApiError(404, { detail: 'Not found' }));
+    getLiveListingMock.mockRejectedValue(new ApiError(404, { detail: 'Not found' }));
     await expect(SwipeLivePage({ params: Promise.resolve({ locale: 'en' }) })).rejects.toThrow(
       'NEXT_NOT_FOUND',
     );
@@ -66,7 +71,7 @@ describe('SwipeLivePage', () => {
         host: { nickname: 'Alex', verified: true, photoId: null },
       },
     ];
-    listLiveStreamsMock.mockResolvedValue(items);
+    getLiveListingMock.mockResolvedValue({ items, can: { practice: true } });
     getSwipeStatusMock.mockResolvedValue({
       ...baseStatus,
       profile: { blurPhotos: true },
@@ -79,5 +84,55 @@ describe('SwipeLivePage', () => {
     expect(element.props.locale).toBe('es');
     expect(element.props.blur).toBe(true);
     expect(element.props.initial).toEqual(items);
+  });
+
+  const card = {
+    id: '22222222-2222-4222-8222-222222222222',
+    title: '',
+    startsAt: '2026-12-30T20:00:00.000Z',
+    host: { nickname: 'Sam', verified: false, photoId: null },
+    reminded: false,
+  };
+  const run = async () =>
+    (await SwipeLivePage({
+      params: Promise.resolve({ locale: 'en' }),
+    })) as unknown as {
+      props: { schedule?: { initial: { items: unknown[]; next: string | null } } };
+    };
+
+  it('asks for no schedule route and draws no cards from an API that does not say it takes them', async () => {
+    listCardsMock.mockResolvedValue({ items: [card], next: null });
+    const element = await run();
+    expect(listCardsMock).not.toHaveBeenCalled();
+    expect(element.props.schedule).toBeUndefined();
+  });
+
+  it('gives the first cards when the API takes schedules', async () => {
+    getLiveListingMock.mockResolvedValue({ items: [], can: { schedule: true } });
+    listCardsMock.mockResolvedValue({ items: [card], next: 'c1' });
+    const element = await run();
+    expect(element.props.schedule?.initial).toEqual({ items: [card], next: 'c1' });
+  });
+
+  it('reads on past a page that comes empty with a next one, but not for ever', async () => {
+    getLiveListingMock.mockResolvedValue({ items: [], can: { schedule: true } });
+    listCardsMock
+      .mockResolvedValueOnce({ items: [], next: 'a' })
+      .mockResolvedValueOnce({ items: [card], next: null });
+    expect((await run()).props.schedule?.initial.items).toEqual([card]);
+    expect(listCardsMock).toHaveBeenNthCalledWith(2, 'a');
+
+    listCardsMock.mockReset();
+    listCardsMock.mockResolvedValue({ items: [], next: 'more' });
+    const element = await run();
+    expect(listCardsMock).toHaveBeenCalledTimes(5);
+    expect(element.props.schedule?.initial).toEqual({ items: [], next: 'more' });
+  });
+
+  it('still shows the Lives on air when the cards fail', async () => {
+    getLiveListingMock.mockResolvedValue({ items: [], can: { schedule: true } });
+    listCardsMock.mockRejectedValue(new ApiError(500, {}));
+    const element = await run();
+    expect(element.props.schedule).toBeUndefined();
   });
 });

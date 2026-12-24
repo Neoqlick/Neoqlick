@@ -17,6 +17,7 @@ import {
   listAdminAppeals,
   listAdminFlashes,
   listAdminHeldCases,
+  listAdminLiveSchedules,
   listAdminLives,
   listAdminNow,
   listAdminNowCities,
@@ -32,6 +33,7 @@ import {
   flashModAction,
   heldCaseAction,
   liveModAction,
+  liveScheduleRemoveAction,
   nowModAction,
 } from './actions';
 import { HighlightMarks, StickerMarks } from './parts';
@@ -475,6 +477,13 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
   const tl = await getTranslations({ locale, namespace: 'AdminSwipe.lives' });
   const loaded = await loadAdmin(locale, listAdminLives());
   const items = loaded.ok ? loaded.data : [];
+  // The schedules are asked after the Lives: an API from before them answers 404, and that is not
+  // an error of this screen.
+  const scheduled = await loadAdmin(
+    locale,
+    listAdminLiveSchedules().catch(() => []),
+  );
+  const schedules = scheduled.ok ? scheduled.data : [];
 
   return (
     <section className={styles.panel}>
@@ -514,6 +523,38 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
           </div>
         </article>
       ))}
+      {schedules.length > 0 ? (
+        <>
+          <h3 className={styles.panelTitle}>{tl('scheduled')}</h3>
+          {schedules.map((item) => (
+            <article key={item.id} className={swipe.item}>
+              <div className={swipe.body}>
+                <p>
+                  <Link href={`/admin/adult/users/${item.host.id}`}>
+                    <strong>{item.host.nickname}</strong>
+                  </Link>{' '}
+                  · {item.host.email} · {tl('reminders', { count: item.reminders })}
+                  {item.linked ? ` · ${tl('onAir')}` : ''}
+                </p>
+                <p className={styles.prewrap}>{item.title || t('noTitle')}</p>
+                <p className={styles.muted}>
+                  {tl('startsAt')}: {formatDateTime(item.startsAt, locale)}
+                </p>
+                <ActionForm
+                  action={liveScheduleRemoveAction.bind(null, locale, item.id)}
+                  className={styles.form}
+                >
+                  <div className={styles.actions}>
+                    <SubmitButton size="sm" confirm={t('confirm.removeSchedule')}>
+                      {tl('removeSchedule')}
+                    </SubmitButton>
+                  </div>
+                </ActionForm>
+              </div>
+            </article>
+          ))}
+        </>
+      ) : null}
     </section>
   );
 }

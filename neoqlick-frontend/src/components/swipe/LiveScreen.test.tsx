@@ -39,7 +39,12 @@ vi.mock('@/lib/live-media', () => {
     soundRefused: (error: { name?: string } | null) => error?.name === 'NotAllowedError',
   };
 });
-vi.mock('@/app/[locale]/swipe/live/actions', () => ({}));
+vi.mock('@/app/[locale]/swipe/live/actions', () => ({
+  createScheduleAction: vi.fn(),
+  deleteScheduleAction: vi.fn(),
+  mySchedulesAction: vi.fn(),
+  updateScheduleAction: vi.fn(),
+}));
 vi.mock('@/app/[locale]/swipe/Gate', () => ({}));
 vi.mock('@/lib/auth/session', () => ({}));
 vi.mock('@/lib/api/swipe', () => ({}));

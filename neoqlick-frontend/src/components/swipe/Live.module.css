@@ -338,3 +338,72 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
+
+/* ---- Coming up: the next scheduled Live of each host, under the Lives on air. -------------- */
+
+.coming {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.comingTitle {
+  margin: 0;
+  font-size: var(--text-title);
+}
+
+.comingList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comingCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.comingText {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.comingText a {
+  color: inherit;
+}
+
+.comingTime {
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+  /* The hour is written in the browser: the line keeps its place before it is. */
+  min-height: 1.35em;
+}
+
+.comingButton {
+  flex: none;
+  min-height: 44px;
+}
+
+.comingError {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

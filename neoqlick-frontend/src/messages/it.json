@@ -2337,6 +2337,25 @@
         "ended": "Prova terminata",
         "end": "Termina la prova",
         "goLive": "Vai in diretta"
+      },
+      "schedule": {
+        "title": "Programma una diretta",
+        "schedule": "Programma",
+        "save": "Salva",
+        "cancel": "Annulla",
+        "change": "Modifica",
+        "comingUp": "In arrivo",
+        "startingSoon": "Sta per iniziare",
+        "remindMe": "Ricordamelo",
+        "reminderOn": "Promemoria attivo",
+        "remindNamed": "Ricordamelo: {name}, {time}",
+        "optionsNamed": "Opzioni per {time}",
+        "changeNamed": "Modifica {time}",
+        "cancelNamed": "Annulla {time}",
+        "when": "Data e ora",
+        "storedAs": "Verrà salvata come {time}",
+        "timeRange": "Scegli un orario da 5 minuti a un anno in avanti",
+        "gone": "Questa diretta è già iniziata o non esiste più."
       }
     },
     "highlights": {

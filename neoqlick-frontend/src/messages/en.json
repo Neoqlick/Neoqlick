@@ -2901,6 +2901,25 @@
         "ended": "Practice ended",
         "end": "End practice",
         "goLive": "Go live"
+      },
+      "schedule": {
+        "title": "Schedule a Live",
+        "schedule": "Schedule",
+        "save": "Save",
+        "cancel": "Cancel",
+        "change": "Change",
+        "comingUp": "Coming up",
+        "startingSoon": "Starting soon",
+        "remindMe": "Remind me",
+        "reminderOn": "Reminder on",
+        "remindNamed": "Remind me: {name}, {time}",
+        "optionsNamed": "Options for {time}",
+        "changeNamed": "Change {time}",
+        "cancelNamed": "Cancel {time}",
+        "when": "Date and time",
+        "storedAs": "Saved as {time}",
+        "timeRange": "Pick a time from 5 minutes to a year ahead",
+        "gone": "This one has already started or is gone."
       }
     },
     "highlights": {
@@ -3025,7 +3044,8 @@
       "removeHeld": "Remove this held case for good? This cannot be undone.",
       "removePhoto": "Remove this photo for good? This cannot be undone.",
       "removeTakedown": "Remove the content for good and close this request? This cannot be undone.",
-      "act": "Apply the chosen actions? A removed photo or Flash cannot be brought back."
+      "act": "Apply the chosen actions? A removed photo or Flash cannot be brought back.",
+      "removeSchedule": "Remove this scheduled Live and its reminders?"
     },
     "snapshotNow": "Now",
     "snapshotLive": "Live",
@@ -3210,7 +3230,12 @@
       "started": "Started",
       "endReason": "Reason (optional, max 300 chars)",
       "markReviewed": "Mark reviewed",
-      "end": "End live broadcast"
+      "end": "End live broadcast",
+      "scheduled": "Scheduled Lives",
+      "reminders": "{count} reminders",
+      "onAir": "on air",
+      "startsAt": "Starts",
+      "removeSchedule": "Remove"
     },
     "stickers": {
       "title": "Stickers",

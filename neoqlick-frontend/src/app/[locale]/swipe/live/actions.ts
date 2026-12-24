@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
-import { isApiError } from '@/lib/api/errors';
+import { ApiError, isApiError } from '@/lib/api/errors';
 import {
   listSwipeMatches,
   reportSwipe,
@@ -12,14 +12,23 @@ import {
   type SwipeReportReason,
 } from '@/lib/api/swipe';
 import {
+  createLiveSchedule,
+  deleteLiveSchedule,
   endLiveStream,
   getLiveStream,
   goLiveStream,
   issueLiveTicket,
+  listLiveScheduleCards,
   listLiveStreams,
+  listMyLiveSchedules,
+  setLiveReminder,
   startLiveStream,
+  updateLiveSchedule,
   type LiveCard,
+  type LiveSchedule,
+  type LiveScheduleCard,
   type LiveTicket,
+  type SchedulePage,
 } from '@/lib/api/swipe-social';
 import { z } from 'zod';
 import { LIVE_TITLE_MAX } from '@/lib/swipe-live';
@@ -155,6 +164,139 @@ export async function liveCardAction(
   if (typeof streamId !== 'string' || !UUID.test(streamId)) return { ok: false, gone: true };
   try {
     return { ok: true, stream: await getLiveStream(streamId) };
+  } catch (error) {
+    return { ok: false, gone: isApiError(error) && error.status === 404 };
+  }
+}
+
+// ---- Scheduled Lives. A server action rejects when the network drops: each caller catches. -----
+
+const scheduleInputSchema = z.object({
+  title: z.string().optional(),
+  startsAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+});
+
+export type ScheduleResult =
+  | { ok: true; item: LiveSchedule }
+  | { ok: false; message: string; field?: 'title' | 'startsAt'; gone?: boolean };
+
+async function scheduleFailure(rawLocale: string, error: unknown): Promise<ScheduleResult> {
+  const locale = cruisingLocaleOrDefault(rawLocale);
+  const t = await getTranslations({ locale, namespace: 'Swipe.live' });
+  if (isApiError(error)) {
+    if (error.status === 400) {
+      if (error.errors.some((e) => e.path === 'startsAt')) {
+        return { ok: false, field: 'startsAt', message: t('schedule.timeRange') };
+      }
+      return { ok: false, field: 'title', message: t('errors.titleForbidden') };
+    }
+    if (error.status === 404) return { ok: false, gone: true, message: t('schedule.gone') };
+    if (error.status === 403) return { ok: false, message: t('errors.cannotStart') };
+    if (error.status === 429) return { ok: false, message: t('errors.tooMany') };
+    if (error.status === 503) return { ok: false, message: t('errors.unavailable') };
+  }
+  return { ok: false, message: t('errors.generic') };
+}
+
+/** Schedules a Live: a title (the start's own rules) and an instant. */
+export async function createScheduleAction(
+  rawLocale: string,
+  rawInput: unknown,
+): Promise<ScheduleResult> {
+  const parsed = scheduleInputSchema.safeParse(rawInput);
+  if (!parsed.success)
+    return scheduleFailure(
+      rawLocale,
+      new ApiError(400, { errors: [{ path: 'startsAt', message: '' }] }),
+    );
+  const title = cleanTitle(parsed.data.title ?? '');
+  if (title.length > LIVE_TITLE_MAX) return scheduleFailure(rawLocale, new ApiError(400, {}));
+  try {
+    const item = await createLiveSchedule({
+      ...(title ? { title } : {}),
+      startsAt: new Date(parsed.data.startsAt).toISOString(),
+    });
+    return { ok: true, item };
+  } catch (error) {
+    return scheduleFailure(rawLocale, error);
+  }
+}
+
+/** Changes the title or the time of one of the host's own: the reminders stay. */
+export async function updateScheduleAction(
+  rawLocale: string,
+  id: unknown,
+  rawInput: unknown,
+): Promise<ScheduleResult> {
+  const parsed = scheduleInputSchema.safeParse(rawInput);
+  if (typeof id !== 'string' || !UUID.test(id) || !parsed.success) {
+    return scheduleFailure(rawLocale, new ApiError(404, {}));
+  }
+  const title = cleanTitle(parsed.data.title ?? '');
+  if (title.length > LIVE_TITLE_MAX) return scheduleFailure(rawLocale, new ApiError(400, {}));
+  try {
+    const item = await updateLiveSchedule(id, {
+      title,
+      startsAt: new Date(parsed.data.startsAt).toISOString(),
+    });
+    return { ok: true, item };
+  } catch (error) {
+    return scheduleFailure(rawLocale, error);
+  }
+}
+
+/** Cancels one of the host's own. The API answers 204 also when it is gone. */
+export async function deleteScheduleAction(id: unknown): Promise<{ ok: boolean }> {
+  if (typeof id !== 'string' || !UUID.test(id)) return { ok: false };
+  try {
+    await deleteLiveSchedule(id);
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const CURSOR = /^[\w.:+-]{1,200}$/;
+
+/** A page of the host's own, soonest first. */
+export async function mySchedulesAction(
+  after?: unknown,
+): Promise<({ ok: true } & SchedulePage<LiveSchedule>) | { ok: false }> {
+  if (after !== undefined && after !== null && (typeof after !== 'string' || !CURSOR.test(after))) {
+    return { ok: false };
+  }
+  try {
+    return { ok: true, ...(await listMyLiveSchedules(after as string | null | undefined)) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** A page of "Coming up". */
+export async function scheduleCardsAction(
+  after?: unknown,
+): Promise<({ ok: true } & SchedulePage<LiveScheduleCard>) | { ok: false }> {
+  if (after !== undefined && after !== null && (typeof after !== 'string' || !CURSOR.test(after))) {
+    return { ok: false };
+  }
+  try {
+    return { ok: true, ...(await listLiveScheduleCards(after as string | null | undefined)) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Asks for the reminder of a card, or takes it back. 404: the card is gone, or not for the caller. */
+export async function reminderAction(
+  id: unknown,
+  on: unknown,
+): Promise<{ ok: true } | { ok: false; gone: boolean }> {
+  if (typeof id !== 'string' || !UUID.test(id) || typeof on !== 'boolean') {
+    return { ok: false, gone: false };
+  }
+  try {
+    await setLiveReminder(id, on);
+    return { ok: true };
   } catch (error) {
     return { ok: false, gone: isApiError(error) && error.status === 404 };
   }

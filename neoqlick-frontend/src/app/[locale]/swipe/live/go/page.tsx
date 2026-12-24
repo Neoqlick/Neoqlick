@@ -11,7 +11,18 @@ import {
   liveCardAction,
   liveTicketAction,
   startLiveAction,
+  createScheduleAction,
+  deleteScheduleAction,
+  mySchedulesAction,
+  updateScheduleAction,
 } from '../actions';
+
+const scheduleApi = {
+  mine: mySchedulesAction,
+  create: createScheduleAction,
+  update: updateScheduleAction,
+  remove: deleteScheduleAction,
+};
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -41,6 +52,7 @@ export default async function SwipeGoLivePage({ params }: PageProps) {
       blur={status.profile?.blurPhotos ?? false}
       existingStream={existingStream}
       canPractice={listing.can.practice === true}
+      {...(listing.can.schedule === true ? { scheduleApi } : {})}
       startAction={startLiveAction}
       endAction={endLiveAction}
       ticketAction={liveTicketAction}

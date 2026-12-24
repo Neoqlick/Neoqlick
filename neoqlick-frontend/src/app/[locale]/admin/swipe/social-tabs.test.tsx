@@ -1,11 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 
 const api = vi.hoisted(() => {
   const state = {
     fail: null as unknown,
+    schedules: [] as unknown[],
+    scheduleFail: null as unknown,
     items: [] as unknown[],
     redirect: vi.fn((to: string) => {
       throw new Error(`REDIRECT ${to}`);
@@ -33,6 +35,10 @@ vi.mock('@/lib/api/swipe-social', () => ({
   listAdminAppeals: api.load,
   listAdminHeldCases: api.load,
   listAdminLives: api.load,
+  listAdminLiveSchedules: async () => {
+    if (api.scheduleFail) throw api.scheduleFail;
+    return api.schedules;
+  },
   listAdminNow: api.load,
   listAdminNowCities: api.load,
   listAdminSocialStats: api.load,
@@ -46,6 +52,7 @@ vi.mock('./actions', () => {
     highlightModAction: action,
     heldCaseAction: action,
     liveModAction: action,
+    liveScheduleRemoveAction: action,
     nowModAction: action,
   };
 });
@@ -357,5 +364,42 @@ describe('no feature switch', () => {
     const html = await render(AdminNowTab({ locale: 'en' }));
     expect(html).toContain('Madrid (ES)');
     expect(html).not.toMatch(/stage|launch|killed|invite/i);
+  });
+});
+
+describe('the scheduled Lives in the team’s Lives screen', () => {
+  const schedule = {
+    id: 's1',
+    title: 'Late show',
+    startsAt: '2027-01-01T20:00:00.000Z',
+    linked: false,
+    reminders: 3,
+    host: { id: 'h1', nickname: 'Host', email: 'h@x.test' },
+  };
+  afterEach(() => {
+    api.schedules = [];
+    api.scheduleFail = null;
+    api.items = [];
+  });
+
+  it('has no section without any, and no error panel from an API that does not know them', async () => {
+    expect(await render(AdminLivesTab({ locale: 'en' }))).not.toContain(
+      'AdminSwipe.lives.scheduled',
+    );
+    api.scheduleFail = new ApiError(404);
+    const html = await render(AdminLivesTab({ locale: 'en' }));
+    expect(html).not.toContain('AdminSwipe.lives.scheduled');
+    expect(html).toContain('AdminSwipe.lives.empty');
+  });
+
+  it('lists each with its host, title, time and reminders counted, and removes it only after asking', async () => {
+    api.schedules = [schedule, { ...schedule, id: 's2', title: '', linked: true }];
+    const html = await render(AdminLivesTab({ locale: 'en' }));
+    expect(html).toContain('AdminSwipe.lives.scheduled');
+    expect(html).toContain('Late show');
+    expect(html).toContain('h@x.test');
+    expect(html).toContain('AdminSwipe.lives.onAir');
+    expect(html).toContain('AdminSwipe.noTitle');
+    expect(html.match(/data-confirm="AdminSwipe\.confirm\.removeSchedule"/g)).toHaveLength(2);
   });
 });

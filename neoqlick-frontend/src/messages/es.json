@@ -2901,6 +2901,25 @@
         "ended": "Ensayo terminado",
         "end": "Terminar el ensayo",
         "goLive": "Emitir en directo"
+      },
+      "schedule": {
+        "title": "Programar un directo",
+        "schedule": "Programar",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "change": "Cambiar",
+        "comingUp": "Próximamente",
+        "startingSoon": "Empieza pronto",
+        "remindMe": "Avisarme",
+        "reminderOn": "Aviso activado",
+        "remindNamed": "Avisarme: {name}, {time}",
+        "optionsNamed": "Opciones de {time}",
+        "changeNamed": "Cambiar {time}",
+        "cancelNamed": "Cancelar {time}",
+        "when": "Fecha y hora",
+        "storedAs": "Se guardará como {time}",
+        "timeRange": "Elige una hora desde dentro de 5 minutos hasta dentro de un año",
+        "gone": "Este directo ya ha empezado o ya no existe."
       }
     },
     "highlights": {
@@ -3025,7 +3044,8 @@
       "removeHeld": "¿Retirar este caso retenido del todo? No se puede deshacer.",
       "removePhoto": "¿Retirar esta foto del todo? No se puede deshacer.",
       "removeTakedown": "¿Retirar el contenido del todo y cerrar esta solicitud? No se puede deshacer.",
-      "act": "¿Aplicar las acciones elegidas? Una foto o un Flash retirados no se pueden recuperar."
+      "act": "¿Aplicar las acciones elegidas? Una foto o un Flash retirados no se pueden recuperar.",
+      "removeSchedule": "¿Quitar este directo programado y sus avisos?"
     },
     "snapshotNow": "Ahora",
     "snapshotLive": "Directo",
@@ -3210,7 +3230,12 @@
       "started": "Inicio",
       "endReason": "Motivo (opcional, máx. 300 caracteres)",
       "markReviewed": "Marcar revisado",
-      "end": "Finalizar directo"
+      "end": "Finalizar directo",
+      "scheduled": "Directos programados",
+      "reminders": "{count} avisos",
+      "onAir": "en directo",
+      "startsAt": "Empieza",
+      "removeSchedule": "Quitar"
     },
     "stickers": {
       "title": "Pegatinas",

@@ -2337,6 +2337,25 @@
         "ended": "Répétition terminée",
         "end": "Terminer la répétition",
         "goLive": "Passer en direct"
+      },
+      "schedule": {
+        "title": "Programmer un direct",
+        "schedule": "Programmer",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "change": "Modifier",
+        "comingUp": "À venir",
+        "startingSoon": "Commence bientôt",
+        "remindMe": "Me rappeler",
+        "reminderOn": "Rappel activé",
+        "remindNamed": "Me rappeler : {name}, {time}",
+        "optionsNamed": "Options pour {time}",
+        "changeNamed": "Modifier {time}",
+        "cancelNamed": "Annuler {time}",
+        "when": "Date et heure",
+        "storedAs": "Enregistré pour {time}",
+        "timeRange": "Choisis une heure entre 5 minutes et un an à l’avance",
+        "gone": "Ce direct a déjà commencé ou n’existe plus."
       }
     },
     "highlights": {

@@ -22,6 +22,7 @@ import {
   addAdminNowCity,
   confirmAdminReport,
   decideAdminHeldCase,
+  deleteAdminLiveSchedule,
   endAdminLive,
   endAdminNow,
   hideAdminFlash,
@@ -280,6 +281,16 @@ export async function addNowCityAction(
   const name = text(formData, 'name');
   if (!countryCode || !name) return adminError(locale, 'invalidInput');
   return run(locale, formData, () => addAdminNowCity({ countryCode, name }));
+}
+
+/** Removes a scheduled Live and its reminders (the API logs it). */
+export async function liveScheduleRemoveAction(
+  locale: AppLocale,
+  scheduleId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(locale, formData, () => deleteAdminLiveSchedule(scheduleId));
 }
 
 export async function liveModAction(
