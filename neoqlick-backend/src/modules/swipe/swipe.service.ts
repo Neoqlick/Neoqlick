@@ -1057,12 +1057,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     // The Linked profiles row is read the same way: whatever the answer, so that a page that is
     // shown and one that is not cost the same reads (a name nobody has reads with an id nobody has).
     const alsoOn = await this.links.alsoOn(userId, facts.owner?.id ?? NO_OWNER, 'SWIPE', now);
-    // And the Live, by the Lives list's rule (read for a name nobody has too, with an id nobody has;
-    // used only for a page that is shown).
-    const liveId =
-      (await this.liveService.liveIdsFor(userId, [facts.owner?.id ?? NO_OWNER], now)).get(
-        facts.owner?.id ?? NO_OWNER,
-      ) ?? null;
+    // And the Live, by the Lives list's rule: the same reads too, live or not (used only for a page
+    // that is shown).
+    const liveId = await this.liveService.liveIdOf(userId, facts.owner?.id ?? NO_OWNER, now);
     // My own page and a living match's are not a search: they are neither counted nor cut.
     if (shown === 'mine' || shown === 'match') {
       return { ...this.personView(facts, shown, now, liveId), flashHighlights, alsoOn };

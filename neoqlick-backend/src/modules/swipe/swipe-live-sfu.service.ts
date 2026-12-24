@@ -470,8 +470,9 @@ export class SwipeLiveSfuService {
       stay,
       to ? { to, now } : null,
     );
-    // The host's track is in the room and the Live just went on air (a lost webhook is caught here).
-    if (to === 'ON_AIR' && host && host.tracks.length > 0) this.announce(row.id, now);
+    // The host's track is in the room and nobody was told (a lost webhook is caught here, also when
+    // the Live was already on air with a host who had come back with no track).
+    if (host && host.tracks.length > 0 && !row.startNotifiedAt) this.announce(row.id, now);
     // K15. The host's seat is left alone while they are away: they have the grace to be back.
     const until = seatHeldUntil(now);
     const seats = { room: row.id, listedAt, roomEndsAt: until, now };

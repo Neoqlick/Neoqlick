@@ -204,6 +204,23 @@ describe('SwipeLiveService.liveIdsFor: the ring on avatars', () => {
     expect(t.repository.matchedAmong).not.toHaveBeenCalled();
   });
 
+  it('for one person says the same with the same reads, live or not, there or not', async () => {
+    for (const hostId of everyone) {
+      const t = setup(world);
+      const rings = await t.service.liveIdsFor(VIEWER, [hostId], NOW);
+      const alone = setup(world);
+      expect(await alone.service.liveIdOf(VIEWER, hostId, NOW)).toBe(rings.get(hostId) ?? null);
+      for (const read of [
+        alone.repository.activeOfHosts,
+        alone.repository.allowedHosts,
+        alone.repository.blockedAmong,
+        alone.repository.matchedAmong,
+      ]) {
+        expect({ hostId, reads: read.mock.calls.length }).toEqual({ hostId, reads: 1 });
+      }
+    }
+  });
+
   it('is as fresh as its read: a block made after it takes the ring from the next answer', async () => {
     const live: World = { ...world, blocked: new Set() };
     const t = setup(live);

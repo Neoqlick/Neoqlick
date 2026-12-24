@@ -115,6 +115,7 @@ describe('Swipe: a person page (e2e)', () => {
     'gender',
     'highlights',
     'interests',
+    'liveId',
     'lovesYou',
     'matchId',
     'nickname',
@@ -459,6 +460,17 @@ describe('Swipe: a person page (e2e)', () => {
         },
       ],
       [
+        'someone who blocked me and is live',
+        async (viewer) => {
+          const { person } = await shown('bkl');
+          await h.prisma.swipeBlock.create({
+            data: { blockerId: person.id, blockedId: viewer.id },
+          });
+          await h.prisma.swipeLiveStream.create({ data: { hostId: person.id, title: '' } });
+          return person.nickname;
+        },
+      ],
+      [
         'an account that never entered Swipe',
         async () => {
           const name = `swpne_${randomUUID().slice(0, 8)}`;
@@ -498,7 +510,7 @@ describe('Swipe: a person page (e2e)', () => {
           return person.nickname;
         },
       ],
-      ['a name with a null byte', async () => `nobody ${randomUUID().slice(0, 4)}`],
+      ['a name with a null byte', async () => `nobody\u0000${randomUUID().slice(0, 4)}`],
       ['a name with characters no username has', async () => 'ñandú pérez/..'],
       [
         'a person I reported (no match)',
@@ -610,6 +622,17 @@ describe('Swipe: a person page (e2e)', () => {
       expect(sql.statements().filter((text) => !text.startsWith('UPDATE swipe_profiles'))).toEqual(
         first!.statements.filter((text) => !text.startsWith('UPDATE swipe_profiles')),
       );
+      // The same with its owner live, which only a yes says.
+      const live = await h.prisma.swipeLiveStream.create({
+        data: { hostId: person.id, title: '' },
+      });
+      sql.clear();
+      const ringed = await page(viewer, person.nickname);
+      expect(ringed.body.liveId).toBe(live.id);
+      expect(sql.statements().filter((text) => !text.startsWith('UPDATE swipe_profiles'))).toEqual(
+        first!.statements.filter((text) => !text.startsWith('UPDATE swipe_profiles')),
+      );
+      await h.prisma.swipeLiveStream.delete({ where: { id: live.id } });
       sql.restore();
       expect((await missesOf(viewer)).profileMisses).toBeNull();
       vi.restoreAllMocks();
@@ -840,6 +863,7 @@ describe('Swipe: a person page (e2e)', () => {
           'height',
           'id',
           'interests',
+          'liveId',
           'lovesYou',
           'nickname',
           'photos',
@@ -875,7 +899,16 @@ describe('Swipe: a person page (e2e)', () => {
         ['createdAt', 'id', 'lastMessage', 'partner', 'safetyUntil', 'unread'].toSorted(),
       );
       expect(Object.keys(item.partner as object).toSorted()).toEqual(
-        ['albumPhotos', 'bio', 'gender', 'interests', 'nickname', 'photoId', 'verified'].toSorted(),
+        [
+          'albumPhotos',
+          'bio',
+          'gender',
+          'interests',
+          'liveId',
+          'nickname',
+          'photoId',
+          'verified',
+        ].toSorted(),
       );
     });
   });

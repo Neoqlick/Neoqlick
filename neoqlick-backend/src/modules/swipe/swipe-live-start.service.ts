@@ -9,8 +9,8 @@ import { SwipePushService } from './swipe-push.service.js';
  * not the product: every match who may be told is, however many rounds that takes.
  */
 export const LIVE_START_BATCH = 200;
-/** Entries written at once inside a round, for the same reason. */
-export const LIVE_START_PARALLEL = 10;
+/** Entries written at once inside a round: few, so other requests keep their database connections. */
+export const LIVE_START_PARALLEL = 3;
 
 /**
  * Tells the host's matches that a Live is on air: one entry in the centre and, within the push

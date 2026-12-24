@@ -599,6 +599,25 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     return found;
   }
 
+  /**
+   * The same for one person, always with the same reads, whether they are live or not and whether
+   * there is such a person or not: for the page of a name, whose "no" must not cost more when the
+   * person who hides from the viewer is live.
+   */
+  async liveIdOf(viewerId: string, hostId: string, now = new Date()): Promise<string | null> {
+    const [stream] = await this.repository.activeOfHosts([hostId]);
+    const allowed = await this.repository.allowedHosts([hostId], now);
+    const blocked = await this.repository.blockedAmong(viewerId, [hostId]);
+    const matched = await this.repository.matchedAmong(viewerId, [hostId]);
+    if (!stream) return null;
+    const { visible } = liveVisibility(viewerId, stream, {
+      hostAllowed: allowed.has(hostId),
+      blocked: blocked.has(hostId),
+      matched: matched.has(hostId),
+    });
+    return visible ? stream.id : null;
+  }
+
   // ---- Member REST endpoints ---------------------------------------------------------------------
 
   async list(user: AuthUser, now = new Date()): Promise<{ items: LiveCardView[] }> {

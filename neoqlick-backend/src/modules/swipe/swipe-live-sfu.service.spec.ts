@@ -441,6 +441,7 @@ const stream = (over: Partial<ActiveSfuStream> = {}): ActiveSfuStream => ({
   id: ROOM,
   hostId: HOST,
   startedAt: new Date(NOW.getTime() - 600_000),
+  startNotifiedAt: null,
   status: 'LIVE',
   sfuRoom: ROOM,
   sfuSid: 'RM_1',
@@ -522,12 +523,18 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
     await t.service.reconcile(NOW);
     expect(onAir).toHaveBeenCalledTimes(1);
     expect(onAir).toHaveBeenCalledWith(ROOM, NOW);
-    // Already ON_AIR: no transition, nothing said.
-    const onair = stream();
+    // Already ON_AIR and nobody told: the host had come back with no track, and its webhook was lost.
+    const untold = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([untold]);
+    t.repository.activeSfuStream.mockResolvedValue(untold);
+    await t.service.reconcile(NOW);
+    expect(onAir).toHaveBeenCalledTimes(2);
+    // Told already: nothing said.
+    const onair = stream({ startNotifiedAt: NOW });
     t.repository.activeSfuStreams.mockResolvedValue([onair]);
     t.repository.activeSfuStream.mockResolvedValue(onair);
     await t.service.reconcile(NOW);
-    expect(onAir).toHaveBeenCalledTimes(1);
+    expect(onAir).toHaveBeenCalledTimes(2);
   });
 
   it('lists the participants before it reads the row, so a host token issued meanwhile is not a stranger', async () => {
