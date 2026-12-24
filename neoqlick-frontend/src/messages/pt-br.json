@@ -2255,7 +2255,8 @@
         "busy": "As Lives estão movimentadas, tente de novo em instantes.",
         "unavailable": "As Lives não estão disponíveis agora.",
         "retry": "Tentar de novo",
-        "reportGone": "Esta Live não pode mais ser denunciada daqui."
+        "reportGone": "Esta Live não pode mais ser denunciada daqui.",
+        "reportCommentGone": "Este comentário não pode mais ser denunciado."
       },
       "errors": {
         "noCamera": "Seu navegador não permite o acesso à câmera.",
@@ -2290,6 +2291,42 @@
         "notice": "Quem está assistindo vê e ouve você e pode capturar a tela.",
         "full": "Não há lugar para mais uma pessoa.",
         "refused": "Não foi possível."
+      },
+      "ask": {
+        "title": "Fazer uma pergunta",
+        "placeholder": "Sua pergunta",
+        "commentsOff": "Os comentários estão desativados.",
+        "unavailable": "No momento não dá para fazer perguntas."
+      },
+      "questions": {
+        "title": "Perguntas",
+        "show": "Mostrar",
+        "done": "Feito",
+        "showNamed": "Mostrar a pergunta de {name}",
+        "doneNamed": "Feito: pergunta de {name}",
+        "more": "E mais {count}",
+        "dotAsks": "{count, plural, one {# pedido para entrar} other {# pedidos para entrar}}",
+        "dotQuestions": "{count, plural, one {# pergunta} other {# perguntas}}"
+      },
+      "questionShown": "Pergunta de {name}: {text}",
+      "notes": {
+        "questionSent": "Pergunta enviada",
+        "moderatorOn": "Você agora é moderador",
+        "moderatorOff": "Você não é mais moderador"
+      },
+      "moderator": {
+        "label": "Moderador",
+        "make": "Tornar moderador",
+        "unmake": "Remover moderador",
+        "makeNamed": "Tornar {name} moderador",
+        "unmakeNamed": "Remover {name} como moderador",
+        "removeNamed": "Remover {name}",
+        "reportComment": "Denunciar comentário",
+        "gone": "Não está mais aqui.",
+        "refused": "Você não pode fazer isso.",
+        "optionsFor": "Opções de {name}",
+        "removeBlockNamed": "Remover e bloquear {name}",
+        "commentGone": "Este comentário não está mais disponível."
       }
     },
     "highlights": {

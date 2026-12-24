@@ -280,3 +280,42 @@ describe('sharing a Live in a chat', () => {
     expect(api.shareLiveInChat).not.toHaveBeenCalled();
   });
 });
+
+describe('the report of a comment of a Live’s room', () => {
+  const COMMENT = '33333333-3333-4333-8333-333333333333';
+
+  it('sends the comment’s id with the Live’s, and nothing else of it', async () => {
+    api.reportSwipe.mockResolvedValue(undefined);
+    expect(
+      await reportLiveAction('en', { liveId: ID, commentId: COMMENT, reason: 'HARASSMENT' }),
+    ).toEqual({ ok: true });
+    expect(api.reportSwipe).toHaveBeenCalledWith({
+      liveId: ID,
+      commentId: COMMENT,
+      reason: 'HARASSMENT',
+      block: false,
+    });
+  });
+
+  it('sends no commentId for a report of the Live', async () => {
+    api.reportSwipe.mockResolvedValue(undefined);
+    await reportLiveAction('en', { liveId: ID, reason: 'SPAM' });
+    expect(api.reportSwipe.mock.calls.at(-1)![0]).not.toHaveProperty('commentId');
+  });
+
+  it.each(['x', '../y', ''])('refuses %j as a comment id and sends nothing', async (commentId) => {
+    api.reportSwipe.mockClear();
+    expect(await reportLiveAction('en', { liveId: ID, commentId, reason: 'SPAM' })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(api.reportSwipe).not.toHaveBeenCalled();
+  });
+
+  it('answers gone for the 404 of a comment that is not found, as for a Live', async () => {
+    api.reportSwipe.mockRejectedValue(new ApiError(404));
+    expect(
+      await reportLiveAction('en', { liveId: ID, commentId: COMMENT, reason: 'SPAM' }),
+    ).toEqual({ ok: false, gone: true });
+  });
+});

@@ -25,10 +25,16 @@ export const LIVE_CAMERA_SWAPPED = {
 export const LIVE_RETRY_WAITS_MS = [1_200, 2_400, 5_000, 10_000, 15_000, 20_000] as const;
 
 /**
- * The protocol this page speaks: 2 asks for hearts, joins, the pin and the comments switch, and 3
- * adds the guests (the stage). An API that answers with less leaves the page as it was.
+ * The protocol this page speaks: 2 asks for hearts, joins, the pin and the comments switch, 3
+ * adds the guests (the stage) and 4 the questions and the moderators. An API that answers with
+ * less leaves the page as it was.
  */
-export const LIVE_PROTOCOL = 3;
+export const LIVE_PROTOCOL = 4;
+/**
+ * How long a question waits for a refusal before the page says it was sent: the API sends no
+ * confirmation, only an error, and sends it as soon as it has read the question.
+ */
+export const LIVE_QUESTION_SETTLE_MS = 1_500;
 /** Taps are counted and sent together this often. */
 export const LIVE_HEART_BATCH_MS = 400;
 /** The most hearts one message carries. */

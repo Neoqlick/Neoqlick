@@ -35,6 +35,7 @@ const startInputSchema = z.object({
 const cleanTitle = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
 const reportInputSchema = z.object({
   liveId: z.string(),
+  commentId: z.string().optional(),
   reason: z.string(),
   details: z.string().optional(),
   block: z.boolean().optional(),
@@ -162,10 +163,14 @@ export async function reportLiveAction(
     (value): value is SwipeReportReason => value === input.reason,
   );
   if (!UUID.test(input.liveId) || !reason) return { ok: false, error: 'invalid' };
+  if (input.commentId !== undefined && !UUID.test(input.commentId)) {
+    return { ok: false, error: 'invalid' };
+  }
   const details = input.details?.trim();
   try {
     await reportSwipe({
       liveId: input.liveId,
+      ...(input.commentId ? { commentId: input.commentId } : {}),
       reason,
       ...(details ? { details: details.slice(0, 1000) } : {}),
       block: input.block === true,

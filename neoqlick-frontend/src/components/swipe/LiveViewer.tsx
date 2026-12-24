@@ -30,6 +30,9 @@ import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import { LiveShareSheet } from './LiveShareSheet';
+import { parseViewerRows, type ViewerRow } from '@/lib/live-room';
+import { LiveModeratorList, LiveQuestionSheet, questionRefusalKey } from './LiveQuestionParts';
+import { useLiveQuestion } from './useLiveQuestion';
 import { ReportForm } from './ReportForm';
 import {
   LiveComments,
@@ -59,7 +62,14 @@ type LiveViewerProps = {
   ticketAction: (streamId: string, stage?: boolean) => Promise<LiveTicketResult>;
   reportAction: (
     locale: string,
-    input: { liveId: string; reason: string; details?: string; block?: boolean },
+    input: {
+      liveId: string;
+      /** A comment of the room (a moderator's report of it). */
+      commentId?: string;
+      reason: string;
+      details?: string;
+      block?: boolean;
+    },
   ) => Promise<{ ok: boolean; gone?: boolean }>;
 };
 
@@ -88,8 +98,19 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const [reporting, setReporting] = useState(false);
   /** The report's sheet in the room: it stays to say that the report was sent. */
   const [sheetOpen, setSheetOpen] = useState(false);
-  /** "More" (Share and Report) and the share sheet it opens: one sheet at a time, with the report's. */
-  const [panel, setPanel] = useState<'more' | 'share' | null>(null);
+  /**
+   * "More" (Share and Report), the share sheet it opens, the question sheet and, for a moderator,
+   * the viewers: one sheet at a time, with the report's.
+   */
+  const [panel, setPanel] = useState<'more' | 'share' | 'ask' | 'viewers' | null>(null);
+  /** Who is watching, as a moderator may see them (the API leaves out whom they have a block with). */
+  const [watchers, setWatchers] = useState<ViewerRow[]>([]);
+  /** The comment a moderator is reporting; none for a report of the Live. */
+  const [reportCommentId, setReportCommentId] = useState<string | null>(null);
+  const [commentReported, setCommentReported] = useState(false);
+  /** The comments this person reported: they do not see them again. */
+  const [hiddenComments, setHiddenComments] = useState<ReadonlySet<string>>(new Set());
+  const askField = useRef<HTMLInputElement>(null);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportBlock, setReportBlock] = useState(false);
   // The bell's polling and the app host's bar wait while a Live is on screen, not on its last notice.
@@ -102,9 +123,38 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   const liveRef = useRef<LiveConnection | null>(null);
   const watchRef = useRef<LiveWatch | null>(null);
-  const chat = useLiveRoom(liveRef, chatUp);
-  const { handle: handleRoom } = chat;
-  const guestStage = useLiveStage(liveRef);
+  /** Tells the question that another action went out, so an error is told apart from its own. */
+  const sentOtherRef = useRef<() => void>(() => undefined);
+  /**
+   * Everything the room's hooks send goes through here: the answer to any of it can be an error,
+   * and an error is the question's only when nothing else was sent after the question. A heart is
+   * never answered with one.
+   */
+  const sender = useRef<LiveConnection | null>({
+    send: (message) => {
+      const sent = liveRef.current?.send(message) ?? false;
+      if (sent && !['question', 'hearts', 'react'].includes(String(message.type))) {
+        sentOtherRef.current();
+      }
+      return sent;
+    },
+    close: () => undefined,
+  });
+  const chat = useLiveRoom(sender, chatUp);
+  const { handle: handleRoom, note } = chat;
+  const asking = useLiveQuestion({
+    ask: chat.ask,
+    // Not refused in time: said once, in the person's own comments, and the sheet goes.
+    onSent: useCallback(() => {
+      note('questionSent');
+      setPanel((now) => (now === 'ask' ? null : now));
+    }, [note]),
+  });
+  const { handleError: handleQuestionError, cancel: cancelQuestion } = asking;
+  useEffect(() => {
+    sentOtherRef.current = asking.otherSent;
+  }, [asking.otherSent]);
+  const guestStage = useLiveStage(sender);
   const { stage, stageRef, wantRef, leave } = guestStage;
   const { handle: handleStage } = guestStage;
   const tiles = useLiveTiles(() => watchRef.current?.sync());
@@ -116,7 +166,27 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const goingRef = useRef(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   /** An offer that comes while the report is open waits: the camera stays shut until it closes. */
-  const offerShown = stage.you === 'offered' && !sheetOpen && panel === null;
+  /** On camera: the controls of a guest, and a tile of this page's own. */
+  const guest = stage.you === 'guest';
+  /** A moderator with the tools: not while on camera, where only the guest's buttons are. */
+  const tools = chat.moderator && !guest;
+  /** The viewers sheet goes with the tools; every other sheet stays as it was. */
+  const panelNow = panel === 'viewers' && !tools ? null : panel;
+  // It goes for good, so that a person named again does not find it open.
+  if (panel === 'viewers' && !tools) setPanel(null);
+  const askOpenRef = useRef(false);
+  useEffect(() => {
+    askOpenRef.current = panelNow === 'ask';
+  });
+  const offerShown = stage.you === 'offered' && !sheetOpen && panelNow === null;
+  const panelTitle =
+    panelNow === 'share'
+      ? t('share.title')
+      : panelNow === 'ask'
+        ? t('ask.title')
+        : panelNow === 'viewers'
+          ? t('studio.viewersHeading', { count: watchers.length })
+          : t('share.more');
   const camera = useLiveCamera({
     enabled: over === null && (stage.you === 'guest' || offerShown),
     cast: () => watchRef.current,
@@ -172,8 +242,6 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   }, []);
 
   useScreenWakeLock(over === null);
-  /** On camera: the controls of a guest, and a tile of this page's own. */
-  const guest = stage.you === 'guest';
 
   // The report stays available for a while after the Live ended or the viewer was removed.
   useEffect(() => {
@@ -187,6 +255,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   useEffect(() => {
     function handleMessage(msg: Record<string, unknown>) {
+      // A new room: what was asked of the one before is not answered by this one.
+      if (msg.type === 'ready') cancelQuestion();
       handleRoom(msg);
       const next = handleStage(msg);
       if (msg.type === 'ready' || msg.type === 'guests') onGuests(next.on);
@@ -215,8 +285,41 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       } else if (msg.type === 'viewers' && typeof msg.count === 'number') {
         setViewerCount(msg.count);
       } else if (msg.type === 'error') {
-        if (msg.code === 'CONTACT_BLOCKED') setError(tRef.current('errors.contactBlocked'));
-        else if (msg.code === 'RATE_LIMIT') setError(tRef.current('errors.rateLimit'));
+        // A refusal of the question that is waiting is that question's: its sheet says it and the
+        // draft stays. One after the line "Question sent" is said where the room's errors go.
+        const mine = handleQuestionError(msg.code);
+        if (mine.question) {
+          // Also when its sheet was closed meanwhile: the refusal is said where the room's errors go.
+          if (mine.late || !askOpenRef.current) {
+            setError(tRef.current(questionRefusalKey(String(msg.code))));
+          }
+        } else if (msg.code === 'CONTACT_BLOCKED') {
+          setError(tRef.current('errors.contactBlocked'));
+        } else if (msg.code === 'RATE_LIMIT') {
+          setError(tRef.current('errors.rateLimit'));
+        } else if (msg.code === 'FORBIDDEN') {
+          showGuestError(tRef.current('moderator.refused'));
+        } else if (msg.code === 'VIEWER_GONE') {
+          showGuestError(tRef.current('moderator.gone'));
+        } else if (msg.code === 'COMMENT_GONE') {
+          showGuestError(tRef.current('moderator.commentGone'));
+        } else if (msg.code === 'UNAVAILABLE') {
+          showGuestError(tRef.current('guest.refused'));
+        }
+      }
+      // A moderator's list of who is watching (the host's page keeps its own in the studio).
+      if (msg.type === 'ready') {
+        setWatchers(parseViewerRows(msg.viewers));
+      } else if (msg.type === 'viewers' && Array.isArray(msg.list)) {
+        setWatchers(parseViewerRows(msg.list));
+      } else if (msg.type === 'viewer-left' && typeof msg.viewerId === 'string') {
+        setWatchers((now) => now.filter((row) => row.viewerId !== msg.viewerId));
+      } else if (msg.type === 'moderator' && typeof msg.viewerId === 'string') {
+        setWatchers((now) =>
+          now.map((row) =>
+            row.viewerId === msg.viewerId ? { ...row, moderator: msg.on === true } : row,
+          ),
+        );
       }
     }
 
@@ -272,7 +375,11 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         return at !== null && Date.now() - at < LIVE_OFF_AIR_MS;
       },
       onMessage: handleMessage,
-      onChat: setChatUp,
+      onChat: (up) => {
+        // A question that waits for a refusal cannot get one from a chat that is gone.
+        if (!up) cancelQuestion();
+        setChatUp(up);
+      },
       onMedia: setMedia,
       onEnd: (why) => {
         if (why === 'ended' || why === 'kicked') setEndedAt(Date.now());
@@ -300,13 +407,17 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     source,
     tiles.video,
     leaveStage,
+    handleQuestionError,
+    cancelQuestion,
   ]);
 
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     const clean = commentText.trim();
-    if (clean && liveRef.current?.send({ type: 'comment', text: clean })) setCommentText('');
+    if (clean && sender.current?.send({ type: 'comment', text: clean })) {
+      setCommentText('');
+    }
   }
 
   /** The one sound button: every picture on screen is heard or none. */
@@ -378,8 +489,10 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   async function handleReport(reason: string, details: string) {
     setReportError(null);
+    const commentId = reportCommentId;
     const result = await reportAction(locale, {
       liveId: stream.id,
+      ...(commentId ? { commentId } : {}),
       reason,
       details,
       block: reportBlock,
@@ -387,19 +500,56 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     if (result.ok) {
       setReporting(false);
       setReportBlock(false);
-      setReported(true);
+      if (commentId) {
+        // The comment is gone from this person's screen, and the sheet says the report was sent.
+        setCommentReported(true);
+        setHiddenComments((now) => new Set(now).add(commentId));
+      } else {
+        setReported(true);
+      }
     } else {
-      // The API's answer, not a made-up success: a Live it no longer accepts reports for says so.
-      setReportError(result.gone ? t('viewer.reportGone') : t('errors.generic'));
+      // The API's answer, not a made-up success: a Live (or a comment) it no longer accepts
+      // reports for says so, in words of its own.
+      setReportError(
+        result.gone
+          ? t(commentId ? 'viewer.reportCommentGone' : 'viewer.reportGone')
+          : t('errors.generic'),
+      );
     }
+  }
+
+  /** A moderator's "Report" under a comment: the report sheet, for that comment. */
+  function reportComment(commentId: string) {
+    setReportCommentId(commentId);
+    setCommentReported(false);
+    setReportError(null);
+    setReporting(true);
+    setSheetOpen(true);
   }
 
   function closeReport() {
     setSheetOpen(false);
+    setReportCommentId(null);
     setReporting(false);
     setReportBlock(false);
     setReportError(null);
   }
+
+  /** Only while the host's page takes questions and comments are on: one switch for both. */
+  const questionButton =
+    chat.v4 && chat.asking && chat.commentsOn ? (
+      <Button
+        variant="secondary"
+        iconOnly
+        onDark
+        onClick={() => setPanel('ask')}
+        aria-haspopup="dialog"
+        aria-label={t('ask.title')}
+        title={t('ask.title')}
+      >
+        <Icon name="help" size="lg" />
+      </Button>
+    ) : null;
 
   const reportForm = (
     <>
@@ -504,13 +654,36 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
             onGo={handleGo}
             onCancel={handleBack}
           />
-        ) : panel !== null ? (
+        ) : panelNow !== null ? (
           <LiveSheet
-            title={panel === 'share' ? t('share.title') : t('share.more')}
+            title={panelTitle}
             onClose={() => setPanel(null)}
+            focusRef={panelNow === 'ask' ? askField : undefined}
+            action={
+              panelNow === 'viewers' ? (
+                // The host's switch, in the sheet so the buttons over the picture stay few.
+                <Button variant="secondary" size="sm" onClick={chat.toggleComments}>
+                  {chat.commentsOn ? t('studio.commentsOff') : t('studio.commentsOn')}
+                </Button>
+              ) : undefined
+            }
           >
-            {panel === 'share' ? (
+            {panelNow === 'share' ? (
               <LiveShareSheet locale={locale} liveId={stream.id} blur={blur} />
+            ) : panelNow === 'ask' ? (
+              <LiveQuestionSheet
+                draft={asking.draft}
+                onDraft={(text) => {
+                  asking.setDraft(text);
+                  if (asking.refused) asking.clearRefusal();
+                }}
+                onSend={asking.send}
+                sending={asking.sending}
+                error={asking.refused ? t(questionRefusalKey(asking.refused)) : null}
+                fieldRef={askField}
+              />
+            ) : panelNow === 'viewers' ? (
+              <LiveModeratorList people={watchers} onRemove={chat.removeViewer} />
             ) : (
               <div className={room.sheetActions}>
                 <Button variant="secondary" onClick={() => setPanel('share')}>
@@ -530,13 +703,16 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
             )}
           </LiveSheet>
         ) : sheetOpen ? (
-          <LiveSheet title={t('viewer.report')} onClose={closeReport}>
+          <LiveSheet
+            title={reportCommentId ? t('moderator.reportComment') : t('viewer.report')}
+            onClose={closeReport}
+          >
             {reportError ? (
               <p className={room.error} role="alert">
                 {reportError}
               </p>
             ) : null}
-            {reported ? (
+            {(reportCommentId ? commentReported : reported) ? (
               <output className={room.sheetText}>{t('viewer.reported')}</output>
             ) : (
               reportForm
@@ -567,6 +743,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       <LiveInfo
         title={{ id: 'live-room-title', text: stream.title }}
         pinned={chat.pinned}
+        question={chat.v4 ? chat.shown : null}
         error={error ?? (guest ? cameraError : null)}
       />
       <div className={room.controls} data-live-controls>
@@ -618,6 +795,33 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         >
           <Icon name={muted ? 'soundOff' : 'sound'} size="lg" />
         </Button>
+        {guest ? null : canAsk(stage) ? (
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            onClick={() => (stage.you === 'asking' ? guestStage.unask() : guestStage.ask())}
+            aria-pressed={stage.you === 'asking'}
+            aria-label={t('guest.ask')}
+            title={stage.you === 'asking' ? t('guest.asked') : t('guest.ask')}
+          >
+            <Icon name="userPlus" size="lg" />
+          </Button>
+        ) : null}
+        {guest || stream.mine ? null : questionButton}
+        {tools ? (
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            onClick={() => setPanel('viewers')}
+            aria-haspopup="dialog"
+            aria-label={t('studio.viewersHeading', { count: watchers.length })}
+            title={t('studio.viewersHeading', { count: watchers.length })}
+          >
+            <Icon name="users" size="lg" />
+          </Button>
+        ) : null}
         {stream.mine ? null : stream.share && !guest ? (
           // The API can share this Live in a chat: the report goes behind "More" with Share, so the
           // row has the buttons it had. A guest on camera cannot share and keeps the report button.
@@ -658,21 +862,20 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
           >
             <Icon name="stop" size="lg" />
           </Button>
-        ) : canAsk(stage) ? (
-          <Button
-            variant="secondary"
-            iconOnly
-            onDark
-            onClick={() => (stage.you === 'asking' ? guestStage.unask() : guestStage.ask())}
-            aria-pressed={stage.you === 'asking'}
-            aria-label={t('guest.ask')}
-            title={stage.you === 'asking' ? t('guest.asked') : t('guest.ask')}
-          >
-            <Icon name="userPlus" size="lg" />
-          </Button>
         ) : null}
       </div>
-      <LiveComments lines={chat.lines} />
+      <LiveComments
+        lines={chat.lines}
+        hidden={hiddenComments}
+        moderation={
+          tools
+            ? {
+                onReport: reportComment,
+                onRemove: (commentId) => chat.removeCommentAuthor(commentId),
+              }
+            : undefined
+        }
+      />
       <LiveCompose
         text={commentText}
         onText={setCommentText}

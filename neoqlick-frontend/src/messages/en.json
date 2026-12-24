@@ -2819,7 +2819,8 @@
         "busy": "Live is busy, try again in a moment.",
         "unavailable": "Live is not available right now.",
         "retry": "Try again",
-        "reportGone": "This Live can no longer be reported from here."
+        "reportGone": "This Live can no longer be reported from here.",
+        "reportCommentGone": "This comment can no longer be reported."
       },
       "errors": {
         "noCamera": "Your browser does not support camera access.",
@@ -2854,6 +2855,42 @@
         "notice": "Everyone watching sees and hears you, and could capture their screen.",
         "full": "No room for another guest.",
         "refused": "That did not work."
+      },
+      "ask": {
+        "title": "Ask a question",
+        "placeholder": "Your question",
+        "commentsOff": "Comments are off.",
+        "unavailable": "The host can’t take questions right now."
+      },
+      "questions": {
+        "title": "Questions",
+        "show": "Show",
+        "done": "Done",
+        "showNamed": "Show question from {name}",
+        "doneNamed": "Done: question from {name}",
+        "more": "And {count} more",
+        "dotAsks": "{count, plural, one {# request to join} other {# requests to join}}",
+        "dotQuestions": "{count, plural, one {# question} other {# questions}}"
+      },
+      "questionShown": "Question from {name}: {text}",
+      "notes": {
+        "questionSent": "Question sent",
+        "moderatorOn": "You are now a moderator",
+        "moderatorOff": "You are no longer a moderator"
+      },
+      "moderator": {
+        "label": "Moderator",
+        "make": "Make moderator",
+        "unmake": "Remove moderator",
+        "makeNamed": "Make {name} a moderator",
+        "unmakeNamed": "Remove {name} as moderator",
+        "removeNamed": "Remove {name}",
+        "reportComment": "Report comment",
+        "gone": "They are not there any more.",
+        "refused": "You can’t do that.",
+        "optionsFor": "Options for {name}",
+        "removeBlockNamed": "Remove and block {name}",
+        "commentGone": "This comment is no longer available."
       }
     },
     "highlights": {
@@ -2982,6 +3019,9 @@
     },
     "snapshotNow": "Now",
     "snapshotLive": "Live",
+    "snapshotLiveComment": "The report is about one comment of the Live of {host}, marked below.",
+    "snapshotQuestion": "It was a question",
+    "snapshotReportedLine": "this comment",
     "ruleTitle": "When in doubt, hide it.",
     "rule": "The age is only declared and nothing is looked at before it is published: what you decide on reports is what protects. A photo reported as a minor, without consent or stolen is already hidden: decide the report. Remove for good any photo where someone doesn't clearly look adult, someone else appears or it isn't theirs. A verification photo only gives the badge.",
     "stats": {

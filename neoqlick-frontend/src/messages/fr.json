@@ -2255,7 +2255,8 @@
         "busy": "Direct est très sollicité, réessaie dans un instant.",
         "unavailable": "Direct n’est pas disponible pour le moment.",
         "retry": "Réessayer",
-        "reportGone": "Ce direct ne peut plus être signalé d’ici."
+        "reportGone": "Ce direct ne peut plus être signalé d’ici.",
+        "reportCommentGone": "Ce commentaire ne peut plus être signalé."
       },
       "errors": {
         "noCamera": "Ton navigateur ne prend pas en charge l’accès à la caméra.",
@@ -2290,6 +2291,42 @@
         "notice": "Toutes les personnes qui regardent te voient et t’entendent, et pourraient capturer leur écran.",
         "full": "Plus de place pour une autre personne.",
         "refused": "Ça n’a pas marché."
+      },
+      "ask": {
+        "title": "Poser une question",
+        "placeholder": "Ta question",
+        "commentsOff": "Les commentaires sont désactivés.",
+        "unavailable": "Les questions ne sont pas possibles pour le moment."
+      },
+      "questions": {
+        "title": "Questions",
+        "show": "Afficher",
+        "done": "Terminé",
+        "showNamed": "Afficher la question de {name}",
+        "doneNamed": "Terminé : question de {name}",
+        "more": "Et {count} de plus",
+        "dotAsks": "{count, plural, one {# demande à rejoindre} other {# demandes à rejoindre}}",
+        "dotQuestions": "{count, plural, one {# question} other {# questions}}"
+      },
+      "questionShown": "Question de {name} : {text}",
+      "notes": {
+        "questionSent": "Question envoyée",
+        "moderatorOn": "Tu es maintenant modérateur",
+        "moderatorOff": "Tu n’es plus modérateur"
+      },
+      "moderator": {
+        "label": "Modérateur",
+        "make": "Nommer modérateur",
+        "unmake": "Retirer modérateur",
+        "makeNamed": "Nommer {name} modérateur",
+        "unmakeNamed": "Retirer {name} comme modérateur",
+        "removeNamed": "Expulser {name}",
+        "reportComment": "Signaler le commentaire",
+        "gone": "Cette personne n’est plus là.",
+        "refused": "Tu ne peux pas faire ça.",
+        "optionsFor": "Options pour {name}",
+        "removeBlockNamed": "Expulser et bloquer {name}",
+        "commentGone": "Ce commentaire n’est plus disponible."
       }
     },
     "highlights": {

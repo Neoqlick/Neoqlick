@@ -290,7 +290,10 @@ export type LiveReportSnapshot = {
   audience: string;
   hostNickname: string;
   startedAt: string;
-  transcript: Array<{ from: string; text: string; at: string }>;
+  /** Set when the report is about one comment of the Live: the line with that `id` is the one. */
+  commentId?: string | null;
+  /** `question`: the line was a question to the host. `id` is absent from an old API. */
+  transcript: Array<{ id?: string; from: string; text: string; at: string; question?: boolean }>;
 };
 
 export type AdminReport = {
@@ -631,6 +634,8 @@ export function reportSwipe(input: {
   matchId?: string;
   availabilityId?: string;
   liveId?: string;
+  /** A comment of the Live's room, reported by a moderator (with `liveId`). */
+  commentId?: string;
   reason: SwipeReportReason;
   details?: string;
   block?: boolean;

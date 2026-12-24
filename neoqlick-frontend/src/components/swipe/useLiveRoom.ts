@@ -5,11 +5,17 @@ import {
   createHeartBatcher,
   heartLane,
   heartsDrawn,
+  NO_QUESTIONS,
   parseComment,
   parseJoined,
+  parseQuestions,
+  parseShown,
   type Heart,
+  type NoteLine,
+  type OpenQuestions,
   type PinnedComment,
   type RoomLine,
+  type ShownQuestion,
 } from '@/lib/live-room';
 import { LIVE_HEART_RISE_MS, LIVE_HEART_STEP_MS, LIVE_OLD_HEART_GAP_MS } from '@/lib/swipe-live';
 
@@ -22,7 +28,9 @@ type Sender = { send: (message: Record<string, unknown>) => boolean };
  * The room of a Live as a page draws it, the same for the host and for a viewer: the lines (comments
  * and "joined"), the pinned comment, whether comments are on, and the hearts rising. Every `ready`
  * brings the pin and the switch back, so a reconnection restores them; an API that does not say
- * `v: 2` gets the old messages and none of the new controls.
+ * `v: 2` gets the old messages and none of the new controls. With `v: 4` it also keeps the
+ * questions (the one on screen, whether the host takes them, the host's list) and whether this
+ * person is a moderator.
  */
 export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boolean) {
   /** The API speaks protocol 2: the page shows the new controls only then. */
@@ -30,10 +38,21 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
   const [lines, setLines] = useState<RoomLine[]>([]);
   const [pinned, setPinned] = useState<PinnedComment | null>(null);
   const [commentsOn, setCommentsOn] = useState(true);
+  /** What the switch was before it was pressed, until the API answers it. */
+  const switching = useRef<boolean | null>(null);
   const [hearts, setHearts] = useState<Heart[]>([]);
+  /** The API speaks protocol 4: questions and moderators show only then. */
+  const [v4, setV4] = useState(false);
+  /** The host's page takes questions (it speaks protocol 4 too). */
+  const [asking, setAsking] = useState(false);
+  const [shown, setShown] = useState<ShownQuestion | null>(null);
+  const [questions, setQuestions] = useState<OpenQuestions>(NO_QUESTIONS);
+  const [moderator, setModerator] = useState(false);
+  const moderatorRef = useRef(false);
   const [pulsing, setPulsing] = useState(false);
 
   const v2Ref = useRef(false);
+  const v4Ref = useRef(false);
   const canSendRef = useRef(canSend);
   const sequence = useRef(0);
   const lastOldHeart = useRef(0);
@@ -77,6 +96,11 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
     timers.current.add(timer);
   }, []);
 
+  /** A quiet line of the person's own in the comments. */
+  const note = useCallback((kind: NoteLine['note']) => {
+    setLines((prev) => addLine(prev, { id: `n-${++sequence.current}`, note: kind }));
+  }, []);
+
   function pulse() {
     setPulsing(true);
     clearTimeout(pulseTimer.current);
@@ -92,7 +116,17 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
           v2Ref.current = two;
           setV2(two);
           setPinned(two ? parseComment(message.pinned, () => `pin-${++sequence.current}`) : null);
+          switching.current = null;
           setCommentsOn(two ? message.commentsOn !== false : true);
+          // Everything of protocol 4 comes back with each `ready`; an older API leaves it all off.
+          const four = typeof message.v === 'number' && message.v >= 4;
+          v4Ref.current = four;
+          setV4(four);
+          setAsking(four && message.asking === true);
+          setShown(four ? parseShown(message.shown) : null);
+          setQuestions(four ? parseQuestions(message.questions) : NO_QUESTIONS);
+          moderatorRef.current = four && message.moderator === true;
+          setModerator(moderatorRef.current);
           break;
         }
         case 'comment': {
@@ -117,15 +151,48 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
           break;
         case 'comments':
           if (typeof message.on === 'boolean') setCommentsOn(message.on);
+          switching.current = null;
           break;
         case 'error':
           if (message.code === 'COMMENTS_OFF') setCommentsOn(false);
+          // The API refused the switch: it goes back to how it was.
+          if (
+            (message.code === 'UNAVAILABLE' || message.code === 'FORBIDDEN') &&
+            switching.current !== null
+          ) {
+            setCommentsOn(switching.current);
+          }
+          switching.current = null;
           break;
+        // Protocol 4: only an API that said `v: 4` is listened to for these.
+        case 'asking':
+          if (v4Ref.current && typeof message.on === 'boolean') setAsking(message.on);
+          break;
+        case 'question-shown':
+          if (v4Ref.current) setShown(parseShown(message.question));
+          break;
+        case 'questions':
+          if (v4Ref.current) setQuestions(parseQuestions(message));
+          break;
+        case 'moderator-you': {
+          if (!v4Ref.current || typeof message.on !== 'boolean') break;
+          const on = message.on;
+          // A line only for a change: "You are now a moderator" is not said twice.
+          if (moderatorRef.current !== on) note(on ? 'moderatorOn' : 'moderatorOff');
+          moderatorRef.current = on;
+          // The API does not answer a switch pressed as the role went: nothing changed.
+          if (!on && switching.current !== null) {
+            setCommentsOn(switching.current);
+            switching.current = null;
+          }
+          setModerator(on);
+          break;
+        }
         default:
           break;
       }
     },
-    [draw],
+    [draw, note],
   );
 
   /** A tap on the picture or on the heart button. */
@@ -152,9 +219,37 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
     send({ type: 'unpin' });
   }
 
+  function ask(text: string) {
+    return send({ type: 'question', text });
+  }
+
+  function showQuestion(id: string) {
+    return send({ type: 'question-show', id });
+  }
+
+  function doneQuestion(id: string) {
+    return send({ type: 'question-done', id });
+  }
+
+  function nameModerator(viewerId: string, on: boolean) {
+    return send({ type: 'moderator', viewerId, on });
+  }
+
+  function removeViewer(viewerId: string) {
+    return send({ type: 'kick', viewerId });
+  }
+
+  function removeCommentAuthor(commentId: string) {
+    return send({ type: 'kick', commentId });
+  }
+
   function toggleComments() {
     const on = !commentsOn;
-    if (send({ type: 'comments', on })) setCommentsOn(on);
+    if (send({ type: 'comments', on })) {
+      // Pressed twice before an answer: what it was is still what the room had.
+      switching.current ??= commentsOn;
+      setCommentsOn(on);
+    }
   }
 
   return {
@@ -164,6 +259,18 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
     commentsOn,
     hearts,
     pulsing,
+    v4,
+    asking,
+    shown,
+    questions,
+    moderator,
+    note,
+    ask,
+    showQuestion,
+    doneQuestion,
+    nameModerator,
+    removeViewer,
+    removeCommentAuthor,
     handle,
     tapHeart,
     pin,
