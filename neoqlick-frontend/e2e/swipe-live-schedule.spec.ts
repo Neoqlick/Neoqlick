@@ -91,8 +91,25 @@ test('a host schedules a Live, a second person sees it under "Coming up" and ask
     await sheet.getByRole('button', { name: 'Programar', exact: true }).click();
     const own = sheet.getByRole('listitem').filter({ hasText: title });
     await expect(own).toBeVisible();
-    // One "…" and no other button in a row.
+    // One "…" and no other button in a row, on the right of the same line, and the new row is in
+    // sight with the form still within reach.
     await expect(own.getByRole('button')).toHaveCount(1);
+    const row = (await own.boundingBox())!;
+    const dots = (await own.getByRole('button').boundingBox())!;
+    expect(dots.x + dots.width).toBeGreaterThan(row.x + row.width - 24);
+    expect(Math.abs(dots.y + dots.height / 2 - (row.y + row.height / 2))).toBeLessThan(2);
+    await expect(own).toBeInViewport();
+    await expect(sheet.getByLabel('Fecha y hora')).toHaveValue('');
+    await expect(sheet.getByRole('button', { name: 'Programar', exact: true })).toBeAttached();
+
+    // Changing one: only the two lines and two buttons, and "Volver" brings the list back.
+    await own.getByRole('button').click();
+    await sheet.getByRole('button', { name: /^Cambiar / }).click();
+    await expect(sheet.getByRole('heading', { name: 'Cambiar el directo' })).toBeVisible();
+    await expect(sheet.getByRole('listitem')).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Volver' }).click();
+    await expect(own).toBeVisible();
+    await expect(own.getByRole('button')).toBeFocused();
 
     const viewerPage: Page = await swipePage(browser, base, viewer, 390);
     await viewerPage.goto('/es/live');
@@ -102,6 +119,15 @@ test('a host schedules a Live, a second person sees it under "Coming up" and ask
     await expect(card.getByRole('link', { name: host.username })).toBeVisible();
     // The time is written in the browser, in its own zone.
     await expect(card.locator('time')).toContainText('12:00');
+
+    // At 320 px nothing goes sideways, and the text keeps room next to "Remind me".
+    await viewerPage.setViewportSize({ width: 320, height: 640 });
+    const overflow = await viewerPage.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect((await card.locator('time').boundingBox())!.width).toBeGreaterThan(60);
+    await viewerPage.setViewportSize({ width: 390, height: 740 });
 
     const remind = card.getByRole('button', { name: /^Avisarme: / });
     await expect(remind).toHaveAttribute('aria-pressed', 'false');
@@ -121,7 +147,7 @@ test('a host schedules a Live, a second person sees it under "Coming up" and ask
 
     // The host cancels it: the next load of the list has no card.
     await own.getByRole('button').click();
-    await sheet.getByRole('button', { name: /^Cancelar / }).click();
+    await sheet.getByRole('button', { name: /^Cancelar el directo/ }).click();
     await expect(own).toHaveCount(0);
     await viewerPage.reload();
     await expect(viewerPage.getByRole('listitem').filter({ hasText: title })).toHaveCount(0);

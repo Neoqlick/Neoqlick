@@ -1421,3 +1421,54 @@ button.heartButton[data-pulse] {
   font-size: var(--text-sm);
   font-weight: 600;
 }
+
+/* The host's own Lives: the list has a height of its own, so the lines and the button below it stay
+   within reach with 50 rows and with the keyboard open. */
+.scheduleList {
+  max-height: min(40vh, 15rem);
+  max-height: min(40dvh, 15rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.scheduleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-app);
+}
+
+.scheduleMore {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* The title over the time, and the "…" always on the right of the same line. */
+.scheduleText {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.scheduleName {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.scheduleTime {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}

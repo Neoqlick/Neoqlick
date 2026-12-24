@@ -2342,7 +2342,6 @@
         "title": "Agendar um direto",
         "schedule": "Agendar",
         "save": "Guardar",
-        "cancel": "Cancelar",
         "change": "Alterar",
         "comingUp": "Em breve",
         "startingSoon": "A começar em breve",
@@ -2351,11 +2350,14 @@
         "remindNamed": "Lembrar-me: {name}, {time}",
         "optionsNamed": "Opções de {time}",
         "changeNamed": "Alterar {time}",
-        "cancelNamed": "Cancelar {time}",
+        "cancelNamed": "Cancelar o direto de {time}",
         "when": "Data e hora",
         "storedAs": "Fica guardado como {time}",
         "timeRange": "Escolhe uma hora entre 5 minutos e um ano à frente",
-        "gone": "Este direto já começou ou já não existe."
+        "gone": "Este direto já começou ou já não existe.",
+        "cancelLive": "Cancelar o direto",
+        "back": "Voltar",
+        "changeTitle": "Alterar o direto"
       }
     },
     "highlights": {

@@ -158,6 +158,11 @@ describe('the "Schedule a Live" sheet', () => {
       '2027-01-02T20:00:00.000Z',
     ]);
     expect(rows[0]!.textContent).toContain('Late show');
+    // The title over the time, with no separator hanging between them; without a title, the time.
+    expect(rows[0]!.textContent).not.toContain('·');
+    expect(rows[0]!.querySelectorAll('span > span')).toHaveLength(1);
+    expect(rows[1]!.querySelectorAll('span > span')).toHaveLength(0);
+    expect(rows[1]!.querySelector('time')!.textContent).not.toBe('');
     expect(rows[0]!.querySelectorAll('button')).toHaveLength(1);
     expect(rows[0]!.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
   });
@@ -180,6 +185,42 @@ describe('the "Schedule a Live" sheet', () => {
     expect(dialog().querySelectorAll('li')).toHaveLength(1);
     expect(when().value).toBe('');
     expect(title().value).toBe('');
+  });
+
+  it('brings the new row into sight, with the lines clean again and the button still there', async () => {
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scroll,
+    });
+    api.mine.mockResolvedValue({
+      ok: true,
+      items: Array.from({ length: 50 }, (_, n) =>
+        mine(
+          `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+          '',
+          `2027-02-${String((n % 27) + 1).padStart(2, '0')}T20:00:00.000Z`,
+        ),
+      ),
+      next: null,
+    });
+    api.create.mockImplementation(async (_l: string, input: { startsAt: string }) => ({
+      ok: true,
+      item: mine(ID_A, 'New one', input.startsAt),
+    }));
+    await sheet();
+    await type(title(), 'New one');
+    await type(when(), '2027-01-05T21:30');
+    await press(submit());
+    expect(dialog().querySelectorAll('li')).toHaveLength(51);
+    const row = dialog().querySelector(`#schedule-row-${ID_A}`)!;
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(row);
+    // The new row is the first (soonest); the list has a height of its own, the form is after it.
+    expect(dialog().querySelector('ul')!.firstElementChild).toBe(row);
+    expect(title().value).toBe('');
+    expect(submit()).not.toBeNull();
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   });
 
   it('shows under the picker the time that will be stored, also for an hour that does not exist', async () => {
@@ -245,6 +286,13 @@ describe('the "Schedule a Live" sheet', () => {
     expect(options.join(' ')).toContain('Swipe.live.schedule.changeNamed');
     expect(options.join(' ')).toContain('Swipe.live.schedule.cancelNamed');
     await press(byName('schedule.changeNamed', dialog()));
+    // Only the two lines and the two buttons, and the sheet says it is a change.
+    expect(dialog().querySelector('ul')).toBeNull();
+    expect(dialog().querySelector('[aria-expanded]')).toBeNull();
+    expect(dialog().querySelector('h2')?.textContent).toBe('Swipe.live.schedule.changeTitle');
+    expect(
+      [...dialog().querySelectorAll('button')].map((b) => b.textContent).filter(Boolean),
+    ).toEqual(['Swipe.live.schedule.save', 'Swipe.live.schedule.back']);
     expect(title().value).toBe('Late show');
     expect(when().value).toBe('2027-01-01T21:00');
     expect(submit().textContent).toBe('Swipe.live.schedule.save');
@@ -256,6 +304,29 @@ describe('the "Schedule a Live" sheet', () => {
     });
     expect(dialog().querySelectorAll('li')).toHaveLength(1);
     expect(submit().textContent).toBe('Swipe.live.schedule.schedule');
+    // The list is back and the focus is on that row's "…".
+    expect(document.activeElement).toBe(dialog().querySelector('li button'));
+  });
+
+  it('leaves a change with "Back": nothing is saved and the focus goes back to that row', async () => {
+    api.mine.mockResolvedValue({
+      ok: true,
+      items: [mine(ID_A, 'Late show', '2027-01-01T20:00:00.000Z')],
+      next: null,
+    });
+    await sheet();
+    await press(dialog().querySelector<HTMLElement>('li button')!);
+    await press(byName('schedule.changeNamed', dialog()));
+    await press(byName('schedule.back', dialog()));
+    expect(api.update).not.toHaveBeenCalled();
+    expect(dialog().querySelectorAll('li')).toHaveLength(1);
+    expect(document.activeElement).toBe(dialog().querySelector('li button'));
+    expect(title().value).toBe('');
+    // "Cancel" names what it does, and is not in the change.
+    await press(dialog().querySelector<HTMLElement>('li button')!);
+    expect(byName('schedule.cancelNamed', dialog())!.textContent).toBe(
+      'Swipe.live.schedule.cancelLive',
+    );
   });
 
   it('forgets a schedule that already started when the change answers that it is gone', async () => {

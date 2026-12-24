@@ -2906,7 +2906,6 @@
         "title": "Programar un directo",
         "schedule": "Programar",
         "save": "Guardar",
-        "cancel": "Cancelar",
         "change": "Cambiar",
         "comingUp": "Próximamente",
         "startingSoon": "Empieza pronto",
@@ -2915,11 +2914,14 @@
         "remindNamed": "Avisarme: {name}, {time}",
         "optionsNamed": "Opciones de {time}",
         "changeNamed": "Cambiar {time}",
-        "cancelNamed": "Cancelar {time}",
+        "cancelNamed": "Cancelar el directo de {time}",
         "when": "Fecha y hora",
         "storedAs": "Se guardará como {time}",
         "timeRange": "Elige una hora desde dentro de 5 minutos hasta dentro de un año",
-        "gone": "Este directo ya ha empezado o ya no existe."
+        "gone": "Este directo ya ha empezado o ya no existe.",
+        "cancelLive": "Cancelar el directo",
+        "back": "Volver",
+        "changeTitle": "Cambiar el directo"
       }
     },
     "highlights": {

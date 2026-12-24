@@ -2342,7 +2342,6 @@
         "title": "Live planen",
         "schedule": "Planen",
         "save": "Speichern",
-        "cancel": "Abbrechen",
         "change": "Ändern",
         "comingUp": "Demnächst",
         "startingSoon": "Gleich geht’s los",
@@ -2351,11 +2350,14 @@
         "remindNamed": "Erinnere mich: {name}, {time}",
         "optionsNamed": "Optionen für {time}",
         "changeNamed": "{time} ändern",
-        "cancelNamed": "{time} abbrechen",
+        "cancelNamed": "Live von {time} absagen",
         "when": "Datum und Uhrzeit",
         "storedAs": "Wird gespeichert als {time}",
         "timeRange": "Wähle eine Zeit ab 5 Minuten bis ein Jahr im Voraus",
-        "gone": "Dieses Live hat schon begonnen oder gibt es nicht mehr."
+        "gone": "Dieses Live hat schon begonnen oder gibt es nicht mehr.",
+        "cancelLive": "Live absagen",
+        "back": "Zurück",
+        "changeTitle": "Live ändern"
       }
     },
     "highlights": {

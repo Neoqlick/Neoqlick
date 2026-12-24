@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ScheduleResult } from '@/app/[locale]/swipe/live/actions';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -60,6 +60,8 @@ export function LiveScheduleSheet({
   const [busy, setBusy] = useState(false);
   /** The sheet is gone: nothing that was asked is drawn after it. */
   const gone = useRef(false);
+  /** The row to look at once the list is drawn again: after a change or a new Live. */
+  const reveal = useRef<{ id: string; focus: boolean } | null>(null);
   const genericRef = useRef(t('errors.generic'));
   useEffect(() => {
     genericRef.current = t('errors.generic');
@@ -83,6 +85,19 @@ export function LiveScheduleSheet({
       gone.current = true;
     };
   }, [api]);
+
+  // A new Live is seen where it is without the host scrolling for it; coming back from a change,
+  // the focus is on that row's "…". The list has a height of its own, so that the lines and the
+  // button below it are always within reach, also with the keyboard open and 50 rows.
+  useLayoutEffect(() => {
+    const wanted = reveal.current;
+    if (!wanted || editing) return;
+    const row = document.getElementById(`schedule-row-${wanted.id}`);
+    if (!row) return;
+    row.scrollIntoView?.({ block: 'nearest' });
+    if (wanted.focus) document.getElementById(`schedule-options-${wanted.id}`)?.focus();
+    reveal.current = null;
+  }, [editing, items]);
 
   const instant = instantOfInput(when);
   const problem = when ? timeProblem(instant) : null;
@@ -113,7 +128,8 @@ export function LiveScheduleSheet({
     setError(null);
   }
 
-  function stopEditing() {
+  function stopEditing(show?: string) {
+    if (show) reveal.current = { id: show, focus: true };
     setEditing(null);
     setTitle('');
     setWhen('');
@@ -131,7 +147,6 @@ export function LiveScheduleSheet({
         return;
       }
       setItems((now) => (now ?? []).filter((one) => one.id !== item.id));
-      if (editing?.id === item.id) stopEditing();
     } catch {
       if (!gone.current) setError(genericRef.current);
     }
@@ -153,7 +168,12 @@ export function LiveScheduleSheet({
         setItems((now) =>
           [...(now ?? []).filter((one) => one.id !== saved.id), saved].sort(byTime),
         );
-        stopEditing();
+        // The new one is seen, the changed one gets the focus back.
+        if (editing) stopEditing(saved.id);
+        else {
+          stopEditing();
+          reveal.current = { id: saved.id, focus: false };
+        }
       } else if (result.gone && editing) {
         // Already started or cancelled: it is not in the list any more.
         setItems((now) => (now ?? []).filter((one) => one.id !== editing.id));
@@ -169,6 +189,10 @@ export function LiveScheduleSheet({
 
   /** Escape closes the options of a row before it closes the sheet. */
   const escape = () => {
+    if (editing) {
+      stopEditing(editing.id);
+      return;
+    }
     if (optionsOf === null) {
       onClose();
       return;
@@ -184,23 +208,30 @@ export function LiveScheduleSheet({
   }
 
   return (
-    <LiveSheet title={t('schedule.title')} onClose={onClose} onEscape={escape}>
-      {items !== null && items.length > 0 ? (
-        <ul className={room.viewerList}>
+    <LiveSheet
+      title={editing ? t('schedule.changeTitle') : t('schedule.title')}
+      onClose={onClose}
+      onEscape={escape}
+    >
+      {!editing && items !== null && items.length > 0 ? (
+        <ul className={`${room.viewerList} ${room.scheduleList}`}>
           {items.map((item) => {
             const time = formatCardTime(item.startsAt, locale);
             const open = optionsOf === item.id;
             return (
-              <li key={item.id} className={room.viewerRow}>
-                <span className={room.viewerName}>
-                  {item.title ? `${item.title} · ` : ''}
-                  <time dateTime={item.startsAt}>{time}</time>
+              <li key={item.id} id={`schedule-row-${item.id}`} className={room.scheduleRow}>
+                <span className={room.scheduleText}>
+                  {item.title ? <span className={room.scheduleName}>{item.title}</span> : null}
+                  <time className={room.scheduleTime} dateTime={item.startsAt}>
+                    {time}
+                  </time>
                 </span>
                 <Button
                   id={`schedule-options-${item.id}`}
                   variant="secondary"
                   size="sm"
                   iconOnly
+                  className={room.scheduleMore}
                   aria-expanded={open}
                   aria-controls={`schedule-options-list-${item.id}`}
                   aria-label={t('schedule.optionsNamed', { time })}
@@ -228,7 +259,7 @@ export function LiveScheduleSheet({
                       aria-label={t('schedule.cancelNamed', { time })}
                       onClick={() => void cancel(item)}
                     >
-                      {t('schedule.cancel')}
+                      {t('schedule.cancelLive')}
                     </Button>
                   </div>
                 ) : null}
@@ -237,7 +268,7 @@ export function LiveScheduleSheet({
           })}
         </ul>
       ) : null}
-      {next ? (
+      {!editing && next ? (
         <div className={room.sheetActions}>
           <Button variant="secondary" size="sm" disabled={busy} onClick={() => void more()}>
             {t('share.showMore')}
@@ -284,8 +315,8 @@ export function LiveScheduleSheet({
             {editing ? t('schedule.save') : t('schedule.schedule')}
           </Button>
           {editing ? (
-            <Button variant="secondary" disabled={busy} onClick={stopEditing}>
-              {t('schedule.cancel')}
+            <Button variant="secondary" disabled={busy} onClick={() => stopEditing(editing.id)}>
+              {t('schedule.back')}
             </Button>
           ) : null}
         </div>

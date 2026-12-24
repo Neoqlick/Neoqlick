@@ -2906,7 +2906,6 @@
         "title": "Schedule a Live",
         "schedule": "Schedule",
         "save": "Save",
-        "cancel": "Cancel",
         "change": "Change",
         "comingUp": "Coming up",
         "startingSoon": "Starting soon",
@@ -2915,11 +2914,14 @@
         "remindNamed": "Remind me: {name}, {time}",
         "optionsNamed": "Options for {time}",
         "changeNamed": "Change {time}",
-        "cancelNamed": "Cancel {time}",
+        "cancelNamed": "Cancel the Live of {time}",
         "when": "Date and time",
         "storedAs": "Saved as {time}",
         "timeRange": "Pick a time from 5 minutes to a year ahead",
-        "gone": "This one has already started or is gone."
+        "gone": "This one has already started or is gone.",
+        "cancelLive": "Cancel the Live",
+        "back": "Back",
+        "changeTitle": "Change the Live"
       }
     },
     "highlights": {

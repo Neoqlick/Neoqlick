@@ -362,6 +362,7 @@
 
 .comingCard {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -373,6 +374,7 @@
 
 .comingText {
   display: grid;
+  flex: 1 1 10rem;
   gap: var(--space-1);
   min-width: 0;
 }
