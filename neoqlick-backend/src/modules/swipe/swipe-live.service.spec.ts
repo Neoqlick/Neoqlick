@@ -31,7 +31,7 @@ function setup() {
   const repository = {
     endLive: vi.fn(async () => ({ id: ID, hostId: HOST, title: 't' })),
     activeStreams: vi.fn(async () => [] as { id: string; hostId: string; startedAt: Date }[]),
-    expiredIds: vi.fn(async () => [] as string[]),
+    expiredMeshIds: vi.fn(async () => [] as string[]),
     allowedHosts: vi.fn(async (ids: string[]) => new Set(ids)),
     allowedViewers: vi.fn(async (ids: string[]) => new Set(ids)),
     activeIdsOfHost: vi.fn(async () => [ID]),

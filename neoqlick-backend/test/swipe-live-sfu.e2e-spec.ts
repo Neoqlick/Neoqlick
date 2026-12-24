@@ -855,24 +855,30 @@ describe('Swipe Live on the SFU (e2e)', () => {
     expect((await attendance(id, viewer.id))?.connected).toBe(false);
   });
 
-  it('T4: an SFU Live lasts 4 hours (a mesh Live 2): at 3 hours it is still on air', async () => {
+  it('T4: an SFU Live has no limit of duration, and whoever is in the room keeps their seat', async () => {
     const host = await makeMember();
+    const viewer = await makeMember();
     const id = await startSfu(host);
+    const identity = claims((await ticket(viewer, id).expect(200)).body.livekit.token).sub;
+    const { hostIdentity } = await row(id);
     await prisma.swipeLiveStream.update({
       where: { id },
-      data: { startedAt: new Date(Date.now() - 3 * 3_600_000), sfuPhase: 'ON_AIR' },
+      data: { startedAt: new Date(Date.now() - 30 * 3_600_000), sfuPhase: 'ON_AIR' },
     });
     rooms.listRooms.mockResolvedValue([{ name: id, sid: 'RM_1', creationTime: 1_000n }]);
-    rooms.listParticipants.mockResolvedValue([]);
+    rooms.listParticipants.mockResolvedValue([
+      { identity: hostIdentity, tracks: [{}] },
+      { identity, tracks: [] },
+    ]);
+    await live.sweep(new Date());
+    // Seats about to run out, as after hours in the room.
+    const soon = new Date(Date.now() + 60_000);
+    await prisma.sfuSeat.updateMany({ where: { room: id }, data: { expiresAt: soon } });
     await live.sweep(new Date());
     expect((await row(id)).status).toBe('LIVE');
-    await prisma.swipeLiveStream.update({
-      where: { id },
-      data: { startedAt: new Date(Date.now() - 4 * 3_600_000 - 1_000), sfuPhase: 'ON_AIR' },
-    });
-    await live.sweep(new Date());
-    expect((await row(id)).endReason).toBeNull();
-    expect((await row(id)).status).toBe('ENDED');
+    const seats = await prisma.sfuSeat.findMany({ where: { room: id, releasedAt: null } });
+    expect(seats.map((s) => s.identity).toSorted()).toEqual([hostIdentity!, identity].toSorted());
+    for (const s of seats) expect(s.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3_600_000);
   });
 
   it('attendance is kept 30 minutes after the end and then deleted', async () => {

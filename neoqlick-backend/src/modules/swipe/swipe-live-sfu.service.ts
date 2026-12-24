@@ -20,7 +20,7 @@ import {
   isSfuRoomName,
   SFU_ATTENDANCE_KEEP_MS,
   SFU_EVENT_KEEP_MS,
-  SFU_MAX_DURATION_MS,
+  SFU_SEAT_HOLD_MS,
   SFU_PHASE_GRACE_MS,
   sfuTimeout,
 } from './swipe-live-sfu.rules.js';
@@ -45,8 +45,8 @@ const busy = () =>
     code: 'LIVE_CAPACITY',
   });
 
-/** No Live outlasts this from now: the end of a confirmed seat, released before when it ends. */
-const longestEnd = (now: Date) => new Date(now.getTime() + SFU_MAX_DURATION_MS);
+/** Until when a seat of someone who is in the room now counts, unless it is renewed or released. */
+const seatHeldUntil = (now: Date) => new Date(now.getTime() + SFU_SEAT_HOLD_MS);
 
 /**
  * Swipe Live on the SFU: rooms, tokens, the webhook, kicks and the reconcile (the case
@@ -298,7 +298,7 @@ export class SwipeLiveSfuService {
     if (event.kind === 'participant_joined') {
       const kind = viewerId ? 'LIVE_VIEWER' : 'LIVE_PUBLISHER';
       if (await this.capacity.reserve(event.room, identity, kind, now)) {
-        await this.capacity.confirmJoined(event.room, identity, longestEnd(now), now);
+        await this.capacity.confirmJoined(event.room, identity, seatHeldUntil(now), now);
       } else if (viewerId) {
         await this.rooms.removeParticipant(event.room, identity, now);
       }
@@ -429,8 +429,11 @@ export class SwipeLiveSfuService {
       to ? { to, now } : null,
     );
     // K15. The host's seat is left alone while they are away: they have the grace to be back.
-    const seats = { room: row.id, listedAt, roomEndsAt: longestEnd(now), now };
+    const until = seatHeldUntil(now);
+    const seats = { room: row.id, listedAt, roomEndsAt: until, now };
     await this.capacity.syncRoom({ ...seats, kind: 'LIVE_VIEWER', present: [...stay] });
+    // A Live has no limit of duration: whoever is in the room keeps their seat, the host too.
+    await this.capacity.renew(row.id, host ? [host.identity, ...stay] : [...stay], until);
     return { changed: to !== null, row };
   }
 }

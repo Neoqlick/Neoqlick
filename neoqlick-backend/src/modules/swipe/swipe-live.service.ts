@@ -39,7 +39,6 @@ import {
   type LiveTranscriptLine,
 } from './swipe-live.repository.js';
 import type { StartLiveInput } from './swipe-live.schemas.js';
-import { SFU_MAX_DURATION_MS } from './swipe-live-sfu.rules.js';
 import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { LiveAfterReport } from './swipe-emails.js';
@@ -446,8 +445,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * Makes memory and database agree and keeps everyone on air allowed to be: ends Lives past their
-   * time, Lives whose host is out of standing (suspended, deactivated, an open MINOR report),
+   * Makes memory and database agree and keeps everyone on air allowed to be: ends mesh Lives past
+   * their time, Lives whose host is out of standing (suspended, deactivated, an open MINOR report),
    * Lives whose host has been away longer than the grace window (also after a restart), closes
    * rooms with no Live behind them and disconnects viewers who are out of standing.
    */
@@ -456,10 +455,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     this.sweepTickets(nowMs);
     this.pruneClosed(nowMs);
 
-    const expired = await this.repository.expiredIds(
-      new Date(nowMs - LIVE_MAX_DURATION_MS),
-      new Date(nowMs - SFU_MAX_DURATION_MS),
-    );
+    const expired = await this.repository.expiredMeshIds(new Date(nowMs - LIVE_MAX_DURATION_MS));
     for (const id of expired) {
       await this.endStreamSafely(id, 'time-limit', { now });
     }

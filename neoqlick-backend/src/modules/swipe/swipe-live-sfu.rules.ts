@@ -46,7 +46,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | T1 | STARTING for 60 s without a host track              | end `host-never-connected`                       |
  * | T2 | HOST_AWAY for 60 s                                  | end `host-left`                                  |
  * | T3 | ON_AIR, or a phase younger than 60 s                | nothing                                          |
- * | T4 | 4 hours since the start                             | end `time-limit` (the existing sweep)            |
+ * | T4 | any time since the start, the host in the room       | nothing: a Live has no limit of duration         |
  *
  * Tokens (`SwipeLiveSfuService`; the service spec and the e2e cover each row):
  *
@@ -69,13 +69,17 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | K12| reconcile: LIVE row without a room                  | HOST_AWAY, attendance cleared                    |
  * | K13| reconcile: room without a LIVE row                  | the room is deleted                              |
  * | K14| start, the budget has no seat for the host          | row ended `sfu-error`, 503 LIVE_CAPACITY         |
- * | K15| reconcile: seats against the people in the room     | confirmed, or released when the person is gone   |
+ * | K15| reconcile: seats against the people in the room     | confirmed, or released when the person is gone;  |
+ * |    |                                                     | the seats of who is there last longer again      |
  */
 
 /** The host has this long to publish, and to come back after leaving. */
 export const SFU_PHASE_GRACE_MS = 60_000;
-/** An SFU Live lasts up to 4 hours (a mesh Live up to 2). */
-export const SFU_MAX_DURATION_MS = 4 * 60 * 60 * 1000;
+/**
+ * A confirmed seat counts this long from the last time the person was seen in the room. The
+ * reconcile renews it every minute, so a Live of any length keeps its seats.
+ */
+export const SFU_SEAT_HOLD_MS = 4 * 60 * 60 * 1000;
 /** Webhook event ids are kept this long for idempotency. */
 export const SFU_EVENT_KEEP_MS = 24 * 60 * 60 * 1000;
 /** Attendance of a Live that ended is kept this long for the reports. */

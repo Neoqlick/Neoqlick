@@ -172,6 +172,18 @@ export class SfuSeatRepository {
     });
   }
 
+  /**
+   * The seats of the people who are in the room count until `until`. For rooms without an end of
+   * their own: called on every reconcile, it never shortens a seat nor brings back a released one.
+   */
+  async renew(room: string, present: string[], until: Date): Promise<void> {
+    if (present.length === 0) return;
+    await this.prisma.sfuSeat.updateMany({
+      where: { room, releasedAt: null, identity: { in: present }, expiresAt: { lt: until } },
+      data: { expiresAt: until },
+    });
+  }
+
   /** Rows that stopped counting before `before` (released or expired). */
   async prune(before: Date): Promise<number> {
     const result = await this.prisma.sfuSeat.deleteMany({

@@ -8,7 +8,7 @@ import { SfuTokenService } from '../../common/sfu/sfu-token.service.js';
 import { SfuWebhookService } from '../../common/sfu/sfu-webhook.service.js';
 import type { LiveKitReceiver, LiveKitRooms } from '../../common/sfu/sfu.providers.js';
 import type { ActiveSfuStream, SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
-import { decideSfuEvent } from './swipe-live-sfu.rules.js';
+import { decideSfuEvent, SFU_SEAT_HOLD_MS } from './swipe-live-sfu.rules.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 
 const ROOM = '11111111-1111-4111-8111-111111111111';
@@ -80,6 +80,7 @@ function setup(over: { configured?: boolean } = {}) {
     release: vi.fn(async () => undefined),
     releaseRoom: vi.fn(async () => undefined),
     syncRoom: vi.fn(async () => undefined),
+    renew: vi.fn(async () => undefined),
     prune: vi.fn(async () => undefined),
   };
   const config = {
@@ -545,6 +546,12 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
         present: ['v_ok'],
         listedAt: expect.any(Date),
       }),
+    );
+    // Whoever may stay keeps their seat, the host too, however long the Live lasts.
+    expect(t.capacity.renew).toHaveBeenCalledExactlyOnceWith(
+      ROOM,
+      ['h_host', 'v_ok'],
+      new Date(NOW.getTime() + SFU_SEAT_HOLD_MS),
     );
   });
 

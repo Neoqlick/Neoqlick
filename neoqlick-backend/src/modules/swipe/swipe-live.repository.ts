@@ -373,16 +373,10 @@ export class SwipeLiveRepository {
     return rows.map((row) => row.id);
   }
 
-  /** Lives past their time: the mesh's at `cutoff`, an SFU Live's (longer) at `sfuCutoff`. */
-  async expiredIds(cutoff: Date, sfuCutoff: Date = cutoff): Promise<string[]> {
+  /** Mesh Lives past their time. A Live on the SFU has no limit of duration. */
+  async expiredMeshIds(cutoff: Date): Promise<string[]> {
     const rows = await this.prisma.swipeLiveStream.findMany({
-      where: {
-        status: 'LIVE',
-        OR: [
-          { sfuRoom: null, startedAt: { lte: cutoff } },
-          { sfuRoom: { not: null }, startedAt: { lte: sfuCutoff } },
-        ],
-      },
+      where: { status: 'LIVE', sfuRoom: null, startedAt: { lte: cutoff } },
       select: { id: true },
       take: 100,
     });
