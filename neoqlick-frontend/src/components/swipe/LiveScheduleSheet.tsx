@@ -111,6 +111,9 @@ export function LiveScheduleSheet({
   const timeChanged = !editing || when !== localInputValue(new Date(editing.startsAt));
   const problem = when && timeChanged ? timeProblem(instant) : null;
   const ready = instant !== null && problem === null;
+  // An untouched time is kept as it is, also when it is the second of two repeated hours, which the
+  // field cannot tell from the first.
+  const kept = editing && !timeChanged ? new Date(editing.startsAt) : instant;
 
   async function more() {
     if (!next || busy) return;
@@ -314,8 +317,8 @@ export function LiveScheduleSheet({
         </label>
         {/* What will be stored, in the host's own zone: said politely when it changes. */}
         <output id="schedule-stored" className={room.hint}>
-          {instant && !problem
-            ? t('schedule.storedAs', { time: formatStored(instant, locale) })
+          {kept && !problem
+            ? t('schedule.storedAs', { time: formatStored(kept, locale) })
             : problem
               ? t('schedule.timeRange')
               : ''}

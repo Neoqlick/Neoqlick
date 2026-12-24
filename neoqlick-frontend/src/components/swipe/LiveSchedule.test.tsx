@@ -434,6 +434,18 @@ describe('the "Schedule a Live" sheet', () => {
     expect(api.update).toHaveBeenCalledWith('en', ID_A, { title: 'Renamed' });
   });
 
+  it('shows the hour that is kept when it is the second of two repeated ones', async () => {
+    // 01:30 UTC is the second 02:30 of that night in Madrid: the field shows it as the first one.
+    const second = '2027-10-31T01:30:00.000Z';
+    api.mine.mockResolvedValue({ ok: true, items: [mine(ID_A, '', second)], next: null });
+    await sheet();
+    await press(dialog().querySelector<HTMLElement>('li button')!);
+    await press(byName('schedule.changeNamed', dialog()));
+    expect(when().value).toBe('2027-10-31T02:30');
+    expect(stored()).toMatch(/02:30.*CET/);
+    expect(stored()).not.toContain('CEST');
+  });
+
   it('sends the time when it is the time that changed, and then it is checked', async () => {
     api.mine.mockResolvedValue({
       ok: true,
