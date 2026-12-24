@@ -496,7 +496,7 @@ export async function messagesAction(
   matchId: string,
   after?: string,
 ): Promise<
-  { ok: true; items: SwipeMessage[]; cards: SwipeShareCard[] } | { ok: false; gone: boolean }
+  { ok: true; items: SwipeMessage[]; cards?: SwipeShareCard[] } | { ok: false; gone: boolean }
 > {
   if (!UUID.test(matchId)) return { ok: false, gone: true };
   try {
