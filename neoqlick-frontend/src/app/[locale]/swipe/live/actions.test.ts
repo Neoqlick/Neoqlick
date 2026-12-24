@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   deleteLiveSchedule: vi.fn(),
   listLiveScheduleCards: vi.fn(),
   setLiveReminder: vi.fn(),
+  getLiveSummary: vi.fn(),
 }));
 vi.mock('@/lib/api/swipe-social', () => api);
 vi.mock('@/lib/api/swipe', async (original) => ({
@@ -39,6 +40,7 @@ import {
   endLiveAction,
   goLiveAction,
   liveCardAction,
+  liveSummaryAction,
   liveTicketAction,
   mySchedulesAction,
   reminderAction,
@@ -393,6 +395,37 @@ describe('a practice', () => {
     api.getLiveStream.mockRejectedValueOnce(new ApiError(500));
     expect(await liveCardAction(ID)).toEqual({ ok: false, gone: false });
     expect(await liveCardAction('x')).toEqual({ ok: false, gone: true });
+  });
+});
+
+describe('liveSummaryAction', () => {
+  const summary = {
+    duration: 60,
+    watchers: 2,
+    peakViewers: 2,
+    hearts: 5,
+    comments: 1,
+    newMatches: 0,
+  };
+
+  it('answers the summary of the Live, and nothing else when there is none to read', async () => {
+    api.getLiveSummary.mockResolvedValueOnce(summary);
+    expect(await liveSummaryAction(ID)).toEqual({ ok: true, summary });
+    expect(api.getLiveSummary).toHaveBeenCalledWith(ID);
+    // A 404 (not ended yet, not the host's), a failure and a body that is not one: no summary.
+    api.getLiveSummary.mockRejectedValueOnce(new ApiError(404));
+    expect(await liveSummaryAction(ID)).toEqual({ ok: false });
+    api.getLiveSummary.mockRejectedValueOnce(new Error('network'));
+    expect(await liveSummaryAction(ID)).toEqual({ ok: false });
+    api.getLiveSummary.mockResolvedValueOnce({ duration: 'long' });
+    expect(await liveSummaryAction(ID)).toEqual({ ok: false });
+  });
+
+  it('asks nothing of the API for an id that is not one', async () => {
+    api.getLiveSummary.mockClear();
+    expect(await liveSummaryAction('x')).toEqual({ ok: false });
+    expect(await liveSummaryAction(undefined)).toEqual({ ok: false });
+    expect(api.getLiveSummary).not.toHaveBeenCalled();
   });
 });
 

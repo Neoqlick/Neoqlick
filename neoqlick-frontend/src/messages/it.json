@@ -2358,6 +2358,16 @@
         "cancelLive": "Annulla la diretta",
         "back": "Indietro",
         "changeTitle": "Modifica la diretta"
+      },
+      "summary": {
+        "done": "Fatto",
+        "length": "Durata",
+        "people": "{count, plural, one {Persona è venuta} other {Persone sono venute}}",
+        "nobody": "Questa volta non è venuto nessuno",
+        "peak": "Massimo insieme",
+        "hearts": "{count, plural, one {Cuore} other {Cuori}}",
+        "comments": "{count, plural, one {Commento} other {Commenti}}",
+        "matches": "{count, plural, one {Match durante la tua diretta} other {Match durante la tua diretta}}"
       }
     },
     "highlights": {

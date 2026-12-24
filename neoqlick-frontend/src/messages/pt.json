@@ -2358,6 +2358,16 @@
         "cancelLive": "Cancelar o direto",
         "back": "Voltar",
         "changeTitle": "Alterar o direto"
+      },
+      "summary": {
+        "done": "Concluído",
+        "length": "Duração",
+        "people": "{count, plural, one {Pessoa veio} other {Pessoas vieram}}",
+        "nobody": "Desta vez ninguém veio",
+        "peak": "Máximo ao mesmo tempo",
+        "hearts": "{count, plural, one {Coração} other {Corações}}",
+        "comments": "{count, plural, one {Comentário} other {Comentários}}",
+        "matches": "{count, plural, one {Match durante o teu direto} other {Matches durante o teu direto}}"
       }
     },
     "highlights": {

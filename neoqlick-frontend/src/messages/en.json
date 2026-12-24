@@ -2922,6 +2922,16 @@
         "cancelLive": "Cancel the Live",
         "back": "Back",
         "changeTitle": "Change the Live"
+      },
+      "summary": {
+        "done": "Done",
+        "length": "Length",
+        "people": "{count, plural, one {Person came} other {People came}}",
+        "nobody": "Nobody came this time",
+        "peak": "Most at once",
+        "hearts": "{count, plural, one {Heart} other {Hearts}}",
+        "comments": "{count, plural, one {Comment} other {Comments}}",
+        "matches": "{count, plural, one {Match during your Live} other {Matches during your Live}}"
       }
     },
     "highlights": {

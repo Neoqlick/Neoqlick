@@ -2358,6 +2358,16 @@
         "cancelLive": "Live absagen",
         "back": "Zurück",
         "changeTitle": "Live ändern"
+      },
+      "summary": {
+        "done": "Fertig",
+        "length": "Dauer",
+        "people": "{count, plural, one {Person war dabei} other {Personen waren dabei}}",
+        "nobody": "Diesmal war niemand dabei",
+        "peak": "Am meisten gleichzeitig",
+        "hearts": "{count, plural, one {Herz} other {Herzen}}",
+        "comments": "{count, plural, one {Kommentar} other {Kommentare}}",
+        "matches": "{count, plural, one {Match während deiner Übertragung} other {Matches während deiner Übertragung}}"
       }
     },
     "highlights": {

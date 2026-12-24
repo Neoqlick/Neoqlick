@@ -2922,6 +2922,16 @@
         "cancelLive": "Cancelar el directo",
         "back": "Volver",
         "changeTitle": "Cambiar el directo"
+      },
+      "summary": {
+        "done": "Hecho",
+        "length": "Duración",
+        "people": "{count, plural, one {Persona vino} other {Personas vinieron}}",
+        "nobody": "Nadie vino esta vez",
+        "peak": "Máximo a la vez",
+        "hearts": "{count, plural, one {Corazón} other {Corazones}}",
+        "comments": "{count, plural, one {Comentario} other {Comentarios}}",
+        "matches": "{count, plural, one {Match durante tu directo} other {Matches durante tu directo}}"
       }
     },
     "highlights": {
