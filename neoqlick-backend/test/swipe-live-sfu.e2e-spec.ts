@@ -860,7 +860,8 @@ describe('Swipe Live on the SFU (e2e)', () => {
     const viewer = await makeMember();
     const id = await startSfu(host);
     const identity = claims((await ticket(viewer, id).expect(200)).body.livekit.token).sub;
-    const { hostIdentity } = await row(id);
+    // The row has the host's identity from their first ticket on.
+    const hostIdentity = claims((await ticket(host, id).expect(200)).body.livekit.token).sub;
     await prisma.swipeLiveStream.update({
       where: { id },
       data: { startedAt: new Date(Date.now() - 30 * 3_600_000), sfuPhase: 'ON_AIR' },
@@ -877,7 +878,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
     await live.sweep(new Date());
     expect((await row(id)).status).toBe('LIVE');
     const seats = await prisma.sfuSeat.findMany({ where: { room: id, releasedAt: null } });
-    expect(seats.map((s) => s.identity).toSorted()).toEqual([hostIdentity!, identity].toSorted());
+    expect(seats.map((s) => s.identity).toSorted()).toEqual([hostIdentity, identity].toSorted());
     for (const s of seats) expect(s.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3_600_000);
   });
 
