@@ -1318,8 +1318,8 @@ model SwipeLiveStream {
   /// goes on air (one conditional write), so a repeated webhook or a return never tells them again.
   startNotifiedAt DateTime?          @map("start_notified_at") @db.Timestamptz(3)
 
-  /// The SFU room (= the Live's id), set only when the start asked for the SFU; null: the mesh.
-  sfuRoom      String?            @map("sfu_room") @db.VarChar(64)
+  /// The SFU room (= the Live's id).
+  sfuRoom      String             @map("sfu_room") @db.VarChar(64)
   /// The room's current `sid` and the time that room was created: events of an older room are ignored.
   sfuSid       String?            @map("sfu_sid") @db.VarChar(64)
   sfuSidAt     DateTime?          @map("sfu_sid_at") @db.Timestamptz(3)

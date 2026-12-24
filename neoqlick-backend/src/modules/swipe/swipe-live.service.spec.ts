@@ -4,7 +4,6 @@ import type { ActivityService } from '../activity/activity.service.js';
 import { AdultEvents } from '../adult/adult-events.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { SwipeFlashRepository } from './swipe-flash.repository.js';
-import { LIVE_HOST_FIRST_CONNECT_MS, LIVE_HOST_GRACE_MS } from './swipe-live.rules.js';
 import type { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService, type LiveRoomHooks } from './swipe-live.service.js';
 import type { SwipeNoticesService } from './swipe-notices.service.js';
@@ -14,11 +13,10 @@ import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 
-/** The SFU is not involved in the mesh rules these specs cover. */
+/** The SFU as these specs need it: up, and with everybody attending. */
 const fakeSfu = () =>
   ({
     registerEnder: vi.fn(),
-    isSfu: vi.fn(async () => false),
     attended: vi.fn(async () => true),
     wasKicked: vi.fn(async () => false),
     closeRoom: vi.fn(async () => undefined),
@@ -35,7 +33,6 @@ function setup() {
   const repository = {
     endLive: vi.fn(async () => ({ id: ID, hostId: HOST, title: 't' })),
     activeStreams: vi.fn(async () => [] as { id: string; hostId: string; startedAt: Date }[]),
-    expiredMeshIds: vi.fn(async () => [] as string[]),
     allowedHosts: vi.fn(async (ids: string[]) => new Set(ids)),
     allowedViewers: vi.fn(async (ids: string[]) => new Set(ids)),
     activeIdsOfHost: vi.fn(async () => [ID]),
@@ -46,7 +43,7 @@ function setup() {
   };
   const events = new AdultEvents();
   const sfu = fakeSfu();
-  const config = { isTest: true, liveRelayViewerBudget: 80 } as unknown as AppConfigService;
+  const config = { isTest: true } as unknown as AppConfigService;
   const service = new SwipeLiveService(
     repository as unknown as SwipeLiveRepository,
     {} as SwipeFlashRepository,
@@ -73,8 +70,6 @@ function setup() {
     isKicked: vi.fn(() => false),
     isModerator: vi.fn((): boolean | null => null),
     commentAuthorOf: vi.fn((): string | null => null),
-    attendedBy: vi.fn(() => false),
-    viewerCount: vi.fn(() => 0),
     rooms: vi.fn(() => [] as ReturnType<LiveRoomHooks['rooms']>),
     dropViewers: vi.fn(),
   };
@@ -116,7 +111,6 @@ describe('SwipeLiveService.endStream', () => {
   it('keeps what a closed room held when it is closed again', async () => {
     const t = setup();
     t.hooks.forceEnd.mockReturnValueOnce({
-      attendees: new Set(['a']),
       kicked: new Set(),
       transcript: [{ from: 'a', text: 'hi', at: 'now' }],
     } as never);
@@ -145,7 +139,7 @@ describe('SwipeLiveService.sweep', () => {
     const t = setup();
     const startedAt = new Date();
     t.repository.activeStreams.mockResolvedValue(
-      ['here', 'gone'].map((id) => ({ id, hostId: HOST, startedAt, sfuRoom: id })),
+      ['here', 'gone'].map((id) => ({ id, hostId: HOST, startedAt })),
     );
     t.hooks.rooms.mockReturnValue([
       {
@@ -190,30 +184,6 @@ describe('SwipeLiveService.sweep', () => {
     expect(t.hooks.forceEnd).toHaveBeenCalledWith('zombie', 'ended');
   });
 
-  it('ends a Live whose host has not connected since the boot, after the grace window', async () => {
-    const t = setup();
-    const old = new Date(Date.now() - 3_600_000);
-    t.repository.activeStreams.mockResolvedValue([{ id: ID, hostId: HOST, startedAt: old }]);
-    await t.service.sweep(new Date(Date.now() + 1_000));
-    expect(t.repository.endLive).not.toHaveBeenCalled();
-    await t.service.sweep(new Date(Date.now() + LIVE_HOST_GRACE_MS + 1_000));
-    expect(t.repository.endLive).toHaveBeenCalledWith(
-      ID,
-      expect.objectContaining({ hostId: HOST }),
-    );
-    expect(t.hooks.forceEnd).toHaveBeenCalledWith(ID, 'host-ended');
-  });
-
-  it('gives a host who just started time to connect', async () => {
-    const t = setup();
-    const fresh = new Date();
-    t.repository.activeStreams.mockResolvedValue([{ id: ID, hostId: HOST, startedAt: fresh }]);
-    await t.service.sweep(new Date(fresh.getTime() + LIVE_HOST_GRACE_MS + 1_000));
-    expect(t.repository.endLive).not.toHaveBeenCalled();
-    await t.service.sweep(new Date(fresh.getTime() + LIVE_HOST_FIRST_CONNECT_MS + 1_000));
-    expect(t.repository.endLive).toHaveBeenCalledTimes(1);
-  });
-
   it('leaves a Live alone while its host is connected', async () => {
     const t = setup();
     t.repository.activeStreams.mockResolvedValue([
@@ -256,31 +226,22 @@ describe('SwipeLiveService.sweep', () => {
 });
 
 describe('SwipeLiveService closed rooms', () => {
-  it('forgets who attended a closed room after 30 minutes, with or without comments', async () => {
+  it('forgets the comments of a closed room after 30 minutes', async () => {
     const t = setup();
-    t.hooks.forceEnd.mockReturnValueOnce({
-      attendees: new Set(['a']),
-      kicked: new Set(['k']),
-      transcript: [],
-    } as never);
+    const line = { from: 'a', text: 'hi', at: 'now' };
+    t.hooks.forceEnd.mockReturnValueOnce({ kicked: new Set(['k']), transcript: [line] } as never);
     await t.service.endStream(ID, 'host-ended');
-    t.repository.findAnyById.mockResolvedValue({
-      id: ID,
-      hostId: HOST,
-      status: 'ENDED',
-      startedAt: new Date(Date.now() + 1_000),
-      endedAt: new Date(),
-      audience: 'DECK',
-      reviewedAt: null,
-    });
+    t.repository.findAnyById.mockResolvedValue(stream({ status: 'ENDED', endedAt: new Date() }));
     t.repository.reportLiveStream.mockResolvedValue(null);
+    const transcript = async () => {
+      await t.service.reportStream('a', { liveId: ID, reason: 'OTHER', details: null });
+      return (t.repository.reportLiveStream.mock.calls.at(-1)![0] as { transcript: unknown[] })
+        .transcript;
+    };
     await t.service.sweep(new Date(Date.now() + 5 * 60_000));
-    await t.service.reportStream('a', { liveId: ID, reason: 'OTHER', details: null });
-    expect(t.repository.reportLiveStream).toHaveBeenCalledTimes(1);
-
+    expect(await transcript()).toEqual([line]);
     await t.service.sweep(new Date(Date.now() + 31 * 60_000));
-    await t.service.reportStream('a', { liveId: ID, reason: 'OTHER', details: null });
-    expect(t.repository.reportLiveStream).toHaveBeenCalledTimes(1);
+    expect(await transcript()).toEqual([]);
   });
 });
 
@@ -340,8 +301,9 @@ const stream = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('SwipeLiveService.reportStream attendance', () => {
-  it('answers null (404) for someone who never joined a Live that started after the boot', async () => {
+  it('answers null (404) for someone who never joined', async () => {
     const t = setup();
+    vi.mocked(t.sfu.attended).mockResolvedValue(false);
     t.repository.findAnyById.mockResolvedValue(stream());
     expect(
       await t.service.reportStream('x', { liveId: ID, reason: 'MINOR', details: null }),
@@ -353,15 +315,13 @@ describe('SwipeLiveService.reportStream attendance', () => {
     const t = setup();
     t.repository.findAnyById.mockResolvedValue(stream());
     t.repository.reportLiveStream.mockResolvedValue(null);
-    t.hooks.attendedBy.mockReturnValue(true);
     await t.service.reportStream('x', { liveId: ID, reason: 'MINOR', details: null });
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: true });
 
-    t.hooks.isKicked.mockReturnValue(true);
+    vi.mocked(t.sfu.wasKicked).mockResolvedValueOnce(true);
     await t.service.reportStream('x', { liveId: ID, reason: 'MINOR', details: null });
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: false });
 
-    t.hooks.isKicked.mockReturnValue(false);
     t.repository.isBlockedBetween.mockResolvedValue(true);
     await t.service.reportStream('x', { liveId: ID, reason: 'MINOR', details: null });
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: false });
@@ -371,7 +331,6 @@ describe('SwipeLiveService.reportStream attendance', () => {
     const t = setup();
     t.repository.findAnyById.mockResolvedValue(stream());
     t.repository.reportLiveStream.mockResolvedValue(null);
-    t.hooks.attendedBy.mockReturnValue(true);
     await t.service.reportStream('x', { liveId: ID, reason: 'OTHER', details: null });
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: false });
   });
@@ -402,7 +361,7 @@ describe('SwipeLiveService.reportStream: a moderator reports a comment', () => {
     });
   const ready = () => {
     const t = setup();
-    t.repository.findAnyById.mockResolvedValue(stream({ sfuRoom: 'room-1' }));
+    t.repository.findAnyById.mockResolvedValue(stream());
     t.repository.reportLiveStream.mockResolvedValue(result);
     t.hooks.isModerator.mockReturnValue(true);
     t.hooks.commentAuthorOf.mockReturnValue(AUTHOR);
@@ -429,7 +388,6 @@ describe('SwipeLiveService.reportStream: a moderator reports a comment', () => {
 
   it('C2 a plain report of the Live is unchanged: no comment, and it may end the Live', async () => {
     const t = ready();
-    t.hooks.attendedBy.mockReturnValue(true);
     t.repository.findAnyById.mockResolvedValue(stream());
     await t.service.reportStream(MOD, { liveId: ID, reason: 'MINOR', details: null });
     const call = t.repository.reportLiveStream.mock.calls[0]![0] as Record<string, unknown>;
@@ -460,14 +418,11 @@ describe('SwipeLiveService.reportStream: a moderator reports a comment', () => {
     expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
   });
 
-  it('C6 a moderator who was removed, or never attended, or a Live of the mesh: the same 404', async () => {
+  it('C6 a moderator who was removed, or never attended: the same 404', async () => {
     const t = ready();
     (t.sfu.wasKicked as ReturnType<typeof vi.fn>).mockResolvedValueOnce(true);
     expect(await report(t)).toBeNull();
     (t.sfu.attended as ReturnType<typeof vi.fn>).mockResolvedValueOnce(false);
-    expect(await report(t)).toBeNull();
-    t.repository.findAnyById.mockResolvedValue(stream());
-    t.hooks.attendedBy.mockReturnValue(true);
     expect(await report(t)).toBeNull();
     expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
   });
@@ -476,7 +431,7 @@ describe('SwipeLiveService.reportStream: a moderator reports a comment', () => {
     const t = ready();
     expect(await report(t, { reporter: HOST })).toBeNull();
     t.repository.findAnyById.mockResolvedValue(
-      stream({ sfuRoom: 'room-1', status: 'ENDED', endedAt: new Date(Date.now() - 31 * 60_000) }),
+      stream({ status: 'ENDED', endedAt: new Date(Date.now() - 31 * 60_000) }),
     );
     expect(await report(t)).toBeNull();
     expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
@@ -485,10 +440,9 @@ describe('SwipeLiveService.reportStream: a moderator reports a comment', () => {
   it('C8 after the end, the closed room answers for 30 minutes: its moderators and its authors, never a question', async () => {
     const t = ready();
     t.repository.findAnyById.mockResolvedValue(
-      stream({ sfuRoom: 'room-1', status: 'ENDED', endedAt: new Date(Date.now() - 60_000) }),
+      stream({ status: 'ENDED', endedAt: new Date(Date.now() - 60_000) }),
     );
     t.hooks.forceEnd.mockReturnValueOnce({
-      attendees: new Set([MOD]),
       kicked: new Set<string>(),
       transcript: [
         { id: COMMENT, from: 'Ana', text: 'hi', at: 'x' },
@@ -521,7 +475,7 @@ describe('SwipeLiveService.reportStream: a moderator reports a comment', () => {
 
 const VIEWER = 'viewer';
 
-function budgetSetup(budget: number) {
+function ticketSetup() {
   const t = setup();
   const sfu = fakeSfu();
   const flash = {
@@ -551,8 +505,6 @@ function budgetSetup(budget: number) {
     {
       isTest: true,
       isProduction: false,
-      liveRelayViewerBudget: budget,
-      turn: { urls: [], secret: undefined, userKey: 'k' },
     } as unknown as AppConfigService,
     { record: vi.fn(async () => undefined) } as unknown as SwipeSocialMetricsService,
     { recordNotice: vi.fn(async () => undefined) } as unknown as SwipeNoticesService,
@@ -573,43 +525,19 @@ function budgetSetup(budget: number) {
   return { service, hooks: t.hooks, sfu };
 }
 
-describe('SwipeLiveService.issueTicket and the relay budget', () => {
+describe('SwipeLiveService.issueTicket', () => {
   const user = { id: VIEWER } as never;
 
-  it('does not count the caller twice when they are already watching another Live', async () => {
-    const t = budgetSetup(2);
-    // Two sockets on the server: the caller's (in another Live) and somebody else's.
-    t.hooks.viewerCount.mockReturnValue(2);
-    t.hooks.rooms.mockReturnValue([
-      { streamId: 'other-live', viewerUserIds: [VIEWER] },
-      { streamId: ID, viewerUserIds: ['someone'] },
-    ] as never);
-    await expect(t.service.issueTicket(user, ID)).resolves.toMatchObject({ role: 'viewer' });
-  });
-
-  it('refuses a newcomer when the others already fill the budget', async () => {
-    const t = budgetSetup(2);
-    t.hooks.viewerCount.mockReturnValue(2);
-    t.hooks.rooms.mockReturnValue([
-      { streamId: 'other-live', viewerUserIds: ['a'] },
-      { streamId: ID, viewerUserIds: ['b'] },
-    ] as never);
-    await expect(t.service.issueTicket(user, ID)).rejects.toMatchObject({
-      response: { code: 'LIVE_CAPACITY' },
-    });
-  });
-
-  it('marks the ticket of an SFU viewer only at their first admission, so the room announces one join', async () => {
-    const t = budgetSetup(80);
+  it('marks the ticket of a viewer only at their first admission, so the room announces one join', async () => {
+    const t = ticketSetup();
     const access = { token: 'jwt', url: 'wss://rtc', expiresIn: 120 };
-    (t.sfu as unknown as { isSfu: ReturnType<typeof vi.fn> }).isSfu.mockResolvedValue(true);
     const admission = vi.fn();
     Object.assign(t.sfu, { viewerAdmission: admission, wasKicked: vi.fn(async () => false) });
     admission.mockResolvedValueOnce({ access, firstJoin: true });
     admission.mockResolvedValueOnce({ access, firstJoin: false });
 
     const first = await t.service.issueTicket(user, ID);
-    expect(t.service.redeemTicket(first.ticket)).toMatchObject({ sfu: true, firstJoin: true });
+    expect(t.service.redeemTicket(first.ticket)).toMatchObject({ firstJoin: true });
     const second = await t.service.issueTicket(user, ID);
     expect(t.service.redeemTicket(second.ticket)).not.toHaveProperty('firstJoin');
   });

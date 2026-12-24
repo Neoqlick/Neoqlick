@@ -20,8 +20,8 @@ export const startLiveSchema = z.strictObject({
   audience: z.enum(AUDIENCES).default('DECK'),
   consent: z.literal(true),
   ackScreenshots: z.literal(true),
-  /** The website asks for the SFU; without it the Live is a mesh Live. */
-  sfu: z.boolean().default(false),
+  /** Accepted and ignored: a page from before still says that it wants the SFU, which is all there is. */
+  sfu: z.boolean().optional(),
 });
 export type StartLiveInput = z.infer<typeof startLiveSchema>;
 
@@ -47,23 +47,6 @@ export const endLiveAdminSchema = z.object({
 });
 export type EndLiveAdminInput = z.infer<typeof endLiveAdminSchema>;
 
-const signalDataSchema = z.union([
-  z.object({
-    sdp: z.object({
-      type: z.enum(['offer', 'answer']),
-      sdp: z.string().min(1).max(32_000),
-    }),
-  }),
-  z.object({
-    candidate: z.object({
-      candidate: z.string().max(4096).optional(),
-      sdpMid: z.string().max(256).nullable().optional(),
-      sdpMLineIndex: z.number().int().min(0).max(64).nullable().optional(),
-      usernameFragment: z.string().max(256).nullable().optional(),
-    }),
-  }),
-]);
-
 /** Client -> server WebSocket messages on `/v1/swipe/ws`. */
 export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -71,11 +54,6 @@ export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
     ticket: z.string().min(16).max(200),
     /** The protocol version of the page: 2 asks for hearts, joins, the pin and the comments toggle. */
     v: z.number().int().min(1).max(1000).optional(),
-  }),
-  z.object({
-    type: z.literal('signal'),
-    to: z.string().uuid().optional(),
-    data: signalDataSchema,
   }),
   z.object({
     type: z.literal('comment'),

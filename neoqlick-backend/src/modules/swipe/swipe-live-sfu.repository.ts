@@ -18,7 +18,6 @@ class BudgetFull extends Error {}
 
 const STREAM_STATE = {
   status: true,
-  sfuRoom: true,
   sfuSid: true,
   sfuSidAt: true,
   hostIdentity: true,
@@ -29,7 +28,6 @@ const STREAM_STATE = {
 
 const toState = (row: {
   status: SfuStreamState['status'];
-  sfuRoom: string | null;
   sfuSid: string | null;
   sfuSidAt: Date | null;
   hostIdentity: string | null;
@@ -38,7 +36,6 @@ const toState = (row: {
   sfuEventAt: Date | null;
 }): SfuStreamState => ({
   status: row.status,
-  sfuRoom: row.sfuRoom,
   sfuSid: row.sfuSid,
   sfuSidAt: row.sfuSidAt,
   hostIdentity: row.hostIdentity,
@@ -163,16 +160,6 @@ export class SwipeLiveSfuRepository {
 
   // ---- Tokens ------------------------------------------------------------------------------------
 
-  /** Whether the Live is a row on the SFU (any status). */
-  async isSfu(streamId: string): Promise<boolean> {
-    if (!isSfuRoomName(streamId)) return false;
-    return (
-      (await this.prisma.swipeLiveStream.count({
-        where: { id: streamId, sfuRoom: { not: null } },
-      })) > 0
-    );
-  }
-
   /**
    * Stores the host's identity (the same one every time); returns another one that was there, to
    * remove from the room, or null; `false` when the Live is not on air.
@@ -214,7 +201,7 @@ export class SwipeLiveSfuRepository {
         this.prisma.$transaction(async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`neoqlick:live-viewer:${input.userId}`}, 0))`;
           const stream = await tx.swipeLiveStream.findFirst({
-            where: { id: input.streamId, status: 'LIVE', sfuRoom: { not: null } },
+            where: { id: input.streamId, status: 'LIVE' },
             select: { id: true },
           });
           if (!stream) return { gone: true as const };
@@ -228,7 +215,7 @@ export class SwipeLiveSfuRepository {
             where: {
               userId: input.userId,
               streamId: { not: input.streamId },
-              stream: { status: 'LIVE', sfuRoom: { not: null } },
+              stream: { status: 'LIVE' },
               OR: [{ connected: true }, { joinedAt: { gt: RELEASED } }],
             },
             select: { streamId: true, identity: true },
@@ -350,7 +337,7 @@ export class SwipeLiveSfuRepository {
   /** The identities of a person in Lives on the SFU that are on air (they leave in every role). */
   attendanceOfUser(userId: string): Promise<{ streamId: string; identity: string }[]> {
     return this.prisma.swipeLiveAttendance.findMany({
-      where: { userId, stream: { status: 'LIVE', sfuRoom: { not: null } } },
+      where: { userId, stream: { status: 'LIVE' } },
       select: { streamId: true, identity: true },
     });
   }
@@ -361,7 +348,7 @@ export class SwipeLiveSfuRepository {
     userId: string,
   ): Promise<{ streamId: string; identity: string }[]> {
     return this.prisma.swipeLiveAttendance.findMany({
-      where: { userId, stream: { hostId, status: 'LIVE', sfuRoom: { not: null } } },
+      where: { userId, stream: { hostId, status: 'LIVE' } },
       select: { streamId: true, identity: true },
     });
   }
@@ -370,7 +357,7 @@ export class SwipeLiveSfuRepository {
 
   async activeSfuStreams(): Promise<ActiveSfuStream[]> {
     const rows = await this.prisma.swipeLiveStream.findMany({
-      where: { status: 'LIVE', sfuRoom: { not: null } },
+      where: { status: 'LIVE' },
       select: { id: true, hostId: true, startedAt: true, startNotifiedAt: true, ...STREAM_STATE },
       take: 1000,
     });
@@ -395,7 +382,7 @@ export class SwipeLiveSfuRepository {
   /** One Live on air, read again (a host token may have replaced the identity since the list). */
   async activeSfuStream(id: string): Promise<ActiveSfuStream | null> {
     const row = await this.prisma.swipeLiveStream.findFirst({
-      where: { id, status: 'LIVE', sfuRoom: { not: null } },
+      where: { id, status: 'LIVE' },
       select: { id: true, hostId: true, startedAt: true, startNotifiedAt: true, ...STREAM_STATE },
     });
     return row
@@ -468,7 +455,6 @@ export class SwipeLiveSfuRepository {
         where: {
           id: streamId,
           status: 'LIVE',
-          sfuRoom: { not: null },
           sfuPhase: { not: 'HOST_AWAY' },
         },
         data: { sfuPhase: 'HOST_AWAY', sfuPhaseAt: now },
@@ -483,7 +469,7 @@ export class SwipeLiveSfuRepository {
   /** The host is in the room and publishing again (or still): ON_AIR. */
   async markOnAir(streamId: string, now: Date): Promise<void> {
     await this.prisma.swipeLiveStream.updateMany({
-      where: { id: streamId, status: 'LIVE', sfuRoom: { not: null }, sfuPhase: { not: 'ON_AIR' } },
+      where: { id: streamId, status: 'LIVE', sfuPhase: { not: 'ON_AIR' } },
       data: { sfuPhase: 'ON_AIR', sfuPhaseAt: now },
     });
   }

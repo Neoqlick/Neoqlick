@@ -20,7 +20,6 @@ const row = (id: string, hostId: string, over: Partial<ShareRow> = {}): ShareRow
   title: `title ${id}`,
   audience: 'DECK',
   status: 'LIVE',
-  sfuRoom: null,
   host: {
     swipeProfile: { nickname: `nick-${hostId}` },
     adultVerification: { status: 'APPROVED' },
@@ -66,7 +65,7 @@ function setup(world: World) {
   const service = new SwipeLiveService(
     repository as unknown as SwipeLiveRepository,
     {} as SwipeFlashRepository,
-    { isTest: true, liveRelayViewerBudget: 80 } as unknown as AppConfigService,
+    { isTest: true } as unknown as AppConfigService,
     { record: vi.fn() } as unknown as SwipeSocialMetricsService,
     { recordNotice: vi.fn() } as unknown as SwipeNoticesService,
     { record: vi.fn() } as unknown as ActivityService,
@@ -92,15 +91,15 @@ describe('SwipeLiveService.shareCards', () => {
         row('matches-closed', 'h5', { audience: 'MATCHES' }),
         row('matches-open', 'h6', { audience: 'MATCHES' }),
         row('standing', 'h7'),
-        row('kicked-mesh', 'h8'),
-        row('kicked-sfu', 'h9', { sfuRoom: 'kicked-sfu' }),
+        row('kicked-room', 'h8'),
+        row('kicked-sfu', 'h9'),
         row('mine', READER, { status: 'ENDED' }),
       ],
       outOfStanding: ['h7'],
       blocked: ['h4'],
       matched: ['h6'],
       kicked: ['kicked-sfu'],
-      roomKicked: ['kicked-mesh'],
+      roomKicked: ['kicked-room'],
     };
     const t = setup(world);
     const cards = await t.service.shareCards(READER, [...world.rows.map((r) => r.id), 'gone'], NOW);
@@ -118,7 +117,7 @@ describe('SwipeLiveService.shareCards', () => {
       'blocked',
       'matches-closed',
       'standing',
-      'kicked-mesh',
+      'kicked-room',
       'kicked-sfu',
       'gone',
     ]) {
@@ -141,7 +140,7 @@ describe('SwipeLiveService.shareCards', () => {
   it('makes a fixed number of reads whatever the number of cards', async () => {
     const small = setup({ rows: [row('a', 'h1')] });
     await small.service.shareCards(READER, ['a'], NOW);
-    const rows = Array.from({ length: 100 }, (_, i) => row(`l${i}`, `h${i}`, { sfuRoom: `l${i}` }));
+    const rows = Array.from({ length: 100 }, (_, i) => row(`l${i}`, `h${i}`));
     const big = setup({ rows });
     await big.service.shareCards(
       READER,

@@ -94,7 +94,6 @@ function setup(world: World) {
             title: 't',
             viewerCount: 0,
             startedAt: NOW,
-            sfuRoom: stream.id,
             host: { swipeProfile: { nickname: 'n' }, adultVerification: null, swipePhotos: [] },
           }
         : null;
@@ -118,7 +117,7 @@ function setup(world: World) {
   const service = new SwipeLiveService(
     repository as unknown as SwipeLiveRepository,
     {} as SwipeFlashRepository,
-    { isTest: true, liveRelayViewerBudget: 80 } as unknown as AppConfigService,
+    { isTest: true } as unknown as AppConfigService,
     { record: vi.fn() } as unknown as SwipeSocialMetricsService,
     { recordNotice: vi.fn() } as unknown as SwipeNoticesService,
     { record: vi.fn() } as unknown as ActivityService,

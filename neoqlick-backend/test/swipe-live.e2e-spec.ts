@@ -6,8 +6,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+// Before the application module: it sets the environment that module validates.
+import { liveRooms } from './live-rooms-harness.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
@@ -124,7 +127,10 @@ describe('Swipe Live broadcasts (e2e)', () => {
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(LIVEKIT_ROOMS)
+      .useValue(liveRooms)
+      .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.listen(0, '127.0.0.1');
@@ -155,7 +161,7 @@ describe('Swipe Live broadcasts (e2e)', () => {
     await app?.close();
   });
 
-  it('starts a Live stream, relays WebRTC signals/comments/reactions over /v1/swipe/ws, kicks viewer and ends cleanly', async () => {
+  it('starts a Live stream, relays comments and reactions over /v1/swipe/ws, kicks viewer and ends cleanly', async () => {
     const host = await makeMember();
     const viewer = await makeMember();
 
@@ -229,17 +235,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
       ]);
       expect(viewerReady.role).toBe('viewer');
       const viewerConnId = joined.viewerId as string;
-
-      // Host sends SDP offer -> viewer receives it.
-      hostWs.ws.send(
-        JSON.stringify({
-          type: 'signal',
-          to: viewerConnId,
-          data: { sdp: { type: 'offer', sdp: 'v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\n' } },
-        }),
-      );
-      const offerMsg = await viewerWs.next((m) => m.type === 'signal');
-      expect((offerMsg.data as { sdp: { type: string } }).sdp.type).toBe('offer');
 
       // Viewer sends comment -> both receive it; contact info is blocked.
       viewerWs.ws.send(JSON.stringify({ type: 'comment', text: 'Hello live!' }));
@@ -511,10 +506,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
     return [card.status, listed, ticket.status];
   };
 
-  /** Other tests leave unredeemed tickets (30 s) that the global budget would count. */
-  const clearTickets = () =>
-    (app.get(SwipeLiveService) as unknown as { tickets: Map<string, unknown> }).tickets.clear();
-
   const statusOf = async (id: string) =>
     (await prisma.swipeLiveStream.findUnique({ where: { id } }))?.status;
 
@@ -530,6 +521,7 @@ describe('Swipe Live broadcasts (e2e)', () => {
       data: Array.from({ length: 30 }, (_, index) => ({
         hostId: host.id,
         title: `Earlier ${index}`,
+        sfuRoom: `earlier-${index}`,
         audience: 'DECK' as const,
         status: 'ENDED' as const,
         startedAt: new Date(Date.now() - (index + 1) * 60_000),
@@ -669,82 +661,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
     expect((await room.next((m) => m.type === 'ended')).reason).toBe('ended');
   });
 
-  it('answers the relay policy, the production TURN requirement and the capacity budget', async () => {
-    const host = await makeMember();
-    const v1 = await makeMember();
-    const v2 = await makeMember();
-    const id = await startLive(host);
-    const config = app.get(AppConfigService);
-
-    const plain = await request(server())
-      .post(`/v1/swipe/live/${id}/ticket`)
-      .set(v1.auth)
-      .expect(200);
-    expect(plain.body.iceTransportPolicy).toBe('all');
-
-    vi.spyOn(config, 'turn', 'get').mockReturnValue({
-      urls: ['stun:t.example:3478', 'turn:t.example:3478'],
-      secret: 'secret',
-      userKey: 'test-key',
-    });
-    const relay = await request(server())
-      .post(`/v1/swipe/live/${id}/ticket`)
-      .set(v1.auth)
-      .expect(200);
-    expect(relay.body.iceTransportPolicy).toBe('relay');
-    expect(relay.body.iceServers).toHaveLength(1);
-    expect(relay.body.iceServers[0].credential).toBeTruthy();
-
-    vi.spyOn(config, 'liveRelayViewerBudget', 'get').mockReturnValue(1);
-    const full = await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(v2.auth);
-    expect([full.status, full.body.code]).toEqual([503, 'LIVE_CAPACITY']);
-    expect(full.body.detail).toBe('Live is busy, try again in a moment');
-    vi.restoreAllMocks();
-
-    vi.spyOn(config, 'isProduction', 'get').mockReturnValue(true);
-    const noTurn = await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(v2.auth);
-    expect([noTurn.status, noTurn.body.code]).toEqual([503, 'LIVE_UNAVAILABLE']);
-    expect(noTurn.body.detail).toBe('Live is not available right now');
-    const start = await request(server())
-      .post('/v1/swipe/live')
-      .set((await makeMember()).auth)
-      .send({ title: 'No relay', audience: 'DECK', consent: true, ackScreenshots: true });
-    expect([start.status, start.body.code]).toEqual([503, 'LIVE_UNAVAILABLE']);
-  });
-
-  it('holds one pending viewer ticket per person, so one account cannot use many budget slots', async () => {
-    const host = await makeMember();
-    const v1 = await makeMember();
-    const v2 = await makeMember();
-    const id = await startLive(host);
-    const config = app.get(AppConfigService);
-    clearTickets();
-    vi.spyOn(config, 'liveRelayViewerBudget', 'get').mockReturnValue(2);
-
-    for (let i = 0; i < 20; i += 1) {
-      await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(v1.auth).expect(200);
-    }
-    await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(v2.auth).expect(200);
-    const third = await request(server())
-      .post(`/v1/swipe/live/${id}/ticket`)
-      .set((await makeMember()).auth);
-    expect([third.status, third.body.code]).toEqual([503, 'LIVE_CAPACITY']);
-  });
-
-  it('does not count a connected viewer twice when they ask for a ticket again', async () => {
-    const host = await makeMember();
-    const viewer = await makeMember();
-    const id = await startLive(host);
-    await join(viewer, id);
-    clearTickets();
-    vi.spyOn(app.get(AppConfigService), 'liveRelayViewerBudget', 'get').mockReturnValue(1);
-    await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(viewer.auth).expect(200);
-    const other = await request(server())
-      .post(`/v1/swipe/live/${id}/ticket`)
-      .set((await makeMember()).auth);
-    expect([other.status, other.body.code]).toEqual([503, 'LIVE_CAPACITY']);
-  });
-
   describe('a MINOR report about a Live keeps it on air unless it ended it', () => {
     it("keeps a kicked viewer's review-only MINOR report from hiding or ending the Live", async () => {
       const host = await makeMember();
@@ -846,25 +762,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
       expect(await prisma.swipeReport.count({ where: { reportedId: host.id } })).toBe(0);
     });
 
-    it('is accepted for review only when attendance is unknown (before this boot) and visible', async () => {
-      const host = await makeMember();
-      const viewer = await makeMember();
-      const stranger = await makeMember();
-      const old = await prisma.swipeLiveStream.create({
-        data: {
-          hostId: host.id,
-          title: 'Before the boot',
-          audience: 'MATCHES',
-          startedAt: new Date(Date.now() - 3_600_000),
-        },
-      });
-      await makeMatch(host, viewer);
-      await report(stranger, old.id, 'MINOR').expect(404);
-      await report(viewer, old.id, 'MINOR').expect(204);
-      expect(await statusOf(old.id)).toBe('LIVE');
-      expect(await prisma.swipeReport.count({ where: { reportedId: host.id } })).toBe(1);
-    });
-
     it('ends the Live at once for an attendee, MINOR always and the rest by the rules', async () => {
       const host = await makeMember();
       const id = await startLive(host);
@@ -916,7 +813,13 @@ describe('Swipe Live broadcasts (e2e)', () => {
       const reporter = await makeMember();
       const clean = await makeMember();
       const earlier = await prisma.swipeLiveStream.create({
-        data: { hostId: host.id, title: 'Earlier', status: 'ENDED', endedAt: new Date() },
+        data: {
+          hostId: host.id,
+          title: 'Earlier',
+          status: 'ENDED',
+          endedAt: new Date(),
+          sfuRoom: 'earlier',
+        },
       });
       await prisma.swipeReport.create({
         data: {

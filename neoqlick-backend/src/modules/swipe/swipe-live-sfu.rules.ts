@@ -2,8 +2,7 @@ import type { SfuEvent } from '../../common/sfu/sfu-event.js';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 
 /**
- * Pure rules of Swipe Live on the SFU (LiveKit). Only rows with `sfuRoom`
- * come here; rows without it keep the mesh rules of `swipe-live.rules.ts`.
+ * Pure rules of Swipe Live on the SFU (LiveKit), where every Live runs.
  *
  * CASE TABLE (written before the code; every row has a unit test in swipe-live-sfu.rules.spec.ts
  * or swipe-live-sfu.service.spec.ts, and the webhook rows an e2e test in swipe-live-sfu.e2e-spec.ts)
@@ -14,7 +13,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  *
  * | #  | Row / event                                         | Outcome                                          |
  * |----|-----------------------------------------------------|--------------------------------------------------|
- * | W1 | no row, or a row without `sfuRoom`                  | ignore                                           |
+ * | W1 | no row                                              | ignore                                           |
  * | W2 | event of a room older than the stored `sid`         | ignore                                           |
  * | W3 | event of a newer room (recreated)                   | adopt its `sid`, mark everyone disconnected      |
  * | W4 | ENDED row, participant_joined                       | remove the identity (late join)                  |
@@ -63,9 +62,8 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  *
  * Tokens (`SwipeLiveSfuService`; the service spec and the e2e cover each row):
  *
- * | K1 | start asks for the SFU, not configured              | 503 LIVE_UNAVAILABLE, no row                     |
- * | K2 | start asks for the SFU, createRoom fails            | row ended `sfu-error`, 503 LIVE_UNAVAILABLE      |
- * | K3 | start without the SFU                               | a mesh row, nothing here                         |
+ * | K1 | start, the SFU is not configured                    | 503 LIVE_UNAVAILABLE, no row                     |
+ * | K2 | start, createRoom fails                             | row ended `sfu-error`, 503 LIVE_UNAVAILABLE      |
  * | K4 | host ticket                                         | room ensured, seat taken, the same `h_` identity |
  * |    |                                                     | every time, token 120 s                          |
  * | K5 | viewer ticket, not visible / kicked                 | 404 / 403                                        |
@@ -113,7 +111,6 @@ export const isHostIdentity = (identity: string): boolean => identity.startsWith
 
 export interface SfuStreamState {
   status: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM';
-  sfuRoom: string | null;
   sfuSid: string | null;
   sfuSidAt: Date | null;
   hostIdentity: string | null;
@@ -169,7 +166,7 @@ export function decideSfuEvent(
   allowed: boolean,
   event: SfuEvent,
 ): SfuDecision {
-  if (!stream || !stream.sfuRoom) return ignore('no-room');
+  if (!stream) return ignore('no-room');
 
   const decision: SfuDecision = {};
   // Which room: events of an older room than the one stored are ignored, a newer one is adopted.

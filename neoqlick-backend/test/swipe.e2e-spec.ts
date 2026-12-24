@@ -297,7 +297,7 @@ describe('Swipe (e2e)', () => {
     for (const card of deck.body.items as { liveId?: unknown }[]) expect(card.liveId).toBeNull();
     // Ana goes live (a row is enough: the ring reads the Lives list's rule, not the media).
     const anaLive = await prisma.swipeLiveStream.create({
-      data: { hostId: ana.id, title: 'Ana live', audience: 'DECK' },
+      data: { hostId: ana.id, title: 'Ana live', audience: 'DECK', sfuRoom: 'ana-live' },
     });
     const deckLive = await request(server()).get('/v1/swipe/deck').set(bea.auth).expect(200);
     expect(

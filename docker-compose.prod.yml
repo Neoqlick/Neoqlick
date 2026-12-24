@@ -109,9 +109,6 @@ services:
       # Keys the opaque per-person TURN usernames. Required: compose refuses to start without it
       # (deploy/README.md says how to add it to /srv/neoqlick/.env before the deploy).
       TURN_USER_KEY: ${TURN_USER_KEY:?set TURN_USER_KEY in .env (openssl rand -hex 32)}
-      # Live viewer connections across every Live (about four relay ports each); raise it only after
-      # widening coturn's relay range and its firewall rule.
-      LIVE_RELAY_VIEWER_BUDGET: ${LIVE_RELAY_VIEWER_BUDGET:-40}
       # Swipe Live's SFU (the `livekit` service): where the API reaches it, where browsers do
       # (rtc.neoqlick.com, deploy/README.md "rtc.neoqlick.com") and the key pair that signs tokens and
       # verifies webhooks (the same pair the SFU reads as LIVEKIT_KEYS).

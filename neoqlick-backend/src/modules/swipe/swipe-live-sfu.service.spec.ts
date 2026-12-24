@@ -48,7 +48,6 @@ function setup(over: { configured?: boolean } = {}) {
   const receiver = { receive: vi.fn() };
   const repository = {
     syncRoom: vi.fn(async () => undefined),
-    isSfu: vi.fn(async () => true),
     claimHostIdentity: vi.fn(async () => null as string | null | false),
     admitViewer: vi.fn(async () => ({ ok: true, previous: [] }) as unknown),
     kick: vi.fn(async () => null as string | null),
@@ -463,15 +462,11 @@ describe('SwipeLiveSfuService moderation (K9 to K11)', () => {
     expect(t.capacity.release).toHaveBeenCalledTimes(2);
   });
 
-  it('K11: ending an SFU Live deletes its room; a mesh Live does not touch the SFU', async () => {
+  it('K11: ending a Live frees its seats and deletes its room', async () => {
     const t = setup();
     await t.service.closeRoom(ROOM);
     expect(t.rooms.deleteRoom).toHaveBeenCalledWith(ROOM);
     expect(t.capacity.releaseRoom).toHaveBeenCalledWith(ROOM);
-    t.rooms.deleteRoom.mockClear();
-    t.repository.isSfu.mockResolvedValue(false);
-    await t.service.closeRoom(ROOM);
-    expect(t.rooms.deleteRoom).not.toHaveBeenCalled();
   });
 
   it('K11: a failing deleteRoom is logged, never thrown (the reconcile deletes it later)', async () => {
@@ -503,7 +498,6 @@ const stream = (over: Partial<ActiveSfuStream> = {}): ActiveSfuStream => ({
   startedAt: new Date(NOW.getTime() - 600_000),
   startNotifiedAt: null,
   status: 'LIVE',
-  sfuRoom: ROOM,
   sfuSid: 'RM_1',
   sfuSidAt: new Date(1_000_000),
   hostIdentity: 'h_host',
@@ -904,7 +898,6 @@ describe('the shared webhook with Swipe Live behind it', () => {
       async (event: unknown, _now: Date, decide: (...args: unknown[]) => unknown) => {
         const state = {
           status: 'LIVE',
-          sfuRoom: ROOM,
           sfuSid: 'RM_1',
           sfuSidAt: new Date(900_000),
           hostIdentity: 'h_host',
@@ -1126,7 +1119,6 @@ describe('a guest on camera (the webhook and the reconcile)', () => {
         decided = decide(
           {
             status: 'LIVE',
-            sfuRoom: ROOM,
             sfuSid: 'RM_1',
             sfuSidAt: new Date(900_000),
             hostIdentity: 'h_host',
@@ -1156,7 +1148,6 @@ describe('a guest on camera (the webhook and the reconcile)', () => {
         const decision = decide(
           {
             status: 'LIVE',
-            sfuRoom: ROOM,
             sfuSid: 'RM_1',
             sfuSidAt: new Date(900_000),
             hostIdentity: 'h_host',
@@ -1222,7 +1213,6 @@ describe('nobody publishes without an open turn (the webhook and the sweep)', ()
   const viewerOwner = { userId: VIEWER, hostId: HOST, role: 'VIEWER' };
   const state = {
     status: 'LIVE',
-    sfuRoom: ROOM,
     sfuSid: 'RM_1',
     sfuSidAt: new Date(900_000),
     hostIdentity: 'h_host',

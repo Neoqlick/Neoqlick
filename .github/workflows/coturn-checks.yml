@@ -240,14 +240,14 @@ jobs:
       - name: 80 allocations fit (no bandwidth quota)
         run: |
           # coturn reserves max-bps per allocation against bps-capacity, so a capacity set too low
-          # refuses allocation number 67 with 486 "Allocation Bandwidth Quota Reached". Two usernames of
-          # 40 clients each (user-quota is 60 per name) run at the same time, relay to relay.
+          # refuses allocation number 67 with 486 "Allocation Bandwidth Quota Reached". Six usernames of
+          # 12 clients each run at the same time, relay to relay.
           ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
           exp="$(( $(date +%s) + 3600 ))"
-          for n in a b; do
+          for n in a b c d e f; do
             user="$exp:AllocationCheck$n"
             pass="$(printf '%s' "$user" | openssl dgst -sha1 -hmac dummy-secret -binary | base64)"
-            docker exec coturn turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 40 -n 5 -l 100 \
+            docker exec coturn turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 12 -n 5 -l 100 \
               -e "$ip" "$ip" > "alloc-$n.log" 2>&1 &
           done
           sleep 8
@@ -255,14 +255,13 @@ jobs:
             sed -n 's/^turn_total_allocations{type="UDP".*} \([0-9]*\)$/\1/p' | head -n 1)"
           echo "allocations at the same time: $total"
           wait
-          cat alloc-a.log alloc-b.log | tail -n 20
-          if grep -h -E 'error 486|Quota Reached' alloc-a.log alloc-b.log; then
+          cat alloc-?.log | tail -n 40
+          if grep -h -E 'error 486|Quota Reached' alloc-?.log; then
             echo "::error::coturn refused an allocation with 486 (a bandwidth or user quota is too low)"
             exit 1
           fi
           test "${total:-0}" -ge 70
-          grep -q 'Total lost packets 0 ' alloc-a.log
-          grep -q 'Total lost packets 0 ' alloc-b.log
+          for n in a b c d e f; do grep -q 'Total lost packets 0 ' "alloc-$n.log"; done
           # The refusal itself, not any "486": a bare number also matches timestamps (".486+0000") and ports.
           if docker logs coturn 2>&1 | grep -E 'Quota Reached|error 486|486 Allocation'; then
             echo "::error::coturn logged a quota refusal"

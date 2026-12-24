@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 import type { AppConfigService } from '../../config/app-config.service.js';
-import { LIVE_HOST_GRACE_MS } from './swipe-live.rules.js';
 import { HEARTBEAT_MS, SwipeLiveGateway } from './swipe-live.gateway.js';
 import type { LiveRoomHooks, LiveTicketPayload, SwipeLiveService } from './swipe-live.service.js';
 import type { OpenGuest } from './swipe-live-guest.repository.js';
@@ -158,7 +157,7 @@ function setup() {
     connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, streamId }, v);
   /** A viewer of the new protocol (`auth.v` 2), whose ticket says whether it is a first join. */
   const viewer2 = (userId: string, firstJoin = false) =>
-    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, sfu: true, firstJoin }, 2);
+    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, firstJoin }, 2);
 
   return {
     gateway,
@@ -204,7 +203,7 @@ describe('SwipeLiveGateway', () => {
     expect(terminate).not.toHaveBeenCalled();
   });
 
-  it('handles the failure of ending the Live, from the host message and from the grace timer', async () => {
+  it('handles the failure of ending the Live, from the host message', async () => {
     const t = setup();
     const message = failing();
     t.live.endFromGateway.mockReturnValue(message.promise as never);
@@ -213,16 +212,6 @@ describe('SwipeLiveGateway', () => {
     await flush();
     expect(t.live.endFromGateway).toHaveBeenCalledTimes(1);
     expect(message.state.caught).toBe(true);
-
-    const second = setup();
-    const timer = failing();
-    second.live.endFromGateway.mockReturnValue(timer.promise as never);
-    const away = await second.host();
-    away.close();
-    await vi.advanceTimersByTimeAsync(LIVE_HOST_GRACE_MS + 10);
-    await flush();
-    expect(second.live.endFromGateway).toHaveBeenCalledTimes(1);
-    expect(timer.state.caught).toBe(true);
   });
 
   it('does not rebuild a room for a Live that closed while the ticket was being checked', async () => {
@@ -254,11 +243,10 @@ describe('SwipeLiveGateway', () => {
     expect(host.of('viewer-left')).toHaveLength(1);
     expect(v2.readyState).toBe(OPEN);
 
-    const info = t.hooks().forceEnd(STREAM, 'suspended');
+    t.hooks().forceEnd(STREAM, 'suspended');
     expect(host.of('ended')).toEqual([{ type: 'ended', reason: 'suspended' }]);
     expect(host.readyState).toBe(CLOSED);
     expect(v2.of('ended')).toEqual([{ type: 'ended', reason: 'suspended' }]);
-    expect([...(info?.attendees ?? [])].toSorted()).toEqual(['v1', 'v2']);
     expect(t.hooks().rooms()).toEqual([]);
     expect(t.hooks().forceEnd(STREAM, 'suspended')).toBeNull();
   });
@@ -286,44 +274,20 @@ describe('SwipeLiveGateway', () => {
     const rooms = t.hooks().rooms();
     expect(rooms.find((room) => room.streamId === STREAM)?.viewerUserIds).toEqual(['v2']);
     expect(rooms.find((room) => room.streamId === OTHER)?.viewerUserIds).toEqual(['v1']);
-    expect(t.hooks().viewerCount()).toBe(2);
   });
 
-  it('lets 8 viewers in and answers ROOM_FULL to the 9th', async () => {
+  it('the host socket dropping does not end the Live: the media decides', async () => {
     const t = setup();
-    await t.host();
-    const inside = [];
-    for (let i = 0; i < 8; i += 1) inside.push(await t.viewer(`v${i}`));
-    expect(inside.every((socket) => socket.readyState === OPEN)).toBe(true);
-    const ninth = await t.viewer('v8');
-    expect(ninth.of('error')).toEqual([{ type: 'error', code: 'ROOM_FULL' }]);
-    expect(ninth.closedWith).toBe(4008);
+    (await t.host()).close();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await flush();
+    expect(t.live.endFromGateway).not.toHaveBeenCalled();
+    expect(t.hooks().rooms()).toHaveLength(1);
   });
 
-  it('SFU Live: the host socket dropping does not end the Live (the media decides), the mesh one does', async () => {
-    const sfu = setup();
-    const away = await sfu.connect({
-      userId: HOST,
-      hostId: HOST,
-      role: 'host',
-      nickname: 'host',
-      sfu: true,
-    });
-    away.close();
-    await vi.advanceTimersByTimeAsync(LIVE_HOST_GRACE_MS * 4);
-    await flush();
-    expect(sfu.live.endFromGateway).not.toHaveBeenCalled();
-
-    const mesh = setup();
-    (await mesh.host()).close();
-    await vi.advanceTimersByTimeAsync(LIVE_HOST_GRACE_MS + 10);
-    await flush();
-    expect(mesh.live.endFromGateway).toHaveBeenCalledTimes(1);
-  });
-
-  it('SFU Live: no 8-viewer room cap (the capacity is the server, checked at the token)', async () => {
+  it('has no viewer cap of the room (the capacity is the server, checked at the token)', async () => {
     const t = setup();
-    await t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true });
+    await t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host' });
     const sockets = [];
     for (let i = 0; i < 10; i += 1) {
       sockets.push(
@@ -332,7 +296,6 @@ describe('SwipeLiveGateway', () => {
           hostId: HOST,
           role: 'viewer',
           nickname: `v${i}`,
-          sfu: true,
         }),
       );
     }
@@ -346,10 +309,9 @@ describe('SwipeLiveGateway', () => {
       hostId: HOST,
       role: 'host',
       nickname: 'host',
-      sfu: true,
     });
     const join = (i: number) =>
-      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}`, sfu: true });
+      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}` });
     for (let i = 0; i < 20; i += 1) await join(i);
     const counts = () => host.of('viewers').map((message) => message.count);
     expect(counts()).toHaveLength(20);
@@ -410,10 +372,9 @@ describe('SwipeLiveGateway', () => {
       hostId: HOST,
       role: 'host',
       nickname: 'host',
-      sfu: true,
     });
     const join = (i: number) =>
-      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}`, sfu: true });
+      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}` });
     for (let i = 0; i < 20; i += 1) await join(i);
     const last = () => host.of('viewers').at(-1) as { count: number; list?: unknown[] };
     expect(last().list).toHaveLength(20);
@@ -477,37 +438,26 @@ describe('SwipeLiveGateway', () => {
     expect(pending()).toBe(1);
   });
 
-  it('SFU Live: a kick is also stored and sent to the SFU; a mesh kick is not', async () => {
-    const sfu = setup();
-    const hostSocket = await sfu.connect({
-      userId: HOST,
-      hostId: HOST,
-      role: 'host',
-      nickname: 'host',
-      sfu: true,
-    });
-    await sfu.connect({
-      userId: 'v1',
-      hostId: HOST,
-      role: 'viewer',
-      nickname: 'v1',
-      sfu: true,
-    });
-    const joined = hostSocket.of('viewer-joined')[0] as { viewerId: string };
-    sfu.say(hostSocket, { type: 'kick', viewerId: joined.viewerId });
+  it('a kick is also stored and sent to the SFU', async () => {
+    const t = setup();
+    const host = await t.host();
+    const viewer = await t.viewer('v1');
+    t.say(host, { type: 'kick', viewerId: selfId(viewer) });
     await flush();
-    expect(sfu.live.kickFromSfu).toHaveBeenCalledWith(STREAM, 'v1');
-
-    const mesh = setup();
-    const meshHost = await mesh.host();
-    await mesh.viewer('v1');
-    const meshJoined = meshHost.of('viewer-joined')[0] as { viewerId: string };
-    mesh.say(meshHost, { type: 'kick', viewerId: meshJoined.viewerId });
-    await flush();
-    expect(mesh.live.kickFromSfu).not.toHaveBeenCalled();
+    expect(t.live.kickFromSfu).toHaveBeenCalledWith(STREAM, 'v1');
   });
 
-  it('tells a (re)connecting host who is already watching, with ready and a viewer-joined each', async () => {
+  it('takes the media signaling of the pages from before for a bad message', async () => {
+    const t = setup();
+    const host = await t.host();
+    const viewer = await t.viewer('v1');
+    t.say(host, { type: 'signal', to: selfId(viewer), data: { candidate: {} } });
+    await flush();
+    expect(errors(host)).toEqual(['BAD_MESSAGE']);
+    expect(viewer.of('signal')).toEqual([]);
+  });
+
+  it('tells a (re)connecting host who is already watching, in ready', async () => {
     const t = setup();
     const first = await t.host();
     await t.viewer('v1');
@@ -515,7 +465,7 @@ describe('SwipeLiveGateway', () => {
     const again = await t.host();
     const ready = again.of('ready')[0] as { viewers: { nickname: string }[] };
     expect(ready.viewers.map((v) => v.nickname)).toEqual(['v1']);
-    expect(again.of('viewer-joined')).toHaveLength(1);
+    expect(again.of('viewer-joined')).toEqual([]);
   });
 
   it('does not deliver a comment or a reaction between two viewers with a block', async () => {
@@ -597,18 +547,6 @@ describe('SwipeLiveGateway', () => {
     expect(b.of('comment')).toHaveLength(0);
   });
 
-  it('records attendees for the room life and the count of viewers', async () => {
-    const t = setup();
-    await t.host();
-    await t.viewer('a');
-    expect(t.hooks().attendedBy(STREAM, 'a')).toBe(true);
-    expect(t.hooks().attendedBy(STREAM, 'zz')).toBe(false);
-    expect(t.hooks().viewerCount()).toBe(1);
-    t.hooks().dropViewers(new Set(['a']), 'standing');
-    expect(t.hooks().attendedBy(STREAM, 'a')).toBe(true);
-    expect(t.hooks().viewerCount()).toBe(0);
-  });
-
   describe('the room of protocol 2', () => {
     it('answers ready with the version, the pin and the switch only to a page that asked for it', async () => {
       const t = setup();
@@ -668,7 +606,7 @@ describe('SwipeLiveGateway', () => {
       expect(vi.getTimerCount()).toBe(idle);
       t.say(a, { type: 'hearts', n: 1 });
       t.hooks().forceEnd(STREAM, 'ended');
-      expect(vi.getTimerCount()).toBeLessThan(idle);
+      expect(vi.getTimerCount()).toBe(idle);
     });
 
     it('counts a reaction of an old page as one heart and shows an old page up to 5 nameless hearts', async () => {
@@ -741,12 +679,17 @@ describe('SwipeLiveGateway', () => {
       const t = setup();
       const host = await t.host(2);
       await t.viewer2('a', false);
-      const mesh = await t.viewer('m', STREAM, 2);
+      (await t.viewer2('m', true)).close();
       expect(host.of('joined')).toEqual([{ type: 'joined', names: ['m'], others: 0 }]);
-      mesh.close();
-      await t.viewer('m', STREAM, 2);
-      await t.viewer('m', STREAM, 2);
-      const old = await t.viewer('old');
+      await t.viewer2('m');
+      await t.viewer2('m');
+      const old = await t.connect({
+        userId: 'old',
+        hostId: HOST,
+        role: 'viewer',
+        nickname: 'old',
+        firstJoin: true,
+      });
       await vi.advanceTimersByTimeAsync(2_000);
       expect(host.of('joined')).toEqual([
         { type: 'joined', names: ['m'], others: 0 },
@@ -761,7 +704,7 @@ describe('SwipeLiveGateway', () => {
       await t.viewer2('a', false);
       blocked(t, 'b', ['a']);
       const b = await t.connect(
-        { userId: 'b', hostId: HOST, role: 'viewer', nickname: 'b', sfu: true, firstJoin: true },
+        { userId: 'b', hostId: HOST, role: 'viewer', nickname: 'b', firstJoin: true },
         2,
       );
       const a = [...t.hooks().rooms()][0]!;
@@ -808,7 +751,7 @@ describe('SwipeLiveGateway', () => {
       const a = await t.viewer2('a', true);
       expect(a.of('ready')).toEqual([]);
       expect(a.of('ended')).toEqual([{ type: 'ended', reason: 'blocked' }]);
-      expect(t.hooks().viewerCount()).toBe(0);
+      expect(t.hooks().rooms()[0]?.viewerUserIds).toEqual([]);
     });
 
     it('does not pin again a comment of a person who was removed or has a block with the host', async () => {
@@ -1051,9 +994,9 @@ describe('SwipeLiveGateway', () => {
 });
 
 const hostOf = (t: ReturnType<typeof setup>, v: number | undefined) =>
-  t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true }, v);
+  t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host' }, v);
 const personOf = (t: ReturnType<typeof setup>, userId: string, v: number | undefined) =>
-  t.connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, sfu: true }, v);
+  t.connect({ userId, hostId: HOST, role: 'viewer', nickname: userId }, v);
 const guestRow = (userId: string, slot = 1): OpenGuest => ({
   id: `row-${userId}`,
   userId,
@@ -1281,7 +1224,6 @@ describe('SwipeLiveGateway: the stage (protocol 3)', () => {
         role: 'host',
         nickname: 'b',
         streamId: OTHER,
-        sfu: true,
       },
       3,
     );
@@ -1293,7 +1235,6 @@ describe('SwipeLiveGateway: the stage (protocol 3)', () => {
         role: 'viewer',
         nickname: 'g1',
         streamId: OTHER,
-        sfu: true,
       },
       3,
     );
@@ -1385,7 +1326,7 @@ describe('SwipeLiveGateway: hidden words', () => {
     expect(host.of('pinned')).toEqual([]);
   });
 
-  it('works the same for every protocol version and for the mesh', async () => {
+  it('works the same for every protocol version', async () => {
     const t = setup();
     hidesSecret(t);
     const host = await t.host();
@@ -1619,9 +1560,9 @@ describe('SwipeLiveGateway: hidden words', () => {
 
 type Setup = ReturnType<typeof setup>;
 const host4 = (t: Setup, v = 4) =>
-  t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true }, v);
+  t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host' }, v);
 const viewer4 = (t: Setup, userId: string, v = 4) =>
-  t.connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, sfu: true }, v);
+  t.connect({ userId, hostId: HOST, role: 'viewer', nickname: userId }, v);
 const selfId = (socket: FakeSocket): string => String(socket.of('ready')[0]?.selfId);
 const errors = (socket: FakeSocket): unknown[] => socket.of('error').map((m) => m.code);
 const lastQuestions = (socket: FakeSocket) =>
@@ -2272,16 +2213,10 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
     await host4(fresh);
     const m = await viewer4(fresh, 'm');
     const plain = await viewer4(fresh, 'p');
-    expect(fresh.live.moderatorsOf).toHaveBeenCalledWith(STREAM, true);
+    expect(fresh.live.moderatorsOf).toHaveBeenCalledWith(STREAM);
     expect(m.of('ready')[0]).toMatchObject({ moderator: true });
     expect(plain.of('ready')[0]).toMatchObject({ moderator: false });
     expect(fresh.live.moderatorsOf).toHaveBeenCalledTimes(1);
-  });
-
-  it('M10 a mesh Live asks for no moderators', async () => {
-    const t = setup();
-    await t.host(4);
-    expect(t.live.moderatorsOf).toHaveBeenCalledWith(STREAM, false);
   });
 
   it('M11 a moderator on a page below 4 is a viewer: its removals and switches are ignored', async () => {

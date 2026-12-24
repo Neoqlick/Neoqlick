@@ -261,7 +261,7 @@ export class SwipeLiveGuestRepository {
       attendance: { connected: true, kicked: false },
       standingOk: true,
       blockedWithRoom: false,
-      onAirOnSfu: true,
+      onAir: true,
       alreadyGuest: false,
     });
     if (early) return { refused: early };
@@ -274,7 +274,6 @@ export class SwipeLiveGuestRepository {
             where: { id: input.streamId },
             select: {
               status: true,
-              sfuRoom: true,
               hostId: true,
               hostIdentity: true,
               host: { select: { swipeProfile: { select: { nickname: true } } } },
@@ -318,7 +317,7 @@ export class SwipeLiveGuestRepository {
               : null,
             standingOk: judge(state, input.now),
             blockedWithRoom: blocks > 0,
-            onAirOnSfu: stream?.status === 'LIVE' && stream.sfuRoom !== null,
+            onAir: stream?.status === 'LIVE',
             alreadyGuest: open.some((row) => row.userId === input.userId),
           });
           if (refusal) return { refused: refusal };
