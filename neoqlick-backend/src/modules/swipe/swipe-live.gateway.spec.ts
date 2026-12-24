@@ -124,8 +124,9 @@ function setup() {
 }
 
 const blocked = (t: ReturnType<typeof setup>, userId: string, others: string[]) =>
-  t.live.blockedAmong.mockImplementation(async (id: string) =>
-    id === userId ? new Set(others) : new Set<string>(),
+  // As the database: only the people it is asked about.
+  t.live.blockedAmong.mockImplementation(async (id: string, ids: string[]) =>
+    id === userId ? new Set(others.filter((other) => ids.includes(other))) : new Set<string>(),
   );
 
 describe('SwipeLiveGateway', () => {
@@ -717,6 +718,67 @@ describe('SwipeLiveGateway', () => {
       const c = await t.viewer2('c', true);
       await vi.advanceTimersByTimeAsync(1_001);
       expect(c.of('joined')).toEqual([]);
+    });
+
+    it('keeps the waiting join and hearts of someone who left from a newcomer with a block', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      await t.viewer2('c', true);
+      const ana = await t.viewer2('ana', true);
+      t.say(ana, { type: 'hearts', n: 7 });
+      ana.close();
+      blocked(t, 'b', ['ana']);
+      const b = await t.viewer2('b', false);
+      await vi.advanceTimersByTimeAsync(1_001);
+      expect(host.of('joined')[1]).toEqual({ type: 'joined', names: ['ana'], others: 0 });
+      expect(host.of('hearts')).toEqual([{ type: 'hearts', n: 7 }]);
+      expect(b.of('joined')).toEqual([]);
+      expect(b.of('hearts')).toEqual([]);
+    });
+
+    it('announces no waiting join and shows no waiting hearts of an account out of standing', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      await t.viewer2('c', true);
+      const ana = await t.viewer2('ana', true);
+      t.say(ana, { type: 'hearts', n: 7 });
+      t.hooks().dropViewers(new Set(['ana']), 'standing');
+      await vi.advanceTimersByTimeAsync(1_001);
+      expect(host.of('joined')).toHaveLength(1);
+      expect(host.of('hearts')).toEqual([]);
+    });
+
+    it('lets nobody in who has a block with the host, also when the room was not there to hear of it', async () => {
+      const t = setup();
+      blocked(t, 'a', [HOST]);
+      const a = await t.viewer2('a', true);
+      expect(a.of('ready')).toEqual([]);
+      expect(a.of('ended')).toEqual([{ type: 'ended', reason: 'blocked' }]);
+      expect(t.hooks().viewerCount()).toBe(0);
+    });
+
+    it('does not pin again a comment of a person who was removed or has a block with the host', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      const b = await t.viewer('b', STREAM, 2);
+      const c = await t.viewer('c', STREAM, 2);
+      t.say(a, { type: 'comment', text: 'from a' });
+      t.say(b, { type: 'comment', text: 'from b' });
+      await flush();
+      const [fromA, fromB] = host.of('comment') as { id: string }[];
+      t.hooks().handleBlock('a', HOST);
+      t.say(host, {
+        type: 'kick',
+        viewerId: (host.of('viewer-joined')[1] as { viewerId: string }).viewerId,
+      });
+      t.say(host, { type: 'pin', commentId: fromA!.id });
+      t.say(host, { type: 'pin', commentId: fromB!.id });
+      expect(host.of('error')).toEqual([
+        { type: 'error', code: 'COMMENT_GONE' },
+        { type: 'error', code: 'COMMENT_GONE' },
+      ]);
+      expect(c.of('pinned')).toEqual([]);
     });
 
     it('pins a comment for everybody, per recipient, and ends it on unpin, replace, kick and end', async () => {

@@ -519,6 +519,15 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       await this.loadBlocks(room, payload.userId);
       // The Live may have closed (or the socket gone) while the blocks were read.
       if (this.rooms.get(room.streamId) !== room || room.viewers.get(conn.id) !== conn) return;
+      // A block with the host made between the ticket and here, with no room yet to hear of it.
+      if (room.blocks.get(payload.userId)?.has(room.hostUserId)) {
+        room.kickedUsers.add(payload.userId);
+        room.viewers.delete(conn.id);
+        this.send(conn, { type: 'ended', reason: 'blocked' });
+        conn.socket.close(4003, 'Blocked');
+        this.broadcastViewerCount(room);
+        return;
+      }
       conn.admitted = true;
       this.send(conn, {
         type: 'ready',
@@ -626,7 +635,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   private handlePin(room: LiveRoom, conn: LiveConnection, commentId: string): void {
     const line = room.transcript.find((entry) => entry.id === commentId);
     const author = room.authors.get(commentId);
-    if (!line || !author) {
+    // Nor the comment of a person who was removed from the room or has a block with the host.
+    if (!line || !author || room.kickedUsers.has(author.userId)) {
       this.send(conn, { type: 'error', code: 'COMMENT_GONE' });
       return;
     }
@@ -649,6 +659,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private handleCommentsSwitch(room: LiveRoom, conn: LiveConnection, on: boolean): void {
+    if (room.commentsOn === on) return;
     room.commentsOn = on;
     for (const to of this.recipients(room)) {
       if (to.v2) this.send(to, { type: 'comments', on });
@@ -1018,14 +1029,16 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
    * one's query sees the earlier one.
    */
   private async loadBlocks(room: LiveRoom, userId: string): Promise<void> {
-    // Whoever watches, and whoever left a comment behind: the host can pin it after they are gone.
+    // The host, whoever watches, and whoever left something behind that can still reach the
+    // newcomer: a comment (the host can pin it), a join or hearts waiting for their window's end.
     const known = new Set([...room.authors.values()].map((author) => author.userId));
+    for (const person of room.joinsWaiting) known.add(person.userId);
+    for (const sender of room.hearts.keys()) known.add(sender);
+    known.add(room.hostUserId);
     if (room.pinned) known.add(room.pinned.userId);
     for (const viewer of room.viewers.values())
       if (viewer.session) known.add(viewer.session.userId);
     known.delete(userId);
-    known.delete(room.hostUserId);
-    if (known.size === 0) return;
     const others = [...known];
     const blocked = await this.live.blockedAmong(userId, others);
     for (const other of blocked) this.addBlock(room, userId, other);
@@ -1068,6 +1081,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       for (const [commentId, author] of room.authors) {
         if (userIds.has(author.userId)) room.authors.delete(commentId);
       }
+      room.joinsWaiting = room.joinsWaiting.filter((person) => !userIds.has(person.userId));
+      for (const userId of userIds) room.hearts.delete(userId);
       let removed = false;
       for (const [id, viewer] of room.viewers) {
         if (!viewer.session || !userIds.has(viewer.session.userId)) continue;
