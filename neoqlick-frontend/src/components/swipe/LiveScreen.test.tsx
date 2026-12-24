@@ -244,7 +244,8 @@ describe('the fit of the video', () => {
 });
 
 describe('before going live', () => {
-  it('says what is missing while the button cannot be pressed', async () => {
+  it('says what is missing while the camera is not there, and nothing else is missing', async () => {
+    camera(vi.fn(() => new Promise<never>(() => undefined)));
     await setup();
     const start = byName('studio.start') as HTMLButtonElement;
     expect(start.disabled).toBe(true);
@@ -253,6 +254,27 @@ describe('before going live', () => {
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent);
     expect(said).toEqual(['Swipe.live.studio.declaration', 'Swipe.live.studio.startHint']);
+  });
+
+  it('starts with one tap once the camera is ready: the title never disables it', async () => {
+    await setup();
+    const start = byName('studio.start') as HTMLButtonElement;
+    expect(host.querySelector<HTMLInputElement>('#live-title')!.value).toBe('');
+    expect(start.disabled).toBe(false);
+    expect(start.getAttribute('aria-describedby')).toBe('live-declaration');
+    expect(text()).not.toContain('studio.startHint');
+  });
+
+  it('asks for the title as an optional line: no label, no counter, nothing required', async () => {
+    await setup();
+    const input = host.querySelector<HTMLInputElement>('#live-title')!;
+    expect(input.required).toBe(false);
+    expect(input.getAttribute('aria-label')).toBe('Swipe.live.studio.titleOptional');
+    expect(input.placeholder).toBe('Swipe.live.studio.titleOptional');
+    expect(input.maxLength).toBe(80);
+    expect(host.querySelector('label')).toBeNull();
+    expect(text()).not.toContain('/80');
+    expect(host.querySelector('input[type="checkbox"], input[type="radio"]')).toBeNull();
   });
 
   describe('a phone held upright whose camera answers horizontally', () => {

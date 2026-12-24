@@ -494,7 +494,7 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
               {tl('viewers', { count: item.viewerCount, peak: item.peakViewers })}
               {item.reviewedAt ? ` · ${tl('reviewedBadge')}` : ` · ${tl('unreviewedBadge')}`}
             </p>
-            <p className={styles.prewrap}>{item.title}</p>
+            <p className={styles.prewrap}>{item.title || t('noTitle')}</p>
             <p className={styles.muted}>
               {tl('started')}: {formatDateTime(item.startedAt, locale)}
             </p>

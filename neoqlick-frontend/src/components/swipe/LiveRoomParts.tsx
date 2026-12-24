@@ -15,19 +15,19 @@ import { Page } from '@/components/ui/Page';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { useFullScreenLayer } from '@/lib/full-screen-layer';
 import { heldUpright, liveFit, visibleArea } from '@/lib/live-layer';
+import {
+  isJoinLine,
+  joinedSentence,
+  type Heart,
+  type PinnedComment,
+  type RoomLine,
+} from '@/lib/live-room';
 import { LIVE_COMMENT_MAX } from '@/lib/swipe-live';
 import pageStyles from './Live.module.css';
 import styles from './LiveRoom.module.css';
 import { PhotoAvatar } from './PhotoAvatar';
 
 /** The parts a Live's two screens share: what they look like, never what they do. */
-
-export type CommentItem = {
-  id: string;
-  from: { nickname: string; verified: boolean; isHost: boolean };
-  text: string;
-};
-export type FloatingReaction = { id: string; emoji: string };
 
 type LiveLayerProps = {
   /** The id of the heading that names the layer. */
@@ -38,15 +38,27 @@ type LiveLayerProps = {
   frame: ReactNode;
   /** The controls, over the frame on a phone and beside it on a wide screen. */
   children: ReactNode;
+  /** The hearts rising over the picture and the comments. */
+  hearts?: Heart[];
   /** The open sheet, if any. */
   sheet?: ReactNode;
+  /** A tap on the picture itself (not on a control, a comment, a link or a sheet). */
+  onPictureTap?: () => void;
 };
 
 /**
  * The full-screen layer of a Live. The frame never moves; the controls live in the part of the
  * screen the keyboard leaves free (`--kb`, `--visible-top`, from `visualViewport`).
  */
-export function LiveLayer({ labelledBy, step, frame, children, sheet }: LiveLayerProps) {
+export function LiveLayer({
+  labelledBy,
+  step,
+  frame,
+  hearts,
+  children,
+  sheet,
+  onPictureTap,
+}: LiveLayerProps) {
   const rootRef = useRef<HTMLElement>(null);
   useFullScreenLayer(rootRef);
 
@@ -84,10 +96,16 @@ export function LiveLayer({ labelledBy, step, frame, children, sheet }: LiveLaye
       data-tabbar-hidden
       data-live-layer={step}
     >
-      <div className={styles.frame} data-live-frame>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the heart button is the keyboard's way to the same thing */}
+      <div className={styles.frame} data-live-frame onClick={onPictureTap}>
         {frame}
       </div>
       <div className={styles.chrome}>{children}</div>
+      {hearts ? (
+        <div className={styles.over}>
+          <LiveHearts hearts={hearts} />
+        </div>
+      ) : null}
       {sheet}
     </section>
   );
@@ -152,17 +170,30 @@ export function LiveStatus({ children }: { children: ReactNode }) {
   );
 }
 
-export function LiveReactionsRise({ reactions }: { reactions: FloatingReaction[] }) {
+/** Hearts rising on the right, over the picture and never in the way of a tap. */
+function LiveHearts({ hearts }: { hearts: Heart[] }) {
   return (
-    <div className={styles.floatingBar} aria-hidden="true">
-      {reactions.map((item) => (
-        <span key={item.id} className={styles.floatingEmoji}>
-          {item.emoji}
+    <div className={styles.floatingBar} aria-hidden="true" data-live-hearts>
+      {hearts.map((heart) => (
+        <span
+          key={heart.id}
+          className={styles.floatingHeart}
+          style={
+            {
+              '--lane': `${heart.x}px`,
+              '--wait': `${heart.wait}ms`,
+            } as React.CSSProperties
+          }
+        >
+          ❤️
         </span>
       ))}
     </div>
   );
 }
+
+/** The host's name in the room's top bar: it names the layer when the Live has no title. */
+export const ROOM_NAME_ID = 'live-room-name';
 
 type LiveTopProps = {
   locale: string;
@@ -181,7 +212,9 @@ export function LiveTop({ locale, host, profileHref, blur, viewerCount, close }:
   const who = (
     <>
       <PhotoAvatar locale={locale} photoId={host.photoId} name={host.nickname} blur={blur} />
-      <span className={styles.hostName}>{host.nickname}</span>
+      <span id={ROOM_NAME_ID} className={styles.hostName}>
+        {host.nickname}
+      </span>
     </>
   );
   return (
@@ -210,22 +243,50 @@ export function LiveTop({ locale, host, profileHref, blur, viewerCount, close }:
   );
 }
 
-/** Under the top bar: the title of a room (which names the layer), a line, and what went wrong. */
+/**
+ * Under the top bar: the title of a room (which names the layer; none is drawn for a Live with no
+ * title), the comment the host pinned, a line, and what went wrong.
+ */
 export function LiveInfo({
   title,
+  pinned,
+  onUnpin,
   lead,
   error,
 }: {
   title?: { id: string; text: string };
+  pinned?: PinnedComment | null;
+  /** The host's button on the pinned line. */
+  onUnpin?: () => void;
   lead?: string;
   error: string | null;
 }) {
+  const t = useTranslations('Swipe.live');
   return (
     <div className={styles.info}>
-      {title ? (
+      {title?.text ? (
         <h1 id={title.id} className={styles.title}>
           {title.text}
         </h1>
+      ) : null}
+      {pinned ? (
+        <div className={styles.pin} data-live-pin>
+          <p className={styles.pinText}>
+            <strong>{pinned.from.nickname}</strong>: {pinned.text}
+          </p>
+          {onUnpin ? (
+            <Button
+              variant="ghost"
+              iconOnly
+              onDark
+              onClick={onUnpin}
+              aria-label={t('unpin')}
+              title={t('unpin')}
+            >
+              <Icon name="close" />
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {lead ? <p className={styles.lead}>{lead}</p> : null}
       {error ? (
@@ -240,10 +301,22 @@ export function LiveInfo({
 /** How near the end counts as "reading the newest". */
 const STICK_PX = 32;
 
-/** The comments, the newest at the bottom: the list follows it unless the person scrolled up. */
-export function LiveComments({ comments }: { comments: CommentItem[] }) {
+type HostPin = {
+  /** The comment that is pinned now. */
+  pinnedId: string | null;
+  onPin: (commentId: string) => void;
+  onUnpin: () => void;
+};
+
+/**
+ * The comments and the "joined" lines, the newest at the bottom: the list follows it unless the
+ * person scrolled up. With `hostPin` (the host, on a room that knows the pin) a tap on a comment
+ * shows one button under it, "Pin" or "Unpin".
+ */
+export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: HostPin }) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
+  const [chosen, setChosen] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const follows = useRef(true);
   /** The height the last scroll was measured at: a list being resized is not a person scrolling. */
@@ -252,7 +325,7 @@ export function LiveComments({ comments }: { comments: CommentItem[] }) {
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list && follows.current) list.scrollTop = list.scrollHeight;
-  }, [comments]);
+  }, [lines, chosen]);
 
   // The keyboard makes the list shorter: the newest comment stays in sight.
   useEffect(() => {
@@ -282,49 +355,109 @@ export function LiveComments({ comments }: { comments: CommentItem[] }) {
       }}
     >
       <li className={styles.note}>{t('noRecordingHint')}</li>
-      {comments.length === 0 ? <li className={styles.note}>{t('commentsEmpty')}</li> : null}
-      {comments.map((item) => (
-        <li key={item.id} className={styles.comment}>
-          <strong className={item.from.isHost ? styles.commentHost : undefined}>
-            {item.from.nickname}
-          </strong>
-          {item.from.verified ? <VerifiedBadge label={tv('verified')} /> : null}: {item.text}
-        </li>
-      ))}
+      {lines.length === 0 ? <li className={styles.note}>{t('commentsEmpty')}</li> : null}
+      {lines.map((item) => {
+        if (isJoinLine(item)) {
+          const { key, values } = joinedSentence(item.joined);
+          return (
+            <li key={item.id} className={styles.joined}>
+              {t(key, values)}
+            </li>
+          );
+        }
+        const who = (
+          <>
+            <strong className={item.from.isHost ? styles.commentHost : undefined}>
+              {item.from.nickname}
+            </strong>
+            {item.from.verified ? <VerifiedBadge label={tv('verified')} /> : null}: {item.text}
+          </>
+        );
+        if (!hostPin) {
+          return (
+            <li key={item.id} className={styles.comment}>
+              {who}
+            </li>
+          );
+        }
+        const open = chosen === item.id;
+        const pinned = hostPin.pinnedId === item.id;
+        return (
+          <li key={item.id} className={styles.comment} data-tap data-chosen={open || undefined}>
+            <button
+              type="button"
+              className={styles.commentTap}
+              aria-expanded={open}
+              onClick={() => setChosen(open ? null : item.id)}
+            >
+              <span>{who}</span>
+            </button>
+            {open ? (
+              <div className={styles.commentActions}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onDark
+                  className={styles.pinButton}
+                  onClick={() => {
+                    if (pinned) hostPin.onUnpin();
+                    else hostPin.onPin(item.id);
+                    setChosen(null);
+                  }}
+                >
+                  {pinned ? t('unpin') : t('pin')}
+                </Button>
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** The comment box, and whatever goes under it. */
+/**
+ * The comment box, or one short line while comments are off, and the heart beside it (`heart`, for
+ * a viewer).
+ */
 export function LiveCompose({
   text,
   onText,
   onSubmit,
-  children,
+  commentsOn = true,
+  heart,
 }: {
   text: string;
   onText: (text: string) => void;
   onSubmit: (event: React.FormEvent) => void;
-  children?: ReactNode;
+  commentsOn?: boolean;
+  heart?: ReactNode;
 }) {
   const t = useTranslations('Swipe.live');
   return (
     <div className={styles.foot}>
-      <form className={styles.compose} onSubmit={onSubmit}>
-        <input
-          className={styles.commentInput}
-          value={text}
-          onChange={(event) => onText(event.target.value)}
-          maxLength={LIVE_COMMENT_MAX}
-          placeholder={t('commentPlaceholder')}
-          aria-label={t('commentPlaceholder')}
-          enterKeyHint="send"
-        />
-        <Button type="submit" iconOnly onDark aria-label={t('send')} disabled={!text.trim()}>
-          <Icon name="send" />
-        </Button>
-      </form>
-      {children}
+      {commentsOn ? (
+        <form className={styles.compose} onSubmit={onSubmit}>
+          <input
+            className={styles.commentInput}
+            value={text}
+            onChange={(event) => onText(event.target.value)}
+            maxLength={LIVE_COMMENT_MAX}
+            placeholder={t('commentPlaceholder')}
+            aria-label={t('commentPlaceholder')}
+            enterKeyHint="send"
+          />
+          <Button type="submit" iconOnly onDark aria-label={t('send')} disabled={!text.trim()}>
+            <Icon name="send" />
+          </Button>
+          {heart}
+        </form>
+      ) : (
+        <div className={styles.compose}>
+          <output className={styles.commentsOff}>{t('commentsOff')}</output>
+          {heart}
+        </div>
+      )}
     </div>
   );
 }

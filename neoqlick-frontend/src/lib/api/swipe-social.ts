@@ -795,7 +795,8 @@ export function getLiveStream(id: string): Promise<LiveCard> {
 }
 
 export function startLiveStream(input: {
-  title: string;
+  /** Missing: a Live with no title (an API from before this answers 400). */
+  title?: string;
   audience: FlashAudience;
   consent: true;
   ackScreenshots: true;

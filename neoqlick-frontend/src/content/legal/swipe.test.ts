@@ -83,12 +83,38 @@ describe('Swipe privacy text about Live broadcasts', () => {
     expect(en).toContain(
       'while the stream is active), matches, messages, moderation notices, appeals, reports and removal requests. The video and audio of a Live',
     );
-    expect(en).toContain("and a viewer never sees the host's, and nothing is recorded. When");
+    expect(en).toContain(
+      "and a viewer never sees the host's, and nothing is recorded. People in a Live see the nicknames of those who join. When",
+    );
 
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
     expect(es).toContain(
       'mientras dura el directo), los matches, los mensajes, los avisos de moderación, las apelaciones, las denuncias y las solicitudes de retirada. El vídeo y el audio de un Directo',
     );
-    expect(es).toContain('ni al revés, y no se graba nada. Si alguien');
+    expect(es).toContain(
+      'ni al revés, y no se graba nada. Quien está en un Directo ve los nombres de usuario de las personas que entran. Si alguien',
+    );
+  });
+
+  it('tells, in every language, that people in a Live see the names of those who join', () => {
+    const says = {
+      en: 'People in a Live see the nicknames of those who join.',
+      es: 'Quien está en un Directo ve los nombres de usuario de las personas que entran.',
+      fr: 'Les personnes présentes dans un Direct voient les noms d’utilisateur de celles et ceux qui les rejoignent.',
+      de: 'Wer in einem Live ist, sieht die Benutzernamen derer, die beitreten.',
+      it: 'Chi è in una Diretta vede i nomi utente di chi entra.',
+      pt: 'Quem está num direto vê os nomes de utilizador de quem entra.',
+      'pt-br': 'Quem está numa Live vê os nomes de usuário de quem entra.',
+    } as const;
+    for (const [locale, sentence] of Object.entries(says)) {
+      const privacy = swipeLegalDocument('swipe-privacy', OWNER, locale as 'en').markdown;
+      expect(privacy, locale).toContain(sentence);
+      // Once, and only in the policy: the terms say nothing of it.
+      expect(privacy.split(sentence), locale).toHaveLength(2);
+      expect(
+        swipeLegalDocument('swipe-terms', OWNER, locale as 'en').markdown,
+        locale,
+      ).not.toContain(sentence);
+    }
   });
 });

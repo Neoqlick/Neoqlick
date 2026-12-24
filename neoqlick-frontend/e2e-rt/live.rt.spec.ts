@@ -89,7 +89,7 @@ async function swipePage(
 /** The host goes live from the studio, in the browser; returns the Live's id. */
 async function goLive(page: Page, request: APIRequestContext, host: Account): Promise<string> {
   await page.goto('/es/live/go');
-  await page.getByLabel('Título del directo').fill('Directo de pruebas');
+  await page.getByLabel('Título (opcional)').fill('Directo de pruebas');
   await page.getByRole('button', { name: 'Empezar directo' }).click();
   await expect(page.getByRole('button', { name: 'Finalizar directo' })).toBeVisible({
     timeout: 30_000,
@@ -193,6 +193,61 @@ test('a camera turned off is off for the viewers, also after a flip, and a remov
       headers: auth(viewer!),
     });
     expect(again.status()).toBe(403);
+  } finally {
+    await leave();
+    for (const user of [host!, viewer!]) await deleteNeoqlickUser(request, user);
+  }
+});
+
+test('hearts, the pin and comments off reach a viewer, and a page that reconnects gets the room back from ready', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const [host, viewer] = await accounts(request, ['rth', 'rtv']);
+  const hearts = (page: Page) => page.locator('[data-live-hearts] span');
+  const pinned = (page: Page) => page.locator('[data-live-pin]');
+  const box = (page: Page) => page.getByLabel('Escribe un comentario…');
+  const toggle = (page: Page) => page.getByRole('button', { name: 'Desactivar comentarios' });
+  try {
+    const { page: hostPage } = await swipePage(browser, base, host!);
+    const id = await goLive(hostPage, request, host!);
+    const { page, chat } = await swipePage(browser, base, viewer!);
+    await page.goto(`/es/live/${id}`);
+    await waitForFrames(page, 0);
+    await expect.poll(() => chat.received('ready'), { timeout: 30_000 }).toBe(1);
+
+    // Everybody in the room sees who joins, once.
+    const joined = hostPage.getByText(`${viewer!.username} se ha unido`);
+    await expect(joined).toHaveCount(1);
+
+    // A tap on the picture is a heart for the host, who has none of their own to send.
+    await page.locator('[data-live-frame]').click({ position: { x: 100, y: 100 } });
+    await expect(hearts(page)).toHaveCount(1);
+    await expect(hearts(hostPage).first()).toBeVisible();
+
+    // The host pins the viewer's comment, and turns comments off.
+    await box(page).fill('Fija esto');
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await hostPage.getByRole('button', { name: /Fija esto/ }).click();
+    await hostPage.getByRole('button', { name: 'Fijar', exact: true }).click();
+    await expect(pinned(page)).toContainText('Fija esto');
+    await toggle(hostPage).click();
+    await expect(page.getByText('Los comentarios están desactivados')).toBeVisible();
+    await expect(box(page)).toHaveCount(0);
+
+    // The viewer's chat drops. The host unpins and turns comments on meanwhile: whether the page
+    // hears it live or from the new ready, it ends up with the room as it is.
+    chat.drop();
+    await pinned(hostPage).getByRole('button', { name: 'Dejar de fijar' }).click();
+    await toggle(hostPage).click();
+    await expect.poll(() => chat.received('ready'), { timeout: 30_000 }).toBe(2);
+    await expect(pinned(page)).toHaveCount(0);
+    await expect(box(page)).toBeVisible();
+    // A reconnection is not a new join, and the line is not drawn twice.
+    await expect(joined).toHaveCount(1);
   } finally {
     await leave();
     for (const user of [host!, viewer!]) await deleteNeoqlickUser(request, user);

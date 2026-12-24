@@ -124,7 +124,7 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
                     <span className={styles.cardHostName}>{stream.host.nickname}</span>
                     {stream.host.verified ? <VerifiedBadge label={tv('verified')} /> : null}
                   </span>
-                  <p className={styles.cardTitle}>{stream.title}</p>
+                  {stream.title ? <p className={styles.cardTitle}>{stream.title}</p> : null}
                 </div>
               </Link>
             </li>

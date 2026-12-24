@@ -880,13 +880,403 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(text()).not.toContain('Swipe.live.viewer.reported');
   });
 
-  it('labels each reaction button with its own text', async () => {
+  it('has one heart button in the place of the five reactions', async () => {
     await startViewer();
     const labels = [...container.querySelectorAll('button[aria-label]')].map((item) =>
       item.getAttribute('aria-label'),
     );
-    for (const kind of ['HEART', 'FIRE', 'CLAP', 'WOW', 'LAUGH']) {
-      expect(labels).toContain(`Swipe.live.reactions.${kind}`);
-    }
+    expect(labels.filter((label) => label?.startsWith('Swipe.live.viewer.heart'))).toHaveLength(1);
+    expect(labels.some((label) => label?.startsWith('Swipe.live.reactions.'))).toBe(false);
+    expect(container.querySelector('fieldset')).toBeNull();
+  });
+
+  // -------------------------------------------------------------------- the room's second delivery
+
+  const V2 = { v: 2, pinned: null, commentsOn: true };
+  const ANA = { nickname: 'Ana', verified: false, isHost: false };
+  const COMMENT_ID = '22222222-2222-4222-8222-222222222222';
+  const frame = () => container.querySelector<HTMLElement>('[data-live-frame]')!;
+  const hearts = () => container.querySelector('[data-live-hearts]')!.children.length;
+  const click = (element: Element | null | undefined) =>
+    act(async () => {
+      (element as HTMLElement).click();
+    });
+  const sentOf = (ws: FakeWebSocket, type: string) => ws.sent.filter((m) => m.type === type);
+  const pinLine = () => container.querySelector('[data-live-pin]');
+  const commentBox = () =>
+    container.querySelector('input[aria-label="Swipe.live.commentPlaceholder"]');
+
+  async function watching(ready: Record<string, unknown> = V2) {
+    const { ws } = await startViewer();
+    await act(async () => ws.emitOpen());
+    await say(ws, {
+      type: 'ready',
+      role: 'viewer',
+      selfId: 'v-1',
+      viewerCount: 1,
+      hostOnline: true,
+      ...ready,
+    });
+    return ws;
+  }
+
+  async function hosting(ready: Record<string, unknown> = V2) {
+    const ws = await startHost();
+    await act(async () => ws.emitOpen());
+    await say(ws, { type: 'ready', role: 'host', selfId: 'host-1', viewers: [], ...ready });
+    return ws;
+  }
+
+  /** The socket drops and the page gets another one, as after a lost network. */
+  async function reconnect(ws: FakeWebSocket, ready: Record<string, unknown>) {
+    await act(async () => ws.close(1006));
+    // The wait grows with each try: long enough for the third.
+    await advance(6_000);
+    const again = FakeWebSocket.instances.at(-1)!;
+    expect(again).not.toBe(ws);
+    await act(async () => again.emitOpen());
+    await say(again, { type: 'ready', role: 'viewer', selfId: 'v-1', viewerCount: 1, ...ready });
+    return again;
+  }
+
+  it('asks for the new protocol and the old messages stay understood', async () => {
+    const { ws } = await startViewer();
+    await act(async () => ws.emitOpen());
+    expect(ws.sent[0]).toEqual({ type: 'auth', ticket: 'viewer-ticket-1234567890', v: 2 });
+  });
+
+  describe('hearts', () => {
+    it('a tap on the picture and on the heart button are the same heart, counted into one message', async () => {
+      const ws = await watching();
+      await click(frame());
+      await click(frame());
+      await click(buttonWith('Swipe.live.viewer.heart'));
+      // The sender sees their own at once ...
+      expect(hearts()).toBe(3);
+      expect(sentOf(ws, 'hearts')).toEqual([]);
+      await advance(399);
+      expect(sentOf(ws, 'hearts')).toEqual([]);
+      await advance(1);
+      // ... and the room sends it as one number, with no name.
+      expect(sentOf(ws, 'hearts')).toEqual([{ type: 'hearts', n: 3 }]);
+      expect(sentOf(ws, 'react')).toEqual([]);
+      // Nothing more goes out while nobody taps.
+      await advance(5_000);
+      expect(sentOf(ws, 'hearts')).toHaveLength(1);
+    });
+
+    it('a tap on a control, a comment, a link or a sheet is not a heart', async () => {
+      const ws = await watching();
+      await say(ws, { type: 'comment', id: COMMENT_ID, from: ANA, text: 'Hola a todos' });
+      await click(buttonWith('Swipe.live.viewer.unmute'));
+      await click(container.querySelector('a[href]'));
+      await click(
+        [...container.querySelectorAll('li')].find((li) => li.textContent?.includes('Hola')),
+      );
+      await click(container.querySelector('input'));
+      await click(buttonWith('Swipe.live.viewer.report'));
+      await click(container.querySelector('dialog h2'));
+      await click(container.querySelector('dialog form'));
+      await advance(1_000);
+      expect(hearts()).toBe(0);
+      expect(sentOf(ws, 'hearts')).toEqual([]);
+      expect(sentOf(ws, 'react')).toEqual([]);
+    });
+
+    it('draws what the room sends, at most 8 for a message and 24 at a time, and lets them go', async () => {
+      const ws = await watching();
+      await click(frame());
+      await say(ws, { type: 'hearts', n: 2 });
+      // Their own was drawn once; the room never sends it back, so it is not drawn twice.
+      expect(hearts()).toBe(3);
+      await say(ws, { type: 'hearts', n: 400 });
+      expect(hearts()).toBe(11);
+      for (let i = 0; i < 5; i += 1) await say(ws, { type: 'hearts', n: 20 });
+      expect(hearts()).toBe(24);
+      // The eighth heart of a message starts a little after the first.
+      await advance(1_900 + 7 * 90);
+      expect(hearts()).toBe(0);
+      await say(ws, { type: 'hearts', n: 0 });
+      await say(ws, { type: 'hearts', n: 'many' });
+      expect(hearts()).toBe(0);
+    });
+
+    it('at most 20 hearts go out in one message, however fast the taps', async () => {
+      const ws = await watching();
+      for (let i = 0; i < 60; i += 1) await click(frame());
+      await advance(400);
+      expect(sentOf(ws, 'hearts')).toEqual([{ type: 'hearts', n: 20 }]);
+      expect(hearts()).toBe(24);
+    });
+
+    it('against an API that does not say v: 2 a heart is one reaction, twice a second, and it is drawn when it comes back', async () => {
+      const ws = await watching({ v: undefined });
+      await click(frame());
+      expect(sentOf(ws, 'react')).toEqual([{ type: 'react', kind: 'HEART' }]);
+      // Not drawn by the page: the old API sends every reaction back to its sender too.
+      expect(hearts()).toBe(0);
+      await click(frame());
+      await advance(300);
+      await click(buttonWith('Swipe.live.viewer.heart'));
+      expect(sentOf(ws, 'react')).toHaveLength(1);
+      await advance(200);
+      await click(frame());
+      expect(sentOf(ws, 'react')).toHaveLength(2);
+      expect(sentOf(ws, 'hearts')).toEqual([]);
+      // Any reaction that arrives is a heart, whatever its kind.
+      await say(ws, { type: 'react', id: 'r1', from: 'Ana', kind: 'FIRE' });
+      await say(ws, { type: 'react', id: 'r2', from: '', kind: 'HEART' });
+      expect(hearts()).toBe(2);
+    });
+
+    it('does not send or draw a heart while the chat is down', async () => {
+      const ws = await watching();
+      await act(async () => ws.close(1006));
+      await click(frame());
+      await advance(400);
+      expect(hearts()).toBe(0);
+      expect(sentOf(ws, 'hearts')).toEqual([]);
+    });
+
+    it('the host sends no heart, and sees everybody’s', async () => {
+      const ws = await hosting();
+      expect(buttonWith('Swipe.live.viewer.heart')).toBeUndefined();
+      await click(frame());
+      await advance(1_000);
+      expect(hearts()).toBe(0);
+      expect(sentOf(ws, 'hearts')).toEqual([]);
+      await say(ws, { type: 'hearts', n: 5 });
+      expect(hearts()).toBe(5);
+    });
+  });
+
+  describe('"joined" lines', () => {
+    it.each([
+      ['the viewer', watching],
+      ['the host', hosting],
+    ])('are among the comments, for %s', async (_who, open) => {
+      const ws = await open();
+      await say(ws, { type: 'joined', names: ['Ana'], others: 0 });
+      await say(ws, { type: 'joined', names: ['Ana', 'Luis', 'Sam'], others: 12 });
+      const lines = [...container.querySelectorAll('ul li')].map((li) => li.textContent);
+      expect(lines).toContain('Swipe.live.joined');
+      expect(lines).toContain('Swipe.live.joinedMore');
+    });
+
+    it('are not drawn again by a reconnection, and the comments stay', async () => {
+      const ws = await watching();
+      await say(ws, { type: 'comment', id: COMMENT_ID, from: ANA, text: 'Hola a todos' });
+      await say(ws, { type: 'joined', names: ['Luis'], others: 0 });
+      const joins = () =>
+        [...container.querySelectorAll('ul li')].filter(
+          (li) => li.textContent === 'Swipe.live.joined',
+        );
+      expect(joins()).toHaveLength(1);
+      await reconnect(ws, V2);
+      expect(joins()).toHaveLength(1);
+      expect(text()).toContain('Hola a todos');
+    });
+
+    it('ignore a message that names nobody', async () => {
+      const ws = await watching();
+      await say(ws, { type: 'joined', names: [], others: 4 });
+      await say(ws, { type: 'joined' });
+      expect(text()).not.toContain('Swipe.live.joined');
+    });
+
+    it('keep the last 100 lines', async () => {
+      const ws = await watching();
+      for (let i = 0; i < 120; i += 1) {
+        await say(ws, { type: 'comment', id: 'c' + i, from: ANA, text: 'línea ' + i });
+      }
+      expect(text()).not.toContain('línea 19');
+      expect(text()).toContain('línea 20');
+      expect(text()).toContain('línea 119');
+    });
+  });
+
+  describe('the pinned comment', () => {
+    const PINNED = { id: COMMENT_ID, from: ANA, text: 'Bienvenidos al directo', at: 'now' };
+
+    it('is one line under the title for the viewer, with no button, and goes when it is unpinned', async () => {
+      const ws = await watching();
+      expect(pinLine()).toBeNull();
+      await say(ws, { type: 'pinned', comment: PINNED });
+      expect(pinLine()!.textContent).toBe('Ana: Bienvenidos al directo');
+      expect(pinLine()!.querySelector('button')).toBeNull();
+      await say(ws, { type: 'pinned', comment: { ...PINNED, id: 'other', text: 'Otro' } });
+      expect(pinLine()!.textContent).toBe('Ana: Otro');
+      await say(ws, { type: 'pinned', comment: null });
+      expect(pinLine()).toBeNull();
+    });
+
+    it('comes back with ready after a reconnection, or is gone if the room has none', async () => {
+      const ws = await watching({ ...V2, pinned: PINNED });
+      expect(pinLine()!.textContent).toContain('Bienvenidos');
+      const second = await reconnect(ws, { ...V2, pinned: null });
+      expect(pinLine()).toBeNull();
+      await say(second, { type: 'pinned', comment: PINNED });
+      await reconnect(second, { ...V2, pinned: PINNED });
+      expect(pinLine()!.textContent).toContain('Bienvenidos');
+    });
+
+    it('is not drawn for an API that does not say v: 2', async () => {
+      await watching({ v: undefined, pinned: PINNED });
+      expect(pinLine()).toBeNull();
+    });
+
+    it('is pinned by the host with one tap on a comment and one on its button, and unpinned the same way', async () => {
+      const ws = await hosting();
+      await say(ws, { type: 'comment', id: COMMENT_ID, from: ANA, text: 'Hola a todos' });
+      expect(buttonWith('Swipe.live.pin')).toBeUndefined();
+      const line = [...container.querySelectorAll('li')].find((li) =>
+        li.textContent?.includes('Hola'),
+      )!;
+      await click(line.querySelector('button'));
+      await click(buttonWith('Swipe.live.pin'));
+      expect(sentOf(ws, 'pin')).toEqual([{ type: 'pin', commentId: COMMENT_ID }]);
+      // Nothing changes until the room says so.
+      expect(pinLine()).toBeNull();
+      await say(ws, { type: 'pinned', comment: PINNED });
+      expect(pinLine()!.textContent).toContain('Bienvenidos');
+      // The host's button on the line, and on the comment itself, both read Unpin.
+      await click(line.querySelector('button'));
+      expect(buttonWith('Swipe.live.pin')).toBeUndefined();
+      await click(buttonWith('Swipe.live.unpin'));
+      expect(sentOf(ws, 'unpin')).toEqual([{ type: 'unpin' }]);
+      await click(pinLine()!.querySelector('button'));
+      expect(sentOf(ws, 'unpin')).toHaveLength(2);
+    });
+
+    it('is not offered to the host by an API that does not say v: 2', async () => {
+      const ws = await hosting({ v: undefined });
+      await say(ws, { type: 'comment', id: COMMENT_ID, from: ANA, text: 'Hola a todos' });
+      const line = [...container.querySelectorAll('li')].find((li) =>
+        li.textContent?.includes('Hola'),
+      )!;
+      expect(line.querySelector('button')).toBeNull();
+    });
+  });
+
+  describe('comments off and on', () => {
+    it('replace the box with one short line for everybody, and the hearts go on', async () => {
+      const ws = await watching();
+      expect(commentBox()).not.toBeNull();
+      await say(ws, { type: 'comments', on: false });
+      expect(commentBox()).toBeNull();
+      expect(text()).toContain('Swipe.live.commentsOff');
+      expect(buttonWith('Swipe.live.viewer.heart')).toBeDefined();
+      await click(frame());
+      expect(hearts()).toBe(1);
+      await say(ws, { type: 'comments', on: true });
+      expect(commentBox()).not.toBeNull();
+      expect(text()).not.toContain('Swipe.live.commentsOff');
+    });
+
+    it('also for a comment that came too late, and for a page that arrives or comes back while they are off', async () => {
+      const ws = await watching();
+      await say(ws, { type: 'error', code: 'COMMENTS_OFF' });
+      expect(commentBox()).toBeNull();
+      // Reconnecting: ready is the truth, in both directions.
+      const second = await reconnect(ws, { ...V2, commentsOn: true });
+      expect(commentBox()).not.toBeNull();
+      await reconnect(second, { ...V2, commentsOn: false });
+      expect(commentBox()).toBeNull();
+      expect(text()).toContain('Swipe.live.commentsOff');
+    });
+
+    it('are not turned off by an API that does not say v: 2', async () => {
+      await watching({ v: undefined, commentsOn: false });
+      expect(commentBox()).not.toBeNull();
+    });
+
+    it('have one toggle for the host, named the same either way, that sends the switch', async () => {
+      const ws = await hosting();
+      const toggle = () =>
+        container.querySelector<HTMLButtonElement>(
+          'button[aria-label="Swipe.live.studio.commentsOff"]',
+        )!;
+      expect(toggle().getAttribute('aria-label')).toBe('Swipe.live.studio.commentsOff');
+      expect(toggle().getAttribute('aria-pressed')).toBe('false');
+      expect(toggle().title).toBe('Swipe.live.studio.commentsOff');
+      await click(toggle());
+      expect(sentOf(ws, 'comments')).toEqual([{ type: 'comments', on: false }]);
+      expect(toggle().getAttribute('aria-pressed')).toBe('true');
+      expect(toggle().title).toBe('Swipe.live.studio.commentsOn');
+      expect(commentBox()).toBeNull();
+      await click(toggle());
+      expect(sentOf(ws, 'comments')).toEqual([
+        { type: 'comments', on: false },
+        { type: 'comments', on: true },
+      ]);
+      expect(commentBox()).not.toBeNull();
+    });
+
+    it('stay as the room says when the toggle could not be sent', async () => {
+      const ws = await hosting();
+      await act(async () => ws.close(1006));
+      await click(buttonWith('Swipe.live.studio.commentsOff'));
+      expect(commentBox()).not.toBeNull();
+    });
+
+    it('have no toggle for the host against an API that does not say v: 2', async () => {
+      await hosting({ v: undefined });
+      expect(buttonWith('Swipe.live.studio.commentsOff')).toBeUndefined();
+      expect(buttonWith('Swipe.live.studio.commentsOn')).toBeUndefined();
+      expect(commentBox()).not.toBeNull();
+    });
+  });
+
+  describe('a Live with no title', () => {
+    it('draws no empty heading, and the room is named by its host', async () => {
+      await act(async () => {
+        root.render(
+          <LiveViewer
+            locale="es"
+            stream={{ ...sampleStream, title: '' }}
+            blur={false}
+            ticketAction={vi.fn().mockResolvedValue({ ok: false, reason: 'error' })}
+            reportAction={vi.fn()}
+          />,
+        );
+      });
+      expect(container.querySelector('h1')).toBeNull();
+      const layer = container.querySelector('[data-live-layer]')!;
+      const named = document.getElementById(layer.getAttribute('aria-labelledby')!);
+      expect(named?.textContent).toBe('Host_1');
+    });
+
+    it('starts with one tap, sending the title only when it was typed', async () => {
+      const startAction = vi.fn().mockResolvedValue({ ok: false, message: 'no' });
+      await act(async () => {
+        root.render(
+          <LiveStudio
+            locale="es"
+            nickname="Host_1"
+            blur={false}
+            startAction={startAction}
+            endAction={vi.fn()}
+          />,
+        );
+      });
+      const form = container.querySelector<HTMLFormElement>('form')!;
+      const submit = () =>
+        act(async () => {
+          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+      await submit();
+      expect(startAction).toHaveBeenLastCalledWith('es', { fallbackTitle: 'Host_1' });
+      const input = container.querySelector<HTMLInputElement>('#live-title')!;
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+        setter.call(input, '  Un título  ');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await submit();
+      expect(startAction).toHaveBeenLastCalledWith('es', {
+        title: 'Un título',
+        fallbackTitle: 'Host_1',
+      });
+    });
   });
 });

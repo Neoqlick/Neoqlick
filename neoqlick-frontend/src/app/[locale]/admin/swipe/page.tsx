@@ -247,7 +247,8 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                 {report.liveSnapshot ? (
                   <div>
                     <p className={styles.prewrap}>
-                      <strong>{t('snapshotLive')}:</strong> {report.liveSnapshot.title}
+                      <strong>{t('snapshotLive')}:</strong>{' '}
+                      {report.liveSnapshot.title || t('noTitle')}
                     </p>
                     {report.liveSnapshot.transcript.length > 0 ? (
                       <ol className={swipe.transcript}>

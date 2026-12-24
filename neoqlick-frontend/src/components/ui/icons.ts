@@ -10,6 +10,7 @@ export const ICONS = {
   bell: `<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>`,
   block: `<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>`,
   chat: `<path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 9h8M8 12.5h5"/>`,
+  chatOff: `<path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M3 3l18 18"/>`,
   check: `<path d="m5 12.5 4.5 4.5L19 7.5"/>`,
   checkCircle: `<circle cx="12" cy="12" r="10" stroke-opacity="0.35"/><path d="m7.5 12.5 3 3 6-6.5"/>`,
   checkin: `<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/>`,
