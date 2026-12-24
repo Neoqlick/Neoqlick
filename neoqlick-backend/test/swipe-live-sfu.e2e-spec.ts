@@ -1048,6 +1048,33 @@ describe('Swipe Live on the SFU (e2e)', () => {
     for (const s of seats) expect(s.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3_600_000);
   });
 
+  it('K16: a seat written after the end is freed by the next round, and one of a Live on air stays', async () => {
+    const [host, gone, viewer] = [await makeMember(), await makeMember(), await makeMember()];
+    const id = await startSfu(host);
+    const over = await startSfu(gone);
+    await ticket(viewer, id).expect(200);
+    await request(server()).post(`/v1/swipe/live/${over}/end`).set(gone.auth).expect(204);
+    const issuedAt = new Date();
+    await prisma.sfuSeat.create({
+      data: {
+        room: over,
+        identity: 'v_late',
+        kind: 'LIVE_VIEWER',
+        units: 1,
+        issuedAt,
+        joinedAt: issuedAt,
+        expiresAt: new Date(issuedAt.getTime() + 4 * 3_600_000),
+      },
+    });
+    const held = () => prisma.sfuSeat.count({ where: { room: id, releasedAt: null } });
+    const before = await held();
+    expect(before).toBeGreaterThan(0);
+    rooms.listRooms.mockRejectedValue(new Error('down'));
+    await live.sweep(new Date());
+    expect(await prisma.sfuSeat.count({ where: { room: over, releasedAt: null } })).toBe(0);
+    expect(await held()).toBe(before);
+  });
+
   it('attendance is kept 30 minutes after the end and then deleted', async () => {
     const host = await makeMember();
     const viewer = await makeMember();

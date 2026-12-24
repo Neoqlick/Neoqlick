@@ -2,7 +2,8 @@
  * A page's connection to a Swipe Live: the chat socket (comments, reactions, who watches, removals,
  * the end) and the media room, each with its own fate. An API deploy closes the socket and leaves
  * the video running; a media restart leaves the chat. Whatever is missing comes back with one new
- * ticket, and the Live is over for this page when the tries run out.
+ * ticket, and the Live is over for this page when the tries to have its video run out: while the
+ * video works, a chat that does not come back is asked for again and again.
  */
 import type { LiveMediaAccess, LiveMediaEvents, LiveMediaState } from './live-media';
 import { isRecoverableLiveClose, LIVE_PROTOCOL, LIVE_RETRY_WAITS_MS } from './swipe-live';
@@ -58,6 +59,8 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   const restart = createRestartBackoff();
   const missing = new Set<'chat' | 'media'>(['chat', 'media']);
   let tries = 0;
+  /** Tries for the chat alone, with the video working: they never end the Live. */
+  let chatTries = 0;
   let over = false;
   /** The media played (or was sent) at least once: later trouble is a drop, not a refusal. */
   let joined = false;
@@ -65,6 +68,8 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   /** The media room is healing by itself: not missing, and not working either. */
   let healing = false;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The try that waits is for the chat alone. */
+  let retryIsChat = false;
   let reasonTimer: ReturnType<typeof setTimeout> | null = null;
   let stableTimer: ReturnType<typeof setTimeout> | null = null;
   let socket: WebSocket | null = null;
@@ -98,6 +103,11 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     stableTimer = null;
     if (part === 'chat') options.onChat(false);
     else options.onMedia('reconnecting');
+    // The video does not wait behind a try for the chat alone, whose waits grow with nobody missing it.
+    if (part === 'media' && retryTimer && retryIsChat) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     retry();
   }
 
@@ -107,13 +117,21 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     stableTimer = setTimeout(() => {
       stableTimer = null;
       tries = 0;
+      chatTries = 0;
     }, STABLE_MS);
   }
 
   /** One ticket at a time, for everything that is missing when it arrives. */
   function retry() {
     if (over || asking || retryTimer) return;
-    const wait = restart.active ? restart.next() : (LIVE_RETRY_WAITS_MS[tries++] ?? null);
+    const chatOnly = !missing.has('media') && !healing;
+    let wait: number | null = null;
+    if (restart.active) wait = restart.next();
+    else if (!chatOnly) wait = LIVE_RETRY_WAITS_MS[tries++] ?? null;
+    retryIsChat = wait === null && chatOnly;
+    if (retryIsChat) {
+      wait = LIVE_RETRY_WAITS_MS[Math.min(chatTries++, LIVE_RETRY_WAITS_MS.length - 1)]!;
+    }
     if (wait === null) {
       end(joined ? 'ended' : 'unavailable');
       return;
@@ -199,10 +217,11 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     const ws = new WebSocket(options.socketUrl);
     socket = ws;
     old?.close();
-    let heardAt: number | null = null;
+    // From the start: one that never opens, or never answers, is as dead as one that went silent.
+    let heardAt = Date.now();
     const check = setInterval(() => {
       if (socket !== ws) clearInterval(check);
-      else if (heardAt !== null && Date.now() - heardAt > CHAT_SILENCE_MS) {
+      else if (Date.now() - heardAt > CHAT_SILENCE_MS) {
         clearInterval(check);
         socket = null;
         ws.close();
@@ -218,12 +237,8 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
       } catch {
         return;
       }
-      if (message.type === 'beat') {
-        // From the first one on: an API from before does not send them.
-        heardAt = Date.now();
-        return;
-      }
-      if (heardAt !== null) heardAt = Date.now();
+      heardAt = Date.now();
+      if (message.type === 'beat') return;
       if (message.type === 'ended') {
         end('ended');
         return;

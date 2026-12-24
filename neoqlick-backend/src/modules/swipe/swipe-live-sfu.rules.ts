@@ -58,6 +58,8 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | T3 | ON_AIR, or a phase younger than 60 s                | nothing                                          |
  * | T4 | any time since the start, the host in the room       | nothing: a Live has no limit of duration         |
  * | T5 | the SFU silent for 5 min and the host's chat too    | end `host-left` (`SwipeLiveService.sweep`)       |
+ * | T6 | a room that cannot be checked, STARTING or          | the end of T1 or T2                              |
+ * |    | HOST_AWAY for 5 min                                 |                                                  |
  *
  * Tokens (`SwipeLiveSfuService`; the service spec and the e2e cover each row):
  *
@@ -83,6 +85,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | K15| reconcile: seats against the people in the room     | confirmed, or released when the person is gone;  |
  * |    |                                                     | the seats of who is there last longer again, and |
  * |    |                                                     | who is there without one takes it                |
+ * | K16| reconcile: seats of a Live that is not on air       | released, also while the SFU does not answer     |
  */
 
 /** The host has this long to publish, and to come back after leaving. */
@@ -273,9 +276,10 @@ export function decideSfuEvent(
 export function sfuTimeout(
   state: { phase: SwipeLiveSfuPhase | null; phaseAt: Date | null },
   now: Date,
+  grace = SFU_PHASE_GRACE_MS,
 ): 'host-never-connected' | 'host-left' | null {
   if (!state.phase || !state.phaseAt) return null;
-  if (now.getTime() - state.phaseAt.getTime() < SFU_PHASE_GRACE_MS) return null;
+  if (now.getTime() - state.phaseAt.getTime() < grace) return null;
   if (state.phase === 'STARTING') return 'host-never-connected';
   if (state.phase === 'HOST_AWAY') return 'host-left';
   return null;

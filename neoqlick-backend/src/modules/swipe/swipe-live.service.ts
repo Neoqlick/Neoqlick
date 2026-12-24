@@ -346,7 +346,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   private closeStreamRoom(streamId: string, reason: string): void {
     this.revokeTicketsForStream(streamId);
     this.guests.forget(streamId);
-    // K11: an SFU Live's room goes with it (a no-op for the mesh); a lost call is repeated by the sweep.
+    // K11: an SFU Live's room goes with it (a no-op for the mesh). What fails here (the room, its
+    // seats) is done again by the minute sweep (K13, K16).
     this.sfu.closeRoom(streamId).catch((error: unknown) => {
       this.logger.error(`Closing the SFU room of Live ${streamId} failed: ${String(error)}`);
     });

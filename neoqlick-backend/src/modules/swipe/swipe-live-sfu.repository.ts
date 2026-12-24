@@ -383,6 +383,15 @@ export class SwipeLiveSfuRepository {
     }));
   }
 
+  /** Which of these rooms are of a Live on air. */
+  async onAirAmong(ids: string[]): Promise<Set<string>> {
+    const rows = await this.prisma.swipeLiveStream.findMany({
+      where: { id: { in: ids }, status: 'LIVE' },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
+  }
+
   /** One Live on air, read again (a host token may have replaced the identity since the list). */
   async activeSfuStream(id: string): Promise<ActiveSfuStream | null> {
     const row = await this.prisma.swipeLiveStream.findFirst({

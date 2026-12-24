@@ -80,6 +80,13 @@ function connect(role: 'host' | 'viewer' = 'viewer', first = role === 'host') {
 
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const socket = (n: number) => FakeSocket.all[n]!;
+/** Time goes by with a server that answers: it says something every 5 seconds. */
+async function advanceHeard(ms: number) {
+  for (let left = ms; left > 0; left -= 5_000) {
+    FakeSocket.all.at(-1)!.says({ type: 'beat' });
+    await advance(Math.min(left, 5_000));
+  }
+}
 
 /** A page that watches: the chat is in and the video plays. */
 async function onAir(role: 'host' | 'viewer' = 'viewer') {
@@ -168,11 +175,65 @@ describe('the connection to a Live', () => {
     expect(rooms[0]!.closed).toBe(false);
   });
 
-  it('an API that sends no beat is never taken for silent', async () => {
+  it('a chat that never said a word is as silent as one that stopped', async () => {
     await onAir();
-    await advance(120_000);
-    expect(askTicket).toHaveBeenCalledTimes(1);
-    expect(chat).toEqual([true]);
+    await advance(20_000);
+    expect(socket(0).closed).toBe(true);
+    expect(chat).toEqual([true, false]);
+    await advance(LIVE_RETRY_WAITS_MS[0]);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('a socket that never opens is given up, and another one is tried', async () => {
+    connect();
+    await advance(0);
+    rooms[0]!.events.onState('live');
+    await advance(20_000 + LIVE_RETRY_WAITS_MS[0]);
+    expect(socket(0).closed).toBe(true);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(rooms).toHaveLength(1);
+  });
+
+  it('a chat that does not come back is tried for ever: the video works', async () => {
+    await onAir();
+    askTicket.mockRejectedValue(new Error('offline'));
+    socket(0).dies(1006);
+    await advance(10 * 60_000);
+    expect(ends).toEqual([]);
+    expect(rooms[0]!.closed).toBe(false);
+    // The waits grow to 20 seconds and stay there.
+    const tried = askTicket.mock.calls.length;
+    await advance(60_000);
+    expect(askTicket.mock.calls.length - tried).toBe(3);
+    askTicket.mockResolvedValue({ ok: true, ticket: ticket(9) });
+    await advance(20_000);
+    socket(1).opens();
+    socket(1).says({ type: 'ready' });
+    expect(chat).toEqual([true, false, true]);
+  });
+
+  it('a restart of the API longer than its time does not end a Live whose video works', async () => {
+    await onAir();
+    askTicket.mockRejectedValue(new Error('offline'));
+    socket(0).dies(1012);
+    await advance(10 * 60_000);
+    expect(ends).toEqual([]);
+  });
+
+  it('a video lost while the chat waits for its try has all its tries, from the first wait', async () => {
+    await onAir();
+    askTicket.mockRejectedValue(new Error('offline'));
+    socket(0).dies(1006);
+    await advance(5 * 60_000 + 1);
+    const tried = askTicket.mock.calls.length;
+    rooms[0]!.events.onLost('dropped');
+    await advance(LIVE_RETRY_WAITS_MS[0]);
+    expect(askTicket).toHaveBeenCalledTimes(tried + 1);
+    const rest = LIVE_RETRY_WAITS_MS.slice(1).reduce((sum, wait) => sum + wait, 0);
+    await advance(rest - 1);
+    expect(ends).toEqual([]);
+    await advance(1);
+    expect(ends).toEqual(['ended']);
   });
 
   it('a lost video comes back alone: the chat goes on', async () => {
@@ -199,7 +260,7 @@ describe('the connection to a Live', () => {
     await onAir();
     rooms[0]!.events.onState('reconnecting');
     rooms[0]!.events.onState('live');
-    await advance(120_000);
+    await advanceHeard(120_000);
     expect(askTicket).toHaveBeenCalledTimes(1);
     expect(ends).toEqual([]);
   });
@@ -208,21 +269,23 @@ describe('the connection to a Live', () => {
     await onAir();
     askTicket.mockResolvedValueOnce({ ok: false, reason: 'error' });
     socket(0).dies(1006);
+    rooms[0]!.events.onLost('dropped');
     await advance(LIVE_RETRY_WAITS_MS[0] + LIVE_RETRY_WAITS_MS[1]);
     socket(1).opens();
     socket(1).says({ type: 'ready' });
+    rooms[1]!.events.onState('live');
     expect(askTicket).toHaveBeenCalledTimes(3);
     await advance(10_000);
 
     askTicket.mockRejectedValue(new Error('offline'));
     socket(1).dies(1006);
+    rooms[1]!.events.onLost('dropped');
     const all = LIVE_RETRY_WAITS_MS.reduce((sum, wait) => sum + wait, 0);
     await advance(all - 1);
     expect(ends).toEqual([]);
     await advance(1);
     expect(ends).toEqual(['ended']);
     expect(askTicket).toHaveBeenCalledTimes(3 + LIVE_RETRY_WAITS_MS.length);
-    expect(rooms[0]!.closed).toBe(true);
   });
 
   it('a connection that opens and drops each time does not try for ever', async () => {

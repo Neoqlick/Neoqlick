@@ -184,10 +184,11 @@ describe('a viewer when the API restarts (1012)', () => {
     expect(FakeSocket.instances).toHaveLength(2);
   });
 
-  it('keeps trying for 3 minutes, past the usual tries, and then ends', async () => {
+  it('with the video lost too, keeps trying for 3 minutes, past the usual tries, and then ends', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.01);
     await watch();
     await act(async () => FakeSocket.instances[0]!.closedBy(1012));
+    await act(async () => rooms[0]!.events.onLost('dropped'));
     // The API is still down: every ticket fails.
     ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
     await advance(100_000);
@@ -198,9 +199,25 @@ describe('a viewer when the API restarts (1012)', () => {
     expect(text()).not.toContain('viewer.reconnecting');
   });
 
+  it.each([1012, 1006])('while the video works, a chat lost (%i) never ends it', async (code) => {
+    await watch();
+    await act(async () => FakeSocket.instances[0]!.closedBy(code));
+    ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
+    await advance(10 * 60_000);
+    expect(text()).toContain('viewer.reconnecting');
+    expect(text()).not.toContain('viewer.ended');
+    expect(rooms[0]!.close).not.toHaveBeenCalled();
+    ticketAction.mockResolvedValue({ ok: true, ticket: TICKET });
+    await advance(20_000);
+    await act(async () => FakeSocket.instances.at(-1)!.serverSays({ type: 'ready' }));
+    expect(text()).not.toContain('viewer.reconnecting');
+    expect(rooms).toHaveLength(1);
+  });
+
   it('without a deploy the same failures end the Live after about a minute', async () => {
     await watch();
     await act(async () => FakeSocket.instances[0]!.closedBy(1006));
+    await act(async () => rooms[0]!.events.onLost('dropped'));
     ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
     await advance(50_000);
     expect(text()).toContain('viewer.reconnecting');
@@ -273,11 +290,21 @@ describe('a host when the API restarts (1012)', () => {
     ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
     await goLive();
     await act(async () => FakeSocket.instances[0]!.closedBy(1012));
+    await act(async () => rooms[0]!.events.onLost('dropped'));
     await advance(100_000);
     expect(ticketAction.mock.calls.length).toBeGreaterThan(LIVE_RETRY_WAITS_MS.length + 6);
     expect(text()).toContain('studio.reconnecting');
     await advance(90_000);
     expect(text()).not.toContain('studio.reconnecting');
+  });
+
+  it('stays on air with its chat down for as long as the video goes out', async () => {
+    ticketAction.mockResolvedValue({ ok: false, reason: 'error' });
+    await goLive();
+    await act(async () => FakeSocket.instances[0]!.closedBy(1012));
+    await advance(10 * 60_000);
+    expect(text()).toContain('studio.reconnecting');
+    expect(rooms[0]!.close).not.toHaveBeenCalled();
   });
 
   it.each(['gone', 'kicked'] as const)(
