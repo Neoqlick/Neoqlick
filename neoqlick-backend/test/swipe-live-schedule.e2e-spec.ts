@@ -481,8 +481,8 @@ describe('Scheduled Lives (e2e)', () => {
       const bodies: unknown[] = [];
       for (const id of [randomUUID(), own.id, blocked.id, away.id, linked.id]) {
         const res = await remind(viewer, id).expect(404);
-        // `instance` is the address that the caller asked for: it is told nothing by it.
-        bodies.push({ ...res.body, instance: undefined });
+        // The address that was asked and the request's own number differ always and tell nothing.
+        bodies.push({ ...res.body, instance: undefined, requestId: undefined });
       }
       expect(new Set(bodies.map((body) => JSON.stringify(body))).size).toBe(1);
       expect(await prisma.swipeLiveReminder.count({ where: { userId: viewer.id } })).toBe(0);
