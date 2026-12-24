@@ -57,6 +57,8 @@ const seatHeldUntil = (now: Date) => new Date(now.getTime() + SFU_SEAT_HOLD_MS);
 export class SwipeLiveSfuService {
   private readonly logger = new Logger(SwipeLiveSfuService.name);
   private ender: Ender | null = null;
+  /** The first reconcile, of those in a row until now, that the SFU did not answer. */
+  private silentSince: Date | null = null;
 
   constructor(
     private readonly config: AppConfigService,
@@ -316,6 +318,11 @@ export class SwipeLiveSfuService {
 
   // ---- Sweep and reconcile -----------------------------------------------------------------------
 
+  /** For how long (ms) the SFU has not answered; 0 when it does. */
+  silentFor(now: Date): number {
+    return this.silentSince ? now.getTime() - this.silentSince.getTime() : 0;
+  }
+
   /**
    * The minute job and the boot: makes the database agree with the SFU (K12, K13), removes what must
    * not be there (kicked, unknown, no longer allowed), applies the host's grace (T1, T2) and prunes.
@@ -339,8 +346,10 @@ export class SwipeLiveSfuService {
       listed = await rooms.listRooms();
     } catch (error) {
       this.logger.warn(`SFU rooms could not be listed: ${String(error)}`);
+      this.silentSince ??= now;
       return;
     }
+    this.silentSince = null;
     const byName = new Map(listed.map((room) => [room.name, room]));
     const active = await this.repository.activeSfuStreams();
     const activeIds = new Set(active.map((row) => row.id));
@@ -394,7 +403,9 @@ export class SwipeLiveSfuService {
     const row = (await this.repository.activeSfuStream(listedRow.id)) ?? listedRow;
     const attendance = await this.repository.attendanceOfStream(row.id);
     const known = new Map(attendance.map((a) => [a.identity, a]));
-    const userIds = attendance.map((a) => a.userId);
+    // Those in the room, not everyone who came by since the start: a Live may last all day.
+    const identities = new Set(participants.map((p) => p.identity));
+    const userIds = attendance.filter((a) => identities.has(a.identity)).map((a) => a.userId);
     const people = await this.live.allowedViewers(userIds, now);
     const blocked = await this.live.blockedAmong(row.hostId, userIds);
 
@@ -433,7 +444,14 @@ export class SwipeLiveSfuService {
     const seats = { room: row.id, listedAt, roomEndsAt: until, now };
     await this.capacity.syncRoom({ ...seats, kind: 'LIVE_VIEWER', present: [...stay] });
     // A Live has no limit of duration: whoever is in the room keeps their seat, the host too.
-    await this.capacity.renew(row.id, host ? [host.identity, ...stay] : [...stay], until);
+    const here = host ? [host.identity, ...stay] : [...stay];
+    for (const identity of await this.capacity.renew(row.id, here, until)) {
+      // They are in already: with the budget full they stay, and the next round asks again.
+      const kind = identity === host?.identity ? 'LIVE_PUBLISHER' : 'LIVE_VIEWER';
+      if (await this.capacity.reserve(row.id, identity, kind, now)) {
+        await this.capacity.confirmJoined(row.id, identity, until, now);
+      }
+    }
     return { changed: to !== null, row };
   }
 }

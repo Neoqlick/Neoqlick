@@ -103,6 +103,8 @@ export function LiveStudio({
   const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const askUprightRef = useRef<() => void>(() => undefined);
   const camOffRef = useRef(false);
+  /** The host's own choice. The camera can also be off because it was lost: see `camOffRef`. */
+  const hostOffRef = useRef(false);
   /** The camera a flip replaces, until the broadcast lets it go: the camera button acts on it too. */
   const outgoingRef = useRef<MediaStreamTrack[]>([]);
   const micOffRef = useRef(false);
@@ -278,7 +280,7 @@ export function LiveStudio({
     const previousFacing = facingMode;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
     const before = current.getVideoTracks()[0];
-    // A camera that was lost, not turned off by the person: the new one starts on.
+    // A camera that was lost: the new one starts on, unless the person had turned it off.
     const lost = !before || before.readyState === 'ended';
     const shownDevice = before?.getSettings?.().deviceId;
     setSwitchingCam(true);
@@ -303,7 +305,7 @@ export function LiveStudio({
         setError(tRef.current('errors.flipFailed'));
         return;
       }
-      if (lost) setCameraOff(false);
+      if (lost) setCameraOff(hostOffRef.current);
       const installed = await installVideoTrack(current, result.track);
       if (!installed) return;
       if (result.restored) setError(tRef.current('errors.flipFailed'));
@@ -432,6 +434,7 @@ export function LiveStudio({
         track.stop();
         return;
       }
+      hostOffRef.current = false;
       setCameraOff(false);
       if (!(await installVideoTrack(current, track))) return;
     } catch (error) {
@@ -459,6 +462,7 @@ export function LiveStudio({
       void reopenCamera();
       return;
     }
+    hostOffRef.current = next;
     setCameraOff(next);
   }
 

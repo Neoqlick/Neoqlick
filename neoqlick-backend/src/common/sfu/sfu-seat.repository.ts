@@ -175,13 +175,20 @@ export class SfuSeatRepository {
   /**
    * The seats of the people who are in the room count until `until`. For rooms without an end of
    * their own: called on every reconcile, it never shortens a seat nor brings back a released one.
+   * Returns who has no seat: a leave and a join that crossed, or rows pruned in a long failure.
    */
-  async renew(room: string, present: string[], until: Date): Promise<void> {
-    if (present.length === 0) return;
+  async renew(room: string, present: string[], until: Date): Promise<string[]> {
+    if (present.length === 0) return [];
     await this.prisma.sfuSeat.updateMany({
       where: { room, releasedAt: null, identity: { in: present }, expiresAt: { lt: until } },
       data: { expiresAt: until },
     });
+    const seated = await this.prisma.sfuSeat.findMany({
+      where: { room, releasedAt: null, identity: { in: present } },
+      select: { identity: true },
+    });
+    const held = new Set(seated.map((seat) => seat.identity));
+    return present.filter((identity) => !held.has(identity));
   }
 
   /** Rows that stopped counting before `before` (released or expired). */

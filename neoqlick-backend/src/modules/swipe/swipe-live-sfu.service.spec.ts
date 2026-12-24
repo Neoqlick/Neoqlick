@@ -34,6 +34,8 @@ function claims(jwt: string) {
   return payload;
 }
 
+const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+
 function setup(over: { configured?: boolean } = {}) {
   const rooms = {
     createRoom: vi.fn(async () => ({ sid: 'RM_1', creationTime: 1_000n })),
@@ -80,7 +82,7 @@ function setup(over: { configured?: boolean } = {}) {
     release: vi.fn(async () => undefined),
     releaseRoom: vi.fn(async () => undefined),
     syncRoom: vi.fn(async () => undefined),
-    renew: vi.fn(async () => undefined),
+    renew: vi.fn(async () => [] as string[]),
     prune: vi.fn(async () => undefined),
   };
   const config = {
@@ -553,6 +555,42 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
       ['h_host', 'v_ok'],
       new Date(NOW.getTime() + SFU_SEAT_HOLD_MS),
     );
+  });
+
+  it('someone in the room without a seat takes one, and only who is there is looked up', async () => {
+    const t = setup();
+    const row = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    t.rooms.listParticipants.mockResolvedValue([
+      { identity: 'h_host', tracks: [{}] },
+      { identity: 'v_ok', tracks: [] },
+    ]);
+    t.repository.attendanceOfStream.mockResolvedValue([
+      rowOf('u-ok', 'v_ok'),
+      rowOf('u-left', 'v_left'),
+    ]);
+    t.capacity.renew.mockResolvedValue(['h_host', 'v_ok']);
+    await t.service.reconcile(NOW);
+    expect(t.live.allowedViewers).toHaveBeenCalledWith(['u-ok'], NOW);
+    expect(t.capacity.reserve.mock.calls).toEqual([
+      [ROOM, 'h_host', 'LIVE_PUBLISHER', NOW],
+      [ROOM, 'v_ok', 'LIVE_VIEWER', NOW],
+    ]);
+    expect(t.capacity.confirmJoined).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts for how long the SFU has not answered', async () => {
+    const t = setup();
+    t.rooms.listRooms.mockRejectedValue(new Error('down'));
+    expect(t.service.silentFor(at(0))).toBe(0);
+    await t.service.reconcile(at(0));
+    await t.service.reconcile(at(3));
+    expect(t.service.silentFor(at(5))).toBe(5 * 60_000);
+    t.rooms.listRooms.mockResolvedValue([]);
+    await t.service.reconcile(at(6));
+    expect(t.service.silentFor(at(7))).toBe(0);
   });
 
   it('a host who left an ON_AIR room goes HOST_AWAY', async () => {

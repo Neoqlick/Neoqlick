@@ -91,7 +91,10 @@ export class SfuCapacityService {
     return this.seats.syncRoom(input);
   }
 
-  /** Whoever is in the room keeps their seat until `until`, however long the room lasts. */
+  /**
+   * Whoever is in the room keeps their seat until `until`, however long the room lasts. Returns who
+   * is there without one.
+   */
   renew(room: string, present: string[], until: Date) {
     return this.seats.renew(room, present, until);
   }

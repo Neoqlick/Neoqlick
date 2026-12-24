@@ -72,15 +72,20 @@ function openRoom(
   onError: (error: unknown) => void,
 ) {
   const state = { over: false };
+  let finish = () => {};
+  /** Settles when the room is over: a connection that closed may never answer what was asked of it. */
+  const ended = new Promise<void>((resolve) => (finish = resolve));
   const lose = (why: LiveMediaLoss) => {
     if (state.over) return;
     state.over = true;
+    finish();
     events.onLost(why);
   };
   room.on(RoomEvent.Disconnected, (reason) => lose(lossOf(reason)));
   // `false`: LiveKit stops the local tracks by default, and the camera must outlive a lost room.
   const leave = () => void room.disconnect(false);
   return {
+    ended,
     get over() {
       return state.over;
     },
@@ -102,6 +107,7 @@ function openRoom(
     },
     close() {
       state.over = true;
+      finish();
       leave();
     },
   };
@@ -304,7 +310,8 @@ export function broadcastLive(
     async replaceVideo(track) {
       next = track;
       if (!ready || healing) return;
-      await camera?.replaceTrack(track, true);
+      await Promise.race([camera?.replaceTrack(track, true), session.ended]);
+      if (session.over) return;
       if (next === track) next = null;
       // LiveKit mutes a camera that the system took away: the new one starts as the host has it.
       if (!healing) await mute();

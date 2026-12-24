@@ -233,6 +233,25 @@ describe('sending a Live', () => {
     expect(room().localParticipant.publishTrack).toHaveBeenCalledTimes(2);
   });
 
+  it('a flip under way ends with its room, by a loss or by leaving', async () => {
+    for (const finish of [
+      (cast: ReturnType<typeof start>) => cast.close(),
+      () => room().emit('disconnected'),
+    ]) {
+      const cast = start();
+      await flush();
+      // A connection that closes under it may never answer.
+      sent(Track.Source.Camera).replaceTrack.mockImplementationOnce(() => new Promise(() => {}));
+      let done = false;
+      void cast.replaceVideo(raw('video', 'back')).then(() => (done = true));
+      await flush();
+      expect(done).toBe(false);
+      finish(cast);
+      await flush();
+      expect(done).toBe(true);
+    }
+  });
+
   it('a flip made while the first camera is being published is not lost', async () => {
     let publish = () => {};
     lk.Room.publish = () => new Promise((resolve) => (publish = resolve));

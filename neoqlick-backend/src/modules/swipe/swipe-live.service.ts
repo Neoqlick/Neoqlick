@@ -40,6 +40,7 @@ import {
 } from './swipe-live.repository.js';
 import type { StartLiveInput } from './swipe-live.schemas.js';
 import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
+import { SFU_SILENCE_MS } from './swipe-live-sfu.rules.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { LiveAfterReport } from './swipe-emails.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
@@ -483,9 +484,23 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         });
         continue;
       }
-      // An SFU Live follows the media (the reconcile below), not the chat socket.
-      if (row.sfuRoom) continue;
       const room = roomOf.get(row.id);
+      if (row.sfuRoom) {
+        // It follows the media (the reconcile below), not the chat socket, while the SFU answers.
+        const gone = Math.max(
+          this.bootAt,
+          room?.hostLastDisconnectAt ?? 0,
+          row.startedAt.getTime(),
+        );
+        if (
+          !room?.hostConnected &&
+          this.sfu.silentFor(now) >= SFU_SILENCE_MS &&
+          nowMs - gone >= SFU_SILENCE_MS
+        ) {
+          await this.endStreamSafely(row.id, 'host-left', { now });
+        }
+        continue;
+      }
       if (room?.hostConnected) continue;
       const away = room?.hostLastDisconnectAt ?? null;
       const since = Math.max(this.bootAt, away ?? 0);

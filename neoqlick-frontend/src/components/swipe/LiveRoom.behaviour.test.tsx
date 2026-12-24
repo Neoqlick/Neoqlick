@@ -618,6 +618,43 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(buttonWith('Swipe.live.studio.camOff')).toBeDefined();
   });
 
+  it('a camera the host turned off and the system then took stays off after a flip', async () => {
+    await hostWithViewers(['v1']);
+    await act(async () => buttonWith('Swipe.live.studio.camOff')!.click());
+    Object.assign(videoTrack, { readyState: 'ended' });
+    const next = track('video', 'rear');
+    gum.mockResolvedValueOnce(stream(next));
+    await act(async () => flipButton().click());
+    expect((rooms[0]!.source as LiveSource).isOff('video')).toBe(true);
+    expect(next.enabled).toBe(false);
+    expect(buttonWith('Swipe.live.studio.camOn')).toBeDefined();
+  });
+
+  it('a camera the host turned off stays off after a flip that failed and one that works', async () => {
+    await hostWithViewers(['v1']);
+    await act(async () => buttonWith('Swipe.live.studio.camOff')!.click());
+    for (let i = 0; i < 3; i += 1) gum.mockRejectedValueOnce(busy());
+    await act(async () => flipButton().click());
+    const next = track('video', 'rear');
+    gum.mockResolvedValueOnce(stream(next));
+    Object.assign(videoTrack, { readyState: 'ended' });
+    await act(async () => flipButton().click());
+    expect((rooms[0]!.source as LiveSource).isOff('video')).toBe(true);
+    expect(next.enabled).toBe(false);
+  });
+
+  it('a camera that was lost while on is on after a flip', async () => {
+    await hostWithViewers(['v1']);
+    for (let i = 0; i < 3; i += 1) gum.mockRejectedValueOnce(busy());
+    await act(async () => flipButton().click());
+    Object.assign(videoTrack, { readyState: 'ended' });
+    const next = track('video', 'rear');
+    gum.mockResolvedValueOnce(stream(next));
+    await act(async () => flipButton().click());
+    expect((rooms[0]!.source as LiveSource).isOff('video')).toBe(false);
+    expect(next.enabled).toBe(true);
+  });
+
   it('turning a working camera off and on again only toggles it, without opening a new one', async () => {
     await hostWithViewers(['v1']);
     const calls = gum.mock.calls.length;

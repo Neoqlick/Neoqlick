@@ -177,8 +177,9 @@ describe('SFU seats and revocations (e2e)', () => {
     }
     await capacity.confirmJoined(room('renew'), 'v_later', at(900), NOW);
     await capacity.release(room('renew'), 'v_left', at(10));
-    await capacity.renew(room('renew'), [], at(500));
-    await capacity.renew(room('renew'), ['v_long', 'v_later', 'v_left'], at(500));
+    expect(await capacity.renew(room('renew'), [], at(500))).toEqual([]);
+    const without = await capacity.renew(room('renew'), ['v_long', 'v_later', 'v_left'], at(500));
+    expect(without).toEqual(['v_left']);
     const rows = await prisma.sfuSeat.findMany({
       where: { room: room('renew') },
       orderBy: { identity: 'asc' },
