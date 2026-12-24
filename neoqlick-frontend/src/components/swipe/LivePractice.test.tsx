@@ -377,6 +377,7 @@ describe('"Go live"', () => {
     await say({ type: 'ready', practice: false, viewers: [] });
     expect(host.querySelector('[class*="liveBadge"]')).not.toBeNull();
     expect(byName('viewer.leave')).toBeDefined();
+    expect(text()).not.toContain('Swipe.live.errors.generic');
   });
 
   it('hears that it is on air from a "ready" while the answer of "Go live" has not come', async () => {

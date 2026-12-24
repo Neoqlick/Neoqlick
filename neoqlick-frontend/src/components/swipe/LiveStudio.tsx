@@ -228,6 +228,8 @@ export function LiveStudio({
   /** The room is on air: final for the page. A card, when there is one, is what the API says now. */
   function settleLive(card?: LiveCard) {
     setPhase('live');
+    // The error of an answer that was lost is not true any more.
+    setError(null);
     if (card) setStream({ ...card, mine: true });
   }
 
@@ -391,10 +393,7 @@ export function LiveStudio({
     if (unmountedRef.current || phaseNow() === 'live') return;
     if (card.ok) {
       if (card.stream.practice === true) setPhase('practice');
-      else {
-        setError(null);
-        settleLive(card.stream);
-      }
+      else settleLive(card.stream);
     } else if (card.gone) finish();
     else setPhase('unsure');
   }
