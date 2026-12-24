@@ -2542,7 +2542,7 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
     }
   });
 
-  it('M27 a naming that is being unwritten stops waiting when the room closes, and leaves no timer', async () => {
+  it('M27 a naming that is being unwritten stops waiting when the room closes, tries once more, and leaves no timer', async () => {
     const t = setup();
     const host = await host4(t);
     const a = await viewer4(t, 'a');
@@ -2557,7 +2557,30 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
     await flush();
     expect(vi.getTimerCount()).toBeLessThanOrEqual(idle);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(t.live.unnameModerator).toHaveBeenCalledTimes(1);
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(2);
+  });
+
+  it('M27 a write that fails after the room closed waits for nothing: one last try and no timer', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await name(host, a);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const idle = vi.getTimerCount();
+    const slow: { fail?: (error: Error) => void } = {};
+    t.live.unnameModerator.mockReturnValueOnce(
+      new Promise<undefined>((_, reject) => {
+        slow.fail = reject;
+      }),
+    );
+    t.live.unnameModerator.mockRejectedValue(new Error('down'));
+    await name(host, a, false);
+    t.hooks().forceEnd(STREAM, 'ended');
+    await flush();
+    slow.fail?.(new Error('down'));
+    await flush();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(idle);
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(2);
   });
 
   it('M28 when the stage cannot be read, a moderator is told UNAVAILABLE for a removal and for the switch', async () => {

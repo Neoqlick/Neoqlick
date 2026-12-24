@@ -66,6 +66,7 @@ export class SwipeLiveRoomService implements OnModuleDestroy {
   private readonly logger = new Logger(SwipeLiveRoomService.name);
   /** The pauses between tries of a write, by room: each can be cut short, and none outlives its room. */
   private readonly pauses = new Map<LiveRoom, Set<() => void>>();
+  private stopping = false;
   private sink: RoomSink | null = null;
 
   constructor(
@@ -75,10 +76,11 @@ export class SwipeLiveRoomService implements OnModuleDestroy {
   ) {}
 
   onModuleDestroy(): void {
+    this.stopping = true;
     for (const room of this.pauses.keys()) this.roomClosed(room);
   }
 
-  /** The room is over: a write waiting between tries stops waiting and stops trying. */
+  /** The room is over: a write waiting between tries stops waiting and tries once more. */
   roomClosed(room: LiveRoom): void {
     for (const cut of this.pauses.get(room) ?? []) cut();
     this.pauses.delete(room);
@@ -86,18 +88,19 @@ export class SwipeLiveRoomService implements OnModuleDestroy {
 
   /** Waits; false when the room closed or the API stopped meanwhile. No timer is left behind. */
   private pause(room: LiveRoom, ms: number): Promise<boolean> {
+    // The write that failed may have ended after the room did: nobody would cut this one.
+    if (this.stopping || !this.out.isOpen(room)) return Promise.resolve(false);
     return new Promise((resolve) => {
       const cuts = this.pauses.get(room) ?? new Set<() => void>();
       this.pauses.set(room, cuts);
-      const timer = setTimeout(() => {
-        cuts.delete(cut);
-        resolve(true);
-      }, ms);
-      const cut = (): void => {
+      const end = (waited: boolean): void => {
         clearTimeout(timer);
         cuts.delete(cut);
-        resolve(false);
+        if (cuts.size === 0) this.pauses.delete(room);
+        resolve(waited);
       };
+      const timer = setTimeout(() => end(true), ms);
+      const cut = (): void => end(false);
       cuts.add(cut);
     });
   }
@@ -654,7 +657,8 @@ export class SwipeLiveRoomService implements OnModuleDestroy {
           this.logger.error(`Swipe Live unnaming could not be written: ${errorKind(error)}`);
           return;
         }
-        if (!(await this.pause(room, WRITE_PAUSE_MS * attempt))) return;
+        // No more waiting (the room closed or the API stops): one last try, now.
+        if (!(await this.pause(room, WRITE_PAUSE_MS * attempt))) attempt = WRITE_ATTEMPTS - 1;
       }
     }
   }
