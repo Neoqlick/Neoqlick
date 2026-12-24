@@ -234,7 +234,7 @@ describe('the practice', () => {
     expect(line()).toBe('Swipe.live.practice.nobody');
   });
 
-  it('has no LIVE, viewers, comments or guests, and a column of microphone, camera, turn camera and end', async () => {
+  it('has no LIVE, viewers, comments or guests, and a column of microphone, camera and turn camera', async () => {
     await practise();
     expect(host.querySelector('[class*="liveBadge"]')).toBeNull();
     expect(host.querySelector('[class*="viewerPill"]')).toBeNull();
@@ -243,8 +243,12 @@ describe('the practice', () => {
       'Swipe.live.studio.muteMic',
       'Swipe.live.studio.camOff',
       'Swipe.live.studio.flipCam',
-      'Swipe.live.practice.end',
     ]);
+    // No red button: the close button on top is the one way out, and says what it does.
+    expect(byName('studio.end')).toBeUndefined();
+    expect(host.querySelector('[data-live-top] button')!.getAttribute('aria-label')).toBe(
+      'Swipe.live.practice.end',
+    );
     // The foot has the declaration and "Go live".
     expect(text()).toContain('Swipe.live.studio.declaration');
     expect(byName('practice.goLive')).toBeDefined();
@@ -253,6 +257,7 @@ describe('the practice', () => {
   it('ends at once, with nothing to confirm, and says "Practice ended"', async () => {
     await practise();
     await press(byName('practice.end'));
+    expect(byName('practice.end')).toBeUndefined();
     expect(end).toHaveBeenCalledExactlyOnceWith('en', ID);
     expect(dialog()).toBeNull();
     expect(host.querySelector('h1')!.textContent).toBe('Swipe.live.practice.ended');
@@ -284,9 +289,19 @@ describe('"Go live"', () => {
     expect(getUserMedia.mock.calls.length).toBe(camerasBefore);
     expect(room.opened).toBe(1);
     expect(FakeSocket.made).toBe(1);
-    // Ending now is the Live's: a sheet that asks, and the Live's words after.
+    // Ending now is the Live's: the red button is back, and it and the close ask first.
+    expect(byName('practice.end')).toBeUndefined();
+    expect(byName('viewer.leave')).toBeDefined();
     await press(byName('studio.end'));
     expect(dialog()).not.toBeNull();
+  });
+
+  it('does not lose the focus when the foot and the column change', async () => {
+    await practise();
+    await press(byName('practice.goLive'));
+    expect(byName('practice.goLive')).toBeUndefined();
+    expect(host.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(host.querySelector('[data-live-layer]'));
   });
 
   it('is final with the socket’s word, and an older "ready" does not bring the sentence back', async () => {

@@ -214,6 +214,17 @@ export function LiveStudio({
     for (const event of events) document.addEventListener(event, hear, true);
   }
 
+  // "Go live" took the button that had the focus away with the foot: the room has it, so a
+  // keyboard or a screen reader stays where the Live is.
+  const wasPractising = useRef(false);
+  useEffect(() => {
+    const was = wasPractising.current;
+    wasPractising.current = practising;
+    if (!was || practising) return;
+    const layer = document.querySelector<HTMLElement>('[data-live-layer]');
+    if (layer && !layer.contains(document.activeElement)) layer.focus({ preventScroll: true });
+  }, [practising]);
+
   /** The room is on air: final for the page. A card, when there is one, is what the API says now. */
   function settleLive(card?: LiveCard) {
     setPhase('live');
@@ -818,7 +829,7 @@ export function LiveStudio({
             // Nothing is at stake in a practice: it ends at once.
             onClick={() => (practising ? void handleEnd() : setSheet('end'))}
             aria-haspopup={practising ? undefined : 'dialog'}
-            aria-label={t('viewer.leave')}
+            aria-label={practising ? t('practice.end') : t('viewer.leave')}
           >
             <Icon name="close" size="lg" />
           </Button>
@@ -897,17 +908,18 @@ export function LiveStudio({
             <Icon name={chat.commentsOn ? 'chat' : 'chatOff'} size="lg" />
           </Button>
         ) : null}
-        <Button
-          variant="danger"
-          iconOnly
-          disabled={practising && ending}
-          onClick={() => (practising ? void handleEnd() : setSheet('end'))}
-          aria-haspopup={practising ? undefined : 'dialog'}
-          aria-label={practising ? t('practice.end') : t('studio.end')}
-          title={practising ? t('practice.end') : t('studio.end')}
-        >
-          <Icon name="stop" size="lg" />
-        </Button>
+        {practising ? null : (
+          <Button
+            variant="danger"
+            iconOnly
+            onClick={() => setSheet('end')}
+            aria-haspopup="dialog"
+            aria-label={t('studio.end')}
+            title={t('studio.end')}
+          >
+            <Icon name="stop" size="lg" />
+          </Button>
+        )}
       </div>
       {practising ? (
         <LivePracticeFoot declaration={t('studio.declaration')}>

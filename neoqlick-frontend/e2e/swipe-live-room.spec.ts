@@ -892,15 +892,17 @@ test('a practice is seen by nobody, and "Go live" puts the same picture on air f
       Object.assign(video, { e2eMark: true });
     });
 
-    await test.step('a practice says that nobody can see it, and has four buttons in its column', async () => {
+    await test.step('a practice says that nobody can see it, and has three buttons in its column and the close on top', async () => {
       await hostPage.getByRole('button', { name: 'Más' }).click();
       await hostPage
         .getByRole('dialog', { name: 'Más' })
         .getByRole('button', { name: 'Ensayo' })
         .click();
       await expect(hostPage.getByText('Nadie puede verte')).toBeVisible();
-      await expect(hostPage.locator('[data-live-controls] button')).toHaveCount(4);
+      await expect(hostPage.locator('[data-live-controls] button')).toHaveCount(3);
+      // The close button on top is the one way out, and the red one is not there.
       await expect(hostPage.getByRole('button', { name: 'Terminar el ensayo' })).toBeVisible();
+      await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toHaveCount(0);
       // No LIVE, no viewers, no comment box.
       await expect(
         hostPage.locator('[data-live-top]').getByText('DIRECTO', { exact: true }),
@@ -936,6 +938,9 @@ test('a practice is seen by nobody, and "Go live" puts the same picture on air f
       await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
       await expect(hostPage.getByText('Nadie puede verte')).toHaveCount(0);
       await expect(hostPage.getByLabel('Escribe un comentario…')).toBeVisible();
+      await expect(hostPage.getByRole('button', { name: 'Terminar el ensayo' })).toHaveCount(0);
+      // The focus is in the room, not lost with the button that went.
+      await expect(layer(hostPage)).toBeFocused();
       // The same element, the same track, and a picture that was never restarted.
       const same = await hostPage
         .locator('video')
