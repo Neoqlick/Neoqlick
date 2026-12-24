@@ -1,8 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
-import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
-import { LIVE_OFF_BUTTON_MS, liveGrid, type LiveTileInfo, type StageAsk } from '@/lib/live-stage';
+import { LIVE_OFF_BUTTON_MS, type LiveTileInfo, type StageAsk } from '@/lib/live-stage';
 import { LiveSheet, LiveVideo, type VideoRef } from './LiveRoomParts';
 import styles from './LiveRoom.module.css';
 
@@ -35,7 +34,7 @@ const firstLetter = (name: string) => Array.from(name.trim())[0]?.toUpperCase() 
 
 /**
  * The frame divided into one tile per person: the host first, then the guests, with a 2 px gap and
- * square corners, each picture covering its tile. A guest's name is a small pill at the tile's top
+ * square corners, each picture covering its tile. A guest's name is a small pill at the tile's bottom
  * left; nothing else is drawn over a picture. One tile is the whole frame, as it always was.
  */
 export function LiveTiles({
@@ -49,8 +48,6 @@ export function LiveTiles({
   hostStatus,
 }: LiveTilesProps) {
   const t = useTranslations('Swipe.live');
-  const tv = useTranslations('Swipe');
-  const grid = liveGrid(tiles.length);
   const many = tiles.length > 1;
   const [chosen, setChosen] = useState<number | null>(null);
   // "Off camera" goes by itself, and with the guest it belongs to.
@@ -62,16 +59,8 @@ export function LiveTiles({
   }, [shown]);
 
   return (
-    <div
-      className={styles.tiles}
-      data-count={tiles.length}
-      style={{
-        gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))`,
-      }}
-    >
-      {tiles.map((tile, index) => {
-        const cell = grid.cells[index]!;
+    <div className={styles.tiles} data-count={tiles.length}>
+      {tiles.map((tile) => {
         const guest = tile.slot > 0;
         const canOff = guest && Boolean(onOff && tile.turn);
         return (
@@ -81,11 +70,6 @@ export function LiveTiles({
             className={styles.tile}
             aria-label={tile.nickname}
             data-slot={tile.slot}
-            data-top={cell.row === 1 || undefined}
-            style={{
-              gridColumn: `${cell.column} / span ${cell.columns}`,
-              gridRow: cell.row,
-            }}
             onClick={canOff ? () => setChosen(shown === tile.slot ? null : tile.slot) : undefined}
           >
             <LiveVideo
@@ -103,21 +87,8 @@ export function LiveTiles({
             ) : null}
             {guest ? (
               <div className={styles.pillRow}>
-                {canOff ? (
-                  <button
-                    type="button"
-                    className={`${styles.pill} ${styles.pillButton}`}
-                    aria-expanded={shown === tile.slot}
-                  >
-                    <span className={styles.pillName}>{tile.nickname}</span>
-                    {tile.verified ? <VerifiedBadge label={tv('verified')} /> : null}
-                  </button>
-                ) : (
-                  <span className={styles.pill}>
-                    <span className={styles.pillName}>{tile.nickname}</span>
-                  </span>
-                )}
                 {canOff && shown === tile.slot ? (
+                  // In the place of the name, in one line, for a few seconds.
                   <Button
                     variant="secondary"
                     size="sm"
@@ -131,7 +102,19 @@ export function LiveTiles({
                   >
                     {t('guest.off')}
                   </Button>
-                ) : null}
+                ) : canOff ? (
+                  <button
+                    type="button"
+                    className={`${styles.pill} ${styles.pillButton}`}
+                    aria-expanded="false"
+                  >
+                    <span className={styles.pillName}>{tile.nickname}</span>
+                  </button>
+                ) : (
+                  <span className={styles.pill}>
+                    <span className={styles.pillName}>{tile.nickname}</span>
+                  </span>
+                )}
               </div>
             ) : null}
             {!guest ? hostStatus : null}

@@ -371,19 +371,21 @@ export function LiveStudio({
   }
 
   const closeSheet = () => setSheet('none');
+  const people = tiles.tiles(
+    { nickname: nickname || stream.host.nickname, verified: stream.host.verified },
+    0,
+    !camera.camOff,
+  );
   return (
     <LiveLayer
       labelledBy={stream.title ? 'live-room-title' : ROOM_NAME_ID}
       step="room"
       hearts={chat.hearts}
+      crowded={people.length > 1}
       frame={
         <>
           <LiveTiles
-            tiles={tiles.tiles(
-              { nickname: nickname || stream.host.nickname, verified: stream.host.verified },
-              0,
-              !camera.camOff,
-            )}
+            tiles={people}
             // The host hears the guests; their own sound is the preview's, which is muted.
             muted={false}
             remoteRef={tiles.refFor}

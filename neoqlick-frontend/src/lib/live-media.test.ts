@@ -36,7 +36,22 @@ const lk = vi.hoisted(() => {
       if (this.known) this.serverMuted = muted;
     }
   }
-  class LocalVideoTrack extends LocalTrack {}
+  class LocalVideoTrack extends LocalTrack {
+    /** What the sender holds: the browser's encodings, as LiveKit leaves them after publishing. */
+    sender = {
+      encodings: [
+        { rid: 'q', scaleResolutionDownBy: 2.667 },
+        { rid: 'f', scaleResolutionDownBy: 1 },
+      ] as {
+        rid: string;
+        scaleResolutionDownBy: number;
+      }[],
+      getParameters() {
+        return { encodings: this.encodings };
+      },
+      setParameters: vi.fn(async (_parameters: unknown) => undefined),
+    };
+  }
   class LocalAudioTrack extends LocalTrack {}
   class Room {
     static all: Room[] = [];
@@ -116,6 +131,7 @@ import {
   broadcastLive,
   LIVE_ENCODING,
   LIVE_GUEST_ENCODING,
+  LIVE_GUEST_TOP_HEIGHT,
   liveVideoCodec,
   lossOf,
   slotOf,
@@ -822,6 +838,37 @@ describe('the guests of a Live in its room', () => {
       cast.sync();
       await flush();
       expect(published()).toHaveLength(2);
+    });
+
+    it('sends the top layer at 540x960 from the camera of 720x1280, with no new camera', async () => {
+      const cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      const camera = {
+        kind: 'video',
+        id: 'own-camera',
+        enabled: true,
+        getSettings: () => ({ width: 720, height: 1280 }),
+      };
+      source = {
+        ...makeSource(),
+        tracks: () => [camera, { kind: 'audio', id: 'own-mic', enabled: true }],
+      };
+      cast.sync();
+      await flush();
+      const held = room().published.get(Track.Source.Camera) as unknown as {
+        sender: {
+          encodings: { rid: string; scaleResolutionDownBy: number }[];
+          setParameters: ReturnType<typeof vi.fn>;
+        };
+      };
+      const top = held.sender.encodings.find((encoding) => encoding.rid === 'f')!;
+      expect(LIVE_GUEST_TOP_HEIGHT).toBe(960);
+      expect(top.scaleResolutionDownBy).toBeCloseTo(1280 / 960, 5);
+      expect(
+        held.sender.encodings.find((encoding) => encoding.rid === 'q')!.scaleResolutionDownBy,
+      ).toBeCloseTo(2.667, 3);
+      expect(held.sender.setParameters).toHaveBeenCalledOnce();
     });
 
     it('sends at once when the page already may', async () => {

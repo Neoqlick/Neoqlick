@@ -11,9 +11,10 @@
   --visible-top: 0px;
   --edge: var(--space-3);
   --frame-x: 0px;
-  --frame-y: 0px;
+  /* With guests on a phone held upright the pictures have a place of their own (`--pics-*`, below). */
+  --frame-y: var(--pics-y, 0px);
   --frame-w: 100vw;
-  --frame-h: var(--screen-h);
+  --frame-h: var(--pics-h, var(--screen-h));
 
   position: fixed;
   inset: 0;
@@ -54,13 +55,35 @@
 
 /* ---- The tiles: the frame divided between the host and up to three guests. ------------- */
 
-/* A 2 px gap of night between square tiles; the grid itself is set by the page (one to four). */
+/* A 2 px gap of night between square tiles. The tiles come in order (the host first, then the guests
+   by their place) and `data-count` says how many: this is where the whole division is, for a
+   phone held upright (here) and for the wide layout (in its own block below). One picture is the
+   whole frame. */
 .tiles {
   position: absolute;
   inset: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 2px;
   background: var(--color-night);
+}
+
+/* Upright: two side by side; the host on the left at full height with the guests one above the
+   other on the right; two by two. */
+.tiles[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tiles[data-count='3'],
+.tiles[data-count='4'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.tiles[data-count='3'] > :first-child {
+  grid-column: 1;
+  grid-row: 1 / span 2;
 }
 
 .tile {
@@ -95,21 +118,17 @@
   line-height: 1;
 }
 
-/* The guest's name: one line in a small pill at the top left of its tile, the only new thing over a
-   picture. On a phone the tiles at the top of the frame have the top bar over them, so it goes under. */
+/* The guest's name: one line in a small pill at the bottom left of its tile, the only thing over a
+   picture. */
 .pillRow {
   position: absolute;
   z-index: var(--z-raised);
   inset-inline-start: var(--space-2);
-  inset-block-start: var(--space-2);
+  inset-block-end: var(--space-2);
   display: flex;
   align-items: center;
   gap: var(--space-2);
   max-width: calc(100% - 2 * var(--space-2));
-}
-
-.tile[data-top] .pillRow {
-  inset-block-start: calc(var(--space-2) + env(safe-area-inset-top, 0px) + 44px + var(--space-3));
 }
 
 .pill {
@@ -153,8 +172,16 @@
   box-shadow: var(--ring-on-dark);
 }
 
-button.offButton {
+/* "Off camera" takes the place of the name: one line, never wrapped. */
+button.offButton.offButton {
+  display: inline-block;
   min-height: 44px;
+  max-width: 100%;
+  padding-block: 0;
+  overflow: hidden;
+  line-height: 44px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A horizontal source is shown whole. */
@@ -938,6 +965,95 @@ button.heartButton[data-pulse] {
   overflow-wrap: anywhere;
 }
 
+/* ---- A phone held upright with guests: the pictures have a place of their own and nothing is over
+   them. From top to bottom: the top bar in one line, the pictures, one row of round buttons, the
+   comments in a strip of fixed height, the comment box. The pictures take what is left and keep their
+   size whatever comes in the strip. With the keyboard open the strip and the box rise over them. --- */
+
+/* The opposite of the wide layout's query, with `max-` so that an older iPhone reads it too. */
+@media (max-width: 34.999rem), (max-width: 55.999rem) and (max-aspect-ratio: 1999/3000) {
+  .root[data-stage='many'] {
+    --bar-h: 44px;
+    --row-h: 44px;
+    --strip-h: 5.5rem;
+    --box-h: 44px;
+    --pics-y: calc(var(--space-2) + env(safe-area-inset-top, 0px) + var(--bar-h) + var(--space-2));
+    --pics-h: calc(
+      var(--screen-h) - var(--pics-y) - 3 * var(--space-2) - var(--row-h) - var(--strip-h) -
+        var(--box-h) - var(--edge) - env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  .root[data-stage='many'] .chrome {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--row-h) var(--strip-h) var(--box-h);
+  }
+
+  /* No shade over a picture, at the top or at the foot. */
+  .root[data-stage='many'] .chrome::before,
+  .root[data-stage='many'] .chrome::after {
+    content: none;
+  }
+
+  .root[data-stage='many'] .top {
+    grid-area: 1 / 1;
+  }
+
+  /* The title is not shown while there are guests; it still names the layer. */
+  .root[data-stage='many'] .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* What the host pinned, or an error: at the top of the strip, over the oldest comment. */
+  .root[data-stage='many'] .info {
+    grid-area: 4 / 1;
+    align-self: start;
+  }
+
+  .root[data-stage='many'] .controls,
+  .root[data-stage='many'][data-keyboard='open'] .controls {
+    grid-area: 3 / 1;
+    align-self: center;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .root[data-stage='many'] .comments {
+    /* Under what is pinned, which is over its first lines. */
+    z-index: var(--z-under);
+    grid-area: 4 / 1;
+    align-self: stretch;
+    max-height: none;
+    /* Beside nothing: a tap here is not a heart, and the list scrolls by itself. */
+    pointer-events: auto;
+  }
+
+  .root[data-stage='many'] .comments > :first-child {
+    margin-top: auto;
+  }
+
+  .root[data-stage='many'] .foot {
+    grid-area: 5 / 1;
+    height: var(--box-h);
+  }
+
+  /* A request or an invitation sits over the strip, never over a picture and never pushing one.
+     Solid: the comments under it must not show through its text. */
+  .root[data-stage='many'] .foot .stageLine {
+    position: absolute;
+    background: var(--color-grape);
+    inset-inline: 0;
+    inset-block-end: calc(100% + var(--space-2));
+  }
+}
+
 /* ---- Wide: a desktop, a tablet, a phone on its side. The whole 9:16 frame, the controls on its
    left, everything else in a column on its right. --------------------------------------------- */
 
@@ -1017,9 +1133,16 @@ button.heartButton[data-pulse] {
     grid-area: 5 / 3 / 6 / 4;
   }
 
-  /* The top bar is in the column beside the frame: nothing of it is over the tiles. */
-  .tile[data-top] .pillRow {
-    inset-block-start: var(--space-2);
+  /* The 9:16 frame: two pictures one above the other; the host across the top half with the two
+     guests side by side under it; two by two. */
+  .tiles[data-count='2'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .tiles[data-count='3'] > :first-child {
+    grid-column: 1 / span 2;
+    grid-row: 1;
   }
 
   .floatingBar {
@@ -1049,6 +1172,15 @@ button.heartButton[data-pulse] {
 
 /* A phone on its side: the column takes a little more, so the host's name is not squeezed out. */
 @media (min-width: 35rem) and (min-aspect-ratio: 2/3) and (max-height: 30rem) {
+  /* The tiles of a phone on its side are 109 px wide: the words go in two short lines, never cut. */
+  button.offButton.offButton {
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-md);
+    font-size: var(--text-xs);
+    line-height: 1.25;
+    white-space: normal;
+  }
+
   .root {
     --side-min: 20rem;
   }

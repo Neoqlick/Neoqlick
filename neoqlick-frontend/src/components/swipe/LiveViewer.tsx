@@ -349,19 +349,21 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     );
   }
 
+  const people = tiles.tiles(
+    { nickname: stream.host.nickname, verified: stream.host.verified },
+    guest ? selfSlot : null,
+    !camera.camOff,
+  );
   return (
     <LiveLayer
       labelledBy={stream.title ? 'live-room-title' : ROOM_NAME_ID}
       step="room"
       hearts={chat.hearts}
+      crowded={people.length > 1}
       frame={
         <>
           <LiveTiles
-            tiles={tiles.tiles(
-              { nickname: stream.host.nickname, verified: stream.host.verified },
-              guest ? selfSlot : null,
-              !camera.camOff,
-            )}
+            tiles={people}
             muted={muted}
             remoteRef={tiles.refFor}
             ownRef={camera.bindVideo}
@@ -498,14 +500,13 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         )}
         {guest ? (
           <Button
-            variant="secondary"
+            variant="danger"
             iconOnly
-            onDark
             onClick={handleBack}
             aria-label={t('guest.back')}
             title={t('guest.back')}
           >
-            <Icon name="eye" size="lg" />
+            <Icon name="stop" size="lg" />
           </Button>
         ) : canAsk(stage) ? (
           <Button

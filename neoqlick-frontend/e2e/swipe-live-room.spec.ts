@@ -713,12 +713,71 @@ test('guests go on camera next to the host, are drawn in tiles at every size, an
               expect(apart, `${at}: tiles do not overlap`).toBe(true);
             }
           }
+          // The division of the place: the host on the left at full height with the guests one above
+          // the other on a phone held upright; the host across the top with the guests under it on a
+          // wide screen.
+          const [first, second, third] = tiles.tiles as [Rect, Rect, Rect];
+          if (PHONES.includes(size)) {
+            expect(first.left, at).toBeCloseTo(tiles.frame.left, 0);
+            expect(first.height, at).toBeCloseTo(tiles.frame.height, 0);
+            expect(second.left, at).toBeGreaterThanOrEqual(first.left + first.width);
+            expect(third.left, at).toBeCloseTo(second.left, 0);
+            expect(third.top, at).toBeGreaterThan(second.top);
+            // The pictures have a place of their own: nothing but a name is over them.
+            await nothingOverPictures(page, at);
+          } else {
+            expect(first.width, at).toBeCloseTo(tiles.frame.width, 0);
+            expect(second.top, at).toBeGreaterThanOrEqual(first.top + first.height);
+            expect(third.left, at).toBeGreaterThanOrEqual(second.left + second.width);
+          }
           // The controls: 44 px, on screen, none over another.
           await checkControls(page, size, at, who === 'guest' ? 6 : 3);
+          if (who === 'host') await tapEveryGuest(page, size, at);
           await shot(page, `guests-${who}`, size);
         }
       }
       await resize(hostPage, SIZES[1]!);
+    });
+
+    await test.step('a comment, ten comments and a request do not move a picture', async () => {
+      const asker = await account(request, 'lgq');
+      try {
+        for (const size of PHONES) {
+          for (const page of [hostPage, watcherPage, onePage]) await resize(page, size);
+          const before = await tileBoxes([hostPage, watcherPage, onePage]);
+          const box = watcherPage.getByLabel('Escribe un comentario…');
+          for (let n = 1; n <= 10; n += 1) {
+            await box.fill(`Comentario número ${n} con unas cuantas palabras para llenar la tira`);
+            await watcherPage.getByRole('button', { name: 'Enviar', exact: true }).click();
+          }
+          await expect(hostPage.getByText('Comentario número 10')).toBeAttached();
+          // A request: the host's line is over the strip and the pictures stay.
+          const askerPage = await swipePage(browser, base, asker, size);
+          await askerPage.goto(`/es/live/${id}`);
+          await playing(askerPage);
+          await askerPage.getByRole('button', { name: 'Pedir unirme' }).click();
+          await expect(hostPage.getByText(asker.username + ' quiere unirse')).toBeVisible();
+          expect(
+            await tileBoxes([hostPage, watcherPage, onePage]),
+            `at ${size.width}x${size.height}`,
+          ).toEqual(before);
+          await nothingOverPictures(
+            hostPage,
+            `the host with a request at ${size.width}x${size.height}`,
+          );
+          // The line of the request is in sight, whole, and is not over a picture.
+          await expect(
+            hostPage.getByRole('button', { name: 'Aceptar', exact: true }),
+          ).toBeInViewport({ ratio: 1 });
+          await askerPage.context().close();
+          await expect(hostPage.getByText(asker.username + ' quiere unirse')).toBeHidden();
+        }
+      } finally {
+        await deleteNeoqlickUser(request, asker);
+      }
+      await resize(hostPage, SIZES[1]!);
+      await resize(watcherPage, SIZES[1]!);
+      await resize(onePage, SIZES[1]!);
     });
 
     await test.step('a third guest makes four pictures, two by two', async () => {
@@ -768,6 +827,81 @@ test('guests go on camera next to the host, are drawn in tiles at every size, an
     for (const user of [host, first, second, watcher]) await deleteNeoqlickUser(request, user);
   }
 });
+
+type Rect = { left: number; top: number; width: number; height: number };
+
+/** The boxes of the tiles of each page, rounded: what must not change when the strip does. */
+async function tileBoxes(pages: Page[]) {
+  return Promise.all(
+    pages.map((page) =>
+      page.locator('figure[data-slot]').evaluateAll((all) =>
+        all.map((element) => {
+          const r = element.getBoundingClientRect();
+          return [r.left, r.top, r.width, r.height].map(Math.round);
+        }),
+      ),
+    ),
+  );
+}
+
+/**
+ * On a phone held upright with guests the pictures have a place of their own: the top bar, the row
+ * of buttons, the comments and the box are all outside it, and no shade is drawn over it.
+ */
+async function nothingOverPictures(page: Page, at: string) {
+  const found = await page.evaluate(() => {
+    const root = document.querySelector('[data-live-layer]')!;
+    const frame = root.querySelector('[data-live-frame]')!.getBoundingClientRect();
+    const over = (element: Element) => {
+      const r = element.getBoundingClientRect();
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        Math.min(r.right, frame.right) - Math.max(r.left, frame.left) > 0.5 &&
+        Math.min(r.bottom, frame.bottom) - Math.max(r.top, frame.top) > 0.5
+      );
+    };
+    const chrome = root.querySelector('[data-live-top]')!.parentElement!;
+    return {
+      stage: root.getAttribute('data-stage'),
+      covering: [
+        ...root.querySelectorAll(
+          '[data-live-top], [data-live-controls], [data-live-pin], ul, input, output, [data-live-top] *, [data-live-controls] *',
+        ),
+      ]
+        .filter((element) => over(element))
+        .map((element) => element.getAttribute('aria-label') ?? element.tagName),
+      shade: [
+        getComputedStyle(chrome, '::before').content,
+        getComputedStyle(chrome, '::after').content,
+      ],
+    };
+  });
+  expect(found.stage, at).toBe('many');
+  expect(found.covering, `${at}: nothing is over a picture`).toEqual([]);
+  expect(found.shade, `${at}: no shade`).toEqual(['none', 'none']);
+}
+
+/** The host taps each guest's tile and gets "Off camera", whole, then it goes. */
+async function tapEveryGuest(page: Page, size: Size, at: string) {
+  for (const slot of [1, 2]) {
+    const tile = page.locator(`figure[data-slot="${slot}"]`);
+    await tile.click();
+    const off = tile.getByRole('button', { name: 'Quitar de cámara' });
+    await expect(off, `${at}: tap on tile ${slot}`).toBeVisible();
+    const [button, around] = await Promise.all([off.boundingBox(), tile.boundingBox()]);
+    expect(button!.height, `${at}: no taller than a target`).toBeLessThanOrEqual(48);
+    const cut = await off.evaluate((element) => element.scrollWidth > element.clientWidth + 1);
+    expect(cut, `${at}: the words are not cut`).toBe(false);
+    expect(button!.x, at).toBeGreaterThanOrEqual(around!.x - 0.5);
+    expect(button!.x + button!.width, at).toBeLessThanOrEqual(around!.x + around!.width + 0.5);
+    expect(button!.y + button!.height, at).toBeLessThanOrEqual(size.height + 0.5);
+    // The name is not beside it: the button is in its place.
+    await expect(tile.getByRole('button', { name: /^lg[ab]_/ })).toHaveCount(0);
+    await tile.click();
+    await expect(off).toBeHidden();
+  }
+}
 
 /** Every control of the layer is 44 px, on screen, and none is over another. */
 async function checkControls(page: Page, size: Size, at: string, atLeast: number) {

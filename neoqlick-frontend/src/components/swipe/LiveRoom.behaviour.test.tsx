@@ -1556,6 +1556,116 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(container.querySelector('dialog')).toBeNull();
     });
 
+    it('is the red stop button that takes a guest back to watching, and the same row as the others', async () => {
+      await onCamera();
+      const back = buttonWith('Swipe.live.guest.back')!;
+      expect(back.className).toContain('danger');
+      expect(back.querySelector('svg')).not.toBeNull();
+      expect(container.querySelector('[data-live-controls]')!.lastElementChild).toBe(back);
+    });
+
+    it('forgets that "Go live" was pressed when the guest goes back, so no later ticket asks for the stage', async () => {
+      const { ws, ticketAction } = await viewer();
+      await you(ws, 'offered');
+      await advance(0);
+      await click(goLive());
+      await click(buttonWith('Swipe.live.guest.cancel'));
+      await act(async () => ws.close(1006));
+      await advance(6_000);
+      expect(ticketAction.mock.calls.at(-1)).toEqual([sampleStream.id, false]);
+    });
+
+    it('offers "Go live" again after a refusal: the button is not left waiting', async () => {
+      const { ws } = await viewer();
+      await you(ws, 'offered');
+      await advance(0);
+      await click(goLive());
+      expect(goLive().disabled).toBe(true);
+      await you(ws, 'viewer', 'refused');
+      await you(ws, 'offered');
+      await advance(0);
+      expect(goLive().disabled).toBe(false);
+    });
+
+    describe('the pictures', () => {
+      const layer = () => container.querySelector<HTMLElement>('[data-live-layer]')!;
+      const host = { nickname: 'Host_1', verified: true };
+      const guestOf = (slot: number, verified = false) => ({
+        nickname: `Guest${slot}`,
+        verified,
+        slot,
+        id: `turn-${slot}`,
+        viewerId: `sock-${slot}`,
+      });
+      const videos = () => [...container.querySelectorAll('figure[data-slot] video')];
+
+      it('are given a place of their own only while there is more than one, and the Live of one picture is as it was', async () => {
+        const { ws } = await viewer();
+        expect(layer().getAttribute('data-stage')).toBeNull();
+        expect(container.querySelector('[data-count]')!.getAttribute('data-count')).toBe('1');
+        await say(ws, { type: 'guests', open: true, on: [guestOf(1)] });
+        expect(layer().getAttribute('data-stage')).toBe('many');
+        expect(container.querySelector('[data-count]')!.getAttribute('data-count')).toBe('2');
+        await say(ws, { type: 'guests', open: true, on: [] });
+        expect(layer().getAttribute('data-stage')).toBeNull();
+      });
+
+      it('keep their video elements when a guest comes or goes: no picture goes black', async () => {
+        const { ws } = await viewer();
+        const [hostVideo] = videos();
+        expect(hostVideo).toBeDefined();
+        await say(ws, { type: 'guests', open: true, on: [guestOf(1)] });
+        const first = container.querySelector('figure[data-slot="1"] video');
+        expect(videos()[0]).toBe(hostVideo);
+        await say(ws, { type: 'guests', open: true, on: [guestOf(1), guestOf(2)] });
+        expect(videos()[0]).toBe(hostVideo);
+        expect(container.querySelector('figure[data-slot="1"] video')).toBe(first);
+        // The first one goes: the host and the second keep theirs, in their order.
+        const second = container.querySelector('figure[data-slot="2"] video');
+        await say(ws, { type: 'guests', open: true, on: [guestOf(2)] });
+        expect(videos()[0]).toBe(hostVideo);
+        expect(container.querySelector('figure[data-slot="2"] video')).toBe(second);
+        await say(ws, { type: 'guests', open: true, on: [] });
+        expect(videos()[0]).toBe(hostVideo);
+        // The media room was given the host's element once, and is not opened again for any of it.
+        expect(rooms).toHaveLength(1);
+      });
+
+      it("keep the host page's own picture too, with no rise of a new camera", async () => {
+        const ws = await hosting({ v: 3, guests: { open: true, on: [] } });
+        const own = videos()[0];
+        await say(ws, { type: 'guests', open: true, on: [guestOf(1), guestOf(2), guestOf(3)] });
+        expect(container.querySelector('[data-count]')!.getAttribute('data-count')).toBe('4');
+        expect(videos()[0]).toBe(own);
+        await say(ws, { type: 'guests', open: true, on: [] });
+        expect(videos()[0]).toBe(own);
+        expect(gum).toHaveBeenCalledOnce();
+      });
+
+      it('show "Off camera" in the place of the name, in one piece, with no badge', async () => {
+        const ws = await hosting({ v: 3, guests: { open: true, on: [guestOf(1, true)] } });
+        const tile = () => container.querySelector('figure[data-slot="1"]')!;
+        // The name, alone: no badge and no icon in the pill.
+        const labels = () => [...tile().querySelectorAll('button')].map((item) => item.textContent);
+        expect(labels()).toEqual(['Guest1']);
+        expect(tile().querySelector('svg, img')).toBeNull();
+        await click(tile());
+        expect(labels()).toEqual(['Swipe.live.guest.off']);
+        await advance(LIVE_OFF_BUTTON_MS + 1);
+        expect(labels()).toEqual(['Guest1']);
+        void ws;
+      });
+
+      it('lets the host tap the name too, with the keyboard', async () => {
+        const ws = await hosting({ v: 3, guests: { open: true, on: [guestOf(1)] } });
+        const name = container.querySelector<HTMLElement>('figure[data-slot="1"] button')!;
+        await click(name);
+        await click(buttonWith('Swipe.live.guest.off'));
+        expect(sentOf(ws, 'guest-off')).toEqual([{ type: 'guest-off', id: 'turn-1' }]);
+        void host;
+      });
+    });
+
     describe('the host', () => {
       const HOST_V3 = {
         v: 3,

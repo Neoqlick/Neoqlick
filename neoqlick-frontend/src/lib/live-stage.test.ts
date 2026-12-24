@@ -2,14 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   canAsk,
   isNotNow,
-  liveGrid,
-  LIVE_TILE_GAP,
   NO_STAGE,
   parseAsks,
   parseGuests,
   parseYou,
   reduceStage,
-  tileRects,
   tilesOf,
   trackGone,
   wantsCamera,
@@ -254,110 +251,5 @@ describe('who has a tile', () => {
     expect([...state.seen]).toEqual([]);
     seen = state.seen;
     expect([...trackGone(seen, [], on).gone]).toEqual([]);
-  });
-});
-
-describe('the frame', () => {
-  it('is one picture, two rows, a top half over two columns, and two by two', () => {
-    expect(liveGrid(1)).toEqual({
-      columns: 1,
-      rows: 1,
-      cells: [{ column: 1, row: 1, columns: 1 }],
-    });
-    expect(liveGrid(2).cells).toEqual([
-      { column: 1, row: 1, columns: 1 },
-      { column: 1, row: 2, columns: 1 },
-    ]);
-    expect(liveGrid(3).cells).toEqual([
-      { column: 1, row: 1, columns: 2 },
-      { column: 1, row: 2, columns: 1 },
-      { column: 2, row: 2, columns: 1 },
-    ]);
-    expect(liveGrid(4).cells).toEqual([
-      { column: 1, row: 1, columns: 1 },
-      { column: 2, row: 1, columns: 1 },
-      { column: 1, row: 2, columns: 1 },
-      { column: 2, row: 2, columns: 1 },
-    ]);
-    // Never fewer than the host, never more than the host and three.
-    expect(liveGrid(0).cells).toHaveLength(1);
-    expect(liveGrid(9).cells).toHaveLength(4);
-  });
-
-  const sizes = [
-    ['360x640', 360, 640],
-    ['844x390 (a frame of 219x390)', 219, 390],
-    ['1280x800 (a frame of 450x800)', 450, 800],
-  ] as const;
-
-  describe.each(sizes)('at %s', (_name, width, height) => {
-    it.each([1, 2, 3, 4])(
-      'draws %i pictures inside the frame, none over another, with the gap',
-      (count) => {
-        const rects = tileRects(count, width, height);
-        expect(rects).toHaveLength(count);
-        for (const rect of rects) {
-          expect(rect.width).toBeGreaterThan(0);
-          expect(rect.height).toBeGreaterThan(0);
-          expect(rect.x).toBeGreaterThanOrEqual(0);
-          expect(rect.y).toBeGreaterThanOrEqual(0);
-          expect(rect.x + rect.width).toBeLessThanOrEqual(width + 1e-9);
-          expect(rect.y + rect.height).toBeLessThanOrEqual(height + 1e-9);
-        }
-        for (const [i, a] of rects.entries()) {
-          for (const b of rects.slice(i + 1)) {
-            const apartX =
-              a.x + a.width + LIVE_TILE_GAP <= b.x + 1e-9 ||
-              b.x + b.width + LIVE_TILE_GAP <= a.x + 1e-9;
-            const apartY =
-              a.y + a.height + LIVE_TILE_GAP <= b.y + 1e-9 ||
-              b.y + b.height + LIVE_TILE_GAP <= a.y + 1e-9;
-            expect(apartX || apartY).toBe(true);
-          }
-        }
-      },
-    );
-  });
-
-  it('gives the sizes of the contract at 360x640', () => {
-    const round = (count: number) =>
-      tileRects(count, 360, 640).map(({ width, height }) => [
-        Math.round(width),
-        Math.round(height),
-      ]);
-    expect(round(1)).toEqual([[360, 640]]);
-    expect(round(2)).toEqual([
-      [360, 319],
-      [360, 319],
-    ]);
-    expect(round(3)).toEqual([
-      [360, 319],
-      [179, 319],
-      [179, 319],
-    ]);
-    expect(round(4)).toEqual([
-      [179, 319],
-      [179, 319],
-      [179, 319],
-      [179, 319],
-    ]);
-  });
-
-  it('keeps the guests 9:16 with three and four pictures, whatever the size of the frame', () => {
-    for (const [, width, height] of sizes) {
-      for (const count of [3, 4]) {
-        const [, first, second] = tileRects(count, width, height);
-        for (const rect of count === 3 ? [first, second] : tileRects(count, width, height)) {
-          // 9:16 within a pixel of rounding.
-          expect(Math.abs(rect!.width / rect!.height - 9 / 16)).toBeLessThan(0.01);
-        }
-      }
-    }
-  });
-
-  it('is at 844x390 as small as 109x194', () => {
-    const [first] = tileRects(4, 219, 390);
-    expect(Math.round(first!.width)).toBe(109);
-    expect(Math.round(first!.height)).toBe(194);
   });
 });

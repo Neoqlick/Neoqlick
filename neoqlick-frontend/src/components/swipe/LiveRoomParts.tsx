@@ -46,6 +46,8 @@ type LiveLayerProps = {
   children: ReactNode;
   /** The hearts rising over the picture and the comments. */
   hearts?: Heart[];
+  /** More than one picture: on a phone held upright they get a place of their own. */
+  crowded?: boolean;
   /** The open sheet, if any. */
   sheet?: ReactNode;
   /** A tap on the picture itself (not on a control, a comment, a link or a sheet). */
@@ -61,6 +63,7 @@ export function LiveLayer({
   step,
   frame,
   hearts,
+  crowded = false,
   children,
   sheet,
   onPictureTap,
@@ -101,6 +104,7 @@ export function LiveLayer({
       tabIndex={-1}
       data-tabbar-hidden
       data-live-layer={step}
+      data-stage={crowded ? 'many' : undefined}
     >
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the heart button is the keyboard's way to the same thing */}
       <div className={styles.frame} data-live-frame onClick={onPictureTap}>
@@ -238,7 +242,7 @@ export function LiveTop({ locale, host, profileHref, blur, viewerCount, close }:
     </>
   );
   return (
-    <div className={styles.top}>
+    <div className={styles.top} data-live-top>
       <div className={styles.host}>
         {profileHref ? (
           <a className={styles.who} href={profileHref}>

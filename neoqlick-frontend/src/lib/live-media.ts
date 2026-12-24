@@ -59,16 +59,45 @@ export const LIVE_LAYERS = [
 ] as const;
 /** A guest sends less than the host: one picture of its own among up to four on a phone. */
 export const LIVE_GUEST_ENCODING = { maxBitrate: 700_000, maxFramerate: 24 } as const;
+/** The top layer of a guest is 540x960: the camera is open at 720x1280 and is not opened again. */
+export const LIVE_GUEST_TOP_HEIGHT = 960;
 export const LIVE_GUEST_LAYERS = [
   { width: 270, height: 480, maxBitrate: 250_000, maxFramerate: 15 },
 ] as const;
 
 type Profile = {
+  /** The top layer is sent no taller than this: the sender scales the camera down. */
+  topHeight?: number;
   encoding: { maxBitrate: number; maxFramerate: number };
   layers: readonly { width: number; height: number; maxBitrate: number; maxFramerate: number }[];
 };
 const HOST_PROFILE: Profile = { encoding: LIVE_ENCODING, layers: LIVE_LAYERS };
-const GUEST_PROFILE: Profile = { encoding: LIVE_GUEST_ENCODING, layers: LIVE_GUEST_LAYERS };
+const GUEST_PROFILE: Profile = {
+  topHeight: LIVE_GUEST_TOP_HEIGHT,
+  encoding: LIVE_GUEST_ENCODING,
+  layers: LIVE_GUEST_LAYERS,
+};
+
+/**
+ * The options of a publication cannot make the top layer smaller than the camera (it is the
+ * camera's own size), so the sender is told: the top encoding is sent at `height` and the camera
+ * stays as it was opened. A browser that refuses leaves the layer as it was, which still works.
+ */
+export async function capTopLayer(track: LocalVideoTrack, height: number): Promise<void> {
+  try {
+    const settings = track.mediaStreamTrack.getSettings?.() ?? {};
+    const tall = Math.max(settings.width ?? 0, settings.height ?? 0);
+    if (tall <= height || !track.sender) return;
+    const parameters = track.sender.getParameters();
+    const encodings = parameters.encodings ?? [];
+    const top = encodings.find((encoding) => encoding.rid === 'f') ?? encodings.at(-1);
+    if (!top) return;
+    top.scaleResolutionDownBy = tall / height;
+    await track.sender.setParameters(parameters);
+  } catch {
+    // The camera goes out at its own size.
+  }
+}
 
 const CONNECT: RoomConnectOptions = { autoSubscribe: true };
 
@@ -355,6 +384,7 @@ function publisher(
             new VideoPreset(layer.width, layer.height, layer.maxBitrate, layer.maxFramerate),
         ),
       });
+      if (profile.topHeight) await capTopLayer(camera, profile.topHeight);
     }
     if (microphone && !session.over && !stopped) {
       await room.localParticipant.publishTrack(microphone, {
@@ -374,6 +404,8 @@ function publisher(
   const reconnected = () => {
     healing = false;
     if (!ready || stopped) return;
+    // A restart of the connection may give the encodings back as the camera has them.
+    if (camera && profile.topHeight) void capTopLayer(camera, profile.topHeight);
     settle().catch((error: unknown) => {
       if (session.over || healing || stopped) return;
       onError(error);
