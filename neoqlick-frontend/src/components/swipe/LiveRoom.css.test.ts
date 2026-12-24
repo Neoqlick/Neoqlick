@@ -158,6 +158,17 @@ describe('the pictures of a Live with guests', () => {
       expect(line).toContain('background: var(--color-grape)');
     });
 
+    it('measures the foot as before guests while no line is in it', () => {
+      // No gap of its own: a row of the live region that is empty would still count.
+      expect(rule('.foot', common)).not.toContain('gap');
+      // The room under a line is the line's own, and only while there is a line.
+      expect(rule('.stageSlot:not(:empty)', common)).toContain('margin-block-end: var(--space-2)');
+      expect(common).not.toMatch(/\.stageSlot:empty/);
+      expect(rule(".root[data-stage='many'] .stageSlot:not(:empty)", upright)).toContain(
+        'margin-block-end: 0',
+      );
+    });
+
     it('puts the round buttons in one row that fits at 360 px with 44 px targets', () => {
       const row = rule(
         ".root[data-stage='many'] .controls,\n  .root[data-stage='many'][data-keyboard='open'] .controls",

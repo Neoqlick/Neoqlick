@@ -730,6 +730,49 @@ describe('the guests of a Live in its room', () => {
     expect([0, 1, 3].map((slot) => places[slot]!.muted)).toEqual([true, true, true]);
   });
 
+  it('keeps the sound when a play is only interrupted by a new source', async () => {
+    watch();
+    await flush();
+    const element = places[1]!;
+    element.muted = false;
+    element.play.mockRejectedValueOnce(new DOMException('', 'AbortError'));
+    enter('v_ana', {}, '1');
+    room().emit(RoomEvent.TrackSubscribed, picture(), {}, { identity: 'v_ana' });
+    await flush();
+    expect(element.muted).toBe(false);
+    expect(element.play).toHaveBeenCalledOnce();
+    expect(onSoundBlocked).not.toHaveBeenCalled();
+  });
+
+  it('keeps the voice of a person whose camera drops, and lets go of it with their place', async () => {
+    watch();
+    await flush();
+    const ana = picture();
+    enter(
+      'v_ana',
+      { [Track.Source.Microphone]: { track: { mediaStreamTrack: voice('ana') } } },
+      '1',
+    );
+    room().emit(RoomEvent.TrackSubscribed, ana, {}, { identity: 'v_ana' });
+    const element = places[1]!;
+    // Only the camera track goes: the voice goes on, as it always did.
+    room().emit(RoomEvent.TrackUnsubscribed, ana);
+    expect(ana.detach).toHaveBeenCalled();
+    expect(element.srcObject!.getAudioTracks()).toEqual([voice('ana')]);
+    // The place is lost: the source is let go of before the audio is taken out of it.
+    const stream = element.srcObject!;
+    const seen: unknown[] = [];
+    const remove = stream.removeTrack.bind(stream);
+    stream.removeTrack = (track) => {
+      seen.push(element.srcObject);
+      remove(track);
+    };
+    room().remoteParticipants.delete('v_ana');
+    room().emit(RoomEvent.ParticipantDisconnected, { identity: 'v_ana' });
+    expect(seen).toEqual([null]);
+    expect(element.srcObject).toBeNull();
+  });
+
   it('lets go of the sound of a person together with their picture', async () => {
     watch();
     await flush();
@@ -745,7 +788,7 @@ describe('the guests of a Live in its room', () => {
     room().remoteParticipants.delete('v_ana');
     room().emit(RoomEvent.ParticipantDisconnected, { identity: 'v_ana' });
     expect(ana.detach).toHaveBeenCalled();
-    expect(element.srcObject!.getAudioTracks()).toEqual([]);
+    expect(element.srcObject).toBeNull();
   });
 
   it('plays muted and tells the page when the browser refuses to play with sound', async () => {
@@ -753,7 +796,7 @@ describe('the guests of a Live in its room', () => {
     await flush();
     const element = places[1]!;
     element.muted = false;
-    element.play.mockRejectedValueOnce(new Error('NotAllowedError'));
+    element.play.mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
     enter('v_ana', {}, '1');
     room().emit(RoomEvent.TrackSubscribed, picture(), {}, { identity: 'v_ana' });
     await flush();
@@ -763,7 +806,7 @@ describe('the guests of a Live in its room', () => {
     // A mute the person chose is not "blocked".
     onSoundBlocked.mockClear();
     const other = places[2]!;
-    other.play.mockRejectedValueOnce(new Error('x'));
+    other.play.mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
     enter('v_luis', {}, '2');
     room().emit(RoomEvent.TrackSubscribed, picture(), {}, { identity: 'v_luis' });
     await flush();

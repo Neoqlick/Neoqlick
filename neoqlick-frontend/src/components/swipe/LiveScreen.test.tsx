@@ -33,7 +33,11 @@ vi.mock('@/lib/live-media', () => {
     applyOff: vi.fn(async () => {}),
     sync: vi.fn(),
   });
-  return { broadcastLive: open, watchLive: open };
+  return {
+    broadcastLive: open,
+    watchLive: open,
+    soundRefused: (error: { name?: string } | null) => error?.name === 'NotAllowedError',
+  };
 });
 vi.mock('@/app/[locale]/swipe/live/actions', () => ({}));
 vi.mock('@/app/[locale]/swipe/Gate', () => ({}));

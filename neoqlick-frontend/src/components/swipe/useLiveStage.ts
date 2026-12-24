@@ -49,8 +49,9 @@ export function useLiveStage(connection: RefObject<Sender | null>) {
         if (next.you === 'viewer' || next.you === 'asking' || next.you === 'invited') {
           // The server agrees, or a new request or invitation began: what was left is settled.
           leftRef.current = false;
-        } else if (leftRef.current) {
-          // The person left and the server has not caught up: its offer or turn is not wanted.
+        } else if (leftRef.current || (next.you === 'guest' && !wantRef.current)) {
+          // The person left and the server has not caught up, or never pressed "Go live" in this
+          // page: its offer or turn is not wanted (a turn that this page asked for is kept).
           next = { ...next, you: 'viewer', why: null };
           send({ type: 'guest-back' });
         }

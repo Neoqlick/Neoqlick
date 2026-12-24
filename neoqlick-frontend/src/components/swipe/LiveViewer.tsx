@@ -10,7 +10,13 @@ import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { Icon } from '@/components/ui/Icon';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import { connectLive, type LiveConnection, type LiveEnd } from '@/lib/live-connection';
-import { watchLive, type LiveMediaState, type LiveSource, type LiveWatch } from '@/lib/live-media';
+import {
+  soundRefused,
+  watchLive,
+  type LiveMediaState,
+  type LiveSource,
+  type LiveWatch,
+} from '@/lib/live-media';
 import {
   canAsk,
   guestErrorKey,
@@ -129,12 +135,18 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const showGuestError = useCallback((text: string) => {
     clearTimeout(errorTimer.current);
     setError(text);
-    errorTimer.current = setTimeout(() => setError(null), LIVE_GUEST_ERROR_MS);
+    // Only its own text goes: a later error of another thing stays.
+    errorTimer.current = setTimeout(
+      () => setError((now) => (now === text ? null : now)),
+      LIVE_GUEST_ERROR_MS,
+    );
   }, []);
   /** The way back to watching, for what is not a button (the API took this page off the air). */
   const backRef = useRef<() => void>(() => undefined);
   /** When this page's turn on camera ended with the person still a viewer of this Live. */
   const offAirRef = useRef<number | null>(null);
+  /** The person ended their turn from here and the server has not said so yet. */
+  const turnEndedRef = useRef(false);
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -181,6 +193,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         // Not "gone": there another tab or another Live of the same person has the media now.
         if (next.why === 'left' || next.why === 'off' || next.why === 'refused') {
           offAirRef.current = Date.now();
+          // The server has ended it: no later ticket is the one that does.
+          turnEndedRef.current = false;
         } else if (next.you === 'guest') {
           goingRef.current = false;
           setGoing(false);
@@ -207,7 +221,17 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       role: 'viewer',
       // A page on camera says so with every ticket, also when only its chat recovers: any other
       // ticket ends its turn.
-      askTicket: () => ticketActionRef.current(stream.id, wantRef.current),
+      askTicket: async () => {
+        const plain = !wantRef.current;
+        const answer = await ticketActionRef.current(stream.id, wantRef.current);
+        // The first plain ticket that works after a turn is what ends it for the API: the time
+        // off the air starts there, however long the chat was down before.
+        if (answer.ok && plain && turnEndedRef.current) {
+          turnEndedRef.current = false;
+          offAirRef.current = Date.now();
+        }
+        return answer;
+      },
       socketUrl: swipeLiveWsUrl(null, ownHost),
       openMedia: (access, events) => {
         const watch = watchLive(
@@ -289,7 +313,9 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       element.muted = !on;
       if (on) {
         // A browser that will not play with sound plays muted, and the sound button says so.
-        void element.play().catch(() => {
+        void element.play().catch((reason: unknown) => {
+          // Only a refusal: a play that was interrupted by a new source is not one.
+          if (!soundRefused(reason)) return;
           element.muted = true;
           setMuted(true);
           void element.play().catch(() => undefined);
@@ -306,6 +332,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   function handleGo() {
     // A gesture: the sound of the others starts now.
     setSound(true);
+    turnEndedRef.current = false;
     goingRef.current = true;
     setGoing(true);
     if (!guestStage.go()) {
@@ -319,7 +346,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
    * chat does; the server is told as soon as it can be.
    */
   function handleBack() {
-    if (stageRef.current.you === 'guest') offAirRef.current = Date.now();
+    if (stageRef.current.you === 'guest') turnEndedRef.current = true;
     guestStage.leave();
     leaveStage();
   }

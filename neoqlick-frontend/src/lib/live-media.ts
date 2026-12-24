@@ -92,13 +92,27 @@ export async function capTopLayer(track: LocalVideoTrack, height: number): Promi
     if (tall <= height || !track.sender) return;
     const parameters = track.sender.getParameters();
     const encodings = parameters.encodings ?? [];
-    const top = encodings.find((encoding) => encoding.rid === 'f') ?? encodings.at(-1);
+    // The top layer by its name, or by being the largest: a browser may not name or order them.
+    const top =
+      encodings.find((encoding) => encoding.rid === 'f') ??
+      encodings.toSorted(
+        (a, b) => (a.scaleResolutionDownBy ?? 1) - (b.scaleResolutionDownBy ?? 1),
+      )[0];
     if (!top) return;
     top.scaleResolutionDownBy = tall / height;
     await track.sender.setParameters(parameters);
   } catch {
     // The camera goes out at its own size.
   }
+}
+
+/** The browser will not play with sound until the person has touched the page. */
+export function soundRefused(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'NotAllowedError'
+  );
 }
 
 const CONNECT: RoomConnectOptions = { autoSubscribe: true };
@@ -226,27 +240,40 @@ function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
   async function start(element: HTMLVideoElement) {
     try {
       await element.play();
-    } catch {
-      if (element.muted) return;
+    } catch (error) {
+      // Only a refusal is one: a play that was interrupted (a new source, as Safari, iOS and Firefox
+      // give it on every attach) leaves the sound as the person has it.
+      if (!soundRefused(error) || element.muted) return;
       element.muted = true;
       events.onSoundBlocked?.();
       await element.play?.()?.catch(() => undefined);
     }
   }
 
+  /** Who sits in each place whose element holds a stream. */
+  const seated = new Map<number, string>();
+
   /** The video is drawn from a track LiveKit follows; the sound joins it in the same element. */
   function play() {
     const now = people();
     // What lost its place, or its picture, is let go of.
     for (const [slot, track] of drawn) {
-      if (!now.some((person) => person.slot === slot && pictures.get(person.identity) === track)) {
-        // The sound of the person goes with their picture: the element keeps nothing of them.
-        const stream = view.video(slot)?.srcObject;
-        if (stream instanceof MediaStream) {
-          for (const old of stream.getAudioTracks()) stream.removeTrack(old);
-        }
+      const person = now.find((one) => one.slot === slot);
+      if (!person || pictures.get(person.identity) !== track) {
         track.detach();
         drawn.delete(slot);
+      }
+    }
+    // The sound goes with the place, not with the picture: a camera that drops leaves the voice.
+    for (const [slot, identity] of seated) {
+      if (now.some((one) => one.slot === slot && one.identity === identity)) continue;
+      seated.delete(slot);
+      const element = view.video(slot);
+      const stream = element?.srcObject;
+      // The source first: Chromium can go on playing a stream that loses its tracks while attached.
+      if (element) element.srcObject = null;
+      if (stream instanceof MediaStream) {
+        for (const old of stream.getAudioTracks()) stream.removeTrack(old);
       }
     }
     for (const { identity, participant, slot } of now) {
@@ -256,6 +283,7 @@ function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
       const muted = element.muted;
       picture.attach(element);
       drawn.set(slot, picture);
+      seated.set(slot, identity);
       const stream = element.srcObject;
       if (stream instanceof MediaStream) {
         const sound = participant.getTrackPublication(Track.Source.Microphone)?.track;

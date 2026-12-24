@@ -59,6 +59,8 @@ export function LiveTiles({
   const nameRefs = useRef(new Map<number, HTMLButtonElement>());
   const wasShown = useRef<number | null>(null);
   const hadFocus = useRef(false);
+  /** The tile was opened with the keyboard: only then the focus moves, and is kept. */
+  const byKeyboard = useRef(false);
   useEffect(() => {
     if (shown === null || holding) return undefined;
     const timer = setTimeout(() => setChosen(null), LIVE_OFF_BUTTON_MS);
@@ -67,7 +69,7 @@ export function LiveTiles({
   // The focus goes to "Off camera" when it comes, and back to the name when it goes.
   useEffect(() => {
     if (shown !== null) {
-      offRef.current?.focus({ preventScroll: true });
+      if (byKeyboard.current) offRef.current?.focus({ preventScroll: true });
     } else if (wasShown.current !== null && hadFocus.current) {
       nameRefs.current.get(wasShown.current)?.focus({ preventScroll: true });
     }
@@ -87,7 +89,16 @@ export function LiveTiles({
             className={styles.tile}
             aria-label={tile.nickname}
             data-slot={tile.slot}
-            onClick={canOff ? () => setChosen(shown === tile.slot ? null : tile.slot) : undefined}
+            data-off={canOff || undefined}
+            onClick={
+              canOff
+                ? (event) => {
+                    // A click with no pointer (Enter or Space on the name) is the keyboard's.
+                    byKeyboard.current = event.detail === 0;
+                    setChosen(shown === tile.slot ? null : tile.slot);
+                  }
+                : undefined
+            }
           >
             <LiveVideo
               videoRef={tile.own ? ownRef : remoteRef(tile.slot)}

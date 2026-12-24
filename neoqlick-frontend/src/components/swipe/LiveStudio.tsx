@@ -74,6 +74,10 @@ export function LiveStudio({
   // The bell's polling waits while the person is live.
   useRealtimeBusy(stream !== null && !ended);
   const [error, setError] = useState<string | null>(null);
+  /** The last thing asked about a comment was an invitation, not a pin: what "gone" is about. */
+  const invitingRef = useRef(false);
+  /** Waiting for a tap to bring the sound back. */
+  const hearing = useRef(false);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(errorTimer.current), []);
   const [viewers, setViewers] = useState<ViewerItem[]>([]);
@@ -129,6 +133,26 @@ export function LiveStudio({
     };
   }, []);
 
+  /**
+   * The browser refused to play a guest with sound (nobody has touched this page since it loaded):
+   * the guests play muted, and the next tap or key brings the sound back.
+   */
+  function hearAtNextTouch() {
+    if (hearing.current) return;
+    hearing.current = true;
+    const events = ['pointerdown', 'keydown'] as const;
+    const hear = () => {
+      for (const event of events) document.removeEventListener(event, hear, true);
+      hearing.current = false;
+      for (const element of tiles.all()) {
+        if (element === camera.videoRef.current) continue;
+        element.muted = false;
+        void element.play().catch(() => undefined);
+      }
+    };
+    for (const event of events) document.addEventListener(event, hear, true);
+  }
+
   function handleMessage(msg: Record<string, unknown>) {
     handleRoom(msg);
     const next = handleStage(msg);
@@ -141,13 +165,17 @@ export function LiveStudio({
       if (Array.isArray(msg.list)) setViewers(msg.list as ViewerItem[]);
     } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
       setError(tRef.current('errors.contactBlocked'));
-    } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE') {
+    } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE' && !invitingRef.current) {
       setError(tRef.current('errors.commentGone'));
     } else if (msg.type === 'error' && guestErrorKey(msg.code)) {
       // "Accept" or "Invite" that did nothing: one short word, which goes by itself.
       clearTimeout(errorTimer.current);
-      setError(tRef.current(guestErrorKey(msg.code)!));
-      errorTimer.current = setTimeout(() => setError(null), LIVE_GUEST_ERROR_MS);
+      const text = tRef.current(guestErrorKey(msg.code)!);
+      setError(text);
+      errorTimer.current = setTimeout(
+        () => setError((now) => (now === text ? null : now)),
+        LIVE_GUEST_ERROR_MS,
+      );
     }
   }
 
@@ -165,7 +193,7 @@ export function LiveStudio({
             isOff: (kind) =>
               kind === 'video' ? camera.camOffRef.current : camera.micOffRef.current,
           },
-          { ...events, onPeople },
+          { ...events, onPeople, onSoundBlocked: hearAtNextTouch },
           reportBrowserError,
           { video: tiles.video },
         );
@@ -595,10 +623,17 @@ export function LiveStudio({
                 // A new try starts clean: the room says again if that comment still can't be pinned.
                 onPin: (commentId: string) => {
                   setError(null);
+                  invitingRef.current = false;
                   chat.pin(commentId);
                 },
                 onUnpin: chat.unpin,
-                onInvite: stage.v3 && stage.open ? guestStage.inviteComment : undefined,
+                onInvite:
+                  stage.v3 && stage.open
+                    ? (commentId: string) => {
+                        invitingRef.current = true;
+                        guestStage.inviteComment(commentId);
+                      }
+                    : undefined,
               }
             : undefined
         }

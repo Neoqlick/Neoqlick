@@ -7,6 +7,7 @@ import {
   LIVE_GO_WAIT_MS,
   LIVE_GUEST_ERROR_MS,
   LIVE_NOT_NOW_MS,
+  LIVE_OFF_AIR_MS,
   LIVE_OFF_BUTTON_MS,
 } from '@/lib/live-stage';
 import type { LiveMediaEvents, LiveSource, LiveWatchView } from '@/lib/live-media';
@@ -46,7 +47,11 @@ vi.mock('@/lib/live-media', () => {
     rooms.push(room);
     return room;
   };
-  return { broadcastLive: open, watchLive: open };
+  return {
+    broadcastLive: open,
+    watchLive: open,
+    soundRefused: (error: { name?: string } | null) => error?.name === 'NotAllowedError',
+  };
 });
 
 // Return a fresh `t` function reference on every render, mirroring NextIntlClientProvider
@@ -909,6 +914,11 @@ describe('a Live: its chat, its media and its camera', () => {
     act(async () => {
       (element as HTMLElement).click();
     });
+  /** A tap or a mouse click: a click event that has a pointer behind it. */
+  const tap = (element: Element | null | undefined) =>
+    act(async () => {
+      element!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
   const sentOf = (ws: FakeWebSocket, type: string) => ws.sent.filter((m) => m.type === type);
   const pinLine = () => container.querySelector('[data-live-pin]');
   const commentBox = () =>
@@ -1711,6 +1721,53 @@ describe('a Live: its chat, its media and its camera', () => {
         expect(text()).toContain('Swipe.live.viewer.ended');
       });
 
+      it('counts the time off the air from the first plain ticket, not from "Back" with the chat down', async () => {
+        const { ws, ticketAction } = await onCamera();
+        const answer = await ticketAction(sampleStream.id, true);
+        let down = true;
+        ticketAction.mockImplementation(async () =>
+          down ? { ok: false, reason: 'error' } : answer,
+        );
+        await act(async () => ws.close(1006));
+        await click(buttonWith('Swipe.live.guest.back'));
+        // The network is down for longer than the window: the ticket that ends the turn is later.
+        await advance(LIVE_OFF_AIR_MS + 1_000);
+        down = false;
+        await advance(8_000);
+        const again = FakeWebSocket.instances.at(-1)!;
+        await act(async () => again.emitOpen());
+        await say(again, { type: 'ready', role: 'viewer', selfId: 'v-1', viewerCount: 1, ...OPEN });
+        const asked = ticketAction.mock.calls.length;
+        await act(async () => rooms.at(-1)!.events.onLost('removed'));
+        await advance(2_000 + 16_000);
+        expect(ticketAction.mock.calls.length).toBeGreaterThan(asked);
+        expect(text()).not.toContain('Swipe.live.viewer.ended');
+      });
+
+      it('a guest that this page never asked for is taken back, and one in a good turn stays', async () => {
+        const { ws } = await viewer();
+        gum.mockClear();
+        await you(ws, 'guest');
+        expect(sentOf(ws, 'guest-back')).toHaveLength(1);
+        expect(container.querySelector('[data-live-controls]')!.children).toHaveLength(3);
+        expect(view().source()).toBeNull();
+        await unmount();
+        unmounted = false;
+        FakeWebSocket.instances.length = 0;
+        root = createRoot(container);
+        const good = await onCamera();
+        await say(good.ws, {
+          type: 'ready',
+          role: 'viewer',
+          selfId: 'v-1',
+          viewerCount: 1,
+          ...OPEN,
+          guestYou: { state: 'guest' },
+        });
+        expect(sentOf(good.ws, 'guest-back')).toHaveLength(0);
+        expect(container.querySelector('[data-live-controls]')!.children.length).toBeGreaterThan(3);
+      });
+
       it('"Not now" to an invitation is a viewer at once', async () => {
         const { ws } = await viewer();
         await you(ws, 'invited');
@@ -1752,6 +1809,15 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(text()).toContain('Swipe.live.guest.refused');
     });
 
+    it('does not clear a later error of another thing when its short text expires', async () => {
+      const { ws } = await viewer();
+      await say(ws, { type: 'error', code: 'GUEST_FULL' });
+      await advance(LIVE_GUEST_ERROR_MS - 1_000);
+      await say(ws, { type: 'error', code: 'RATE_LIMIT' });
+      await advance(2_000);
+      expect(text()).toContain('Swipe.live.errors.rateLimit');
+    });
+
     it('keeps an offer that comes while the report is open until it closes', async () => {
       const { ws } = await viewer();
       await click(buttonWith('Swipe.live.viewer.report'));
@@ -1781,9 +1847,19 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(region!.querySelector('[data-stage-line="invitation"]')).not.toBeNull();
     });
 
+    it('keeps the sound when a play is only interrupted by a new source', async () => {
+      const { ws } = await viewer();
+      playSpy.mockRejectedValueOnce(new DOMException('', 'AbortError'));
+      await click(buttonWith('Swipe.live.viewer.unmute'));
+      // The button still offers to mute: the sound is on.
+      expect(buttonWith('Swipe.live.viewer.mute')).toBeDefined();
+      expect(container.querySelector('video')!.muted).toBe(false);
+      void ws;
+    });
+
     it('plays muted, and says so in the sound button, when the browser refuses sound', async () => {
       const { ws } = await viewer();
-      playSpy.mockRejectedValueOnce(new Error('NotAllowedError'));
+      playSpy.mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
       await click(buttonWith('Swipe.live.viewer.unmute'));
       expect(buttonWith('Swipe.live.viewer.unmute')).toBeDefined();
       expect(container.querySelector('video')!.muted).toBe(true);
@@ -1845,7 +1921,7 @@ describe('a Live: its chat, its media and its camera', () => {
         expect(gum).toHaveBeenCalledOnce();
       });
 
-      it('show "Off camera" in the place of the name, in one piece, with no badge', async () => {
+      it('show "Off camera" in the place of the name, in one piece, with no badge, for the keyboard', async () => {
         const ws = await hosting({ v: 3, guests: { open: true, on: [guestOf(1, true)] } });
         const tile = () => container.querySelector('figure[data-slot="1"]')!;
         // The name, alone: no badge and no icon in the pill.
@@ -1917,11 +1993,38 @@ describe('a Live: its chat, its media and its camera', () => {
         expect(buttonWith('Swipe.live.guest.off')).toBeUndefined();
       });
 
-      it('lets the button of "Off camera" go by itself', async () => {
+      it('says the short refusal, not the pinning one, when the comment to invite is gone', async () => {
+        const ws = await hosting(HOST_V3);
+        await say(ws, { type: 'comment', id: COMMENT_ID, from: ANA, text: 'Hola a todos' });
+        const line = [...container.querySelectorAll('li')].find((li) =>
+          li.textContent?.includes('Hola'),
+        )!;
+        await click(line.querySelector('button'));
+        await click(buttonWith('Swipe.live.guest.invite'));
+        expect(sentOf(ws, 'guest-invite')).toHaveLength(1);
+        await say(ws, { type: 'error', code: 'COMMENT_GONE' });
+        expect(text()).toContain('Swipe.live.guest.refused');
+        expect(text()).not.toContain('Swipe.live.errors.commentGone');
+      });
+
+      it('brings the sound of the guests back at the next tap when the browser refused it', async () => {
         await hosting({ ...HOST_V3, guestAsks: undefined, guests: { open: true, on: [turn] } });
-        await click(container.querySelector('figure[data-slot="1"]'));
+        const guest = container.querySelector<HTMLVideoElement>('figure[data-slot="1"] video')!;
+        guest.muted = true;
+        await act(async () => rooms.at(-1)!.events.onSoundBlocked?.());
+        expect(guest.muted).toBe(true);
+        await act(async () => {
+          document.dispatchEvent(new Event('pointerdown'));
+        });
+        expect(guest.muted).toBe(false);
+      });
+
+      it('lets the button of "Off camera" go by itself after a tap or a click', async () => {
+        await hosting({ ...HOST_V3, guestAsks: undefined, guests: { open: true, on: [turn] } });
+        await tap(container.querySelector('figure[data-slot="1"]'));
         expect(buttonWith('Swipe.live.guest.off')).toBeDefined();
-        await act(async () => (document.activeElement as HTMLElement).blur());
+        // A pointer does not move the focus: nothing holds the button there.
+        expect(document.activeElement).not.toBe(buttonWith('Swipe.live.guest.off'));
         await advance(LIVE_OFF_BUTTON_MS + 1);
         expect(buttonWith('Swipe.live.guest.off')).toBeUndefined();
       });

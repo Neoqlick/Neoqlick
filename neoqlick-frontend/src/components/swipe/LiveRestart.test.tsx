@@ -34,7 +34,11 @@ vi.mock('@/lib/live-media', () => {
     rooms.push(room);
     return room;
   };
-  return { broadcastLive: open, watchLive: open };
+  return {
+    broadcastLive: open,
+    watchLive: open,
+    soundRefused: (error: { name?: string } | null) => error?.name === 'NotAllowedError',
+  };
 });
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,

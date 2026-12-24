@@ -95,6 +95,11 @@
   background: var(--color-ink);
 }
 
+/* A tap on a tile is a click on iOS only for what says it is clickable. */
+.tile[data-off] {
+  cursor: pointer;
+}
+
 /* A camera that is off, or a picture that has not come yet: a dark tile with the first letter. */
 .dark {
   position: absolute;
@@ -613,7 +618,6 @@ button.pinButton {
   grid-area: 5 / 1 / 6 / -1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -681,12 +685,13 @@ button.heartButton[data-pulse] {
   }
 }
 
-/* A request to join, an invitation, "Not now": one line over the comment box. */
-/* The live region of the line over the comment box: always there, taking no room while empty. */
-.stageSlot:empty {
-  margin-block-end: calc(-1 * var(--space-2));
+/* The live region of the line over the comment box: always there, and with nothing in it it takes
+   no room at all, so the box measures as it always did. */
+.stageSlot:not(:empty) {
+  margin-block-end: var(--space-2);
 }
 
+/* A request to join, an invitation, "Not now": one line over the comment box. */
 .stageLine {
   display: flex;
   flex-wrap: wrap;
@@ -1047,6 +1052,10 @@ button.heartButton[data-pulse] {
   .root[data-stage='many'] .foot {
     grid-area: 5 / 1;
     height: var(--box-h);
+  }
+
+  .root[data-stage='many'] .stageSlot:not(:empty) {
+    margin-block-end: 0;
   }
 
   /* A request or an invitation sits over the strip, never over a picture and never pushing one.

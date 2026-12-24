@@ -416,6 +416,26 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(hearts(hostPage).first()).toBeVisible();
     });
 
+    await test.step('with one picture and no line, the foot is the comment box and nothing else', async () => {
+      for (const page of [hostPage, viewerPage]) {
+        const heights = await page.evaluate(() => {
+          const input = document.querySelector('input[maxlength]')!;
+          const compose = input.closest('form, div')!;
+          const foot = compose.parentElement!;
+          return {
+            foot: foot.getBoundingClientRect().height,
+            compose: compose.getBoundingClientRect().height,
+            slotRoom: [...foot.querySelectorAll('[aria-live]')].map(
+              (slot) => slot.getBoundingClientRect().height,
+            ),
+          };
+        });
+        // No row of the live region and no gap around it: as the Live was before guests.
+        expect(heights.foot).toBeCloseTo(heights.compose, 0);
+        for (const room of heights.slotRoom) expect(room).toBe(0);
+      }
+    });
+
     await test.step('the host pins a comment for everybody, on one line under the title', async () => {
       await hostPage.getByRole('button', { name: /Qué bien se ve/ }).click();
       await shot(hostPage, 'host-pin-button', PHONES[0]!);
