@@ -30,6 +30,7 @@ import {
   LIVE_TICKET_TTL_MS,
   LIVE_IMMEDIATE_END_REASONS,
   LIVE_PUBLISHING,
+  liveReviewHoldsUntil,
   liveVisibility,
   type LiveAttendance,
 } from './swipe-live.rules.js';
@@ -106,6 +107,8 @@ export interface AdminLiveView {
   peakViewers: number;
   startedAt: string;
   reviewedAt: string | null;
+  /** Until when a serious report does not end the Live at once. */
+  reviewHoldsUntil: string | null;
   /** The nicknames of the people on camera now, by slot. */
   guests: string[];
   host: {
@@ -1172,6 +1175,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         peakViewers: row.peakViewers,
         startedAt: row.startedAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
+        reviewHoldsUntil: liveReviewHoldsUntil(row.reviewedAt)?.toISOString() ?? null,
         guests: (row.guests ?? []).map((guest) => guest.user.swipeProfile?.nickname ?? '—'),
         host: {
           id: row.host.id,

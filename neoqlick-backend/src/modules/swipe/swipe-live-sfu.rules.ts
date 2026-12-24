@@ -58,8 +58,8 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | T3 | ON_AIR, or a phase younger than 60 s                | nothing                                          |
  * | T4 | any time since the start, the host in the room       | nothing: a Live has no limit of duration         |
  * | T5 | the SFU silent for 5 min and the host's chat too    | end `host-left` (`SwipeLiveService.sweep`)       |
- * | T6 | a room that cannot be checked, STARTING or          | the end of T1 or T2                              |
- * |    | HOST_AWAY for 5 min                                 |                                                  |
+ * | T6 | the SFU answers but this room cannot be checked,    | the end of T1 or T2                              |
+ * |    | STARTING or HOST_AWAY for 5 min                     |                                                  |
  *
  * Tokens (`SwipeLiveSfuService`; the service spec and the e2e cover each row):
  *

@@ -3195,11 +3195,13 @@
     "lives": {
       "empty": "No active Live broadcasts right now.",
       "viewers": "{count} live (peak {peak})",
-      "reviewedBadge": "Reviewed",
+      "reviewedUntil": "Reviewed, holds until {time}",
+      "reviewExpired": "Reviewed, but no longer holds (it held until {time})",
       "unreviewedBadge": "Unreviewed",
       "started": "Started",
       "endReason": "Reason (optional, max 300 chars)",
       "markReviewed": "Mark reviewed",
+      "reviewAgain": "Mark reviewed again",
       "end": "End live broadcast"
     },
     "stickers": {

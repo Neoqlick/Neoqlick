@@ -220,6 +220,79 @@ describe('the connection to a Live', () => {
     expect(ends).toEqual([]);
   });
 
+  it('with the chat away for long, a video that comes back each time never ends it', async () => {
+    await onAir();
+    const back = () => askTicket.mockResolvedValue({ ok: true, ticket: ticket(9) });
+    const away = () => askTicket.mockRejectedValue(new Error('offline'));
+    away();
+    socket(0).dies(1006);
+    for (let i = 0; i < 10; i += 1) {
+      await advance(60_000);
+      back();
+      rooms.at(-1)!.events.onLost('dropped');
+      await advance(LIVE_RETRY_WAITS_MS[0]);
+      away();
+      rooms.at(-1)!.events.onState('live');
+      FakeSocket.all.at(-1)!.dies(1006);
+    }
+    expect(rooms).toHaveLength(11);
+    expect(ends).toEqual([]);
+  });
+
+  it('nor does one that heals by itself now and then', async () => {
+    await onAir();
+    askTicket.mockRejectedValue(new Error('offline'));
+    socket(0).dies(1006);
+    for (let i = 0; i < 20; i += 1) {
+      await advance(60_000);
+      rooms[0]!.events.onState('reconnecting');
+      await advance(8_000);
+      rooms[0]!.events.onState('live');
+    }
+    expect(ends).toEqual([]);
+  });
+
+  it('a video lost at the end of a restart has its own tries after it', async () => {
+    await onAir();
+    askTicket.mockRejectedValue(new Error('offline'));
+    socket(0).dies(1012);
+    await advance(2 * 60_000 + 50_000);
+    rooms[0]!.events.onLost('dropped');
+    const all = LIVE_RETRY_WAITS_MS.reduce((sum, wait) => sum + wait, 0);
+    await advance(all);
+    expect(ends).toEqual([]);
+    await advance(60_000);
+    expect(ends).toEqual(['ended']);
+  });
+
+  it('a viewer taken out of the media asks for no ticket until the reason is known', async () => {
+    await onAir();
+    rejoins = true;
+    askTicket.mockRejectedValueOnce(new Error('offline'));
+    socket(0).dies(1006);
+    await advance(LIVE_RETRY_WAITS_MS[0]);
+    expect(askTicket).toHaveBeenCalledTimes(2);
+    await advance(1_000);
+    rooms[0]!.events.onLost('removed');
+    await advance(60_000);
+    expect(askTicket).toHaveBeenCalledTimes(2);
+    expect(ends).toEqual(['ended']);
+  });
+
+  it('and a ticket that was on its way then opens nothing', async () => {
+    await onAir();
+    let answer!: (value: LiveTicketAnswer) => void;
+    askTicket.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    socket(0).dies(1006);
+    await advance(LIVE_RETRY_WAITS_MS[0]);
+    rooms[0]!.events.onLost('removed');
+    answer({ ok: true, ticket: ticket(9) });
+    await advance(2_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(rooms).toHaveLength(1);
+    expect(ends).toEqual(['ended']);
+  });
+
   it('a video lost while the chat waits for its try has all its tries, from the first wait', async () => {
     await onAir();
     askTicket.mockRejectedValue(new Error('offline'));

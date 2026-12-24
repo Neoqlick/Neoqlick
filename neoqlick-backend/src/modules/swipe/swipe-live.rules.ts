@@ -62,6 +62,10 @@ export const LIVE_IMMEDIATE_END_REASONS: ReadonlySet<SwipeReportReason> = new Se
  */
 export const LIVE_REVIEW_HOLDS_MS = 60 * 60 * 1000;
 
+export function liveReviewHoldsUntil(reviewedAt: Date | null): Date | null {
+  return reviewedAt && new Date(reviewedAt.getTime() + LIVE_REVIEW_HOLDS_MS);
+}
+
 /** What is read about a viewer and a host to decide whether the viewer may see the host's Live. */
 export interface LiveVisibilityFacts {
   /** The host is in good standing (`liveHostWhere`). */
@@ -103,9 +107,8 @@ export function shouldEndLiveOnReport(
   now: Date,
 ): boolean {
   if (stream.status !== 'LIVE') return false;
-  if (stream.reviewedAt && now.getTime() - stream.reviewedAt.getTime() < LIVE_REVIEW_HOLDS_MS) {
-    return false;
-  }
+  const holdsUntil = liveReviewHoldsUntil(stream.reviewedAt);
+  if (holdsUntil && now < holdsUntil) return false;
   if (!LIVE_IMMEDIATE_END_REASONS.has(reason)) return false;
   if (reason === 'MINOR') return true;
   // Live only: a dismissed report of this person about any Live of this host also says no.

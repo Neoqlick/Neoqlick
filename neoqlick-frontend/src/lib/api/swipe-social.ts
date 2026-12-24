@@ -844,6 +844,8 @@ export type AdminLiveItem = {
   peakViewers: number;
   startedAt: string;
   reviewedAt: string | null;
+  /** Until when a serious report does not end the Live at once. */
+  reviewHoldsUntil: string | null;
   host: {
     id: string;
     nickname: string;

@@ -184,7 +184,7 @@ describe('a viewer when the API restarts (1012)', () => {
     expect(FakeSocket.instances).toHaveLength(2);
   });
 
-  it('with the video lost too, keeps trying for 3 minutes, past the usual tries, and then ends', async () => {
+  it('with the video lost too, keeps trying for 3 minutes and the usual tries, and then ends', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.01);
     await watch();
     await act(async () => FakeSocket.instances[0]!.closedBy(1012));
@@ -195,7 +195,7 @@ describe('a viewer when the API restarts (1012)', () => {
     expect(ticketAction.mock.calls.length).toBeGreaterThan(LIVE_RETRY_WAITS_MS.length + 6);
     expect(text()).toContain('viewer.reconnecting');
     expect(text()).not.toContain('viewer.ended');
-    await advance(90_000);
+    await advance(80_000 + LIVE_RETRY_WAITS_MS.reduce((sum, wait) => sum + wait, 0) + 30_000);
     expect(text()).not.toContain('viewer.reconnecting');
   });
 
@@ -294,7 +294,7 @@ describe('a host when the API restarts (1012)', () => {
     await advance(100_000);
     expect(ticketAction.mock.calls.length).toBeGreaterThan(LIVE_RETRY_WAITS_MS.length + 6);
     expect(text()).toContain('studio.reconnecting');
-    await advance(90_000);
+    await advance(80_000 + LIVE_RETRY_WAITS_MS.reduce((sum, wait) => sum + wait, 0) + 30_000);
     expect(text()).not.toContain('studio.reconnecting');
   });
 

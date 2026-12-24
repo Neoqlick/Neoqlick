@@ -305,6 +305,14 @@ describe('Swipe Live broadcasts (e2e)', () => {
       .post(`/v1/admin/swipe/live/${streamId}/reviewed`)
       .set(admin.auth)
       .expect(204);
+    const reviewed = await request(server())
+      .get('/v1/admin/swipe/live')
+      .set(admin.auth)
+      .expect(200);
+    const line = reviewed.body.items.find((s: { id: string }) => s.id === streamId);
+    expect(Date.parse(line.reviewHoldsUntil) - Date.parse(line.reviewedAt)).toBe(
+      LIVE_REVIEW_HOLDS_MS,
+    );
     await request(server())
       .post(`/v1/admin/swipe/live/${streamId}/end`)
       .set(admin.auth)
