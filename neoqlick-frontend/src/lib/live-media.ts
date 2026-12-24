@@ -115,6 +115,9 @@ function openRoom(
 
 export type LiveWatch = { close: () => void };
 
+/** The identity of a Live's host begins so (the API gives it); nobody else's does. */
+const HOST_PREFIX = 'h_';
+
 /** Plays a Live in `video`: the host's picture and sound, with the page's own mute kept. */
 export function watchLive(
   access: LiveMediaAccess,
@@ -126,6 +129,11 @@ export function watchLive(
   const room = new Room({ adaptiveStream: true });
   const session = openRoom(room, access, events, onError);
   let picture: RemoteTrack | null = null;
+  /** The host alone: whoever else publishes in the room is neither drawn nor heard here. */
+  const hosts = () =>
+    [...room.remoteParticipants]
+      .filter(([identity]) => identity.startsWith(HOST_PREFIX))
+      .map(([, participant]) => participant);
 
   /** The video is drawn from a track LiveKit follows; the sound joins it in the same element. */
   function play() {
@@ -135,7 +143,7 @@ export function watchLive(
     picture.attach(element);
     const stream = element.srcObject;
     if (stream instanceof MediaStream) {
-      for (const participant of room.remoteParticipants.values()) {
+      for (const participant of hosts()) {
         const sound = participant.getTrackPublication(Track.Source.Microphone)?.track;
         if (sound && !stream.getTracks().includes(sound.mediaStreamTrack)) {
           for (const old of stream.getAudioTracks()) stream.removeTrack(old);
@@ -150,9 +158,7 @@ export function watchLive(
 
   /** The host is sending a picture that has not arrived yet: neither live nor waiting for them. */
   const coming = () =>
-    [...room.remoteParticipants.values()].some((participant) =>
-      participant.getTrackPublication(Track.Source.Camera),
-    );
+    hosts().some((participant) => participant.getTrackPublication(Track.Source.Camera));
 
   function settle() {
     if (session.over) return;
@@ -160,7 +166,8 @@ export function watchLive(
     else if (!coming()) events.onState('waiting');
   }
 
-  room.on(RoomEvent.TrackSubscribed, (track) => {
+  room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+    if (!participant.identity.startsWith(HOST_PREFIX)) return;
     if (track.kind === Track.Kind.Video) picture = track;
     play();
     settle();

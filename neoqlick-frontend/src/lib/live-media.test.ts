@@ -531,7 +531,7 @@ describe('watching a Live', () => {
     const { element, picture } = setup();
     await flush();
     host({ [Track.Source.Microphone]: { track: { mediaStreamTrack: sound } } });
-    room().emit(RoomEvent.TrackSubscribed, picture);
+    room().emit(RoomEvent.TrackSubscribed, picture, {}, { identity: 'h_1' });
     expect(picture.attach).toHaveBeenCalledWith(element);
     expect(element.srcObject!.getAudioTracks()).toEqual([sound]);
     expect(element.muted).toBe(true);
@@ -539,15 +539,34 @@ describe('watching a Live', () => {
     expect(events.onState).toHaveBeenLastCalledWith('live');
 
     element.muted = false;
-    room().emit(RoomEvent.TrackSubscribed, { kind: Track.Kind.Audio });
+    room().emit(RoomEvent.TrackSubscribed, { kind: Track.Kind.Audio }, {}, { identity: 'h_1' });
     expect(element.muted).toBe(false);
     expect(element.srcObject!.getAudioTracks()).toEqual([sound]);
+  });
+
+  it('neither draws nor plays anyone but the host', async () => {
+    const { element, picture } = setup();
+    await flush();
+    const other = { kind: Track.Kind.Video, attach: vi.fn(), detach: vi.fn() };
+    room().remoteParticipants.set('v_1', {
+      getTrackPublication: () => ({ track: { mediaStreamTrack: { kind: 'audio' } } }),
+    });
+    room().emit(RoomEvent.TrackSubscribed, other, {}, { identity: 'v_1' });
+    expect(other.attach).not.toHaveBeenCalled();
+    expect(events.onState).toHaveBeenLastCalledWith('waiting');
+    host({ [Track.Source.Microphone]: { track: { mediaStreamTrack: sound } } });
+    room().emit(RoomEvent.TrackSubscribed, picture, {}, { identity: 'h_1' });
+    room().emit(RoomEvent.TrackSubscribed, other, {}, { identity: 'v_1' });
+    expect(other.attach).not.toHaveBeenCalled();
+    expect(element.srcObject!.getAudioTracks()).toEqual([sound]);
+    room().emit(RoomEvent.TrackUnsubscribed, other);
+    expect(events.onState).toHaveBeenLastCalledWith('live');
   });
 
   it('waits again when the host goes, and lets go of the element', async () => {
     const { picture } = setup();
     await flush();
-    room().emit(RoomEvent.TrackSubscribed, picture);
+    room().emit(RoomEvent.TrackSubscribed, picture, {}, { identity: 'h_1' });
     room().emit(RoomEvent.TrackUnsubscribed, { kind: Track.Kind.Audio });
     expect(events.onState).toHaveBeenLastCalledWith('live');
     room().emit(RoomEvent.TrackUnsubscribed, picture);
@@ -558,7 +577,7 @@ describe('watching a Live', () => {
   it('closing it is not a loss', async () => {
     const { picture, watch } = setup();
     await flush();
-    room().emit(RoomEvent.TrackSubscribed, picture);
+    room().emit(RoomEvent.TrackSubscribed, picture, {}, { identity: 'h_1' });
     watch.close();
     room().emit(RoomEvent.Disconnected, DisconnectReason.CLIENT_INITIATED);
     expect(picture.detach).toHaveBeenCalled();
