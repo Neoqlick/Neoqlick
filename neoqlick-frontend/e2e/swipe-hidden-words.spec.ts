@@ -156,6 +156,8 @@ test('hidden words: add, a word again, a refusal, remove, reload, at 360 and 128
         await expectWords(chips(page), ['alfa', 'beta gamma']);
         // A word of 41 characters is refused the same way.
         await add(page, `${LONG}x`);
+        // Back in the line: the answer has come, and the error is this word's.
+        await expect(line(page)).toHaveValue(`${LONG}x`);
         await expect(section(page).getByRole('alert')).toBeVisible();
         await expectWords(chips(page), ['alfa', 'beta gamma']);
       });
