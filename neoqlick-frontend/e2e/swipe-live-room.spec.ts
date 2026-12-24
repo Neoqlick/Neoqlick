@@ -615,29 +615,31 @@ async function contrastOverWhite(page: Page): Promise<{ name: string; contrast: 
   const texts = await page.evaluate(() => {
     const root = document.querySelector('[data-live-layer]')!;
     const list = root.querySelector('ul')!.getBoundingClientRect();
-    return [
-      ...root.querySelectorAll(
-        'h1, li, li strong, input, [class*="hostName"], [class*="viewerPill"], [class*="pinText"]',
-      ),
-    ]
-      .map((element) => {
-        const { left, top, width, height } = element.getBoundingClientRect();
-        const side = element.matches('input') ? 16 : 8;
-        const cutTop = element.closest('ul') ? Math.max(top, list.top) : top;
-        return {
-          name: `${element.tagName} ${element.textContent?.slice(0, 20)}`,
-          color: getComputedStyle(element).color,
-          // Inside its own ground: the round corners are not behind the text.
-          box: {
-            x: left + side,
-            y: cutTop + 4,
-            width: width - 2 * side,
-            height: top + height - cutTop - 8,
-          },
-        };
-      })
-      // A line that has scrolled out but for a sliver has no whole pixel to look at.
-      .filter(({ box }) => box.width >= 1 && box.height >= 1);
+    return (
+      [
+        ...root.querySelectorAll(
+          'h1, li, li strong, input, [class*="hostName"], [class*="viewerPill"], [class*="pinText"]',
+        ),
+      ]
+        .map((element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          const side = element.matches('input') ? 16 : 8;
+          const cutTop = element.closest('ul') ? Math.max(top, list.top) : top;
+          return {
+            name: `${element.tagName} ${element.textContent?.slice(0, 20)}`,
+            color: getComputedStyle(element).color,
+            // Inside its own ground: the round corners are not behind the text.
+            box: {
+              x: left + side,
+              y: cutTop + 4,
+              width: width - 2 * side,
+              height: top + height - cutTop - 8,
+            },
+          };
+        })
+        // A line that has scrolled out but for a sliver has no whole pixel to look at.
+        .filter(({ box }) => box.width >= 1 && box.height >= 1)
+    );
   });
   const style = await page.addStyleTag({
     content: `[data-live-frame] { background: #fff !important; } [data-live-frame] * { display: none !important; }
