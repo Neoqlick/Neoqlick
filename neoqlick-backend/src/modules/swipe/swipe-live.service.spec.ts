@@ -300,6 +300,24 @@ const stream = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+describe('SwipeLiveService.start', () => {
+  it('K1: without the SFU it answers its 503 and makes no row', async () => {
+    const t = setup();
+    const createStream = vi.fn();
+    Object.assign(t.repository, { createStream });
+    const unavailable = new Error('LIVE_UNAVAILABLE');
+    Object.assign(t.sfu, {
+      assertAvailable: vi.fn(() => {
+        throw unavailable;
+      }),
+    });
+    const user = { id: HOST } as Parameters<typeof t.service.start>[0];
+    const body = { title: '', audience: 'DECK', consent: true, ackScreenshots: true } as const;
+    await expect(t.service.start(user, body)).rejects.toBe(unavailable);
+    expect(createStream).not.toHaveBeenCalled();
+  });
+});
+
 describe('SwipeLiveService.reportStream attendance', () => {
   it('answers null (404) for someone who never joined', async () => {
     const t = setup();
@@ -319,6 +337,11 @@ describe('SwipeLiveService.reportStream attendance', () => {
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: true });
 
     vi.mocked(t.sfu.wasKicked).mockResolvedValueOnce(true);
+    await t.service.reportStream('x', { liveId: ID, reason: 'MINOR', details: null });
+    expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: false });
+
+    // The room says so before the row of the kick is written.
+    t.hooks.isKicked.mockReturnValueOnce(true);
     await t.service.reportStream('x', { liveId: ID, reason: 'MINOR', details: null });
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: false });
 

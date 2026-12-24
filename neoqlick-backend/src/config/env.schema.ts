@@ -168,8 +168,8 @@ export const envSchema = z
     /**
      * The SFU (LiveKit): where the API reaches it (`http://livekit:7880`), where browsers
      * reach it (`wss://rtc.neoqlick.com`) and the key pair that signs tokens and verifies webhooks.
-     * All four are required in production; elsewhere unset means a Live that asks for the SFU answers
-     * 503 LIVE_UNAVAILABLE. They configure where the SFU is, not whether it is used.
+     * All four are required in production; elsewhere unset means that starting or watching a Live
+     * answers 503 LIVE_UNAVAILABLE. They configure where the SFU is, not whether it is used.
      */
     LIVEKIT_URL: optionalUrl,
     LIVEKIT_PUBLIC_URL: optionalString,

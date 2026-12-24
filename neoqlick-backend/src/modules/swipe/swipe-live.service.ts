@@ -209,7 +209,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly subs: Subscription[] = [];
   private hooks: LiveRoomHooks | null = null;
-  /** When this process started: what happened before it is not known (attendance, host presence). */
+  /** When this process started: whether a host was in the chat before it is not known. */
   private readonly bootAt = Date.now();
 
   constructor(
@@ -345,7 +345,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     });
   }
 
-  /** Drops what closed rooms kept: the chat and who attended after 30 minutes, the id after 2 hours. */
+  /** Drops what closed rooms kept: the chat and who was kicked after 30 minutes, the id after 2 hours. */
   private pruneClosed(nowMs: number): void {
     for (const [id, entry] of this.closed) {
       if (nowMs - entry.closedAt > LIVE_CLOSED_KEEP_MS) this.closed.delete(id);
@@ -955,7 +955,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
     // Who was in the Live is in the database: it survives a restart.
     if (!(await this.sfu.attended(stream.id, reporterId))) return null;
-    const kicked = await this.sfu.wasKicked(stream.id, reporterId);
+    // The room knows of a kick at once; its row is written a moment later.
+    const kicked =
+      this.wasKicked(stream.id, reporterId) || (await this.sfu.wasKicked(stream.id, reporterId));
 
     // A report of a comment is a moderator's, for review only: it never ends the Live. Anybody else
     // who sends a `commentId`, and a comment that is not there, get the 404 of a Live that is not
