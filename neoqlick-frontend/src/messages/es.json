@@ -3234,8 +3234,6 @@
       "markReviewed": "Marcar revisado",
       "end": "Finalizar directo",
       "scheduled": "Directos programados",
-      "reminders": "{count} avisos",
-      "onAir": "en directo",
       "startsAt": "Empieza",
       "removeSchedule": "Quitar"
     },

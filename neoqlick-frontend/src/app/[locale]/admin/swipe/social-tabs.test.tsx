@@ -372,8 +372,6 @@ describe('the scheduled Lives in the team’s Lives screen', () => {
     id: 's1',
     title: 'Late show',
     startsAt: '2027-01-01T20:00:00.000Z',
-    linked: false,
-    reminders: 3,
     host: { id: 'h1', nickname: 'Host', email: 'h@x.test' },
   };
   afterEach(() => {
@@ -392,13 +390,12 @@ describe('the scheduled Lives in the team’s Lives screen', () => {
     expect(html).toContain('AdminSwipe.lives.empty');
   });
 
-  it('lists each with its host, title, time and reminders counted, and removes it only after asking', async () => {
-    api.schedules = [schedule, { ...schedule, id: 's2', title: '', linked: true }];
+  it('lists each with its host, title and time, and removes it only after asking', async () => {
+    api.schedules = [schedule, { ...schedule, id: 's2', title: '' }];
     const html = await render(AdminLivesTab({ locale: 'en' }));
     expect(html).toContain('AdminSwipe.lives.scheduled');
     expect(html).toContain('Late show');
     expect(html).toContain('h@x.test');
-    expect(html).toContain('AdminSwipe.lives.onAir');
     expect(html).toContain('AdminSwipe.noTitle');
     expect(html.match(/data-confirm="AdminSwipe\.confirm\.removeSchedule"/g)).toHaveLength(2);
   });

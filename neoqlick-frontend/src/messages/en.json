@@ -3234,8 +3234,6 @@
       "markReviewed": "Mark reviewed",
       "end": "End live broadcast",
       "scheduled": "Scheduled Lives",
-      "reminders": "{count} reminders",
-      "onAir": "on air",
       "startsAt": "Starts",
       "removeSchedule": "Remove"
     },

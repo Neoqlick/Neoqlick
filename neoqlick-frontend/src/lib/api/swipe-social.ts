@@ -947,13 +947,11 @@ export async function listAdminLives(): Promise<AdminLiveItem[]> {
     .items;
 }
 
-/** A schedule in the team's Lives screen: who asked to be reminded is counted, never named. */
+/** An upcoming schedule in the team's Lives screen: nothing says who asked to be reminded. */
 export type AdminLiveSchedule = {
   id: string;
   title: string;
   startsAt: string;
-  linked: boolean;
-  reminders: number;
   host: { id: string; nickname: string; email: string };
 };
 

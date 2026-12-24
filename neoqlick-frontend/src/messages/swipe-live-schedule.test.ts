@@ -49,12 +49,10 @@ describe('scheduled Lives, in every language of the site', () => {
 
   it('has the team’s texts in English and Spanish', () => {
     for (const catalogue of [en, es]) {
-      for (const key of ['scheduled', 'reminders', 'onAir', 'startsAt', 'removeSchedule']) {
+      for (const key of ['scheduled', 'startsAt', 'removeSchedule']) {
         expect((catalogue.AdminSwipe.lives as Record<string, string>)[key], key).toBeTruthy();
       }
       expect(catalogue.AdminSwipe.confirm.removeSchedule).toBeTruthy();
     }
-    expect(placeholders(en.AdminSwipe.lives.reminders)).toEqual(['count']);
-    expect(placeholders(es.AdminSwipe.lives.reminders)).toEqual(['count']);
   });
 });

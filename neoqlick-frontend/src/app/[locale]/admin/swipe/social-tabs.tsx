@@ -533,8 +533,7 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
                   <Link href={`/admin/adult/users/${item.host.id}`}>
                     <strong>{item.host.nickname}</strong>
                   </Link>{' '}
-                  · {item.host.email} · {tl('reminders', { count: item.reminders })}
-                  {item.linked ? ` · ${tl('onAir')}` : ''}
+                  · {item.host.email}
                 </p>
                 <p className={styles.prewrap}>{item.title || t('noTitle')}</p>
                 <p className={styles.muted}>
