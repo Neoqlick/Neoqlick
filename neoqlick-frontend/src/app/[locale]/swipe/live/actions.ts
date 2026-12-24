@@ -104,10 +104,14 @@ export type LiveTicketResult =
   | { ok: true; ticket: LiveTicket }
   | { ok: false; reason: 'gone' | 'kicked' | 'error' | 'busy' | 'unavailable' };
 
-export async function liveTicketAction(streamId: unknown): Promise<LiveTicketResult> {
+export async function liveTicketAction(
+  streamId: unknown,
+  stage?: unknown,
+): Promise<LiveTicketResult> {
   if (typeof streamId !== 'string' || !UUID.test(streamId)) return { ok: false, reason: 'gone' };
   try {
-    return { ok: true, ticket: await issueLiveTicket(streamId) };
+    // Only a page that is on camera says so; anything else (or no flag at all) is a plain ticket.
+    return { ok: true, ticket: await issueLiveTicket(streamId, stage === true) };
   } catch (error) {
     if (isApiError(error)) {
       if (error.status === 404) return { ok: false, reason: 'gone' };

@@ -809,9 +809,15 @@ export function startLiveStream(input: {
   });
 }
 
-export function issueLiveTicket(id: string): Promise<LiveTicket> {
+/**
+ * `stage`: the page is a guest on camera and is recovering its media or its chat, so the turn goes
+ * on. Any other ticket of a guest ends the turn, so only that page says it; no body is a page of
+ * before.
+ */
+export function issueLiveTicket(id: string, stage = false): Promise<LiveTicket> {
   return apiFetch<LiveTicket>(`/swipe/live/${encodeURIComponent(id)}/ticket`, {
     method: 'POST',
+    ...(stage ? { body: { stage: true } } : {}),
     auth: 'required',
     forwardClientIp: true,
   });

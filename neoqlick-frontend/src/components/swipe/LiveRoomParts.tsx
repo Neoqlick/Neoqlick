@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -45,6 +46,8 @@ type LiveLayerProps = {
   children: ReactNode;
   /** The hearts rising over the picture and the comments. */
   hearts?: Heart[];
+  /** More than one picture: on a phone held upright they get a place of their own. */
+  crowded?: boolean;
   /** The open sheet, if any. */
   sheet?: ReactNode;
   /** A tap on the picture itself (not on a control, a comment, a link or a sheet). */
@@ -60,6 +63,7 @@ export function LiveLayer({
   step,
   frame,
   hearts,
+  crowded = false,
   children,
   sheet,
   onPictureTap,
@@ -100,6 +104,7 @@ export function LiveLayer({
       tabIndex={-1}
       data-tabbar-hidden
       data-live-layer={step}
+      data-stage={crowded ? 'many' : undefined}
     >
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the heart button is the keyboard's way to the same thing */}
       <div className={styles.frame} data-live-frame onClick={onPictureTap}>
@@ -116,26 +121,41 @@ export function LiveLayer({
   );
 }
 
+/** Where a video element goes: a function that is given it, and null when it goes. */
+export type VideoRef = (element: HTMLVideoElement | null) => void;
+
 /** The Live's video. The fit follows the size of the source, which can change while it plays. */
 export function LiveVideo({
   videoRef,
   muted,
   own = false,
   mirrored = false,
+  tiled = false,
   onSize,
 }: {
-  videoRef: RefObject<HTMLVideoElement | null>;
+  videoRef: VideoRef;
   muted: boolean;
   /** The host's own camera: on a phone held upright it always fills the screen. */
   own?: boolean;
   /** Seen as in a mirror (the front camera, for its host only; viewers get it as it is). */
   mirrored?: boolean;
+  /** One of several pictures in the frame: each one covers its tile. */
+  tiled?: boolean;
   /** The picture's size is known or has changed (never because of the window alone). */
   onSize?: () => void;
 }) {
   const [fit, setFit] = useState<'cover' | 'contain'>('cover');
+  const elementRef = useRef<HTMLVideoElement | null>(null);
+  const bind = useCallback(
+    (element: HTMLVideoElement | null) => {
+      elementRef.current = element;
+      videoRef(element);
+    },
+    [videoRef],
+  );
   function fitTo(video: HTMLVideoElement) {
     const fills = own && heldUpright(window.innerWidth, window.innerHeight);
+    // The real fit is kept: a picture that was tiled and is alone again is whole again.
     setFit(fills ? 'cover' : liveFit(video.videoWidth, video.videoHeight));
   }
   function measure(video: HTMLVideoElement) {
@@ -144,7 +164,7 @@ export function LiveVideo({
   }
   // The host's fit also depends on how the phone is held, which may change with no new picture.
   const refit = useEffectEvent(() => {
-    if (videoRef.current) fitTo(videoRef.current);
+    if (elementRef.current) fitTo(elementRef.current);
   });
   useEffect(() => {
     if (!own) return;
@@ -154,9 +174,9 @@ export function LiveVideo({
   return (
     // oxlint-disable-next-line jsx-a11y/media-has-caption -- live real-time WebRTC broadcast
     <video
-      ref={videoRef}
+      ref={bind}
       className={mirrored ? `${styles.video} ${styles.mirrored}` : styles.video}
-      data-fit={fit}
+      data-fit={tiled ? 'cover' : fit}
       autoPlay
       playsInline
       muted={muted}
@@ -223,7 +243,7 @@ export function LiveTop({ locale, host, profileHref, blur, viewerCount, close }:
     </>
   );
   return (
-    <div className={styles.top}>
+    <div className={styles.top} data-live-top>
       <div className={styles.host}>
         {profileHref ? (
           <a className={styles.who} href={profileHref}>
@@ -315,6 +335,8 @@ type HostPin = {
   pinnedId: string | null;
   onPin: (commentId: string) => void;
   onUnpin: () => void;
+  /** Invite the author of a comment on camera, while the stage is open. */
+  onInvite?: (commentId: string) => void;
 };
 
 /**
@@ -418,6 +440,21 @@ export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: 
                 >
                   {pinned ? t('unpin') : t('pin')}
                 </Button>
+                {hostPin.onInvite && !item.from.isHost ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onDark
+                    className={styles.pinButton}
+                    onClick={(event) => {
+                      hostPin.onInvite?.(item.id);
+                      event.currentTarget.closest('li')?.querySelector('button')?.focus();
+                      setChosen(null);
+                    }}
+                  >
+                    {t('guest.invite')}
+                  </Button>
+                ) : null}
               </div>
             ) : null}
           </li>
@@ -437,12 +474,15 @@ export function LiveCompose({
   onSubmit,
   commentsOn = true,
   heart,
+  above,
 }: {
   text: string;
   onText: (text: string) => void;
   onSubmit: (event: React.FormEvent) => void;
   commentsOn?: boolean;
   heart?: ReactNode;
+  /** One line over the box: a request to join, an invitation. */
+  above?: ReactNode;
 }) {
   const t = useTranslations('Swipe.live');
   const footRef = useRef<HTMLDivElement>(null);
@@ -452,6 +492,10 @@ export function LiveCompose({
   }, [commentsOn]);
   return (
     <div ref={footRef} className={styles.foot}>
+      {/* Always there, so that a line that comes (a request, an invitation) is read out. */}
+      <div className={styles.stageSlot} aria-live="polite">
+        {above}
+      </div>
       {commentsOn ? (
         <form className={styles.compose} onSubmit={onSubmit}>
           <input

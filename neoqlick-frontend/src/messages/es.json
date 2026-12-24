@@ -2732,6 +2732,8 @@
       "send": "Enviar",
       "joined": "{shown, plural, =1 {{a} se ha unido} =2 {{a} y {b} se han unido} other {{a}, {b} y {c} se han unido}}",
       "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} y {others, plural, other {# más}} se han unido",
+      "stageOn": "{name} está en cámara",
+      "stageOff": "{name} ya no está en cámara",
       "pin": "Fijar",
       "unpin": "Dejar de fijar",
       "commentsOff": "Los comentarios están desactivados",
@@ -2797,6 +2799,24 @@
         "busy": "Los directos están muy ocupados ahora, inténtalo de nuevo en un momento.",
         "unavailable": "Los directos no están disponibles ahora mismo. Inténtalo más tarde.",
         "flipFailed": "No se pudo cambiar de cámara. Inténtalo de nuevo."
+      },
+      "guest": {
+        "ask": "Pedir unirme",
+        "asked": "Petición enviada",
+        "invite": "Invitar",
+        "accept": "Aceptar",
+        "decline": "Rechazar",
+        "join": "Unirme",
+        "notNow": "Ahora no",
+        "goLive": "Emitir en directo",
+        "cancel": "Cancelar",
+        "off": "Quitar de cámara",
+        "back": "Volver a mirar",
+        "wants": "{name} quiere unirse",
+        "invitedYou": "{name} te ha invitado",
+        "notice": "Todas las personas que miran te ven y te oyen, y podrían capturar su pantalla.",
+        "full": "No hay sitio para otra persona.",
+        "refused": "No ha sido posible."
       }
     },
     "highlights": {

@@ -11,12 +11,7 @@ import {
   type PinnedComment,
   type RoomLine,
 } from '@/lib/live-room';
-import {
-  LIVE_HEART_RISE_MS,
-  LIVE_HEART_STEP_MS,
-  LIVE_OLD_HEART_GAP_MS,
-  LIVE_PROTOCOL,
-} from '@/lib/swipe-live';
+import { LIVE_HEART_RISE_MS, LIVE_HEART_STEP_MS, LIVE_OLD_HEART_GAP_MS } from '@/lib/swipe-live';
 
 /** How long the heart button shows that it was pressed, for a person who has no hearts rising. */
 const PULSE_MS = 250;
@@ -93,7 +88,7 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
     (message: Record<string, unknown>) => {
       switch (message.type) {
         case 'ready': {
-          const two = message.v === LIVE_PROTOCOL;
+          const two = typeof message.v === 'number' && message.v >= 2;
           v2Ref.current = two;
           setV2(two);
           setPinned(two ? parseComment(message.pinned, () => `pin-${++sequence.current}`) : null);

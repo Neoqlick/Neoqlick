@@ -84,7 +84,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
       'while the stream is active), matches, messages, moderation notices, appeals, reports and removal requests. The video and audio of a Live',
     );
     expect(en).toContain(
-      "and a viewer never sees the host's, and nothing is recorded. People in a Live see the nicknames of those who join. When",
+      "and a viewer never sees the host's, and nothing is recorded. People in a Live see the nicknames of those who join. If you go on camera next to the host, your picture and voice are shown live to everyone in the Live, and we keep who was on camera and when for 30 days with the Live (never the picture or the voice). When",
     );
 
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
@@ -92,7 +92,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
       'mientras dura el directo), los matches, los mensajes, los avisos de moderación, las apelaciones, las denuncias y las solicitudes de retirada. El vídeo y el audio de un Directo',
     );
     expect(es).toContain(
-      'ni al revés, y no se graba nada. Quien está en un Directo ve los nombres de usuario de las personas que entran. Si alguien',
+      'ni al revés, y no se graba nada. Quien está en un Directo ve los nombres de usuario de las personas que entran. Si te pones en cámara junto a quien emite, tu imagen y tu voz se muestran en directo a todas las personas del Directo, y guardamos 30 días, con el Directo, quién estuvo en cámara y cuándo (nunca la imagen ni la voz). Si alguien',
     );
   });
 
@@ -117,4 +117,30 @@ describe('Swipe privacy text about Live broadcasts', () => {
       ).not.toContain(sentence);
     }
   });
+});
+
+describe('Swipe privacy text about guests on camera', () => {
+  const says = {
+    en: 'If you go on camera next to the host, your picture and voice are shown live to everyone in the Live, and we keep who was on camera and when for 30 days with the Live (never the picture or the voice).',
+    es: 'Si te pones en cámara junto a quien emite, tu imagen y tu voz se muestran en directo a todas las personas del Directo, y guardamos 30 días, con el Directo, quién estuvo en cámara y cuándo (nunca la imagen ni la voz).',
+    fr: 'Si tu passes à la caméra à côté de la personne qui diffuse, ton image et ta voix sont montrées en direct à toutes les personnes du Direct, et nous conservons 30 jours, avec le Direct, qui était à la caméra et quand (jamais l’image ni la voix).',
+    de: 'Wenn du neben der Person, die überträgt, ins Bild gehst, werden dein Bild und deine Stimme live allen im Live gezeigt, und wir speichern 30 Tage lang mit dem Live, wer im Bild war und wann (nie das Bild oder die Stimme).',
+    it: 'Se vai in video accanto a chi trasmette, la tua immagine e la tua voce sono mostrate in diretta a tutte le persone della Diretta, e conserviamo per 30 giorni, con la Diretta, chi era in video e quando (mai l’immagine né la voce).',
+    pt: 'Se fores para a câmara ao lado de quem emite, a tua imagem e a tua voz são mostradas em direto a todas as pessoas do direto, e guardamos durante 30 dias, com o direto, quem esteve em câmara e quando (nunca a imagem nem a voz).',
+    'pt-br':
+      'Se você entrar na câmera ao lado de quem transmite, sua imagem e sua voz são mostradas ao vivo para todas as pessoas da Live, e guardamos por 30 dias, junto com a Live, quem esteve na câmera e quando (nunca a imagem nem a voz).',
+  } as const;
+
+  it.each(Object.entries(says))(
+    'says in %s that the picture and voice are shown live and that the turn is kept 30 days',
+    (locale, sentence) => {
+      const privacy = swipeLegalDocument('swipe-privacy', OWNER, locale as 'en').markdown;
+      // Once, in the policy only: the terms say nothing of it, and nothing says "replay".
+      expect(privacy.split(sentence)).toHaveLength(2);
+      expect(swipeLegalDocument('swipe-terms', OWNER, locale as 'en').markdown).not.toContain(
+        sentence,
+      );
+      expect(sentence).not.toMatch(/replay|rediffus|wiederg|replica|repetição|repetição/i);
+    },
+  );
 });

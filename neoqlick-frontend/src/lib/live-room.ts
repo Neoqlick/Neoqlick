@@ -12,8 +12,14 @@ import {
 
 export type RoomPerson = { nickname: string; verified: boolean; isHost: boolean };
 export type CommentLine = { id: string; from: RoomPerson; text: string };
-/** "Ana and Luis joined": one to three nicknames and how many others. */
-export type JoinLine = { id: string; joined: { names: string[]; others: number } };
+/**
+ * "Ana and Luis joined": one to three nicknames and how many others. With `stage` it is the quiet
+ * line "Ana is on camera" or "Ana is off camera" instead.
+ */
+export type JoinLine = {
+  id: string;
+  joined: { names: string[]; others: number; stage?: 'on' | 'off' };
+};
 export type RoomLine = CommentLine | JoinLine;
 export type PinnedComment = CommentLine;
 /** `x` is its place across the lane and `wait` when it starts to rise (ms), after its message. */
@@ -54,7 +60,8 @@ export function parseJoined(message: Record<string, unknown>, id: string): JoinL
     typeof message.others === 'number' && Number.isFinite(message.others)
       ? Math.max(0, Math.floor(message.others))
       : 0;
-  return { id, joined: { names: names.slice(0, 3), others } };
+  const stage = message.stage === 'on' || message.stage === 'off' ? message.stage : undefined;
+  return { id, joined: { names: names.slice(0, 3), others, ...(stage ? { stage } : {}) } };
 }
 
 /**
@@ -62,10 +69,13 @@ export function parseJoined(message: Record<string, unknown>, id: string): JoinL
  * Luis joined", "Ana, Luis, Sam and 12 others joined". `shown` is how many of a, b and c are names.
  */
 export function joinedSentence(joined: JoinLine['joined']): {
-  key: 'joined' | 'joinedMore';
+  key: 'joined' | 'joinedMore' | 'stageOn' | 'stageOff';
   values: Record<string, string | number>;
 } {
   const [a = '', b = '', c = ''] = joined.names;
+  if (joined.stage) {
+    return { key: joined.stage === 'on' ? 'stageOn' : 'stageOff', values: { name: a } };
+  }
   const values = { shown: Math.min(3, joined.names.length), a, b, c };
   return joined.others > 0
     ? { key: 'joinedMore', values: { ...values, others: joined.others } }

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { guestErrorKey, LIVE_GUEST_ERROR_MS } from '@/lib/live-stage';
 import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
@@ -9,11 +10,14 @@ import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { Icon } from '@/components/ui/Icon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard, LiveTicket } from '@/lib/api/swipe-social';
-import { switchTrack } from '@/lib/media-switch';
 import { connectLive, type LiveConnection } from '@/lib/live-connection';
-import { broadcastLive, type LiveBroadcast, type LiveMediaState } from '@/lib/live-media';
-import { LIVE_CAMERA, LIVE_CAMERA_SWAPPED, LIVE_TITLE_MAX, swipeLiveWsUrl } from '@/lib/swipe-live';
-import { needsSwap, UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
+import {
+  broadcastLive,
+  soundRefused,
+  type LiveBroadcast,
+  type LiveMediaState,
+} from '@/lib/live-media';
+import { LIVE_TITLE_MAX, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import {
@@ -25,10 +29,13 @@ import {
   LiveSheet,
   LiveStatus,
   LiveTop,
-  LiveVideo,
   ROOM_NAME_ID,
 } from './LiveRoomParts';
+import { LiveRequestLine, LiveTiles } from './LiveStageParts';
+import { useLiveCamera } from './useLiveCamera';
 import { useLiveRoom } from './useLiveRoom';
+import { useLiveStage } from './useLiveStage';
+import { useLiveTiles } from './useLiveTiles';
 import styles from './Live.module.css';
 import room from './LiveRoom.module.css';
 
@@ -46,7 +53,7 @@ type LiveStudioProps = {
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
 };
 
-type ViewerItem = { viewerId: string; nickname: string; verified: boolean };
+type ViewerItem = { viewerId: string; nickname: string; verified: boolean; canGuest?: boolean };
 
 /** The studio of a Live: the camera's preview, then the broadcast and its chat. */
 export function LiveStudio({
@@ -69,14 +76,16 @@ export function LiveStudio({
   const [ended, setEnded] = useState(false);
   const [chatUp, setChatUp] = useState(true);
   const [media, setMedia] = useState<LiveMediaState | 'connecting'>('connecting');
-  const [cameraReady, setCameraReady] = useState(false);
   // The bell's polling waits while the person is live.
   useRealtimeBusy(stream !== null && !ended);
-  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
-  const [switchingCam, setSwitchingCam] = useState(false);
-  const [micMuted, setMicMuted] = useState(false);
-  const [camOff, setCamOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The last thing asked about a comment was an invitation, not a pin: what "gone" is about. */
+  const invitingRef = useRef(false);
+  /** Waiting for a tap to bring the sound back: what stops waiting. */
+  const hearing = useRef<(() => void) | null>(null);
+  useEffect(() => () => hearing.current?.(), []);
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(errorTimer.current), []);
   const [viewers, setViewers] = useState<ViewerItem[]>([]);
   /** Ahead of the names in a big Live, where those come once a second. */
   const [viewerCount, setViewerCount] = useState(0);
@@ -87,24 +96,21 @@ export function LiveStudio({
   const [pending, startTransition] = useTransition();
 
   const keepRef = useRef<HTMLButtonElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const mediaRef = useRef<MediaStream | null>(null);
   const liveRef = useRef<LiveConnection | null>(null);
   const chat = useLiveRoom(liveRef, chatUp);
   const { handle: handleRoom } = chat;
   const castRef = useRef<LiveBroadcast | null>(null);
-  /** This phone reads the sides of the picture the other way round: every camera opens so. */
-  const sidesSwappedRef = useRef(false);
-  /** Asked once per visit: a camera that stays horizontal is not opened again and again. */
-  const uprightAskedRef = useRef(false);
-  const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const askUprightRef = useRef<() => void>(() => undefined);
-  const camOffRef = useRef(false);
-  /** The host's own choice. The camera can also be off because it was lost: see `camOffRef`. */
-  const hostOffRef = useRef(false);
-  /** The camera a flip replaces, until the broadcast lets it go: the camera button acts on it too. */
-  const outgoingRef = useRef<MediaStreamTrack[]>([]);
-  const micOffRef = useRef(false);
+  const guestStage = useLiveStage(liveRef);
+  const { stage } = guestStage;
+  const { handle: handleStage } = guestStage;
+  const tiles = useLiveTiles(() => castRef.current?.sync());
+  const { onPeople, onGuests } = tiles;
+  const camera = useLiveCamera({
+    // Nobody goes live while another Live of theirs is open.
+    enabled: !existing,
+    cast: () => castRef.current,
+    onError: setError,
+  });
   const unmountedRef = useRef(false);
   const tRef = useRef(t);
   useEffect(() => {
@@ -118,13 +124,7 @@ export function LiveStudio({
     liveRef.current = null;
     castRef.current = null;
     live?.close();
-    // Leaving in the middle of a flip: the old camera is not in the stream any more.
-    for (const track of outgoingRef.current) track.stop();
-    outgoingRef.current = [];
-    if (mediaRef.current) {
-      for (const track of mediaRef.current.getTracks()) track.stop();
-      mediaRef.current = null;
-    }
+    camera.stop();
   }
 
   // Release the camera, the broadcast and the chat only on real unmount (never on RSC/i18n re-renders).
@@ -132,54 +132,47 @@ export function LiveStudio({
     unmountedRef.current = false;
     return () => {
       unmountedRef.current = true;
-      clearTimeout(settleRef.current);
-      stopMediaAndRoom();
+      const live = liveRef.current;
+      liveRef.current = null;
+      castRef.current = null;
+      live?.close();
     };
   }, []);
 
-  // Acquire camera + mic preview once no existing stream blocks setup.
-  useEffect(() => {
-    if (existing || mediaRef.current) return;
-    const abort = new AbortController();
-    async function initCamera() {
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        setError(tRef.current('errors.noCamera'));
-        return;
-      }
-      try {
-        const local = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', ...LIVE_CAMERA },
-          audio: true,
-        });
-        if (abort.signal.aborted || unmountedRef.current) {
-          for (const track of local.getTracks()) track.stop();
-          return;
-        }
-        mediaRef.current = local;
-        if (videoRef.current) videoRef.current.srcObject = local;
-        setCameraReady(true);
-      } catch {
-        if (!abort.signal.aborted && !unmountedRef.current) {
-          setError(tRef.current('errors.cameraDenied'));
-        }
-      }
-    }
-    void initCamera();
-    return () => {
-      abort.abort();
+  /**
+   * The browser refused to play a guest with sound (nobody has touched this page since it loaded):
+   * the guests play muted, and the next tap or key brings the sound back.
+   */
+  function hearAtNextTouch() {
+    if (hearing.current) return;
+    // Not `pointerdown`: with a finger only its end counts as a gesture for the browser.
+    const events = ['click', 'keydown'] as const;
+    const stop = () => {
+      for (const event of events) document.removeEventListener(event, hear, true);
+      hearing.current = null;
     };
-  }, [existing]);
-
-  // Re-attach video stream element when switching from setup layout to broadcast layout.
-  useEffect(() => {
-    if (videoRef.current && mediaRef.current) {
-      videoRef.current.srcObject = mediaRef.current;
-      void videoRef.current.play?.().catch(() => undefined);
+    function hear() {
+      stop();
+      for (const element of tiles.all()) {
+        if (element === camera.videoRef.current) continue;
+        element.muted = false;
+        void element.play().catch((reason: unknown) => {
+          if (!soundRefused(reason)) return;
+          // Refused again: the picture goes on without sound, and the next tap tries once more.
+          element.muted = true;
+          void element.play().catch(() => undefined);
+          hearAtNextTouch();
+        });
+      }
     }
-  }, [stream]);
+    hearing.current = stop;
+    for (const event of events) document.addEventListener(event, hear, true);
+  }
 
   function handleMessage(msg: Record<string, unknown>) {
     handleRoom(msg);
+    const next = handleStage(msg);
+    if (msg.type === 'ready' || msg.type === 'guests') onGuests(next.on);
     if (msg.type === 'ready' && Array.isArray(msg.viewers)) {
       setViewers(msg.viewers as ViewerItem[]);
       setViewerCount(msg.viewers.length);
@@ -188,8 +181,17 @@ export function LiveStudio({
       if (Array.isArray(msg.list)) setViewers(msg.list as ViewerItem[]);
     } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
       setError(tRef.current('errors.contactBlocked'));
-    } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE') {
+    } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE' && !invitingRef.current) {
       setError(tRef.current('errors.commentGone'));
+    } else if (msg.type === 'error' && guestErrorKey(msg.code)) {
+      // "Accept" or "Invite" that did nothing: one short word, which goes by itself.
+      clearTimeout(errorTimer.current);
+      const text = tRef.current(guestErrorKey(msg.code)!);
+      setError(text);
+      errorTimer.current = setTimeout(
+        () => setError((now) => (now === text ? null : now)),
+        LIVE_GUEST_ERROR_MS,
+      );
     }
   }
 
@@ -203,11 +205,13 @@ export function LiveStudio({
         const cast = broadcastLive(
           access,
           {
-            tracks: () => mediaRef.current?.getTracks() ?? [],
-            isOff: (kind) => (kind === 'video' ? camOffRef.current : micOffRef.current),
+            tracks: () => camera.mediaRef.current?.getTracks() ?? [],
+            isOff: (kind) =>
+              kind === 'video' ? camera.camOffRef.current : camera.micOffRef.current,
           },
-          events,
+          { ...events, onPeople, onSoundBlocked: hearAtNextTouch },
           reportBrowserError,
+          { video: tiles.video },
         );
         castRef.current = cast;
         return cast;
@@ -241,219 +245,6 @@ export function LiveStudio({
       setStream(result.stream);
       goLive(result.stream.id, result.ticket);
     });
-  }
-
-  async function openCamera(facing: 'user' | 'environment'): Promise<MediaStreamTrack> {
-    const size = sidesSwappedRef.current ? LIVE_CAMERA_SWAPPED : LIVE_CAMERA;
-    const fresh = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: facing }, ...size },
-      audio: false,
-    });
-    const track = fresh.getVideoTracks()[0];
-    if (!track) {
-      for (const item of fresh.getTracks()) item.stop();
-      throw new Error('The camera gave no video track');
-    }
-    return track;
-  }
-
-  async function flipCamera() {
-    const current = mediaRef.current;
-    if (
-      !current ||
-      switchingCam ||
-      typeof navigator === 'undefined' ||
-      !navigator.mediaDevices?.getUserMedia
-    ) {
-      return;
-    }
-    const previousFacing = facingMode;
-    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
-    const before = current.getVideoTracks()[0];
-    // A camera that was lost: the new one starts on, unless the person had turned it off.
-    const lost = !before || before.readyState === 'ended';
-    const shownDevice = before?.getSettings?.().deviceId;
-    setSwitchingCam(true);
-    setError(null);
-    try {
-      // Many phones open one camera at a time: if the second cannot start, free the first.
-      const result = await switchTrack({
-        open: () => openCamera(nextFacing),
-        release: () => {
-          for (const old of current.getVideoTracks()) old.stop();
-        },
-        restore: () => openCamera(previousFacing),
-      });
-      if (unmountedRef.current || mediaRef.current !== current) {
-        result.track?.stop();
-        return;
-      }
-      if (!result.track) {
-        // The old camera was stopped to free the device and none came back: say the camera is off,
-        // so the button can open it again, instead of showing a dead one as on.
-        if (result.released) setCameraOff(true);
-        setError(tRef.current('errors.flipFailed'));
-        return;
-      }
-      if (lost) setCameraOff(hostOffRef.current);
-      const installed = await installVideoTrack(current, result.track);
-      if (!installed) return;
-      if (result.restored) setError(tRef.current('errors.flipFailed'));
-      // A computer with one webcam answers with the same one: it is still the front camera.
-      else if (!shownDevice || result.track.getSettings?.().deviceId !== shownDevice) {
-        setFacingMode(nextFacing);
-      }
-    } catch (error) {
-      reportBrowserError(error);
-      setError(tRef.current('errors.flipFailed'));
-    } finally {
-      if (!unmountedRef.current) setSwitchingCam(false);
-    }
-  }
-
-  /** Puts a new camera track in the broadcast and in the preview; false when the room went away. */
-  async function installVideoTrack(
-    current: MediaStream,
-    newTrack: MediaStreamTrack,
-  ): Promise<boolean> {
-    if (unmountedRef.current || mediaRef.current !== current) {
-      newTrack.stop();
-      return false;
-    }
-    newTrack.enabled = !camOffRef.current;
-
-    // In the stream first: a room opened meanwhile (a lost connection) publishes the new one.
-    const replaced = current.getVideoTracks();
-    for (const old of replaced) current.removeTrack(old);
-    current.addTrack(newTrack);
-    outgoingRef.current = replaced;
-
-    await castRef.current?.replaceVideo(newTrack).catch(reportBrowserError);
-    // LiveKit wrote it from its own mute, which is behind while the room is being restarted.
-    newTrack.enabled = !camOffRef.current;
-    outgoingRef.current = [];
-
-    for (const old of replaced) old.stop();
-    if (unmountedRef.current || mediaRef.current !== current) {
-      newTrack.stop();
-      return false;
-    }
-
-    if (videoRef.current) {
-      // Let go first: the same stream set again would keep the size of the old picture.
-      videoRef.current.srcObject = null;
-      videoRef.current.srcObject = current;
-      void videoRef.current.play?.()?.catch(() => undefined);
-    }
-    return true;
-  }
-
-  /**
-   * Some phones read the size asked for in the sensor's terms: held upright, they answer a
-   * vertical request with a horizontal picture. The camera is opened again with the sides
-   * swapped, once; changing the open track instead leaves the picture small, in its old shape.
-   *
-   * Decided on what is there after a moment: while a phone is being turned, its window and its
-   * picture change one after the other, and in between any camera looks horizontal.
-   */
-  function keepUpright() {
-    clearTimeout(settleRef.current);
-    if (uprightAskedRef.current) return;
-    settleRef.current = setTimeout(() => askUprightRef.current(), UPRIGHT_SETTLE_MS);
-  }
-
-  function askUpright() {
-    const video = videoRef.current;
-    if (!video || uprightAskedRef.current || switchingCam || unmountedRef.current) return;
-    const { videoWidth, videoHeight } = video;
-    if (needsSwap(videoWidth, videoHeight, window.innerWidth, window.innerHeight)) {
-      void openUpright();
-    }
-  }
-
-  async function openUpright() {
-    const current = mediaRef.current;
-    if (!current || !navigator.mediaDevices?.getUserMedia) return;
-    uprightAskedRef.current = true;
-    sidesSwappedRef.current = true;
-    setSwitchingCam(true);
-    // One phone, one camera: the first is let go before it is asked again.
-    for (const old of current.getVideoTracks()) old.stop();
-    try {
-      // Refused with the sides swapped: as it was, which fills the screen all the same.
-      const track = await openCamera(facingMode).catch(() => {
-        sidesSwappedRef.current = false;
-        return openCamera(facingMode);
-      });
-      if (unmountedRef.current || mediaRef.current !== current) {
-        track.stop();
-        return;
-      }
-      await installVideoTrack(current, track);
-    } catch (error) {
-      reportBrowserError(error);
-      setCameraOff(true);
-      setError(tRef.current('errors.cameraDenied'));
-    } finally {
-      if (!unmountedRef.current) setSwitchingCam(false);
-    }
-  }
-
-  // The wait ends in a later render than it began in: it reads that one's state.
-  useEffect(() => {
-    askUprightRef.current = askUpright;
-  });
-
-  function setCameraOff(off: boolean) {
-    camOffRef.current = off;
-    setCamOff(off);
-    const cameras = [...(mediaRef.current?.getVideoTracks() ?? []), ...outgoingRef.current];
-    for (const track of cameras) track.enabled = !off;
-    void castRef.current?.applyOff().catch(reportBrowserError);
-  }
-
-  /** Turning the camera on after it was lost (a failed flip): open it again. */
-  async function reopenCamera() {
-    const current = mediaRef.current;
-    if (!current || switchingCam || !navigator.mediaDevices?.getUserMedia) return;
-    setSwitchingCam(true);
-    setError(null);
-    try {
-      const track = await openCamera(facingMode);
-      if (unmountedRef.current || mediaRef.current !== current) {
-        track.stop();
-        return;
-      }
-      hostOffRef.current = false;
-      setCameraOff(false);
-      if (!(await installVideoTrack(current, track))) return;
-    } catch (error) {
-      reportBrowserError(error);
-      setCameraOff(true);
-      setError(tRef.current('errors.cameraDenied'));
-    } finally {
-      if (!unmountedRef.current) setSwitchingCam(false);
-    }
-  }
-
-  function toggleMic() {
-    const next = !micMuted;
-    micOffRef.current = next;
-    setMicMuted(next);
-    for (const track of mediaRef.current?.getAudioTracks() ?? []) track.enabled = !next;
-    void castRef.current?.applyOff().catch(reportBrowserError);
-  }
-
-  function toggleCam() {
-    const next = !camOff;
-    const tracks = mediaRef.current?.getVideoTracks() ?? [];
-    const dead = tracks.every((track) => track.readyState === 'ended');
-    if (!next && dead) {
-      void reopenCamera();
-      return;
-    }
-    hostOffRef.current = next;
-    setCameraOff(next);
   }
 
   function handleSendComment(event: React.FormEvent) {
@@ -532,21 +323,22 @@ export function LiveStudio({
   // what is drawn over it, and nothing else.
   if (!stream) {
     // Off here is only a camera that was lost: nobody goes live in the dark without knowing.
-    const missing = !cameraReady || camOff;
+    const missing = !camera.ready || camera.camOff;
     return (
       <LiveLayer
         labelledBy="live-setup-title"
         step="setup"
         frame={
           <>
-            <LiveVideo
-              videoRef={videoRef}
+            <LiveTiles
+              tiles={[{ slot: 0, nickname, verified: false, own: true, picture: !camera.camOff }]}
               muted
-              own
-              mirrored={facingMode === 'user'}
-              onSize={keepUpright}
+              remoteRef={tiles.refFor}
+              ownRef={camera.bindVideo}
+              mirrored={camera.facingMode === 'user'}
+              onOwnSize={camera.keepUpright}
             />
-            {!cameraReady && !error ? <LiveStatus>{t('studio.cameraWait')}</LiveStatus> : null}
+            {!camera.ready && !error ? <LiveStatus>{t('studio.cameraWait')}</LiveStatus> : null}
           </>
         }
       >
@@ -554,26 +346,26 @@ export function LiveStudio({
           <h1 id="live-setup-title" className={room.setupTitle}>
             {t('studio.title')}
           </h1>
-          {camOff ? (
+          {camera.camOff ? (
             <Button
               variant="secondary"
               iconOnly
               onDark
-              disabled={switchingCam}
-              onClick={() => void reopenCamera()}
+              disabled={camera.switching}
+              onClick={() => void camera.reopen()}
               aria-label={t('studio.camOn')}
               title={t('studio.camOn')}
             >
               <Icon name="videoOff" size="lg" />
             </Button>
           ) : null}
-          {cameraReady ? (
+          {camera.ready ? (
             <Button
               variant="secondary"
               iconOnly
               onDark
-              disabled={switchingCam}
-              onClick={() => void flipCamera()}
+              disabled={camera.switching}
+              onClick={() => void camera.flip()}
               aria-label={t('studio.flipCam')}
               title={t('studio.flipCam')}
             >
@@ -618,7 +410,7 @@ export function LiveStudio({
             <Button
               type="submit"
               variant="publish"
-              disabled={pending || missing || switchingCam}
+              disabled={pending || missing || camera.switching}
               aria-busy={pending}
               aria-describedby={missing ? 'live-declaration live-start-hint' : 'live-declaration'}
             >
@@ -631,19 +423,28 @@ export function LiveStudio({
   }
 
   const closeSheet = () => setSheet('none');
+  const people = tiles.tiles(
+    { nickname: nickname || stream.host.nickname, verified: stream.host.verified },
+    0,
+    !camera.camOff,
+  );
   return (
     <LiveLayer
       labelledBy={stream.title ? 'live-room-title' : ROOM_NAME_ID}
       step="room"
       hearts={chat.hearts}
+      crowded={people.length > 1}
       frame={
         <>
-          <LiveVideo
-            videoRef={videoRef}
-            muted
-            own
-            mirrored={facingMode === 'user'}
-            onSize={keepUpright}
+          <LiveTiles
+            tiles={people}
+            // The host hears the guests; their own sound is the preview's, which is muted.
+            muted={false}
+            remoteRef={tiles.refFor}
+            ownRef={camera.bindVideo}
+            mirrored={camera.facingMode === 'user'}
+            onOwnSize={camera.keepUpright}
+            onOff={stage.v3 ? guestStage.off : undefined}
           />
           {media === 'connecting' ? (
             <LiveStatus>{t('studio.starting')}</LiveStatus>
@@ -674,30 +475,61 @@ export function LiveStudio({
               <p className={room.sheetText}>{t('studio.viewersEmpty')}</p>
             ) : (
               <ul className={room.viewerList}>
-                {viewers.map((viewer) => (
-                  <li key={viewer.viewerId} className={room.viewerRow}>
-                    <span className={room.viewerName}>
-                      {viewer.nickname}
-                      {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
-                    </span>
-                    <div className={room.sheetActions}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleKick(viewer.viewerId, false)}
-                      >
-                        {t('studio.kick')}
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => handleKick(viewer.viewerId, true)}
-                      >
-                        {t('studio.kickBlock')}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
+                {viewers.map((viewer) => {
+                  const asked = stage.asks.some((ask) => ask.viewerId === viewer.viewerId);
+                  const invited = stage.invited.includes(viewer.viewerId);
+                  return (
+                    <li key={viewer.viewerId} className={room.viewerRow}>
+                      <span className={room.viewerName}>
+                        {viewer.nickname}
+                        {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
+                      </span>
+                      <div className={room.sheetActions}>
+                        {asked ? (
+                          <>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => guestStage.accept(viewer.viewerId)}
+                            >
+                              {t('guest.accept')}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => guestStage.decline(viewer.viewerId)}
+                            >
+                              {t('guest.decline')}
+                            </Button>
+                          </>
+                        ) : stage.v3 && stage.open && viewer.canGuest ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={invited}
+                            onClick={() => guestStage.inviteViewer(viewer.viewerId)}
+                          >
+                            {t('guest.invite')}
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleKick(viewer.viewerId, false)}
+                        >
+                          {t('studio.kick')}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleKick(viewer.viewerId, true)}
+                        >
+                          {t('studio.kickBlock')}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </LiveSheet>
@@ -733,30 +565,30 @@ export function LiveStudio({
           variant="secondary"
           iconOnly
           onDark
-          onClick={toggleMic}
-          aria-pressed={micMuted}
+          onClick={camera.toggleMic}
+          aria-pressed={camera.micMuted}
           aria-label={t('studio.muteMic')}
-          title={micMuted ? t('studio.unmuteMic') : t('studio.muteMic')}
+          title={camera.micMuted ? t('studio.unmuteMic') : t('studio.muteMic')}
         >
-          <Icon name={micMuted ? 'micOff' : 'mic'} size="lg" />
+          <Icon name={camera.micMuted ? 'micOff' : 'mic'} size="lg" />
         </Button>
         <Button
           variant="secondary"
           iconOnly
           onDark
-          onClick={toggleCam}
-          aria-pressed={camOff}
+          onClick={camera.toggleCam}
+          aria-pressed={camera.camOff}
           aria-label={t('studio.camOff')}
-          title={camOff ? t('studio.camOn') : t('studio.camOff')}
+          title={camera.camOff ? t('studio.camOn') : t('studio.camOff')}
         >
-          <Icon name={camOff ? 'videoOff' : 'video'} size="lg" />
+          <Icon name={camera.camOff ? 'videoOff' : 'video'} size="lg" />
         </Button>
         <Button
           variant="secondary"
           iconOnly
           onDark
-          disabled={switchingCam}
-          onClick={() => void flipCamera()}
+          disabled={camera.switching}
+          onClick={() => void camera.flip()}
           aria-label={t('studio.flipCam')}
           title={t('studio.flipCam')}
         >
@@ -767,6 +599,7 @@ export function LiveStudio({
           iconOnly
           onDark
           onClick={() => setSheet('viewers')}
+          data-dot={stage.asks.length > 0 || undefined}
           aria-haspopup="dialog"
           aria-label={t('studio.viewersHeading', { count: viewers.length })}
           title={t('studio.viewersHeading', { count: viewers.length })}
@@ -806,9 +639,17 @@ export function LiveStudio({
                 // A new try starts clean: the room says again if that comment still can't be pinned.
                 onPin: (commentId: string) => {
                   setError(null);
+                  invitingRef.current = false;
                   chat.pin(commentId);
                 },
                 onUnpin: chat.unpin,
+                onInvite:
+                  stage.v3 && stage.open
+                    ? (commentId: string) => {
+                        invitingRef.current = true;
+                        guestStage.inviteComment(commentId);
+                      }
+                    : undefined,
               }
             : undefined
         }
@@ -818,6 +659,15 @@ export function LiveStudio({
         onText={setCommentText}
         onSubmit={handleSendComment}
         commentsOn={chat.commentsOn}
+        above={
+          stage.v3 && stage.asks[0] ? (
+            <LiveRequestLine
+              ask={stage.asks[0]}
+              onAccept={() => guestStage.accept(stage.asks[0]!.viewerId)}
+              onDecline={() => guestStage.decline(stage.asks[0]!.viewerId)}
+            />
+          ) : undefined
+        }
       />
     </LiveLayer>
   );

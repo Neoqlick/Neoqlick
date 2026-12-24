@@ -2732,6 +2732,8 @@
       "send": "Send",
       "joined": "{shown, plural, =1 {{a} joined} =2 {{a} and {b} joined} other {{a}, {b} and {c} joined}}",
       "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} and {others, plural, one {# other} other {# others}} joined",
+      "stageOn": "{name} is on camera",
+      "stageOff": "{name} is off camera",
       "pin": "Pin",
       "unpin": "Unpin",
       "commentsOff": "Comments are off",
@@ -2797,6 +2799,24 @@
         "busy": "Live is busy, try again in a moment.",
         "unavailable": "Live is not available right now. Try again later.",
         "flipFailed": "Could not switch the camera. Try again."
+      },
+      "guest": {
+        "ask": "Ask to join",
+        "asked": "Request sent",
+        "invite": "Invite",
+        "accept": "Accept",
+        "decline": "Decline",
+        "join": "Join",
+        "notNow": "Not now",
+        "goLive": "Go live",
+        "cancel": "Cancel",
+        "off": "Off camera",
+        "back": "Back to watching",
+        "wants": "{name} wants to join",
+        "invitedYou": "{name} invited you",
+        "notice": "Everyone watching sees and hears you, and could capture their screen.",
+        "full": "No room for another guest.",
+        "refused": "That did not work."
       }
     },
     "highlights": {

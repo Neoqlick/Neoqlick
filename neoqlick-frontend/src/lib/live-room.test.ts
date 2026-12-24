@@ -160,3 +160,35 @@ describe('counting taps into one message', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('the quiet lines of the stage', () => {
+  it('reads "is on camera" and "is off camera" from a joined message with a stage', () => {
+    expect(parseJoined({ type: 'joined', stage: 'on', names: ['Ana'], others: 0 }, 'j1')).toEqual({
+      id: 'j1',
+      joined: { names: ['Ana'], others: 0, stage: 'on' },
+    });
+    expect(parseJoined({ type: 'joined', stage: 'off', names: ['Ana'] }, 'j2')?.joined.stage).toBe(
+      'off',
+    );
+    // A join as always, and a stage that is neither on nor off, is a join.
+    expect(parseJoined({ type: 'joined', names: ['Ana'] }, 'j3')?.joined).not.toHaveProperty(
+      'stage',
+    );
+    expect(
+      parseJoined({ type: 'joined', stage: 'dancing', names: ['Ana'] }, 'j4')?.joined,
+    ).not.toHaveProperty('stage');
+  });
+
+  it('puts them in their own sentence, with the name of the one person', () => {
+    expect(joinedSentence({ names: ['Ana'], others: 0, stage: 'on' })).toEqual({
+      key: 'stageOn',
+      values: { name: 'Ana' },
+    });
+    expect(joinedSentence({ names: ['Ana'], others: 0, stage: 'off' })).toEqual({
+      key: 'stageOff',
+      values: { name: 'Ana' },
+    });
+    expect(joinedSentence({ names: ['Ana'], others: 0 }).key).toBe('joined');
+    expect(joinedSentence({ names: ['Ana'], others: 4 }).key).toBe('joinedMore');
+  });
+});

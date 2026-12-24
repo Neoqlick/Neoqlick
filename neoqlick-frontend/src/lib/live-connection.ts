@@ -29,6 +29,12 @@ export type LiveConnectionOptions = {
   onChat: (up: boolean) => void;
   onMedia: (state: LiveMediaState) => void;
   onEnd: (why: LiveEnd) => void;
+  /**
+   * Whether a removal from the media with no reason on a live chat is only the end of a turn on
+   * camera, so that this page joins back as a viewer. Without it a removal is the end: the person
+   * may be watching another Live now, and two pages that both went back would throw each other out.
+   */
+  rejoins?: () => boolean;
 };
 
 export type LiveConnection = {
@@ -173,7 +179,13 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
           end('ended');
         } else if (why === 'removed' && options.role === 'viewer') {
           // Removed by the host, blocked, or watching another Live now: never a reason to go back.
-          reasonTimer = setTimeout(() => end('ended'), REASON_WAIT_MS);
+          // The exception is a guest whose turn has just ended and whom the API took off the air: a
+          // plain ticket joins them back, and tells a real removal (kicked, or gone).
+          reasonTimer = setTimeout(() => {
+            const alive = socket?.readyState === WebSocket.OPEN && !missing.has('chat');
+            if (alive && options.rejoins?.()) lost('media');
+            else end('ended');
+          }, REASON_WAIT_MS);
         } else {
           lost('media');
         }
