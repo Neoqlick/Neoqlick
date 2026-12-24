@@ -14,7 +14,13 @@ import { activeWhere } from '../adult/adult.repository.js';
 import { lockAccounts, lockPair, withDeadlockRetry } from '../adult/pair-lock.js';
 import { minorOpenWhere } from './swipe-flash.repository.js';
 import { reportHistory } from './swipe-flash-mod.rules.js';
-import { LIVE_LIST_MAX, LIVE_REPORT_WINDOW_MS, shouldEndLiveOnReport } from './swipe-live.rules.js';
+import {
+  LIVE_ENDED_STATUSES,
+  LIVE_LIST_MAX,
+  LIVE_OPEN_STATUSES,
+  LIVE_REPORT_WINDOW_MS,
+  shouldEndLiveOnReport,
+} from './swipe-live.rules.js';
 import { closeGuestsForEnd, guestsForSnapshot } from './swipe-live-guest.repository.js';
 import { notSuspended } from './swipe.repository.js';
 
@@ -122,6 +128,8 @@ export interface EndedLive {
   id: string;
   hostId: string;
   title: string;
+  /** The row was a practice and is gone: its room is closed by whoever got this, not asked from the row. */
+  practice: boolean;
 }
 
 /** A shared Live as a card needs it. */
@@ -141,6 +149,8 @@ export interface ShareRow {
 
 export interface LiveRowWithHost {
   id: string;
+  /** `PRACTICE` only in the host's own card (the one reader that asks for it). */
+  status?: SwipeLiveStatus;
   hostId: string;
   title: string;
   audience: SwipeFlashAudience;
@@ -169,16 +179,30 @@ export class SwipeLiveRepository {
     return this.prisma.swipeProfile.findUnique({ where: { userId } });
   }
 
-  /** Creates a new LIVE stream if the host does not already have one active and is not held. */
+  /**
+   * Creates a new Live (or a practice) if the host does not already have one on air and is not held.
+   * Under the lock of the host's profile and in this order: the Lives on air are counted, the held
+   * case is checked, the host's open practice is deleted and the row is made. A refused start deletes
+   * nothing. The id of the practice it deleted is returned: its room is closed by the caller.
+   */
   async createStream(
-    input: { hostId: string; title: string; audience: SwipeFlashAudience; sfu?: boolean },
+    input: {
+      hostId: string;
+      title: string;
+      audience: SwipeFlashAudience;
+      sfu?: boolean;
+      practice?: boolean;
+    },
     now: Date,
-  ): Promise<{ stream: SwipeLiveStream } | { active: true } | { held: true }> {
+  ): Promise<
+    { stream: SwipeLiveStream; replaced: string | null } | { active: true } | { held: true }
+  > {
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${input.hostId}::uuid FOR KEY SHARE`;
         await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${input.hostId}::uuid FOR UPDATE`;
 
+        // A practice is not on air: it never counts, so a reload meets no LIVE_ACTIVE with nothing to close.
         const activeCount = await tx.swipeLiveStream.count({
           where: { hostId: input.hostId, status: 'LIVE' },
         });
@@ -191,6 +215,13 @@ export class SwipeLiveRepository {
         });
         if (heldCount > 0) return { held: true as const };
 
+        // Only now, so a refused start leaves the practice alone.
+        const gone = await tx.$queryRaw<{ id: string }[]>`
+          DELETE FROM swipe_live_streams
+          WHERE host_id = ${input.hostId}::uuid AND status = 'PRACTICE'
+          RETURNING id
+        `;
+
         // An SFU row: its room is named with its own id, and the host has 60 s to publish.
         const id = randomUUID();
         const stream = await tx.swipeLiveStream.create({
@@ -199,14 +230,65 @@ export class SwipeLiveRepository {
             hostId: input.hostId,
             title: input.title,
             audience: input.audience,
-            status: 'LIVE',
+            status: input.practice ? 'PRACTICE' : 'LIVE',
             startedAt: now,
             ...(input.sfu ? { sfuRoom: id, sfuPhase: 'STARTING', sfuPhaseAt: now } : {}),
           },
         });
-        return { stream };
+        return { stream, replaced: gone[0]?.id ?? null };
       }),
     );
+  }
+
+  /**
+   * `go`: a practice becomes the Live, in one transaction with the lock order of `createStream`.
+   * `null` when there is no such practice or Live of the host (or it ended meanwhile); `already` when
+   * it is a Live on air already (a second tap, a lost answer); `held` after a non-consensual end.
+   */
+  async goLive(
+    id: string,
+    hostId: string,
+    now: Date,
+  ): Promise<{ stream: SwipeLiveStream; already: boolean } | { held: true } | null> {
+    return withDeadlockRetry(() =>
+      this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${hostId}::uuid FOR KEY SHARE`;
+        await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${hostId}::uuid FOR UPDATE`;
+        const row = await tx.swipeLiveStream.findFirst({ where: { id, hostId } });
+        if (!row) return null;
+        if (row.status === 'LIVE') return { stream: row, already: true };
+        if (row.status !== 'PRACTICE') return null;
+        if ((await tx.swipeReport.count({ where: nonConsensualEndWhere(hostId) })) > 0) {
+          return { held: true as const };
+        }
+        // Conditional on the practice: an end or the cap that won the row leaves nothing to write.
+        const { count } = await tx.swipeLiveStream.updateMany({
+          where: { id, hostId, status: 'PRACTICE' },
+          data: { status: 'LIVE', startedAt: now, viewerCount: 0, peakViewers: 0 },
+        });
+        if (count === 0) return null;
+        const stream = await tx.swipeLiveStream.findUnique({ where: { id } });
+        return stream ? { stream, already: false } : null;
+      }),
+    );
+  }
+
+  /** Whether the row is a practice now. */
+  async isPractice(id: string): Promise<boolean> {
+    return (await this.prisma.swipeLiveStream.count({ where: { id, status: 'PRACTICE' } })) > 0;
+  }
+
+  /**
+   * The practices that reached their technical cap, deleted in one write and returned: whoever got
+   * an id closes its room (the row that would say it was on the SFU is gone).
+   */
+  async deleteExpiredPractices(cutoff: Date): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      DELETE FROM swipe_live_streams
+      WHERE status = 'PRACTICE' AND started_at <= ${cutoff}
+      RETURNING id
+    `;
+    return rows.map((row) => row.id);
   }
 
   /**
@@ -266,7 +348,7 @@ export class SwipeLiveRepository {
   /** Whether the comments of a Live on air are open; `null` when it is not on air. */
   async commentsOnOf(id: string): Promise<boolean | null> {
     const row = await this.prisma.swipeLiveStream.findFirst({
-      where: { id, status: 'LIVE' },
+      where: { id, status: { in: [...LIVE_OPEN_STATUSES] } },
       select: { commentsOn: true },
     });
     return row ? row.commentsOn : null;
@@ -274,16 +356,26 @@ export class SwipeLiveRepository {
 
   async setCommentsOn(id: string, hostId: string, on: boolean): Promise<void> {
     await this.prisma.swipeLiveStream.updateMany({
-      where: { id, hostId, status: 'LIVE' },
+      where: { id, hostId, status: { in: [...LIVE_OPEN_STATUSES] } },
       data: { commentsOn: on },
     });
   }
 
-  findActiveById(id: string): Promise<LiveRowWithHost | null> {
+  /**
+   * A Live on air; a practice only when its host asks (`askerId`), for anyone else it is not there.
+   */
+  findActiveById(id: string, askerId?: string): Promise<LiveRowWithHost | null> {
     return this.prisma.swipeLiveStream.findFirst({
-      where: { id, status: 'LIVE' },
+      where: {
+        id,
+        OR: [
+          { status: 'LIVE' },
+          ...(askerId ? [{ status: 'PRACTICE' as const, hostId: askerId }] : []),
+        ],
+      },
       select: {
         id: true,
+        status: true,
         hostId: true,
         title: true,
         audience: true,
@@ -438,9 +530,10 @@ export class SwipeLiveRepository {
     `;
   }
 
+  /** A Live of any status but a practice, which is nobody's to report: not found. */
   findAnyById(id: string): Promise<LiveRowAny | null> {
-    return this.prisma.swipeLiveStream.findUnique({
-      where: { id },
+    return this.prisma.swipeLiveStream.findFirst({
+      where: { id, status: { not: 'PRACTICE' } },
       select: {
         id: true,
         hostId: true,
@@ -456,9 +549,10 @@ export class SwipeLiveRepository {
   }
 
   /** The rows of shared Lives, on air or ended, with what a card shows of the host: one query. */
-  findForShare(ids: string[]): Promise<ShareRow[]> {
-    return this.prisma.swipeLiveStream.findMany({
-      where: { id: { in: ids } },
+  async findForShare(ids: string[]): Promise<ShareRow[]> {
+    const rows = await this.prisma.swipeLiveStream.findMany({
+      // A practice is nobody's card, the host's included: it is not found, so `unavailable`.
+      where: { id: { in: ids }, status: { not: 'PRACTICE' } },
       select: {
         id: true,
         hostId: true,
@@ -480,6 +574,8 @@ export class SwipeLiveRepository {
         },
       },
     });
+    // The filter above leaves no practice: the narrower type is true.
+    return rows as ShareRow[];
   }
 
   async isHostOf(id: string, userId: string): Promise<boolean> {
@@ -513,7 +609,7 @@ export class SwipeLiveRepository {
     { id: string; hostId: string; startedAt: Date; sfuRoom?: string | null }[]
   > {
     return this.prisma.swipeLiveStream.findMany({
-      where: { status: 'LIVE' },
+      where: { status: { in: [...LIVE_OPEN_STATUSES] } },
       select: { id: true, hostId: true, startedAt: true, sfuRoom: true },
       take: 1000,
     });
@@ -521,7 +617,7 @@ export class SwipeLiveRepository {
 
   async activeIdsOfHost(hostId: string): Promise<string[]> {
     const rows = await this.prisma.swipeLiveStream.findMany({
-      where: { hostId, status: 'LIVE' },
+      where: { hostId, status: { in: [...LIVE_OPEN_STATUSES] } },
       select: { id: true },
     });
     return rows.map((row) => row.id);
@@ -537,20 +633,46 @@ export class SwipeLiveRepository {
     return rows.map((row) => row.id);
   }
 
-  /** The one write that ends a Live: only while it is LIVE; null when it was not (or not the host's). */
+  /**
+   * The one write that ends a Live, decided under the row's lock: a practice is deleted, a Live on
+   * air is written, anything else is left alone. `null` when there was nothing to end (it was not
+   * the host's, the clock's phase guard no longer holds, or it ended already). It never reads the row
+   * again, so an end or the cap can never act on a Live that has just become real.
+   */
   async endLive(id: string, write: EndLiveWrite): Promise<EndedLive | null> {
     // One transaction: the row that ends takes the stream's lock, and the open turns of guests are
     // closed with it, so no promotion can slip in between (it waits for this lock and finds the end).
-    const count = await this.prisma.$transaction(async (tx) => {
-      const { count: ended } = await tx.swipeLiveStream.updateMany({
-        where: {
-          id,
-          status: 'LIVE',
-          ...(write.hostId ? { hostId: write.hostId } : {}),
-          ...(write.sfuGuard
-            ? { sfuPhase: write.sfuGuard.phase, sfuPhaseAt: { lte: write.sfuGuard.before } }
-            : {}),
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM swipe_live_streams WHERE id = ${id}::uuid FOR UPDATE`;
+      const row = await tx.swipeLiveStream.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          hostId: true,
+          title: true,
+          status: true,
+          sfuPhase: true,
+          sfuPhaseAt: true,
         },
+      });
+      if (!row) return null;
+      if (write.hostId && row.hostId !== write.hostId) return null;
+      if (
+        write.sfuGuard &&
+        (row.sfuPhase !== write.sfuGuard.phase ||
+          row.sfuPhaseAt === null ||
+          row.sfuPhaseAt.getTime() > write.sfuGuard.before.getTime())
+      ) {
+        return null;
+      }
+      const summary = { id: row.id, hostId: row.hostId, title: row.title };
+      if (row.status === 'PRACTICE') {
+        await tx.swipeLiveStream.delete({ where: { id } });
+        return { ...summary, practice: true };
+      }
+      if (row.status !== 'LIVE') return null;
+      await tx.swipeLiveStream.update({
+        where: { id },
         data: {
           status: write.status,
           endedAt: write.now,
@@ -559,13 +681,8 @@ export class SwipeLiveRepository {
           ...(write.endReason ? { endReason: write.endReason.slice(0, 300) } : {}),
         },
       });
-      if (ended > 0) await closeGuestsForEnd(tx, id, write.now);
-      return ended;
-    });
-    if (count === 0) return null;
-    return this.prisma.swipeLiveStream.findUnique({
-      where: { id },
-      select: { id: true, hostId: true, title: true },
+      await closeGuestsForEnd(tx, id, write.now);
+      return { ...summary, practice: false };
     });
   }
 
@@ -613,8 +730,8 @@ export class SwipeLiveRepository {
     /** The Live goes on after this report. */
     onAir: boolean;
   } | null> {
-    const initial = await this.prisma.swipeLiveStream.findUnique({
-      where: { id: input.streamId },
+    const initial = await this.prisma.swipeLiveStream.findFirst({
+      where: { id: input.streamId, status: { not: 'PRACTICE' } },
       select: { hostId: true },
     });
     if (!initial || initial.hostId === input.reporterId) return null;
@@ -644,7 +761,8 @@ export class SwipeLiveRepository {
             host: { select: { swipeProfile: { select: { nickname: true } } } },
           },
         });
-        if (!stream || stream.hostId !== initial.hostId) return null;
+        if (!stream || stream.status === 'PRACTICE' || stream.hostId !== initial.hostId)
+          return null;
 
         const hostNickname = stream.host.swipeProfile?.nickname ?? '—';
         let ending = false;
@@ -798,7 +916,7 @@ export class SwipeLiveRepository {
   /** Deletes ended Live metadata rows older than 30 days (reports keep their own snapshot). */
   async deleteOldEnded(before: Date): Promise<number> {
     const { count } = await this.prisma.swipeLiveStream.deleteMany({
-      where: { status: { not: 'LIVE' }, endedAt: { lte: before } },
+      where: { status: { in: [...LIVE_ENDED_STATUSES] }, endedAt: { lte: before } },
     });
     return count;
   }

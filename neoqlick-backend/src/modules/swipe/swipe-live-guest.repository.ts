@@ -188,8 +188,9 @@ export class SwipeLiveGuestRepository {
   async hostOf(
     streamId: string,
   ): Promise<{ hostId: string; nickname: string; identity: string | null } | null> {
-    const row = await this.prisma.swipeLiveStream.findUnique({
-      where: { id: streamId },
+    // A Live on air only: a practice has no guests.
+    const row = await this.prisma.swipeLiveStream.findFirst({
+      where: { id: streamId, status: 'LIVE' },
       select: {
         hostId: true,
         hostIdentity: true,

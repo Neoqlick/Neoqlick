@@ -5,12 +5,19 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import {
+  goLiveSchema,
   liveTicketSchema,
   startLiveSchema,
+  type GoLiveInput,
   type LiveTicketInput,
   type StartLiveInput,
 } from './swipe-live.schemas.js';
-import { SwipeLiveService, type LiveCardView, type LiveTicketView } from './swipe-live.service.js';
+import {
+  SwipeLiveService,
+  type LiveCardView,
+  type LiveListView,
+  type LiveTicketView,
+} from './swipe-live.service.js';
 
 /** Swipe Live: live broadcasts. */
 @ApiTags('swipe: live')
@@ -23,7 +30,7 @@ export class SwipeLiveController {
   @Get('live')
   // The page of Lives asks every 3 seconds.
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
-  list(@CurrentUser() user: AuthUser): Promise<{ items: LiveCardView[] }> {
+  list(@CurrentUser() user: AuthUser): Promise<LiveListView> {
     return this.live.list(user);
   }
 
@@ -35,6 +42,18 @@ export class SwipeLiveController {
     @Body({ schema: startLiveSchema }) body: StartLiveInput,
   ): Promise<LiveCardView> {
     return this.live.start(user, body);
+  }
+
+  /** The host's practice becomes the Live (their consent is the setup's own); 404 for anyone else. */
+  @Post('live/:id/go')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  go(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: goLiveSchema }) _body: GoLiveInput,
+  ): Promise<LiveCardView> {
+    return this.live.goLive(user, params.id);
   }
 
   /** Details of one active live stream. */

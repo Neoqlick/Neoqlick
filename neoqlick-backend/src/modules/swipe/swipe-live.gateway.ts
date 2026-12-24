@@ -130,6 +130,10 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       viewerCount: () => this.viewerTotal(),
       rooms: () => this.roomSummaries(),
       dropViewers: (userIds, reason) => this.dropViewers(userIds, reason),
+      hostLive: (streamId) => {
+        const host = this.rooms.get(streamId)?.host;
+        if (host) this.send(host, { type: 'live' });
+      },
     });
     this.hiddenWords.onAdded((userId) => this.hostAddedWords(userId));
     this.room.attach({
@@ -481,6 +485,18 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         conn.v2 = v2;
         conn.v3 = v3;
         conn.v4 = v4;
+
+        // Read after the host is in the room: a `go` that comes later tells this socket itself
+        // (`live`), and one that came before is already in the row, so a `ready` never brings back
+        // the sentence of a practice that is a Live now. Nothing awaits from here to `ready`.
+        const practice = v4 ? await this.live.isPractice(payload.streamId) : false;
+        if (
+          conn.socket.readyState !== WebSocket.OPEN ||
+          this.rooms.get(payload.streamId) !== room ||
+          room.host !== conn
+        ) {
+          return;
+        }
         conn.admitted = true;
 
         // Whether the host's page speaks protocol 3 decides if the stage is open (set before `ready`),
@@ -496,7 +512,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           viewers: viewersList,
           ...(v2 ? this.roomState(room, conn) : {}),
           ...(v3 ? this.stage.readyFor(view, this.personOf(room, conn), onCamera) : {}),
-          ...(v4 ? this.room.readyFor(room, conn, onCamera) : {}),
+          ...(v4 ? { ...this.room.readyFor(room, conn, onCamera), practice } : {}),
         });
         if (v3) this.refreshStage(view, this.personOf(room, conn), onCamera);
         // After a restart of the API the stored count is the one from before.

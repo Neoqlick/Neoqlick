@@ -29,6 +29,7 @@ import {
   LIVE_REPORT_WINDOW_MS,
   LIVE_TICKET_TTL_MS,
   LIVE_IMMEDIATE_END_REASONS,
+  LIVE_PRACTICE_MAX_MS,
   LIVE_PUBLISHING,
   liveVisibility,
   type LiveAttendance,
@@ -71,6 +72,15 @@ export interface LiveCardView {
   };
   /** The Live can be shared in a chat: a page that reads this shows "Share". */
   share: true;
+  /** A practice (nobody else sees it): only the host's own card has it, and `go` takes it away. */
+  practice?: true;
+}
+
+/** The Lives list: the cards, and what this API can do for the page. */
+export interface LiveListView {
+  items: LiveCardView[];
+  /** A page that does not read this does not draw "Practice". */
+  can: { practice: true };
 }
 
 /** What a chat's card says of a shared Live to the person who reads it (the states are in `swipe-live-share.rules.ts`). */
@@ -153,6 +163,8 @@ export interface RoomSummary {
 }
 
 export interface LiveRoomHooks {
+  /** The host's practice became a Live: their socket is told (the camera and the room go on). */
+  hostLive: (streamId: string) => void;
   /** Closes the room with `ended`; what it held, or null when there was no room. */
   forceEnd: (streamId: string, reason: string) => ClosedRoomInfo | null;
   handleBlock: (a: string, b: string) => void;
@@ -213,6 +225,7 @@ const toCard = (row: LiveRowWithHost, viewerId: string, fromMatch: boolean): Liv
     photoId: row.host.swipePhotos[0]?.id ?? null,
   },
   share: true,
+  ...(row.status === 'PRACTICE' ? { practice: true as const } : {}),
 });
 
 const notFound = () => new NotFoundException('Live stream not found');
@@ -279,8 +292,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
           sfuGuard: guard,
         });
         if (!ended) return null;
-        this.closeStreamRoom(id, 'host-ended');
-        void this.metrics.record('live.ended', now);
+        void this.closeStreamRoom(id, 'host-ended', ended.practice);
+        if (!ended.practice) void this.metrics.record('live.ended', now);
         return ended;
       } catch (error) {
         this.logger.error(`Could not end Live ${id}: ${String(error)}`);
@@ -342,14 +355,20 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  /** Closes the room (whatever the database says) and remembers what it held for the reports. */
-  private closeStreamRoom(streamId: string, reason: string): void {
+  /**
+   * Closes the room (whatever the database says) and remembers what it held for the reports. The
+   * returned promise settles when the SFU's room is closed and its seats are free; it never rejects.
+   * `practice`: the row was a practice and is gone, so the SFU's room is closed without asking it.
+   */
+  private closeStreamRoom(streamId: string, reason: string, practice = false): Promise<void> {
     this.revokeTicketsForStream(streamId);
     this.guests.forget(streamId);
     // K11: an SFU Live's room goes with it (a no-op for the mesh); a lost call is repeated by the sweep.
-    this.sfu.closeRoom(streamId).catch((error: unknown) => {
-      this.logger.error(`Closing the SFU room of Live ${streamId} failed: ${String(error)}`);
-    });
+    const closing = this.sfu
+      .closeRoom(streamId, practice ? { sfu: true } : undefined)
+      .catch((error: unknown) => {
+        this.logger.error(`Closing the SFU room of Live ${streamId} failed: ${String(error)}`);
+      });
     const info = this.hooks?.forceEnd(streamId, reason) ?? null;
     const previous = this.closed.get(streamId);
     this.closed.set(streamId, {
@@ -360,6 +379,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       authors: info?.authors ?? previous?.authors ?? new Map(),
       moderators: info?.moderators ?? previous?.moderators ?? new Set(),
     });
+    return closing;
   }
 
   /** Drops what closed rooms kept: the chat and who attended after 30 minutes, the id after 2 hours. */
@@ -390,17 +410,21 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     reason: string,
     ctx: EndStreamContext = {},
   ): Promise<EndedLive | null> {
+    let practice = false;
     try {
       if (ctx.written) return null;
-      return await this.repository.endLive(id, {
+      const ended = await this.repository.endLive(id, {
         hostId: ctx.hostId,
         status: ctx.status ?? 'ENDED',
         endReason: ctx.endReason,
         reviewed: ctx.reviewed,
         now: ctx.now ?? new Date(),
       });
+      practice = ended?.practice === true;
+      return ended;
     } finally {
-      this.closeStreamRoom(id, reason);
+      // A deleted practice leaves no row to ask whether it was on the SFU: the write says so.
+      void this.closeStreamRoom(id, reason, practice);
     }
   }
 
@@ -412,7 +436,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   ): Promise<EndedLive | null> {
     try {
       const ended = await this.endStream(id, reason, ctx);
-      if (ended) void this.metrics.record('live.ended', ctx.now ?? new Date());
+      // A practice is never counted.
+      if (ended && !ended.practice) void this.metrics.record('live.ended', ctx.now ?? new Date());
       return ended;
     } catch (error) {
       this.logger.error(`Could not end Live ${id}: ${String(error)}`);
@@ -429,8 +454,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     return this.closed.has(streamId);
   }
 
-  async isStreamActive(streamId: string): Promise<boolean> {
-    const stream = await this.repository.findActiveById(streamId);
+  /** On air, or a practice when the one who asks is its host. */
+  async isStreamActive(streamId: string, askerId?: string): Promise<boolean> {
+    const stream = await this.repository.findActiveById(streamId, askerId);
     return stream !== null;
   }
 
@@ -440,7 +466,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
    */
   async admit(payload: LiveTicketPayload, now = new Date()): Promise<'ok' | 'ended' | 'standing'> {
     if (this.closed.has(payload.streamId)) return 'ended';
-    if (!(await this.isStreamActive(payload.streamId))) return 'ended';
+    // Only the host's own ticket can reach a practice: for anyone else it is not there.
+    const asker = payload.role === 'host' ? payload.userId : undefined;
+    if (!(await this.isStreamActive(payload.streamId, asker))) return 'ended';
     const [hosts, people] = await Promise.all([
       this.repository.allowedHosts([payload.hostId], now),
       payload.role === 'host'
@@ -451,6 +479,11 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if (payload.role === 'viewer' && !people.has(payload.userId)) return 'standing';
     if (this.closed.has(payload.streamId)) return 'ended';
     return 'ok';
+  }
+
+  /** Whether the row is a practice now (the host's `ready` says so). */
+  isPractice(streamId: string): Promise<boolean> {
+    return this.repository.isPractice(streamId);
   }
 
   /** Whether a Live on air has its comments open; `null` when it is not on air. */
@@ -513,7 +546,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       const now = new Date();
       // A room the person hosted closes even if its row is gone (a deleted account's Lives cascade).
       for (const room of this.hooks?.rooms() ?? []) {
-        if (room.hostUserId === event.userId) this.closeStreamRoom(room.streamId, 'suspended');
+        if (room.hostUserId === event.userId) void this.closeStreamRoom(room.streamId, 'suspended');
       }
       for (const id of await this.repository.activeIdsOfHost(event.userId)) {
         await this.endStreamSafely(id, 'suspended', {
@@ -545,6 +578,12 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       await this.endStreamSafely(id, 'time-limit', { now });
     }
 
+    // A practice nobody left or took live: one write that deletes it, and only what it deleted is closed.
+    const practices = await this.repository.deleteExpiredPractices(
+      new Date(nowMs - LIVE_PRACTICE_MAX_MS),
+    );
+    for (const id of practices) await this.closeStreamRoom(id, 'time-limit', true);
+
     const active = await this.repository.activeStreams();
     const activeIds = new Set(active.map((row) => row.id));
     const rooms = this.hooks?.rooms() ?? [];
@@ -552,7 +591,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     // A room whose Live is not on air (any more) is a zombie.
     for (const room of rooms) {
-      if (!activeIds.has(room.streamId)) this.closeStreamRoom(room.streamId, 'ended');
+      if (!activeIds.has(room.streamId)) void this.closeStreamRoom(room.streamId, 'ended');
     }
 
     const inStanding = await this.repository.allowedHosts(
@@ -750,7 +789,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
   // ---- Member REST endpoints ---------------------------------------------------------------------
 
-  async list(user: AuthUser, now = new Date()): Promise<{ items: LiveCardView[] }> {
+  async list(user: AuthUser, now = new Date()): Promise<LiveListView> {
     assertAllowedProfile(await this.repository.findProfile(user.id), now);
     const { streams, matchHostIds } = await this.repository.listActiveForViewer(user.id, now);
     const cards = streams.map((row) => toCard(row, user.id, matchHostIds.has(row.hostId)));
@@ -760,12 +799,13 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       if (a.fromMatch !== b.fromMatch) return a.fromMatch ? -1 : 1;
       return b.viewerCount - a.viewerCount;
     });
-    return { items: cards };
+    return { items: cards, can: { practice: true } };
   }
 
   async getOne(user: AuthUser, id: string, now = new Date()): Promise<LiveCardView> {
     assertAllowedProfile(await this.repository.findProfile(user.id), now);
-    const stream = await this.repository.findActiveById(id);
+    // A practice is the host's alone: for anyone else this is the 404 of a Live that is not there.
+    const stream = await this.repository.findActiveById(id, user.id);
     if (!stream) throw notFound();
     const { visible, fromMatch } = await this.visibleTo(user.id, stream, now);
     if (!visible) throw notFound();
@@ -806,7 +846,13 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
 
     const result = await this.repository.createStream(
-      { hostId: user.id, title: input.title, audience: input.audience, sfu: input.sfu },
+      {
+        hostId: user.id,
+        title: input.title,
+        audience: input.audience,
+        sfu: input.sfu,
+        practice: input.practice,
+      },
       now,
     );
 
@@ -818,6 +864,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
     // Generic on purpose, as for an open MINOR report: it names no report.
     if ('held' in result) throw new ForbiddenException('Publishing is not available');
+
+    // The practice this start replaced: its room is closed and its seats are free before the new
+    // host's seat is taken, so a practice never causes a LIVE_CAPACITY of its own.
+    if (result.replaced) await this.closeStreamRoom(result.replaced, 'replaced', true);
 
     if (input.sfu) {
       // K2 and K14: no room or no capacity, no Live: the row ends `sfu-error` and the host hears 503.
@@ -834,8 +884,38 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       }
     }
 
-    void this.metrics.record('live.started', now);
-    const loaded = await this.repository.findActiveById(result.stream.id);
+    // A practice is not counted: nobody saw it.
+    if (!input.practice) void this.metrics.record('live.started', now);
+    const loaded = await this.repository.findActiveById(result.stream.id, user.id);
+    if (!loaded) throw notFound();
+    return toCard(loaded, user.id, false);
+  }
+
+  /**
+   * `go`: the host's practice becomes the Live. The start's checks are made again (standing, then the
+   * held case under the lock), the one write is conditional on the practice, and the camera, the room
+   * and the media are never restarted. Idempotent: a Live that is theirs already answers with its card.
+   */
+  async goLive(user: AuthUser, id: string, now = new Date()): Promise<LiveCardView> {
+    if (!(await this.repository.isHostOf(id, user.id))) throw notFound();
+    const state = await this.flash.authorState(user.id, now);
+    const problem = publishingProblem(state, now, LIVE_PUBLISHING);
+    if (problem) throw problem;
+
+    const result = await this.repository.goLive(id, user.id, now);
+    if (!result) throw notFound();
+    // Generic on purpose, as for the start.
+    if ('held' in result) throw new ForbiddenException('Publishing is not available');
+
+    if (!result.already) {
+      void this.metrics.record('live.started', now);
+      // On air: the matches are told now. In STARTING or HOST_AWAY the webhook or the reconcile does it.
+      if (result.stream.sfuRoom && result.stream.sfuPhase === 'ON_AIR') {
+        this.sfu.announceOnAir(id, now);
+      }
+      this.hooks?.hostLive(id);
+    }
+    const loaded = await this.repository.findActiveById(id, user.id);
     if (!loaded) throw notFound();
     return toCard(loaded, user.id, false);
   }
@@ -847,7 +927,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   async endByHost(userId: string, id: string, now = new Date()): Promise<void> {
     if (!(await this.repository.isHostOf(id, userId))) throw notFound();
     const ended = await this.endStream(id, 'host-ended', { hostId: userId, now });
-    if (ended) void this.metrics.record('live.ended', now);
+    if (ended && !ended.practice) void this.metrics.record('live.ended', now);
   }
 
   async syncViewerCount(streamId: string, count: number): Promise<void> {
@@ -883,7 +963,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     const nickname = state.profile?.nickname;
     if (!nickname) throw new ForbiddenException('Profile nickname required');
 
-    const stream = await this.repository.findActiveById(id);
+    const stream = await this.repository.findActiveById(id, user.id);
     if (!stream) throw notFound();
 
     const isHost = stream.hostId === user.id;
@@ -1198,6 +1278,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     reason: string | undefined,
     now = new Date(),
   ): Promise<void> {
+    // A practice is nobody's to end but its host's: for the team it is not there.
+    if (await this.repository.isPractice(id)) throw notFound();
     const ended = await this.endStream(id, 'moderation', {
       status: 'ENDED_BY_TEAM',
       endReason: reason ?? 'Ended by moderation review',
