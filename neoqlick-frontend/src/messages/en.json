@@ -2181,6 +2181,21 @@
         "keepArchive": "Save my ended Flashes to a private archive",
         "keepArchiveHint": "Only you see the archive. Turning this off only stops saving new Flashes: what is already in your archive stays until you delete it."
       },
+      "hiddenWords": {
+        "title": "Hidden words",
+        "fieldLabel": "Word to hide",
+        "add": "Add",
+        "remove": "Remove {word}",
+        "more": "Show more",
+        "note": "In your Lives, a comment with one of these words is shown only to the person who wrote it.",
+        "added": "Added: {word}",
+        "removed": "Removed: {word}",
+        "invalid": "Use a word or a short phrase, 40 characters at most.",
+        "saveError": "We couldn't add it. Try again.",
+        "removeError": "We couldn't remove it. Try again.",
+        "moreError": "We couldn't load more. Try again.",
+        "loadError": "We couldn't load your hidden words. Reload the page in a moment."
+      },
       "notifications": {
         "emailTitle": "Email",
         "emailAlerts": "Email me about matches, loves and messages",

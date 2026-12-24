@@ -118,6 +118,7 @@ model User {
   swipeLiveStreams           SwipeLiveStream[]
   swipeLiveAttendance        SwipeLiveAttendance[]
   swipeLiveGuests            SwipeLiveGuest[]
+  swipeLiveHiddenWords       SwipeLiveHiddenWord[]
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -1403,6 +1404,20 @@ model SwipeLiveGuest {
   @@index([streamId, endedAt])
   @@index([userId])
   @@map("swipe_live_guests")
+}
+
+/// A word, phrase or emoji the member never wants in the comments of the Lives they host. Private: only its owner reads it. `word` is as typed, `key` is the normalised tokens joined by one space (the rules are in `swipe-live-hidden-words.rules.ts`); one key once per person.
+model SwipeLiveHiddenWord {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  word      String   @db.VarChar(40)
+  key       String   @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("swipe_live_hidden_words")
 }
 
 /// LiveKit webhook events already applied (idempotent by event id); pruned after a day.

@@ -161,6 +161,7 @@ export class AccountRepository {
       swipeAppeals,
       swipeLiveStreams,
       swipeLiveGuestTurns,
+      swipeLiveHiddenWords,
       swipeArchive,
       swipeHighlights,
       centreEntries,
@@ -584,6 +585,12 @@ export class AccountRepository {
         orderBy: { startedAt: 'asc' },
         select: { streamId: true, startedAt: true, endedAt: true, endCause: true },
       }),
+      // The words the person hides from the comments of their Lives: their own text, and the date.
+      p.swipeLiveHiddenWord.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { word: true, createdAt: true },
+      }),
       // The archive: the person's own ended Flashes they keep, never a file or another
       // person's id, with the names of the Destacados each is in.
       p.swipeFlash.findMany({
@@ -737,6 +744,7 @@ export class AccountRepository {
         swipeAppeals.length > 0 ||
         swipeLiveStreams.length > 0 ||
         swipeLiveGuestTurns.length > 0 ||
+        swipeLiveHiddenWords.length > 0 ||
         swipeArchive.length > 0 ||
         swipeHighlights.length > 0
           ? {
@@ -760,6 +768,10 @@ export class AccountRepository {
                 start: turn.startedAt,
                 end: turn.endedAt,
                 cause: turn.endCause?.toLowerCase() ?? null,
+              })),
+              liveHiddenWords: swipeLiveHiddenWords.map((entry) => ({
+                word: entry.word,
+                date: entry.createdAt,
               })),
               archive: swipeArchive.map(
                 ({

@@ -1617,6 +1617,21 @@
         "keepArchive": "Meine beendeten Flashes in einem privaten Archiv speichern",
         "keepArchiveHint": "Nur du siehst das Archiv. Wenn du das ausschaltest, werden nur neue Flashes nicht mehr gespeichert: Was schon in deinem Archiv ist, bleibt, bis du es löschst."
       },
+      "hiddenWords": {
+        "title": "Ausgeblendete Wörter",
+        "fieldLabel": "Wort zum Ausblenden",
+        "add": "Hinzufügen",
+        "remove": "{word} entfernen",
+        "more": "Mehr anzeigen",
+        "note": "In deinen Lives wird ein Kommentar mit einem dieser Wörter nur der Person angezeigt, die ihn geschrieben hat.",
+        "added": "Hinzugefügt: {word}",
+        "removed": "Entfernt: {word}",
+        "invalid": "Nutze ein Wort oder eine kurze Wendung, höchstens 40 Zeichen.",
+        "saveError": "Das Hinzufügen hat nicht geklappt. Versuche es noch einmal.",
+        "removeError": "Das Entfernen hat nicht geklappt. Versuche es noch einmal.",
+        "moreError": "Mehr konnte nicht geladen werden. Versuche es noch einmal.",
+        "loadError": "Deine ausgeblendeten Wörter konnten nicht geladen werden. Lade die Seite gleich neu."
+      },
       "notifications": {
         "emailTitle": "E-Mail",
         "emailAlerts": "Schick mir E-Mails zu Matches, Loves und Nachrichten",

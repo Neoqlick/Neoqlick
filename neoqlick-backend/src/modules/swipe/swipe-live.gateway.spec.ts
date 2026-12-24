@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { LIVE_HOST_GRACE_MS } from './swipe-live.rules.js';
@@ -8,6 +9,7 @@ import { HEARTBEAT_MS, SwipeLiveGateway } from './swipe-live.gateway.js';
 import type { LiveRoomHooks, LiveTicketPayload, SwipeLiveService } from './swipe-live.service.js';
 import type { OpenGuest } from './swipe-live-guest.repository.js';
 import type { GuestEvent, SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import type { SwipeLiveHiddenWordsService } from './swipe-live-hidden-words.service.js';
 import { SwipeLiveStageService } from './swipe-live-stage.service.js';
 
 const OPEN = 1;
@@ -98,11 +100,21 @@ function setup() {
     endTurn: vi.fn(async () => true),
     endTurnById: vi.fn(async () => true),
   };
+  // The host's hidden words: none unless a test says so. `added` is the room's ear for a POST.
+  const hiddenState: { added: (userId: string) => void } = { added: () => undefined };
+  const hiddenWords = {
+    onAdded: vi.fn((listener: (userId: string) => void) => {
+      hiddenState.added = listener;
+    }),
+    hasAny: vi.fn<(userId: string) => Promise<boolean>>(async () => false),
+    matches: vi.fn<(hostId: string, text: string) => Promise<boolean>>(async () => false),
+  };
   const gateway = new SwipeLiveGateway(
     { httpAdapter: undefined } as unknown as HttpAdapterHost,
     { swipeOrigins: [], isProduction: false } as unknown as AppConfigService,
     live as unknown as SwipeLiveService,
     new SwipeLiveStageService(guests as unknown as SwipeLiveGuestService),
+    hiddenWords as unknown as SwipeLiveHiddenWordsService,
   );
   gateway.onApplicationBootstrap();
 
@@ -142,6 +154,8 @@ function setup() {
     gateway,
     live,
     guests,
+    hiddenWords,
+    hiddenState,
     stageState,
     hooks: () => hooks!,
     host,
@@ -1291,5 +1305,304 @@ describe('SwipeLiveGateway: the stage (protocol 3)', () => {
     await personOf(t, 'g1', 3);
     await flush();
     expect(lastIds()).toEqual(expect.any(String));
+  });
+});
+
+/** A lookup the test settles by hand, in the order it likes. */
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+const texts = (socket: FakeSocket) => socket.of('comment').map((message) => message.text);
+/** Hides what contains "secret", as the database would for a word of the host. */
+const hidesSecret = (t: ReturnType<typeof setup>) => {
+  t.hiddenWords.hasAny.mockResolvedValue(true);
+  t.hiddenWords.matches.mockImplementation(async (_host, text) => text.includes('secret'));
+};
+
+describe('SwipeLiveGateway: hidden words', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('reads whether the host has words once, and asks nothing for a host with none', async () => {
+    const t = setup();
+    const host = await t.host();
+    const a = await t.viewer('a');
+    await t.viewer('b');
+    t.say(a, { type: 'comment', text: 'secret one' });
+    t.say(a, { type: 'comment', text: 'two' });
+    await flush();
+    expect(texts(host)).toEqual(['secret one', 'two']);
+    expect(t.hiddenWords.hasAny).toHaveBeenCalledTimes(1);
+    expect(t.hiddenWords.hasAny).toHaveBeenCalledWith(HOST);
+    expect(t.hiddenWords.matches).not.toHaveBeenCalled();
+  });
+
+  it('a comment with a hidden word reaches only its author, is not kept and cannot be pinned', async () => {
+    const t = setup();
+    hidesSecret(t);
+    const host = await t.host(2);
+    const a = await t.viewer('a');
+    const b = await t.viewer('b', STREAM, 3);
+    t.say(a, { type: 'comment', text: 'a secret here' });
+    t.say(a, { type: 'comment', text: 'a fine one' });
+    await flush();
+    expect(texts(a)).toEqual(['a secret here', 'a fine one']);
+    expect(texts(host)).toEqual(['a fine one']);
+    expect(texts(b)).toEqual(['a fine one']);
+    expect(
+      t
+        .hooks()
+        .transcriptOf(STREAM)
+        .map((line) => line.text),
+    ).toEqual(['a fine one']);
+
+    // The author's page has the id it was sent: the host cannot pin it all the same.
+    const hiddenId = a.of('comment')[0]!.id as string;
+    t.say(host, { type: 'pin', commentId: hiddenId });
+    await flush();
+    expect(host.of('error').map((error) => error.code)).toContain('COMMENT_GONE');
+    expect(host.of('pinned')).toEqual([]);
+  });
+
+  it('works the same for every protocol version and for the mesh', async () => {
+    const t = setup();
+    hidesSecret(t);
+    const host = await t.host();
+    const old = await t.viewer('old');
+    const v2 = await t.viewer('v2', STREAM, 2);
+    const v3 = await t.viewer('v3', STREAM, 3);
+    for (const person of [old, v2, v3]) t.say(person, { type: 'comment', text: 'secret' });
+    await flush();
+    expect(texts(host)).toEqual([]);
+    for (const person of [old, v2, v3]) expect(texts(person)).toEqual(['secret']);
+  });
+
+  it("the host's own comments are never filtered, and cost no query", async () => {
+    const t = setup();
+    hidesSecret(t);
+    const host = await t.host();
+    const a = await t.viewer('a');
+    t.say(host, { type: 'comment', text: 'my own secret' });
+    await flush();
+    expect(texts(a)).toEqual(['my own secret']);
+    expect(t.hiddenWords.matches).not.toHaveBeenCalled();
+  });
+
+  it("keeps the order of one author's comments whichever lookup answers first", async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const slow = deferred<boolean>();
+    t.hiddenWords.matches.mockImplementation((_host, text) =>
+      text === 'first' ? slow.promise : Promise.resolve(false),
+    );
+    const host = await t.host();
+    const a = await t.viewer('a');
+    t.say(a, { type: 'comment', text: 'first' });
+    t.say(a, { type: 'comment', text: 'second' });
+    await flush();
+    expect(texts(host)).toEqual([]);
+    slow.resolve(false);
+    await flush();
+    expect(texts(host)).toEqual(['first', 'second']);
+  });
+
+  it('a comment sent while an earlier one waits waits too, even if the flag is lowered by then', async () => {
+    const t = setup();
+    const gate = deferred<boolean>();
+    const read = deferred<boolean>();
+    t.hiddenWords.hasAny.mockImplementation(() => read.promise);
+    t.hiddenWords.matches.mockImplementation((_host, text) =>
+      text === 'one' ? gate.promise : Promise.resolve(false),
+    );
+    const host = await t.host();
+    const a = await t.viewer('a');
+    t.say(a, { type: 'comment', text: 'one' });
+    await flush();
+    // The read says "no words" while the first comment still waits: the second does not overtake it.
+    read.resolve(false);
+    await flush();
+    t.say(a, { type: 'comment', text: 'two' });
+    await flush();
+    expect(texts(host)).toEqual([]);
+    gate.resolve(false);
+    await flush();
+    expect(texts(host)).toEqual(['one', 'two']);
+    expect(
+      (
+        t.gateway as unknown as { rooms: Map<string, { checking: Map<string, unknown> }> }
+      ).rooms.get(STREAM)!.checking.size,
+    ).toBe(0);
+  });
+
+  it('a first word added while the flag is being read keeps the room looking', async () => {
+    const t = setup();
+    const read = deferred<boolean>();
+    t.hiddenWords.hasAny.mockImplementation(() => read.promise);
+    t.hiddenWords.matches.mockImplementation(async (_host, text) => text.includes('secret'));
+    const host = await t.host();
+    const a = await t.viewer('a');
+    // Until it is read, the host counts as having words: the comment is looked up.
+    t.say(a, { type: 'comment', text: 'secret early' });
+    await flush();
+    expect(t.hiddenWords.matches).toHaveBeenCalledTimes(1);
+    t.hiddenState.added(HOST);
+    read.resolve(false);
+    await flush();
+    t.say(a, { type: 'comment', text: 'secret later' });
+    await flush();
+    expect(t.hiddenWords.matches).toHaveBeenCalledTimes(2);
+    expect(texts(host)).toEqual([]);
+  });
+
+  it('a host with no words starts to be filtered from the next comment after adding the first', async () => {
+    const t = setup();
+    t.hiddenWords.matches.mockImplementation(async (_host, text) => text.includes('secret'));
+    const host = await t.host();
+    const a = await t.viewer('a');
+    t.say(a, { type: 'comment', text: 'secret before' });
+    await flush();
+    expect(texts(host)).toEqual(['secret before']);
+    t.hiddenState.added('somebody-else');
+    t.say(a, { type: 'comment', text: 'secret still' });
+    await flush();
+    expect(texts(host)).toEqual(['secret before', 'secret still']);
+    t.hiddenState.added(HOST);
+    t.say(a, { type: 'comment', text: 'secret after' });
+    await flush();
+    expect(texts(host)).toEqual(['secret before', 'secret still']);
+    expect(texts(a)).toContain('secret after');
+  });
+
+  it('a failed read of the flag counts as true, and logs the kind of fault, never a text', async () => {
+    const t = setup();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    t.hiddenWords.hasAny.mockRejectedValue(new Error('select where key in (secret-word)'));
+    t.hiddenWords.matches.mockResolvedValue(false);
+    const host = await t.host();
+    const a = await t.viewer('a');
+    t.say(a, { type: 'comment', text: 'hello' });
+    await flush();
+    expect(t.hiddenWords.matches).toHaveBeenCalledTimes(1);
+    expect(texts(host)).toEqual(['hello']);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-word');
+  });
+
+  it('if the words cannot be read the comment reaches only its author, and the fault has no text', async () => {
+    const t = setup();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const failure = Object.assign(new Error('Invalid findFirst: key in ["private phrase"]'), {
+      code: 'P1001',
+    });
+    t.hiddenWords.matches.mockRejectedValue(failure);
+    const host = await t.host();
+    const a = await t.viewer('a');
+    const b = await t.viewer('b');
+    t.say(a, { type: 'comment', text: 'private phrase' });
+    await flush();
+    expect(texts(a)).toEqual(['private phrase']);
+    expect(texts(host)).toEqual([]);
+    expect(texts(b)).toEqual([]);
+    expect(t.hooks().transcriptOf(STREAM)).toEqual([]);
+    expect(JSON.stringify(warn.mock.calls)).toContain('Error P1001');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('private phrase');
+  });
+
+  it('drops a comment whose author was kicked during the wait', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const gate = deferred<boolean>();
+    t.hiddenWords.matches.mockImplementation(() => gate.promise);
+    const host = await t.host();
+    const a = await t.viewer('a');
+    const joined = host.of('viewer-joined')[0]!.viewerId as string;
+    t.say(a, { type: 'comment', text: 'hello' });
+    await flush();
+    t.say(host, { type: 'kick', viewerId: joined });
+    gate.resolve(false);
+    await flush();
+    expect(texts(host)).toEqual([]);
+    expect(texts(a)).toEqual([]);
+    expect(t.hooks().transcriptOf(STREAM)).toEqual([]);
+  });
+
+  it('drops the comment of an author who blocked the host during the wait, and reads blocks at delivery', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const gate = deferred<boolean>();
+    t.hiddenWords.matches.mockImplementation(() => gate.promise);
+    const host = await t.host();
+    const a = await t.viewer('a');
+    const b = await t.viewer('b');
+    const c = await t.viewer('c');
+    t.say(a, { type: 'comment', text: 'one' });
+    t.say(c, { type: 'comment', text: 'two' });
+    await flush();
+    // a blocks b while the lookups run: b never receives it. c blocks the host: c is out.
+    t.hooks().handleBlock('a', 'b');
+    t.hooks().handleBlock('c', HOST);
+    gate.resolve(false);
+    await flush();
+    expect(texts(b)).toEqual([]);
+    expect(texts(host)).toEqual(['one']);
+    expect(texts(a)).toEqual(['one']);
+    expect(texts(c)).toEqual([]);
+    expect(
+      t
+        .hooks()
+        .transcriptOf(STREAM)
+        .map((line) => line.text),
+    ).toEqual(['one']);
+  });
+
+  it('a comments switch turned off during the wait refuses the comment to its author alone', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const gate = deferred<boolean>();
+    t.hiddenWords.matches.mockImplementation(() => gate.promise);
+    const host = await t.host(2);
+    const a = await t.viewer('a', STREAM, 2);
+    t.say(a, { type: 'comment', text: 'hello' });
+    await flush();
+    t.say(host, { type: 'comments', on: false });
+    gate.resolve(false);
+    await flush();
+    expect(texts(host)).toEqual([]);
+    expect(texts(a)).toEqual([]);
+    expect(a.of('error').map((error) => error.code)).toEqual(['COMMENTS_OFF']);
+    expect(t.hooks().transcriptOf(STREAM)).toEqual([]);
+  });
+
+  it('a Live that ends during the wait delivers nothing and leaves no room behind', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const gate = deferred<boolean>();
+    t.hiddenWords.matches.mockImplementation(() => gate.promise);
+    const host = await t.host();
+    const a = await t.viewer('a');
+    t.say(a, { type: 'comment', text: 'hello' });
+    await flush();
+    const rooms = (t.gateway as unknown as { rooms: Map<string, { transcript: unknown[] }> }).rooms;
+    const room = rooms.get(STREAM)!;
+    const closed = t.hooks().forceEnd(STREAM, 'ended');
+    expect(closed?.transcript).toEqual([]);
+    gate.resolve(false);
+    await flush();
+    // The room that ended keeps nothing the late check could have added.
+    expect(room.transcript).toEqual([]);
+    expect(texts(host)).toEqual([]);
+    expect(texts(a)).toEqual([]);
+    expect((t.gateway as unknown as { rooms: Map<string, unknown> }).rooms.size).toBe(0);
   });
 });

@@ -1617,6 +1617,21 @@
         "keepArchive": "Salva i miei Flash terminati in un archivio privato",
         "keepArchiveHint": "Solo tu vedi l’archivio. Disattivarlo ferma solo il salvataggio dei nuovi Flash: ciò che è già nel tuo archivio resta lì finché non lo elimini."
       },
+      "hiddenWords": {
+        "title": "Parole nascoste",
+        "fieldLabel": "Parola da nascondere",
+        "add": "Aggiungi",
+        "remove": "Rimuovi {word}",
+        "more": "Mostra altro",
+        "note": "Nelle tue dirette, un commento con una di queste parole è visibile solo a chi lo ha scritto.",
+        "added": "Aggiunta: {word}",
+        "removed": "Rimossa: {word}",
+        "invalid": "Usa una parola o una frase breve, al massimo 40 caratteri.",
+        "saveError": "Non siamo riusciti ad aggiungerla. Riprova.",
+        "removeError": "Non siamo riusciti a rimuoverla. Riprova.",
+        "moreError": "Non siamo riusciti a caricarne altre. Riprova.",
+        "loadError": "Non siamo riusciti a caricare le tue parole nascoste. Ricarica la pagina tra poco."
+      },
       "notifications": {
         "emailTitle": "E-mail",
         "emailAlerts": "Inviami e-mail su match, «Adoro» e messaggi",
