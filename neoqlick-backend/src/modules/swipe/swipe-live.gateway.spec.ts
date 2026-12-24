@@ -6,6 +6,9 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import { LIVE_HOST_GRACE_MS } from './swipe-live.rules.js';
 import { HEARTBEAT_MS, SwipeLiveGateway } from './swipe-live.gateway.js';
 import type { LiveRoomHooks, LiveTicketPayload, SwipeLiveService } from './swipe-live.service.js';
+import type { OpenGuest } from './swipe-live-guest.repository.js';
+import type { GuestEvent, SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import { SwipeLiveStageService } from './swipe-live-stage.service.js';
 
 const OPEN = 1;
 const CLOSED = 3;
@@ -81,10 +84,25 @@ function setup() {
       async () => new Set<string>(),
     ),
   };
+  // The people on camera: the list a test changes (the same instance until it does).
+  const stageState: { guests: OpenGuest[]; emit: (event: GuestEvent) => void } = {
+    guests: [],
+    emit: () => undefined,
+  };
+  const guests = {
+    onEvent: vi.fn((listener: (event: GuestEvent) => void) => {
+      stageState.emit = listener;
+    }),
+    current: vi.fn(async () => stageState.guests),
+    go: vi.fn(),
+    endTurn: vi.fn(async () => true),
+    endTurnById: vi.fn(async () => true),
+  };
   const gateway = new SwipeLiveGateway(
     { httpAdapter: undefined } as unknown as HttpAdapterHost,
     { swipeOrigins: [], isProduction: false } as unknown as AppConfigService,
     live as unknown as SwipeLiveService,
+    new SwipeLiveStageService(guests as unknown as SwipeLiveGuestService),
   );
   gateway.onApplicationBootstrap();
 
@@ -120,14 +138,26 @@ function setup() {
   const viewer2 = (userId: string, firstJoin = false) =>
     connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, sfu: true, firstJoin }, 2);
 
-  return { gateway, live, hooks: () => hooks!, host, viewer, viewer2, connect, say };
+  return {
+    gateway,
+    live,
+    guests,
+    stageState,
+    hooks: () => hooks!,
+    host,
+    viewer,
+    viewer2,
+    connect,
+    say,
+  };
 }
 
 const blocked = (t: ReturnType<typeof setup>, userId: string, others: string[]) =>
-  // As the database: only the people it is asked about.
-  t.live.blockedAmong.mockImplementation(async (id: string, ids: string[]) =>
-    id === userId ? new Set(others.filter((other) => ids.includes(other))) : new Set<string>(),
-  );
+  // As the database: only the people it is asked about, and a block holds both ways.
+  t.live.blockedAmong.mockImplementation(async (id: string, ids: string[]) => {
+    if (id === userId) return new Set(others.filter((other) => ids.includes(other)));
+    return new Set(others.includes(id) && ids.includes(userId) ? [userId] : []);
+  });
 
 describe('SwipeLiveGateway', () => {
   beforeEach(() => {
@@ -993,5 +1023,273 @@ describe('SwipeLiveGateway', () => {
       expect(host.of('ended')).toEqual([{ type: 'ended', reason: 'ended' }]);
       expect(t.hooks().rooms()).toEqual([]);
     });
+  });
+});
+
+const hostOf = (t: ReturnType<typeof setup>, v: number | undefined) =>
+  t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true }, v);
+const personOf = (t: ReturnType<typeof setup>, userId: string, v: number | undefined) =>
+  t.connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, sfu: true }, v);
+const guestRow = (userId: string, slot = 1): OpenGuest => ({
+  id: `row-${userId}`,
+  userId,
+  slot,
+  startedAt: new Date(),
+  nickname: userId,
+  verified: false,
+});
+
+describe('SwipeLiveGateway: the stage (protocol 3)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const STAGE_TYPES = ['guests', 'guest-you', 'guest-asks'];
+  const stageMessages = (socket: FakeSocket) =>
+    socket.sent.filter(
+      (m) => STAGE_TYPES.includes(m.type as string) || (m.type === 'joined' && 'stage' in m),
+    );
+
+  it('pages of protocol 1 and 2 get exactly what they get today, whatever the stage does', async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    const v1 = await personOf(t, 'one', undefined);
+    const v2 = await personOf(t, 'two', 2);
+    const v3 = await personOf(t, 'three', 3);
+    t.stageState.guests = [guestRow('g1')];
+    t.stageState.emit({ kind: 'changed', streamId: STREAM });
+    t.stageState.emit({ kind: 'went-on', streamId: STREAM, userId: 'g1', nickname: 'g1' });
+    t.stageState.emit({
+      kind: 'turn-ended',
+      streamId: STREAM,
+      userId: 'g1',
+      nickname: 'g1',
+      why: 'left',
+      line: true,
+    });
+    await flush();
+    expect(stageMessages(v1)).toEqual([]);
+    expect(stageMessages(v2)).toEqual([]);
+    expect(v1.of('ready')[0]).not.toHaveProperty('v');
+    expect(v1.of('ready')[0]).not.toHaveProperty('guests');
+    expect(v2.of('ready')[0]).toMatchObject({ v: 2 });
+    expect(v2.of('ready')[0]).not.toHaveProperty('guests');
+    expect(stageMessages(v3).length).toBeGreaterThan(0);
+    expect(stageMessages(host).length).toBeGreaterThan(0);
+  });
+
+  it('ready for a v3 host, viewer and guest', async () => {
+    const t = setup();
+    t.stageState.guests = [guestRow('g1')];
+    const host = await hostOf(t, 3);
+    const viewer = await personOf(t, 'vic', 3);
+    const guest = await personOf(t, 'g1', 3);
+    expect(host.of('ready')[0]).toMatchObject({
+      v: 3,
+      guests: { open: true, on: [{ nickname: 'g1', slot: 1, id: 'row-g1', viewerId: null }] },
+      guestAsks: { asks: [], more: 0, invited: [] },
+    });
+    expect(viewer.of('ready')[0]).toMatchObject({
+      v: 3,
+      guestYou: { state: 'viewer' },
+      guests: { open: true },
+    });
+    // Only the host sees the row and the socket's id.
+    const seen = (viewer.of('ready')[0]!.guests as { on: object[] }).on[0]!;
+    expect(seen).not.toHaveProperty('id');
+    expect(seen).not.toHaveProperty('viewerId');
+    expect(guest.of('ready')[0]).toMatchObject({ guestYou: { state: 'guest' } });
+  });
+
+  it("the host list carries canGuest per page, and a guest's row and socket id", async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    await personOf(t, 'old', 2);
+    await personOf(t, 'new', 3);
+    t.stageState.guests = [guestRow('new')];
+    t.stageState.emit({ kind: 'changed', streamId: STREAM });
+    await flush();
+    const joinedIds = Object.fromEntries(
+      host.of('viewer-joined').map((m) => [m.nickname as string, m.viewerId as string]),
+    );
+    const guests = host.of('guests').at(-1) as { on: { id: string; viewerId: string }[] };
+    expect(guests.on[0]).toMatchObject({ id: 'row-new', viewerId: joinedIds.new });
+
+    // A host who joins after them reads the same in its ready.
+    const later = setup();
+    await personOf(later, 'old', 2);
+    await personOf(later, 'new', 3);
+    const ready = (await hostOf(later, 3)).of('ready')[0] as {
+      viewers: { nickname: string; canGuest: boolean }[];
+    };
+    expect(ready.viewers.map((p) => [p.nickname, p.canGuest])).toEqual([
+      ['old', false],
+      ['new', true],
+    ]);
+  });
+
+  it('a v2 host has no stage: a v3 viewer asking is refused and canGuest is not sent', async () => {
+    const t = setup();
+    const host = await hostOf(t, 2);
+    const viewer = await personOf(t, 'vic', 3);
+    t.say(viewer, { type: 'guest-ask' });
+    await flush();
+    expect(viewer.of('error')).toContainEqual(expect.objectContaining({ code: 'GUEST_REFUSED' }));
+    expect(host.of('ready')[0]).not.toHaveProperty('guests');
+  });
+
+  it('who may send what: a viewer cannot invite, accept, decline or take off; the host cannot ask; a v2 page cannot do any', async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    const viewer = await personOf(t, 'vic', 3);
+    const old = await personOf(t, 'old', 2);
+    const viewerId = (host.of('viewer-joined')[0] as { viewerId: string }).viewerId;
+    for (const type of ['guest-invite', 'guest-accept', 'guest-decline']) {
+      t.say(viewer, { type, viewerId });
+    }
+    t.say(viewer, { type: 'guest-off', id: '22222222-2222-4222-8222-222222222222' });
+    t.say(host, { type: 'guest-ask' });
+    t.say(host, { type: 'guest-go' });
+    t.say(old, { type: 'guest-ask' });
+    await flush();
+    expect(t.guests.endTurnById).not.toHaveBeenCalled();
+    expect(t.guests.go).not.toHaveBeenCalled();
+    expect(host.of('guest-asks')).toEqual([]);
+    expect(viewer.of('guest-you').filter((m) => m.state !== 'viewer')).toEqual([]);
+    expect(old.of('error')).toEqual([]);
+  });
+
+  it('a viewer asks and the host sees it; the host\'s "off" names the row', async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    const viewer = await personOf(t, 'vic', 3);
+    t.say(viewer, { type: 'guest-ask' });
+    await flush();
+    expect(viewer.of('guest-you').at(-1)).toMatchObject({ state: 'asking' });
+    expect(host.of('guest-asks').at(-1)).toMatchObject({ asks: [{ nickname: 'vic' }] });
+    t.say(host, { type: 'guest-off', id: '22222222-2222-4222-8222-222222222222' });
+    await flush();
+    expect(t.guests.endTurnById).toHaveBeenCalledWith(
+      STREAM,
+      '22222222-2222-4222-8222-222222222222',
+      'off',
+    );
+  });
+
+  it('a person with a block with a guest reads neither the guest in the list nor the line; others do', async () => {
+    const t = setup();
+    blocked(t, 'blk', ['g1']);
+    await hostOf(t, 3);
+    const blk = await personOf(t, 'blk', 3);
+    const fine = await personOf(t, 'fine', 3);
+    t.stageState.guests = [guestRow('g1')];
+    t.stageState.emit({ kind: 'changed', streamId: STREAM });
+    t.stageState.emit({ kind: 'went-on', streamId: STREAM, userId: 'g1', nickname: 'g1' });
+    await flush();
+    expect((blk.of('guests').at(-1) as { on: unknown[] }).on).toEqual([]);
+    expect(blk.of('joined').filter((m) => 'stage' in m)).toEqual([]);
+    expect((fine.of('guests').at(-1) as { on: unknown[] }).on).toHaveLength(1);
+    expect(fine.of('joined').filter((m) => 'stage' in m)).toHaveLength(1);
+  });
+
+  it('somebody with a block with a guest on camera cannot join the room even with a ticket made before', async () => {
+    const t = setup();
+    blocked(t, 'blk', ['g1']);
+    t.stageState.guests = [guestRow('g1')];
+    await hostOf(t, 3);
+    const blk = await personOf(t, 'blk', 3);
+    expect(blk.of('ready')).toEqual([]);
+    expect(blk.closedWith).toBe(4003);
+    expect(blk.of('ended')).toContainEqual(expect.objectContaining({ reason: 'blocked' }));
+  });
+
+  it('a kick of a guest closes their socket, tells the host, and drops what they asked for', async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    const guest = await personOf(t, 'g1', 3);
+    t.say(guest, { type: 'guest-ask' });
+    await flush();
+    const viewerId = (host.of('viewer-joined')[0] as { viewerId: string }).viewerId;
+    t.say(host, { type: 'kick', viewerId });
+    await flush();
+    expect(t.live.kickFromSfu).toHaveBeenCalledWith(STREAM, 'g1');
+    expect(guest.closedWith).not.toBeNull();
+    expect(guest.of('kicked')).toHaveLength(1);
+    expect(host.of('guest-asks').at(-1)).toMatchObject({ asks: [] });
+  });
+
+  it('a block of a guest (the stage says "remove") closes their sockets and tells the host', async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    const guest = await personOf(t, 'g1', 3);
+    const viewerId = (host.of('viewer-joined')[0] as { viewerId: string }).viewerId;
+    t.stageState.emit({ kind: 'remove', streamId: STREAM, userId: 'g1', reason: 'blocked' });
+    await flush();
+    expect(guest.of('ended')).toContainEqual(expect.objectContaining({ reason: 'blocked' }));
+    expect(guest.closedWith).toBe(4003);
+    expect(host.of('viewer-left')).toContainEqual(expect.objectContaining({ viewerId }));
+  });
+
+  it('the blocks of a new guest are read with one query per guest, not one per viewer', async () => {
+    const t = setup();
+    await hostOf(t, 3);
+    for (const id of ['a', 'b', 'c', 'd']) await personOf(t, id, 3);
+    t.live.blockedAmong.mockClear();
+    t.stageState.guests = [guestRow('a')];
+    t.stageState.emit({ kind: 'changed', streamId: STREAM });
+    await flush();
+    const asked = t.live.blockedAmong.mock.calls.filter(([id]) => id === 'a');
+    expect(asked).toHaveLength(1);
+    expect(t.live.blockedAmong).toHaveBeenCalledTimes(1);
+  });
+
+  it('a guest who goes to watch another Live has the turn here ended at once', async () => {
+    const t = setup();
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    await hostOf(t, 3);
+    await t.connect(
+      {
+        userId: 'host-b',
+        hostId: 'host-b',
+        role: 'host',
+        nickname: 'b',
+        streamId: OTHER,
+        sfu: true,
+      },
+      3,
+    );
+    await personOf(t, 'g1', 3);
+    await t.connect(
+      {
+        userId: 'g1',
+        hostId: 'host-b',
+        role: 'viewer',
+        nickname: 'g1',
+        streamId: OTHER,
+        sfu: true,
+      },
+      3,
+    );
+    expect(t.guests.endTurn).toHaveBeenCalledWith(STREAM, 'g1', 'left');
+  });
+
+  it("the host reads a guest's socket go and come back in the list", async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    t.stageState.guests = [guestRow('g1')];
+    const chat = await personOf(t, 'g1', 3);
+    await flush();
+    const lastIds = () =>
+      (host.of('guests').at(-1)!.on as { viewerId: string | null }[])[0]!.viewerId;
+    expect(lastIds()).toEqual(expect.any(String));
+    chat.close();
+    await flush();
+    expect(lastIds()).toBeNull();
+    await personOf(t, 'g1', 3);
+    await flush();
+    expect(lastIds()).toEqual(expect.any(String));
   });
 });

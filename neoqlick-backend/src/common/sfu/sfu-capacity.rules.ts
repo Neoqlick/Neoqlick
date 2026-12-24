@@ -73,3 +73,44 @@ export function decideAdmission(
   if (state.usage[share] + units > shareLimit(share, budget)) return 'full';
   return 'admit';
 }
+
+export interface SfuKindChangeState {
+  /** The seat that changes kind: live (not released, not expired), with the kind and units it holds. */
+  current: { kind: SfuSeatKind };
+  /** Units held by live seats, by share, and in all, with the seat that changes counted in. */
+  usage: Record<SfuShare, number>;
+  total: number;
+}
+
+/**
+ * K1 to K4: a live seat changes kind (a viewer who goes on camera, a guest who goes back).
+ *
+ * | #  | Change                                                          | Outcome                   |
+ * |----|-----------------------------------------------------------------|---------------------------|
+ * | K1 | the same kind                                                   | same: nothing is written  |
+ * | K2 | a kind that takes fewer units (a guest goes back to watching)   | change: always, a person  |
+ * |    |                                                                 | is never kept on camera   |
+ * |    |                                                                 | by a full budget          |
+ * | K3 | a kind that takes more, the whole budget has room for the rest  | change                    |
+ * | K4 | a kind that takes more and the whole budget, or the share of    | full: nothing changes     |
+ * |    | the new kind, would be passed                                   |                           |
+ *
+ * The seat's own units are counted out before the new kind is counted in, so a change between kinds
+ * of one share is decided by the difference only.
+ */
+export function decideKindChange(
+  state: SfuKindChangeState,
+  to: SfuSeatKind,
+  budget: number,
+): 'same' | 'change' | 'full' {
+  const from = state.current.kind;
+  if (from === to) return 'same';
+  const fromUnits = SFU_SEAT_UNITS[from];
+  const toUnits = SFU_SEAT_UNITS[to];
+  if (toUnits <= fromUnits) return 'change';
+  const usage = { ...state.usage };
+  usage[SFU_SEAT_SHARE[from]] -= fromUnits;
+  if (state.total - fromUnits + toUnits > budget) return 'full';
+  if (usage[SFU_SEAT_SHARE[to]] + toUnits > shareLimit(SFU_SEAT_SHARE[to], budget)) return 'full';
+  return 'change';
+}

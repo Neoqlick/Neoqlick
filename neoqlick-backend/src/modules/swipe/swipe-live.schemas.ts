@@ -25,6 +25,17 @@ export const startLiveSchema = z.strictObject({
 });
 export type StartLiveInput = z.infer<typeof startLiveSchema>;
 
+/**
+ * What a page may say when it asks for a ticket. `stage`: the page is a guest on camera and is
+ * recovering its media or its chat (a network loss, a restart), so the turn goes on. No body at all is
+ * the page of before.
+ */
+export const liveTicketSchema = z.preprocess(
+  (value) => value ?? {},
+  z.strictObject({ stage: z.boolean().optional() }),
+);
+export type LiveTicketInput = z.infer<typeof liveTicketSchema>;
+
 /** Optional reason when the team ends a live broadcast. */
 export const endLiveAdminSchema = z.object({
   reason: z
@@ -97,5 +108,21 @@ export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('end'),
   }),
+  // Guests (protocol 3): the stage of the room.
+  z.object({ type: z.literal('guest-ask') }),
+  z.object({ type: z.literal('guest-unask') }),
+  z.object({ type: z.literal('guest-go') }),
+  z.object({ type: z.literal('guest-back') }),
+  // Exactly one of the two: the person by the id the host's page has, or the author of a comment.
+  z
+    .object({
+      type: z.literal('guest-invite'),
+      viewerId: z.string().uuid().optional(),
+      commentId: z.string().uuid().optional(),
+    })
+    .refine((message) => (message.viewerId === undefined) !== (message.commentId === undefined)),
+  z.object({ type: z.literal('guest-accept'), viewerId: z.string().uuid() }),
+  z.object({ type: z.literal('guest-decline'), viewerId: z.string().uuid() }),
+  z.object({ type: z.literal('guest-off'), id: z.string().uuid() }),
 ]);
 export type LiveWsClientMessage = z.infer<typeof liveWsClientMessageSchema>;

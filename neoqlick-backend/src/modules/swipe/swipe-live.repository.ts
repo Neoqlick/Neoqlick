@@ -14,7 +14,8 @@ import { activeWhere } from '../adult/adult.repository.js';
 import { lockAccounts, lockPair, withDeadlockRetry } from '../adult/pair-lock.js';
 import { minorOpenWhere } from './swipe-flash.repository.js';
 import { reportHistory } from './swipe-flash-mod.rules.js';
-import { LIVE_LIST_MAX, shouldEndLiveOnReport } from './swipe-live.rules.js';
+import { LIVE_LIST_MAX, LIVE_REPORT_WINDOW_MS, shouldEndLiveOnReport } from './swipe-live.rules.js';
+import { closeGuestsForEnd, guestsForSnapshot } from './swipe-live-guest.repository.js';
 import { notSuspended } from './swipe.repository.js';
 
 export interface LiveTranscriptLine {
@@ -34,6 +35,8 @@ export interface LiveReportSnapshot {
   transcript: LiveTranscriptLine[];
   /** This report ended the Live at once (absent on reports made before the mark existed). */
   endedLive?: boolean;
+  /** The people on camera when it was made and in the 30 minutes before (absent before guests existed). */
+  guests?: { userId: string; nickname: string; from: string; to: string | null }[];
 }
 
 /**
@@ -122,6 +125,8 @@ export interface LiveRowWithHost {
   reviewedAt: Date | null;
   /** Set when the Live runs on the SFU (its room is the Live's id); null: the mesh. */
   sfuRoom: string | null;
+  /** The people on camera now (only the team's list asks for them). */
+  guests?: { user: { swipeProfile: { nickname: string | null } | null } }[];
   host: {
     id: string;
     email: string;
@@ -482,22 +487,28 @@ export class SwipeLiveRepository {
 
   /** The one write that ends a Live: only while it is LIVE; null when it was not (or not the host's). */
   async endLive(id: string, write: EndLiveWrite): Promise<EndedLive | null> {
-    const { count } = await this.prisma.swipeLiveStream.updateMany({
-      where: {
-        id,
-        status: 'LIVE',
-        ...(write.hostId ? { hostId: write.hostId } : {}),
-        ...(write.sfuGuard
-          ? { sfuPhase: write.sfuGuard.phase, sfuPhaseAt: { lte: write.sfuGuard.before } }
-          : {}),
-      },
-      data: {
-        status: write.status,
-        endedAt: write.now,
-        viewerCount: 0,
-        ...(write.reviewed ? { reviewedAt: write.now } : {}),
-        ...(write.endReason ? { endReason: write.endReason.slice(0, 300) } : {}),
-      },
+    // One transaction: the row that ends takes the stream's lock, and the open turns of guests are
+    // closed with it, so no promotion can slip in between (it waits for this lock and finds the end).
+    const count = await this.prisma.$transaction(async (tx) => {
+      const { count: ended } = await tx.swipeLiveStream.updateMany({
+        where: {
+          id,
+          status: 'LIVE',
+          ...(write.hostId ? { hostId: write.hostId } : {}),
+          ...(write.sfuGuard
+            ? { sfuPhase: write.sfuGuard.phase, sfuPhaseAt: { lte: write.sfuGuard.before } }
+            : {}),
+        },
+        data: {
+          status: write.status,
+          endedAt: write.now,
+          viewerCount: 0,
+          ...(write.reviewed ? { reviewedAt: write.now } : {}),
+          ...(write.endReason ? { endReason: write.endReason.slice(0, 300) } : {}),
+        },
+      });
+      if (ended > 0) await closeGuestsForEnd(tx, id, write.now);
+      return ended;
     });
     if (count === 0) return null;
     return this.prisma.swipeLiveStream.findUnique({
@@ -609,6 +620,7 @@ export class SwipeLiveRepository {
           startedAt: stream.startedAt.toISOString(),
           transcript: input.transcript,
           endedLive: ending,
+          guests: await guestsForSnapshot(tx, stream.id, now, LIVE_REPORT_WINDOW_MS),
         };
 
         const report = await tx.swipeReport.create({
@@ -635,6 +647,7 @@ export class SwipeLiveRepository {
             },
           });
           ended = count > 0;
+          if (ended) await closeGuestsForEnd(tx, stream.id, now);
         }
 
         const onAir = stream.status === 'LIVE' && !ended;
@@ -651,6 +664,11 @@ export class SwipeLiveRepository {
       orderBy: [{ reviewedAt: { sort: 'asc', nulls: 'first' } }, { startedAt: 'desc' }],
       take: 200,
       select: {
+        guests: {
+          where: { endedAt: null },
+          orderBy: { slot: 'asc' },
+          select: { user: { select: { swipeProfile: { select: { nickname: true } } } } },
+        },
         id: true,
         hostId: true,
         title: true,

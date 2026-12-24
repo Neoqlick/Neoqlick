@@ -3,6 +3,7 @@ import type { Prisma, SfuSeatKind } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   decideAdmission,
+  decideKindChange,
   SFU_SEAT_SHARE,
   SFU_SEAT_UNITS,
   type SfuShare,
@@ -97,6 +98,85 @@ export class SfuSeatRepository {
         decisions.push(decision);
       }
       return decisions;
+    };
+    return db ? run(db) : this.prisma.$transaction(run);
+  }
+
+  /**
+   * A live seat changes kind and units in place (a viewer goes on camera: 1 unit to 4; a guest goes
+   * back: 4 to 1), decided on the whole budget under the one advisory lock, so two people asking for
+   * the last room are decided by the lock. A seat that is not live (released, expired or never made)
+   * is taken new with `createIfMissing`, else left alone (`missing`). With `db` (the caller's
+   * transaction) it takes the lock there and holds it until that transaction ends: it is the last
+   * lock the caller takes, as for `admitAll`.
+   */
+  async changeKind(
+    req: SeatRequest,
+    options: { createIfMissing: boolean },
+    db?: Prisma.TransactionClient,
+  ): Promise<'same' | 'change' | 'full' | 'missing'> {
+    const run = async (tx: Prisma.TransactionClient) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('neoqlick:sfu-capacity', 0))`;
+      const where = { room_identity: { room: req.room, identity: req.identity } };
+      const existing = await tx.sfuSeat.findUnique({ where });
+      const live =
+        existing !== null &&
+        existing.releasedAt === null &&
+        existing.expiresAt.getTime() > req.now.getTime();
+      const held = await tx.sfuSeat.groupBy({
+        by: ['kind'],
+        where: { releasedAt: null, expiresAt: { gt: req.now } },
+        _sum: { units: true },
+      });
+      const usage: Record<SfuShare, number> = { LIVE: 0, VIDEOCHAT: 0 };
+      let total = 0;
+      for (const row of held) {
+        const units = row._sum.units ?? 0;
+        usage[SFU_SEAT_SHARE[row.kind]] += units;
+        total += units;
+      }
+      if (!live || !existing) {
+        if (!options.createIfMissing) return 'missing' as const;
+        const decision = decideAdmission(
+          {
+            existing: existing
+              ? { releasedAt: existing.releasedAt, expiresAt: existing.expiresAt }
+              : null,
+            usage,
+            total,
+          },
+          req.kind,
+          req.budget,
+          req.now,
+        );
+        if (decision === 'full') return 'full' as const;
+        const fresh = {
+          kind: req.kind,
+          units: SFU_SEAT_UNITS[req.kind],
+          issuedAt: req.now,
+          expiresAt: req.expiresAt,
+          joinedAt: null,
+          releasedAt: null,
+        };
+        await tx.sfuSeat.upsert({
+          where,
+          create: { room: req.room, identity: req.identity, ...fresh },
+          update: fresh,
+        });
+        return 'change' as const;
+      }
+      const decision = decideKindChange(
+        { current: { kind: existing.kind }, usage, total },
+        req.kind,
+        req.budget,
+      );
+      if (decision === 'change') {
+        await tx.sfuSeat.update({
+          where,
+          data: { kind: req.kind, units: SFU_SEAT_UNITS[req.kind] },
+        });
+      }
+      return decision;
     };
     return db ? run(db) : this.prisma.$transaction(run);
   }

@@ -59,3 +59,39 @@ describe('SfuRoomsService', () => {
     await expect(service.listRooms()).rejects.toThrow('not configured');
   });
 });
+
+describe('SfuRoomsService.updateParticipant', () => {
+  const change = { permission: { canPublish: true }, name: 'Ana', metadata: '{"slot":1}' };
+
+  it('passes the whole change on and says it worked', async () => {
+    const rooms = { updateParticipant: vi.fn(async () => ({})) };
+    const service = new SfuRoomsService(rooms as unknown as LiveKitRooms);
+    expect(await service.updateParticipant('r', 'v_a', change)).toBe(true);
+    expect(rooms.updateParticipant).toHaveBeenCalledWith('r', 'v_a', change);
+  });
+
+  it('never throws: a person who is not there is false, so the caller can go on', async () => {
+    const rooms = {
+      updateParticipant: vi.fn(async () => {
+        throw new Error('not found');
+      }),
+    };
+    expect(
+      await new SfuRoomsService(rooms as unknown as LiveKitRooms).updateParticipant(
+        'r',
+        'v_a',
+        change,
+      ),
+    ).toBe(false);
+  });
+
+  it('is false when the SFU is not configured', async () => {
+    expect(
+      await new SfuRoomsService(null as unknown as LiveKitRooms).updateParticipant(
+        'r',
+        'v_a',
+        change,
+      ),
+    ).toBe(false);
+  });
+});

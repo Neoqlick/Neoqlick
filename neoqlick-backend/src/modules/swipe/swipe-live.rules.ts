@@ -36,6 +36,16 @@ export const LIVE_HOST_FIRST_CONNECT_MS = 60_000;
 /** A report on a Live is accepted until this long after it ended (the transcript is kept as long). */
 export const LIVE_REPORT_WINDOW_MS = 30 * 60 * 1000;
 
+/**
+ * Live publishing rules, the start's and a guest's going on: entered with current terms, active,
+ * nickname, not suspended, no open MINOR report.
+ */
+export const LIVE_PUBLISHING = {
+  what: 'start a Live',
+  needsPhoto: false,
+  noNickname: 'ACCOUNT_INCOMPLETE',
+} as const;
+
 export const LIVE_REACTIONS = ['HEART', 'FIRE', 'CLAP', 'WOW', 'LAUGH'] as const;
 export type LiveReactionKind = (typeof LIVE_REACTIONS)[number];
 

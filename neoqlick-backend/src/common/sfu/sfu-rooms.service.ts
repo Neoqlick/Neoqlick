@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { ParticipantPermission } from 'livekit-server-sdk';
 import { LIVEKIT_ROOMS, type LiveKitRooms } from './sfu.providers.js';
 
 /** What `createRoom` takes: the room's rules, never recording. */
@@ -51,6 +52,26 @@ export class SfuRoomsService {
       });
     } catch (error) {
       this.logger.debug(`SFU could not remove ${identity} from ${room}: ${String(error)}`);
+    }
+  }
+
+  /**
+   * Changes a person's permission, name and metadata in the room (a guest goes on camera or back
+   * to watching). `true` when the SFU did it; `false` when it did not (the caller undoes what it
+   * decided: the database is the truth and the minute reconcile repeats what was lost). Never throws.
+   */
+  async updateParticipant(
+    room: string,
+    identity: string,
+    change: { permission: Partial<ParticipantPermission>; name: string; metadata: string },
+  ): Promise<boolean> {
+    if (!this.rooms) return false;
+    try {
+      await this.rooms.updateParticipant(room, identity, change);
+      return true;
+    } catch (error) {
+      this.logger.warn(`SFU could not update ${identity} in ${room}: ${String(error)}`);
+      return false;
     }
   }
 

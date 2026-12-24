@@ -11,6 +11,7 @@ import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
+import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 
 /** The SFU is not involved in the mesh rules these specs cover. */
@@ -54,6 +55,14 @@ function setup() {
     {} as AdultSafetyService,
     events,
     sfu,
+    {
+      onBlock: vi.fn(async () => undefined),
+      onStanding: vi.fn(async () => undefined),
+      onKick: vi.fn(async () => undefined),
+      forget: vi.fn(),
+      blockedWithGuest: vi.fn(async () => false),
+      beforeTicket: vi.fn(async () => null),
+    } as unknown as SwipeLiveGuestService,
   );
   const hooks = {
     forceEnd: vi.fn(() => null),
@@ -405,6 +414,14 @@ function budgetSetup(budget: number) {
     {} as AdultSafetyService,
     new AdultEvents(),
     sfu,
+    {
+      onBlock: vi.fn(async () => undefined),
+      onStanding: vi.fn(async () => undefined),
+      onKick: vi.fn(async () => undefined),
+      forget: vi.fn(),
+      blockedWithGuest: vi.fn(async () => false),
+      beforeTicket: vi.fn(async () => null),
+    } as unknown as SwipeLiveGuestService,
   );
   service.registerRoomHooks(t.hooks as LiveRoomHooks);
   return { service, hooks: t.hooks, sfu };
@@ -449,5 +466,41 @@ describe('SwipeLiveService.issueTicket and the relay budget', () => {
     expect(t.service.redeemTicket(first.ticket)).toMatchObject({ sfu: true, firstJoin: true });
     const second = await t.service.issueTicket(user, ID);
     expect(t.service.redeemTicket(second.ticket)).not.toHaveProperty('firstJoin');
+  });
+});
+
+function kicking() {
+  const t = setup();
+  const order: string[] = [];
+  const sfu = t.sfu as unknown as { kick: ReturnType<typeof vi.fn> };
+  sfu.kick = vi.fn(async () => {
+    order.push('kick');
+  });
+  const guests = (t.service as unknown as { guests: { onKick: ReturnType<typeof vi.fn> } }).guests;
+  guests.onKick = vi.fn(async () => {
+    order.push('turn');
+  });
+  return { t, sfu, guests, order };
+}
+
+describe('SwipeLiveService.kickFromSfu: the kick first, the turn after, each on its own', () => {
+  it('removes the person first and then ends their turn', async () => {
+    const k = kicking();
+    await k.t.service.kickFromSfu(ID, 'v1');
+    expect(k.order).toEqual(['kick', 'turn']);
+  });
+
+  it('a stage that fails does not undo the kick', async () => {
+    const k = kicking();
+    k.guests.onKick.mockRejectedValue(new Error('database down'));
+    await expect(k.t.service.kickFromSfu(ID, 'v1')).resolves.toBeUndefined();
+    expect(k.sfu.kick).toHaveBeenCalledWith(ID, 'v1');
+  });
+
+  it('a kick that fails still ends the turn, and the failure is not hidden', async () => {
+    const k = kicking();
+    k.sfu.kick.mockRejectedValue(new Error('livekit down'));
+    await expect(k.t.service.kickFromSfu(ID, 'v1')).rejects.toThrow('livekit down');
+    expect(k.guests.onKick).toHaveBeenCalledWith(ID, 'v1');
   });
 });

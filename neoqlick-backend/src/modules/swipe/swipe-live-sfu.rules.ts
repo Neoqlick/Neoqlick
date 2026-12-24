@@ -34,9 +34,19 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | W18| unknown identity left                               | no-op                                            |
  * | W25| the replaced session of an identity left (host or    | no-op: the newer session is in the room           |
  * |    | viewer: second tab, reconnect)                      |                                                  |
+ * | W26| a guest's identity joined (allowed)                 | attendance connected; the guest's clock of 30 s  |
+ * |    |                                                     | stops                                            |
+ * | W27| a guest's identity left (not replaced)              | attendance not connected; the seat is KEPT and   |
+ * |    |                                                     | the clock of 30 s starts (the turn goes on)      |
+ * | W28| a guest published a track                           | no-op: it is never the host's track (no phase,   |
+ * |    |                                                     | no `hostTrack`, no start notification)           |
  * | W19| host track published, STARTING or HOST_AWAY         | ON_AIR (recording will start here once built)    |
  * | W20| host track published, ON_AIR                        | no-op                                            |
- * | W21| a non-host identity published                       | no-op                                            |
+ * | W21| a non-host identity published, and it is no guest   | stray: nobody publishes without an open turn; the |
+ * |    | (a viewer, or an identity we do not know)           | caller reads the row again and demotes/removes   |
+ * | W29| a viewer's identity joined able to publish          | stray, the same (a guest token used after the    |
+ * |    |                                                     | turn ended)                                      |
+ * | W30| the host's identity joined                          | the guests' permission on the host is repaired   |
  * | W22| room_finished while the row is LIVE                 | HOST_AWAY, everyone disconnected                 |
  * | W23| room_started                                        | adopt `sid` only                                 |
  * | W24| any other event (egress, ingress, track_unpublished)| no-op                                            |
@@ -112,6 +122,8 @@ export interface SfuStreamState {
 export interface SfuAttendanceState {
   kickedAt: Date | null;
   eventAt: Date | null;
+  /** `GUEST` while the person is on camera next to the host. */
+  role?: 'VIEWER' | 'GUEST' | 'MODERATOR';
 }
 
 export interface SfuDecision {
@@ -133,6 +145,12 @@ export interface SfuDecision {
   disconnectAll?: boolean;
   /** The host's own track was published: the Live is on air with a picture (it may be announced). */
   hostTrack?: true;
+  /** A guest's media session joined or left: the turn's clock of 30 seconds stops or starts. */
+  guestMedia?: 'joined' | 'left';
+  /** Somebody who is no guest publishes or may publish: their turn is read again, and they are demoted. */
+  stray?: true;
+  /** The host's own session joined: it may have a token from before the first guest. */
+  hostJoined?: true;
 }
 
 const ignore = (ignored: NonNullable<SfuDecision['ignored']>): SfuDecision => ({ ignored });
@@ -201,12 +219,19 @@ export function decideSfuEvent(
         return {
           ...decision,
           stampStream: true,
+          hostJoined: true,
           ...(stream.phase === 'HOST_AWAY' ? { phase: 'ON_AIR' as const } : {}),
         };
       }
       if (!attendance) return { ...decision, removeIdentity: true };
       if (attendance.kickedAt || !allowed) return { ...decision, removeIdentity: true };
-      return { ...decision, attendance: { connected: true }, stampIdentity: true };
+      return {
+        ...decision,
+        attendance: { connected: true },
+        stampIdentity: true,
+        ...(attendance.role === 'GUEST' ? { guestMedia: 'joined' as const } : {}),
+        ...(attendance.role !== 'GUEST' && event.canPublish ? { stray: true as const } : {}),
+      };
     }
     case 'participant_left': {
       if (!event.identity) return ignore('noop');
@@ -220,10 +245,22 @@ export function decideSfuEvent(
         };
       }
       if (!attendance) return decision.adopt ? decision : ignore('noop');
-      return { ...decision, attendance: { connected: false }, stampIdentity: true };
+      return {
+        ...decision,
+        attendance: { connected: false },
+        stampIdentity: true,
+        ...(attendance.role === 'GUEST' ? { guestMedia: 'left' as const } : {}),
+      };
     }
     case 'track_published': {
-      if (!isHost) return decision.adopt ? decision : ignore('noop');
+      if (!isHost) {
+        // A guest's track is never the host's; anybody else's is a stray (W21).
+        return attendance?.role === 'GUEST'
+          ? decision.adopt
+            ? decision
+            : ignore('noop')
+          : { ...decision, stray: true };
+      }
       if (stream.phase === 'ON_AIR') return { ...decision, stampStream: true, hostTrack: true };
       return { ...decision, stampStream: true, phase: 'ON_AIR', hostTrack: true };
     }

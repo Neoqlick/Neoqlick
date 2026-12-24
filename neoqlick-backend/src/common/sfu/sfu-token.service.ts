@@ -17,7 +17,7 @@ export class SfuTokenService {
 
   /**
    * The token of one identity for one room. `name` is set only where the page shows it (a Live's
-   * host); calls set none. Throws when the SFU is not configured: callers check it first and answer
+   * host and its guests); calls set none. Throws when the SFU is not configured: callers check it first and answer
    * their own error.
    */
   async mint(input: {
@@ -25,6 +25,8 @@ export class SfuTokenService {
     room: string;
     grant: SfuGrantKind;
     name?: string;
+    /** What the page reads of the person: a guest's slot. */
+    metadata?: string;
   }): Promise<SfuAccess> {
     const cfg = this.config.livekit;
     if (!cfg) throw new Error('The SFU is not configured');
@@ -32,6 +34,7 @@ export class SfuTokenService {
       identity: input.identity,
       ttl: SFU_TOKEN_TTL_SECONDS,
       ...(input.name ? { name: input.name } : {}),
+      ...(input.metadata ? { metadata: input.metadata } : {}),
     });
     at.addGrant(sfuGrants[input.grant](input.room));
     return { url: cfg.publicUrl, token: await at.toJwt() };

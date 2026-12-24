@@ -160,6 +160,7 @@ export class AccountRepository {
       swipeNotices,
       swipeAppeals,
       swipeLiveStreams,
+      swipeLiveGuestTurns,
       swipeArchive,
       swipeHighlights,
       centreEntries,
@@ -575,6 +576,14 @@ export class AccountRepository {
           endReason: true,
         },
       }),
+      // The turns the person was on camera next to a host: who and when, nothing of the picture or the
+      // voice. A turn that was refused never reached the screen and is left out.
+      p.swipeLiveGuest.findMany({
+        // An open turn has no cause, and in SQL a null is not "different from REFUSED".
+        where: { userId, OR: [{ endCause: null }, { endCause: { not: 'REFUSED' } }] },
+        orderBy: { startedAt: 'asc' },
+        select: { streamId: true, startedAt: true, endedAt: true, endCause: true },
+      }),
       // The archive: the person's own ended Flashes they keep, never a file or another
       // person's id, with the names of the Destacados each is in.
       p.swipeFlash.findMany({
@@ -727,6 +736,7 @@ export class AccountRepository {
         swipeNotices.length > 0 ||
         swipeAppeals.length > 0 ||
         swipeLiveStreams.length > 0 ||
+        swipeLiveGuestTurns.length > 0 ||
         swipeArchive.length > 0 ||
         swipeHighlights.length > 0
           ? {
@@ -745,6 +755,12 @@ export class AccountRepository {
               notices: swipeNotices,
               appeals: swipeAppeals,
               liveStreams: swipeLiveStreams,
+              liveGuestTurns: swipeLiveGuestTurns.map((turn) => ({
+                liveId: turn.streamId,
+                start: turn.startedAt,
+                end: turn.endedAt,
+                cause: turn.endCause?.toLowerCase() ?? null,
+              })),
               archive: swipeArchive.map(
                 ({
                   highlightItems,

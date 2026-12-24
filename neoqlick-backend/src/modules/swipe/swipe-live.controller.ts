@@ -4,7 +4,12 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { startLiveSchema, type StartLiveInput } from './swipe-live.schemas.js';
+import {
+  liveTicketSchema,
+  startLiveSchema,
+  type LiveTicketInput,
+  type StartLiveInput,
+} from './swipe-live.schemas.js';
 import { SwipeLiveService, type LiveCardView, type LiveTicketView } from './swipe-live.service.js';
 
 /** Swipe Live: live broadcasts. */
@@ -49,8 +54,9 @@ export class SwipeLiveController {
   ticket(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: liveTicketSchema }) body?: LiveTicketInput,
   ): Promise<LiveTicketView> {
-    return this.live.issueTicket(user, params.id);
+    return this.live.issueTicket(user, params.id, new Date(), body?.stage === true);
   }
 
   /** Ends the caller's own Live stream (404 if it is not theirs or is gone). No entry gate, so nobody is trapped live. */

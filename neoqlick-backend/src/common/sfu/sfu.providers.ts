@@ -5,7 +5,12 @@ import { AppConfigService } from '../../config/app-config.service.js';
 /** The room API of the SFU: only what the API calls, so tests can fake it. */
 export type LiveKitRooms = Pick<
   RoomServiceClient,
-  'createRoom' | 'deleteRoom' | 'removeParticipant' | 'listRooms' | 'listParticipants'
+  | 'createRoom'
+  | 'deleteRoom'
+  | 'removeParticipant'
+  | 'updateParticipant'
+  | 'listRooms'
+  | 'listParticipants'
 >;
 /** Verifies a webhook's signature and body hash and parses it. */
 export type LiveKitReceiver = Pick<WebhookReceiver, 'receive'>;

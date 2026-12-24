@@ -26,6 +26,8 @@ export interface SfuEvent {
    * reconnect before the old session timed out): the person is still in the room.
    */
   replaced: boolean;
+  /** The participant's permission to publish when the event was sent (joins and published tracks). */
+  canPublish?: boolean;
   /** The event's own time (seconds resolution). */
   at: Date;
 }
@@ -57,6 +59,7 @@ export function toSfuEvent(event: WebhookEvent): SfuEvent {
     roomCreatedAt: roomCreatedAt(event.room),
     identity: event.participant?.identity || null,
     replaced: event.participant?.disconnectReason === DUPLICATE_IDENTITY,
+    canPublish: event.participant?.permission?.canPublish === true,
     at: new Date(Number(event.createdAt) * 1000),
   };
 }

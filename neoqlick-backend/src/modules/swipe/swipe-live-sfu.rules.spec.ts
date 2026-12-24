@@ -271,15 +271,40 @@ describe('decideSfuEvent (case table W1 to W25)', () => {
     }
   });
 
-  it('W21: a track of a non-host identity is a no-op', () => {
-    expect(
-      decideSfuEvent(
+  it('W21: a track of a non-host who is no guest is a stray; the phase does not change', () => {
+    for (const attendance of [viewer(), null]) {
+      const d = decideSfuEvent(
         stream({ phase: 'STARTING' }),
-        viewer(),
+        attendance,
         true,
         event({ kind: 'track_published' }),
-      ),
-    ).toEqual({ ignored: 'noop' });
+      );
+      expect(d).toEqual({ stray: true });
+    }
+  });
+
+  it('W29: a viewer who joins able to publish is a stray; a viewer who cannot is not', () => {
+    const joined = (canPublish: boolean) =>
+      decideSfuEvent(stream(), viewer(), true, event({ kind: 'participant_joined', canPublish }));
+    expect(joined(true)).toMatchObject({ attendance: { connected: true }, stray: true });
+    expect(joined(false)).not.toHaveProperty('stray');
+    const guest = decideSfuEvent(
+      stream(),
+      viewer({ role: 'GUEST' }),
+      true,
+      event({ kind: 'participant_joined', canPublish: true }),
+    );
+    expect(guest).not.toHaveProperty('stray');
+  });
+
+  it('W30: the host joining says so, for the permission on the host to be repaired', () => {
+    const d = decideSfuEvent(
+      stream(),
+      null,
+      true,
+      event({ kind: 'participant_joined', identity: 'h_host' }),
+    );
+    expect(d).toMatchObject({ hostJoined: true });
   });
 
   it('W22: room_finished while LIVE sends the host away and disconnects everyone', () => {
@@ -354,5 +379,49 @@ describe('identities', () => {
   it('only a UUID is one of our rooms', () => {
     expect(isSfuRoomName(ROOM)).toBe(true);
     expect(isSfuRoomName('test-room')).toBe(false);
+  });
+});
+
+describe('decideSfuEvent: a guest on camera (W26 to W28)', () => {
+  const guest = viewer({ role: 'GUEST' });
+
+  it('W26: a guest joining is connected and told to the guest service', () => {
+    const d = decideSfuEvent(stream(), guest, true, event({ kind: 'participant_joined' }));
+    expect(d).toMatchObject({ attendance: { connected: true }, guestMedia: 'joined' });
+  });
+
+  it('W26: a plain viewer joining tells the guest service nothing', () => {
+    const d = decideSfuEvent(stream(), viewer(), true, event({ kind: 'participant_joined' }));
+    expect(d).not.toHaveProperty('guestMedia');
+  });
+
+  it('W27: a guest leaving is not connected and is told, a replaced session changes nothing', () => {
+    const gone = decideSfuEvent(stream(), guest, true, event({ kind: 'participant_left' }));
+    expect(gone).toMatchObject({ attendance: { connected: false }, guestMedia: 'left' });
+    const replaced = decideSfuEvent(
+      stream(),
+      guest,
+      true,
+      event({ kind: 'participant_left', replaced: true }),
+    );
+    expect(replaced).toEqual({ ignored: 'noop' });
+  });
+
+  it("W28: a guest publishing is never the host's track: no phase, no start", () => {
+    const d = decideSfuEvent(
+      stream({ phase: 'HOST_AWAY' }),
+      guest,
+      true,
+      event({ kind: 'track_published', identity: 'v_a' }),
+    );
+    expect(d).toEqual({ ignored: 'noop' });
+  });
+
+  it('a guest who is blocked or kicked is removed on joining, whatever the row says', () => {
+    expect(
+      decideSfuEvent(stream(), guest, false, event({ kind: 'participant_joined' })),
+    ).toMatchObject({
+      removeIdentity: true,
+    });
   });
 });
