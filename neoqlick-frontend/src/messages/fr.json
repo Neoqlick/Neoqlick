@@ -2362,12 +2362,12 @@
       "summary": {
         "done": "Terminé",
         "length": "Durée",
-        "people": "{count, plural, one {Personne est venue} other {Personnes sont venues}}",
+        "people": "{count, plural, one {Personne} other {Personnes}}",
         "nobody": "Personne n'est venu cette fois",
         "peak": "Maximum en même temps",
         "hearts": "{count, plural, one {Cœur} other {Cœurs}}",
         "comments": "{count, plural, one {Commentaire} other {Commentaires}}",
-        "matches": "{count, plural, one {Match pendant ton direct} other {Matchs pendant ton direct}}"
+        "matches": "{count, plural, one {Nouveau match} other {Nouveaux matchs}}"
       }
     },
     "highlights": {

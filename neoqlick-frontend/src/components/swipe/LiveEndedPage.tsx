@@ -19,8 +19,8 @@ type LiveEndedPageProps = {
 
 /**
  * The page that replaces the host's room when their Live ends, and the one the host opens again
- * later. The ordinary words and the button come first and never move: the lines come in under
- * them, when they arrive, as one announcement.
+ * later. The ordinary words and the button are there from the start; the lines come in between them,
+ * when they arrive, as one announcement. The button then goes down, and nothing takes its place.
  */
 export function LiveEndedPage({
   locale,
@@ -35,14 +35,14 @@ export function LiveEndedPage({
       replacesLayer={replacesLayer}
     >
       {practice ? null : <p>{t('studio.endedBody')}</p>}
-      <Button href="/swipe/live" prefetch={false}>
-        {summary ? t('summary.done') : t('backToDirectory')}
-      </Button>
       {practice ? null : (
         <output className={styles.region}>
           {summary ? <SummaryList summary={summary} locale={locale} /> : null}
         </output>
       )}
+      <Button href="/swipe/live" prefetch={false}>
+        {summary ? t('summary.done') : t('backToDirectory')}
+      </Button>
     </LiveNotice>
   );
 }
