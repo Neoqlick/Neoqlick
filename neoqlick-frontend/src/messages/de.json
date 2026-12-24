@@ -2327,6 +2327,16 @@
         "optionsFor": "Optionen für {name}",
         "removeBlockNamed": "{name} entfernen und blockieren",
         "commentGone": "Dieser Kommentar ist nicht mehr verfügbar."
+      },
+      "practice": {
+        "more": "Mehr",
+        "start": "Probe",
+        "nobody": "Niemand kann dich sehen",
+        "weak": "Schwache Verbindung",
+        "noSound": "Kein Ton",
+        "ended": "Probe beendet",
+        "end": "Probe beenden",
+        "goLive": "Live gehen"
       }
     },
     "highlights": {

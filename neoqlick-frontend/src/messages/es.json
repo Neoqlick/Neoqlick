@@ -2891,6 +2891,16 @@
         "optionsFor": "Opciones de {name}",
         "removeBlockNamed": "Expulsar y bloquear a {name}",
         "commentGone": "Este comentario ya no está disponible."
+      },
+      "practice": {
+        "more": "Más",
+        "start": "Ensayo",
+        "nobody": "Nadie puede verte",
+        "weak": "Conexión débil",
+        "noSound": "Sin sonido",
+        "ended": "Ensayo terminado",
+        "end": "Terminar el ensayo",
+        "goLive": "Emitir en directo"
       }
     },
     "highlights": {

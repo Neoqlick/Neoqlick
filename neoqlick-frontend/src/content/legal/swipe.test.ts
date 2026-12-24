@@ -251,3 +251,41 @@ describe('Moderators and questions in Swipe’s texts', () => {
     },
   );
 });
+
+describe('A practice in Swipe’s texts', () => {
+  const rules = {
+    en: 'Before going live you can try your camera and microphone in a practice: only you are in it, nobody else can see it, and nothing of it is kept.',
+    es: 'Antes de emitir puedes probar tu cámara y tu micrófono en un ensayo: solo estás tú, nadie más puede verlo y no se guarda nada.',
+    fr: 'Avant de passer en direct, tu peux essayer ta caméra et ton micro dans une répétition : il n’y a que toi, personne d’autre ne peut la voir et rien n’est conservé.',
+    de: 'Bevor du live gehst, kannst du Kamera und Mikrofon in einer Probe testen: Nur du bist dabei, niemand sonst kann sie sehen und nichts davon wird gespeichert.',
+    it: 'Prima di andare in diretta puoi provare fotocamera e microfono in una prova: ci sei solo tu, nessun altro può vederla e non viene conservato nulla.',
+    pt: 'Antes de emitir em direto, podes experimentar a câmara e o microfone num ensaio: só tu estás lá, mais ninguém o pode ver e nada fica guardado.',
+    'pt-br':
+      'Antes de entrar ao vivo, você pode testar a câmera e o microfone em um ensaio: só você está nele, ninguém mais pode ver e nada fica guardado.',
+  } as const;
+  const privacy = {
+    en: '- **Practice:** a practice is seen only by the host and is not kept: it is not in your download.',
+    es: '- **Ensayo:** un ensayo solo lo ve quien emite y no se guarda: no está en tu descarga.',
+    fr: '- **Répétition :** une répétition n’est vue que par la personne qui diffuse et n’est pas conservée : elle n’est pas dans ton téléchargement.',
+    de: '- **Probe:** Eine Probe sieht nur die übertragende Person, und sie wird nicht gespeichert: Sie ist nicht in deinem Datenexport enthalten.',
+    it: '- **Prova:** una prova la vede solo chi trasmette e non viene conservata: non è nel tuo download.',
+    pt: '- **Ensaio:** um ensaio só o anfitrião o vê e não fica guardado: não consta dos dados que descarregas.',
+    'pt-br':
+      '- **Ensaio:** um ensaio só quem transmite vê e nada fica guardado: ele não está no seu download.',
+  } as const;
+
+  it.each(Object.keys(rules) as (keyof typeof rules)[])(
+    'says in %s, once in the rules (under Lives) and once in the privacy text, that a practice is seen by nobody else and kept nowhere',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      expect(terms.split(rules[locale])).toHaveLength(2);
+      expect(policy.split(privacy[locale])).toHaveLength(2);
+      expect(terms).not.toContain(privacy[locale]);
+      expect(policy).not.toContain(rules[locale]);
+      const before = terms.slice(0, terms.indexOf(rules[locale]));
+      const heading = before.slice(before.lastIndexOf('\n## ') + 1).split('\n')[0];
+      expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);
+    },
+  );
+});

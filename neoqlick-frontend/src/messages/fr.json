@@ -2327,6 +2327,16 @@
         "optionsFor": "Options pour {name}",
         "removeBlockNamed": "Expulser et bloquer {name}",
         "commentGone": "Ce commentaire n’est plus disponible."
+      },
+      "practice": {
+        "more": "Plus",
+        "start": "Répétition",
+        "nobody": "Personne ne peut te voir",
+        "weak": "Connexion faible",
+        "noSound": "Pas de son",
+        "ended": "Répétition terminée",
+        "end": "Terminer la répétition",
+        "goLive": "Passer en direct"
       }
     },
     "highlights": {

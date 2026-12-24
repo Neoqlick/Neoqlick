@@ -5,7 +5,11 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { guestErrorKey, LIVE_GUEST_ERROR_MS } from '@/lib/live-stage';
 import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
-import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
+import type {
+  GoLiveResult,
+  LiveTicketResult,
+  StartLiveResult,
+} from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { Icon } from '@/components/ui/Icon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
@@ -26,6 +30,7 @@ import {
   LiveInfo,
   LiveLayer,
   LiveNotice,
+  LivePracticeFoot,
   LiveSheet,
   LiveStatus,
   LiveTop,
@@ -38,6 +43,7 @@ import { LiveRequestLine, LiveTiles } from './LiveStageParts';
 import { useLiveCamera } from './useLiveCamera';
 import { useLiveRoom } from './useLiveRoom';
 import { useLiveStage } from './useLiveStage';
+import { usePracticeSignals } from './usePracticeSignals';
 import { useLiveTiles } from './useLiveTiles';
 import styles from './Live.module.css';
 import room from './LiveRoom.module.css';
@@ -48,13 +54,29 @@ type LiveStudioProps = {
   /** The person's photo-blur switch: their own photo is blurred as everywhere else. */
   blur: boolean;
   existingStream?: LiveCard | null;
+  /** The API takes a practice: without it neither "More" nor "Practice" is drawn. */
+  canPractice?: boolean;
   startAction: (
     locale: string,
-    input: { title?: string; fallbackTitle?: string },
+    input: { title?: string; fallbackTitle?: string; practice?: boolean },
   ) => Promise<StartLiveResult>;
   endAction: (locale: string, streamId: string) => Promise<{ ok: boolean }>;
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
+  /** "Go live" in a practice. */
+  goAction?: (locale: string, streamId: string) => Promise<GoLiveResult>;
+  /** The card of the host's own room, for a "Go live" that got no answer. */
+  cardAction?: (
+    streamId: string,
+  ) => Promise<{ ok: true; stream: LiveCard } | { ok: false; gone: boolean }>;
 };
+
+/**
+ * Where a room is between the practice and the Live. `practice`: the room is the host's alone, and
+ * the page says so. `going`: "Go live" was pressed and has no answer yet. `unsure`: the answer was
+ * lost and the card could not be read; the page says nothing it does not know. `live`: on air, and
+ * final: nothing that was read before brings the practice back.
+ */
+type Phase = 'practice' | 'going' | 'unsure' | 'live';
 
 /** The studio of a Live: the camera's preview, then the broadcast and its chat. */
 export function LiveStudio({
@@ -62,9 +84,12 @@ export function LiveStudio({
   nickname,
   blur,
   existingStream = null,
+  canPractice = false,
   startAction,
   endAction,
   ticketAction,
+  goAction,
+  cardAction,
 }: LiveStudioProps) {
   const ownHost = useOwnHost();
   const t = useTranslations('Swipe.live');
@@ -75,6 +100,18 @@ export function LiveStudio({
 
   const [stream, setStream] = useState<LiveCard | null>(null);
   const [ended, setEnded] = useState(false);
+  const [phase, setPhaseState] = useState<Phase>('live');
+  const phaseRef = useRef<Phase>('live');
+  /** Read again where the answer of a request has been waited for: it can have changed. */
+  const phaseNow = (): Phase => phaseRef.current;
+  const setPhase = (next: Phase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  };
+  /** What ended was a practice: its words, not the Live's. */
+  const [endedPractice, setEndedPractice] = useState(false);
+  const [setupSheet, setSetupSheet] = useState<'none' | 'more'>('none');
+  const practising = stream !== null && phase !== 'live';
   const [chatUp, setChatUp] = useState(true);
   const [media, setMedia] = useState<LiveMediaState | 'connecting'>('connecting');
   // The bell's polling waits while the person is live.
@@ -113,6 +150,11 @@ export function LiveStudio({
     enabled: !existing,
     cast: () => castRef.current,
     onError: setError,
+  });
+  const signals = usePracticeSignals({
+    cast: () => castRef.current,
+    enabled: phase === 'practice' && !ended,
+    micOff: camera.micMuted,
   });
   const unmountedRef = useRef(false);
   const tRef = useRef(t);
@@ -172,7 +214,26 @@ export function LiveStudio({
     for (const event of events) document.addEventListener(event, hear, true);
   }
 
+  /** The room is on air: final for the page. A card, when there is one, is what the API says now. */
+  function settleLive(card?: LiveCard) {
+    setPhase('live');
+    if (card) setStream({ ...card, mine: true });
+  }
+
+  /** The room is over: a practice or the Live, for the words of the screen that says so. */
+  function finish() {
+    setEndedPractice(phaseRef.current !== 'live');
+    stopMediaAndRoom();
+    setEnded(true);
+  }
+
   function handleMessage(msg: Record<string, unknown>) {
+    // The API puts the host in the room and then reads the status, so a `ready` can be older than
+    // the answer of "Go live": only a page that still believes in the practice listens to it.
+    if (msg.type === 'live') settleLive();
+    else if (msg.type === 'ready' && msg.practice === false && phaseRef.current === 'practice') {
+      settleLive();
+    }
     handleRoom(msg);
     const next = handleStage(msg);
     if (msg.type === 'ready' || msg.type === 'guests') onGuests(next.on);
@@ -229,7 +290,13 @@ export function LiveStudio({
             isOff: (kind) =>
               kind === 'video' ? camera.camOffRef.current : camera.micOffRef.current,
           },
-          { ...events, onPeople, onSoundBlocked: hearAtNextTouch },
+          {
+            ...events,
+            onPeople,
+            onSoundBlocked: hearAtNextTouch,
+            onQuality: signals.onQuality,
+            onSilence: signals.onSilence,
+          },
           reportBrowserError,
           { video: tiles.video },
         );
@@ -239,22 +306,24 @@ export function LiveStudio({
       onMessage: handleMessage,
       onChat: setChatUp,
       onMedia: setMedia,
-      onEnd: () => {
-        stopMediaAndRoom();
-        setEnded(true);
-      },
+      onEnd: finish,
     });
   }
 
   function handleStart(event: React.FormEvent) {
     event.preventDefault();
+    begin(false);
+  }
+
+  function begin(practice: boolean) {
     setError(null);
+    setSetupSheet('none');
     startTransition(async () => {
       // The title only when there is one; the nickname is for an API that still asks for it.
       const typed = title.trim();
       const result = await startAction(locale, {
         ...(typed ? { title: typed } : {}),
-        fallbackTitle: nickname,
+        ...(practice ? { practice: true } : { fallbackTitle: nickname }),
       });
       if (!result.ok) {
         setError(result.message);
@@ -262,9 +331,55 @@ export function LiveStudio({
       }
       // Left while it was starting: the camera is off already, and the Live ends by itself.
       if (unmountedRef.current) return;
+      // Only what the API says is a practice is drawn as one.
+      setPhase(practice && result.stream.practice === true ? 'practice' : 'live');
       setStream(result.stream);
       goLive(result.stream.id, result.ticket);
     });
+  }
+
+  /** "Go live" in a practice: the sentence goes at once, and the room, the camera and the media stay. */
+  async function handleGoLive() {
+    if (
+      !stream ||
+      !goAction ||
+      (phaseRef.current !== 'practice' && phaseRef.current !== 'unsure')
+    ) {
+      return;
+    }
+    setError(null);
+    setPhase('going');
+    const result = await goAction(locale, stream.id);
+    if (unmountedRef.current || phaseNow() === 'live') return;
+    if (result.ok) {
+      settleLive(result.stream);
+      return;
+    }
+    // A practice that is gone (its cap, or ended elsewhere) is an ended practice.
+    if (result.gone) {
+      finish();
+      return;
+    }
+    setError(result.message);
+    await confirmRoom();
+  }
+
+  /**
+   * Without an answer no other `ready` comes, so the page asks for the card: only a card that says
+   * `practice: true` brings the sentence back.
+   */
+  async function confirmRoom() {
+    if (!stream) return;
+    const card = (await cardAction?.(stream.id)) ?? { ok: false as const, gone: false };
+    if (unmountedRef.current || phaseNow() === 'live') return;
+    if (card.ok) {
+      if (card.stream.practice === true) setPhase('practice');
+      else {
+        setError(null);
+        settleLive(card.stream);
+      }
+    } else if (card.gone) finish();
+    else setPhase('unsure');
   }
 
   function handleSendComment(event: React.FormEvent) {
@@ -288,8 +403,7 @@ export function LiveStudio({
       liveRef.current?.send({ type: 'end' });
       await endAction(locale, stream.id);
     } finally {
-      stopMediaAndRoom();
-      setEnded(true);
+      finish();
       setEnding(false);
     }
   }
@@ -330,8 +444,11 @@ export function LiveStudio({
 
   if (ended) {
     return (
-      <LiveNotice title={t('studio.endedTitle')} replacesLayer>
-        <p>{t('studio.endedBody')}</p>
+      <LiveNotice
+        title={endedPractice ? t('practice.ended') : t('studio.endedTitle')}
+        replacesLayer
+      >
+        {endedPractice ? null : <p>{t('studio.endedBody')}</p>}
         <Button href="/swipe/live" prefetch={false}>
           {t('backToDirectory')}
         </Button>
@@ -348,6 +465,21 @@ export function LiveStudio({
       <LiveLayer
         labelledBy="live-setup-title"
         step="setup"
+        sheet={
+          setupSheet === 'more' && canPractice ? (
+            <LiveSheet title={t('practice.more')} onClose={() => setSetupSheet('none')}>
+              <div className={room.sheetActions}>
+                <Button
+                  variant="secondary"
+                  disabled={pending || missing || camera.switching}
+                  onClick={() => begin(true)}
+                >
+                  {t('practice.start')}
+                </Button>
+              </div>
+            </LiveSheet>
+          ) : undefined
+        }
         frame={
           <>
             <LiveTiles
@@ -390,6 +522,18 @@ export function LiveStudio({
               title={t('studio.flipCam')}
             >
               <Icon name="flip" size="lg" />
+            </Button>
+          ) : null}
+          {canPractice ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onDark
+              className={room.more}
+              aria-haspopup="dialog"
+              onClick={() => setSetupSheet('more')}
+            >
+              {t('practice.more')}
             </Button>
           ) : null}
           <Button
@@ -657,13 +801,23 @@ export function LiveStudio({
         host={{ ...stream.host, nickname: nickname || stream.host.nickname }}
         blur={blur}
         viewerCount={viewerCount}
+        practiceLine={
+          practising
+            ? phase === 'practice'
+              ? signals.problem
+                ? t(`practice.${signals.problem}`)
+                : t('practice.nobody')
+              : ''
+            : undefined
+        }
         close={
           <Button
             variant="secondary"
             iconOnly
             onDark
-            onClick={() => setSheet('end')}
-            aria-haspopup="dialog"
+            // Nothing is at stake in a practice: it ends at once.
+            onClick={() => (practising ? void handleEnd() : setSheet('end'))}
+            aria-haspopup={practising ? undefined : 'dialog'}
             aria-label={t('viewer.leave')}
           >
             <Icon name="close" size="lg" />
@@ -716,19 +870,21 @@ export function LiveStudio({
         >
           <Icon name="flip" size="lg" />
         </Button>
-        <Button
-          variant="secondary"
-          iconOnly
-          onDark
-          onClick={() => setSheet('viewers')}
-          data-dot={dotCount > 0 || undefined}
-          aria-haspopup="dialog"
-          aria-label={viewersName}
-          title={viewersName}
-        >
-          <Icon name="users" size="lg" />
-        </Button>
-        {chat.v2 ? (
+        {practising ? null : (
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            onClick={() => setSheet('viewers')}
+            data-dot={dotCount > 0 || undefined}
+            aria-haspopup="dialog"
+            aria-label={viewersName}
+            title={viewersName}
+          >
+            <Icon name="users" size="lg" />
+          </Button>
+        )}
+        {chat.v2 && !practising ? (
           <Button
             variant="secondary"
             iconOnly
@@ -744,53 +900,70 @@ export function LiveStudio({
         <Button
           variant="danger"
           iconOnly
-          onClick={() => setSheet('end')}
-          aria-haspopup="dialog"
-          aria-label={t('studio.end')}
-          title={t('studio.end')}
+          disabled={practising && ending}
+          onClick={() => (practising ? void handleEnd() : setSheet('end'))}
+          aria-haspopup={practising ? undefined : 'dialog'}
+          aria-label={practising ? t('practice.end') : t('studio.end')}
+          title={practising ? t('practice.end') : t('studio.end')}
         >
           <Icon name="stop" size="lg" />
         </Button>
       </div>
-      <LiveComments
-        lines={chat.lines}
-        hostPin={
-          chat.v2
-            ? {
-                pinnedId: chat.pinned?.id ?? null,
-                // A new try starts clean: the room says again if that comment still can't be pinned.
-                onPin: (commentId: string) => {
-                  setError(null);
-                  invitingRef.current = false;
-                  chat.pin(commentId);
-                },
-                onUnpin: chat.unpin,
-                onInvite:
-                  stage.v3 && stage.open
-                    ? (commentId: string) => {
-                        invitingRef.current = true;
-                        guestStage.inviteComment(commentId);
-                      }
-                    : undefined,
-              }
-            : undefined
-        }
-      />
-      <LiveCompose
-        text={commentText}
-        onText={setCommentText}
-        onSubmit={handleSendComment}
-        commentsOn={chat.commentsOn}
-        above={
-          stage.v3 && stage.asks[0] ? (
-            <LiveRequestLine
-              ask={stage.asks[0]}
-              onAccept={() => guestStage.accept(stage.asks[0]!.viewerId)}
-              onDecline={() => guestStage.decline(stage.asks[0]!.viewerId)}
-            />
-          ) : undefined
-        }
-      />
+      {practising ? (
+        <LivePracticeFoot declaration={t('studio.declaration')}>
+          <Button
+            variant="publish"
+            disabled={phase === 'going'}
+            aria-busy={phase === 'going'}
+            aria-describedby="live-practice-declaration"
+            onClick={() => void handleGoLive()}
+          >
+            {phase === 'going' ? t('studio.starting') : t('practice.goLive')}
+          </Button>
+        </LivePracticeFoot>
+      ) : (
+        <>
+          <LiveComments
+            lines={chat.lines}
+            hostPin={
+              chat.v2
+                ? {
+                    pinnedId: chat.pinned?.id ?? null,
+                    // A new try starts clean: the room says again if that comment still can't be pinned.
+                    onPin: (commentId: string) => {
+                      setError(null);
+                      invitingRef.current = false;
+                      chat.pin(commentId);
+                    },
+                    onUnpin: chat.unpin,
+                    onInvite:
+                      stage.v3 && stage.open
+                        ? (commentId: string) => {
+                            invitingRef.current = true;
+                            guestStage.inviteComment(commentId);
+                          }
+                        : undefined,
+                  }
+                : undefined
+            }
+          />
+          <LiveCompose
+            text={commentText}
+            onText={setCommentText}
+            onSubmit={handleSendComment}
+            commentsOn={chat.commentsOn}
+            above={
+              stage.v3 && stage.asks[0] ? (
+                <LiveRequestLine
+                  ask={stage.asks[0]}
+                  onAccept={() => guestStage.accept(stage.asks[0]!.viewerId)}
+                  onDecline={() => guestStage.decline(stage.asks[0]!.viewerId)}
+                />
+              ) : undefined
+            }
+          />
+        </>
+      )}
     </LiveLayer>
   );
 }
