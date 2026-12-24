@@ -282,6 +282,15 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
       const third = (await list(ana, second.next!).expect(200)).body as typeof first;
       expect(third.items).toHaveLength(7);
       expect(third.next).toBeNull();
+      // The latest first: the last words added open the list, and the first ones close it.
+      const words = (page: typeof first) =>
+        (page.items as { id: string; word: string }[]).map((item) => item.word);
+      expect(
+        words(first)
+          .slice(0, 7)
+          .every((word) => word.startsWith('third')),
+      ).toBe(true);
+      expect(words(third).every((word) => word.startsWith('first'))).toBe(true);
       const ids = [...first.items, ...second.items, ...third.items].map((item) => item.id);
       expect(new Set(ids).size).toBe(107);
     });

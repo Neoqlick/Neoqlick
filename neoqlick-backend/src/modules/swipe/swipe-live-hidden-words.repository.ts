@@ -10,11 +10,14 @@ export class SwipeLiveHiddenWordsRepository {
     return this.prisma.swipeProfile.findUnique({ where: { userId } });
   }
 
-  /** One page by id: a deleted word never shifts a page, and nobody else's word is ever in it. */
+  /**
+   * One page, the latest words first: the id is made in the order of time, so a page after an id
+   * needs no other column, and a deleted word never shifts one. Nobody else's word is ever in it.
+   */
   page(userId: string, after: string | undefined, take: number) {
     return this.prisma.swipeLiveHiddenWord.findMany({
-      where: { userId, ...(after === undefined ? {} : { id: { gt: after } }) },
-      orderBy: { id: 'asc' },
+      where: { userId, ...(after === undefined ? {} : { id: { lt: after } }) },
+      orderBy: { id: 'desc' },
       take,
       select: { id: true, word: true },
     });

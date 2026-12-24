@@ -380,6 +380,38 @@ export function patchSwipeProfile(input: SwipeProfilePatch) {
   });
 }
 
+/** One hidden word of mine, as typed. */
+export type HiddenWord = { id: string; word: string };
+export type HiddenWordsPage = { items: HiddenWord[]; next: string | null };
+
+/** A page of 50 of my hidden words; the API answers 404 when it is older than this page. */
+export function listHiddenWords(after?: string | null) {
+  return apiFetch<HiddenWordsPage>('/swipe/hidden-words', {
+    query: { after },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Adds words (adding one that exists is accepted and changes nothing). */
+export function addHiddenWords(words: string[]) {
+  return apiFetch<unknown>('/swipe/hidden-words', {
+    method: 'POST',
+    body: { words },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Removes one (204, also when it is gone). */
+export function removeHiddenWord(id: string) {
+  return apiFetch<void>(`/swipe/hidden-words/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
 /** My own page as others see it (the home's card); an error leaves the home without it. */
 export function getSwipeCard() {
   return apiFetch<SwipePerson>('/swipe/me/card', { auth: 'required', forwardClientIp: true });

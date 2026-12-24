@@ -1,0 +1,99 @@
+/*
+ * Hidden words in Swipe's settings: one line to write a word, the words as chips and a short
+ * sentence. Brand tokens only; every target is 44 px, nothing is wider than the card.
+ */
+
+.root {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.addForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.addField {
+  display: grid;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+/* Under the line and its button, with the whole width of the card. */
+.lineError {
+  flex: 1 0 100%;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.chipForm {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-start: var(--space-3);
+}
+
+/* A word of forty letters with no space wraps inside its chip instead of widening the page. */
+.word {
+  min-width: 0;
+  font-size: var(--text-ui);
+  overflow-wrap: anywhere;
+}
+
+.cross {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cross:hover {
+  color: var(--text);
+}
+
+.cross:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: -3px;
+}
+
+.more {
+  justify-self: start;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

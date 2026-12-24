@@ -2181,6 +2181,21 @@
         "keepArchive": "Guardar mis Flashes terminados en un archivo privado",
         "keepArchiveHint": "Solo tú ves el archivo. Desactivarlo solo detiene el guardado de los Flashes nuevos: lo que ya está en tu archivo se queda hasta que lo borres."
       },
+      "hiddenWords": {
+        "title": "Palabras ocultas",
+        "fieldLabel": "Palabra que ocultar",
+        "add": "Añadir",
+        "remove": "Quitar {word}",
+        "more": "Ver más",
+        "note": "En tus Directos, un comentario con alguna de estas palabras solo lo ve quien lo escribió.",
+        "added": "Añadida: {word}",
+        "removed": "Quitada: {word}",
+        "invalid": "Usa una palabra o una frase corta, de 40 caracteres como máximo.",
+        "saveError": "No hemos podido añadirla. Inténtalo de nuevo.",
+        "removeError": "No hemos podido quitarla. Inténtalo de nuevo.",
+        "moreError": "No hemos podido cargar más. Inténtalo de nuevo.",
+        "loadError": "No hemos podido cargar tus palabras ocultas. Recarga la página en un momento."
+      },
       "notifications": {
         "emailTitle": "Correo",
         "emailAlerts": "Avisarme por correo de matches, «me encanta» y mensajes",

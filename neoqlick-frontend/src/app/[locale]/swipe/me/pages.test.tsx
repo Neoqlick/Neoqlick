@@ -22,6 +22,9 @@ const state = vi.hoisted(() => ({
     previousWeek: { views: 0, likes: 0, loves: 0, matches: 0 },
   })),
   redirected: [] as string[],
+  /** What the API answers for my hidden words: a page, or the status of a refusal (404 is an old API). */
+  hidden: { items: [{ id: 'w1', word: 'red flag' }], next: null } as
+    { items: Array<{ id: string; word: string }>; next: string | null } | number,
 }));
 
 vi.mock('next-intl/server', () => ({
@@ -81,6 +84,25 @@ vi.mock('@/lib/api/swipe', async (original) => ({
     return state.photos;
   },
   getSwipeStats: state.stats,
+  listHiddenWords: async () => {
+    if (typeof state.hidden === 'number') throw new ApiError(state.hidden, {});
+    return state.hidden;
+  },
+}));
+vi.mock('@/components/swipe/HiddenWords', () => ({
+  HiddenWords: ({
+    locale,
+    initial,
+  }: {
+    locale: string;
+    initial: { items: Array<{ word: string }>; next: string | null };
+  }) => (
+    <div
+      data-hidden-words={initial.items.map((item) => item.word).join(',')}
+      data-locale={locale}
+      data-next={String(initial.next)}
+    />
+  ),
 }));
 vi.mock('@/lib/api/notifications', () => ({
   getPushState: async () =>
@@ -220,6 +242,7 @@ vi.mock('@/components/swipe/MyPhotos', () => ({
 }));
 
 import { MyPhotos } from '@/components/swipe/MyPhotos';
+import { ApiError } from '@/lib/api/errors';
 import SwipeMePage from './page';
 import SwipeMeBlockedPage from './blocked/page';
 import SwipeMeNotificationsPage from './notifications/page';
@@ -309,6 +332,7 @@ beforeEach(() => {
   state.gate = null;
   state.redirected.length = 0;
   state.stats.mockClear();
+  state.hidden = { items: [{ id: 'w1', word: 'red flag' }], next: null };
 });
 
 describe('Swipe, My profile: the home', () => {
@@ -540,6 +564,42 @@ describe('Swipe, My profile: the sections', () => {
     state.profile = profile();
     expect(checked(await page(SwipeMePrivacyPage as never))).toBe(true);
     expect(await page(SwipeMePrivacyPage as never)).toContain('Swipe.me.privacy.keepArchiveHint');
+  });
+
+  it('Privacy: the hidden words are a section of their own, with the first page the API gave', async () => {
+    state.hidden = { items: [{ id: 'w1', word: 'red flag' }], next: 'w1' };
+    const out = await page(SwipeMePrivacyPage as never);
+    expect(out).toContain('Swipe.me.hiddenWords.title');
+    expect(out).toContain('data-hidden-words="red flag"');
+    expect(out).toContain('data-next="w1"');
+    expect(out).toContain('data-locale="en"');
+    // It saves by itself: the section's own form is not the page's Save form.
+    expect(out.match(/<form/g)).toHaveLength(1);
+  });
+
+  it('Privacy: with no words yet the section is there, with nothing in it but the line', async () => {
+    state.hidden = { items: [], next: null };
+    const out = await page(SwipeMePrivacyPage as never);
+    expect(out).toContain('Swipe.me.hiddenWords.title');
+    expect(out).toContain('data-hidden-words=""');
+  });
+
+  it('Privacy: an API without the route (404) shows no section, and the rest of the page stays', async () => {
+    state.hidden = 404;
+    const out = await page(SwipeMePrivacyPage as never);
+    expect(out).not.toContain('Swipe.me.hiddenWords');
+    expect(out).not.toContain('data-hidden-words');
+    expect(out).toContain('Swipe.me.privacy.keepArchiveHint');
+  });
+
+  it('Privacy: an API that cannot be read says so in the section instead of hiding it', async () => {
+    for (const status of [503, 500, 429]) {
+      state.hidden = status;
+      const out = await page(SwipeMePrivacyPage as never);
+      expect(out).toContain('Swipe.me.hiddenWords.loadError');
+      expect(out).not.toContain('data-hidden-words');
+      expect(out).toContain('Swipe.me.privacy.keepArchiveHint');
+    }
   });
 
   it('has one heading level 1 and the sub-navigation with the page current', async () => {

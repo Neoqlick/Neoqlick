@@ -527,6 +527,27 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       }
     });
 
+    await test.step('a comment with a word the host hides shows to its author and not to the host', async () => {
+      const added = await request.post(`${API_URL}/swipe/hidden-words`, {
+        headers: { Authorization: `Bearer ${host.token}` },
+        data: { words: ['palabra secreta'] },
+      });
+      expect(added.ok()).toBe(true);
+      const box = viewerPage.getByLabel('Escribe un comentario…');
+      const send = viewerPage.getByRole('button', { name: 'Enviar', exact: true });
+      const hidden = 'Aquí va una Palabra Secreta, con mayúsculas';
+      await box.fill(hidden);
+      await send.click();
+      await expect(viewerPage.getByText(hidden)).toBeVisible();
+      // Comments of one author keep their order: when the next one is on the host's screen, the
+      // hidden one would have been before it.
+      await box.fill('Este sí lo ve todo el mundo');
+      await send.click();
+      await expect(hostPage.getByText('Este sí lo ve todo el mundo')).toBeVisible();
+      await expect(hostPage.getByText(hidden)).toHaveCount(0);
+      await expect(viewerPage.getByText(hidden)).toBeVisible();
+    });
+
     await test.step('the host sees who watches', async () => {
       const button = hostPage.getByRole('button', { name: 'Espectadores (1)' });
       await button.click();

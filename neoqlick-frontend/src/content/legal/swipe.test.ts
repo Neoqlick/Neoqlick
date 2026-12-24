@@ -144,3 +144,48 @@ describe('Swipe privacy text about guests on camera', () => {
     },
   );
 });
+
+describe('Hidden words in Swipe’s texts', () => {
+  const rules = {
+    en: 'The host can hide comments that contain words they choose: a hidden comment still shows to the person who wrote it.',
+    es: 'Quien emite puede ocultar los comentarios que contengan palabras que elija: un comentario oculto lo sigue viendo la persona que lo escribió.',
+    fr: 'La personne qui diffuse peut masquer les commentaires qui contiennent des mots qu’elle choisit : un commentaire masqué reste visible pour la personne qui l’a écrit.',
+    de: 'Die Person, die überträgt, kann Kommentare ausblenden, die Wörter enthalten, die sie wählt: Ein ausgeblendeter Kommentar bleibt für die Person sichtbar, die ihn geschrieben hat.',
+    it: 'Chi trasmette può nascondere i commenti che contengono le parole che sceglie: un commento nascosto resta visibile a chi lo ha scritto.',
+    pt: 'O anfitrião pode ocultar os comentários que contenham palavras que escolha: um comentário oculto continua visível para quem o escreveu.',
+    'pt-br':
+      'Quem transmite pode ocultar comentários que contenham palavras que escolher: um comentário oculto continua visível para quem o escreveu.',
+  } as const;
+  const privacy = {
+    en: '**Hidden words:** the words you choose to hide comments with in your Live broadcasts are private: nobody else sees them. They are kept until you remove them or delete your account, and they are included when you download your data.',
+    es: '**Palabras ocultas:** las palabras que eliges para ocultar comentarios en tus Directos son privadas: nadie más las ve. Se guardan hasta que las quites o borres tu cuenta, y se incluyen cuando descargas tus datos.',
+    fr: '**Mots masqués :** les mots que tu choisis pour masquer des commentaires dans tes Directs sont privés : personne d’autre ne les voit. Ils sont conservés jusqu’à ce que tu les retires ou que tu supprimes ton compte, et ils sont inclus quand tu télécharges tes données.',
+    de: '**Ausgeblendete Wörter:** Die Wörter, mit denen du Kommentare in deinen Live-Übertragungen ausblendest, sind privat: Niemand sonst sieht sie. Sie werden gespeichert, bis du sie entfernst oder dein Konto löschst, und sind in deinem Datenexport enthalten.',
+    it: '**Parole nascoste:** le parole che scegli per nascondere i commenti nelle tue Dirette sono private: nessun altro le vede. Restano salvate finché non le rimuovi o non elimini il tuo account, e sono incluse quando scarichi i tuoi dati.',
+    pt: '**Palavras ocultas:** as palavras que escolhes para ocultar comentários nas tuas transmissões são privadas: mais ninguém as vê. Ficam guardadas até as removeres ou eliminares a tua conta, e são incluídas quando descarregas os teus dados.',
+    'pt-br':
+      '**Palavras ocultas:** as palavras que você escolhe para ocultar comentários nas suas transmissões são privadas: ninguém mais as vê. Elas ficam guardadas até você removê-las ou excluir a conta, e são incluídas quando você baixa seus dados.',
+  } as const;
+
+  it.each(Object.keys(rules) as (keyof typeof rules)[])(
+    'says in %s, once in the rules and once in the privacy text, what belongs to hidden words',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      expect(terms.split(rules[locale])).toHaveLength(2);
+      expect(policy.split(privacy[locale])).toHaveLength(2);
+      expect(terms).not.toContain(privacy[locale]);
+      expect(policy).not.toContain(rules[locale]);
+      // The rules' sentence sits under the heading of the part on Lives.
+      const before = terms.slice(0, terms.indexOf(rules[locale]));
+      const heading = before.slice(before.lastIndexOf('\n## ') + 1).split('\n')[0];
+      expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);
+    },
+  );
+
+  it('moves no terms version: the rules keep their date, the policy keeps the one of its last change', () => {
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('19 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('24 December 2026');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('19 de diciembre de 2026');
+  });
+});

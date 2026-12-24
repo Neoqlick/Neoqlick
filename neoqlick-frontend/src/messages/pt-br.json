@@ -1617,6 +1617,21 @@
         "keepArchive": "Salvar meus Flashes encerrados em um arquivo privado",
         "keepArchiveHint": "Só você vê o arquivo. Desativar isto só interrompe o salvamento de novos Flashes: o que já está no seu arquivo fica até você excluir."
       },
+      "hiddenWords": {
+        "title": "Palavras ocultas",
+        "fieldLabel": "Palavra a ocultar",
+        "add": "Adicionar",
+        "remove": "Remover {word}",
+        "more": "Ver mais",
+        "note": "Nas suas lives, um comentário com uma dessas palavras só aparece para quem o escreveu.",
+        "added": "Adicionada: {word}",
+        "removed": "Removida: {word}",
+        "invalid": "Use uma palavra ou uma frase curta, com no máximo 40 caracteres.",
+        "saveError": "Não conseguimos adicioná-la. Tente de novo.",
+        "removeError": "Não conseguimos removê-la. Tente de novo.",
+        "moreError": "Não conseguimos carregar mais. Tente de novo.",
+        "loadError": "Não conseguimos carregar suas palavras ocultas. Recarregue a página daqui a pouco."
+      },
       "notifications": {
         "emailTitle": "E-mail",
         "emailAlerts": "Receber e-mails sobre matches, amei e mensagens",

@@ -192,7 +192,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         if (!wantsCamera(next.you)) leaveStage();
         // Not "gone": there another tab or another Live of the same person has the media now.
         // The server has ended it, whatever the cause: no later ticket is the one that does.
-        if (msg.type === 'guest-you' && next.you === 'viewer') turnEndedRef.current = false;
+        if (msg.type === 'guest-you' && msg.state === 'viewer') turnEndedRef.current = false;
         if (next.why === 'left' || next.why === 'off' || next.why === 'refused') {
           offAirRef.current = Date.now();
         } else if (next.you === 'guest') {

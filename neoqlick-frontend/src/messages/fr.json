@@ -1617,6 +1617,21 @@
         "keepArchive": "Enregistrer mes Flashes terminés dans une archive privée",
         "keepArchiveHint": "Toi seul vois l’archive. Désactiver cette option arrête seulement l’enregistrement des nouveaux Flashes : ce qui est déjà dans ton archive y reste jusqu’à ce que tu le supprimes."
       },
+      "hiddenWords": {
+        "title": "Mots masqués",
+        "fieldLabel": "Mot à masquer",
+        "add": "Ajouter",
+        "remove": "Retirer {word}",
+        "more": "Voir plus",
+        "note": "Dans tes directs, un commentaire contenant l’un de ces mots n’est visible que par la personne qui l’a écrit.",
+        "added": "Ajouté : {word}",
+        "removed": "Retiré : {word}",
+        "invalid": "Utilise un mot ou une courte expression, 40 caractères au maximum.",
+        "saveError": "Impossible de l’ajouter. Réessaie.",
+        "removeError": "Impossible de le retirer. Réessaie.",
+        "moreError": "Impossible de charger la suite. Réessaie.",
+        "loadError": "Impossible de charger tes mots masqués. Recharge la page dans un instant."
+      },
       "notifications": {
         "emailTitle": "E-mail",
         "emailAlerts": "M’écrire pour les matchs, les « j’adore » et les messages",
