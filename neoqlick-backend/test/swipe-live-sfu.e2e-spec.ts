@@ -13,8 +13,10 @@ import { Role } from '../src/generated/prisma/client.js';
 import { AdultEvents } from '../src/modules/adult/adult-events.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { SwipeLiveService } from '../src/modules/swipe/swipe-live.service.js';
+import { SfuCapacityService } from '../src/common/sfu/sfu-capacity.service.js';
 import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { SwipeLiveSfuRepository } from '../src/modules/swipe/swipe-live-sfu.repository.js';
+import { SwipeLiveSfuService } from '../src/modules/swipe/swipe-live-sfu.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
@@ -24,17 +26,19 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
  */
 
 // The environment is validated when the application module is imported, so it is set before.
-const { KEY, SECRET, CAP } = vi.hoisted(() => {
+const { KEY, SECRET, LIVE_UNITS } = vi.hoisted(() => {
   const values = {
     KEY: 'e2e-livekit-key',
     SECRET: 'e2e-livekit-secret-e2e-livekit-secret',
-    CAP: 3,
+    // Live's 60% of the 40 units below: a host takes 4, a viewer 1.
+    LIVE_UNITS: 24,
   };
   process.env.LIVEKIT_URL = 'http://livekit.test:7880';
   process.env.LIVEKIT_PUBLIC_URL = 'wss://rtc.test';
   process.env.LIVEKIT_API_KEY = values.KEY;
   process.env.LIVEKIT_API_SECRET = values.SECRET;
-  process.env.LIVE_MAX_VIEWERS_TOTAL = String(values.CAP);
+  process.env.SFU_IDENTITY_KEY = 'e2e-sfu-identity-key-e2e-sfu-identity-key';
+  process.env.SFU_BUDGET_UNITS = '40';
   return values;
 });
 
@@ -204,18 +208,42 @@ describe('Swipe Live on the SFU (e2e)', () => {
       created?: number;
       at?: number;
       id?: string;
+      replaced?: boolean;
     } = {},
   ) => ({
     event: kind,
     id: over.id ?? eventId(),
     createdAt: String(over.at ?? 2_000),
     room: { sid: over.sid ?? 'RM_1', name: room, creationTime: String(over.created ?? 1_000) },
-    ...(over.identity ? { participant: { identity: over.identity } } : {}),
+    ...(over.identity
+      ? {
+          participant: {
+            identity: over.identity,
+            ...(over.replaced ? { disconnectReason: 'DUPLICATE_IDENTITY' } : {}),
+          },
+        }
+      : {}),
   });
 
   const row = (id: string) => prisma.swipeLiveStream.findUniqueOrThrow({ where: { id } });
   const attendance = (streamId: string, userId: string) =>
     prisma.swipeLiveAttendance.findUnique({ where: { streamId_userId: { streamId, userId } } });
+  const seat = (room: string, identity: string) =>
+    prisma.sfuSeat.findFirst({ where: { room, identity, releasedAt: null } });
+  /** Takes Live's units that are free, but for `left` of them. */
+  async function leaveUnits(left: number): Promise<void> {
+    const held = await prisma.sfuSeat.aggregate({
+      _sum: { units: true },
+      where: { releasedAt: null },
+    });
+    const take = LIVE_UNITS - (held._sum.units ?? 0) - left;
+    const people = Array.from({ length: take }, (_, i) => `v_filler_${i}`);
+    expect(
+      await app
+        .get(SfuCapacityService)
+        .reserveAll(`filler_${tag}`, people, 'LIVE_VIEWER', new Date()),
+    ).toBe(true);
+  }
   const removed = () =>
     rooms.removeParticipant.mock.calls.map((call) => `${String(call[0])}:${String(call[1])}`);
 
@@ -244,6 +272,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
       where: { hostId: { in: mine.map((u) => u.id) }, status: 'LIVE' },
       data: { status: 'ENDED', endedAt: new Date() },
     });
+    await prisma.sfuSeat.deleteMany({});
     for (const fn of Object.values(rooms)) fn.mockReset();
     rooms.createRoom.mockResolvedValue({ sid: 'RM_1', creationTime: 1_000n });
     rooms.deleteRoom.mockResolvedValue(undefined);
@@ -265,6 +294,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
         await prisma.swipeModerationNotice.deleteMany({ where: { userId: { in: ids } } });
         await prisma.user.deleteMany({ where: { id: { in: ids } } });
       }
+      await prisma.sfuSeat.deleteMany({});
       await prisma.swipeLiveSfuEvent.deleteMany({ where: { id: { startsWith: `EV_${tag}` } } });
     }
     await app?.close();
@@ -319,7 +349,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
 
   // ---- Tokens (K4 to K8) ------------------------------------------------------------------------
 
-  it('K4: the host ticket returns the WebSocket ticket and an SFU token; a new one replaces the identity', async () => {
+  it('K4: the host ticket returns the WebSocket ticket and an SFU token; a new one has the same identity', async () => {
     const host = await makeMember();
     const id = await startSfu(host);
 
@@ -338,15 +368,14 @@ describe('Swipe Live on the SFU (e2e)', () => {
 
     const second = await ticket(host, id).expect(200);
     const b = claims(second.body.livekit.token);
-    expect(b.sub).not.toBe(a.sub);
-    expect((await row(id)).hostIdentity).toBe(b.sub);
-    expect(removed()).toEqual([`${id}:${a.sub}`]);
-    expect(rooms.removeParticipant.mock.calls[0]![2]).toEqual({
-      revokeTokenTs: expect.any(BigInt),
-    });
+    expect(b.sub).toBe(a.sub);
+    expect((await row(id)).hostIdentity).toBe(a.sub);
+    expect(removed()).toEqual([]);
+    expect(await prisma.sfuSeat.count({ where: { room: id, releasedAt: null } })).toBe(1);
+    expect((await seat(id, a.sub))?.kind).toBe('LIVE_PUBLISHER');
   });
 
-  it('K8 and K7: a viewer token subscribes only and is hidden; a second token removes the first identity', async () => {
+  it('K8: a viewer token subscribes only and is hidden; a second token is of the same identity and seat', async () => {
     const host = await makeMember();
     const viewer = await makeMember();
     const id = await startSfu(host);
@@ -364,20 +393,28 @@ describe('Swipe Live on the SFU (e2e)', () => {
 
     const second = await ticket(viewer, id).expect(200);
     const b = claims(second.body.livekit.token);
-    expect(b.sub).not.toBe(a.sub);
-    expect((await attendance(id, viewer.id))?.identity).toBe(b.sub);
-    expect(removed()).toContain(`${id}:${a.sub}`);
+    expect(b.sub).toBe(a.sub);
+    expect((await attendance(id, viewer.id))?.identity).toBe(a.sub);
+    expect(removed()).toEqual([]);
+    expect(await prisma.sfuSeat.count({ where: { room: id, identity: a.sub } })).toBe(1);
   });
 
-  it('K7: watching another Live removes the identity in the first', async () => {
+  it('K7: watching another Live removes the person from the first and moves the seat', async () => {
     const hostA = await makeMember();
     const hostB = await makeMember();
     const viewer = await makeMember();
     const a = await startSfu(hostA);
     const b = await startSfu(hostB);
     const inA = claims((await ticket(viewer, a).expect(200)).body.livekit.token).sub;
-    await ticket(viewer, b).expect(200);
-    expect(removed()).toContain(`${a}:${inA}`);
+    const inB = claims((await ticket(viewer, b).expect(200)).body.livekit.token).sub;
+    expect(removed()).toEqual([`${a}:${inA}`]);
+    expect(await seat(a, inA)).toBeNull();
+    expect((await seat(b, inB))?.units).toBe(1);
+
+    // The last unit of the budget is theirs: they can still go back, and a full move changes nothing.
+    await leaveUnits(0);
+    await ticket(viewer, a).expect(200);
+    expect(await seat(b, inB)).toBeNull();
   });
 
   it('K5: not visible is 404', async () => {
@@ -388,50 +425,71 @@ describe('Swipe Live on the SFU (e2e)', () => {
     expect((await ticket(viewer, id)).status).toBe(404);
   });
 
-  it('K6: viewers beyond LIVE_MAX_VIEWERS_TOTAL get 503 LIVE_CAPACITY, and two tickets never take the last slot', async () => {
+  it('K6: a Live has no viewer cap of its own: only the budget says 503 LIVE_CAPACITY', async () => {
     const host = await makeMember();
     const id = await startSfu(host);
-    const viewers = await Promise.all(Array.from({ length: CAP + 3 }, () => makeMember()));
-
-    // One slot below the cap is taken first, then everybody asks at once for the rest.
+    // More viewers than the mesh ever let in, all in one Live, asking at once.
+    const viewers = await Promise.all(Array.from({ length: 15 }, () => makeMember()));
+    await leaveUnits(12);
     await ticket(viewers[0]!, id).expect(200);
     const results = await Promise.all(viewers.slice(1).map((viewer) => ticket(viewer, id)));
-    const ok = results.filter((res) => res.status === 200);
     const busy = results.filter((res) => res.status === 503);
-    expect(ok).toHaveLength(CAP - 1);
-    expect(busy).toHaveLength(results.length - (CAP - 1));
+    expect(results.filter((res) => res.status === 200)).toHaveLength(11);
+    expect(busy).toHaveLength(3);
     expect(busy.every((res) => res.body.code === 'LIVE_CAPACITY')).toBe(true);
-    const taken = await prisma.swipeLiveAttendance.count({ where: { streamId: id } });
-    expect(taken).toBe(CAP);
+    // A refusal leaves nothing behind.
+    expect(await prisma.swipeLiveAttendance.count({ where: { streamId: id } })).toBe(12);
 
-    // A person who already has a slot is not counted twice when they ask again.
+    // A person who already has a seat is not counted twice when they ask again.
     await ticket(viewers[0]!, id).expect(200);
     await request(server()).post(`/v1/swipe/live/${id}/end`).set(host.auth).expect(204);
-  });
-
-  it('K6: twenty viewers admitted at the same instant never exceed the capacity', async () => {
-    const host = await makeMember();
-    const id = await startSfu(host);
-    const viewers = await Promise.all(Array.from({ length: 20 }, () => makeMember()));
-    const repository = app.get(SwipeLiveSfuRepository);
-    const now = new Date();
-    const results = await Promise.all(
-      viewers.map((viewer, index) =>
-        repository.admitViewer({
-          streamId: id,
-          userId: viewer.id,
-          identity: `v_race_${index}`,
-          cap: CAP,
-          now,
-        }),
-      ),
+    // The end frees every seat of the Live.
+    await vi.waitFor(async () =>
+      expect(await prisma.sfuSeat.count({ where: { room: id, releasedAt: null } })).toBe(0),
     );
-    expect(results.filter((result) => 'ok' in result)).toHaveLength(CAP);
-    expect(results.filter((result) => 'full' in result)).toHaveLength(20 - CAP);
-    expect(await prisma.swipeLiveAttendance.count({ where: { streamId: id } })).toBe(CAP);
   });
 
-  // ---- Webhook (W1 to W24) ----------------------------------------------------------------------
+  it('K6 and K7: a viewer who finds the budget full stays in the Live they were in', async () => {
+    const [first, second] = [
+      await startSfu(await makeMember()),
+      await startSfu(await makeMember()),
+    ];
+    const viewer = await makeMember();
+    const identity = claims((await ticket(viewer, first).expect(200)).body.livekit.token).sub;
+    // Someone else holds more than Live's share: even the person's own unit does not fit elsewhere.
+    await prisma.sfuSeat.create({
+      data: {
+        room: `filler_${tag}`,
+        identity: 'v_whale',
+        kind: 'LIVE_VIEWER',
+        units: 40,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const refused = await ticket(viewer, second);
+    expect(refused.status).toBe(503);
+    expect(refused.body.code).toBe('LIVE_CAPACITY');
+    expect(await seat(first, identity)).not.toBeNull();
+    expect(await attendance(second, viewer.id)).toBeNull();
+    expect(removed()).toEqual([]);
+  });
+
+  it('K14: no seat for the host ends the row sfu-error with 503 LIVE_CAPACITY, and they can try again', async () => {
+    const host = await makeMember();
+    await leaveUnits(3);
+    const res = await request(server()).post('/v1/swipe/live').set(host.auth).send(startBody(true));
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('LIVE_CAPACITY');
+    expect(rooms.createRoom).not.toHaveBeenCalled();
+    const stored = await prisma.swipeLiveStream.findFirstOrThrow({ where: { hostId: host.id } });
+    expect(stored.status).toBe('ENDED');
+    expect(stored.endReason).toBe('sfu-error');
+
+    await prisma.sfuSeat.deleteMany({});
+    await startSfu(host);
+  });
+
+  // ---- Webhook (W1 to W25) ----------------------------------------------------------------------
 
   it('rejects an unsigned call, a wrong signature and a tampered body with 401, and writes nothing', async () => {
     const host = await makeMember();
@@ -480,6 +538,8 @@ describe('Swipe Live on the SFU (e2e)', () => {
     expect((await row(id)).sfuPhase).toBe('ON_AIR');
     await webhook(evt('participant_left', id, { identity: hostIdentity, at: 2_003 })).expect(204);
     expect((await row(id)).sfuPhase).toBe('HOST_AWAY');
+    // Away, the host keeps the seat for the grace.
+    expect((await seat(id, hostIdentity))?.joinedAt).not.toBeNull();
     await webhook(evt('participant_joined', id, { identity: hostIdentity, at: 2_004 })).expect(204);
     expect((await row(id)).sfuPhase).toBe('ON_AIR');
     expect(rooms.removeParticipant).not.toHaveBeenCalled();
@@ -493,12 +553,32 @@ describe('Swipe Live on the SFU (e2e)', () => {
 
     await webhook(evt('participant_joined', id, { identity, at: 2_010 })).expect(204);
     expect((await attendance(id, viewer.id))?.connected).toBe(true);
+    expect((await seat(id, identity))?.joinedAt).not.toBeNull();
     await webhook(evt('participant_left', id, { identity, at: 2_020 })).expect(204);
     expect((await attendance(id, viewer.id))?.connected).toBe(false);
+    expect(await seat(id, identity)).toBeNull();
     // A join of second 2_015 arrives late: it is older than the leave of 2_020.
     await webhook(evt('participant_joined', id, { identity, at: 2_015 })).expect(204);
     expect((await attendance(id, viewer.id))?.connected).toBe(false);
     expect(rooms.removeParticipant).not.toHaveBeenCalled();
+  });
+
+  it('W25: a session replaced by a newer one of the same person changes nothing', async () => {
+    const host = await makeMember();
+    const viewer = await makeMember();
+    const id = await startSfu(host);
+    const hostIdentity = claims((await ticket(host, id).expect(200)).body.livekit.token).sub;
+    const identity = claims((await ticket(viewer, id).expect(200)).body.livekit.token).sub;
+    await webhook(evt('track_published', id, { identity: hostIdentity, at: 2_021 })).expect(204);
+    await webhook(evt('participant_joined', id, { identity, at: 2_021 })).expect(204);
+    for (const who of [hostIdentity, identity]) {
+      await webhook(
+        evt('participant_left', id, { identity: who, at: 2_022, replaced: true }),
+      ).expect(204);
+    }
+    expect((await row(id)).sfuPhase).toBe('ON_AIR');
+    expect((await attendance(id, viewer.id))?.connected).toBe(true);
+    expect(await seat(id, identity)).not.toBeNull();
   });
 
   it('is idempotent by event id: a repeated join is applied (and its removal made) once', async () => {
@@ -637,6 +717,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
       }
       expect(removed()).toContain(`${id}:${viewerIdentity}`);
       expect((await attendance(id, viewer.id))?.kickedAt).not.toBeNull();
+      await vi.waitFor(async () => expect(await seat(id, viewerIdentity)).toBeNull());
       // The host's own session does not close the room: the SFU is not told to delete it.
       expect(rooms.deleteRoom).not.toHaveBeenCalled();
     } finally {
@@ -765,26 +846,40 @@ describe('Swipe Live on the SFU (e2e)', () => {
     expect(removed()).toEqual([`${id}:v_ghost`]);
     expect((await attendance(id, viewer.id))?.connected).toBe(true);
     expect((await row(id)).sfuPhase).toBe('ON_AIR');
+    expect((await seat(id, identity))?.joinedAt).not.toBeNull();
+
+    // K15: the leave never arrived; the next reconcile frees the seat.
+    rooms.listParticipants.mockResolvedValue([{ identity: hostIdentity, tracks: [{}] }]);
+    await live.sweep(new Date());
+    expect(await seat(id, identity)).toBeNull();
+    expect((await attendance(id, viewer.id))?.connected).toBe(false);
   });
 
-  it('T4: an SFU Live lasts 4 hours (a mesh Live 2): at 3 hours it is still on air', async () => {
+  it('T4: an SFU Live has no limit of duration, and whoever is in the room keeps their seat', async () => {
     const host = await makeMember();
+    const viewer = await makeMember();
     const id = await startSfu(host);
+    const identity = claims((await ticket(viewer, id).expect(200)).body.livekit.token).sub;
+    // The row has the host's identity from their first ticket on.
+    const hostIdentity = claims((await ticket(host, id).expect(200)).body.livekit.token).sub;
     await prisma.swipeLiveStream.update({
       where: { id },
-      data: { startedAt: new Date(Date.now() - 3 * 3_600_000), sfuPhase: 'ON_AIR' },
+      data: { startedAt: new Date(Date.now() - 30 * 3_600_000), sfuPhase: 'ON_AIR' },
     });
     rooms.listRooms.mockResolvedValue([{ name: id, sid: 'RM_1', creationTime: 1_000n }]);
-    rooms.listParticipants.mockResolvedValue([]);
+    rooms.listParticipants.mockResolvedValue([
+      { identity: hostIdentity, tracks: [{}] },
+      { identity, tracks: [] },
+    ]);
+    await live.sweep(new Date());
+    // Seats about to run out, as after hours in the room.
+    const soon = new Date(Date.now() + 60_000);
+    await prisma.sfuSeat.updateMany({ where: { room: id }, data: { expiresAt: soon } });
     await live.sweep(new Date());
     expect((await row(id)).status).toBe('LIVE');
-    await prisma.swipeLiveStream.update({
-      where: { id },
-      data: { startedAt: new Date(Date.now() - 4 * 3_600_000 - 1_000), sfuPhase: 'ON_AIR' },
-    });
-    await live.sweep(new Date());
-    expect((await row(id)).endReason).toBeNull();
-    expect((await row(id)).status).toBe('ENDED');
+    const seats = await prisma.sfuSeat.findMany({ where: { room: id, releasedAt: null } });
+    expect(seats.map((s) => s.identity).toSorted()).toEqual([hostIdentity, identity].toSorted());
+    for (const s of seats) expect(s.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3_600_000);
   });
 
   it('attendance is kept 30 minutes after the end and then deleted', async () => {
@@ -857,22 +952,17 @@ describe('Swipe Live on the SFU (e2e)', () => {
     expect((await row(id)).hostIdentity).toBe(fresh);
   });
 
-  it('one account hopping across Lives holds one slot of the capacity, not one per Live', async () => {
-    const repository = app.get(SwipeLiveSfuRepository);
+  it('one account hopping across Lives holds one seat, not one per Live', async () => {
+    const sfu = app.get(SwipeLiveSfuService);
     const hopper = await makeMember();
-    const others = await Promise.all([makeMember(), makeMember(), makeMember()]);
     const ids: string[] = [];
-    for (let i = 0; i < 5; i += 1) ids.push(await startSfu(await makeMember()));
-    const now = new Date();
-    const admit = (userId: string, streamId: string, identity: string) =>
-      repository.admitViewer({ streamId, userId, identity, cap: CAP, now });
-    for (const [index, streamId] of ids.entries()) {
-      expect(await admit(hopper.id, streamId, `v_hop_${index}`)).toMatchObject({ ok: true });
-    }
-    const last = ids[4]!;
-    // CAP is 3: the hopper counts once, so two more fit and the next does not.
-    expect(await admit(others[0]!.id, last, 'v_o1')).toMatchObject({ ok: true });
-    expect(await admit(others[1]!.id, last, 'v_o2')).toMatchObject({ ok: true });
-    expect(await admit(others[2]!.id, last, 'v_o3')).toEqual({ full: true });
+    for (let i = 0; i < 3; i += 1) ids.push(await startSfu(await makeMember()));
+    // At once and again: the seats are the budget's, so what is left must be exactly one.
+    await Promise.all(ids.map((id) => sfu.viewerAccess(id, hopper.id)));
+    for (const id of ids) await sfu.viewerAccess(id, hopper.id);
+    const seats = await prisma.sfuSeat.findMany({
+      where: { room: { in: ids }, kind: 'LIVE_VIEWER', releasedAt: null },
+    });
+    expect(seats.map((held) => held.room)).toEqual([ids[2]]);
   });
 });

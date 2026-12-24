@@ -3,8 +3,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -29,7 +27,6 @@ import {
   LIVE_HOST_GRACE_MS,
   LIVE_MAX_DURATION_MS,
   LIVE_REPORT_WINDOW_MS,
-  LIVE_STARTS_PER_DAY,
   LIVE_TICKET_TTL_MS,
   LIVE_IMMEDIATE_END_REASONS,
   type LiveAttendance,
@@ -42,8 +39,8 @@ import {
   type LiveTranscriptLine,
 } from './swipe-live.repository.js';
 import type { StartLiveInput } from './swipe-live.schemas.js';
-import { SFU_MAX_DURATION_MS } from './swipe-live-sfu.rules.js';
 import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
+import { SFU_SILENCE_MS } from './swipe-live-sfu.rules.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { LiveAfterReport } from './swipe-emails.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
@@ -449,8 +446,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * Makes memory and database agree and keeps everyone on air allowed to be: ends Lives past their
-   * time, Lives whose host is out of standing (suspended, deactivated, an open MINOR report),
+   * Makes memory and database agree and keeps everyone on air allowed to be: ends mesh Lives past
+   * their time, Lives whose host is out of standing (suspended, deactivated, an open MINOR report),
    * Lives whose host has been away longer than the grace window (also after a restart), closes
    * rooms with no Live behind them and disconnects viewers who are out of standing.
    */
@@ -459,10 +456,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     this.sweepTickets(nowMs);
     this.pruneClosed(nowMs);
 
-    const expired = await this.repository.expiredIds(
-      new Date(nowMs - LIVE_MAX_DURATION_MS),
-      new Date(nowMs - SFU_MAX_DURATION_MS),
-    );
+    const expired = await this.repository.expiredMeshIds(new Date(nowMs - LIVE_MAX_DURATION_MS));
     for (const id of expired) {
       await this.endStreamSafely(id, 'time-limit', { now });
     }
@@ -490,9 +484,23 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         });
         continue;
       }
-      // An SFU Live follows the media (the reconcile below), not the chat socket.
-      if (row.sfuRoom) continue;
       const room = roomOf.get(row.id);
+      if (row.sfuRoom) {
+        // It follows the media (the reconcile below), not the chat socket, while the SFU answers.
+        const gone = Math.max(
+          this.bootAt,
+          room?.hostLastDisconnectAt ?? 0,
+          row.startedAt.getTime(),
+        );
+        if (
+          !room?.hostConnected &&
+          this.sfu.silentFor(now) >= SFU_SILENCE_MS &&
+          nowMs - gone >= SFU_SILENCE_MS
+        ) {
+          await this.endStreamSafely(row.id, 'host-left', { endReason: 'host-left', now });
+        }
+        continue;
+      }
       if (room?.hostConnected) continue;
       const away = room?.hostLastDisconnectAt ?? null;
       const since = Math.max(this.bootAt, away ?? 0);
@@ -596,7 +604,6 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     const result = await this.repository.createStream(
       { hostId: user.id, title: input.title, audience: input.audience, sfu: input.sfu },
-      LIVE_STARTS_PER_DAY,
       now,
     );
 
@@ -608,16 +615,11 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
     // Generic on purpose, as for an open MINOR report: it names no report.
     if ('held' in result) throw new ForbiddenException('Publishing is not available');
-    if ('limit' in result) {
-      throw new HttpException(
-        'You have started Live as often as you can today: try again tomorrow',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
 
     if (input.sfu) {
-      // K2: no room, no Live: the row ends `sfu-error` and the host hears 503.
+      // K2 and K14: no room or no capacity, no Live: the row ends `sfu-error` and the host hears 503.
       try {
+        await this.sfu.reserveHost(result.stream.id, user.id, now);
         await this.sfu.ensureRoom(result.stream.id);
       } catch (error) {
         await this.endStreamSafely(result.stream.id, 'sfu-error', {
@@ -690,7 +692,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     let livekit: SfuAccess | undefined;
     if (onSfu) {
       livekit = isHost
-        ? await this.sfu.hostAccess(stream.id, nickname, now)
+        ? await this.sfu.hostAccess(stream.id, user.id, nickname, now)
         : await this.sfu.viewerAccess(stream.id, user.id, now);
     }
 

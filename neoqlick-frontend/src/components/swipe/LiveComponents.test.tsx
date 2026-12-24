@@ -1,12 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  capVideoBitrate,
-  isRecoverableLiveClose,
-  LIVE_CAMERA,
-  LIVE_MAX_VIDEO_BITRATE,
-  swipeLiveWsUrl,
-} from '@/lib/swipe-live';
+import { isRecoverableLiveClose, LIVE_CAMERA, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { LiveDirectory } from './LiveDirectory';
 import { LiveRings } from './LiveRings';
 import { LiveStudio } from './LiveStudio';
@@ -133,31 +127,11 @@ describe('Swipe Live components', () => {
     expect(isRecoverableLiveClose(4009)).toBe(false);
   });
 
-  it('caps video sender maxBitrate on peer connections', async () => {
-    const setParameters = vi.fn().mockResolvedValue(undefined);
-    const fakePc = {
-      getSenders: () => [
-        { track: { kind: 'audio' }, getParameters: () => ({}), setParameters: vi.fn() },
-        {
-          track: { kind: 'video' },
-          getParameters: () => ({ encodings: [{}] }),
-          setParameters,
-        },
-      ],
-    } as unknown as RTCPeerConnection;
-
-    await capVideoBitrate(fakePc, 450_000);
-    expect(setParameters).toHaveBeenCalledWith({
-      encodings: [{ maxBitrate: 450_000, maxFramerate: 15 }],
-    });
-  });
-
-  it('asks the host camera for 360p portrait at 15 fps, and caps each viewer at 350 kbps', () => {
+  it('asks the host camera for 720p portrait at 24 fps', () => {
     expect(LIVE_CAMERA).toEqual({
-      width: { ideal: 360 },
-      height: { ideal: 640 },
-      frameRate: { ideal: 15 },
+      width: { ideal: 720 },
+      height: { ideal: 1280 },
+      frameRate: { ideal: 24 },
     });
-    expect(LIVE_MAX_VIDEO_BITRATE).toBe(350_000);
   });
 });

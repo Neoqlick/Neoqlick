@@ -40,11 +40,6 @@ export class AppConfigService {
     return this.get('LIVE_RELAY_VIEWER_BUDGET');
   }
 
-  /** Viewers across every Live on the SFU (`LIVE_MAX_VIEWERS_TOTAL`). */
-  get liveMaxViewersTotal(): number {
-    return this.get('LIVE_MAX_VIEWERS_TOTAL');
-  }
-
   /** The SFU's address and keys, or null when any is unset (only outside production). */
   get livekit(): { url: string; publicUrl: string; apiKey: string; apiSecret: string } | null {
     const url = this.get('LIVEKIT_URL');

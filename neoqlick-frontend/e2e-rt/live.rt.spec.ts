@@ -19,17 +19,21 @@ import {
   clientAddress,
   closeBridges,
   connectedPeers,
+  framesDecoded,
   installProbe,
   onboardSwipe,
   signInWithToken,
   waitForFrames,
+  type SocketBridge,
 } from './rt';
 
 /*
- * Swipe Live today (a mesh: the host sends one peer connection per viewer), with a fake camera and
- * a real coturn. Live is relay-only already, so nothing is forced in the page: the selected
- * candidate of every connection must be a relay on its own.
+ * Swipe Live with a fake camera and a real LiveKit: the host sends one stream to the media server
+ * whatever the number of viewers, and nobody is connected to anybody else.
  */
+/** The media server's doors (.github/scripts/start-livekit.sh): UDP, and TCP where UDP is blocked. */
+const MEDIA_PORTS = [7896, 7895];
+
 test.use({
   launchOptions: {
     executablePath: process.env.E2E_CHROMIUM_PATH || undefined,
@@ -66,16 +70,20 @@ async function accounts(request: APIRequestContext, names: string[]): Promise<Ac
 const auth = (account: Account) => ({ Authorization: `Bearer ${account.token}` });
 
 /** A signed-in browser of Swipe's host with the probe installed. */
-async function swipePage(browser: Browser, base: string, account: Account): Promise<Page> {
+async function swipePage(
+  browser: Browser,
+  base: string,
+  account: Account,
+): Promise<{ page: Page; chat: SocketBridge }> {
   const context = await browser.newContext({
     baseURL: base,
     permissions: ['camera', 'microphone'],
   });
   open.push(context);
   await installProbe(context);
-  await bridgeLiveSocket(context, API_URL, base);
+  const chat = await bridgeLiveSocket(context, API_URL, base);
   await signInWithToken(context, base, account.token);
-  return context.newPage();
+  return { page: await context.newPage(), chat };
 }
 
 /** The host goes live from the studio, in the browser; returns the Live's id. */
@@ -94,7 +102,14 @@ async function goLive(page: Page, request: APIRequestContext, host: Account): Pr
   return mine!.id;
 }
 
-test('a host and two viewers connect through coturn and every viewer decodes video', async ({
+/** The page's media goes to the media server and nowhere else, in one connection. */
+async function onlyTheServer(page: Page) {
+  const connected = (await connectedPeers(page)).filter((peer) => peer.state === 'connected');
+  expect(connected).toHaveLength(1);
+  expect(MEDIA_PORTS).toContain(connected[0]!.remotePort);
+}
+
+test('a host and two viewers through the media server, and the video outlives the chat', async ({
   browser,
   request,
   baseURL,
@@ -102,69 +117,114 @@ test('a host and two viewers connect through coturn and every viewer decodes vid
   const base = neoqlickUrl('swipe', baseURL);
   const [host, one, two] = await accounts(request, ['rth', 'rtv1', 'rtv2']);
   try {
-    const hostPage = await swipePage(browser, base, host!);
-    const id = await goLive(hostPage, request, host!);
+    const live = await swipePage(browser, base, host!);
+    const id = await goLive(live.page, request, host!);
 
-    const viewers: Page[] = [];
-    for (const viewer of [one!, two!]) {
-      const page = await swipePage(browser, base, viewer);
-      await page.goto(`/es/live/${id}`);
-      viewers.push(page);
+    const viewers = [];
+    for (const account of [one!, two!]) {
+      const viewer = await swipePage(browser, base, account);
+      await viewer.page.goto(`/es/live/${id}`);
+      viewers.push(viewer);
     }
-
-    for (const page of viewers) {
-      const [peer] = await connectedPeers(page);
-      expect(peer?.state).toBe('connected');
-      expect(peer?.localType).toBe('relay');
-      expect(peer?.remoteType).toBe('relay');
-      expect(peer?.requestedPolicy).toBe('relay');
+    for (const { page } of viewers) {
       await waitForFrames(page, 0);
+      await onlyTheServer(page);
     }
-    // The host has one connection per viewer, all of them relayed.
-    const sending = await connectedPeers(hostPage, 2);
-    expect(sending.filter((peer) => peer.state === 'connected')).toHaveLength(2);
-    for (const peer of sending) {
-      expect(peer.localType).toBe('relay');
-      expect(peer.remoteType).toBe('relay');
-      expect(peer.requestedPolicy).toBe('relay');
+    // One upload for everybody.
+    await onlyTheServer(live.page);
+
+    // The API's socket dies, as in a deploy or a lost network: the chat comes back by itself and
+    // the picture never stops, on both sides.
+    const [watching] = viewers;
+    for (const { chat } of [live, watching!]) {
+      expect(chat.received('ready')).toBe(1);
+      chat.drop();
     }
+    await waitForFrames(watching!.page, (await framesDecoded(watching!.page)) + 10);
+    for (const { page, chat } of [live, watching!]) {
+      await expect.poll(() => chat.received('ready'), { timeout: 30_000 }).toBe(2);
+      await onlyTheServer(page);
+    }
+    await waitForFrames(watching!.page, (await framesDecoded(watching!.page)) + 10);
   } finally {
     await leave();
     for (const user of [host!, one!, two!]) await deleteNeoqlickUser(request, user);
   }
 });
 
-test('a ninth viewer is refused: a Live holds eight', async ({ browser, request, baseURL }) => {
+/** Whether the picture moves: video frames that arrive in a second and a half. */
+async function moves(page: Page): Promise<boolean> {
+  const before = await framesDecoded(page);
+  await page.waitForTimeout(1_500);
+  return (await framesDecoded(page)) > before;
+}
+
+test('a camera turned off is off for the viewers, also after a flip, and a removed viewer stays out', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const base = neoqlickUrl('swipe', baseURL);
+  const [host, viewer] = await accounts(request, ['rth', 'rtv']);
+  try {
+    const { page: hostPage } = await swipePage(browser, base, host!);
+    const id = await goLive(hostPage, request, host!);
+    const { page } = await swipePage(browser, base, viewer!);
+    await page.goto(`/es/live/${id}`);
+    await waitForFrames(page, 0);
+
+    const camera = hostPage.getByRole('button', { name: 'Apagar cámara' });
+    await camera.click();
+    await expect.poll(() => moves(page), { timeout: 15_000 }).toBe(false);
+    await hostPage.getByRole('button', { name: 'Cambiar cámara' }).click();
+    await expect(hostPage.getByRole('button', { name: 'Cambiar cámara' })).toBeEnabled();
+    expect(await moves(page)).toBe(false);
+    await expect(camera).toHaveAttribute('aria-pressed', 'true');
+    await camera.click();
+    await expect.poll(() => moves(page), { timeout: 15_000 }).toBe(true);
+
+    await hostPage.getByRole('button', { name: 'Espectadores (1)' }).click();
+    await hostPage.getByRole('button', { name: 'Expulsar', exact: true }).click();
+    const out = page.getByRole('heading', { name: 'Te han expulsado de este directo.' });
+    await expect(out).toBeVisible();
+    await page.goto(`/es/live/${id}`);
+    await expect(out).toBeVisible();
+    const again = await request.post(`${API_URL}/swipe/live/${id}/ticket`, {
+      headers: auth(viewer!),
+    });
+    expect(again.status()).toBe(403);
+  } finally {
+    await leave();
+    for (const user of [host!, viewer!]) await deleteNeoqlickUser(request, user);
+  }
+});
+
+test('a Live has no limit of viewers: the ninth, and the ones after, watch', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
   test.setTimeout(180_000);
   const base = neoqlickUrl('swipe', baseURL);
-  const [host, ...viewers] = await accounts(request, [
+  const [host, last, ...others] = await accounts(request, [
     'rth',
-    ...Array.from({ length: 9 }, (_, index) => `rtw${index}`),
+    'rtlast',
+    ...Array.from({ length: 11 }, (_, index) => `rtw${index}`),
   ]);
   const sockets: NodeWebSocket[] = [];
-  let liveId: string | null = null;
   try {
-    // The host starts the Live through the API: it needs no camera for what is checked here (who
-    // gets a place), and eight browsers sending video would only test the runner's CPU.
-    const started = await request.post(`${API_URL}/swipe/live`, {
-      headers: auth(host!),
-      data: { title: 'Directo lleno', audience: 'DECK', consent: true, ackScreenshots: true },
-    });
-    expect(started.ok()).toBeTruthy();
-    const { id } = (await started.json()) as { id: string };
-    liveId = id;
+    const { page: hostPage } = await swipePage(browser, base, host!);
+    const id = await goLive(hostPage, request, host!);
 
-    // Eight viewers take the eight places: a place is taken when the socket is admitted, with or
-    // without media, so plain sockets are enough.
-    for (const viewer of viewers.slice(0, 8)) {
+    // Eleven people whose place counts without a browser each: twelve would only test the runner's
+    // CPU. They share one address, as people behind the same mobile network do.
+    const address = clientAddress();
+    for (const viewer of others) {
       const ticket = await request.post(`${API_URL}/swipe/live/${id}/ticket`, {
         headers: auth(viewer),
       });
       expect(ticket.ok()).toBeTruthy();
       const { ticket: value } = (await ticket.json()) as { ticket: string };
-      // Each viewer is a visitor of its own (Nginx's X-Real-IP), so the per-IP cap does not
-      // decide this test, only the Live's own limit of eight.
-      const address = clientAddress();
       const socket = new NodeWebSocket(
         API_URL.replace(/^http/, 'ws').replace(/\/v1\/?$/, '/v1/swipe/ws'),
         {
@@ -197,20 +257,17 @@ test('a ninth viewer is refused: a Live holds eight', async ({ browser, request,
       await ready;
     }
 
-    // The ninth, in a real browser, is told the Live is full.
-    const page = await swipePage(browser, base, viewers[8]!);
+    // The twelfth, in a real browser, watches like the first.
+    const { page } = await swipePage(browser, base, last!);
     await page.goto(`/es/live/${id}`);
-    await expect(
-      page.getByText('Este directo ha alcanzado el máximo de espectadores.'),
-    ).toBeVisible({
+    await waitForFrames(page, 0);
+    await expect(hostPage.getByRole('button', { name: 'Espectadores (12)' })).toBeVisible({
       timeout: 30_000,
     });
+    await onlyTheServer(hostPage);
   } finally {
     for (const socket of sockets) socket.terminate();
     await leave();
-    if (liveId) {
-      await request.post(`${API_URL}/swipe/live/${liveId}/end`, { headers: auth(host!) });
-    }
-    for (const user of [host!, ...viewers]) await deleteNeoqlickUser(request, user);
+    for (const user of [host!, last!, ...others]) await deleteNeoqlickUser(request, user);
   }
 });

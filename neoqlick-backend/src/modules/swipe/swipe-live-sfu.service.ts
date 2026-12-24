@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { roomCreatedAt, type SfuEvent } from '../../common/sfu/sfu-event.js';
+import { SfuCapacityService } from '../../common/sfu/sfu-capacity.service.js';
 import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
 import { SfuTokenService, type SfuAccess } from '../../common/sfu/sfu-token.service.js';
 import { SfuWebhookService } from '../../common/sfu/sfu-webhook.service.js';
@@ -15,11 +16,11 @@ import { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveSfuRepository, type ActiveSfuStream } from './swipe-live-sfu.repository.js';
 import {
   decideSfuEvent,
+  type SfuDecision,
   isSfuRoomName,
-  newHostIdentity,
-  newViewerIdentity,
   SFU_ATTENDANCE_KEEP_MS,
   SFU_EVENT_KEEP_MS,
+  SFU_SEAT_HOLD_MS,
   SFU_PHASE_GRACE_MS,
   sfuTimeout,
 } from './swipe-live-sfu.rules.js';
@@ -37,6 +38,16 @@ const unavailable = () =>
     code: 'LIVE_UNAVAILABLE',
   });
 
+/** Live's share of the SFU's budget is taken: the server's size, not a limit of the Live. */
+const busy = () =>
+  new ServiceUnavailableException({
+    detail: 'Live is busy, try again in a moment',
+    code: 'LIVE_CAPACITY',
+  });
+
+/** Until when a seat of someone who is in the room now counts, unless it is renewed or released. */
+const seatHeldUntil = (now: Date) => new Date(now.getTime() + SFU_SEAT_HOLD_MS);
+
 /**
  * Swipe Live on the SFU: rooms, tokens, the webhook, kicks and the reconcile (the case
  * table is in `swipe-live-sfu.rules.ts`). It never ends a Live itself: it asks
@@ -46,6 +57,8 @@ const unavailable = () =>
 export class SwipeLiveSfuService {
   private readonly logger = new Logger(SwipeLiveSfuService.name);
   private ender: Ender | null = null;
+  /** The first reconcile, of those in a row until now, that the SFU did not answer. */
+  private silentSince: Date | null = null;
 
   constructor(
     private readonly config: AppConfigService,
@@ -53,6 +66,7 @@ export class SwipeLiveSfuService {
     private readonly live: SwipeLiveRepository,
     private readonly rooms: SfuRoomsService,
     private readonly tokens: SfuTokenService,
+    private readonly capacity: SfuCapacityService,
     webhook: SfuWebhookService,
   ) {
     // Bare Live ids are this feature's rooms; the shared webhook verifies and dispatches.
@@ -66,7 +80,7 @@ export class SwipeLiveSfuService {
   /** The SFU's address and keys, or the 503 of a Live that cannot be on it (K1). */
   private requireSfu() {
     const cfg = this.config.livekit;
-    if (!cfg || !this.rooms.available) throw unavailable();
+    if (!cfg || !this.rooms.available || !this.config.sfuIdentityKey) throw unavailable();
     return { cfg, rooms: this.rooms };
   }
 
@@ -89,7 +103,8 @@ export class SwipeLiveSfuService {
         name: streamId,
         emptyTimeout: 60,
         departureTimeout: 30,
-        maxParticipants: this.config.liveMaxViewersTotal + 5,
+        // Never reached by a Live alone (it has 60% of the budget): the budget is the ceiling.
+        maxParticipants: this.config.sfuBudgetUnits,
       });
       await this.repository.syncRoom(
         streamId,
@@ -103,8 +118,23 @@ export class SwipeLiveSfuService {
     }
   }
 
-  /** K11: a Live ended, whatever the cause: its room goes (a no-op for a mesh Live or no room). */
+  /** K14: the host's seat, before they go on air. A refusal is a 503 `LIVE_CAPACITY`. */
+  async reserveHost(streamId: string, hostId: string, now = new Date()): Promise<void> {
+    this.requireSfu();
+    const identity = this.tokens.identity('h', streamId, hostId);
+    if (!(await this.capacity.reserve(streamId, identity, 'LIVE_PUBLISHER', now))) throw busy();
+  }
+
+  /**
+   * K11: a Live ended, whatever the cause: its seats are free and its room goes (a no-op for a mesh
+   * Live or no room).
+   */
   async closeRoom(streamId: string): Promise<void> {
+    try {
+      await this.capacity.releaseRoom(streamId);
+    } catch (error) {
+      this.logger.warn(`Seats of Live ${streamId} not released: ${String(error)}`);
+    }
     if (!this.rooms.available) return;
     try {
       if (!(await this.repository.isSfu(streamId))) return;
@@ -129,20 +159,28 @@ export class SwipeLiveSfuService {
 
   /**
    * K4: the host's token. The room is ensured (it is recreated after a finish: the host has the
-   * grace to be back), the host identity is replaced and the old one removed. LiveKit 1.13.11 ignores
-   * `revokeTokenTs`, so a token of the old identity is stopped by the webhook's identity check
-   * (`identityOwner`), not by a revocation row: those come with the Lives website step.
+   * grace to be back) and the seat is the host's own. The identity is the same every time: a second
+   * tab, or a reconnect before the old session timed out, replaces the first session in the room.
    */
-  async hostAccess(streamId: string, nickname: string, now = new Date()): Promise<SfuAccess> {
+  async hostAccess(
+    streamId: string,
+    hostId: string,
+    nickname: string,
+    now = new Date(),
+  ): Promise<SfuAccess> {
     this.requireSfu();
     // A Live that ended (or was never ours) gets no room made for it.
     if (!(await this.repository.activeSfuStream(streamId))) {
       throw new NotFoundException('Live stream not found');
     }
     await this.ensureRoom(streamId);
-    const identity = newHostIdentity();
+    await this.reserveHost(streamId, hostId, now);
+    const identity = this.tokens.identity('h', streamId, hostId);
     const previous = await this.repository.claimHostIdentity(streamId, identity);
-    if (previous === false) throw new NotFoundException('Live stream not found');
+    if (previous === false) {
+      await this.capacity.release(streamId, identity, now);
+      throw new NotFoundException('Live stream not found');
+    }
     if (previous) await this.rooms.removeParticipant(streamId, previous, now);
     return this.token(identity, streamId, 'liveHost', nickname);
   }
@@ -150,23 +188,18 @@ export class SwipeLiveSfuService {
   /** K5 to K8: a viewer's token. Visibility is the caller's; kicks and capacity are decided here. */
   async viewerAccess(streamId: string, userId: string, now = new Date()): Promise<SfuAccess> {
     this.requireSfu();
-    const identity = newViewerIdentity();
-    const admitted = await this.repository.admitViewer({
-      streamId,
-      userId,
-      identity,
-      cap: this.config.liveMaxViewersTotal,
-      now,
-    });
+    const identity = this.tokens.identity('v', streamId, userId);
+    const admitted = await this.repository.admitViewer(
+      { streamId, userId, identity, now },
+      {
+        release: (room, old, db) => this.capacity.release(room, old, now, db),
+        reserve: (db) => this.capacity.reserveAll(streamId, [identity], 'LIVE_VIEWER', now, { db }),
+      },
+    );
     if ('gone' in admitted) throw new NotFoundException('Live stream not found');
     if ('kicked' in admitted)
       throw new ForbiddenException('You were removed from this Live stream');
-    if ('full' in admitted) {
-      throw new ServiceUnavailableException({
-        detail: 'Live is busy, try again in a moment',
-        code: 'LIVE_CAPACITY',
-      });
-    }
+    if ('full' in admitted) throw busy();
     for (const old of admitted.previous)
       await this.rooms.removeParticipant(old.streamId, old.identity, now);
     return this.token(identity, streamId, 'liveViewer');
@@ -185,14 +218,16 @@ export class SwipeLiveSfuService {
   // ---- Moderation --------------------------------------------------------------------------------
 
   /**
-   * K9: the host removes a viewer: no new token, and the participant is removed. LiveKit 1.13.11
-   * ignores `revokeTokenTs`: a token issued before is stopped when it joins again by the webhook's
-   * identity check and the attendance row's `kickedAt` (revocation rows come with the Lives website
-   * step).
+   * K9: the host removes a viewer: no new token, the seat is free and the participant is removed.
+   * LiveKit 1.13.11 ignores `revokeTokenTs`: a token issued before is stopped when it joins again by
+   * the attendance row's `kickedAt` (W12), which lasts as long as the Live and so stands for the
+   * revocation row the calls need.
    */
   async kick(streamId: string, userId: string, now = new Date()): Promise<void> {
     const identity = await this.repository.kick(streamId, userId, now);
-    if (identity) await this.rooms.removeParticipant(streamId, identity, now);
+    if (!identity) return;
+    await this.rooms.removeParticipant(streamId, identity, now);
+    await this.capacity.release(streamId, identity, now);
   }
 
   /** K10: a block between the host and a person takes the person out of the host's rooms. */
@@ -202,7 +237,7 @@ export class SwipeLiveSfuService {
       [b, a],
     ] as const) {
       for (const row of await this.repository.attendanceWithHost(hostId, userId)) {
-        await this.rooms.removeParticipant(row.streamId, row.identity);
+        await this.expel(row);
       }
     }
   }
@@ -210,8 +245,13 @@ export class SwipeLiveSfuService {
   /** K10: a person out of standing leaves every room they are in. */
   async removeUser(userId: string): Promise<void> {
     for (const row of await this.repository.attendanceOfUser(userId)) {
-      await this.rooms.removeParticipant(row.streamId, row.identity);
+      await this.expel(row);
     }
+  }
+
+  private async expel(row: { streamId: string; identity: string }): Promise<void> {
+    await this.rooms.removeParticipant(row.streamId, row.identity);
+    await this.capacity.release(row.streamId, row.identity);
   }
 
   // ---- Webhook -----------------------------------------------------------------------------------
@@ -232,10 +272,41 @@ export class SwipeLiveSfuService {
     );
     if (result.duplicate) return;
     const { decision } = result;
+    if (!decision.ignored) await this.syncSeat(event, decision, owner?.userId ?? null, now);
     if (decision.removeIdentity && event.identity) {
       await this.rooms.removeParticipant(event.room, event.identity, now);
     }
     if (decision.deleteRoom) await this.rooms.deleteRoom(event.room);
+  }
+
+  /**
+   * The seat follows the person: confirmed when they join (W8, W9, W14), free when a viewer leaves
+   * (W17) or the room finishes (W22). A host who leaves keeps theirs for the grace: it goes with
+   * the Live. A viewer who joins with a token whose seat was given back takes one again, or is
+   * removed when there is none.
+   */
+  private async syncSeat(
+    event: SfuEvent,
+    decision: SfuDecision,
+    viewerId: string | null,
+    now: Date,
+  ): Promise<void> {
+    if (decision.disconnectAll) {
+      await this.capacity.releaseRoom(event.room, now);
+      return;
+    }
+    const { identity } = event;
+    if (!identity || decision.removeIdentity) return;
+    if (event.kind === 'participant_joined') {
+      const kind = viewerId ? 'LIVE_VIEWER' : 'LIVE_PUBLISHER';
+      if (await this.capacity.reserve(event.room, identity, kind, now)) {
+        await this.capacity.confirmJoined(event.room, identity, seatHeldUntil(now), now);
+      } else if (viewerId) {
+        await this.rooms.removeParticipant(event.room, identity, now);
+      }
+    } else if (decision.attendance?.connected === false) {
+      await this.capacity.release(event.room, identity, now);
+    }
   }
 
   /** Standing and blocks: whether this person may be in this host's Live now. */
@@ -246,6 +317,11 @@ export class SwipeLiveSfuService {
   }
 
   // ---- Sweep and reconcile -----------------------------------------------------------------------
+
+  /** For how long (ms) the SFU has not answered; 0 when it does. */
+  silentFor(now: Date): number {
+    return this.silentSince ? now.getTime() - this.silentSince.getTime() : 0;
+  }
 
   /**
    * The minute job and the boot: makes the database agree with the SFU (K12, K13), removes what must
@@ -259,6 +335,7 @@ export class SwipeLiveSfuService {
         new Date(now.getTime() - SFU_ATTENDANCE_KEEP_MS),
         new Date(now.getTime() - SFU_EVENT_KEEP_MS),
       );
+      await this.capacity.prune(now);
     } catch (error) {
       this.logger.warn(`SFU housekeeping failed: ${String(error)}`);
     }
@@ -269,8 +346,10 @@ export class SwipeLiveSfuService {
       listed = await rooms.listRooms();
     } catch (error) {
       this.logger.warn(`SFU rooms could not be listed: ${String(error)}`);
+      this.silentSince ??= now;
       return;
     }
+    this.silentSince = null;
     const byName = new Map(listed.map((room) => [room.name, room]));
     const active = await this.repository.activeSfuStreams();
     const activeIds = new Set(active.map((row) => row.id));
@@ -306,6 +385,7 @@ export class SwipeLiveSfuService {
   /** K12: the Live is on air and its room is gone. True when that changed the phase. */
   private async markAway(row: ActiveSfuStream, now: Date): Promise<boolean> {
     await this.repository.markHostAway(row.id, now);
+    await this.capacity.releaseRoom(row.id, now);
     return row.phase !== 'HOST_AWAY';
   }
 
@@ -318,11 +398,14 @@ export class SwipeLiveSfuService {
   ): Promise<{ changed: boolean; row: ActiveSfuStream }> {
     // The participants first, the row after: a host token issued while the SFU answered is in the row,
     // so its identity is not taken for a stranger (the other order removed the new host).
+    const listedAt = new Date();
     const participants = await rooms.listParticipants(listedRow.id);
     const row = (await this.repository.activeSfuStream(listedRow.id)) ?? listedRow;
     const attendance = await this.repository.attendanceOfStream(row.id);
     const known = new Map(attendance.map((a) => [a.identity, a]));
-    const userIds = attendance.map((a) => a.userId);
+    // Those in the room, not everyone who came by since the start: a Live may last all day.
+    const identities = new Set(participants.map((p) => p.identity));
+    const userIds = attendance.filter((a) => identities.has(a.identity)).map((a) => a.userId);
     const people = await this.live.allowedViewers(userIds, now);
     const blocked = await this.live.blockedAmong(row.hostId, userIds);
 
@@ -356,6 +439,25 @@ export class SwipeLiveSfuService {
       stay,
       to ? { to, now } : null,
     );
+    // K15. The host's seat is left alone while they are away: they have the grace to be back.
+    const until = seatHeldUntil(now);
+    const seats = { room: row.id, listedAt, roomEndsAt: until, now };
+    await this.capacity.syncRoom({ ...seats, kind: 'LIVE_VIEWER', present: [...stay] });
+    // A Live has no limit of duration: whoever is in the room keeps their seat, the host too.
+    const here = host ? [host.identity, ...stay] : [...stay];
+    const without = await this.capacity.renew(row.id, here, until);
+    for (const identity of without) {
+      // They are in already: with the budget full they stay, and the next round asks again.
+      const kind = identity === host?.identity ? 'LIVE_PUBLISHER' : 'LIVE_VIEWER';
+      if (await this.capacity.reserve(row.id, identity, kind, now)) {
+        await this.capacity.confirmJoined(row.id, identity, until, now);
+      }
+    }
+    // It ended meanwhile: that is why nobody had a seat. The end writes the row before it releases,
+    // so either this sees it or its own release comes after these seats.
+    if (without.length > 0 && !(await this.repository.activeSfuStream(row.id))) {
+      await this.capacity.releaseRoom(row.id, now);
+    }
     return { changed: to !== null, row };
   }
 }

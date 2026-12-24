@@ -22,6 +22,7 @@
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
     "leaflet": "1.9.4",
+    "livekit-client": "2.26.3",
     "mdast-util-from-markdown": "2.1.0",
     "next": "16.4.5",
     "next-intl": "4.14.9",

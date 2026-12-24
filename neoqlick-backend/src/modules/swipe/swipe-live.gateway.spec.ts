@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HttpAdapterHost } from '@nestjs/core';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { LIVE_HOST_GRACE_MS } from './swipe-live.rules.js';
-import { SwipeLiveGateway } from './swipe-live.gateway.js';
+import { HEARTBEAT_MS, SwipeLiveGateway } from './swipe-live.gateway.js';
 import type { LiveRoomHooks, LiveTicketPayload, SwipeLiveService } from './swipe-live.service.js';
 
 const OPEN = 1;
@@ -28,7 +28,11 @@ class FakeSocket extends EventEmitter {
   terminate(): void {
     this.close(1006);
   }
-  ping(): void {}
+  /** The phone behind it is there: it answers the pings. */
+  answers = true;
+  ping(): void {
+    if (this.answers) this.emit('pong');
+  }
 
   of(type: string): Record<string, unknown>[] {
     return this.sent.filter((message) => message.type === type);
@@ -247,7 +251,7 @@ describe('SwipeLiveGateway', () => {
     expect(mesh.live.endFromGateway).toHaveBeenCalledTimes(1);
   });
 
-  it('SFU Live: no 8-viewer room cap (capacity is LIVE_MAX_VIEWERS_TOTAL, checked at the token)', async () => {
+  it('SFU Live: no 8-viewer room cap (the capacity is the server, checked at the token)', async () => {
     const t = setup();
     await t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true });
     const sockets = [];
@@ -263,6 +267,144 @@ describe('SwipeLiveGateway', () => {
       );
     }
     expect(sockets.every((socket) => socket.readyState === OPEN)).toBe(true);
+  });
+
+  it('a big room hears its viewer count at once, those of the same instant together', async () => {
+    const t = setup();
+    const host = await t.connect({
+      userId: HOST,
+      hostId: HOST,
+      role: 'host',
+      nickname: 'host',
+      sfu: true,
+    });
+    const join = (i: number) =>
+      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}`, sfu: true });
+    for (let i = 0; i < 20; i += 1) await join(i);
+    const counts = () => host.of('viewers').map((message) => message.count);
+    expect(counts()).toHaveLength(20);
+
+    for (let i = 20; i < 40; i += 1) await join(i);
+    expect(counts()).toHaveLength(20);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(counts()).toHaveLength(21);
+    expect(counts().at(-1)).toBe(40);
+    // Then one more join goes out with no wait, and one that leaves too.
+    await vi.advanceTimersByTimeAsync(100);
+    const last = await join(40);
+    expect(counts().at(-1)).toBe(41);
+    await vi.advanceTimersByTimeAsync(100);
+    last.close();
+    expect(counts().at(-1)).toBe(40);
+  });
+
+  it('a viewer whose phone or network is gone stops counting within ten seconds', async () => {
+    const t = setup();
+    const host = await t.host();
+    const here = await t.viewer('here');
+    const gone = await t.viewer('gone');
+    // The gateway of these tests has no server: its heartbeat is started here.
+    const { pingAll } = t.gateway as unknown as { pingAll: () => void };
+    setInterval(() => pingAll.call(t.gateway), HEARTBEAT_MS);
+    const count = () => host.of('viewers').at(-1)!.count;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(count()).toBe(2);
+    gone.answers = false;
+    host.answers = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(gone.closedWith).toBe(1006);
+    expect(count()).toBe(1);
+    expect(here.of('viewers').at(-1)!.count).toBe(1);
+    expect(host.closedWith).toBeNull();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(host.closedWith).toBe(1006);
+  });
+
+  it('a pause of the API is not the silence of everybody', async () => {
+    const t = setup();
+    const { pingAll } = t.gateway as unknown as { pingAll: () => void };
+    pingAll.call(t.gateway);
+    const viewer = await t.viewer('v1');
+    expect(viewer.of('beat')).toHaveLength(0);
+    // The process stops: the next round comes late, with the answers still in line.
+    vi.setSystemTime(Date.now() + HEARTBEAT_MS + 10_000);
+    pingAll.call(t.gateway);
+    expect(viewer.closedWith).toBeNull();
+    expect(viewer.of('beat')).toHaveLength(1);
+  });
+
+  it('the host of a big room gets each count at once and the names once a second', async () => {
+    const t = setup();
+    const host = await t.connect({
+      userId: HOST,
+      hostId: HOST,
+      role: 'host',
+      nickname: 'host',
+      sfu: true,
+    });
+    const join = (i: number) =>
+      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}`, sfu: true });
+    for (let i = 0; i < 20; i += 1) await join(i);
+    const last = () => host.of('viewers').at(-1) as { count: number; list?: unknown[] };
+    expect(last().list).toHaveLength(20);
+    await vi.advanceTimersByTimeAsync(200);
+    await join(20);
+    expect(last()).toEqual({ type: 'viewers', count: 21 });
+    await vi.advanceTimersByTimeAsync(200);
+    await join(21);
+    expect(last()).toEqual({ type: 'viewers', count: 22 });
+    await vi.advanceTimersByTimeAsync(700);
+    expect(last().list).toHaveLength(22);
+  });
+
+  it('writes one count at a time, and the last one last', async () => {
+    const t = setup();
+    await t.host();
+    await flush();
+    t.live.syncViewerCount.mockClear();
+    const waiting: (() => void)[] = [];
+    t.live.syncViewerCount.mockImplementation(
+      () => new Promise<undefined>((resolve) => waiting.push(() => resolve(undefined))),
+    );
+    await t.viewer('a');
+    await t.viewer('b');
+    const c = await t.viewer('c');
+    c.close();
+    expect(t.live.syncViewerCount.mock.calls).toEqual([[STREAM, 1]]);
+    waiting[0]!();
+    await flush();
+    expect(t.live.syncViewerCount.mock.calls).toEqual([
+      [STREAM, 1],
+      [STREAM, 2],
+    ]);
+    waiting[1]!();
+    await flush();
+    expect(waiting).toHaveLength(2);
+  });
+
+  it('limits the sockets of an address without a ticket, not the people behind it', async () => {
+    const t = setup();
+    const pending = () =>
+      (t.gateway as unknown as { pendingPerIp: Map<string, number> }).pendingPerIp.get('10.0.0.1');
+    const open = () => {
+      const socket = new FakeSocket();
+      (
+        t.gateway as unknown as {
+          onConnection: (socket: FakeSocket, request: Partial<IncomingMessage>) => void;
+        }
+      ).onConnection(socket, { headers: {}, socket: { remoteAddress: '10.0.0.1' } } as never);
+      return socket;
+    };
+    const silent = open();
+    open();
+    expect(pending()).toBe(2);
+    const people = [];
+    for (let i = 0; i < 12; i += 1) people.push(await t.viewer(`v${i}`, STREAM));
+    expect(pending()).toBe(2);
+    // Closing counts once, whether or not a ticket was shown.
+    people[0]!.close();
+    silent.close();
+    expect(pending()).toBe(1);
   });
 
   it('SFU Live: a kick is also stored and sent to the SFU; a mesh kick is not', async () => {

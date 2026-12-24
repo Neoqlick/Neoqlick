@@ -26,6 +26,14 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 // The two pages are read for their viewport only.
+vi.mock('@/lib/live-media', () => {
+  const open = () => ({
+    close: vi.fn(),
+    replaceVideo: vi.fn(async () => {}),
+    applyOff: vi.fn(async () => {}),
+  });
+  return { broadcastLive: open, watchLive: open };
+});
 vi.mock('@/app/[locale]/swipe/live/actions', () => ({}));
 vi.mock('@/app/[locale]/swipe/Gate', () => ({}));
 vi.mock('@/lib/auth/session', () => ({}));
@@ -50,10 +58,6 @@ class FakeSocket {
     this.readyState = 3;
   }
 }
-class FakePeer {
-  connectionState = 'new';
-  close() {}
-}
 
 const STREAM = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -65,7 +69,12 @@ const STREAM = {
   mine: false,
   host: { nickname: 'Host_1', verified: true, photoId: 'p1' },
 };
-const TICKET = { ticket: 't', expiresIn: 30, role: 'host' as const, iceServers: [] };
+const TICKET = {
+  ticket: 't',
+  expiresIn: 30,
+  role: 'host' as const,
+  livekit: { url: 'wss://rtc.test', token: 'media-token' },
+};
 
 let page: HTMLDivElement;
 let host: HTMLElement;
@@ -74,7 +83,6 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal('WebSocket', FakeSocket);
-  vi.stubGlobal('RTCPeerConnection', FakePeer);
   Object.defineProperty(HTMLMediaElement.prototype, 'play', {
     configurable: true,
     value: vi.fn().mockResolvedValue(undefined),
@@ -309,7 +317,7 @@ describe('before going live', () => {
       vi.unstubAllGlobals();
     });
 
-    const swapped = { width: { ideal: 640 }, height: { ideal: 360 } };
+    const swapped = { width: { ideal: 1280 }, height: { ideal: 720 } };
 
     it('opens it again once with the sides swapped, and lets the first one go', async () => {
       phone();
@@ -334,12 +342,12 @@ describe('before going live', () => {
 
     it('goes back to the first size when the swapped one is refused, and does not insist', async () => {
       phone((video) => {
-        if ((video.width as { ideal: number }).ideal === 640) throw new Error('no');
+        if ((video.width as { ideal: number }).ideal === 1280) throw new Error('no');
       });
       await setup();
       await picture(640, 360);
       expect(asked).toHaveLength(3);
-      expect(asked[2]).toMatchObject({ width: { ideal: 360 }, height: { ideal: 640 } });
+      expect(asked[2]).toMatchObject({ width: { ideal: 720 }, height: { ideal: 1280 } });
       await picture(640, 360);
       expect(asked).toHaveLength(3);
     });
@@ -423,7 +431,7 @@ describe('before going live', () => {
       await turn(true);
       await act(async () => (byName('studio.flipCam') as HTMLButtonElement).click());
       expect(asked).toHaveLength(2);
-      expect(asked[1]).toMatchObject({ width: { ideal: 360 }, height: { ideal: 640 } });
+      expect(asked[1]).toMatchObject({ width: { ideal: 720 }, height: { ideal: 1280 } });
     });
 
     it('a window that changes alone never opens the camera again', async () => {

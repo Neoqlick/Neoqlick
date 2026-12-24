@@ -3,10 +3,7 @@ import {
   decideSfuEvent,
   isHostIdentity,
   isSfuRoomName,
-  newHostIdentity,
-  newViewerIdentity,
   SFU_PHASE_GRACE_MS,
-  sfuHasRoom,
   sfuTimeout,
   type SfuAttendanceState,
   type SfuStreamState,
@@ -40,11 +37,12 @@ const event = (over: Partial<SfuEvent>): SfuEvent => ({
   sid: 'RM_1',
   roomCreatedAt: at(0),
   identity: 'v_a',
+  replaced: false,
   at: at(10),
   ...over,
 });
 
-describe('decideSfuEvent (case table W1 to W24)', () => {
+describe('decideSfuEvent (case table W1 to W25)', () => {
   it('W1: no row, or a row without sfuRoom, is ignored', () => {
     expect(decideSfuEvent(null, null, true, event({}))).toEqual({ ignored: 'no-room' });
     expect(decideSfuEvent(stream({ sfuRoom: null }), null, true, event({}))).toEqual({
@@ -287,6 +285,23 @@ describe('decideSfuEvent (case table W1 to W24)', () => {
   });
 });
 
+const left = (over: Partial<SfuEvent>) =>
+  event({ kind: 'participant_left', replaced: true, ...over });
+
+describe('a replaced session (W25)', () => {
+  it('of the host or of a viewer changes nothing: the newer session is in the room', () => {
+    expect(decideSfuEvent(stream(), null, true, left({ identity: 'h_host' }))).toEqual({
+      ignored: 'noop',
+    });
+    expect(decideSfuEvent(stream(), viewer(), true, left({}))).toEqual({ ignored: 'noop' });
+  });
+
+  it('still adopts the room it came from when it is the first word of it', () => {
+    const d = decideSfuEvent(stream({ sfuSid: null, sfuSidAt: null }), viewer(), true, left({}));
+    expect(d).toEqual({ adopt: { sid: 'RM_1', at: at(0), reset: false } });
+  });
+});
+
 describe('sfuTimeout (T1 to T3)', () => {
   it('T1: STARTING without a host track for 60 s ends host-never-connected', () => {
     expect(sfuTimeout({ phase: 'STARTING', phaseAt: at(0) }, at(60))).toBe('host-never-connected');
@@ -304,24 +319,14 @@ describe('sfuTimeout (T1 to T3)', () => {
   });
 });
 
-describe('identities and capacity', () => {
-  it('identities are opaque, per call, and tell the host from a viewer (K4, K8)', () => {
-    const a = newHostIdentity();
-    expect(a).toMatch(/^h_[A-Za-z0-9_-]{16}$/);
-    expect(isHostIdentity(a)).toBe(true);
-    expect(newHostIdentity()).not.toBe(a);
-    const v = newViewerIdentity();
-    expect(v).toMatch(/^v_/);
-    expect(isHostIdentity(v)).toBe(false);
+describe('identities', () => {
+  it('tell the host from a viewer', () => {
+    expect(isHostIdentity('h_AAAAAAAAAAAAAAAA')).toBe(true);
+    expect(isHostIdentity('v_AAAAAAAAAAAAAAAA')).toBe(false);
   });
 
   it('only a UUID is one of our rooms', () => {
     expect(isSfuRoomName(ROOM)).toBe(true);
     expect(isSfuRoomName('test-room')).toBe(false);
-  });
-
-  it('K6: the last slot is taken, the next viewer is over capacity', () => {
-    expect(sfuHasRoom(149, 150)).toBe(true);
-    expect(sfuHasRoom(150, 150)).toBe(false);
   });
 });

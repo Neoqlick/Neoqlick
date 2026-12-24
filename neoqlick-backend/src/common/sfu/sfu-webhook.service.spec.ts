@@ -82,6 +82,7 @@ describe('SfuWebhookService', () => {
         sid: 'RM_1',
         roomCreatedAt: new Date(900_000),
         identity: 'p_a',
+        replaced: false,
         at: new Date(1_000_000),
       },
       NOW,

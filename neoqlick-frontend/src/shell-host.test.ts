@@ -332,6 +332,27 @@ describe('the app host: a page gets the policies of its app, never wider', () =>
     }
   });
 
+  it('lets the pages of Lives, and no page without calls, reach the media server', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('CSP_ENFORCE', 'true');
+    vi.stubEnv('LIVEKIT_PUBLIC_URL', 'wss://rtc.neoqlick.com');
+    const connect = async (host: string, path: string) => {
+      const policy = policyOf(await visit(host, path, { signedIn: true })) ?? '';
+      return /connect-src ([^;]+)/.exec(policy)![1]!.split(' ');
+    };
+    const media = ['wss://rtc.neoqlick.com', 'https://rtc.neoqlick.com'];
+    for (const path of ['/live/go', '/live/0b0e8a0c-6a0e-4c5e-9d5e-1f0f5b1f2a3c']) {
+      expect(await connect(SHELL, `/es/swipe${path}`), path).toEqual(expect.arrayContaining(media));
+      expect(await connect('swipe.neoqlick.com', `/es${path}`), path).toEqual(
+        expect.arrayContaining(media),
+      );
+    }
+    for (const path of ['/es/chats', '/es/create', '/es/cruising/map']) {
+      const allowed = await connect(SHELL, path);
+      for (const origin of media) expect(allowed, path).not.toContain(origin);
+    }
+  });
+
   it('gives a page of no app the narrow ones: no camera, position, ads or map tiles', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('CSP_ENFORCE', 'true');

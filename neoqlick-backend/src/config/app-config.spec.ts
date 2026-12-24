@@ -34,8 +34,6 @@ describe('AppConfigService', () => {
       apiKey: 'key',
       apiSecret: 'secret',
     });
-    expect(config().liveMaxViewersTotal).toBe(150);
-    expect(config({ LIVE_MAX_VIEWERS_TOTAL: '40' }).liveMaxViewersTotal).toBe(40);
   });
 
   it('reads the SFU identity key and budget; the key is required in production and at least 32 characters', () => {

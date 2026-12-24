@@ -75,8 +75,10 @@ export async function startLiveAction(
       if (error.status === 400) return { ok: false, message: t('titleForbidden') };
       if (error.status === 403) return { ok: false, message: t('cannotStart') };
       if (error.status === 409) return { ok: false, message: t('alreadyLive') };
-      if (error.status === 429) return { ok: false, message: t('dailyLimit') };
-      if (error.status === 503) return { ok: false, message: t('unavailable') };
+      if (error.status === 429) return { ok: false, message: t('tooMany') };
+      if (error.status === 503) {
+        return { ok: false, message: t(error.code === 'LIVE_CAPACITY' ? 'busy' : 'unavailable') };
+      }
     }
     return { ok: false, message: t('generic') };
   }

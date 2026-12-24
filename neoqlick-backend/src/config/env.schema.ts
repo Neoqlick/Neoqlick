@@ -183,11 +183,6 @@ export const envSchema = z
     LIVEKIT_API_KEY: optionalString,
     LIVEKIT_API_SECRET: optionalString,
     /**
-     * A capacity, not a switch: viewers across every Live on the SFU. Beyond it a viewer ticket
-     * answers 503 LIVE_CAPACITY. Start safe (100 Mbps) and raise it from the admin health numbers.
-     */
-    LIVE_MAX_VIEWERS_TOTAL: z.coerce.number().int().min(1).default(150),
-    /**
      * Keys the stable, opaque identity of a person in an SFU room (an HMAC of the room and the
      * account): a secret of its own, never derived from another key. Required in production.
      */

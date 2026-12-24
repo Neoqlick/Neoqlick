@@ -31,6 +31,8 @@ const envSchema = z.object({
    * production (Nginx sends it to the API), the local API otherwise.
    */
   VIDEOCHAT_WS_URL: z.url().optional(),
+  /** The media server of Lives as browsers reach it (`wss://rtc.neoqlick.com`), for the pages' policy. */
+  LIVEKIT_PUBLIC_URL: z.url().optional(),
   /** Cloudflare Turnstile's public site key: sign-in and sign-up show its widget; unset: none. */
   TURNSTILE_SITE_KEY: z.string().trim().min(1).optional(),
   /**
@@ -53,6 +55,7 @@ const parsed = envSchema.safeParse({
   LEGAL_OWNER_ADDRESS: process.env.LEGAL_OWNER_ADDRESS || undefined,
   TRADE_NAME: process.env.TRADE_NAME || undefined,
   VIDEOCHAT_WS_URL: process.env.VIDEOCHAT_WS_URL || undefined,
+  LIVEKIT_PUBLIC_URL: process.env.LIVEKIT_PUBLIC_URL || undefined,
   TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY || undefined,
   ACCOUNT_SSO: process.env.ACCOUNT_SSO || undefined,
 });

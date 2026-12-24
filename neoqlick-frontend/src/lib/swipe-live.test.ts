@@ -1,57 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { isDeviceBusyError, switchTrack } from './media-switch';
-import { liveRtcConfig, shouldKeepLivePeer } from './swipe-live';
-
-const TURN = { urls: ['turn:t.example:3478'], username: 'u', credential: 'c' };
-const STUN = { urls: ['stun:s.example:3478'] };
-
-describe('liveRtcConfig', () => {
-  it('uses the policy the API sends', () => {
-    expect(liveRtcConfig({ iceServers: [TURN], iceTransportPolicy: 'relay' })).toEqual({
-      iceServers: [TURN],
-      iceTransportPolicy: 'relay',
-    });
-    expect(liveRtcConfig({ iceServers: [], iceTransportPolicy: 'all' }).iceTransportPolicy).toBe(
-      'all',
-    );
-  });
-
-  it('an API that sends none: relay when a TURN entry has credentials, all otherwise', () => {
-    expect(liveRtcConfig({ iceServers: [STUN, TURN] }).iceTransportPolicy).toBe('relay');
-    expect(liveRtcConfig({ iceServers: [STUN] }).iceTransportPolicy).toBe('all');
-    expect(liveRtcConfig({ iceServers: [] }).iceTransportPolicy).toBe('all');
-    // A TURN url with no credentials cannot relay anything.
-    expect(liveRtcConfig({ iceServers: [{ urls: ['turn:t.example'] }] }).iceTransportPolicy).toBe(
-      'all',
-    );
-    expect(
-      liveRtcConfig({
-        iceServers: [{ urls: 'turns:t.example:5349', username: 'u', credential: 'c' }],
-      }).iceTransportPolicy,
-    ).toBe('relay');
-  });
-});
-
-describe('shouldKeepLivePeer', () => {
-  const peer = (connectionState: string, signalingState: string) =>
-    ({ connectionState, signalingState }) as Pick<
-      RTCPeerConnection,
-      'connectionState' | 'signalingState'
-    >;
-
-  it('keeps a connected peer and one negotiating with a settled signaling state', () => {
-    expect(shouldKeepLivePeer(peer('connected', 'stable'))).toBe(true);
-    expect(shouldKeepLivePeer(peer('connecting', 'stable'))).toBe(true);
-  });
-
-  it('rebuilds a peer stuck waiting for an answer, failed, disconnected or closed', () => {
-    expect(shouldKeepLivePeer(peer('new', 'have-local-offer'))).toBe(false);
-    expect(shouldKeepLivePeer(peer('connecting', 'have-local-offer'))).toBe(false);
-    expect(shouldKeepLivePeer(peer('failed', 'stable'))).toBe(false);
-    expect(shouldKeepLivePeer(peer('disconnected', 'stable'))).toBe(false);
-    expect(shouldKeepLivePeer(peer('closed', 'closed'))).toBe(false);
-  });
-});
 
 describe('switchTrack', () => {
   const track = (name: string) => ({ name }) as unknown as MediaStreamTrack;

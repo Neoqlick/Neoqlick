@@ -20,6 +20,7 @@ const fakeSfu = () =>
     isSfu: vi.fn(async () => false),
     closeRoom: vi.fn(async () => undefined),
     reconcile: vi.fn(async () => undefined),
+    silentFor: vi.fn(() => 0),
     onBlock: vi.fn(async () => undefined),
     removeUser: vi.fn(async () => undefined),
   }) as unknown as SwipeLiveSfuService;
@@ -31,7 +32,7 @@ function setup() {
   const repository = {
     endLive: vi.fn(async () => ({ id: ID, hostId: HOST, title: 't' })),
     activeStreams: vi.fn(async () => [] as { id: string; hostId: string; startedAt: Date }[]),
-    expiredIds: vi.fn(async () => [] as string[]),
+    expiredMeshIds: vi.fn(async () => [] as string[]),
     allowedHosts: vi.fn(async (ids: string[]) => new Set(ids)),
     allowedViewers: vi.fn(async (ids: string[]) => new Set(ids)),
     activeIdsOfHost: vi.fn(async () => [ID]),
@@ -41,6 +42,7 @@ function setup() {
     isHostOf: vi.fn(async () => true),
   };
   const events = new AdultEvents();
+  const sfu = fakeSfu();
   const config = { isTest: true, liveRelayViewerBudget: 80 } as unknown as AppConfigService;
   const service = new SwipeLiveService(
     repository as unknown as SwipeLiveRepository,
@@ -51,7 +53,7 @@ function setup() {
     { record: vi.fn(async () => undefined) } as unknown as ActivityService,
     {} as AdultSafetyService,
     events,
-    fakeSfu(),
+    sfu,
   );
   const hooks = {
     forceEnd: vi.fn(() => null),
@@ -64,7 +66,7 @@ function setup() {
     dropViewers: vi.fn(),
   };
   service.registerRoomHooks(hooks as LiveRoomHooks);
-  return { service, repository, hooks, events };
+  return { service, repository, hooks, events, sfu };
 }
 
 describe('SwipeLiveService.endStream', () => {
@@ -126,6 +128,33 @@ describe('SwipeLiveService.endStream', () => {
 });
 
 describe('SwipeLiveService.sweep', () => {
+  it('with the SFU silent for minutes, a Live whose host is not on the chat ends; others go on', async () => {
+    const t = setup();
+    const startedAt = new Date();
+    t.repository.activeStreams.mockResolvedValue(
+      ['here', 'gone'].map((id) => ({ id, hostId: HOST, startedAt, sfuRoom: id })),
+    );
+    t.hooks.rooms.mockReturnValue([
+      {
+        streamId: 'here',
+        hostUserId: HOST,
+        hostConnected: true,
+        hostLastDisconnectAt: null,
+        viewerUserIds: [],
+      },
+    ]);
+    const later = new Date(Date.now() + 10 * 60_000);
+    await t.service.sweep(later);
+    expect(t.repository.endLive).not.toHaveBeenCalled();
+    vi.mocked(t.sfu.silentFor).mockReturnValue(4 * 60_000);
+    await t.service.sweep(later);
+    expect(t.repository.endLive).not.toHaveBeenCalled();
+    vi.mocked(t.sfu.silentFor).mockReturnValue(5 * 60_000);
+    await t.service.sweep(later);
+    expect(t.repository.endLive).toHaveBeenCalledTimes(1);
+    expect(t.hooks.forceEnd).toHaveBeenCalledWith('gone', 'host-left');
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
   });

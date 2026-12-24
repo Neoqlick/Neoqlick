@@ -10,28 +10,19 @@ import { Icon } from '@/components/ui/Icon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard, LiveTicket } from '@/lib/api/swipe-social';
 import { switchTrack } from '@/lib/media-switch';
+import { connectLive, type LiveConnection } from '@/lib/live-connection';
+import { broadcastLive, type LiveBroadcast, type LiveMediaState } from '@/lib/live-media';
 import {
-  capVideoBitrate,
-  isRecoverableLiveClose,
   LIVE_CAMERA,
   LIVE_CAMERA_SWAPPED,
-  LIVE_DISCONNECT_GRACE_MS,
-  LIVE_PEER_CONNECT_TIMEOUT_MS,
-  LIVE_PEER_FRESH_MS,
-  LIVE_PEER_REBUILD_MAX,
   LIVE_REACTION_EMOJI,
-  LIVE_RECONNECT_BASE_MS,
-  LIVE_RECONNECT_MAX,
   LIVE_TITLE_MAX,
-  liveRtcConfig,
-  shouldKeepLivePeer,
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
 import { needsSwap, UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
-import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import {
   LiveComments,
   LiveCompose,
@@ -62,7 +53,7 @@ type LiveStudioProps = {
 
 type ViewerItem = { viewerId: string; nickname: string; verified: boolean };
 
-/** Live broadcast studio (camera preview + 1-to-many WebRTC broadcaster). */
+/** The studio of a Live: the camera's preview, then the broadcast and its chat. */
 export function LiveStudio({
   locale,
   nickname,
@@ -81,7 +72,8 @@ export function LiveStudio({
 
   const [stream, setStream] = useState<LiveCard | null>(null);
   const [ended, setEnded] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
+  const [chatUp, setChatUp] = useState(true);
+  const [media, setMedia] = useState<LiveMediaState | 'connecting'>('connecting');
   const [cameraReady, setCameraReady] = useState(false);
   // The bell's polling waits while the person is live.
   useRealtimeBusy(stream !== null && !ended);
@@ -91,6 +83,8 @@ export function LiveStudio({
   const [camOff, setCamOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewers, setViewers] = useState<ViewerItem[]>([]);
+  /** Ahead of the names in a big Live, where those come once a second. */
+  const [viewerCount, setViewerCount] = useState(0);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentText, setCommentText] = useState('');
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
@@ -102,34 +96,20 @@ export function LiveStudio({
   const keepRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRef = useRef<MediaStream | null>(null);
+  const liveRef = useRef<LiveConnection | null>(null);
+  const castRef = useRef<LiveBroadcast | null>(null);
   /** This phone reads the sides of the picture the other way round: every camera opens so. */
   const sidesSwappedRef = useRef(false);
   /** Asked once per visit: a camera that stays horizontal is not opened again and again. */
   const uprightAskedRef = useRef(false);
   const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const askUprightRef = useRef<() => void>(() => undefined);
-  const wsRef = useRef<WebSocket | null>(null);
-  const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
-  const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
-  const rtcConfigRef = useRef<RTCConfiguration>({});
-  const peerTimersRef = useRef<
-    Map<
-      string,
-      {
-        connect?: ReturnType<typeof setTimeout>;
-        grace?: ReturnType<typeof setTimeout>;
-        fresh?: ReturnType<typeof setTimeout>;
-      }
-    >
-  >(new Map());
-  const peerFreshRef = useRef<Set<string>>(new Set());
-  const peerRebuildsRef = useRef<Map<string, number>>(new Map());
-  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reconnectAttemptsRef = useRef(0);
-  /** After a deploy (1012): its own schedule, not counted against `LIVE_RECONNECT_MAX`. */
-  const restartRef = useRef(createRestartBackoff());
-  const streamIdRef = useRef<string | null>(null);
   const camOffRef = useRef(false);
+  /** The host's own choice. The camera can also be off because it was lost: see `camOffRef`. */
+  const hostOffRef = useRef(false);
+  /** The camera a flip replaces, until the broadcast lets it go: the camera button acts on it too. */
+  const outgoingRef = useRef<MediaStreamTrack[]>([]);
+  const micOffRef = useRef(false);
   const unmountedRef = useRef(false);
   const tRef = useRef(t);
   useEffect(() => {
@@ -138,46 +118,21 @@ export function LiveStudio({
 
   useScreenWakeLock(Boolean(stream && !ended));
 
-  function clearPeerTimers(viewerId: string) {
-    const timers = peerTimersRef.current.get(viewerId);
-    if (timers?.connect) clearTimeout(timers.connect);
-    if (timers?.grace) clearTimeout(timers.grace);
-    if (timers?.fresh) clearTimeout(timers.fresh);
-    peerFreshRef.current.delete(viewerId);
-    peerTimersRef.current.delete(viewerId);
-  }
-
-  /** Closes a viewer's peer without letting its handlers act on the way out. */
-  function dropPeer(viewerId: string) {
-    clearPeerTimers(viewerId);
-    pendingIceRef.current.delete(viewerId);
-    const pc = peersRef.current.get(viewerId);
-    peersRef.current.delete(viewerId);
-    if (!pc) return;
-    pc.onconnectionstatechange = null;
-    pc.onicecandidate = null;
-    pc.close();
-  }
-
   function stopMediaAndRoom() {
-    streamIdRef.current = null;
-    if (reconnectTimerRef.current) {
-      clearTimeout(reconnectTimerRef.current);
-      reconnectTimerRef.current = null;
-    }
-    for (const viewerId of peersRef.current.keys()) dropPeer(viewerId);
-    peerRebuildsRef.current.clear();
-    pendingIceRef.current.clear();
-    const ws = wsRef.current;
-    wsRef.current = null;
-    ws?.close();
+    const live = liveRef.current;
+    liveRef.current = null;
+    castRef.current = null;
+    live?.close();
+    // Leaving in the middle of a flip: the old camera is not in the stream any more.
+    for (const track of outgoingRef.current) track.stop();
+    outgoingRef.current = [];
     if (mediaRef.current) {
       for (const track of mediaRef.current.getTracks()) track.stop();
       mediaRef.current = null;
     }
   }
 
-  // Release camera, peers and signaling socket only on real unmount (never on RSC/i18n re-renders).
+  // Release the camera, the broadcast and the chat only on real unmount (never on RSC/i18n re-renders).
   useEffect(() => {
     unmountedRef.current = false;
     return () => {
@@ -228,303 +183,62 @@ export function LiveStudio({
     }
   }, [stream]);
 
-  /**
-   * The server says this viewer is there (ready, viewer-joined, or the replay of it after the host
-   * socket came back): keep a healthy or fresh peer, build one when there is none or it is stuck.
-   */
-  function ensurePeerForViewer(viewerId: string) {
-    const existingPeer = peersRef.current.get(viewerId);
-    if (existingPeer) {
-      if (peerFreshRef.current.has(viewerId) || shouldKeepLivePeer(existingPeer)) return;
-    }
-    void createPeerForViewer(viewerId);
-  }
-
-  /** A peer that never connected or failed for good: build a new one a few times, then leave it. */
-  function rebuildPeer(viewerId: string) {
-    const used = peerRebuildsRef.current.get(viewerId) ?? 0;
-    if (used >= LIVE_PEER_REBUILD_MAX) {
-      dropPeer(viewerId);
-      return;
-    }
-    peerRebuildsRef.current.set(viewerId, used + 1);
-    void createPeerForViewer(viewerId);
-  }
-
-  function sendSignal(viewerId: string, data: Record<string, unknown>) {
-    if (wsRef.current?.readyState !== WebSocket.OPEN) return;
-    wsRef.current.send(JSON.stringify({ type: 'signal', to: viewerId, data }));
-  }
-
-  async function createPeerForViewer(viewerId: string) {
-    dropPeer(viewerId);
-
-    const pc = new RTCPeerConnection(rtcConfigRef.current);
-    peersRef.current.set(viewerId, pc);
-    const isCurrent = () => peersRef.current.get(viewerId) === pc;
-
-    const local = mediaRef.current;
-    if (local) {
-      for (const track of local.getTracks()) pc.addTrack(track, local);
-    }
-
-    const timers: {
-      connect?: ReturnType<typeof setTimeout>;
-      grace?: ReturnType<typeof setTimeout>;
-      fresh?: ReturnType<typeof setTimeout>;
-    } = {};
-    peerTimersRef.current.set(viewerId, timers);
-    // The server repeats a viewer right after ready (the replay): a peer this young is left alone.
-    peerFreshRef.current.add(viewerId);
-    timers.fresh = setTimeout(() => {
-      timers.fresh = undefined;
-      peerFreshRef.current.delete(viewerId);
-    }, LIVE_PEER_FRESH_MS);
-    timers.connect = setTimeout(() => {
-      timers.connect = undefined;
-      if (isCurrent() && pc.connectionState !== 'connected') rebuildPeer(viewerId);
-    }, LIVE_PEER_CONNECT_TIMEOUT_MS);
-
-    const ice = { restarted: false };
-    async function restartIceOnce() {
-      if (ice.restarted || !isCurrent()) return;
-      ice.restarted = true;
-      if (pc.signalingState !== 'stable') {
-        rebuildPeer(viewerId);
-        return;
-      }
-      try {
-        if (typeof pc.restartIce === 'function') pc.restartIce();
-        const offer = await pc.createOffer({ iceRestart: true });
-        await pc.setLocalDescription(offer);
-        if (!isCurrent() || !pc.localDescription) return;
-        sendSignal(viewerId, { sdp: { type: 'offer', sdp: pc.localDescription.sdp } });
-        // The restart gets the same time to connect as the first offer, then the peer is rebuilt.
-        if (timers.connect) clearTimeout(timers.connect);
-        timers.connect = setTimeout(() => {
-          timers.connect = undefined;
-          if (isCurrent() && pc.connectionState !== 'connected') rebuildPeer(viewerId);
-        }, LIVE_PEER_CONNECT_TIMEOUT_MS);
-      } catch (error) {
-        if (!isCurrent()) return;
-        reportBrowserError(error);
-        rebuildPeer(viewerId);
-      }
-    }
-
-    pc.onconnectionstatechange = () => {
-      if (!isCurrent()) return;
-      const state = pc.connectionState;
-      if (state === 'connected') {
-        if (timers.connect) clearTimeout(timers.connect);
-        if (timers.grace) clearTimeout(timers.grace);
-        timers.connect = undefined;
-        timers.grace = undefined;
-        ice.restarted = false;
-        peerRebuildsRef.current.delete(viewerId);
-      } else if (state === 'disconnected') {
-        // Many drops heal by themselves: one ICE restart only if it does not.
-        if (timers.grace) return;
-        timers.grace = setTimeout(() => {
-          timers.grace = undefined;
-          if (isCurrent() && pc.connectionState === 'disconnected') void restartIceOnce();
-        }, LIVE_DISCONNECT_GRACE_MS);
-      } else if (state === 'failed') {
-        if (timers.grace) clearTimeout(timers.grace);
-        timers.grace = undefined;
-        if (ice.restarted) rebuildPeer(viewerId);
-        else void restartIceOnce();
-      }
-    };
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate) sendSignal(viewerId, { candidate: event.candidate.toJSON() });
-    };
-
-    try {
-      const offer = await pc.createOffer();
-      if (!isCurrent()) return;
-      await pc.setLocalDescription(offer);
-      if (!isCurrent()) return;
-      void capVideoBitrate(pc);
-      if (pc.localDescription) {
-        sendSignal(viewerId, { sdp: { type: 'offer', sdp: pc.localDescription.sdp } });
-      }
-    } catch (error) {
-      // A peer that was replaced or dropped meanwhile is not an error; this one still is ours.
-      if (isCurrent()) {
-        reportBrowserError(error);
-        dropPeer(viewerId);
-      } else {
-        pc.close();
-      }
+  function handleMessage(msg: Record<string, unknown>) {
+    if (msg.type === 'ready' && Array.isArray(msg.viewers)) {
+      setViewers(msg.viewers as ViewerItem[]);
+      setViewerCount(msg.viewers.length);
+    } else if (msg.type === 'viewers') {
+      if (typeof msg.count === 'number') setViewerCount(msg.count);
+      if (Array.isArray(msg.list)) setViewers(msg.list as ViewerItem[]);
+    } else if (msg.type === 'comment') {
+      setComments((prev) => [
+        ...prev.slice(-49),
+        {
+          id: String(msg.id ?? Date.now()),
+          from: msg.from as CommentItem['from'],
+          text: String(msg.text ?? ''),
+        },
+      ]);
+    } else if (msg.type === 'react') {
+      const kind = msg.kind as LiveReactionKind;
+      const emoji = LIVE_REACTION_EMOJI[kind] ?? '❤️';
+      const id = String(msg.id ?? `${Date.now()}-${Math.random()}`);
+      setReactions((prev) => [...prev.slice(-14), { id, emoji }]);
+      setTimeout(() => {
+        setReactions((prev) => prev.filter((item) => item.id !== id));
+      }, 1900);
+    } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
+      setError(tRef.current('errors.contactBlocked'));
     }
   }
 
-  function connectHostSocket(liveTicket: LiveTicket) {
-    rtcConfigRef.current = liveRtcConfig(liveTicket);
-    const ws = new WebSocket(swipeLiveWsUrl(null, ownHost));
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'auth', ticket: liveTicket.ticket }));
-    };
-
-    ws.onmessage = async (event) => {
-      let msg: Record<string, unknown>;
-      try {
-        msg = JSON.parse(String(event.data)) as Record<string, unknown>;
-      } catch {
-        return;
-      }
-
-      if (msg.type === 'ready') {
-        reconnectAttemptsRef.current = 0;
-        restartRef.current.reset();
-        setReconnecting(false);
-        if (Array.isArray(msg.viewers)) {
-          const list = msg.viewers as ViewerItem[];
-          setViewers(list);
-          // The list is the truth after (re)connecting: drop who left, keep who is connected.
-          const present = new Set(list.map((viewer) => viewer.viewerId));
-          for (const viewerId of peersRef.current.keys()) {
-            if (!present.has(viewerId)) dropPeer(viewerId);
-          }
-          for (const viewerId of present) ensurePeerForViewer(viewerId);
-        }
-      } else if (msg.type === 'viewer-joined' && typeof msg.viewerId === 'string') {
-        ensurePeerForViewer(msg.viewerId);
-      } else if (msg.type === 'viewer-left' && typeof msg.viewerId === 'string') {
-        dropPeer(msg.viewerId);
-        peerRebuildsRef.current.delete(msg.viewerId);
-      } else if (msg.type === 'viewers' && Array.isArray(msg.list)) {
-        setViewers(msg.list as ViewerItem[]);
-      } else if (msg.type === 'signal' && typeof msg.from === 'string' && msg.data) {
-        const pc = peersRef.current.get(msg.from);
-        if (!pc) return;
-        const data = msg.data as {
-          sdp?: { type: 'answer'; sdp: string };
-          candidate?: RTCIceCandidateInit;
-        };
-        const from = msg.from;
-        try {
-          if (data.sdp) {
-            // Only an answer to the offer in flight means something; a repeat is stale.
-            if (pc.signalingState !== 'have-local-offer') return;
-            await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-            if (peersRef.current.get(from) !== pc) return;
-            const queued = pendingIceRef.current.get(from) ?? [];
-            pendingIceRef.current.delete(from);
-            for (const candidate of queued) {
-              // One bad candidate must not drop the others.
-              try {
-                await pc.addIceCandidate(new RTCIceCandidate(candidate));
-              } catch (error) {
-                reportBrowserError(error);
-              }
-            }
-          } else if (data.candidate) {
-            if (!pc.remoteDescription) {
-              const list = pendingIceRef.current.get(from) ?? [];
-              list.push(data.candidate);
-              pendingIceRef.current.set(from, list);
-            } else {
-              await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-            }
-          }
-        } catch (error) {
-          // A peer replaced or dropped while this ran is a race, not a failure.
-          if (peersRef.current.get(from) === pc) reportBrowserError(error);
-        }
-      } else if (msg.type === 'comment') {
-        setComments((prev) => [
-          ...prev.slice(-49),
+  function goLive(streamId: string, ticket: LiveTicket) {
+    liveRef.current = connectLive({
+      role: 'host',
+      ticket,
+      askTicket: async () => (await ticketAction?.(streamId)) ?? { ok: false, reason: 'gone' },
+      socketUrl: swipeLiveWsUrl(null, ownHost),
+      openMedia: (access, events) => {
+        const cast = broadcastLive(
+          access,
           {
-            id: String(msg.id ?? Date.now()),
-            from: msg.from as CommentItem['from'],
-            text: String(msg.text ?? ''),
+            tracks: () => mediaRef.current?.getTracks() ?? [],
+            isOff: (kind) => (kind === 'video' ? camOffRef.current : micOffRef.current),
           },
-        ]);
-      } else if (msg.type === 'react') {
-        const kind = msg.kind as LiveReactionKind;
-        const emoji = LIVE_REACTION_EMOJI[kind] ?? '❤️';
-        const id = String(msg.id ?? `${Date.now()}-${Math.random()}`);
-        setReactions((prev) => [...prev.slice(-14), { id, emoji }]);
-        setTimeout(() => {
-          setReactions((prev) => prev.filter((item) => item.id !== id));
-        }, 1900);
-      } else if (msg.type === 'ended') {
+          events,
+          reportBrowserError,
+        );
+        castRef.current = cast;
+        return cast;
+      },
+      onMessage: handleMessage,
+      onChat: setChatUp,
+      onMedia: setMedia,
+      onEnd: () => {
         stopMediaAndRoom();
         setEnded(true);
-      } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
-        setError(tRef.current('errors.contactBlocked'));
-      }
-    };
-
-    ws.onerror = () => {
-      if (wsRef.current === ws) setError(tRef.current('errors.generic'));
-    };
-
-    ws.onclose = (event) => {
-      if (wsRef.current !== ws) return;
-      wsRef.current = null;
-      if (isServiceRestart(event.code)) restartRef.current.begin();
-      if (isRecoverableLiveClose(event.code) && scheduleHostReconnect()) return;
-      setReconnecting(false);
-      stopMediaAndRoom();
-      setEnded(true);
-    };
-  }
-
-  /**
-   * Brings the host's socket back: after a deploy (1012) on the restart schedule (3 to 8 s, then
-   * jittered 2 to 30 s, for 3 minutes), otherwise `LIVE_RECONNECT_MAX` short tries. False when
-   * there is nothing to come back to or no tries are left.
-   */
-  function scheduleHostReconnect(): boolean {
-    const activeId = streamIdRef.current;
-    if (!activeId || !ticketAction) return false;
-    let delay: number;
-    if (restartRef.current.active) {
-      const wait = restartRef.current.next();
-      if (wait === null) return false;
-      delay = wait;
-    } else {
-      if (reconnectAttemptsRef.current >= LIVE_RECONNECT_MAX) return false;
-      const attempt = reconnectAttemptsRef.current + 1;
-      reconnectAttemptsRef.current = attempt;
-      delay = LIVE_RECONNECT_BASE_MS * attempt;
-    }
-    setReconnecting(true);
-    const giveUp = () => {
-      if (unmountedRef.current || !streamIdRef.current) return;
-      setReconnecting(false);
-      stopMediaAndRoom();
-      setEnded(true);
-    };
-    reconnectTimerRef.current = setTimeout(() => {
-      reconnectTimerRef.current = null;
-      void ticketAction(activeId)
-        .then((res) => {
-          if (unmountedRef.current || !streamIdRef.current) return;
-          if (res.ok) {
-            setError(null);
-            connectHostSocket(res.ticket);
-          } else if (
-            // Only a network error or a 5xx is worth another try; the Live is over (gone), the
-            // host was removed or the account may not go live: that answer is final.
-            !(res.reason === 'error' && restartRef.current.active && scheduleHostReconnect())
-          ) {
-            giveUp();
-          }
-        })
-        .catch(() => {
-          if (unmountedRef.current || !streamIdRef.current) return;
-          // The API is still down (a deploy): the next try is already on the schedule.
-          if (!(restartRef.current.active && scheduleHostReconnect())) giveUp();
-        });
-    }, delay);
-    return true;
+      },
+    });
   }
 
   function handleStart(event: React.FormEvent) {
@@ -536,11 +250,10 @@ export function LiveStudio({
         setError(result.message);
         return;
       }
-      streamIdRef.current = result.stream.id;
-      reconnectAttemptsRef.current = 0;
-      restartRef.current.reset();
+      // Left while it was starting: the camera is off already, and the Live ends by itself.
+      if (unmountedRef.current) return;
       setStream(result.stream);
-      connectHostSocket(result.ticket);
+      goLive(result.stream.id, result.ticket);
     });
   }
 
@@ -571,7 +284,7 @@ export function LiveStudio({
     const previousFacing = facingMode;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
     const before = current.getVideoTracks()[0];
-    // A camera that was lost, not turned off by the person: the new one starts on.
+    // A camera that was lost: the new one starts on, unless the person had turned it off.
     const lost = !before || before.readyState === 'ended';
     const shownDevice = before?.getSettings?.().deviceId;
     setSwitchingCam(true);
@@ -596,7 +309,7 @@ export function LiveStudio({
         setError(tRef.current('errors.flipFailed'));
         return;
       }
-      if (lost) setCameraOff(false);
+      if (lost) setCameraOff(hostOffRef.current);
       const installed = await installVideoTrack(current, result.track);
       if (!installed) return;
       if (result.restored) setError(tRef.current('errors.flipFailed'));
@@ -612,7 +325,7 @@ export function LiveStudio({
     }
   }
 
-  /** Puts a new camera track in every peer and in the preview; false when the room went away. */
+  /** Puts a new camera track in the broadcast and in the preview; false when the room went away. */
   async function installVideoTrack(
     current: MediaStream,
     newTrack: MediaStreamTrack,
@@ -623,19 +336,16 @@ export function LiveStudio({
     }
     newTrack.enabled = !camOffRef.current;
 
-    // In the stream first: a viewer who comes in meanwhile is given the new one.
+    // In the stream first: a room opened meanwhile (a lost connection) publishes the new one.
     const replaced = current.getVideoTracks();
     for (const old of replaced) current.removeTrack(old);
     current.addTrack(newTrack);
+    outgoingRef.current = replaced;
 
-    for (const pc of peersRef.current.values()) {
-      for (const sender of pc.getSenders()) {
-        if (sender.track?.kind === 'video') {
-          await sender.replaceTrack(newTrack).catch(reportBrowserError);
-        }
-      }
-      void capVideoBitrate(pc);
-    }
+    await castRef.current?.replaceVideo(newTrack).catch(reportBrowserError);
+    // LiveKit wrote it from its own mute, which is behind while the room is being restarted.
+    newTrack.enabled = !camOffRef.current;
+    outgoingRef.current = [];
 
     for (const old of replaced) old.stop();
     if (unmountedRef.current || mediaRef.current !== current) {
@@ -711,7 +421,9 @@ export function LiveStudio({
   function setCameraOff(off: boolean) {
     camOffRef.current = off;
     setCamOff(off);
-    for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !off;
+    const cameras = [...(mediaRef.current?.getVideoTracks() ?? []), ...outgoingRef.current];
+    for (const track of cameras) track.enabled = !off;
+    void castRef.current?.applyOff().catch(reportBrowserError);
   }
 
   /** Turning the camera on after it was lost (a failed flip): open it again. */
@@ -726,6 +438,7 @@ export function LiveStudio({
         track.stop();
         return;
       }
+      hostOffRef.current = false;
       setCameraOff(false);
       if (!(await installVideoTrack(current, track))) return;
     } catch (error) {
@@ -739,8 +452,10 @@ export function LiveStudio({
 
   function toggleMic() {
     const next = !micMuted;
+    micOffRef.current = next;
     setMicMuted(next);
     for (const track of mediaRef.current?.getAudioTracks() ?? []) track.enabled = !next;
+    void castRef.current?.applyOff().catch(reportBrowserError);
   }
 
   function toggleCam() {
@@ -751,32 +466,25 @@ export function LiveStudio({
       void reopenCamera();
       return;
     }
+    hostOffRef.current = next;
     setCameraOff(next);
   }
 
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
     const clean = commentText.trim();
-    if (!clean || wsRef.current?.readyState !== WebSocket.OPEN) return;
-    wsRef.current.send(JSON.stringify({ type: 'comment', text: clean }));
-    setCommentText('');
+    if (clean && liveRef.current?.send({ type: 'comment', text: clean })) setCommentText('');
   }
 
   function handleKick(viewerId: string, block: boolean) {
-    if (wsRef.current?.readyState !== WebSocket.OPEN) return;
-    wsRef.current.send(JSON.stringify({ type: 'kick', viewerId, block }));
-    dropPeer(viewerId);
-    peerRebuildsRef.current.delete(viewerId);
+    liveRef.current?.send({ type: 'kick', viewerId, block });
   }
 
   async function handleEnd() {
     if (!stream || ending) return;
     setEnding(true);
-    streamIdRef.current = null;
     try {
-      if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ type: 'end' }));
-      }
+      liveRef.current?.send({ type: 'end' });
       await endAction(locale, stream.id);
     } finally {
       stopMediaAndRoom();
@@ -954,7 +662,11 @@ export function LiveStudio({
             mirrored={facingMode === 'user'}
             onSize={keepUpright}
           />
-          {reconnecting ? <LiveStatus>{t('studio.reconnecting')}</LiveStatus> : null}
+          {media === 'connecting' ? (
+            <LiveStatus>{t('studio.starting')}</LiveStatus>
+          ) : media === 'reconnecting' || !chatUp ? (
+            <LiveStatus>{t('studio.reconnecting')}</LiveStatus>
+          ) : null}
           <LiveReactionsRise reactions={reactions} />
         </>
       }
@@ -1014,7 +726,7 @@ export function LiveStudio({
         locale={locale}
         host={{ ...stream.host, nickname: nickname || stream.host.nickname }}
         blur={blur}
-        viewerCount={viewers.length}
+        viewerCount={viewerCount}
         close={
           <Button
             variant="secondary"

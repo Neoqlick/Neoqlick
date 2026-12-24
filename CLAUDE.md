@@ -61,14 +61,14 @@ Contact: hello@neoqlick.com
 The website and the API run in Docker with hot reload (their folders are bind-mounted):
 
 ```bash
-docker compose up --build -d                     # web :3000 · api :4000 (/docs) · db :5432 · Mailpit :8025
+docker compose up --build -d                     # web :3000 · api :4000 (/docs) · db :5432 · Mailpit :8025 · LiveKit :7885
 docker compose exec api npx prisma db seed       # first time: admin@neoqlick.com / change-me-please-123
 docker compose exec api npx prisma migrate dev   # after editing schema.prisma
 ```
 
 Open `http://neoqlick.localhost:3000/en` (browsers resolve `*.localhost`: `cruising.neoqlick.localhost:3000`, `account.neoqlick.localhost:3000`, `admin.neoqlick.localhost:3000`). Host ports can be overridden in a git-ignored root `.env` (`API_PORT`, `DB_PORT`, `SMTP_PORT`, `MAILPIT_PORT`, `WEB_PORT`).
 
-The containers have fixed names (`Neoqlick-Backend`, `Neoqlick-Frontend`, `Neoqlick-Postgres`, `Neoqlick-Mailpit`), so only one local stack runs at a time. If `web` fails with `EACCES` on `/app/.next` (a cache volume created before the image made that folder node's), run `docker compose rm -sf web && docker volume rm neoqlick_web-next` and `docker compose up --build -d`. On a Linux host whose user id is not 1000, the bind-mounted folders must be writable by uid 1000 (`node`), as for the API's `dist/`.
+The containers have fixed names (`Neoqlick-Backend`, `Neoqlick-Frontend`, `Neoqlick-Postgres`, `Neoqlick-Mailpit`, `Neoqlick-LiveKit`), so only one local stack runs at a time. If `web` fails with `EACCES` on `/app/.next` (a cache volume created before the image made that folder node's), run `docker compose rm -sf web && docker volume rm neoqlick_web-next` and `docker compose up --build -d`. On a Linux host whose user id is not 1000, the bind-mounted folders must be writable by uid 1000 (`node`), as for the API's `dist/`.
 
 E2E tests wipe what they create, so they never get a default database: `npm run test:e2e` in `neoqlick-backend` refuses to start unless `DATABASE_URL` is set, uses the `postgres:` or `postgresql:` protocol, and the database name contains `test` as a whole word (`neoqlick_test`, not `contest`). Run them against a throwaway database of your own, not the development one and not whatever listens on `localhost:5432` (on the owner's machine that can be another project's). Port `55433` is the e2e one (the dev stack can use `55432`):
 
@@ -88,7 +88,7 @@ Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `np
 1. **Start from scratch:** Neoqlick has no data to move; the owner registers again.
 2. **Owner tasks outside the code:** the OVH mailbox `hello@neoqlick.com` with SPF, DKIM and DMARC; Neoqlick's ExoClick zones (Swipe's IDs are empty); Turnstile hostnames; VAPID keys; the operator's legal variables. **Optional:** widen coturn's TURN relay range (now `49500-49740/udp`, 241 ports shared by Videochat and Swipe's Directos; about 60 relayed connections in all, at about four ports each) in the coturn configuration and the server firewall, then raise `LIVE_RELAY_VIEWER_BUDGET` (default 40). The architecture's "Swipe Live (Directos)" section has the details.
 3. **Planned apps work** (not built, "Adult verification and shared safety" of the architecture): one inbox and notification centre, calls from a conversation, linked profiles.
-   **Planned real-time move (owner, 2026-12-04; spec in the architecture's "Videochat", "Swipe Live (Directos)" and "Environments and deployment" sections):** all media on LiveKit in this order: Lives (the website on the SFU, then the mesh removal), Videochat on LiveKit, LiveKit's own TURN, then coturn is removed in checked steps (a few of them are owner or root steps).
+   **Planned real-time move (owner, 2026-12-04; spec in the architecture's "Videochat", "Swipe Live (Directos)" and "Environments and deployment" sections):** all media on LiveKit in this order: Lives (the website on the SFU, built; then the mesh removal from the API), Videochat on LiveKit, LiveKit's own TURN, then coturn is removed in checked steps (a few of them are owner or root steps).
 4. **The Neoqlick roadmap in Notion** has everything planned, starting with growth. Swipe's Flash, Ahora (Now) and Directos (Live) are shipped and on for everyone: no feature switches.
 
 ## Production

@@ -36,6 +36,8 @@ export interface CspContext {
   siteOrigins: readonly string[];
   /** WebSockets on another origin (VIDEOCHAT_WS_URL). */
   sockets?: readonly string[];
+  /** The media server as browsers reach it (LIVEKIT_PUBLIC_URL): only the pages of a call app. */
+  media?: string;
 }
 
 const unique = (values: readonly string[]) =>
@@ -61,6 +63,12 @@ function imageSources(app: string | null): string[] {
   return base;
 }
 
+/** The media server: its WebSocket, and the HTTPS address its client asks when that one fails. */
+function mediaServer(context: CspContext): string[] {
+  if (!context.media || !context.app || !CALL_APPS.includes(context.app)) return [];
+  return [context.media, context.media.replace(/^ws/, 'http')];
+}
+
 /** Every directive but `script-src` and the reports, shared by both policies. */
 function common(context: CspContext): Array<[string, readonly string[]]> {
   const framed = frameHosts(context.app);
@@ -70,7 +78,7 @@ function common(context: CspContext): Array<[string, readonly string[]]> {
     ['img-src', imageSources(context.app)],
     ['font-src', ["'self'"]],
     ['media-src', ["'self'", 'blob:']],
-    ['connect-src', ["'self'", ...(context.sockets ?? []), TURNSTILE]],
+    ['connect-src', ["'self'", ...(context.sockets ?? []), ...mediaServer(context), TURNSTILE]],
     ['frame-src', ["'self'", TURNSTILE, ...framed]],
     ['worker-src', ["'self'"]],
     ['manifest-src', ["'self'"]],
