@@ -46,6 +46,13 @@ YAML
 LIVEKIT_KEYS="$LIVEKIT_API_KEY: $LIVEKIT_API_SECRET"
 export LIVEKIT_CONFIG LIVEKIT_KEYS
 
+# The browser also offers the address of Docker's bridges. Docker translates what leaves from there for
+# this same machine, and then what LiveKit sends to it gets another port, which the browser may take.
+# What stays on the machine needs no translation.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  sudo iptables -t nat -I POSTROUTING -o lo -j RETURN
+fi
+
 if [ -n "${LIVEKIT_BIN:-}" ]; then
   nohup "$LIVEKIT_BIN" > "${LIVEKIT_LOG:-/tmp/livekit.log}" 2>&1 &
 else
