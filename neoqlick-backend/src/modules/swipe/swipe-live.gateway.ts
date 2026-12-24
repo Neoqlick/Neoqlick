@@ -33,6 +33,8 @@ export const HEARTBEAT_MS = 5_000;
  */
 const VIEWER_SILENCE_MS = 8_000;
 const HOST_SILENCE_MS = 30_000;
+/** A round of the heartbeat later than this found the process busy. */
+const ROUND_LATE_MS = 1_000;
 /**
  * Sockets of one address that have not shown a valid ticket yet. Not the ones that have: a mobile
  * network puts many people behind one address, and an account holds one viewer socket anyway.
@@ -44,6 +46,8 @@ const MAX_PENDING_SOCKETS_PER_IP = 10;
  */
 const COUNT_AT_ONCE_UP_TO = 20;
 const COUNT_EVERY_MS = 100;
+/** The names, which only the host gets, are long in a big room: at most this often there. */
+const LIST_EVERY_MS = 1_000;
 const MSG_WINDOW_MS = 10_000;
 const VIEWER_MSG_LIMIT = 150;
 const HOST_MSG_LIMIT = 800;
@@ -84,6 +88,9 @@ interface LiveRoom {
   /** A viewer count of a big room waiting to go out. */
   countTimer?: NodeJS.Timeout;
   countSentAt: number;
+  /** The names of who watches, waiting to go out to the host of a big room. */
+  listTimer?: NodeJS.Timeout;
+  listSentAt: number;
   /** The count is being written: the write under way ends with the last one. */
   countStoring: boolean;
   viewers: Map<string, LiveConnection>;
@@ -106,6 +113,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   private readonly logger = new Logger(SwipeLiveGateway.name);
   private wss: WebSocketServer | null = null;
   private heartbeat: NodeJS.Timeout | null = null;
+  private roundAt = Date.now();
   private httpServer: Server | null = null;
   private readonly connections = new Set<LiveConnection>();
   private readonly pendingPerIp = new Map<string, number>();
@@ -146,6 +154,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     for (const room of this.rooms.values()) {
       if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
       if (room.countTimer) clearTimeout(room.countTimer);
+      if (room.listTimer) clearTimeout(room.listTimer);
     }
     this.rooms.clear();
     this.connections.clear();
@@ -333,6 +342,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           host: null,
           viewers: new Map(),
           countSentAt: 0,
+          listSentAt: 0,
           countStoring: false,
           kickedUsers: new Set(),
           attendees: new Set(),
@@ -584,6 +594,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (!room) return null;
     if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
     if (room.countTimer) clearTimeout(room.countTimer);
+    if (room.listTimer) clearTimeout(room.listTimer);
     this.rooms.delete(streamId);
 
     if (room.host) {
@@ -663,18 +674,33 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   private sendViewerCount(room: LiveRoom): void {
     room.countSentAt = Date.now();
     const count = room.viewers.size;
-    const viewers = [...room.viewers.values()].map((viewer) => ({
-      viewerId: viewer.id,
-      nickname: viewer.session?.nickname ?? '—',
-      verified: viewer.session?.verified ?? false,
-    }));
-    if (room.host) {
-      this.send(room.host, { type: 'viewers', count, list: viewers });
+    const wait = room.listSentAt + LIST_EVERY_MS - Date.now();
+    if (count <= COUNT_AT_ONCE_UP_TO || wait <= 0) {
+      this.sendViewerList(room);
+    } else {
+      if (room.host) this.send(room.host, { type: 'viewers', count });
+      room.listTimer ??= setTimeout(() => {
+        if (this.rooms.get(room.streamId) === room) this.sendViewerList(room);
+      }, wait).unref();
     }
     for (const viewer of room.viewers.values()) {
       this.send(viewer, { type: 'viewers', count });
     }
     this.storeViewerCount(room);
+  }
+
+  /** The count and who they are, to the host. */
+  private sendViewerList(room: LiveRoom): void {
+    clearTimeout(room.listTimer);
+    room.listTimer = undefined;
+    room.listSentAt = Date.now();
+    if (!room.host) return;
+    const list = [...room.viewers.values()].map((viewer) => ({
+      viewerId: viewer.id,
+      nickname: viewer.session?.nickname ?? '—',
+      verified: viewer.session?.verified ?? false,
+    }));
+    this.send(room.host, { type: 'viewers', count: list.length, list });
   }
 
   /** The count that the list of Lives shows: one write at a time, so the last one written is the last. */
@@ -787,14 +813,19 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
   private pingAll(): void {
     const now = Date.now();
+    // This process stopped for a while: the answers that wait in line are not silence.
+    const late = now - this.roundAt > HEARTBEAT_MS + ROUND_LATE_MS;
+    this.roundAt = now;
     for (const conn of this.connections) {
       const silence = conn.session?.role === 'viewer' ? VIEWER_SILENCE_MS : HOST_SILENCE_MS;
-      if (now - conn.seenAt > silence) {
+      if (!late && now - conn.seenAt > silence) {
         conn.socket.terminate();
         continue;
       }
       if (conn.socket.readyState === WebSocket.OPEN) {
         conn.socket.ping();
+        // The page cannot see a ping: this tells it that its own side of the socket works.
+        if (conn.session) this.send(conn, { type: 'beat' });
       }
     }
   }

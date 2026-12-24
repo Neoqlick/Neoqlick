@@ -581,6 +581,21 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
     expect(t.capacity.confirmJoined).toHaveBeenCalledTimes(2);
   });
 
+  it('a Live that ends while its room is read keeps no seat', async () => {
+    const t = setup();
+    const row = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    t.rooms.listParticipants.mockResolvedValue([{ identity: 'h_host', tracks: [{}] }]);
+    t.capacity.renew.mockResolvedValue(['h_host']);
+    // On air when it was read; ended when it is asked again.
+    t.repository.activeSfuStream.mockResolvedValueOnce(row).mockResolvedValue(null as never);
+    await t.service.reconcile(NOW);
+    expect(t.capacity.releaseRoom).toHaveBeenCalledExactlyOnceWith(ROOM, NOW);
+    const seatedAt = t.capacity.confirmJoined.mock.invocationCallOrder[0]!;
+    expect(t.capacity.releaseRoom.mock.invocationCallOrder[0]!).toBeGreaterThan(seatedAt);
+  });
+
   it('counts for how long the SFU has not answered', async () => {
     const t = setup();
     t.rooms.listRooms.mockRejectedValue(new Error('down'));

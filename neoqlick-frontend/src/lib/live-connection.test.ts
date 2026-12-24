@@ -144,6 +144,32 @@ describe('the connection to a Live', () => {
     expect(rooms[0]!.closed).toBe(false);
   });
 
+  it('a chat that went silent without closing is opened again, and the video goes on', async () => {
+    await onAir();
+    socket(0).says({ type: 'beat' });
+    expect(messages).toEqual([{ type: 'ready' }]);
+    for (let i = 0; i < 6; i += 1) {
+      await advance(5_000);
+      socket(0).says({ type: 'beat' });
+    }
+    expect(askTicket).toHaveBeenCalledTimes(1);
+    await advance(20_000);
+    expect(socket(0).closed).toBe(true);
+    expect(chat).toEqual([true, false]);
+    await advance(LIVE_RETRY_WAITS_MS[0]);
+    expect(askTicket).toHaveBeenCalledTimes(2);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0]!.closed).toBe(false);
+  });
+
+  it('an API that sends no beat is never taken for silent', async () => {
+    await onAir();
+    await advance(120_000);
+    expect(askTicket).toHaveBeenCalledTimes(1);
+    expect(chat).toEqual([true]);
+  });
+
   it('a lost video comes back alone: the chat goes on', async () => {
     await onAir();
     rooms[0]!.events.onLost('dropped');

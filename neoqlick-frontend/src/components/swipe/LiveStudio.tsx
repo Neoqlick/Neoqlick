@@ -83,6 +83,8 @@ export function LiveStudio({
   const [camOff, setCamOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewers, setViewers] = useState<ViewerItem[]>([]);
+  /** Ahead of the names in a big Live, where those come once a second. */
+  const [viewerCount, setViewerCount] = useState(0);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentText, setCommentText] = useState('');
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
@@ -184,8 +186,10 @@ export function LiveStudio({
   function handleMessage(msg: Record<string, unknown>) {
     if (msg.type === 'ready' && Array.isArray(msg.viewers)) {
       setViewers(msg.viewers as ViewerItem[]);
-    } else if (msg.type === 'viewers' && Array.isArray(msg.list)) {
-      setViewers(msg.list as ViewerItem[]);
+      setViewerCount(msg.viewers.length);
+    } else if (msg.type === 'viewers') {
+      if (typeof msg.count === 'number') setViewerCount(msg.count);
+      if (Array.isArray(msg.list)) setViewers(msg.list as ViewerItem[]);
     } else if (msg.type === 'comment') {
       setComments((prev) => [
         ...prev.slice(-49),
@@ -722,7 +726,7 @@ export function LiveStudio({
         locale={locale}
         host={{ ...stream.host, nickname: nickname || stream.host.nickname }}
         blur={blur}
-        viewerCount={viewers.length}
+        viewerCount={viewerCount}
         close={
           <Button
             variant="secondary"

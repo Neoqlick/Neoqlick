@@ -320,6 +320,43 @@ describe('SwipeLiveGateway', () => {
     expect(host.closedWith).toBe(1006);
   });
 
+  it('a pause of the API is not the silence of everybody', async () => {
+    const t = setup();
+    const { pingAll } = t.gateway as unknown as { pingAll: () => void };
+    pingAll.call(t.gateway);
+    const viewer = await t.viewer('v1');
+    expect(viewer.of('beat')).toHaveLength(0);
+    // The process stops: the next round comes late, with the answers still in line.
+    vi.setSystemTime(Date.now() + HEARTBEAT_MS + 10_000);
+    pingAll.call(t.gateway);
+    expect(viewer.closedWith).toBeNull();
+    expect(viewer.of('beat')).toHaveLength(1);
+  });
+
+  it('the host of a big room gets each count at once and the names once a second', async () => {
+    const t = setup();
+    const host = await t.connect({
+      userId: HOST,
+      hostId: HOST,
+      role: 'host',
+      nickname: 'host',
+      sfu: true,
+    });
+    const join = (i: number) =>
+      t.connect({ userId: `v${i}`, hostId: HOST, role: 'viewer', nickname: `v${i}`, sfu: true });
+    for (let i = 0; i < 20; i += 1) await join(i);
+    const last = () => host.of('viewers').at(-1) as { count: number; list?: unknown[] };
+    expect(last().list).toHaveLength(20);
+    await vi.advanceTimersByTimeAsync(200);
+    await join(20);
+    expect(last()).toEqual({ type: 'viewers', count: 21 });
+    await vi.advanceTimersByTimeAsync(200);
+    await join(21);
+    expect(last()).toEqual({ type: 'viewers', count: 22 });
+    await vi.advanceTimersByTimeAsync(700);
+    expect(last().list).toHaveLength(22);
+  });
+
   it('writes one count at a time, and the last one last', async () => {
     const t = setup();
     await t.host();

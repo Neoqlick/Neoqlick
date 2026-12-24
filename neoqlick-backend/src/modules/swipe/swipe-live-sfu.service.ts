@@ -445,12 +445,18 @@ export class SwipeLiveSfuService {
     await this.capacity.syncRoom({ ...seats, kind: 'LIVE_VIEWER', present: [...stay] });
     // A Live has no limit of duration: whoever is in the room keeps their seat, the host too.
     const here = host ? [host.identity, ...stay] : [...stay];
-    for (const identity of await this.capacity.renew(row.id, here, until)) {
+    const without = await this.capacity.renew(row.id, here, until);
+    for (const identity of without) {
       // They are in already: with the budget full they stay, and the next round asks again.
       const kind = identity === host?.identity ? 'LIVE_PUBLISHER' : 'LIVE_VIEWER';
       if (await this.capacity.reserve(row.id, identity, kind, now)) {
         await this.capacity.confirmJoined(row.id, identity, until, now);
       }
+    }
+    // It ended meanwhile: that is why nobody had a seat. The end writes the row before it releases,
+    // so either this sees it or its own release comes after these seats.
+    if (without.length > 0 && !(await this.repository.activeSfuStream(row.id))) {
+      await this.capacity.releaseRoom(row.id, now);
     }
     return { changed: to !== null, row };
   }

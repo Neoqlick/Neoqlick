@@ -41,6 +41,12 @@ export type LiveConnection = {
 const REASON_WAIT_MS = 2_000;
 /** The tries start again from the first wait only after all has worked this long. */
 const STABLE_MS = 10_000;
+/**
+ * The server says something every 5 seconds. A socket silent this long is dead, although a phone that
+ * lost its network for a while may never be told: the person would not count, nor get any comment.
+ */
+const CHAT_SILENCE_MS = 15_000;
+const CHAT_CHECK_MS = 5_000;
 
 export function connectLive(options: LiveConnectionOptions): LiveConnection {
   const restart = createRestartBackoff();
@@ -181,6 +187,16 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     const ws = new WebSocket(options.socketUrl);
     socket = ws;
     old?.close();
+    let heardAt: number | null = null;
+    const check = setInterval(() => {
+      if (socket !== ws) clearInterval(check);
+      else if (heardAt !== null && Date.now() - heardAt > CHAT_SILENCE_MS) {
+        clearInterval(check);
+        socket = null;
+        ws.close();
+        lost('chat');
+      }
+    }, CHAT_CHECK_MS);
     ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket }));
     ws.onmessage = (event) => {
       if (over || socket !== ws) return;
@@ -190,6 +206,12 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
       } catch {
         return;
       }
+      if (message.type === 'beat') {
+        // From the first one on: an API from before does not send them.
+        heardAt = Date.now();
+        return;
+      }
+      if (heardAt !== null) heardAt = Date.now();
       if (message.type === 'ended') {
         end('ended');
         return;
@@ -206,6 +228,7 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
       options.onMessage(message);
     };
     ws.onclose = (event) => {
+      clearInterval(check);
       if (over || socket !== ws) return;
       socket = null;
       if (!isRecoverableLiveClose(event.code)) {

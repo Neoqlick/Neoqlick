@@ -497,7 +497,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
           this.sfu.silentFor(now) >= SFU_SILENCE_MS &&
           nowMs - gone >= SFU_SILENCE_MS
         ) {
-          await this.endStreamSafely(row.id, 'host-left', { now });
+          await this.endStreamSafely(row.id, 'host-left', { endReason: 'host-left', now });
         }
         continue;
       }

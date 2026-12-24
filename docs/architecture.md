@@ -1166,7 +1166,8 @@ Restart: an API deploy keeps the media; the WebSocket closes with 1012 and clien
 | | `end` | Host only: ends the Live |
 | server to client | `ready` | Host: `{ role: 'host', selfId, viewers: [{ viewerId, nickname, verified }] }`. Viewer: `{ role: 'viewer', selfId, viewerCount, hostOnline }` |
 | | `viewer-joined`, `viewer-left` | To the host: `{ viewerId, nickname, verified }` and `{ viewerId }`. When the host (re)authenticates, the server **replays one `viewer-joined` for each viewer already in the room, after `ready`**; the website treats a repeat of a viewer it already has as harmless |
-| | `viewers` | The count (viewers) and the count plus list (host), at once with every join and leave (owner, 2026-12-24); above 20 viewers those of the same 100 ms share one message. Someone who closes the page leaves at once; someone whose phone or network is gone answers no ping and is taken out after 5 to 10 seconds. The stored count, which the list of Lives shows, is written with each change, one write at a time |
+| | `viewers` | The count (viewers) and the count plus list (host), at once with every join and leave (owner, 2026-12-24); above 20 viewers those of the same 100 ms share one message, and the host's list comes at most once a second (a message in between has the count alone). Someone who closes the page leaves at once; someone whose phone or network is gone answers no ping and is taken out after 5 to 10 seconds. The stored count, which the list of Lives shows, is written with each change, one write at a time |
+| | `beat` | Every 5 seconds, so the page knows its socket works: 15 seconds without a word and it asks for a new ticket |
 | | `signal { from, data }` | Relayed signaling |
 | | `comment { id, from: { nickname, verified, isHost }, text, at }`, `react { id, from, kind }` | To everyone in the room |
 | | `kicked` | To a removed viewer, before the close (4003) |
