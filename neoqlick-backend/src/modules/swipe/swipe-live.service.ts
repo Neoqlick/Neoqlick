@@ -887,7 +887,12 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     // A practice is not counted: nobody saw it.
     if (!input.practice) void this.metrics.record('live.started', now);
     const loaded = await this.repository.findActiveById(result.stream.id, user.id);
-    if (!loaded) throw notFound();
+    if (!loaded) {
+      // Another start of the host replaced this practice before its seat and room were made: whoever
+      // deleted it found no room to close, so it is closed here.
+      if (input.practice) await this.closeStreamRoom(result.stream.id, 'replaced', true);
+      throw notFound();
+    }
     return toCard(loaded, user.id, false);
   }
 

@@ -518,12 +518,14 @@ describe('A practice Live (e2e)', () => {
       ]);
       const after = await row(id);
       // Go won (the end then wrote the Live, which is theirs to end), or the end won (the practice
-      // is gone and go found nothing): never a mix.
+      // is gone and go found nothing): never a mix. Go may also win and find its Live already ended
+      // when it reads the card: a 404 over an ended row.
       const outcome =
         went.status === 200
           ? { winner: 'go', row: after?.status, end: ended.status }
-          : { winner: 'end', row: after, go: went.status };
+          : { winner: after ? 'both' : 'end', row: after?.status ?? null, go: went.status };
       expect([
+        { winner: 'both', row: 'ENDED', go: 404 },
         { winner: 'go', row: 'ENDED', end: 204 },
         { winner: 'end', row: null, go: 404 },
       ]).toContainEqual(outcome);

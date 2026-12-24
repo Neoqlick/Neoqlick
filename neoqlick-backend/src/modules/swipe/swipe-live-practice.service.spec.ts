@@ -234,6 +234,16 @@ describe('starting a practice', () => {
     expect(recorded(t)).toEqual([]);
   });
 
+  it('a practice that another start replaced meanwhile closes the room it has just made', async () => {
+    const t = setup();
+    t.repository.findActiveById.mockResolvedValue(null);
+    await expect(t.service.start(user, practiceInput, NOW)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(t.sfu.closeRoom).toHaveBeenCalledExactlyOnceWith(ID, { sfu: true });
+    expect(t.order.indexOf('ensure')).toBeLessThan(t.order.indexOf(`close:${ID}:told:start`));
+  });
+
   it('a reload meets no LIVE_ACTIVE: two practices in a row are two starts that succeed', async () => {
     const t = setup();
     await t.service.start(user, practiceInput, NOW);

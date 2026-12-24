@@ -239,10 +239,10 @@ export function LiveStudio({
   }
 
   function handleMessage(msg: Record<string, unknown>) {
-    // The API puts the host in the room and then reads the status, so a `ready` can be older than
-    // the answer of "Go live": only a page that still believes in the practice listens to it.
+    // A Live never goes back to a practice, so `practice: false` is never old and always final. A
+    // `ready` with `practice: true` can be older than the answer of "Go live": it changes nothing.
     if (msg.type === 'live') settleLive();
-    else if (msg.type === 'ready' && msg.practice === false && phaseRef.current === 'practice') {
+    else if (msg.type === 'ready' && msg.practice === false && phaseRef.current !== 'live') {
       settleLive();
     }
     handleRoom(msg);
@@ -360,7 +360,12 @@ export function LiveStudio({
     }
     setError(null);
     setPhase('going');
-    const result = await goAction(locale, stream.id);
+    // With no network the action rejects: it is an answer that was lost, as an error is.
+    const result = await goAction(locale, stream.id).catch(() => ({
+      ok: false as const,
+      gone: false,
+      message: tRef.current('errors.generic'),
+    }));
     if (unmountedRef.current || phaseNow() === 'live') return;
     if (result.ok) {
       settleLive(result.stream);
@@ -381,7 +386,8 @@ export function LiveStudio({
    */
   async function confirmRoom() {
     if (!stream) return;
-    const card = (await cardAction?.(stream.id)) ?? { ok: false as const, gone: false };
+    const lost = { ok: false as const, gone: false };
+    const card = (await cardAction?.(stream.id).catch(() => lost)) ?? lost;
     if (unmountedRef.current || phaseNow() === 'live') return;
     if (card.ok) {
       if (card.stream.practice === true) setPhase('practice');

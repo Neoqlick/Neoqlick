@@ -47,7 +47,7 @@ export class SwipeLiveController {
   /** The host's practice becomes the Live (their consent is the setup's own); 404 for anyone else. */
   @Post('live/:id/go')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   go(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,

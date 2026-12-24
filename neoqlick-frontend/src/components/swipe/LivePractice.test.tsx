@@ -357,6 +357,36 @@ describe('"Go live"', () => {
     expect(text()).not.toContain('practice.nobody');
   });
 
+  it('asks for the card when the network drops and the request rejects', async () => {
+    await practise();
+    go.mockRejectedValue(new TypeError('Failed to fetch'));
+    card.mockResolvedValue({ ok: true, stream: CARD });
+    await press(byName('practice.goLive'));
+    expect(card).toHaveBeenCalledExactlyOnceWith(ID);
+    expect(host.querySelector('[class*="liveBadge"]')).not.toBeNull();
+  });
+
+  it('is not stuck when both requests are lost: it can be pressed again, and the next "ready" tells the truth', async () => {
+    await practise();
+    go.mockRejectedValue(new TypeError('Failed to fetch'));
+    card.mockRejectedValue(new TypeError('Failed to fetch'));
+    await press(byName('practice.goLive'));
+    expect(text()).not.toContain('practice.nobody');
+    expect(text()).toContain('Swipe.live.errors.generic');
+    expect(byName('practice.goLive')!.hasAttribute('disabled')).toBe(false);
+    await say({ type: 'ready', practice: false, viewers: [] });
+    expect(host.querySelector('[class*="liveBadge"]')).not.toBeNull();
+    expect(byName('viewer.leave')).toBeDefined();
+  });
+
+  it('hears that it is on air from a "ready" while the answer of "Go live" has not come', async () => {
+    await practise();
+    go.mockReturnValue(new Promise(() => {}));
+    await press(byName('practice.goLive'));
+    await say({ type: 'ready', practice: false, viewers: [] });
+    expect(host.querySelector('[class*="liveBadge"]')).not.toBeNull();
+  });
+
   it('takes a 404 for a practice that has ended', async () => {
     await practise();
     go.mockResolvedValue({ ok: false, message: 'x', gone: true });

@@ -898,7 +898,11 @@ test('a practice is seen by nobody, and "Go live" puts the same picture on air f
         .getByRole('dialog', { name: 'Más' })
         .getByRole('button', { name: 'Ensayo' })
         .click();
-      await expect(hostPage.getByText('Nadie puede verte')).toBeVisible();
+      // The browser's fake microphone beeps between silences and the machine may be slow: the line
+      // may already say one of its other two things.
+      await expect(hostPage.locator('[data-live-top] output')).toHaveText(
+        /^(Nadie puede verte|Conexión débil|Sin sonido)$/,
+      );
       await expect(hostPage.locator('[data-live-controls] button')).toHaveCount(3);
       // The close button on top is the one way out, and the red one is not there.
       await expect(hostPage.getByRole('button', { name: 'Terminar el ensayo' })).toBeVisible();
