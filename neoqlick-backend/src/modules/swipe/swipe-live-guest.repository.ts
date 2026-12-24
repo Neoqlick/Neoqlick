@@ -109,9 +109,15 @@ export async function guestsForSnapshot(
   const rows = await db.swipeLiveGuest.findMany({
     where: {
       streamId,
-      // A turn that was refused never reached the screen.
-      OR: [{ endedAt: null }, { endedAt: { gte: new Date(now.getTime() - windowMs) } }],
-      NOT: { endCause: 'REFUSED' },
+      // A turn that was refused never reached the screen. (An open turn has no cause, and in SQL a
+      // null is not "different from REFUSED": the open ones are asked for apart.)
+      OR: [
+        { endedAt: null },
+        {
+          endedAt: { gte: new Date(now.getTime() - windowMs) },
+          endCause: { not: 'REFUSED' },
+        },
+      ],
     },
     orderBy: [{ startedAt: 'asc' }, { slot: 'asc' }],
     select: { ...OPEN_SELECT, endedAt: true },

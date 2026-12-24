@@ -567,6 +567,15 @@ describe('Guests of a Swipe Live (e2e)', () => {
       guests: [expect.objectContaining({ userId: ana.member.id, nickname: ana.member.nickname })],
     });
 
+    // The turn under way is in the export too, with no end yet.
+    const during = await request(server())
+      .get('/v1/auth/me/export')
+      .set(ana.member.auth)
+      .expect(200);
+    expect(during.body.swipe.liveGuestTurns).toEqual([
+      expect.objectContaining({ liveId: id, cause: null, end: null }),
+    ]);
+
     ana.send({ type: 'guest-back' });
     await vi.waitFor(async () => expect((await rowOf(id, ana.member.id)).endCause).toBe('LEFT'));
     const exported = await request(server())

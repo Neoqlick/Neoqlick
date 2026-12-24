@@ -579,7 +579,7 @@ describe('SwipeLiveGuestService: nobody on camera without an open turn', () => {
 });
 
 describe('SwipeLiveGuestService: the list kept for the room', () => {
-  it("a read that began before a change is not kept; the next read is the database's", async () => {
+  it('a read that began before a change is neither kept nor given: it reads again', async () => {
     const t = setup([guest('ana')]);
     const gate: { release: (list: OpenGuest[]) => void } = { release: () => undefined };
     t.repository.open.mockImplementationOnce(
@@ -589,8 +589,7 @@ describe('SwipeLiveGuestService: the list kept for the room', () => {
     // A turn ends while the slow read is under way.
     await t.service.endTurn(STREAM, 'ana', 'left', NOW);
     gate.release([guest('ana')]);
-    expect(await slow).toEqual([guest('ana')]);
-    // The old list was not kept: this one asks again.
+    expect(await slow).toEqual([]);
     expect(await t.service.current(STREAM)).toEqual([]);
   });
 

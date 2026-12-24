@@ -106,21 +106,20 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
 
   /**
    * The same for the room: kept until the next change. A read is kept only if nothing changed while
-   * it ran (a list read before a change would be the old one for good), and never for a Live that is
-   * over.
+   * it ran (a list read before a change would be the old one for good; it is read again), and never
+   * for a Live that is over.
    */
   async current(streamId: string): Promise<OpenGuest[]> {
     const cached = this.cache.get(streamId);
     if (cached) return cached;
-    const version = this.versions.get(streamId) ?? 0;
-    const fresh = await this.repository.open(streamId);
-    if (
-      (this.over.get(streamId) ?? 0) <= Date.now() &&
-      (this.versions.get(streamId) ?? 0) === version
-    ) {
-      this.cache.set(streamId, fresh);
+    for (let attempt = 1; ; attempt += 1) {
+      const version = this.versions.get(streamId) ?? 0;
+      const fresh = await this.repository.open(streamId);
+      const same = (this.versions.get(streamId) ?? 0) === version;
+      if (same && (this.over.get(streamId) ?? 0) <= Date.now()) this.cache.set(streamId, fresh);
+      // An old list is not given either: a slow message with it could arrive after the new one.
+      if (same || attempt === 3) return fresh;
     }
-    return fresh;
   }
 
   /** The people on camera changed: the kept list goes and older reads are not kept. */

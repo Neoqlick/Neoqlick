@@ -579,7 +579,8 @@ export class AccountRepository {
       // The turns the person was on camera next to a host: who and when, nothing of the picture or the
       // voice. A turn that was refused never reached the screen and is left out.
       p.swipeLiveGuest.findMany({
-        where: { userId, NOT: { endCause: 'REFUSED' } },
+        // An open turn has no cause, and in SQL a null is not "different from REFUSED".
+        where: { userId, OR: [{ endCause: null }, { endCause: { not: 'REFUSED' } }] },
         orderBy: { startedAt: 'asc' },
         select: { streamId: true, startedAt: true, endedAt: true, endCause: true },
       }),
