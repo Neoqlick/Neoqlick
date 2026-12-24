@@ -1,0 +1,53 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+
+/** The hidden words of a host: only these queries touch the table, and each is of one account. */
+@Injectable()
+export class SwipeLiveHiddenWordsRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findProfile(userId: string) {
+    return this.prisma.swipeProfile.findUnique({ where: { userId } });
+  }
+
+  /** One page by id: a deleted word never shifts a page, and nobody else's word is ever in it. */
+  page(userId: string, after: string | undefined, take: number) {
+    return this.prisma.swipeLiveHiddenWord.findMany({
+      where: { userId, ...(after === undefined ? {} : { id: { gt: after } }) },
+      orderBy: { id: 'asc' },
+      take,
+      select: { id: true, word: true },
+    });
+  }
+
+  /** The words are kept once per key: a key that is there already changes nothing. */
+  async addAll(userId: string, entries: readonly { word: string; key: string }[]): Promise<void> {
+    if (entries.length === 0) return;
+    await this.prisma.swipeLiveHiddenWord.createMany({
+      data: entries.map(({ word, key }) => ({ userId, word, key })),
+      skipDuplicates: true,
+    });
+  }
+
+  /** Only the caller's own: someone else's id, or one that is gone, deletes nothing. */
+  async removeOwn(userId: string, id: string): Promise<void> {
+    await this.prisma.swipeLiveHiddenWord.deleteMany({ where: { id, userId } });
+  }
+
+  async hasAny(userId: string): Promise<boolean> {
+    const row = await this.prisma.swipeLiveHiddenWord.findFirst({
+      where: { userId },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  /** Whether one of these keys is a word of the person: one query on the unique index. */
+  async hasAnyKey(userId: string, keys: readonly string[]): Promise<boolean> {
+    const row = await this.prisma.swipeLiveHiddenWord.findFirst({
+      where: { userId, key: { in: [...keys] } },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+}

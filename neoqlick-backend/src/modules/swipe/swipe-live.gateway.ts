@@ -27,6 +27,7 @@ import {
 } from './swipe-live.rules.js';
 import { liveWsClientMessageSchema, type LiveWsClientMessage } from './swipe-live.schemas.js';
 import { LIVE_STAGE_PROTOCOL_VERSION } from './swipe-live-guest.rules.js';
+import { SwipeLiveHiddenWordsService } from './swipe-live-hidden-words.service.js';
 import {
   isGuestMessage,
   StageError,
@@ -107,6 +108,26 @@ interface LiveConnection {
   admitted: boolean;
 }
 
+/** A comment as it arrived: its id, author and time are fixed then, whenever it is delivered. */
+interface NewComment {
+  id: string;
+  from: CommentAuthor['from'];
+  text: string;
+  at: string;
+}
+
+/**
+ * What kind of fault this was, never its message: a database error carries the query's values, and
+ * here those are made of a comment's text.
+ */
+function errorKind(error: unknown): string {
+  if (error instanceof Error) {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === 'string' ? `${error.name} ${code}` : error.name;
+  }
+  return 'unknown';
+}
+
 /** A comment on one line of the room: who wrote it, kept to filter the pin by block. */
 interface CommentAuthor {
   userId: string;
@@ -147,6 +168,16 @@ interface LiveRoom {
   /** Who wrote each of the lines in `transcript`, by comment id. */
   authors: Map<string, CommentAuthor>;
   pinned: PinnedComment | null;
+  /**
+   * The host may have hidden words. True until it is read once the room exists, if that read fails,
+   * and from any addition of the host's on; a removal never sets it to false. While false no comment
+   * costs a query.
+   */
+  hostHasWords: boolean;
+  /** Counts the additions of the host's: a read that began before one never lowers the flag. */
+  wordsAdded: number;
+  /** The comments of an author still being checked, by account: the last one's turn is the tail. */
+  checking: Map<string, Promise<void>>;
   /** The host's switch, stored with the row. */
   commentsOn: boolean;
   /** The comments switch is being written: the write under way ends with the last value. */
@@ -179,6 +210,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     private readonly config: AppConfigService,
     private readonly live: SwipeLiveService,
     private readonly stage: SwipeLiveStageService,
+    private readonly hiddenWords: SwipeLiveHiddenWordsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -192,6 +224,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       rooms: () => this.roomSummaries(),
       dropViewers: (userIds, reason) => this.dropViewers(userIds, reason),
     });
+    this.hiddenWords.onAdded((userId) => this.hostAddedWords(userId));
     this.stage.attach({
       room: (streamId) => {
         const room = this.rooms.get(streamId);
@@ -472,12 +505,16 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           transcript: [],
           authors: new Map(),
           pinned: null,
+          hostHasWords: true,
+          wordsAdded: 0,
+          checking: new Map(),
           commentsOn,
           commentsStoring: false,
           hearts: new Map(),
           joinsWaiting: [],
         };
         this.rooms.set(payload.streamId, room);
+        this.readHostWords(room);
       }
 
       if (payload.role === 'host') {
@@ -671,15 +708,105 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       verified: conn.session.verified,
       isHost: conn.session.role === 'host',
     };
-    const entry: LiveTranscriptLine = { id, from: conn.session.nickname, text, at };
+    const userId = conn.session.userId;
+    // The host's own comments are never filtered. For anybody else the comment waits for the check
+    // only if the host may have words, or an earlier comment of the same author still waits: the
+    // order of one author's comments never changes, and a host with no words costs no query.
+    if (from.isHost || (!room.hostHasWords && !room.checking.has(userId))) {
+      this.deliverComment(room, conn, { id, from, text, at }, false);
+      return;
+    }
+    const previous = room.checking.get(userId) ?? Promise.resolve();
+    const turn: Promise<void> = previous
+      .then(() => this.checkComment(room, conn, { id, from, text, at }))
+      .catch((error: unknown) => {
+        this.logger.error(`Swipe Live comment check failed: ${errorKind(error)}`);
+      })
+      .finally(() => {
+        if (room.checking.get(userId) === turn) room.checking.delete(userId);
+      });
+    room.checking.set(userId, turn);
+  }
+
+  /**
+   * One comment after its turn: looks for the host's hidden words (if the host may have any), then
+   * checks again what can have changed during the wait, and delivers it. If the words cannot be read
+   * the comment reaches only its author. Nothing here ever logs the text.
+   */
+  private async checkComment(
+    room: LiveRoom,
+    conn: LiveConnection,
+    comment: NewComment,
+  ): Promise<void> {
+    let hidden = false;
+    if (room.hostHasWords) {
+      try {
+        hidden = await this.hiddenWords.matches(room.hostUserId, comment.text);
+      } catch (error) {
+        hidden = true;
+        this.logger.warn(`Swipe Live hidden words could not be read: ${errorKind(error)}`);
+      }
+    }
+    // After the wait: the room still exists, the author is still in it (not gone, kicked or blocked
+    // by the host, whose block removes them) and the host's switch still allows comments. Blocks
+    // between people are read now, by the delivery, not as they were when the comment arrived.
+    if (this.rooms.get(room.streamId) !== room) return;
+    if (room.viewers.get(conn.id) !== conn || !conn.admitted || !conn.session) return;
+    if (room.kickedUsers.has(conn.session.userId)) return;
+    if (!room.commentsOn) {
+      this.send(conn, { type: 'error', code: 'COMMENTS_OFF' });
+      return;
+    }
+    this.deliverComment(room, conn, comment, hidden);
+  }
+
+  /**
+   * Keeps the comment among the last lines and tells the room, or, if it is hidden, tells only its
+   * author, as sent: it is not kept, so it cannot be pinned, reported as a comment or read later.
+   */
+  private deliverComment(
+    room: LiveRoom,
+    conn: LiveConnection,
+    comment: NewComment,
+    hidden: boolean,
+  ): void {
+    const { id, from, text, at } = comment;
+    const message = { type: 'comment', id, from, text, at };
+    if (hidden) {
+      this.send(conn, message);
+      return;
+    }
+    if (!conn.session) return;
+    const entry: LiveTranscriptLine = { id, from: from.nickname, text, at };
     room.transcript.push(entry);
     room.authors.set(id, { userId: conn.session.userId, from });
     if (room.transcript.length > LIVE_TRANSCRIPT_MAX) {
       const dropped = room.transcript.shift();
       if (dropped?.id) room.authors.delete(dropped.id);
     }
+    this.broadcastRoom(room, conn, message);
+  }
 
-    this.broadcastRoom(room, conn, { type: 'comment', id, from, text, at });
+  /** Whether the host has words, read once the room exists; a failed read leaves it true. */
+  private readHostWords(room: LiveRoom): void {
+    const added = room.wordsAdded;
+    this.background('hidden words read', async () => {
+      try {
+        const has = await this.hiddenWords.hasAny(room.hostUserId);
+        if (room.wordsAdded === added) room.hostHasWords = has;
+      } catch (error) {
+        this.logger.warn(`Swipe Live hidden words could not be read: ${errorKind(error)}`);
+      }
+    });
+  }
+
+  /** A host added words: their rooms look from the next comment on. */
+  private hostAddedWords(userId: string): void {
+    for (const room of this.rooms.values()) {
+      if (room.hostUserId !== userId) continue;
+      room.wordsAdded += 1;
+      room.hostHasWords = true;
+    }
   }
 
   /** What `ready` adds for a page of protocol 2: the version, the pin (as this person may see it), the switch. */
