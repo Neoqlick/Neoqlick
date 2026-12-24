@@ -323,22 +323,47 @@ export class SwipeLiveSfuService {
     await this.capacity.release(streamId, identity, now);
   }
 
+  // ---- Moderators ----------------------------------------------------------------------------------
+
+  moderatorsOf(streamId: string): Promise<string[]> {
+    return this.repository.moderatorsOf(streamId);
+  }
+
+  nameModerator(streamId: string, userId: string, now = new Date()): Promise<boolean> {
+    return this.repository.nameModerator(streamId, userId, now);
+  }
+
+  unnameModerator(streamId: string, userId: string): Promise<void> {
+    return this.repository.unnameModerator(streamId, userId);
+  }
+
   /** K10: a block between the host and a person takes the person out of the host's rooms. */
   async onBlock(a: string, b: string): Promise<void> {
     for (const [hostId, userId] of [
       [a, b],
       [b, a],
     ] as const) {
-      for (const row of await this.repository.attendanceWithHost(hostId, userId)) {
-        await this.expel(row);
+      // Started first, awaited after: a failure of one must not skip the other.
+      const cleared = this.repository.clearModeratorsWithHost(hostId, userId);
+      try {
+        for (const row of await this.repository.attendanceWithHost(hostId, userId)) {
+          await this.expel(row);
+        }
+      } finally {
+        await cleared;
       }
     }
   }
 
   /** K10: a person out of standing leaves every room they are in. */
   async removeUser(userId: string): Promise<void> {
-    for (const row of await this.repository.attendanceOfUser(userId)) {
-      await this.expel(row);
+    const cleared = this.repository.clearModeratorsOfUser(userId);
+    try {
+      for (const row of await this.repository.attendanceOfUser(userId)) {
+        await this.expel(row);
+      }
+    } finally {
+      await cleared;
     }
   }
 

@@ -33,6 +33,7 @@ import { SwipeLiveHiddenWordsService } from './swipe-live-hidden-words.service.j
 import { SwipeLiveGateway } from './swipe-live.gateway.js';
 import { SwipeLiveGuestRepository } from './swipe-live-guest.repository.js';
 import { SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import { SwipeLiveRoomService } from './swipe-live-room.service.js';
 import { SwipeLiveStageService } from './swipe-live-stage.service.js';
 import { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
@@ -98,6 +99,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeLiveHiddenWordsService,
     SwipeLiveHiddenWordsRepository,
     SwipeLiveStageService,
+    SwipeLiveRoomService,
     SwipeLiveSfuService,
     SwipeLiveSfuRepository,
     SwipeLiveStartService,

@@ -1600,6 +1600,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           liveId: input.liveId,
           reason: input.reason,
           details: input.details || null,
+          ...(input.commentId ? { commentId: input.commentId } : {}),
         },
         now,
       );

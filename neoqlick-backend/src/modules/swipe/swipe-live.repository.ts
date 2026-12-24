@@ -24,7 +24,15 @@ export interface LiveTranscriptLine {
   from: string;
   text: string;
   at: string;
+  /** A question the host showed on screen, not a comment: no pin, no report of a comment names it. */
+  question?: true;
 }
+
+/** Whether a stored snapshot is of a moderator's report of a comment. */
+export const hasCommentId = (snapshot: unknown): boolean =>
+  typeof snapshot === 'object' &&
+  snapshot !== null &&
+  typeof (snapshot as { commentId?: unknown }).commentId === 'string';
 
 export interface LiveReportSnapshot {
   streamId: string;
@@ -37,6 +45,8 @@ export interface LiveReportSnapshot {
   endedLive?: boolean;
   /** The people on camera when it was made and in the 30 minutes before (absent before guests existed). */
   guests?: { userId: string; nickname: string; from: string; to: string | null }[];
+  /** A moderator's report of this comment line (the team's page marks it). */
+  commentId?: string;
 }
 
 /**
@@ -588,12 +598,17 @@ export class SwipeLiveRepository {
       details: string | null;
       transcript: LiveTranscriptLine[];
       mayEnd: boolean;
+      /** A moderator's report of a comment: the line and its author (the person reported). */
+      comment?: { id: string; authorId: string };
     },
     now: Date,
   ): Promise<{
     report: SwipeReport;
     hostId: string;
     hostNickname: string;
+    /** Who the report is about: the host, or the author of the comment. */
+    reportedId: string;
+    reportedNickname: string;
     ended: boolean;
     /** The Live goes on after this report. */
     onAir: boolean;
@@ -607,7 +622,13 @@ export class SwipeLiveRepository {
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
         await lockPair(tx, input.reporterId, initial.hostId);
+        // A report of a comment is also about its author: their pair, then the accounts (the one order).
+        const authorId = input.comment?.authorId;
+        const alsoAuthor = authorId !== undefined && authorId !== initial.hostId;
+        if (alsoAuthor) await lockPair(tx, input.reporterId, authorId);
         if (!(await lockAccounts(tx, input.reporterId, initial.hostId))) return null;
+        // A deleted author has no account to report: the same 404 as a comment that is not there.
+        if (alsoAuthor && !(await lockAccounts(tx, input.reporterId, authorId))) return null;
         await tx.$queryRaw`SELECT 1 FROM swipe_live_streams WHERE id = ${input.streamId}::uuid FOR UPDATE`;
 
         const stream = await tx.swipeLiveStream.findUnique({
@@ -627,7 +648,7 @@ export class SwipeLiveRepository {
 
         const hostNickname = stream.host.swipeProfile?.nickname ?? '—';
         let ending = false;
-        if (input.mayEnd) {
+        if (input.mayEnd && !input.comment) {
           // Only the rows the rule reads: this reporter's dismissed reports on any Live of this
           // host, and every dismissed report on this Live. Both sets are small and complete.
           const dismissed = await tx.swipeReport.findMany({
@@ -643,11 +664,15 @@ export class SwipeLiveRepository {
             select: { reporterId: true, reason: true, liveSnapshot: true },
           });
           const history = reportHistory(
-            dismissed.map((row) => ({
-              reporterId: row.reporterId,
-              reason: row.reason,
-              sameCase: (row.liveSnapshot as { streamId?: unknown } | null)?.streamId === stream.id,
-            })),
+            // A report of a comment is a report of that person's line, not of the Live.
+            dismissed
+              .filter((row) => !hasCommentId(row.liveSnapshot))
+              .map((row) => ({
+                reporterId: row.reporterId,
+                reason: row.reason,
+                sameCase:
+                  (row.liveSnapshot as { streamId?: unknown } | null)?.streamId === stream.id,
+              })),
             input.reporterId,
             input.reason,
           );
@@ -663,12 +688,23 @@ export class SwipeLiveRepository {
           transcript: input.transcript,
           endedLive: ending,
           guests: await guestsForSnapshot(tx, stream.id, now, LIVE_REPORT_WINDOW_MS),
+          ...(input.comment ? { commentId: input.comment.id } : {}),
         };
+        const reportedId = input.comment?.authorId ?? stream.hostId;
+        const reportedNickname =
+          reportedId === stream.hostId
+            ? hostNickname
+            : ((
+                await tx.swipeProfile.findUnique({
+                  where: { userId: reportedId },
+                  select: { nickname: true },
+                })
+              )?.nickname ?? '—');
 
         const report = await tx.swipeReport.create({
           data: {
             reporterId: input.reporterId,
-            reportedId: stream.hostId,
+            reportedId,
             about: 'LIVE',
             reason: input.reason,
             details: input.details,
@@ -693,7 +729,15 @@ export class SwipeLiveRepository {
         }
 
         const onAir = stream.status === 'LIVE' && !ended;
-        return { report, hostId: stream.hostId, hostNickname, ended, onAir };
+        return {
+          report,
+          hostId: stream.hostId,
+          hostNickname,
+          reportedId,
+          reportedNickname,
+          ended,
+          onAir,
+        };
       }),
     );
   }

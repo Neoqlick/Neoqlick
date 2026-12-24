@@ -60,6 +60,8 @@ function setup(over: { configured?: boolean } = {}) {
     attendanceOfUser: vi.fn(
       async (_userId: string) => [] as { streamId: string; identity: string }[],
     ),
+    clearModeratorsWithHost: vi.fn(async (_hostId: string, _userId: string) => undefined),
+    clearModeratorsOfUser: vi.fn(async (_userId: string) => undefined),
     identityOwner: vi.fn(
       async () => null as { userId: string; hostId: string; role?: string } | null,
     ),
@@ -394,6 +396,20 @@ describe('SwipeLiveSfuService moderation (K9 to K11)', () => {
     expect(t.repository.attendanceWithHost).toHaveBeenCalledWith(HOST, VIEWER);
     expect(t.repository.attendanceWithHost).toHaveBeenCalledWith(VIEWER, HOST);
     expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', expect.anything());
+  });
+
+  it('M1: a block with the host clears the moderator role, in both directions, even if reading the rooms fails', async () => {
+    const t = setup();
+    t.repository.attendanceWithHost.mockRejectedValueOnce(new Error('database down'));
+    await expect(t.service.onBlock(VIEWER, HOST)).rejects.toThrow('database down');
+    expect(t.repository.clearModeratorsWithHost).toHaveBeenCalledWith(VIEWER, HOST);
+  });
+
+  it('M2: a lost standing clears the moderator role of every Live of the person', async () => {
+    const t = setup();
+    t.repository.attendanceOfUser.mockResolvedValue([{ streamId: ROOM, identity: 'v_a' }]);
+    await t.service.removeUser(VIEWER);
+    expect(t.repository.clearModeratorsOfUser).toHaveBeenCalledWith(VIEWER);
   });
 
   it('K10: a person out of standing leaves every room', async () => {

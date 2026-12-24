@@ -275,6 +275,8 @@ export const reportSchema = z
     flashId: z.uuid().optional(),
     availabilityId: z.uuid().optional(),
     liveId: z.uuid().optional(),
+    /** A comment of that Live (a moderator's report of it): only with `liveId`. */
+    commentId: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1000).optional(),
     /** Optional "Also block this person" for Flash, Now and Live reports; unticked by default. */
@@ -289,7 +291,10 @@ export const reportSchema = z
         (value.liveId ? 1 : 0) ===
       1,
     { message: 'Report a photo, a match, a Flash, a Now card or a Live stream, one of them' },
-  );
+  )
+  .refine((value) => value.commentId === undefined || value.liveId !== undefined, {
+    message: 'A comment is reported with its Live stream',
+  });
 export type ReportInput = z.infer<typeof reportSchema>;
 
 /** `:username` of a profile page: any text of a sane size; what is no name is a 404 like any other. */

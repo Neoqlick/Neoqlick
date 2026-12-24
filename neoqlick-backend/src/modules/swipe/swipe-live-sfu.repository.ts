@@ -272,9 +272,55 @@ export class SwipeLiveSfuRepository {
     if (!row) return null;
     await this.prisma.swipeLiveAttendance.update({
       where: { streamId_userId: { streamId, userId } },
-      data: { kickedAt: now, connected: false },
+      // A removed person is no moderator: the role goes in the same write.
+      data: { kickedAt: now, connected: false, moderatorAt: null },
     });
     return row.identity;
+  }
+
+  /** The people the host named moderators of this Live, who were not removed. */
+  async moderatorsOf(streamId: string): Promise<string[]> {
+    const rows = await this.prisma.swipeLiveAttendance.findMany({
+      where: { streamId, moderatorAt: { not: null }, kickedAt: null },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
+  }
+
+  /**
+   * The naming: one conditional write, for a person who was not removed from a Live that is on air.
+   * False when nothing changed (removed, no row, over).
+   */
+  async nameModerator(streamId: string, userId: string, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.swipeLiveAttendance.updateMany({
+      where: { streamId, userId, kickedAt: null, stream: { status: 'LIVE' } },
+      data: { moderatorAt: now },
+    });
+    return count > 0;
+  }
+
+  /** The unnaming (also the undoing of a naming that did not take effect). */
+  async unnameModerator(streamId: string, userId: string): Promise<void> {
+    await this.prisma.swipeLiveAttendance.updateMany({
+      where: { streamId, userId, moderatorAt: { not: null } },
+      data: { moderatorAt: null },
+    });
+  }
+
+  /** A block between the host and a person: the person is a moderator of none of the host's Lives. */
+  async clearModeratorsWithHost(hostId: string, userId: string): Promise<void> {
+    await this.prisma.swipeLiveAttendance.updateMany({
+      where: { userId, moderatorAt: { not: null }, stream: { hostId } },
+      data: { moderatorAt: null },
+    });
+  }
+
+  /** A person who lost their standing is a moderator of no Live. */
+  async clearModeratorsOfUser(userId: string): Promise<void> {
+    await this.prisma.swipeLiveAttendance.updateMany({
+      where: { userId, moderatorAt: { not: null } },
+      data: { moderatorAt: null },
+    });
   }
 
   /** Whether the person was removed from this Live. */
