@@ -109,6 +109,75 @@ export interface LiveRowAny {
   sfuRoom: string | null;
 }
 
+/** What the room counted since it last wrote: increments, never totals. */
+export interface LiveCounts {
+  hearts: number;
+  comments: number;
+}
+
+export const NO_COUNTS: LiveCounts = { hearts: 0, comments: 0 };
+
+/**
+ * Runs one write of the summary under a savepoint of the ending transaction: if it fails the
+ * transaction goes on and the Live still ends (the summary is never worth a Live that cannot end).
+ */
+async function guarded(
+  tx: Prisma.TransactionClient,
+  write: () => Promise<unknown>,
+): Promise<boolean> {
+  await tx.$executeRaw`SAVEPOINT live_summary`;
+  try {
+    await write();
+    await tx.$executeRaw`RELEASE SAVEPOINT live_summary`;
+    return true;
+  } catch {
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT live_summary`;
+    return false;
+  }
+}
+
+/**
+ * The numbers of the summary that the end writes, in the transaction that ends the Live. People who
+ * really connected: an event of the SFU was applied to the identity (`event_at`) or the minute
+ * reconcile saw them in the room (`connected`); a ticket nobody used is neither, the host is left
+ * out, and a person who was removed after they came still counts (they came). A guest is one row
+ * with the person's viewer row, so counts once. New matches: those with the host on either side made
+ * from the moment the Live started (a practice that went on air starts then) to its end. The room's
+ * increments are added in a write of their own; the answer says whether they were kept.
+ */
+export async function writeEndTally(
+  tx: Prisma.TransactionClient,
+  id: string,
+  endedAt: Date,
+  counts: LiveCounts,
+): Promise<boolean> {
+  await guarded(
+    tx,
+    () => tx.$executeRaw`
+      UPDATE swipe_live_streams s SET
+        watchers = (
+          SELECT count(*) FROM swipe_live_attendance a
+          WHERE a.stream_id = s.id AND a.user_id <> s.host_id AND (a.event_at IS NOT NULL OR a.connected)
+        )::int,
+        new_matches = (
+          SELECT count(*) FROM swipe_matches m
+          WHERE (m.user_a_id = s.host_id OR m.user_b_id = s.host_id)
+            AND m.created_at >= s.started_at AND m.created_at <= ${endedAt}::timestamptz
+        )::int
+      WHERE s.id = ${id}::uuid
+    `,
+  );
+  if (counts.hearts === 0 && counts.comments === 0) return true;
+  return guarded(
+    tx,
+    () => tx.$executeRaw`
+      UPDATE swipe_live_streams
+      SET hearts = hearts + ${counts.hearts}::int, comments = comments + ${counts.comments}::int
+      WHERE id = ${id}::uuid
+    `,
+  );
+}
+
 /** What ending a Live writes (only while the row is still LIVE). */
 export interface EndLiveWrite {
   /** Only the host's own Live (a host ending it from REST or the room). */
@@ -123,6 +192,8 @@ export interface EndLiveWrite {
    * in the same statement as the write (a host who published meanwhile keeps the Live).
    */
   sfuGuard?: { phase: SwipeLiveSfuPhase; before: Date };
+  /** What the room counted and has not written: added to the row in the same transaction. */
+  counts?: LiveCounts;
 }
 
 export interface EndedLive {
@@ -131,6 +202,8 @@ export interface EndedLive {
   title: string;
   /** The row was a practice and is gone: its room is closed by whoever got this, not asked from the row. */
   practice: boolean;
+  /** The room's increments were written with the end (false: the caller keeps them, nothing was added). */
+  counted: boolean;
 }
 
 /** A shared Live as a card needs it. */
@@ -701,7 +774,7 @@ export class SwipeLiveRepository {
       const summary = { id: row.id, hostId: row.hostId, title: row.title };
       if (row.status === 'PRACTICE') {
         await tx.swipeLiveStream.delete({ where: { id } });
-        return { ...summary, practice: true };
+        return { ...summary, practice: true, counted: true };
       }
       if (row.status !== 'LIVE') return null;
       await tx.swipeLiveStream.update({
@@ -715,7 +788,37 @@ export class SwipeLiveRepository {
         },
       });
       await closeGuestsForEnd(tx, id, write.now);
-      return { ...summary, practice: false };
+      const counted = await writeEndTally(tx, id, write.now, write.counts ?? NO_COUNTS);
+      return { ...summary, practice: false, counted };
+    });
+  }
+
+  /**
+   * Adds what the room counted to the row, whatever its status: an increment that commutes with
+   * every other, so each one written once makes the sum right across restarts and processes.
+   */
+  async addCounts(id: string, counts: LiveCounts): Promise<void> {
+    if (counts.hearts === 0 && counts.comments === 0) return;
+    await this.prisma.$executeRaw`
+      UPDATE swipe_live_streams
+      SET hearts = hearts + ${counts.hearts}::int, comments = comments + ${counts.comments}::int
+      WHERE id = ${id}::uuid
+    `;
+  }
+
+  /** The summary of an ended Live of this host (a practice has none: its row is gone); else null. */
+  summaryOf(id: string, hostId: string) {
+    return this.prisma.swipeLiveStream.findFirst({
+      where: { id, hostId, status: { in: [...LIVE_ENDED_STATUSES] } },
+      select: {
+        startedAt: true,
+        endedAt: true,
+        watchers: true,
+        peakViewers: true,
+        hearts: true,
+        comments: true,
+        newMatches: true,
+      },
     });
   }
 
@@ -876,7 +979,10 @@ export class SwipeLiveRepository {
             },
           });
           ended = count > 0;
-          if (ended) await closeGuestsForEnd(tx, stream.id, now);
+          if (ended) {
+            await closeGuestsForEnd(tx, stream.id, now);
+            await writeEndTally(tx, stream.id, now, NO_COUNTS);
+          }
         }
 
         const onAir = stream.status === 'LIVE' && !ended;

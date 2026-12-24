@@ -332,6 +332,9 @@ describe('Swipe Live broadcasts (e2e)', () => {
       .set(viewer.auth)
       .send({ liveId: secondId, reason: 'MINOR', details: 'Suspected minor' })
       .expect(404);
+    // A match of the host made during the Live: the end by a report writes the summary's tally too.
+    const [matchA, matchB] = host.id < viewer.id ? [host.id, viewer.id] : [viewer.id, host.id];
+    await prisma.swipeMatch.create({ data: { userAId: matchA, userBId: matchB } });
     await join(viewer, secondId);
     await request(server())
       .post('/v1/swipe/reports')
@@ -341,6 +344,7 @@ describe('Swipe Live broadcasts (e2e)', () => {
 
     const endedByReport = await prisma.swipeLiveStream.findUnique({ where: { id: secondId } });
     expect(endedByReport?.status).toBe('ENDED_BY_TEAM');
+    expect(endedByReport?.newMatches).toBe(1);
 
     const reports = await request(server())
       .get('/v1/admin/swipe/reports?status=OPEN')

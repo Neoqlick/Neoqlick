@@ -112,4 +112,9 @@ export interface LiveRoom {
   /** People who joined in the open window, waiting for its end; the window's timer is open while set. */
   joinTimer?: NodeJS.Timeout;
   joinsWaiting: JoinedPerson[];
+  /** What the room counted and has not written to the row: the summary's increments. */
+  pendingHearts: number;
+  pendingComments: number;
+  /** Open while something waits to be written; the write goes out when it fires. */
+  countsTimer?: NodeJS.Timeout;
 }

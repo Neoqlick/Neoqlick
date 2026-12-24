@@ -38,6 +38,8 @@ export const LIVE_HEARTS_PER_MESSAGE_MAX = 20;
 export const LIVE_HEARTS_MESSAGES_PER_SECOND = 5;
 /** Hearts of this long a window are gathered into one message per recipient. */
 export const LIVE_HEART_WINDOW_MS = 300;
+/** What the room counted for the summary is written to the row this often while it is not zero. */
+export const LIVE_COUNTS_WRITE_MS = 30_000;
 /** Joins of this long a window go out as one line. */
 export const LIVE_JOIN_WINDOW_MS = 1_000;
 /** Nicknames named in a "joined" line; the rest are counted. */

@@ -33,7 +33,15 @@ const ID = 'stream-1';
 
 function setup() {
   const repository = {
-    endLive: vi.fn(async () => ({ id: ID, hostId: HOST, title: 't', practice: false })),
+    endLive: vi.fn(async () => ({
+      id: ID,
+      hostId: HOST,
+      title: 't',
+      practice: false,
+      counted: true,
+    })),
+    addCounts: vi.fn(async () => undefined),
+    summaryOf: vi.fn(),
     deleteExpiredPractices: vi.fn(async () => [] as string[]),
     isPractice: vi.fn(async () => false),
     activeStreams: vi.fn(async () => [] as { id: string; hostId: string; startedAt: Date }[]),
@@ -70,6 +78,8 @@ function setup() {
   );
   const hooks = {
     forceEnd: vi.fn(() => null),
+    takeCounts: vi.fn(() => ({ hearts: 0, comments: 0 })),
+    returnCounts: vi.fn(() => true),
     handleBlock: vi.fn(),
     transcriptOf: vi.fn(() => []),
     isKicked: vi.fn(() => false),
@@ -651,5 +661,164 @@ describe('SwipeLiveService.kickFromSfu: the kick first, the turn after, each on 
     k.sfu.kick.mockRejectedValue(new Error('livekit down'));
     await expect(k.t.service.kickFromSfu(ID, 'v1')).rejects.toThrow('livekit down');
     expect(k.guests.onKick).toHaveBeenCalledWith(ID, 'v1');
+  });
+});
+
+describe('SwipeLiveService: the summary of an ended Live', () => {
+  const counts = { hearts: 7, comments: 3 };
+  const endedRow = {
+    id: ID,
+    hostId: HOST,
+    title: 't',
+    practice: false,
+    counted: true,
+  };
+
+  it('takes the room counters once, before the room closes, and writes them with the end', async () => {
+    const t = setup();
+    const order: string[] = [];
+    t.hooks.takeCounts.mockImplementation(() => {
+      order.push('take');
+      return counts;
+    });
+    t.hooks.forceEnd.mockImplementation(() => {
+      order.push('close');
+      return null;
+    });
+    await t.service.endStream(ID, 'host-ended', { hostId: HOST });
+    expect(order).toEqual(['take', 'close']);
+    expect(t.hooks.takeCounts).toHaveBeenCalledTimes(1);
+    expect(t.repository.endLive).toHaveBeenCalledWith(ID, expect.objectContaining({ counts }));
+    // Written with the end: nobody writes them again.
+    expect(t.hooks.returnCounts).not.toHaveBeenCalled();
+    expect(t.repository.addCounts).not.toHaveBeenCalled();
+  });
+
+  it('gives the counters back when the end did not write them: an end that lost the race, a failed write, a failed tally', async () => {
+    for (const result of [
+      () => Promise.resolve(null),
+      () => Promise.reject(new Error('database down')),
+      () => Promise.resolve({ ...endedRow, counted: false }),
+    ]) {
+      const t = setup();
+      t.hooks.takeCounts.mockReturnValue(counts);
+      t.repository.endLive.mockImplementation(result as never);
+      await t.service.endStreamSafely(ID, 'host-ended', { hostId: HOST });
+      expect(t.hooks.returnCounts).toHaveBeenCalledWith(ID, counts);
+    }
+  });
+
+  it('writes them to the row as an increment when the room is gone, and never fails the end for it', async () => {
+    const t = setup();
+    t.hooks.takeCounts.mockReturnValue(counts);
+    t.hooks.returnCounts.mockReturnValue(false);
+    t.repository.endLive.mockResolvedValue(null as never);
+    await expect(t.service.endStream(ID, 'host-ended')).resolves.toBeNull();
+    expect(t.repository.addCounts).toHaveBeenCalledWith(ID, counts);
+
+    const failing = setup();
+    failing.hooks.takeCounts.mockReturnValue(counts);
+    failing.hooks.returnCounts.mockReturnValue(false);
+    failing.repository.endLive.mockResolvedValue(null as never);
+    failing.repository.addCounts.mockRejectedValue(new Error('database down'));
+    await expect(failing.service.endStream(ID, 'host-ended')).resolves.toBeNull();
+  });
+
+  it('keeps the counters of a Live whose row a report ended already, and writes nothing twice', async () => {
+    const t = setup();
+    t.hooks.takeCounts.mockReturnValue(counts);
+    await t.service.endStream(ID, 'moderation', { written: true });
+    expect(t.repository.endLive).not.toHaveBeenCalled();
+    expect(t.hooks.returnCounts).toHaveBeenCalledWith(ID, counts);
+  });
+
+  it('writes what a room still held when it closed, and nothing for an empty room', async () => {
+    const held = setup();
+    held.hooks.forceEnd.mockReturnValue({
+      counts,
+      attendees: new Set(),
+      kicked: new Set(),
+      transcript: [],
+      authors: new Map(),
+      moderators: new Set(),
+    } as never);
+    await held.service.endStream(ID, 'host-ended', { hostId: HOST });
+    expect(held.repository.addCounts).toHaveBeenCalledWith(ID, counts);
+
+    const empty = setup();
+    await empty.service.endStream(ID, 'host-ended', { hostId: HOST });
+    expect(empty.repository.addCounts).not.toHaveBeenCalled();
+  });
+
+  it('a practice that is deleted keeps no counters', async () => {
+    const practice = setup();
+    practice.hooks.takeCounts.mockReturnValue(counts);
+    practice.repository.endLive.mockResolvedValue({ ...endedRow, practice: true } as never);
+    await practice.service.endStream(ID, 'host-ended', { hostId: HOST });
+    expect(practice.hooks.returnCounts).not.toHaveBeenCalled();
+    expect(practice.repository.addCounts).not.toHaveBeenCalled();
+  });
+
+  it('the SFU clock end takes the counters too, and gives them back when it keeps the Live', async () => {
+    const t = setup();
+    t.service.onApplicationBootstrap();
+    const ender = (t.sfu.registerEnder as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (
+      id: string,
+      reason: string,
+      guard: unknown,
+    ) => Promise<unknown>;
+    t.hooks.takeCounts.mockReturnValue(counts);
+    await ender(ID, 'host-left', { phase: 'STARTING', before: new Date(0) });
+    expect(t.repository.endLive).toHaveBeenCalledWith(ID, expect.objectContaining({ counts }));
+    expect(t.hooks.returnCounts).not.toHaveBeenCalled();
+
+    // A host who published meanwhile keeps the Live: the write finds nothing and the room keeps them.
+    t.repository.endLive.mockResolvedValue(null as never);
+    await ender(ID, 'host-left', { phase: 'STARTING', before: new Date(0) });
+    expect(t.hooks.returnCounts).toHaveBeenCalledWith(ID, counts);
+  });
+
+  it('answers the host with the numbers and the length in whole seconds', async () => {
+    const t = setup();
+    t.repository.summaryOf.mockResolvedValue({
+      startedAt: new Date('2026-12-25T10:00:00.000Z'),
+      endedAt: new Date('2026-12-25T10:12:34.999Z'),
+      watchers: 9,
+      peakViewers: 5,
+      hearts: 40,
+      comments: 11,
+      newMatches: 2,
+    } as never);
+    await expect(t.service.summary(HOST, ID)).resolves.toEqual({
+      duration: 754,
+      watchers: 9,
+      peakViewers: 5,
+      hearts: 40,
+      comments: 11,
+      newMatches: 2,
+    });
+    expect(t.repository.summaryOf).toHaveBeenCalledWith(ID, HOST);
+  });
+
+  it('is a 404 for anyone else, for a Live that has not ended and for a Live that is gone', async () => {
+    const t = setup();
+    t.repository.summaryOf.mockResolvedValue(null as never);
+    await expect(t.service.summary('someone', ID)).rejects.toMatchObject({ status: 404 });
+    t.repository.summaryOf.mockResolvedValue({ endedAt: null } as never);
+    await expect(t.service.summary(HOST, ID)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('asks for no standing: a suspended host reads it', async () => {
+    const t = setup();
+    t.repository.summaryOf.mockResolvedValue({
+      startedAt: new Date(0),
+      endedAt: new Date(1500),
+      watchers: 0,
+      peakViewers: 0,
+      hearts: 0,
+      comments: 0,
+      newMatches: 0,
+    } as never);
+    await expect(t.service.summary(HOST, ID)).resolves.toMatchObject({ duration: 1 });
   });
 });

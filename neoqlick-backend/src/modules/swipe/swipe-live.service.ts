@@ -36,7 +36,9 @@ import {
 } from './swipe-live.rules.js';
 import {
   SwipeLiveRepository,
+  NO_COUNTS,
   type EndedLive,
+  type LiveCounts,
   type LiveRowAny,
   type LiveRowWithHost,
   type LiveTranscriptLine,
@@ -125,6 +127,16 @@ export interface AdminLiveView {
   };
 }
 
+/** The summary a host reads when their Live ends. `duration` is in whole seconds. */
+export interface LiveSummaryView {
+  duration: number;
+  watchers: number;
+  peakViewers: number;
+  hearts: number;
+  comments: number;
+  newMatches: number;
+}
+
 export interface LiveTicketPayload {
   streamId: string;
   hostId: string;
@@ -143,6 +155,8 @@ const hashTicket = (token: string): string => createHash('sha256').update(token)
 
 /** What a closed room leaves behind for the reports that come after it. */
 export interface ClosedRoomInfo {
+  /** What the room still held when it closed (written by whoever closes it). */
+  counts?: LiveCounts;
   attendees: ReadonlySet<string>;
   kicked: ReadonlySet<string>;
   transcript: LiveTranscriptLine[];
@@ -167,6 +181,10 @@ export interface LiveRoomHooks {
   hostLive: (streamId: string) => void;
   /** Closes the room with `ended`; what it held, or null when there was no room. */
   forceEnd: (streamId: string, reason: string) => ClosedRoomInfo | null;
+  /** What the room counted and has not written, taken: its counters go back to zero. */
+  takeCounts: (streamId: string) => LiveCounts;
+  /** Gives counts back to the room; false when there is no room. */
+  returnCounts: (streamId: string, counts: LiveCounts) => boolean;
   handleBlock: (a: string, b: string) => void;
   transcriptOf: (streamId: string) => LiveTranscriptLine[];
   isKicked: (streamId: string, userId: string) => boolean;
@@ -285,12 +303,19 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     this.sfu.registerEnder(async (id, reason, guard) => {
       try {
         const now = new Date();
-        const ended = await this.repository.endLive(id, {
-          status: 'ENDED',
-          endReason: reason,
-          now,
-          sfuGuard: guard,
-        });
+        const counts = this.hooks?.takeCounts(id) ?? NO_COUNTS;
+        let ended: EndedLive | null = null;
+        try {
+          ended = await this.repository.endLive(id, {
+            status: 'ENDED',
+            endReason: reason,
+            now,
+            sfuGuard: guard,
+            counts,
+          });
+        } finally {
+          if (ended?.counted !== true) this.keepCounts(id, counts, true);
+        }
         if (!ended) return null;
         void this.closeStreamRoom(id, 'host-ended', ended.practice);
         if (!ended.practice) void this.metrics.record('live.ended', now);
@@ -370,6 +395,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         this.logger.error(`Closing the SFU room of Live ${streamId} failed: ${String(error)}`);
       });
     const info = this.hooks?.forceEnd(streamId, reason) ?? null;
+    // What the room still held goes to the row as an increment (a practice has no row to add to).
+    if (info?.counts && !practice) this.keepCounts(streamId, info.counts, false);
     const previous = this.closed.get(streamId);
     this.closed.set(streamId, {
       closedAt: previous?.closedAt ?? Date.now(),
@@ -411,6 +438,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     ctx: EndStreamContext = {},
   ): Promise<EndedLive | null> {
     let practice = false;
+    // The last increments are taken before the room closes and travel with the end's transaction:
+    // two ends cannot both take them, and what the end did not write goes back (see keepCounts).
+    const counts = this.hooks?.takeCounts(id) ?? NO_COUNTS;
+    let kept = false;
     try {
       if (ctx.written) return null;
       const ended = await this.repository.endLive(id, {
@@ -419,10 +450,13 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         endReason: ctx.endReason,
         reviewed: ctx.reviewed,
         now: ctx.now ?? new Date(),
+        counts,
       });
       practice = ended?.practice === true;
+      kept = ended?.counted === true;
       return ended;
     } finally {
+      if (!kept && !practice) this.keepCounts(id, counts, true);
       // A deleted practice leaves no row to ask whether it was on the SFU: the write says so.
       void this.closeStreamRoom(id, reason, practice);
     }
@@ -933,6 +967,41 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if (!(await this.repository.isHostOf(id, userId))) throw notFound();
     const ended = await this.endStream(id, 'host-ended', { hostId: userId, now });
     if (ended && !ended.practice) void this.metrics.record('live.ended', now);
+  }
+
+  /**
+   * What a host reads when their Live has ended, also when the team ended it or they are suspended
+   * now (no standing check: it is their own record). 404 for anyone else, for a Live still on and for
+   * a practice (its row is gone, or it is not ended).
+   */
+  async summary(userId: string, id: string): Promise<LiveSummaryView> {
+    const row = await this.repository.summaryOf(id, userId);
+    if (!row?.endedAt) throw notFound();
+    return {
+      duration: Math.max(0, Math.floor((row.endedAt.getTime() - row.startedAt.getTime()) / 1000)),
+      watchers: row.watchers,
+      peakViewers: row.peakViewers,
+      hearts: row.hearts,
+      comments: row.comments,
+      newMatches: row.newMatches,
+    };
+  }
+
+  /** Writes what a room counted, as an increment (the 30-second write). Throws what the write throws. */
+  writeCounts(streamId: string, counts: LiveCounts): Promise<void> {
+    return this.repository.addCounts(streamId, counts);
+  }
+
+  /**
+   * Counts that the end did not write go to the room if it is still there (its close writes what
+   * is left), else to the row as an increment; a failure here is logged, nothing more can be done.
+   */
+  private keepCounts(streamId: string, counts: LiveCounts, toRoom: boolean): void {
+    if (counts.hearts === 0 && counts.comments === 0) return;
+    if (toRoom && this.hooks?.returnCounts(streamId, counts)) return;
+    this.repository.addCounts(streamId, counts).catch((error: unknown) => {
+      this.logger.warn(`Live summary counts could not be kept: ${String(error)}`);
+    });
   }
 
   async syncViewerCount(streamId: string, count: number): Promise<void> {
