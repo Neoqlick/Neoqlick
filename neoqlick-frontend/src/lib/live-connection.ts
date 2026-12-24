@@ -2,7 +2,8 @@
  * A page's connection to a Swipe Live: the chat socket (comments, reactions, who watches, removals,
  * the end) and the media room, each with its own fate. An API deploy closes the socket and leaves
  * the video running; a media restart leaves the chat. Whatever is missing comes back with one new
- * ticket, and the Live is over for this page when the tries run out.
+ * ticket, and the Live is over for this page when the tries to have its video run out: while the
+ * video works, a chat that does not come back is asked for again and again.
  */
 import type { LiveMediaAccess, LiveMediaEvents, LiveMediaState } from './live-media';
 import { isRecoverableLiveClose, LIVE_PROTOCOL, LIVE_RETRY_WAITS_MS } from './swipe-live';
@@ -45,7 +46,7 @@ export type LiveConnection = {
 
 /** A removal from the media room usually comes with its reason on the socket: it gets this long. */
 const REASON_WAIT_MS = 2_000;
-/** The tries start again from the first wait only after all has worked this long. */
+/** The video's tries start again only after it has worked this long, the chat's after both have. */
 const STABLE_MS = 10_000;
 /**
  * The server says something every 5 seconds. A socket silent this long is dead, although a phone that
@@ -58,6 +59,8 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   const restart = createRestartBackoff();
   const missing = new Set<'chat' | 'media'>(['chat', 'media']);
   let tries = 0;
+  /** Tries for the chat alone, with the video working: they never end the Live. */
+  let chatTries = 0;
   let over = false;
   /** The media played (or was sent) at least once: later trouble is a drop, not a refusal. */
   let joined = false;
@@ -65,8 +68,11 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   /** The media room is healing by itself: not missing, and not working either. */
   let healing = false;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The try that waits is for the chat alone. */
+  let retryIsChat = false;
   let reasonTimer: ReturnType<typeof setTimeout> | null = null;
   let stableTimer: ReturnType<typeof setTimeout> | null = null;
+  let mediaStableTimer: ReturnType<typeof setTimeout> | null = null;
   let socket: WebSocket | null = null;
   let media: { close: () => void } | null = null;
 
@@ -74,15 +80,25 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     over = true;
     if (retryTimer) clearTimeout(retryTimer);
     if (reasonTimer) clearTimeout(reasonTimer);
-    if (stableTimer) clearTimeout(stableTimer);
+    unstable();
+    mediaUnstable();
     retryTimer = null;
     reasonTimer = null;
-    stableTimer = null;
     const [ws, room] = [socket, media];
     socket = null;
     media = null;
     room?.close();
     ws?.close();
+  }
+
+  function unstable() {
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
+  }
+
+  function mediaUnstable() {
+    if (mediaStableTimer) clearTimeout(mediaStableTimer);
+    mediaStableTimer = null;
   }
 
   function end(why: LiveEnd) {
@@ -94,26 +110,47 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
   function lost(part: 'chat' | 'media') {
     if (over) return;
     missing.add(part);
-    if (stableTimer) clearTimeout(stableTimer);
-    stableTimer = null;
+    unstable();
+    if (part === 'media') mediaUnstable();
     if (part === 'chat') options.onChat(false);
     else options.onMedia('reconnecting');
+    // The video does not wait behind a try for the chat alone, whose waits grow with nobody missing it.
+    if (part === 'media' && retryTimer && retryIsChat) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     retry();
   }
 
   function found(part: 'chat' | 'media') {
     missing.delete(part);
+    // The video's tries are its own: a chat that is away for long must not add up its drops.
+    if (part === 'media' && !mediaStableTimer) {
+      mediaStableTimer = setTimeout(() => {
+        mediaStableTimer = null;
+        tries = 0;
+      }, STABLE_MS);
+    }
     if (missing.size > 0 || healing || stableTimer) return;
     stableTimer = setTimeout(() => {
       stableTimer = null;
-      tries = 0;
+      chatTries = 0;
     }, STABLE_MS);
   }
 
   /** One ticket at a time, for everything that is missing when it arrives. */
   function retry() {
-    if (over || asking || retryTimer) return;
-    const wait = restart.active ? restart.next() : (LIVE_RETRY_WAITS_MS[tries++] ?? null);
+    // A viewer just taken out of the media may be watching another Live: a ticket would take them
+    // out of it, so nothing is asked for until the reason is known.
+    if (over || asking || retryTimer || reasonTimer) return;
+    const chatOnly = !missing.has('media') && !healing;
+    let wait = restart.active ? restart.next() : null;
+    retryIsChat = wait === null && chatOnly;
+    if (retryIsChat) {
+      wait = LIVE_RETRY_WAITS_MS[Math.min(chatTries++, LIVE_RETRY_WAITS_MS.length - 1)]!;
+    } else {
+      wait ??= LIVE_RETRY_WAITS_MS[tries++] ?? null;
+    }
     if (wait === null) {
       end(joined ? 'ended' : 'unavailable');
       return;
@@ -133,7 +170,7 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     asking = false;
     if (over) return;
     if (answer.ok) {
-      open(answer.ticket);
+      if (!reasonTimer) open(answer.ticket);
     } else if (answer.reason === 'kicked') {
       end('kicked');
     } else if (answer.reason === 'gone') {
@@ -165,9 +202,9 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
         if (!healing) {
           joined = true;
           found('media');
-        } else if (stableTimer) {
-          clearTimeout(stableTimer);
-          stableTimer = null;
+        } else {
+          unstable();
+          mediaUnstable();
         }
         options.onMedia(state);
       },
@@ -181,7 +218,10 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
           // Removed by the host, blocked, or watching another Live now: never a reason to go back.
           // The exception is a guest whose turn has just ended and whom the API took off the air: a
           // plain ticket joins them back, and tells a real removal (kicked, or gone).
+          if (retryTimer) clearTimeout(retryTimer);
+          retryTimer = null;
           reasonTimer = setTimeout(() => {
+            reasonTimer = null;
             const alive = socket?.readyState === WebSocket.OPEN && !missing.has('chat');
             if (alive && options.rejoins?.()) lost('media');
             else end('ended');
@@ -199,10 +239,11 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
     const ws = new WebSocket(options.socketUrl);
     socket = ws;
     old?.close();
-    let heardAt: number | null = null;
+    // From the start: one that never opens, or never answers, is as dead as one that went silent.
+    let heardAt = Date.now();
     const check = setInterval(() => {
       if (socket !== ws) clearInterval(check);
-      else if (heardAt !== null && Date.now() - heardAt > CHAT_SILENCE_MS) {
+      else if (Date.now() - heardAt > CHAT_SILENCE_MS) {
         clearInterval(check);
         socket = null;
         ws.close();
@@ -218,12 +259,8 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
       } catch {
         return;
       }
-      if (message.type === 'beat') {
-        // From the first one on: an API from before does not send them.
-        heardAt = Date.now();
-        return;
-      }
-      if (heardAt !== null) heardAt = Date.now();
+      heardAt = Date.now();
+      if (message.type === 'beat') return;
       if (message.type === 'ended') {
         end('ended');
         return;

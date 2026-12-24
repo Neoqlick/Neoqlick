@@ -12,6 +12,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
+import { LIVE_REVIEW_HOLDS_MS } from '../src/modules/swipe/swipe-live.rules.js';
 import { SwipeLiveService } from '../src/modules/swipe/swipe-live.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -304,6 +305,14 @@ describe('Swipe Live broadcasts (e2e)', () => {
       .post(`/v1/admin/swipe/live/${streamId}/reviewed`)
       .set(admin.auth)
       .expect(204);
+    const reviewed = await request(server())
+      .get('/v1/admin/swipe/live')
+      .set(admin.auth)
+      .expect(200);
+    const line = reviewed.body.items.find((s: { id: string }) => s.id === streamId);
+    expect(Date.parse(line.reviewHoldsUntil) - Date.parse(line.reviewedAt)).toBe(
+      LIVE_REVIEW_HOLDS_MS,
+    );
     await request(server())
       .post(`/v1/admin/swipe/live/${streamId}/end`)
       .set(admin.auth)
@@ -783,6 +792,18 @@ describe('Swipe Live broadcasts (e2e)', () => {
       expect(await watchable(watcher, id)).toEqual([200, true, 200]);
       await app.get(SwipeLiveService).sweep();
       expect(await statusOf(id)).toBe('LIVE');
+    });
+
+    it('ends it at once when the review is older than an hour', async () => {
+      const host = await makeMember();
+      const viewer = await makeMember();
+      const id = await startLive(host);
+      await join(host, id);
+      await join(viewer, id);
+      const reviewedAt = new Date(Date.now() - LIVE_REVIEW_HOLDS_MS);
+      await prisma.swipeLiveStream.update({ where: { id }, data: { reviewedAt } });
+      await report(viewer, id, 'MINOR').expect(204);
+      expect(await statusOf(id)).not.toBe('LIVE');
     });
 
     it('still hides the Live for an open MINOR report from another source', async () => {

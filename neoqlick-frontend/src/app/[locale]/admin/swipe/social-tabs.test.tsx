@@ -297,7 +297,8 @@ describe('a Live with no title', () => {
     audience: 'DECK',
     viewerCount: 1,
     peakViewers: 2,
-    reviewedAt: null,
+    reviewedAt: null as string | null,
+    reviewHoldsUntil: null as string | null,
     title,
     startedAt: '2026-12-03T10:00:00.000Z',
   });
@@ -309,6 +310,26 @@ describe('a Live with no title', () => {
     const html = await render(AdminLivesTab({ locale: 'en' }));
     expect(html).toContain('Late night');
     expect(html).not.toContain('AdminSwipe.noTitle');
+  });
+
+  it('says whether the review still holds, and it can always be reviewed again', async () => {
+    const reviewed = (minutes: number) => ({
+      ...live('Late night'),
+      reviewedAt: '2026-12-03T10:00:00.000Z',
+      reviewHoldsUntil: new Date(Date.now() + minutes * 60_000).toISOString(),
+    });
+    for (const [item, badge, button] of [
+      [live('Late night'), 'unreviewedBadge', 'markReviewed'],
+      [reviewed(5), 'reviewedUntil', 'reviewAgain'],
+      [reviewed(-5), 'reviewExpired', 'reviewAgain'],
+    ] as const) {
+      api.items = [item];
+      const html = await render(AdminLivesTab({ locale: 'en' }));
+      expect(html).toContain(`AdminSwipe.lives.${badge}`);
+      expect(html).toMatch(
+        new RegExp(`<button value="reviewed">AdminSwipe\\.lives\\.${button}</button>`),
+      );
+    }
   });
 });
 

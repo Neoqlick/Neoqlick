@@ -3195,11 +3195,13 @@
     "lives": {
       "empty": "No hay directos activos en este momento.",
       "viewers": "{count} en vivo (pico {peak})",
-      "reviewedBadge": "Revisado",
+      "reviewedUntil": "Revisado, vale hasta {time}",
+      "reviewExpired": "Revisado, pero ya no vale (valió hasta {time})",
       "unreviewedBadge": "Sin revisar",
       "started": "Inicio",
       "endReason": "Motivo (opcional, máx. 300 caracteres)",
       "markReviewed": "Marcar revisado",
+      "reviewAgain": "Volver a marcar revisado",
       "end": "Finalizar directo"
     },
     "stickers": {

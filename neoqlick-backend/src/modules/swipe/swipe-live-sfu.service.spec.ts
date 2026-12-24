@@ -73,6 +73,7 @@ function setup(over: { configured?: boolean } = {}) {
         [] as { userId: string; identity: string; connected: boolean; kickedAt: Date | null }[],
     ),
     markHostAway: vi.fn(async () => undefined),
+    onAirAmong: vi.fn(async (ids: string[]) => new Set(ids)),
     cleanup: vi.fn(async () => undefined),
   };
   const live = {
@@ -90,6 +91,7 @@ function setup(over: { configured?: boolean } = {}) {
     syncRoom: vi.fn(async () => undefined),
     renew: vi.fn(async () => [] as string[]),
     prune: vi.fn(async () => undefined),
+    roomsHeld: vi.fn(async (_kinds: string[], _now: Date) => [] as string[]),
   };
   const config = {
     livekit: over.configured === false ? null : CFG,
@@ -695,6 +697,64 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
     expect(t.capacity.releaseRoom).toHaveBeenCalledExactlyOnceWith(ROOM, NOW);
     const seatedAt = t.capacity.confirmJoined.mock.invocationCallOrder[0]!;
     expect(t.capacity.releaseRoom.mock.invocationCallOrder[0]!).toBeGreaterThan(seatedAt);
+  });
+
+  it('K16: the seats of a Live that is not on air are released, also while the SFU is down', async () => {
+    const t = setup();
+    const over = '22222222-2222-4222-8222-222222222222';
+    t.rooms.listRooms.mockRejectedValue(new Error('down'));
+    t.capacity.roomsHeld.mockResolvedValue([ROOM, over]);
+    t.repository.onAirAmong.mockResolvedValue(new Set([ROOM]));
+    await t.service.reconcile(NOW);
+    expect(t.capacity.roomsHeld).toHaveBeenCalledWith(['LIVE_VIEWER', 'LIVE_PUBLISHER'], NOW);
+    expect(t.capacity.releaseRoom.mock.calls).toEqual([[over, NOW]]);
+    // The seats first: a Live that starts in between has no seat in that list.
+    expect(t.capacity.roomsHeld.mock.invocationCallOrder[0]!).toBeLessThan(
+      t.repository.onAirAmong.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('K16: seats that cannot be released do not stop the rest of the round', async () => {
+    const t = setup();
+    t.capacity.roomsHeld.mockRejectedValue(new Error('database'));
+    t.rooms.listRooms.mockResolvedValue([]);
+    t.repository.activeSfuStreams.mockResolvedValue([stream()]);
+    await t.service.reconcile(NOW);
+    expect(t.repository.markHostAway).toHaveBeenCalledWith(ROOM, NOW);
+  });
+
+  it.each([
+    ['STARTING', 'host-never-connected'],
+    ['HOST_AWAY', 'host-left'],
+  ] as const)(
+    'T6: a room that cannot be checked ends a Live %s for 5 minutes, not before',
+    async (phase, reason) => {
+      const t = setup();
+      t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+      t.rooms.listParticipants.mockRejectedValue(new Error('no answer'));
+      t.repository.activeSfuStreams.mockResolvedValue([stream({ phase, phaseAt: at(0) })]);
+      await t.service.reconcile(new Date(at(5).getTime() - 1));
+      expect(t.ender).not.toHaveBeenCalled();
+      await t.service.reconcile(at(5));
+      expect(t.ender).toHaveBeenCalledExactlyOnceWith(ROOM, reason, { phase, before: at(0) });
+    },
+  );
+
+  it('T6: a Live on air whose room cannot be checked goes on, and a failed end stops nothing', async () => {
+    const t = setup();
+    const other = '22222222-2222-4222-8222-222222222222';
+    t.rooms.listRooms.mockResolvedValue([
+      { name: ROOM, sid: 'RM_1', creationTime: 1_000n },
+      { name: other, sid: 'RM_2', creationTime: 1_000n },
+    ]);
+    t.rooms.listParticipants.mockRejectedValue(new Error('no answer'));
+    t.ender.mockRejectedValueOnce(new Error('database'));
+    t.repository.activeSfuStreams.mockResolvedValue([
+      stream({ phase: 'HOST_AWAY', phaseAt: at(0) }),
+      stream({ id: other, phase: 'ON_AIR', phaseAt: at(0) }),
+    ]);
+    await expect(t.service.reconcile(at(60))).resolves.toBeUndefined();
+    expect(t.ender).toHaveBeenCalledTimes(1);
   });
 
   it('counts for how long the SFU has not answered', async () => {

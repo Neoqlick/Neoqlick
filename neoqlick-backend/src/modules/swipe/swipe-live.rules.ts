@@ -55,6 +55,17 @@ export const LIVE_IMMEDIATE_END_REASONS: ReadonlySet<SwipeReportReason> = new Se
   'NON_CONSENSUAL',
 ]);
 
+/**
+ * A review by the team speaks of what was on screen then, and a Live has no limit of duration: it
+ * holds this long, and after it a serious report ends the Live at once again. The team can review
+ * the Live again, for the same time.
+ */
+export const LIVE_REVIEW_HOLDS_MS = 60 * 60 * 1000;
+
+export function liveReviewHoldsUntil(reviewedAt: Date | null): Date | null {
+  return reviewedAt && new Date(reviewedAt.getTime() + LIVE_REVIEW_HOLDS_MS);
+}
+
 /** What is read about a viewer and a host to decide whether the viewer may see the host's Live. */
 export interface LiveVisibilityFacts {
   /** The host is in good standing (`liveHostWhere`). */
@@ -86,15 +97,18 @@ export type LiveAttendance = 'yes' | 'no' | 'unknown';
 
 /**
  * Whether a report from an attendee ends the Live at once, aligned with Flash: MINOR always ends it,
- * NON_CONSENSUAL unless the dismissed-history rule says no, and neither once the team reviewed the
- * Live (`reviewedAt`), as Flash's `restoredAt`. Only a Live still running can be ended.
+ * NON_CONSENSUAL unless the dismissed-history rule says no, and neither while a review by the team
+ * holds (`reviewedAt`, `LIVE_REVIEW_HOLDS_MS`). Only a Live still running can be ended.
  */
 export function shouldEndLiveOnReport(
   stream: { status: string; reviewedAt: Date | null },
   reason: SwipeReportReason,
   history: ReportHistory,
+  now: Date,
 ): boolean {
-  if (stream.status !== 'LIVE' || stream.reviewedAt !== null) return false;
+  if (stream.status !== 'LIVE') return false;
+  const holdsUntil = liveReviewHoldsUntil(stream.reviewedAt);
+  if (holdsUntil && now < holdsUntil) return false;
   if (!LIVE_IMMEDIATE_END_REASONS.has(reason)) return false;
   if (reason === 'MINOR') return true;
   // Live only: a dismissed report of this person about any Live of this host also says no.
