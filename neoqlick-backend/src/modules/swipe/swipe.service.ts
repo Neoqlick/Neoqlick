@@ -55,6 +55,7 @@ import {
   isLiveAlertReason,
   swipeAlertEmail,
   swipeLiveAlertEmail,
+  swipeLiveCommentAlertEmail,
   type LiveAfterReport,
   type LiveAlertReason,
   swipeNoticeEmail,
@@ -1613,7 +1614,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         }
       }
       if (isLiveAlertReason(input.reason))
-        this.alertLive(input.reason, result.reportId, result.live);
+        this.alertLive(input.reason, result.reportId, input.commentId ? 'comment' : result.live);
       return;
     }
 
@@ -1889,16 +1890,15 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /** A Live has its own alert: it is no photo, and it may still be on air. */
-  private alertLive(reason: LiveAlertReason, id: string, live: LiveAfterReport): void {
-    if (!this.config.teamNotifyTo) return;
+  private alertLive(reason: LiveAlertReason, id: string, about: LiveAfterReport | 'comment'): void {
+    const to = this.config.teamNotifyTo;
+    if (!to) return;
+    const urls = { site: this.config.siteUrl, admin: this.config.adminUrl };
+    // A comment has its own words: the team must not end the Live of somebody nobody reported.
     this.sendMail(
-      swipeLiveAlertEmail(
-        this.config.teamNotifyTo,
-        reason,
-        id,
-        { site: this.config.siteUrl, admin: this.config.adminUrl },
-        live,
-      ),
+      about === 'comment'
+        ? swipeLiveCommentAlertEmail(to, reason, id, urls)
+        : swipeLiveAlertEmail(to, reason, id, urls, about),
     );
   }
 
