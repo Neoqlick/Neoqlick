@@ -2168,6 +2168,8 @@
       "send": "Invia",
       "joined": "{shown, plural, =1 {{a} ha raggiunto la Diretta} =2 {{a} e {b} hanno raggiunto la Diretta} other {{a}, {b} e {c} hanno raggiunto la Diretta}}",
       "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} e {others, plural, one {un’altra persona} other {altre # persone}} hanno raggiunto la Diretta",
+      "stageOn": "{name} è in video",
+      "stageOff": "{name} non è più in video",
       "pin": "Fissa",
       "unpin": "Non fissare più",
       "commentsOff": "I commenti sono disattivati",
@@ -2233,6 +2235,22 @@
         "busy": "Le Dirette sono molto affollate, riprova tra un momento.",
         "unavailable": "Le Dirette al momento non sono disponibili. Riprova più tardi.",
         "flipFailed": "Non è stato possibile cambiare fotocamera. Riprova."
+      },
+      "guest": {
+        "ask": "Chiedi di partecipare",
+        "asked": "Richiesta inviata",
+        "invite": "Invita",
+        "accept": "Accetta",
+        "decline": "Rifiuta",
+        "join": "Partecipa",
+        "notNow": "Non ora",
+        "goLive": "Vai in diretta",
+        "cancel": "Annulla",
+        "off": "Togli dal video",
+        "back": "Torna a guardare",
+        "wants": "{name} vuole partecipare",
+        "invitedYou": "{name} ti invita",
+        "notice": "Chi guarda ti vede e ti sente, e potrebbe catturare lo schermo."
       }
     },
     "highlights": {

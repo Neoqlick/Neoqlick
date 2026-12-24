@@ -1,7 +1,9 @@
 /**
  * The media of a Swipe Live: a LiveKit room. The host sends one camera and one microphone to the
  * SFU whatever the number of viewers, and each viewer receives the layer that fits their screen and
- * network. The chat (comments, reactions, removals, the end) is the Live's own socket, not this room.
+ * network. A viewer who goes on camera next to the host publishes in the same room, with the
+ * identity they already have, and leaves it as a viewer again. The chat (comments, reactions,
+ * removals, the end) is the Live's own socket, not this room.
  */
 import {
   AudioPresets,
@@ -15,6 +17,7 @@ import {
   type RemoteTrack,
   type RoomConnectOptions,
 } from 'livekit-client';
+import { LIVE_GUESTS_MAX, LIVE_PERMISSION_WAIT_MS } from './live-stage';
 
 /** Where a Live's media is, and the token that opens it once (it lasts two minutes). */
 export type LiveMediaAccess = { url: string; token: string };
@@ -32,9 +35,20 @@ export type LiveMediaState = 'live' | 'waiting' | 'reconnecting';
  */
 export type LiveMediaLoss = 'replaced' | 'removed' | 'dropped';
 
+/** Somebody who has a place in the picture: the host (slot 0) or a guest (1 to 3). */
+export type LiveMediaPerson = {
+  slot: number;
+  /** A picture is arriving and the camera is not off: otherwise the tile is dark. */
+  picture: boolean;
+};
+
 export type LiveMediaEvents = {
   onState: (state: LiveMediaState) => void;
   onLost: (why: LiveMediaLoss) => void;
+  /** Who is in the room with a place on screen, when that changes. */
+  onPeople?: (people: LiveMediaPerson[]) => void;
+  /** This page's own place on camera (the slot the server gave it), or null. */
+  onSelf?: (slot: number | null) => void;
 };
 
 /** Portrait, as the page shows it: 720p at 24 fps, and the two smaller layers of the simulcast. */
@@ -43,6 +57,18 @@ export const LIVE_LAYERS = [
   { width: 180, height: 320, maxBitrate: 150_000, maxFramerate: 15 },
   { width: 360, height: 640, maxBitrate: 450_000, maxFramerate: 20 },
 ] as const;
+/** A guest sends less than the host: one picture of its own among up to four on a phone. */
+export const LIVE_GUEST_ENCODING = { maxBitrate: 700_000, maxFramerate: 24 } as const;
+export const LIVE_GUEST_LAYERS = [
+  { width: 270, height: 480, maxBitrate: 250_000, maxFramerate: 15 },
+] as const;
+
+type Profile = {
+  encoding: { maxBitrate: number; maxFramerate: number };
+  layers: readonly { width: number; height: number; maxBitrate: number; maxFramerate: number }[];
+};
+const HOST_PROFILE: Profile = { encoding: LIVE_ENCODING, layers: LIVE_LAYERS };
+const GUEST_PROFILE: Profile = { encoding: LIVE_GUEST_ENCODING, layers: LIVE_GUEST_LAYERS };
 
 const CONNECT: RoomConnectOptions = { autoSubscribe: true };
 
@@ -112,88 +138,127 @@ function openRoom(
     },
   };
 }
-
-export type LiveWatch = { close: () => void };
+type Session = ReturnType<typeof openRoom>;
 
 /** The identity of a Live's host begins so (the API gives it); nobody else's does. */
 const HOST_PREFIX = 'h_';
 
-/** Plays a Live in `video`: the host's picture and sound, with the page's own mute kept. */
-export function watchLive(
-  access: LiveMediaAccess,
-  video: () => HTMLVideoElement | null,
-  events: LiveMediaEvents,
-  onError: (error: unknown) => void,
-): LiveWatch {
-  // The page picks nothing: LiveKit asks for the layer that the element's size and the network take.
-  const room = new Room({ adaptiveStream: true });
-  const session = openRoom(room, access, events, onError);
-  let picture: RemoteTrack | null = null;
-  /** The host alone: whoever else publishes in the room is neither drawn nor heard here. */
-  const hosts = () =>
-    [...room.remoteParticipants]
-      .filter(([identity]) => identity.startsWith(HOST_PREFIX))
-      .map(([, participant]) => participant);
+/**
+ * The place of somebody in the picture: 0 for the host, the slot the API wrote in a guest's metadata
+ * (1 to 3) for a guest, and none for anybody else (a viewer is hidden, and one who is not a guest
+ * has no slot, so is neither drawn nor heard).
+ */
+export function slotOf(identity: string, metadata: string | undefined): number | null {
+  if (identity.startsWith(HOST_PREFIX)) return 0;
+  const slot = Number(metadata);
+  return Number.isInteger(slot) && slot >= 1 && slot <= LIVE_GUESTS_MAX ? slot : null;
+}
+
+/** What a page draws the room in: the element of each place, and what it puts on camera. */
+export type LiveView = {
+  /** The element a place is drawn in (0 is the host); null while it is not on screen. */
+  video: (slot: number) => HTMLVideoElement | null;
+};
+
+/**
+ * Draws and plays the host and the guests of a room, each in the element of their place: the
+ * picture a track brings and the sound of the same person, with the mute the page has chosen.
+ * Anybody without a place is neither drawn nor heard.
+ */
+function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
+  /** The cameras that arrived, by identity: the place of a person can come after their picture. */
+  const pictures = new Map<string, RemoteTrack>();
+  const drawn = new Map<number, RemoteTrack>();
+  let told = '';
+
+  const people = () =>
+    [...room.remoteParticipants].flatMap(([identity, participant]) => {
+      const slot = slotOf(identity, participant.metadata);
+      return slot === null ? [] : [{ identity, participant, slot }];
+    });
+
+  function tell(now: ReturnType<typeof people>) {
+    const list = now
+      .map(({ identity, participant, slot }) => ({
+        slot,
+        picture:
+          pictures.has(identity) && !participant.getTrackPublication(Track.Source.Camera)?.isMuted,
+      }))
+      .toSorted((a, b) => a.slot - b.slot);
+    const key = JSON.stringify(list);
+    if (key === told) return;
+    told = key;
+    events.onPeople?.(list);
+  }
 
   /** The video is drawn from a track LiveKit follows; the sound joins it in the same element. */
   function play() {
-    const element = video();
-    if (!element || !picture) return;
-    const muted = element.muted;
-    picture.attach(element);
-    const stream = element.srcObject;
-    if (stream instanceof MediaStream) {
-      for (const participant of hosts()) {
+    const now = people();
+    // What lost its place, or its picture, is let go of.
+    for (const [slot, track] of drawn) {
+      if (!now.some((person) => person.slot === slot && pictures.get(person.identity) === track)) {
+        track.detach();
+        drawn.delete(slot);
+      }
+    }
+    for (const { identity, participant, slot } of now) {
+      const picture = pictures.get(identity);
+      const element = view.video(slot);
+      if (!element || !picture) continue;
+      const muted = element.muted;
+      picture.attach(element);
+      drawn.set(slot, picture);
+      const stream = element.srcObject;
+      if (stream instanceof MediaStream) {
         const sound = participant.getTrackPublication(Track.Source.Microphone)?.track;
         if (sound && !stream.getTracks().includes(sound.mediaStreamTrack)) {
           for (const old of stream.getAudioTracks()) stream.removeTrack(old);
           stream.addTrack(sound.mediaStreamTrack);
         }
       }
+      // Attaching sets it by itself; whether the Live is heard is the viewer's choice.
+      element.muted = muted;
+      void element.play()?.catch(() => undefined);
     }
-    // Attaching sets it by itself; whether the Live is heard is the viewer's choice.
-    element.muted = muted;
-    void element.play()?.catch(() => undefined);
-  }
-
-  /** The host is sending a picture that has not arrived yet: neither live nor waiting for them. */
-  const coming = () =>
-    hosts().some((participant) => participant.getTrackPublication(Track.Source.Camera));
-
-  function settle() {
-    if (session.over) return;
-    if (picture) events.onState('live');
-    else if (!coming()) events.onState('waiting');
+    tell(now);
   }
 
   room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
-    if (!participant.identity.startsWith(HOST_PREFIX)) return;
-    if (track.kind === Track.Kind.Video) picture = track;
+    if (track.kind === Track.Kind.Video) pictures.set(participant.identity, track);
     play();
-    settle();
   });
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
-    if (track !== picture) return;
-    track.detach();
-    picture = null;
-    settle();
+    for (const [identity, held] of pictures) if (held === track) pictures.delete(identity);
+    play();
   });
-  room.on(RoomEvent.Reconnecting, () => {
-    if (!session.over) events.onState('reconnecting');
+  room.on(RoomEvent.ParticipantMetadataChanged, () => play());
+  room.on(RoomEvent.ParticipantConnected, () => play());
+  room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+    pictures.delete(participant.identity);
+    play();
   });
-  room.on(RoomEvent.Reconnected, settle);
-  void session.connect(async () => settle());
+  room.on(RoomEvent.TrackMuted, () => play());
+  room.on(RoomEvent.TrackUnmuted, () => play());
 
   return {
+    play,
+    /** The host's picture is here. */
+    hostPicture: () => people().some(({ identity, slot }) => slot === 0 && pictures.has(identity)),
+    /** The host is sending a picture that has not arrived yet. */
+    hostComing: () =>
+      people().some(
+        ({ participant, slot }) =>
+          slot === 0 && participant.getTrackPublication(Track.Source.Camera),
+      ),
     close() {
-      picture?.detach();
-      picture = null;
-      session.close();
+      for (const track of drawn.values()) track.detach();
+      drawn.clear();
+      pictures.clear();
     },
   };
 }
 
-/** The page's camera and microphone, and which of them the host has turned off. */
+/** The page's camera and microphone, and which of them the person has turned off. */
 export type LiveSource = {
   tracks: () => MediaStreamTrack[];
   isOff: (kind: 'video' | 'audio') => boolean;
@@ -204,29 +269,34 @@ export type LiveBroadcast = {
   replaceVideo: (track: MediaStreamTrack) => Promise<void>;
   /** Turns off, or on again, what `isOff` says now. */
   applyOff: () => Promise<void>;
+  /** The elements of the places changed: draw what is there now. */
+  sync: () => void;
   close: () => void;
 };
 
 /**
- * Sends the host's camera and microphone. The tracks are the page's: closing never stops them.
+ * What a page sends: its own camera and microphone, in the room it is in. The tracks are the
+ * page's: neither closing nor stopping this ever stops them.
  *
- * What the host turned off is muted in LiveKit, never only with `track.enabled`: the library writes
- * `enabled` by itself from its own mute each time it takes a track (a flip, a new room), so a camera
- * that only the page had turned off would go back on air.
+ * What the person turned off is muted in LiveKit, never only with `track.enabled`: the library
+ * writes `enabled` by itself from its own mute each time it takes a track (a flip, a new room), so a
+ * camera that only the page had turned off would go back on air.
  */
-export function broadcastLive(
-  access: LiveMediaAccess,
+function publisher(
+  room: Room,
+  session: Session,
   source: LiveSource,
-  events: LiveMediaEvents,
+  profile: Profile,
   onError: (error: unknown) => void,
-): LiveBroadcast {
-  const room = new Room({ dynacast: true, stopLocalTrackOnUnpublish: false });
-  const session = openRoom(room, access, events, onError);
+  /** Everything is published and the room is not healing. */
+  announce: () => void,
+) {
   let camera: LocalVideoTrack | null = null;
   let microphone: LocalAudioTrack | null = null;
   /** The first publication is done, and LiveKit is not healing the room: the tracks are its own. */
   let ready = false;
   let healing = false;
+  let stopped = false;
   /** The camera of a flip that LiveKit has not taken yet. */
   let next: MediaStreamTrack | null = null;
 
@@ -241,7 +311,7 @@ export function broadcastLive(
    * told about tracks it knows. Until then the page's own `enabled` keeps what is off, off.
    */
   async function settle() {
-    if (session.over) return;
+    if (session.over || stopped) return;
     // Before the flip too: LiveKit turns a new camera on or off by the mute it has at that moment.
     await mute();
     if (next && camera) {
@@ -254,7 +324,7 @@ export function broadcastLive(
       if (healing) return;
       await mute();
     }
-    if (session.over || healing) return;
+    if (session.over || healing || stopped) return;
     // LiveKit says it is back also when a track could not be published again.
     const { localParticipant } = room;
     if (
@@ -264,7 +334,7 @@ export function broadcastLive(
       session.drop();
       return;
     }
-    events.onState('live');
+    announce();
   }
 
   async function publish() {
@@ -274,19 +344,19 @@ export function broadcastLive(
     }
     // Before anything is sent: what is off never goes out, not even for an instant.
     await mute();
-    if (camera && !session.over) {
+    if (camera && !session.over && !stopped) {
       await room.localParticipant.publishTrack(camera, {
         source: Track.Source.Camera,
         videoCodec: liveVideoCodec(),
-        videoEncoding: LIVE_ENCODING,
+        videoEncoding: profile.encoding,
         simulcast: true,
-        videoSimulcastLayers: LIVE_LAYERS.map(
+        videoSimulcastLayers: profile.layers.map(
           (layer) =>
             new VideoPreset(layer.width, layer.height, layer.maxBitrate, layer.maxFramerate),
         ),
       });
     }
-    if (microphone && !session.over) {
+    if (microphone && !session.over && !stopped) {
       await room.localParticipant.publishTrack(microphone, {
         source: Track.Source.Microphone,
         audioPreset: AudioPresets.music,
@@ -298,34 +368,213 @@ export function broadcastLive(
     if (!healing) await settle();
   }
 
-  room.on(RoomEvent.Reconnecting, () => {
+  const reconnecting = () => {
     healing = true;
-    if (!session.over) events.onState('reconnecting');
-  });
-  room.on(RoomEvent.Reconnected, () => {
+  };
+  const reconnected = () => {
     healing = false;
-    if (!ready) return;
+    if (!ready || stopped) return;
     settle().catch((error: unknown) => {
-      if (session.over || healing) return;
+      if (session.over || healing || stopped) return;
       onError(error);
       session.drop();
     });
-  });
-  void session.connect(publish);
+  };
+  room.on(RoomEvent.Reconnecting, reconnecting);
+  room.on(RoomEvent.Reconnected, reconnected);
 
   return {
-    async replaceVideo(track) {
+    publish,
+    async replaceVideo(track: MediaStreamTrack) {
       next = track;
       if (!ready || healing) return;
       await Promise.race([camera?.replaceTrack(track, true), session.ended]);
       if (session.over) return;
       if (next === track) next = null;
-      // LiveKit mutes a camera that the system took away: the new one starts as the host has it.
+      // LiveKit mutes a camera that the system took away: the new one starts as the person has it.
       if (!healing) await mute();
     },
     async applyOff() {
       if (ready && !healing) await mute();
     },
-    close: () => session.close(),
+    /** Takes the camera and the microphone off the air; the page stops its own tracks. */
+    async stop() {
+      stopped = true;
+      room.off(RoomEvent.Reconnecting, reconnecting);
+      room.off(RoomEvent.Reconnected, reconnected);
+      const sent = [camera, microphone];
+      camera = null;
+      microphone = null;
+      ready = false;
+      next = null;
+      for (const track of sent) {
+        if (!track) continue;
+        // Not stopped here either: the track is the page's, and the page has stopped it.
+        await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
+      }
+    },
+  };
+}
+
+export type LiveWatch = LiveBroadcast;
+
+/** What a watching page puts on camera: nothing until it is a guest, and nothing again after. */
+export type LiveWatchView = LiveView & {
+  /** The camera and microphone to send, or null: a viewer sends nothing. */
+  source: () => LiveSource | null;
+};
+
+/**
+ * Plays a Live: the host's picture and sound and the guests', each in the element of its place,
+ * with the page's own mute kept. When `view.source()` has something (the page is a guest) the same
+ * room carries it too; when it has nothing again it is taken off the air. Nothing is sent until
+ * `sync` finds a source, and a source is only given after "Go live".
+ */
+export function watchLive(
+  access: LiveMediaAccess,
+  view: LiveWatchView,
+  events: LiveMediaEvents,
+  onError: (error: unknown) => void,
+): LiveWatch {
+  // The page picks nothing: LiveKit asks for the layer that the element's size and the network take.
+  const room = new Room({ adaptiveStream: true, dynacast: true, stopLocalTrackOnUnpublish: false });
+  const session = openRoom(room, access, events, onError);
+  const sound = playback(room, view, events);
+  let cast: ReturnType<typeof publisher> | null = null;
+  /** The source the cast sends: a new turn is a new one. */
+  let sending: LiveSource | null = null;
+
+  function settle() {
+    if (session.over) return;
+    if (sound.hostPicture()) events.onState('live');
+    else if (!sound.hostComing()) events.onState('waiting');
+  }
+
+  /** Whoever has the permission to publish can: it arrives with the server's update, not before. */
+  const waiting = new Set<() => void>();
+  room.on(RoomEvent.ParticipantPermissionsChanged, (_previous, participant) => {
+    if (participant === room.localParticipant) for (const wake of waiting) wake();
+  });
+  const allowed = () =>
+    new Promise<boolean>((resolve) => {
+      if (room.localParticipant.permissions?.canPublish) {
+        resolve(true);
+        return;
+      }
+      const done = (yes: boolean) => {
+        clearTimeout(timer);
+        waiting.delete(wake);
+        resolve(yes);
+      };
+      const wake = () => {
+        if (room.localParticipant.permissions?.canPublish) done(true);
+      };
+      const timer = setTimeout(() => done(false), LIVE_PERMISSION_WAIT_MS);
+      waiting.add(wake);
+    });
+
+  const tellSelf = () => {
+    const slot = Number(room.localParticipant.metadata);
+    events.onSelf?.(Number.isInteger(slot) && slot >= 1 && slot <= LIVE_GUESTS_MAX ? slot : null);
+  };
+  room.on(RoomEvent.ParticipantMetadataChanged, (_metadata, participant) => {
+    if (participant === room.localParticipant) tellSelf();
+  });
+
+  /** Sends what the page has to send, or takes it off the air when it has nothing. */
+  function carry() {
+    const wanted = session.over ? null : view.source();
+    if (!wanted) {
+      const old = cast;
+      cast = null;
+      sending = null;
+      void old?.stop();
+      return;
+    }
+    if (cast && sending === wanted) return;
+    const old = cast;
+    void old?.stop();
+    sending = wanted;
+    const turn = publisher(room, session, wanted, GUEST_PROFILE, onError, () => undefined);
+    cast = turn;
+    void (async () => {
+      try {
+        if (!(await allowed())) return;
+        // The turn may have ended while the permission was awaited.
+        if (cast !== turn || session.over) return;
+        await turn.publish();
+      } catch (error) {
+        if (cast !== turn || session.over) return;
+        onError(error);
+        session.drop();
+      }
+    })();
+  }
+
+  room.on(RoomEvent.Reconnecting, () => {
+    if (!session.over) events.onState('reconnecting');
+  });
+  room.on(RoomEvent.Reconnected, settle);
+  room.on(RoomEvent.TrackSubscribed, settle);
+  room.on(RoomEvent.TrackUnsubscribed, settle);
+  void session.connect(async () => {
+    tellSelf();
+    sound.play();
+    settle();
+    carry();
+  });
+
+  return {
+    sync() {
+      if (session.over) return;
+      sound.play();
+      carry();
+    },
+    replaceVideo: async (track) => void (await cast?.replaceVideo(track)),
+    applyOff: async () => void (await cast?.applyOff()),
+    close() {
+      const old = cast;
+      cast = null;
+      sending = null;
+      sound.close();
+      session.close();
+      void old?.stop();
+    },
+  };
+}
+
+/**
+ * Sends the host's camera and microphone, and draws and plays the guests that come. The tracks are
+ * the page's: closing never stops them.
+ */
+export function broadcastLive(
+  access: LiveMediaAccess,
+  source: LiveSource,
+  events: LiveMediaEvents,
+  onError: (error: unknown) => void,
+  view: LiveView = { video: () => null },
+): LiveBroadcast {
+  const room = new Room({ dynacast: true, stopLocalTrackOnUnpublish: false, adaptiveStream: true });
+  const session = openRoom(room, access, events, onError);
+  const sound = playback(room, view, events);
+  const cast = publisher(room, session, source, HOST_PROFILE, onError, () =>
+    events.onState('live'),
+  );
+
+  room.on(RoomEvent.Reconnecting, () => {
+    if (!session.over) events.onState('reconnecting');
+  });
+  void session.connect(cast.publish);
+
+  return {
+    replaceVideo: cast.replaceVideo,
+    applyOff: cast.applyOff,
+    sync: () => {
+      if (!session.over) sound.play();
+    },
+    close() {
+      sound.close();
+      session.close();
+    },
   };
 }

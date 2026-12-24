@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveMediaEvents } from './live-media';
 
 const lk = vi.hoisted(() => {
@@ -45,13 +45,23 @@ const lk = vi.hoisted(() => {
     /** Every camera of a flip that was put on air, even for an instant. */
     static shown: (string | undefined)[] = [];
     listeners = new Map<string, Listener[]>();
-    remoteParticipants = new Map<string, { getTrackPublication: (source: string) => unknown }>();
+    remoteParticipants = new Map<
+      string,
+      { getTrackPublication: (source: string) => unknown; metadata?: string; identity?: string }
+    >();
     published = new Map<string, LocalTrack>();
     /** Whether each track was on when it was published. */
     onAir: [string, boolean][] = [];
     connect = vi.fn(() => Room.connect());
     disconnect = vi.fn(async () => undefined);
     localParticipant = {
+      /** What the server wrote about this page: its place on camera, and whether it may publish. */
+      metadata: '' as string | undefined,
+      permissions: { canPublish: false } as { canPublish: boolean } | undefined,
+      unpublishTrack: vi.fn(async (track: LocalTrack, _stop?: boolean) => {
+        for (const [source, held] of this.published)
+          if (held === track) this.published.delete(source);
+      }),
       publishTrack: vi.fn(async (track: LocalTrack, options: { source: string }) => {
         this.onAir.push([options.source, track.mediaStreamTrack.enabled]);
         track.serverMuted = track.isMuted;
@@ -66,6 +76,13 @@ const lk = vi.hoisted(() => {
     }
     on(event: string, listener: Listener) {
       this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+      return this;
+    }
+    off(event: string, listener: Listener) {
+      this.listeners.set(
+        event,
+        (this.listeners.get(event) ?? []).filter((other) => other !== listener),
+      );
       return this;
     }
     /** LiveKit makes the connection again and publishes what it holds; the answer ends it. */
@@ -95,7 +112,16 @@ vi.mock('livekit-client', async (original) => ({
 }));
 
 import { DisconnectReason, RoomEvent, Track } from 'livekit-client';
-import { broadcastLive, LIVE_ENCODING, liveVideoCodec, lossOf, watchLive } from './live-media';
+import {
+  broadcastLive,
+  LIVE_ENCODING,
+  LIVE_GUEST_ENCODING,
+  liveVideoCodec,
+  lossOf,
+  slotOf,
+  watchLive,
+} from './live-media';
+import { LIVE_PERMISSION_WAIT_MS } from './live-stage';
 
 class FakeStream {
   constructor(private tracks: { kind: string }[] = []) {}
@@ -506,7 +532,15 @@ describe('watching a Live', () => {
       }),
       detach: vi.fn(),
     };
-    const watch = watchLive(access, () => element as unknown as HTMLVideoElement, events, onError);
+    const watch = watchLive(
+      access,
+      {
+        video: (slot) => (slot === 0 ? (element as unknown as HTMLVideoElement) : null),
+        source: () => null,
+      },
+      events,
+      onError,
+    );
     return { element, picture, watch };
   }
   const host = (publications: Record<string, unknown>) =>
@@ -566,6 +600,7 @@ describe('watching a Live', () => {
   it('waits again when the host goes, and lets go of the element', async () => {
     const { picture } = setup();
     await flush();
+    host({});
     room().emit(RoomEvent.TrackSubscribed, picture, {}, { identity: 'h_1' });
     room().emit(RoomEvent.TrackUnsubscribed, { kind: Track.Kind.Audio });
     expect(events.onState).toHaveBeenLastCalledWith('live');
@@ -577,6 +612,7 @@ describe('watching a Live', () => {
   it('closing it is not a loss', async () => {
     const { picture, watch } = setup();
     await flush();
+    host({});
     room().emit(RoomEvent.TrackSubscribed, picture, {}, { identity: 'h_1' });
     watch.close();
     room().emit(RoomEvent.Disconnected, DisconnectReason.CLIENT_INITIATED);
@@ -589,5 +625,372 @@ describe('watching a Live', () => {
     await flush();
     room().emit(RoomEvent.Disconnected, DisconnectReason.PARTICIPANT_REMOVED);
     expect(events.onLost.mock.calls).toEqual([['removed']]);
+  });
+});
+
+describe('the guests of a Live in its room', () => {
+  type El = { muted: boolean; srcObject: FakeStream | null; play: ReturnType<typeof vi.fn> };
+  const element = (): El => ({
+    muted: true,
+    srcObject: null,
+    play: vi.fn(async () => undefined),
+  });
+  const picture = () => ({
+    kind: Track.Kind.Video,
+    attach: vi.fn((to: El) => {
+      to.srcObject = new FakeStream([{ kind: 'video' }]);
+      to.muted = false;
+    }),
+    detach: vi.fn(),
+  });
+  const voice = (name: string) => ({ kind: 'audio', name });
+  let places: Record<number, El>;
+  let source: ReturnType<typeof makeSource> | null;
+  const makeSource = () => ({
+    tracks: () => [
+      { kind: 'video', id: 'own-camera', enabled: true },
+      { kind: 'audio', id: 'own-mic', enabled: true },
+    ],
+    isOff: () => false,
+  });
+  const onPeople = vi.fn();
+  const onSelf = vi.fn();
+  const watch = () =>
+    watchLive(
+      access,
+      {
+        video: (slot) => (places[slot] ?? null) as unknown as HTMLVideoElement | null,
+        source: () => source as never,
+      },
+      { ...events, onPeople, onSelf },
+      onError,
+    );
+  const enter = (identity: string, publications: Record<string, unknown> = {}, metadata?: string) =>
+    room().remoteParticipants.set(identity, {
+      getTrackPublication: (kind) => publications[kind],
+      metadata,
+    });
+  const lastPeople = () => onPeople.mock.calls.at(-1)?.[0];
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  beforeEach(() => {
+    places = { 0: element(), 1: element(), 2: element(), 3: element() };
+    source = null;
+    onPeople.mockReset();
+    onSelf.mockReset();
+  });
+
+  it('draws the host and each guest in the element of their place, with each one their own sound', async () => {
+    watch();
+    await flush();
+    const [host, ana, luis] = [picture(), picture(), picture()];
+    enter('h_1', { [Track.Source.Microphone]: { track: { mediaStreamTrack: voice('host') } } });
+    enter(
+      'v_ana',
+      { [Track.Source.Microphone]: { track: { mediaStreamTrack: voice('ana') } } },
+      '1',
+    );
+    enter(
+      'v_luis',
+      { [Track.Source.Microphone]: { track: { mediaStreamTrack: voice('luis') } } },
+      '3',
+    );
+    room().emit(RoomEvent.TrackSubscribed, host, {}, { identity: 'h_1' });
+    room().emit(RoomEvent.TrackSubscribed, ana, {}, { identity: 'v_ana' });
+    room().emit(RoomEvent.TrackSubscribed, luis, {}, { identity: 'v_luis' });
+    expect(host.attach).toHaveBeenCalledWith(places[0]);
+    expect(ana.attach).toHaveBeenCalledWith(places[1]);
+    expect(luis.attach).toHaveBeenCalledWith(places[3]);
+    expect(places[0]!.srcObject!.getAudioTracks()).toEqual([voice('host')]);
+    expect(places[1]!.srcObject!.getAudioTracks()).toEqual([voice('ana')]);
+    expect(places[3]!.srcObject!.getAudioTracks()).toEqual([voice('luis')]);
+    expect(places[2]!.srcObject).toBeNull();
+    // The sound button of the page decides for all of them: nothing here unmutes anybody.
+    expect([0, 1, 3].map((slot) => places[slot]!.muted)).toEqual([true, true, true]);
+  });
+
+  it('draws a guest whose place is written after their picture came, not before', async () => {
+    watch();
+    await flush();
+    const ana = picture();
+    enter('v_ana', {});
+    room().emit(RoomEvent.TrackSubscribed, ana, {}, { identity: 'v_ana' });
+    expect(ana.attach).not.toHaveBeenCalled();
+    enter('v_ana', {}, '2');
+    room().emit(RoomEvent.ParticipantMetadataChanged, '2', {});
+    expect(ana.attach).toHaveBeenCalledWith(places[2]);
+  });
+
+  it('is told who is in the room, and whether their picture is on screen', async () => {
+    watch();
+    await flush();
+    enter('h_1', { [Track.Source.Camera]: {} });
+    enter('v_ana', {}, '1');
+    room().emit(RoomEvent.ParticipantConnected, {});
+    // Present, with no picture yet: a dark tile, not an absent one.
+    expect(lastPeople()).toEqual([
+      { slot: 0, picture: false },
+      { slot: 1, picture: false },
+    ]);
+    const ana = picture();
+    room().emit(RoomEvent.TrackSubscribed, ana, {}, { identity: 'v_ana' });
+    expect(lastPeople()).toEqual([
+      { slot: 0, picture: false },
+      { slot: 1, picture: true },
+    ]);
+    // A camera she turned off is a dark tile as well.
+    enter('v_ana', { [Track.Source.Camera]: { isMuted: true } }, '1');
+    room().emit(RoomEvent.TrackMuted, {}, {});
+    expect(lastPeople()).toEqual([
+      { slot: 0, picture: false },
+      { slot: 1, picture: false },
+    ]);
+    // And one who left is out of the list, and out of the element.
+    room().remoteParticipants.delete('v_ana');
+    room().emit(RoomEvent.ParticipantDisconnected, { identity: 'v_ana' });
+    expect(ana.detach).toHaveBeenCalled();
+    expect(lastPeople()).toEqual([{ slot: 0, picture: false }]);
+  });
+
+  it('says the same thing once: a change that changes nothing is not told', async () => {
+    watch();
+    await flush();
+    onPeople.mockReset();
+    enter('v_ana', {}, '1');
+    room().emit(RoomEvent.ParticipantConnected, {});
+    room().emit(RoomEvent.ParticipantConnected, {});
+    room().emit(RoomEvent.TrackMuted, {}, {});
+    expect(onPeople).toHaveBeenCalledOnce();
+  });
+
+  it('tells this page its own place on camera, and when it has none', async () => {
+    watch();
+    room().localParticipant.metadata = '2';
+    await flush();
+    expect(onSelf.mock.calls).toEqual([[2]]);
+    room().localParticipant.metadata = '';
+    room().emit(RoomEvent.ParticipantMetadataChanged, '', room().localParticipant);
+    expect(onSelf.mock.calls).toEqual([[2], [null]]);
+    // Somebody else's place is not this page's.
+    room().emit(RoomEvent.ParticipantMetadataChanged, '1', {});
+    expect(onSelf).toHaveBeenCalledTimes(2);
+  });
+
+  describe('going on camera', () => {
+    const published = () => room().localParticipant.publishTrack.mock.calls;
+    const allow = async () => {
+      room().localParticipant.permissions = { canPublish: true };
+      room().emit(RoomEvent.ParticipantPermissionsChanged, undefined, room().localParticipant);
+      await flush();
+    };
+
+    it('sends nothing before the page has something to send: a viewer never publishes', async () => {
+      const cast = watch();
+      await flush();
+      await allow();
+      cast.sync();
+      await flush();
+      expect(published()).toEqual([]);
+      expect(room().options).toMatchObject({ stopLocalTrackOnUnpublish: false });
+    });
+
+    it('sends the camera and the microphone once the server lets the page, in the size of a guest', async () => {
+      const cast = watch();
+      await flush();
+      source = makeSource();
+      cast.sync();
+      await flush();
+      // The permission comes with the server's update, not with the answer to "Go live".
+      expect(published()).toEqual([]);
+      await allow();
+      const [video, audio] = published();
+      expect(video![1]).toMatchObject({
+        source: Track.Source.Camera,
+        videoEncoding: LIVE_GUEST_ENCODING,
+        simulcast: true,
+      });
+      const { videoSimulcastLayers: layers } = video![1] as unknown as {
+        videoSimulcastLayers: { width: number; height: number }[];
+      };
+      expect(layers.map(({ width, height }) => [width, height])).toEqual([[270, 480]]);
+      expect(video![0]).toMatchObject({ isUserProvided: true });
+      expect(audio![1]).toMatchObject({ source: Track.Source.Microphone });
+      // The same source again is the same turn: it is not sent a second time.
+      cast.sync();
+      await flush();
+      expect(published()).toHaveLength(2);
+    });
+
+    it('sends at once when the page already may', async () => {
+      const cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      source = makeSource();
+      cast.sync();
+      await flush();
+      expect(published()).toHaveLength(2);
+    });
+
+    it('a page that is a guest from the start of the room (a new ticket) sends when it is connected', async () => {
+      source = makeSource();
+      room_(true);
+      watch();
+      await flush();
+      expect(published()).toHaveLength(2);
+    });
+    /** The next room already has the guest grant: its permission is there when it connects. */
+    function room_(canPublish: boolean) {
+      const original = lk.Room.connect;
+      lk.Room.connect = async () => {
+        room().localParticipant.permissions = { canPublish };
+        await original();
+      };
+    }
+
+    it('takes the camera and the microphone off the air as soon as the page has nothing to send', async () => {
+      const cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      source = makeSource();
+      cast.sync();
+      await flush();
+      const [camera, microphone] = published().map((call) => call[0]);
+      source = null;
+      cast.sync();
+      await flush();
+      expect(room().localParticipant.unpublishTrack.mock.calls).toEqual([
+        [camera, false],
+        [microphone, false],
+      ]);
+      // The picture of the host goes on: the room is not left.
+      expect(room().disconnect).not.toHaveBeenCalled();
+      expect(events.onLost).not.toHaveBeenCalled();
+    });
+
+    it('leaving the room takes them off the air too, and a second turn is sent again', async () => {
+      let cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      source = makeSource();
+      cast.sync();
+      await flush();
+      cast.close();
+      await flush();
+      expect(room().localParticipant.unpublishTrack).toHaveBeenCalledTimes(2);
+
+      // Back to watching and on again in the same room: a new source is a new turn.
+      source = null;
+      cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      source = makeSource();
+      cast.sync();
+      await flush();
+      source = null;
+      cast.sync();
+      await flush();
+      source = makeSource();
+      cast.sync();
+      await flush();
+      expect(room().localParticipant.publishTrack).toHaveBeenCalledTimes(4);
+    });
+
+    it('a turn that ended while the permission was awaited sends nothing', async () => {
+      const cast = watch();
+      await flush();
+      source = makeSource();
+      cast.sync();
+      await flush();
+      source = null;
+      cast.sync();
+      await flush();
+      await allow();
+      expect(published()).toEqual([]);
+    });
+
+    it('gives up waiting for a permission that never comes, and stays a viewer', async () => {
+      vi.useFakeTimers();
+      const cast = watch();
+      await vi.advanceTimersByTimeAsync(0);
+      source = makeSource();
+      cast.sync();
+      await vi.advanceTimersByTimeAsync(LIVE_PERMISSION_WAIT_MS + 1);
+      // The permission that comes too late finds nobody waiting for it.
+      room().localParticipant.permissions = { canPublish: true };
+      room().emit(RoomEvent.ParticipantPermissionsChanged, undefined, room().localParticipant);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(published()).toEqual([]);
+      expect(events.onLost).not.toHaveBeenCalled();
+    });
+
+    it('a camera that cannot be sent is a loss, and the page tries again with a new ticket', async () => {
+      const cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      lk.Room.publish = async () => {
+        throw new Error('publish failed');
+      };
+      source = makeSource();
+      cast.sync();
+      await flush();
+      expect(onError).toHaveBeenCalledOnce();
+      expect(events.onLost.mock.calls).toEqual([['dropped']]);
+    });
+
+    it('turns the camera of a guest off and flips it like the host does', async () => {
+      const cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      let off = false;
+      source = { ...makeSource(), isOff: () => off };
+      cast.sync();
+      await flush();
+      off = true;
+      await cast.applyOff();
+      expect(room().published.get(Track.Source.Camera)!.isMuted).toBe(true);
+      const next = { kind: 'video', id: 'back', enabled: true } as unknown as MediaStreamTrack;
+      await cast.replaceVideo(next);
+      expect(room().published.get(Track.Source.Camera)!.mediaStreamTrack).toBe(next);
+    });
+  });
+
+  it('the host page draws and hears the guests, and not itself', async () => {
+    const cast = broadcastLive(
+      access,
+      { tracks: () => [], isOff: () => false },
+      { ...events, onPeople },
+      onError,
+      { video: (slot) => places[slot] as unknown as HTMLVideoElement },
+    );
+    await flush();
+    const ana = picture();
+    enter(
+      'v_ana',
+      { [Track.Source.Microphone]: { track: { mediaStreamTrack: voice('ana') } } },
+      '1',
+    );
+    room().emit(RoomEvent.TrackSubscribed, ana, {}, { identity: 'v_ana' });
+    expect(ana.attach).toHaveBeenCalledWith(places[1]);
+    expect(places[1]!.srcObject!.getAudioTracks()).toEqual([voice('ana')]);
+    expect(places[0]!.srcObject).toBeNull();
+    expect(lastPeople()).toEqual([{ slot: 1, picture: true }]);
+    cast.close();
+    expect(ana.detach).toHaveBeenCalled();
+  });
+});
+
+describe('the place of somebody in the picture', () => {
+  it('is 0 for the host, the slot the server wrote for a guest, and none for anybody else', () => {
+    expect(slotOf('h_abc', undefined)).toBe(0);
+    expect(slotOf('h_abc', '2')).toBe(0);
+    expect(slotOf('v_abc', '1')).toBe(1);
+    expect(slotOf('v_abc', '3')).toBe(3);
+    // A viewer has no metadata, and nothing else somebody writes is a place.
+    for (const metadata of [undefined, '', '0', '4', '1.5', 'one', '-1']) {
+      expect(slotOf('v_abc', metadata), String(metadata)).toBeNull();
+    }
   });
 });

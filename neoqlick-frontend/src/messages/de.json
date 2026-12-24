@@ -2168,6 +2168,8 @@
       "send": "Senden",
       "joined": "{shown, plural, =1 {{a} ist beigetreten} =2 {{a} und {b} sind beigetreten} other {{a}, {b} und {c} sind beigetreten}}",
       "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} und {others, plural, one {# weitere Person} other {# weitere Personen}} sind beigetreten",
+      "stageOn": "{name} ist jetzt im Bild",
+      "stageOff": "{name} ist nicht mehr im Bild",
       "pin": "Anheften",
       "unpin": "Lösen",
       "commentsOff": "Kommentare sind ausgeschaltet",
@@ -2233,6 +2235,22 @@
         "busy": "Bei Live ist viel los, versuch es gleich noch einmal.",
         "unavailable": "Live ist gerade nicht verfügbar. Versuch es später noch einmal.",
         "flipFailed": "Die Kamera konnte nicht gewechselt werden. Versuch es noch einmal."
+      },
+      "guest": {
+        "ask": "Beitritt anfragen",
+        "asked": "Anfrage gesendet",
+        "invite": "Einladen",
+        "accept": "Annehmen",
+        "decline": "Ablehnen",
+        "join": "Beitreten",
+        "notNow": "Jetzt nicht",
+        "goLive": "Live gehen",
+        "cancel": "Abbrechen",
+        "off": "Aus dem Bild nehmen",
+        "back": "Zurück zum Zuschauen",
+        "wants": "{name} möchte beitreten",
+        "invitedYou": "{name} hat dich eingeladen",
+        "notice": "Alle, die zuschauen, sehen und hören dich und könnten ihren Bildschirm aufnehmen."
       }
     },
     "highlights": {

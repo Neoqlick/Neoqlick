@@ -2168,6 +2168,8 @@
       "send": "Enviar",
       "joined": "{shown, plural, =1 {{a} entrou} =2 {{a} e {b} entraram} other {{a}, {b} e {c} entraram}}",
       "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} e mais {others, plural, one {# pessoa} other {# pessoas}} entraram",
+      "stageOn": "{name} está em câmara",
+      "stageOff": "{name} saiu da câmara",
       "pin": "Fixar",
       "unpin": "Desafixar",
       "commentsOff": "Os comentários estão desativados",
@@ -2233,6 +2235,22 @@
         "busy": "O Direto está ocupado, tenta novamente daqui a pouco.",
         "unavailable": "O Direto não está disponível neste momento. Tenta novamente mais tarde.",
         "flipFailed": "Não foi possível mudar de câmara. Tenta novamente."
+      },
+      "guest": {
+        "ask": "Pedir para entrar",
+        "asked": "Pedido enviado",
+        "invite": "Convidar",
+        "accept": "Aceitar",
+        "decline": "Recusar",
+        "join": "Entrar",
+        "notNow": "Agora não",
+        "goLive": "Emitir em direto",
+        "cancel": "Cancelar",
+        "off": "Tirar da câmara",
+        "back": "Voltar a ver",
+        "wants": "{name} quer entrar",
+        "invitedYou": "{name} convidou-te",
+        "notice": "Quem está a ver vê-te e ouve-te, e pode capturar o ecrã."
       }
     },
     "highlights": {

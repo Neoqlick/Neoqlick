@@ -2168,6 +2168,8 @@
       "send": "Envoyer",
       "joined": "{shown, plural, =1 {{a} a rejoint le Direct} =2 {{a} et {b} ont rejoint le Direct} other {{a}, {b} et {c} ont rejoint le Direct}}",
       "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} et {others, plural, one {# autre} other {# autres}} ont rejoint le Direct",
+      "stageOn": "{name} est à la caméra",
+      "stageOff": "{name} a quitté la caméra",
       "pin": "Épingler",
       "unpin": "Désépingler",
       "commentsOff": "Les commentaires sont désactivés",
@@ -2233,6 +2235,22 @@
         "busy": "Direct est très sollicité, réessaie dans un instant.",
         "unavailable": "Direct n’est pas disponible pour le moment. Réessaie plus tard.",
         "flipFailed": "Impossible de changer de caméra. Réessaie."
+      },
+      "guest": {
+        "ask": "Demander à rejoindre",
+        "asked": "Demande envoyée",
+        "invite": "Inviter",
+        "accept": "Accepter",
+        "decline": "Refuser",
+        "join": "Rejoindre",
+        "notNow": "Pas maintenant",
+        "goLive": "Passer en direct",
+        "cancel": "Annuler",
+        "off": "Retirer de la caméra",
+        "back": "Revenir en spectateur",
+        "wants": "{name} veut rejoindre",
+        "invitedYou": "{name} t’invite",
+        "notice": "Toutes les personnes qui regardent te voient et t’entendent, et pourraient capturer leur écran."
       }
     },
     "highlights": {

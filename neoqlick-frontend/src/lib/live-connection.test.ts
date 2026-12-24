@@ -111,7 +111,7 @@ describe('the connection to a Live', () => {
     await onAir();
     expect(askTicket).toHaveBeenCalledTimes(1);
     expect(socket(0).url).toBe('wss://swipe.test/ws');
-    expect(socket(0).sent).toEqual([{ type: 'auth', ticket: 'ticket-1', v: 2 }]);
+    expect(socket(0).sent).toEqual([{ type: 'auth', ticket: 'ticket-1', v: 3 }]);
     expect(rooms.map((room) => room.token)).toEqual(['media-1']);
     expect(chat).toEqual([true]);
     expect(media).toEqual(['live']);

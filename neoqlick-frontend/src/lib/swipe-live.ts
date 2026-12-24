@@ -24,8 +24,11 @@ export const LIVE_CAMERA_SWAPPED = {
  */
 export const LIVE_RETRY_WAITS_MS = [1_200, 2_400, 5_000, 10_000, 15_000, 20_000] as const;
 
-/** The protocol this page speaks: it asks for hearts, joins, the pin and the comments switch. */
-export const LIVE_PROTOCOL = 2;
+/**
+ * The protocol this page speaks: 2 asks for hearts, joins, the pin and the comments switch, and 3
+ * adds the guests (the stage). An API that answers with less leaves the page as it was.
+ */
+export const LIVE_PROTOCOL = 3;
 /** Taps are counted and sent together this often. */
 export const LIVE_HEART_BATCH_MS = 400;
 /** The most hearts one message carries. */

@@ -3,7 +3,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
-import type { LiveMediaEvents, LiveSource } from '@/lib/live-media';
+import { LIVE_NOT_NOW_MS, LIVE_OFF_BUTTON_MS } from '@/lib/live-stage';
+import type { LiveMediaEvents, LiveSource, LiveWatchView } from '@/lib/live-media';
 import { LiveStudio } from './LiveStudio';
 import { LiveViewer } from './LiveViewer';
 
@@ -19,6 +20,7 @@ const rooms = vi.hoisted(
       close: ReturnType<typeof vi.fn>;
       replaceVideo: ReturnType<typeof vi.fn>;
       applyOff: ReturnType<typeof vi.fn>;
+      sync: ReturnType<typeof vi.fn>;
     }[],
 );
 vi.mock('@/lib/live-media', () => {
@@ -34,6 +36,7 @@ vi.mock('@/lib/live-media', () => {
       close: vi.fn(),
       replaceVideo: vi.fn(async () => {}),
       applyOff: vi.fn(async () => {}),
+      sync: vi.fn(),
     };
     rooms.push(room);
     return room;
@@ -752,7 +755,7 @@ describe('a Live: its chat, its media and its camera', () => {
     await act(async () => rooms[0]!.events.onState('live'));
 
     expect(rooms).toHaveLength(1);
-    expect((rooms[0]!.source as () => unknown)()).toBe(container.querySelector('video'));
+    expect((rooms[0]!.source as LiveWatchView).video(0)).toBe(container.querySelector('video'));
     expect(container.textContent).toContain('Swipe.live.viewersCount:1');
     expect(container.textContent).not.toContain('Swipe.live.viewer.connecting');
   });
@@ -942,7 +945,7 @@ describe('a Live: its chat, its media and its camera', () => {
   it('asks for the new protocol and the old messages stay understood', async () => {
     const { ws } = await startViewer();
     await act(async () => ws.emitOpen());
-    expect(ws.sent[0]).toEqual({ type: 'auth', ticket: 'viewer-ticket-1234567890', v: 2 });
+    expect(ws.sent[0]).toEqual({ type: 'auth', ticket: 'viewer-ticket-1234567890', v: 3 });
   });
 
   describe('hearts', () => {
@@ -1337,6 +1340,282 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(startAction).toHaveBeenLastCalledWith('es', {
         title: 'Un título',
         fallbackTitle: 'Host_1',
+      });
+    });
+  });
+
+  // ------------------------------------------------------------------------ guests
+
+  describe('guests on camera', () => {
+    const OPEN = { v: 3, guests: { open: true, on: [] }, guestYou: { state: 'viewer' } };
+    const view = () => rooms.at(-1)!.source as LiveWatchView;
+    const tracksStopped = () =>
+      videoTrack.stop.mock.calls.length > 0 && audioTrack.stop.mock.calls.length > 0;
+
+    async function viewer(ready: Record<string, unknown> = OPEN) {
+      const ticketAction = vi.fn().mockResolvedValue({
+        ok: true,
+        ticket: {
+          ticket: 'viewer-ticket-1234567890',
+          expiresIn: 30,
+          role: 'viewer',
+          livekit: { url: 'wss://rtc.test', token: 'media-token' },
+        },
+      });
+      const { ws } = await startViewer(ticketAction);
+      await act(async () => ws.emitOpen());
+      await say(ws, { type: 'ready', role: 'viewer', selfId: 'v-1', viewerCount: 1, ...ready });
+      return { ws, ticketAction };
+    }
+
+    const you = (ws: FakeWebSocket, state: string, why?: string) =>
+      say(ws, { type: 'guest-you', state, ...(why ? { why } : {}) });
+    const ask = () => buttonWith('Swipe.live.guest.ask')!;
+    const goLive = () =>
+      [...container.querySelectorAll('button')].find(
+        (item) => item.textContent === 'Swipe.live.guest.goLive',
+      )!;
+
+    /** Offered, the camera open, "Go live" pressed and the server's yes: the page is on camera. */
+    async function onCamera() {
+      const ctx = await viewer();
+      await you(ctx.ws, 'offered');
+      await advance(0);
+      await click(goLive());
+      await you(ctx.ws, 'guest');
+      return ctx;
+    }
+
+    it('has no way to ask against an API that does not say v: 3, and none while the stage is closed', async () => {
+      await viewer({ v: 2, pinned: null, commentsOn: true });
+      expect(ask()).toBeUndefined();
+      await unmount();
+      unmounted = false;
+      root = createRoot(container);
+      await viewer({ ...OPEN, guests: { open: false, on: [] } });
+      expect(ask()).toBeUndefined();
+    });
+
+    it('asks, shows the request as pressed, and takes it back', async () => {
+      const { ws } = await viewer();
+      expect(ask().getAttribute('aria-pressed')).toBe('false');
+      await click(ask());
+      expect(sentOf(ws, 'guest-ask')).toHaveLength(1);
+      // Nothing changes on screen until the server says so.
+      expect(ask().getAttribute('aria-pressed')).toBe('false');
+      await you(ws, 'asking');
+      expect(ask().getAttribute('aria-pressed')).toBe('true');
+      await click(ask());
+      expect(sentOf(ws, 'guest-unask')).toHaveLength(1);
+    });
+
+    it('answers an invitation with the same message as asking, and "Not now" takes it back', async () => {
+      const { ws } = await viewer();
+      await you(ws, 'invited');
+      expect(text()).toContain('Swipe.live.guest.invitedYou');
+      await click(buttonWith('Swipe.live.guest.join'));
+      expect(sentOf(ws, 'guest-ask')).toHaveLength(1);
+      await click(buttonWith('Swipe.live.guest.notNow'));
+      expect(sentOf(ws, 'guest-unask')).toHaveLength(1);
+    });
+
+    it('says "Not now" for a moment after a refusal, and then no more', async () => {
+      const { ws } = await viewer();
+      await you(ws, 'viewer', 'declined');
+      expect(container.querySelector('[data-stage-line="not-now"]')).not.toBeNull();
+      await advance(LIVE_NOT_NOW_MS + 1);
+      expect(container.querySelector('[data-stage-line="not-now"]')).toBeNull();
+      await you(ws, 'viewer', 'left');
+      expect(container.querySelector('[data-stage-line="not-now"]')).toBeNull();
+    });
+
+    it('opens the camera only for an offer, and sends nothing to anybody before "Go live"', async () => {
+      const { ws } = await viewer();
+      expect(gum).not.toHaveBeenCalled();
+      await you(ws, 'asking');
+      expect(gum).not.toHaveBeenCalled();
+      await you(ws, 'offered');
+      await advance(0);
+      expect(gum).toHaveBeenCalledOnce();
+      expect(container.querySelector('dialog')).not.toBeNull();
+      // The camera is open and the preview shows it; the room still has nothing to send.
+      expect(view().source()).toBeNull();
+      await click(goLive());
+      expect(sentOf(ws, 'guest-go')).toHaveLength(1);
+      expect(view().source()).toBeNull();
+      expect(videoTrack.stop).not.toHaveBeenCalled();
+      // The server's yes is the turn: now the room has the camera and the microphone to send.
+      await you(ws, 'guest');
+      expect(view().source()?.tracks()).toEqual([videoTrack, audioTrack]);
+    });
+
+    it('does not open the camera for a page that was only invited or is asking', async () => {
+      const { ws } = await viewer();
+      await you(ws, 'invited');
+      await you(ws, 'asking');
+      expect(gum).not.toHaveBeenCalled();
+    });
+
+    it('sends the stage flag with every ticket of a page on camera, also when only the chat recovers', async () => {
+      const { ws, ticketAction } = await onCamera();
+      expect(ticketAction.mock.calls[0]).toEqual([sampleStream.id, false]);
+      await act(async () => ws.close(1006));
+      await advance(6_000);
+      const again = FakeWebSocket.instances.at(-1)!;
+      expect(again).not.toBe(ws);
+      expect(ticketAction.mock.calls.at(-1)).toEqual([sampleStream.id, true]);
+      // And a page that is not on camera says nothing of it.
+      await act(async () => again.emitOpen());
+      await say(again, { type: 'ready', role: 'viewer', selfId: 'v-1', viewerCount: 1, ...OPEN });
+      await act(async () => again.close(1006));
+      await advance(6_000);
+      expect(ticketAction.mock.calls.at(-1)).toEqual([sampleStream.id, false]);
+    });
+
+    it('sends the stage flag for a page that pressed "Go live" and has no answer yet', async () => {
+      const { ws, ticketAction } = await viewer();
+      await you(ws, 'offered');
+      await advance(0);
+      await click(goLive());
+      await act(async () => ws.close(1006));
+      await advance(6_000);
+      expect(ticketAction.mock.calls.at(-1)).toEqual([sampleStream.id, true]);
+    });
+
+    describe('takes the camera and the microphone off at every way out', () => {
+      const ways: [string, (ws: FakeWebSocket) => Promise<unknown>][] = [
+        ['"Back to watching"', () => click(buttonWith('Swipe.live.guest.back'))],
+        ['the host taking the guest off camera', (ws) => you(ws, 'viewer', 'off')],
+        ['the turn ending by itself', (ws) => you(ws, 'viewer', 'gone')],
+        ['the guest leaving from another page', (ws) => you(ws, 'viewer', 'left')],
+        [
+          'a reconnected socket that knows no turn',
+          (ws) =>
+            say(ws, { type: 'ready', role: 'viewer', selfId: 'v-1', viewerCount: 1, ...OPEN }),
+        ],
+        ['the Live ending', (ws) => say(ws, { type: 'ended' })],
+        ['leaving the page', () => unmount()],
+      ];
+
+      it.each(ways)('%s', async (_name, leave) => {
+        const { ws } = await onCamera();
+        expect(view().source()).not.toBeNull();
+        await leave(ws);
+        expect(tracksStopped()).toBe(true);
+        if (!unmounted) expect(view().source()).toBeNull();
+      });
+
+      it('"Cancel" in the preview, before anything went on the air', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await click(buttonWith('Swipe.live.guest.cancel'));
+        expect(tracksStopped()).toBe(true);
+        expect(sentOf(ws, 'guest-back')).toHaveLength(1);
+      });
+
+      it('a refusal while the preview is open', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await you(ws, 'viewer', 'refused');
+        expect(tracksStopped()).toBe(true);
+        expect(container.querySelector('dialog')).toBeNull();
+      });
+
+      it('and "Back to watching" tells the server once the camera is gone', async () => {
+        const { ws } = await onCamera();
+        await click(buttonWith('Swipe.live.guest.back'));
+        expect(sentOf(ws, 'guest-back')).toHaveLength(1);
+        expect(order.indexOf('stop camera')).toBeGreaterThan(-1);
+      });
+    });
+
+    it('a page on camera has six buttons and a viewer three, all with a name', async () => {
+      const { ws } = await viewer();
+      const column = () => container.querySelector('[data-live-controls]');
+      const names = () =>
+        [...(column()?.querySelectorAll('button, a') ?? [])].map(
+          (item) =>
+            item.getAttribute('aria-label') || item.getAttribute('title') || item.textContent,
+        );
+      expect(names()).toHaveLength(3);
+      await you(ws, 'offered');
+      await advance(0);
+      await click(goLive());
+      await you(ws, 'guest');
+      expect(names()).toHaveLength(6);
+      expect(names().every(Boolean)).toBe(true);
+    });
+
+    it('does not play the guest of the first ready on a page against an API without v: 3', async () => {
+      const { ws } = await viewer({ v: 2, pinned: null, commentsOn: true });
+      await you(ws, 'offered');
+      await advance(0);
+      expect(gum).not.toHaveBeenCalled();
+      expect(container.querySelector('dialog')).toBeNull();
+    });
+
+    describe('the host', () => {
+      const HOST_V3 = {
+        v: 3,
+        guests: { open: true, on: [] },
+        guestAsks: {
+          asks: [{ viewerId: 'sock-9', nickname: 'Eve', verified: false }],
+          more: 0,
+          invited: [],
+        },
+      };
+      const turn = { nickname: 'Ana', verified: false, slot: 1, id: 'turn-1', viewerId: 'sock-1' };
+
+      it('answers the oldest request from the line over the comment box', async () => {
+        const ws = await hosting(HOST_V3);
+        expect(container.querySelector('[data-stage-line="request"]')).not.toBeNull();
+        expect(text()).toContain('Swipe.live.guest.wants');
+        await click(buttonWith('Swipe.live.guest.accept'));
+        expect(sentOf(ws, 'guest-accept')).toEqual([{ type: 'guest-accept', viewerId: 'sock-9' }]);
+        await click(buttonWith('Swipe.live.guest.decline'));
+        expect(sentOf(ws, 'guest-decline')).toEqual([
+          { type: 'guest-decline', viewerId: 'sock-9' },
+        ]);
+      });
+
+      it('shows no request and no guest against an API that does not say v: 3', async () => {
+        await hosting({ v: 2, pinned: null, commentsOn: true, guestAsks: HOST_V3.guestAsks });
+        expect(container.querySelector('[data-stage-line]')).toBeNull();
+      });
+
+      it('takes a guest off camera from the name, with the id of the turn, after a tap', async () => {
+        const ws = await hosting({
+          ...HOST_V3,
+          guestAsks: undefined,
+          guests: { open: true, on: [turn] },
+        });
+        expect(buttonWith('Swipe.live.guest.off')).toBeUndefined();
+        await click(container.querySelector('figure[data-slot="1"]'));
+        await click(buttonWith('Swipe.live.guest.off'));
+        expect(sentOf(ws, 'guest-off')).toEqual([{ type: 'guest-off', id: 'turn-1' }]);
+        expect(buttonWith('Swipe.live.guest.off')).toBeUndefined();
+      });
+
+      it('lets the button of "Off camera" go by itself', async () => {
+        await hosting({ ...HOST_V3, guestAsks: undefined, guests: { open: true, on: [turn] } });
+        await click(container.querySelector('figure[data-slot="1"]'));
+        expect(buttonWith('Swipe.live.guest.off')).toBeDefined();
+        await advance(LIVE_OFF_BUTTON_MS + 1);
+        expect(buttonWith('Swipe.live.guest.off')).toBeUndefined();
+      });
+
+      it('draws one tile for the host and one for each guest, in order of place', async () => {
+        await hosting({
+          ...HOST_V3,
+          guests: { open: true, on: [{ ...turn, slot: 3, nickname: 'Eve' }, turn] },
+        });
+        const slots = [...container.querySelectorAll('figure[data-slot]')].map((item) =>
+          item.getAttribute('data-slot'),
+        );
+        expect(slots).toEqual(['0', '1', '3']);
+        expect(container.querySelector('[data-count]')?.getAttribute('data-count')).toBe('3');
       });
     });
   });

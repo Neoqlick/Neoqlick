@@ -31,6 +31,7 @@ vi.mock('@/lib/live-media', () => {
     close: vi.fn(),
     replaceVideo: vi.fn(async () => {}),
     applyOff: vi.fn(async () => {}),
+    sync: vi.fn(),
   });
   return { broadcastLive: open, watchLive: open };
 });

@@ -117,3 +117,102 @@ describe('the panel says it when a Live has no title', () => {
     expect(es.AdminSwipe.noTitle).toBe('Sin título');
   });
 });
+
+const GUEST_WORDS = [
+  'ask',
+  'asked',
+  'invite',
+  'accept',
+  'decline',
+  'join',
+  'notNow',
+  'goLive',
+  'cancel',
+  'off',
+  'back',
+  'wants',
+  'invitedYou',
+  'notice',
+] as const;
+
+describe.each(Object.keys(CATALOGUES) as Locale[])('the guests of a Live in %s', (locale) => {
+  const messages = CATALOGUES[locale].Swipe.live as Record<string, unknown> & {
+    guest: Record<string, string>;
+  };
+  const t = live(locale);
+
+  it('has every word of the stage, and nothing more', () => {
+    expect(Object.keys(messages.guest).sort()).toEqual([...GUEST_WORDS].sort());
+    for (const word of GUEST_WORDS) expect(messages.guest[word], word).toBeTruthy();
+  });
+
+  it('says each button with a word of its own, so that two choices are never one', () => {
+    const buttons = ['accept', 'decline', 'join', 'notNow', 'cancel', 'goLive', 'invite', 'ask'];
+    expect(new Set(buttons.map((word) => messages.guest[word])).size).toBe(buttons.length);
+    expect(messages.guest.ask).not.toBe(messages.guest.asked);
+  });
+
+  it('uses the word the Live already uses for going live', () => {
+    expect(messages.guest.goLive).toBe(messages.goLive);
+  });
+
+  it('puts the name in the lines of the stage, with no braces left over', () => {
+    for (const line of [
+      t('guest.wants', { name: 'Ana' }),
+      t('guest.invitedYou', { name: 'Ana' }),
+      t('stageOn', { name: 'Ana' }),
+      t('stageOff', { name: 'Ana' }),
+    ]) {
+      expect(line, line).toContain('Ana');
+      expect(line, line).not.toMatch(/[{}]/);
+    }
+    expect(t('stageOn', { name: 'Ana' })).not.toBe(t('stageOff', { name: 'Ana' }));
+  });
+
+  it('tells the guest, in one sentence, that those watching see and hear them and may capture their screen', () => {
+    const notice = messages.guest.notice!;
+    expect(notice.length).toBeLessThan(120);
+    // No recording is promised or implied: there is none.
+    expect(notice.toLowerCase()).not.toMatch(
+      /record|grab|enregistr|aufzeichn|registr|gravad|grava|graba/,
+    );
+  });
+
+  it('is short: no label of a button is a sentence', () => {
+    for (const word of [
+      'ask',
+      'asked',
+      'invite',
+      'accept',
+      'decline',
+      'join',
+      'notNow',
+      'off',
+      'back',
+    ]) {
+      expect(messages.guest[word]!.length, word).toBeLessThanOrEqual(26);
+    }
+  });
+});
+
+it('says the English words of the contract word for word', () => {
+  const guest = en.Swipe.live.guest;
+  expect(guest).toMatchObject({
+    ask: 'Ask to join',
+    asked: 'Request sent',
+    invite: 'Invite',
+    accept: 'Accept',
+    decline: 'Decline',
+    join: 'Join',
+    notNow: 'Not now',
+    goLive: 'Go live',
+    cancel: 'Cancel',
+    off: 'Off camera',
+    back: 'Back to watching',
+    wants: '{name} wants to join',
+    invitedYou: '{name} invited you',
+    notice: 'Everyone watching sees and hears you, and could capture their screen.',
+  });
+  expect(en.Swipe.live.stageOn).toBe('{name} is on camera');
+  expect(en.Swipe.live.stageOff).toBe('{name} is off camera');
+});

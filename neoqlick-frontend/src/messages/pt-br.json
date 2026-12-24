@@ -2168,6 +2168,8 @@
       "send": "Enviar",
       "joined": "{shown, plural, =1 {{a} entrou} =2 {{a} e {b} entraram} other {{a}, {b} e {c} entraram}}",
       "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} e mais {others, plural, one {# pessoa} other {# pessoas}} entraram",
+      "stageOn": "{name} está na câmera",
+      "stageOff": "{name} saiu da câmera",
       "pin": "Fixar",
       "unpin": "Desafixar",
       "commentsOff": "Os comentários estão desativados",
@@ -2233,6 +2235,22 @@
         "busy": "As Lives estão movimentadas, tente de novo em instantes.",
         "unavailable": "As Lives não estão disponíveis agora. Tente de novo mais tarde.",
         "flipFailed": "Não foi possível trocar de câmera. Tente de novo."
+      },
+      "guest": {
+        "ask": "Pedir para entrar",
+        "asked": "Pedido enviado",
+        "invite": "Convidar",
+        "accept": "Aceitar",
+        "decline": "Recusar",
+        "join": "Entrar",
+        "notNow": "Agora não",
+        "goLive": "Entrar ao vivo",
+        "cancel": "Cancelar",
+        "off": "Tirar da câmera",
+        "back": "Voltar a assistir",
+        "wants": "{name} quer entrar",
+        "invitedYou": "{name} convidou você",
+        "notice": "Quem está assistindo vê e ouve você e pode capturar a tela."
       }
     },
     "highlights": {
