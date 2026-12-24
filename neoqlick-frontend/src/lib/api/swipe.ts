@@ -185,7 +185,8 @@ export type SwipeMatch = {
     /** Live photos in their private album. */
     albumPhotos: number;
   };
-  lastMessage: { text: string; mine: boolean; at: string } | null;
+  /** `liveShare` is absent from an API from before sharing a Live: the text is shown then. */
+  lastMessage: { text: string; mine: boolean; at: string; liveShare?: boolean } | null;
   unread: number;
   /** Present and in the future for 48 hours on matches created from Now. */
   safetyUntil?: string | null;
@@ -197,8 +198,27 @@ export type SwipeMessage = {
   mine: boolean;
   text: string;
   flashReply?: boolean;
+  /** A shared Live: the text is empty and the chat paints its card (absent from an older API). */
+  liveShare?: boolean;
   createdAt: string;
 };
+
+/**
+ * What a shared Live is to the reader now, computed by the API at each read: on air and open to
+ * them, ended, or not available (no name, no photo, no link). A share with no card is the last.
+ */
+export type SwipeShareCard =
+  | {
+      messageId: string;
+      state: 'live';
+      live: {
+        id: string;
+        title?: string | null;
+        host: { nickname: string; verified: boolean; photoId: string | null };
+      };
+    }
+  | { messageId: string; state: 'ended'; live: { host: { nickname: string } } }
+  | { messageId: string; state: 'unavailable' };
 
 type Person = { id: string; name: string; email: string };
 
@@ -548,15 +568,32 @@ export async function listSwipeMatches(): Promise<SwipeMatch[]> {
   ).items;
 }
 
-export async function listSwipeMessages(matchId: string, after?: string): Promise<SwipeMessage[]> {
+/** The messages with the cards of the shared Lives among them (`cards` is absent from an older API). */
+export async function readSwipeMessages(
+  matchId: string,
+  after?: string,
+): Promise<{ items: SwipeMessage[]; cards: SwipeShareCard[] }> {
   const path = `/swipe/matches/${encodeURIComponent(matchId)}/messages`;
-  return (
-    await apiFetch<{ items: SwipeMessage[] }>(path, {
-      auth: 'required',
-      forwardClientIp: true,
-      query: { after },
-    })
-  ).items;
+  const answer = await apiFetch<{ items: SwipeMessage[]; cards?: SwipeShareCard[] }>(path, {
+    auth: 'required',
+    forwardClientIp: true,
+    query: { after },
+  });
+  return { items: answer.items, cards: answer.cards ?? [] };
+}
+
+export async function listSwipeMessages(matchId: string, after?: string): Promise<SwipeMessage[]> {
+  return (await readSwipeMessages(matchId, after)).items;
+}
+
+/** Shares a Live in a chat: a message of its own, with the Live's id and nothing else. */
+export function shareLiveInChat(matchId: string, liveId: string) {
+  return apiFetch<SwipeMessage>(`/swipe/matches/${encodeURIComponent(matchId)}/messages`, {
+    method: 'POST',
+    body: { liveId },
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 export function sendSwipeMessage(matchId: string, text: string) {

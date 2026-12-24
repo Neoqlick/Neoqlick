@@ -4,7 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
-import { reportSwipe, SWIPE_REPORT_REASONS, type SwipeReportReason } from '@/lib/api/swipe';
+import {
+  listSwipeMatches,
+  reportSwipe,
+  shareLiveInChat,
+  SWIPE_REPORT_REASONS,
+  type SwipeReportReason,
+} from '@/lib/api/swipe';
 import {
   endLiveStream,
   issueLiveTicket,
@@ -170,4 +176,46 @@ export async function reportLiveAction(
   }
   revalidatePath(`/${locale}/swipe/live`);
   return { ok: true };
+}
+
+/** What the share sheet shows of a match: who, and nothing else. */
+export type ShareTarget = {
+  id: string;
+  nickname: string;
+  verified: boolean;
+  photoId: string | null;
+};
+
+/** The person's matches, for the share sheet; it pages them on screen, 30 at a time. */
+export async function shareTargetsAction(): Promise<
+  { ok: true; items: ShareTarget[] } | { ok: false }
+> {
+  try {
+    const matches = await listSwipeMatches();
+    return {
+      ok: true,
+      items: matches
+        .filter((match) => match.partner.nickname)
+        .map((match) => ({
+          id: match.id,
+          nickname: match.partner.nickname,
+          verified: match.partner.verified,
+          photoId: match.partner.photoId,
+        })),
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Sends a Live to one match as a message of its own (the API answers 404 to every refusal). */
+export async function shareLiveAction(matchId: unknown, liveId: unknown): Promise<{ ok: boolean }> {
+  if (typeof matchId !== 'string' || typeof liveId !== 'string') return { ok: false };
+  if (!UUID.test(matchId) || !UUID.test(liveId)) return { ok: false };
+  try {
+    await shareLiveInChat(matchId, liveId);
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }

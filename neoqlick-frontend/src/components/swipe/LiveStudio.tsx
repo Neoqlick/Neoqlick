@@ -31,6 +31,7 @@ import {
   LiveTop,
   ROOM_NAME_ID,
 } from './LiveRoomParts';
+import { LiveShareSheet } from './LiveShareSheet';
 import { LiveRequestLine, LiveTiles } from './LiveStageParts';
 import { useLiveCamera } from './useLiveCamera';
 import { useLiveRoom } from './useLiveRoom';
@@ -92,7 +93,7 @@ export function LiveStudio({
   const [commentText, setCommentText] = useState('');
   const [ending, setEnding] = useState(false);
   /** The open sheet of the room: who is watching, or the question before ending. */
-  const [sheet, setSheet] = useState<'none' | 'viewers' | 'end'>('none');
+  const [sheet, setSheet] = useState<'none' | 'viewers' | 'share' | 'end'>('none');
   const [pending, startTransition] = useTransition();
 
   const keepRef = useRef<HTMLButtonElement>(null);
@@ -470,6 +471,13 @@ export function LiveStudio({
           <LiveSheet
             title={t('studio.viewersHeading', { count: viewers.length })}
             onClose={closeSheet}
+            action={
+              stream.share ? (
+                <Button variant="secondary" size="sm" onClick={() => setSheet('share')}>
+                  {t('share.share')}
+                </Button>
+              ) : undefined
+            }
           >
             {viewers.length === 0 ? (
               <p className={room.sheetText}>{t('studio.viewersEmpty')}</p>
@@ -532,6 +540,10 @@ export function LiveStudio({
                 })}
               </ul>
             )}
+          </LiveSheet>
+        ) : sheet === 'share' ? (
+          <LiveSheet title={t('share.title')} onClose={closeSheet}>
+            <LiveShareSheet locale={locale} liveId={stream.id} blur={blur} />
           </LiveSheet>
         ) : null
       }

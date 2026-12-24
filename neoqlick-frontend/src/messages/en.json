@@ -2257,6 +2257,7 @@
       "lead": "People who liked you and whom you liked.",
       "leadNoPhotos": "A match happens when two people like each other. To be seen by others, add your photos in “My profile”.",
       "noMessages": "You haven't written yet",
+      "sharedLive": "Shared a Live",
       "you": "You",
       "unread": "{count, plural, one {# new message} other {# new messages}}",
       "emptyTitle": "No matches yet",
@@ -2287,6 +2288,13 @@
       "contactBlocked": "Phone numbers, emails, links and other apps can't be shared yet. Keep talking here: each of you has to send at least {count} messages.",
       "guard": "For your safety, phone numbers, emails, links and other apps can't be shared until each of you has sent {count} messages.",
       "flashReply": "Reply to a Flash",
+      "liveCard": {
+        "by": "Live by {nickname}, watch",
+        "live": "LIVE",
+        "watch": "Watch",
+        "ended": "Live ended",
+        "unavailable": "This Live is not available"
+      },
       "nowSafety": {
         "title": "Meeting up from Now",
         "body": "Tell someone where you are going, meet in a public place, keep your phone charged, and leave whenever anything feels wrong.",
@@ -2780,6 +2788,20 @@
         "endQuestion": "End your live?",
         "endBody": "It ends for everyone who is watching.",
         "endCancel": "Keep broadcasting"
+      },
+      "share": {
+        "more": "More",
+        "title": "Share",
+        "share": "Share",
+        "report": "Report",
+        "send": "Send",
+        "sent": "Sent",
+        "sendTo": "Send to {nickname}",
+        "sentTo": "Sent to {nickname}",
+        "sendError": "Not sent. Try again.",
+        "showMore": "Show more",
+        "empty": "No matches yet",
+        "loadError": "We couldn't load your matches. Try again."
       },
       "viewer": {
         "connecting": "Connecting to live stream…",

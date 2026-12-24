@@ -3,6 +3,7 @@ import { ApiError } from '@/lib/api/errors';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import {
   blockPersonAction,
+  messagesAction,
   onboardAction,
   replacePhotoAction,
   uploadAlbumPhotoAction,
@@ -28,6 +29,11 @@ const api = vi.hoisted(() => ({
     return api.answer();
   },
   blocked: [] as unknown[],
+  readSwipeMessages: async (...args: unknown[]) => {
+    api.reads.push(args);
+    return api.answer();
+  },
+  reads: [] as unknown[][],
   onboardSwipe: async (input: unknown) => {
     api.onboarded.push(input);
     return api.answer();
@@ -40,6 +46,7 @@ vi.mock('@/lib/api/swipe', async (original) => ({
   uploadSwipePhoto: api.uploadSwipePhoto,
   blockSwipePerson: api.blockSwipePerson,
   onboardSwipe: api.onboardSwipe,
+  readSwipeMessages: api.readSwipeMessages,
 }));
 vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => ({ id: 'u1' }) }));
 const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
@@ -319,5 +326,33 @@ describe('blocking the person of a photo or a match', () => {
       fail(status);
       expect(await blockPersonAction({ photoId: PHOTO }), String(status)).toEqual({ ok: false });
     }
+  });
+});
+
+describe('the messages of a chat', () => {
+  const MATCH = '11111111-1111-4111-8111-111111111111';
+
+  it('gives the items with the cards of the shared Lives, after a message or not', async () => {
+    api.reads = [];
+    api.answer = async () => ({
+      items: [{ id: 'm' }],
+      cards: [{ messageId: 'm', state: 'ended' }],
+    });
+    expect(await messagesAction(MATCH, 'since')).toEqual({
+      ok: true,
+      items: [{ id: 'm' }],
+      cards: [{ messageId: 'm', state: 'ended' }],
+    });
+    expect(api.reads).toEqual([[MATCH, 'since']]);
+  });
+
+  it('says the match is gone for a 404 and only that, and reads nothing for a bad id', async () => {
+    fail(404);
+    expect(await messagesAction(MATCH)).toEqual({ ok: false, gone: true });
+    fail(503);
+    expect(await messagesAction(MATCH)).toEqual({ ok: false, gone: false });
+    api.reads = [];
+    expect(await messagesAction('nope')).toEqual({ ok: false, gone: true });
+    expect(api.reads).toEqual([]);
   });
 });

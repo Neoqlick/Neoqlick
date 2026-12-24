@@ -763,6 +763,8 @@ export type LiveCard = {
   startedAt: string;
   fromMatch: boolean;
   mine: boolean;
+  /** The API can share this Live in a chat (absent from an API from before it: no "Share"). */
+  share?: boolean;
   host: {
     nickname: string;
     verified: boolean;

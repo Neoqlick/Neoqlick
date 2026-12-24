@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { SwipeChat } from '@/components/swipe/SwipeChat';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
-import { getSwipeStatus, listSwipeAlbum, listSwipeMessages } from '@/lib/api/swipe';
+import { getSwipeStatus, listSwipeAlbum, readSwipeMessages } from '@/lib/api/swipe';
 import { listMatches } from '@/lib/swipe-matches';
 import { getTranslations } from 'next-intl/server';
 import styles from '@/components/swipe/Swipe.module.css';
@@ -31,9 +31,9 @@ export default async function SwipeChatPage({ params }: PageProps) {
   if (gate) return gate;
   const match = (await listMatches()).find((item) => item.id === id);
   if (!match) notFound();
-  let messages;
+  let read;
   try {
-    messages = await listSwipeMessages(id);
+    read = await readSwipeMessages(id);
   } catch (error) {
     if (isApiError(error) && error.status === 404) notFound();
     throw error;
@@ -79,7 +79,8 @@ export default async function SwipeChatPage({ params }: PageProps) {
         blur={status.profile?.blurPhotos ?? false}
         safetyUntil={match.safetyUntil ?? null}
         safetyTimerHref={await appPageUrl('cruising', locale, '/me/safety#timer')}
-        initial={messages}
+        initial={read.items}
+        initialCards={read.cards}
         loadAction={messagesAction}
         sendAction={sendMessageAction}
         endAction={unmatchAction}

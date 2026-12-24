@@ -16,6 +16,12 @@ import { LiveViewer } from './LiveViewer';
 
 vi.mock('@/components/layout/ErrorReporter', () => ({ reportBrowserError: vi.fn() }));
 
+// The share sheet's own tests have the matches; here only that it is the sheet that opens.
+vi.mock('@/app/[locale]/swipe/live/actions', () => ({
+  shareTargetsAction: async () => ({ ok: true, items: [] }),
+  shareLiveAction: async () => ({ ok: true }),
+}));
+
 /** The media rooms the page opened, with what a real one would say about them (`events`). */
 const rooms = vi.hoisted(
   () =>
@@ -265,7 +271,7 @@ describe('a Live: its chat, its media and its camera', () => {
   async function startHost(ticketAction = vi.fn()) {
     const startAction = vi.fn().mockResolvedValue({
       ok: true,
-      stream: { ...sampleStream, mine: true },
+      stream: { ...sampleStream, mine: true, ...(sharing ? { share: true } : {}) },
       ticket: {
         ticket: 'host-ticket-1234567890',
         expiresIn: 30,
@@ -684,6 +690,12 @@ describe('a Live: its chat, its media and its camera', () => {
 
   // ------------------------------------------------------------------------ viewer
 
+  /** The API says it can share this Live in a chat (`share: true` on the card). */
+  let sharing = false;
+  afterEach(() => {
+    sharing = false;
+  });
+
   async function startViewer(
     ticketAction = vi.fn().mockResolvedValue({
       ok: true,
@@ -700,7 +712,7 @@ describe('a Live: its chat, its media and its camera', () => {
       root.render(
         <LiveViewer
           locale="es"
-          stream={sampleStream}
+          stream={sharing ? { ...sampleStream, share: true } : sampleStream}
           blur={false}
           ticketAction={ticketAction}
           reportAction={reportAction}
@@ -1306,6 +1318,125 @@ describe('a Live: its chat, its media and its camera', () => {
     });
   });
 
+  describe('sharing a Live from the room', () => {
+    const row = () => [...container.querySelectorAll('[data-live-controls] button')];
+    const dialogs = () => [...container.querySelectorAll('dialog')];
+    const dialogTitle = () => container.querySelector('dialog h2')?.textContent;
+    const inSheet = () =>
+      [...container.querySelectorAll('dialog button')].map(
+        (item) => item.textContent || item.getAttribute('aria-label'),
+      );
+
+    it('keeps the report button exactly as it is against an API that does not say share', async () => {
+      await watching();
+      expect(buttonWith('Swipe.live.viewer.report')).toBeDefined();
+      expect(buttonWith('Swipe.live.share.more')).toBeUndefined();
+      await click(buttonWith('Swipe.live.viewer.report'));
+      expect(dialogTitle()).toBe('Swipe.live.viewer.report');
+      expect(dialogs()).toHaveLength(1);
+    });
+
+    it('turns the report button into "More" with the same number of buttons in the row', async () => {
+      await watching();
+      const before = row().length;
+      await unmount();
+      unmounted = false;
+      root = createRoot(container);
+      sharing = true;
+      await watching();
+      expect(row()).toHaveLength(before);
+      expect(buttonWith('Swipe.live.share.more')).toBeDefined();
+      expect(buttonWith('Swipe.live.viewer.report')).toBeUndefined();
+      expect(buttonWith('Swipe.live.share.more')!.getAttribute('aria-haspopup')).toBe('dialog');
+    });
+
+    it('opens one sheet with Share and Report and nothing else but its close button', async () => {
+      sharing = true;
+      await watching();
+      await click(buttonWith('Swipe.live.share.more'));
+      expect(dialogs()).toHaveLength(1);
+      expect(dialogTitle()).toBe('Swipe.live.share.more');
+      expect(inSheet().toSorted()).toEqual([
+        'Swipe.live.closeSheet',
+        'Swipe.live.share.report',
+        'Swipe.live.share.share',
+      ]);
+    });
+
+    it('goes from "More" to the share sheet, and from it to the report, one sheet at a time', async () => {
+      sharing = true;
+      const { ws } = await startViewer();
+      await act(async () => ws.emitOpen());
+      await click(buttonWith('Swipe.live.share.more'));
+      await click(buttonWith('Swipe.live.share.share'));
+      expect(dialogs()).toHaveLength(1);
+      expect(dialogTitle()).toBe('Swipe.live.share.title');
+      expect(text()).toContain('empty');
+      await click(buttonWith('Swipe.live.closeSheet'));
+      expect(dialogs()).toHaveLength(0);
+
+      await click(buttonWith('Swipe.live.share.more'));
+      await click(buttonWith('Swipe.live.share.report'));
+      expect(dialogs()).toHaveLength(1);
+      expect(dialogTitle()).toBe('Swipe.live.viewer.report');
+      expect(container.querySelector('dialog form')).not.toBeNull();
+    });
+
+    it('closes the sheet with Escape and gives the focus back to the "More" button', async () => {
+      sharing = true;
+      await watching();
+      const more = buttonWith('Swipe.live.share.more')!;
+      more.focus();
+      await click(more);
+      await act(async () => {
+        container
+          .querySelector('dialog')!
+          .dispatchEvent(new Event('cancel', { bubbles: false, cancelable: true }));
+      });
+      expect(dialogs()).toHaveLength(0);
+      expect(document.activeElement).toBe(more);
+    });
+  });
+
+  describe("sharing a Live from the host's viewers sheet", () => {
+    const viewersButton = () => buttonWith('Swipe.live.studio.viewersHeading');
+    const dialogTitles = () =>
+      [...container.querySelectorAll('dialog h2')].map((h) => h.textContent);
+
+    it('has "Share" in the header of the viewers sheet, beside the close button', async () => {
+      sharing = true;
+      await hosting();
+      const buttons = [...container.querySelectorAll('[data-live-controls] button')].length;
+      await click(viewersButton());
+      const head = container.querySelector('dialog h2')!.parentElement!;
+      expect(
+        [...head.querySelectorAll('button')].map(
+          (b) => b.textContent || b.getAttribute('aria-label'),
+        ),
+      ).toEqual(['Swipe.live.share.share', 'Swipe.live.closeSheet']);
+      // No button was added to the room for it.
+      await click(buttonWith('Swipe.live.closeSheet'));
+      expect(container.querySelectorAll('[data-live-controls] button')).toHaveLength(buttons);
+    });
+
+    it('opens the same share sheet, one sheet at a time, and closes it', async () => {
+      sharing = true;
+      await hosting();
+      await click(viewersButton());
+      await click(buttonWith('Swipe.live.share.share'));
+      expect(dialogTitles()).toEqual(['Swipe.live.share.title']);
+      expect(text()).toContain('empty');
+      await click(buttonWith('Swipe.live.closeSheet'));
+      expect(container.querySelectorAll('dialog')).toHaveLength(0);
+    });
+
+    it('has no "Share" against an API that does not say share', async () => {
+      await hosting();
+      await click(viewersButton());
+      expect(buttonWith('Swipe.live.share.share')).toBeUndefined();
+    });
+  });
+
   describe('a Live with no title', () => {
     it('draws no empty heading, and the room is named by its host', async () => {
       await act(async () => {
@@ -1400,6 +1531,15 @@ describe('a Live: its chat, its media and its camera', () => {
       await you(ctx.ws, 'guest');
       return ctx;
     }
+
+    it('keeps the report button and the same six buttons for a guest on camera, with share on', async () => {
+      sharing = true;
+      await onCamera();
+      const row = [...container.querySelectorAll('[data-live-controls] button')];
+      expect(row).toHaveLength(6);
+      expect(buttonWith('Swipe.live.viewer.report')).toBeDefined();
+      expect(buttonWith('Swipe.live.share.more')).toBeUndefined();
+    });
 
     it('has no way to ask against an API that does not say v: 3, and none while the stage is closed', async () => {
       await viewer({ v: 2, pinned: null, commentsOn: true });

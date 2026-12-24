@@ -1693,6 +1693,7 @@
       "lead": "Pessoas de quem gostaste e que gostaram de ti.",
       "leadNoPhotos": "Há match quando duas pessoas gostam uma da outra. Para os outros te verem, adiciona as tuas fotos em «O meu perfil».",
       "noMessages": "Ainda não escreveste",
+      "sharedLive": "Direto partilhado",
       "you": "Tu",
       "unread": "{count, plural, one {# mensagem nova} other {# mensagens novas}}",
       "emptyTitle": "Ainda não há matches",
@@ -1723,6 +1724,13 @@
       "contactBlocked": "Ainda não é possível partilhar números de telefone, e-mails, ligações nem outras apps. Continuem a conversar aqui: cada um de vós tem de enviar pelo menos {count} mensagens.",
       "guard": "Para a vossa segurança, não é possível partilhar números de telefone, e-mails, ligações nem outras apps até cada um de vós ter enviado {count} mensagens.",
       "flashReply": "Responder a um Flash",
+      "liveCard": {
+        "by": "Direto de {nickname}, ver",
+        "live": "DIRETO",
+        "watch": "Ver",
+        "ended": "Direto terminado",
+        "unavailable": "Este direto não está disponível"
+      },
       "nowSafety": {
         "title": "Encontrar-se a partir do Agora",
         "body": "Diz a alguém para onde vais, encontrem-se num local público, mantém o telemóvel carregado e vai-te embora sempre que algo te pareça errado.",
@@ -2216,6 +2224,20 @@
         "endQuestion": "Terminar o teu direto?",
         "endBody": "Termina para todas as pessoas que estão a ver.",
         "endCancel": "Continuar em direto"
+      },
+      "share": {
+        "more": "Mais",
+        "title": "Partilhar",
+        "share": "Partilhar",
+        "report": "Denunciar",
+        "send": "Enviar",
+        "sent": "Enviado",
+        "sendTo": "Enviar a {nickname}",
+        "sentTo": "Enviado a {nickname}",
+        "sendError": "Não enviado. Tenta novamente.",
+        "showMore": "Ver mais",
+        "empty": "Ainda não há matches",
+        "loadError": "Não conseguimos carregar os teus matches. Tenta novamente."
       },
       "viewer": {
         "connecting": "A ligar à transmissão em direto…",

@@ -14,6 +14,7 @@ import {
   type SocketBridge,
 } from '../e2e-rt/rt';
 import { API_URL, createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag } from './helpers';
+import { testPng } from './images';
 import { behindTheLayer, ONLY_NIGHT } from './night-layer';
 
 /*
@@ -60,6 +61,44 @@ async function account(request: APIRequestContext, name: string): Promise<Accoun
   const token = await createNeoqlickUser(request, user);
   await onboardSwipe(request, token);
   return { ...user, token };
+}
+
+/** Two people with a photo each who like each other: a match, and its id for the first of them. */
+async function matchUp(request: APIRequestContext, first: Account, second: Account) {
+  const photos: string[] = [];
+  const seed = Math.floor(Math.random() * 1_000_000);
+  for (const [index, who] of [first, second].entries()) {
+    const headers = { Authorization: `Bearer ${who.token}` };
+    const profile = await request.patch(`${API_URL}/swipe/profile`, { headers, data: {} });
+    expect(profile.ok(), await profile.text()).toBe(true);
+    const sent = await request.post(`${API_URL}/swipe/photos`, {
+      headers,
+      multipart: {
+        file: {
+          name: 'photo.png',
+          mimeType: 'image/png',
+          buffer: testPng(seed + index, 720, 1280),
+        },
+      },
+    });
+    expect(sent.ok(), await sent.text()).toBe(true);
+    photos.push(((await sent.json()) as { id: string }).id);
+  }
+  for (const [who, photoId] of [
+    [first, photos[1]!],
+    [second, photos[0]!],
+  ] as const) {
+    const vote = await request.post(`${API_URL}/swipe/votes`, {
+      headers: { Authorization: `Bearer ${who.token}` },
+      data: { photoId, like: true },
+    });
+    expect(vote.ok(), await vote.text()).toBe(true);
+  }
+  const listed = await request.get(`${API_URL}/swipe/matches`, {
+    headers: { Authorization: `Bearer ${first.token}` },
+  });
+  const body = (await listed.json()) as { items?: { id: string }[] } | { id: string }[];
+  return (Array.isArray(body) ? body : body.items!)[0]!.id;
 }
 
 async function swipePage(browser: Browser, base: string, who: Account, size: Size): Promise<Page> {
@@ -266,6 +305,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
   const base = neoqlickUrl('swipe', baseURL);
   const host = await account(request, 'lvh');
   const viewer = await account(request, 'lvv');
+  const mate = await account(request, 'lvm');
   try {
     const hostPage = await swipePage(browser, base, host, SIZES[0]!);
 
@@ -560,8 +600,41 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(button).toBeFocused();
     });
 
+    // The viewer has a match, who is not in the room: the Live is shared to them.
+    const matchId = await matchUp(request, mate, viewer);
+    const matePage = await swipePage(browser, base, mate, SIZES[0]!);
+
+    await test.step('the viewer shares the Live to a match, whose chat shows its card', async () => {
+      await matePage.goto(`/es/matches/${matchId}`);
+      await expect(matePage.getByRole('heading', { name: viewer.username })).toBeVisible();
+      await viewerPage.getByRole('button', { name: 'Más', exact: true }).click();
+      const more = viewerPage.getByRole('dialog', { name: 'Más' });
+      await expect(more.getByRole('button')).toHaveCount(3);
+      await more.getByRole('button', { name: 'Compartir' }).click();
+      const sheet = viewerPage.getByRole('dialog', { name: 'Compartir' });
+      const send = sheet.getByRole('button', { name: `Enviar a ${mate.username}` });
+      await shot(viewerPage, 'viewer-share', PHONES[1]!);
+      await send.click();
+      // "Sent" is the server's answer: the share is in the chat when it shows.
+      await expect(
+        sheet.getByRole('button', { name: `Enviado a ${mate.username}` }),
+      ).toBeDisabled();
+      await viewerPage.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(viewerPage.getByRole('button', { name: 'Más', exact: true })).toBeFocused();
+      // The chat that was already open learns of it by itself, with the Live's host and title.
+      const card = matePage.getByRole('link', { name: `Directo de ${host.username}, ver` });
+      await expect(card).toBeVisible({ timeout: 20_000 });
+      await expect(card).toContainText('Charla de noche con un título largo');
+      await expect(card).toHaveAttribute('href', `/es/live/${id}`);
+    });
+
     await test.step('the viewer reports from a sheet', async () => {
-      await viewerPage.getByRole('button', { name: 'Denunciar directo' }).click();
+      await viewerPage.getByRole('button', { name: 'Más', exact: true }).click();
+      await viewerPage
+        .getByRole('dialog', { name: 'Más' })
+        .getByRole('button', { name: 'Denunciar' })
+        .click();
       const sheet = viewerPage.getByRole('dialog', { name: 'Denunciar directo' });
       await expect(sheet.getByLabel('Bloquear también a esta persona')).toBeVisible();
       await shot(viewerPage, 'viewer-report', PHONES[1]!);
@@ -602,11 +675,19 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(viewerPage.getByRole('banner')).toBeVisible();
       expect(await hostPage.evaluate(() => document.documentElement.style.overflow)).toBe('');
     });
+
+    await test.step('the card in the chat says "Directo terminado" once the Live ended, with no link', async () => {
+      // The open chat takes it from its next read: the page is neither reloaded nor scrolled.
+      await expect(matePage.getByText('Directo terminado')).toBeVisible({ timeout: 20_000 });
+      await expect(matePage.getByRole('link', { name: /Directo de .*, ver/ })).toHaveCount(0);
+      await shot(matePage, 'chat-share-ended', PHONES[0]!);
+    });
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));
     closeBridges();
     await deleteNeoqlickUser(request, host);
     await deleteNeoqlickUser(request, viewer);
+    await deleteNeoqlickUser(request, mate);
   }
 });
 

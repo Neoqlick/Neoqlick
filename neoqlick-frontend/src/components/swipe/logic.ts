@@ -1,4 +1,4 @@
-import type { SwipeCard, SwipeCardPhoto, SwipeMessage } from '@/lib/api/swipe';
+import type { SwipeCard, SwipeCardPhoto, SwipeMessage, SwipeShareCard } from '@/lib/api/swipe';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 
 /** Messages each person sends in a match before contact details can be shared (the API's). */
@@ -91,6 +91,17 @@ export function mergeMessages(current: SwipeMessage[], more: SwipeMessage[]): Sw
   return [...current, ...more.filter((message) => !known.has(message.id))].toSorted((a, b) =>
     a.createdAt.localeCompare(b.createdAt),
   );
+}
+
+/** The cards of shared Lives by message: what a read brought replaces what was known of the same message, the rest stays. */
+export function mergeShareCards(
+  current: Record<string, SwipeShareCard>,
+  more: readonly SwipeShareCard[] | undefined,
+): Record<string, SwipeShareCard> {
+  if (!more || more.length === 0) return current;
+  const next = { ...current };
+  for (const card of more) next[card.messageId] = card;
+  return next;
 }
 
 /** Pixels a press may move and still be a tap: the same finger that did not drag the card. */

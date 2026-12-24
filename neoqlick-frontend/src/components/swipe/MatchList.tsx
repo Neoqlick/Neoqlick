@@ -15,6 +15,8 @@ import styles from './Swipe.module.css';
 export type MatchLabels = {
   you: string;
   noMessages: string;
+  /** What a shared Live is in the place of the last message. */
+  sharedLive: string;
   verified: string;
   profile: string;
   album: (count: number) => string;
@@ -97,7 +99,7 @@ export function MatchList({
                 </strong>
                 <span>
                   {match.lastMessage
-                    ? `${match.lastMessage.mine ? `${labels.you}: ` : ''}${match.lastMessage.text}`
+                    ? `${match.lastMessage.mine ? `${labels.you}: ` : ''}${match.lastMessage.liveShare ? labels.sharedLive : match.lastMessage.text}`
                     : labels.noMessages}
                 </span>
                 {match.partner.albumPhotos > 0 ? (

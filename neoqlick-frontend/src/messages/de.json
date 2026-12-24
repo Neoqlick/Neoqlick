@@ -1693,6 +1693,7 @@
       "lead": "Personen, die dich geliked haben und die du geliked hast.",
       "leadNoPhotos": "Ein Match entsteht, wenn sich zwei Personen gegenseitig liken. Damit andere dich sehen, füge deine Fotos unter „Mein Profil“ hinzu.",
       "noMessages": "Du hast noch nicht geschrieben",
+      "sharedLive": "Live geteilt",
       "you": "Du",
       "unread": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}",
       "emptyTitle": "Noch keine Matches",
@@ -1723,6 +1724,13 @@
       "contactBlocked": "Telefonnummern, E-Mail-Adressen, Links und andere Apps können noch nicht geteilt werden. Redet hier weiter: Jede Person muss mindestens {count} Nachrichten senden.",
       "guard": "Zu deiner Sicherheit können Telefonnummern, E-Mail-Adressen, Links und andere Apps erst geteilt werden, wenn jede Person {count} Nachrichten gesendet hat.",
       "flashReply": "Auf einen Flash antworten",
+      "liveCard": {
+        "by": "Live von {nickname}, ansehen",
+        "live": "LIVE",
+        "watch": "Ansehen",
+        "ended": "Live beendet",
+        "unavailable": "Dieses Live ist nicht verfügbar"
+      },
       "nowSafety": {
         "title": "Treffen aus Jetzt",
         "body": "Sag jemandem, wohin du gehst, triff dich an einem öffentlichen Ort, halte dein Handy aufgeladen und geh, sobald sich etwas falsch anfühlt.",
@@ -2216,6 +2224,20 @@
         "endQuestion": "Dein Live beenden?",
         "endBody": "Es endet für alle, die gerade zusehen.",
         "endCancel": "Weiter übertragen"
+      },
+      "share": {
+        "more": "Mehr",
+        "title": "Teilen",
+        "share": "Teilen",
+        "report": "Melden",
+        "send": "Senden",
+        "sent": "Gesendet",
+        "sendTo": "An {nickname} senden",
+        "sentTo": "An {nickname} gesendet",
+        "sendError": "Nicht gesendet. Versuch es noch einmal.",
+        "showMore": "Mehr anzeigen",
+        "empty": "Noch keine Matches",
+        "loadError": "Deine Matches konnten nicht geladen werden. Versuch es noch einmal."
       },
       "viewer": {
         "connecting": "Verbindung zum Live-Stream wird hergestellt…",

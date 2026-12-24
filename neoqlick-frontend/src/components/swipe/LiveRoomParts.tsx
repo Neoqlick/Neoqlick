@@ -528,6 +528,8 @@ type LiveSheetProps = {
   onClose: () => void;
   /** Takes the focus instead of the title (the safe answer of a question). */
   focusRef?: RefObject<HTMLButtonElement | null>;
+  /** A button of the sheet's header, beside the close button (the host's "Share"). */
+  action?: ReactNode;
   children: ReactNode;
 };
 
@@ -536,7 +538,7 @@ type LiveSheetProps = {
  * Mounted is open. The focus goes in, stays in when what had it goes away (a removed viewer's
  * row, a sent form), and back to the button that opened it.
  */
-export function LiveSheet({ title, onClose, focusRef, children }: LiveSheetProps) {
+export function LiveSheet({ title, onClose, focusRef, action, children }: LiveSheetProps) {
   const t = useTranslations('Swipe.live');
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -580,9 +582,12 @@ export function LiveSheet({ title, onClose, focusRef, children }: LiveSheetProps
           <h2 id={titleId} ref={titleRef} tabIndex={-1} className={styles.sheetTitle}>
             {title}
           </h2>
-          <Button variant="ghost" iconOnly aria-label={t('closeSheet')} onClick={onClose}>
-            <Icon name="close" size="lg" />
-          </Button>
+          <div className={styles.sheetTools}>
+            {action}
+            <Button variant="ghost" iconOnly aria-label={t('closeSheet')} onClick={onClose}>
+              <Icon name="close" size="lg" />
+            </Button>
+          </div>
         </div>
         {children}
       </div>

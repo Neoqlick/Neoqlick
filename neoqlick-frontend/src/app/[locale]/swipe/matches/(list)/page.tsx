@@ -35,6 +35,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
   const labels = {
     you: t('you'),
     noMessages: t('noMessages'),
+    sharedLive: t('sharedLive'),
     verified: tv('verified'),
     profile: tp('profile'),
     album: (count: number) => tv('album.matchHint', { count }),

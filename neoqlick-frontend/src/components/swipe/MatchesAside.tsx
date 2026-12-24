@@ -30,6 +30,7 @@ export async function MatchesAside({ locale: raw, openId }: { locale: string; op
   const labels = {
     you: t('you'),
     noMessages: t('noMessages'),
+    sharedLive: t('sharedLive'),
     verified: tv('verified'),
     profile: tp('profile'),
     album: (count: number) => tv('album.matchHint', { count }),

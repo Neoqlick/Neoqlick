@@ -1693,6 +1693,7 @@
       "lead": "Pessoas que curtiram você e que você curtiu.",
       "leadNoPhotos": "Um match acontece quando duas pessoas se curtem. Para ser vista pelos outros, adicione suas fotos em “Meu perfil”.",
       "noMessages": "Você ainda não escreveu",
+      "sharedLive": "Live compartilhada",
       "you": "Você",
       "unread": "{count, plural, one {# nova mensagem} other {# novas mensagens}}",
       "emptyTitle": "Nenhum match ainda",
@@ -1723,6 +1724,13 @@
       "contactBlocked": "Ainda não é possível compartilhar telefones, e-mails, links e outros apps. Continuem conversando aqui: cada um precisa enviar pelo menos {count} mensagens.",
       "guard": "Para sua segurança, telefones, e-mails, links e outros apps só podem ser compartilhados depois que cada um enviar {count} mensagens.",
       "flashReply": "Resposta a um Flash",
+      "liveCard": {
+        "by": "Live de {nickname}, assistir",
+        "live": "AO VIVO",
+        "watch": "Assistir",
+        "ended": "Live encerrada",
+        "unavailable": "Esta Live não está disponível"
+      },
       "nowSafety": {
         "title": "Encontro a partir do Agora",
         "body": "Avise alguém aonde você vai, encontre-se em um lugar público, mantenha o celular carregado e vá embora a qualquer momento se algo parecer errado.",
@@ -2216,6 +2224,20 @@
         "endQuestion": "Encerrar sua Live?",
         "endBody": "Ela termina para todas as pessoas que estão assistindo.",
         "endCancel": "Continuar ao vivo"
+      },
+      "share": {
+        "more": "Mais",
+        "title": "Compartilhar",
+        "share": "Compartilhar",
+        "report": "Denunciar",
+        "send": "Enviar",
+        "sent": "Enviado",
+        "sendTo": "Enviar para {nickname}",
+        "sentTo": "Enviado para {nickname}",
+        "sendError": "Não enviado. Tente de novo.",
+        "showMore": "Ver mais",
+        "empty": "Nenhum match ainda",
+        "loadError": "Não conseguimos carregar seus matches. Tente de novo."
       },
       "viewer": {
         "connecting": "Conectando à transmissão ao vivo…",
