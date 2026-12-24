@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HttpAdapterHost } from '@nestjs/core';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { LIVE_HOST_GRACE_MS } from './swipe-live.rules.js';
-import { SwipeLiveGateway } from './swipe-live.gateway.js';
+import { HEARTBEAT_MS, SwipeLiveGateway } from './swipe-live.gateway.js';
 import type { LiveRoomHooks, LiveTicketPayload, SwipeLiveService } from './swipe-live.service.js';
 
 const OPEN = 1;
@@ -28,7 +28,11 @@ class FakeSocket extends EventEmitter {
   terminate(): void {
     this.close(1006);
   }
-  ping(): void {}
+  /** The phone behind it is there: it answers the pings. */
+  answers = true;
+  ping(): void {
+    if (this.answers) this.emit('pong');
+  }
 
   of(type: string): Record<string, unknown>[] {
     return this.sent.filter((message) => message.type === type);
@@ -265,7 +269,7 @@ describe('SwipeLiveGateway', () => {
     expect(sockets.every((socket) => socket.readyState === OPEN)).toBe(true);
   });
 
-  it('a big room hears its viewer count once a second, and the last count always', async () => {
+  it('a big room hears its viewer count at once, those of the same instant together', async () => {
     const t = setup();
     const host = await t.connect({
       userId: HOST,
@@ -282,13 +286,63 @@ describe('SwipeLiveGateway', () => {
 
     for (let i = 20; i < 40; i += 1) await join(i);
     expect(counts()).toHaveLength(20);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(100);
     expect(counts()).toHaveLength(21);
     expect(counts().at(-1)).toBe(40);
-    // A second later one more join goes out at once.
-    await vi.advanceTimersByTimeAsync(1_000);
-    await join(40);
+    // Then one more join goes out with no wait, and one that leaves too.
+    await vi.advanceTimersByTimeAsync(100);
+    const last = await join(40);
     expect(counts().at(-1)).toBe(41);
+    await vi.advanceTimersByTimeAsync(100);
+    last.close();
+    expect(counts().at(-1)).toBe(40);
+  });
+
+  it('a viewer whose phone or network is gone stops counting within ten seconds', async () => {
+    const t = setup();
+    const host = await t.host();
+    const here = await t.viewer('here');
+    const gone = await t.viewer('gone');
+    // The gateway of these tests has no server: its heartbeat is started here.
+    const { pingAll } = t.gateway as unknown as { pingAll: () => void };
+    setInterval(() => pingAll.call(t.gateway), HEARTBEAT_MS);
+    const count = () => host.of('viewers').at(-1)!.count;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(count()).toBe(2);
+    gone.answers = false;
+    host.answers = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(gone.closedWith).toBe(1006);
+    expect(count()).toBe(1);
+    expect(here.of('viewers').at(-1)!.count).toBe(1);
+    expect(host.closedWith).toBeNull();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(host.closedWith).toBe(1006);
+  });
+
+  it('writes one count at a time, and the last one last', async () => {
+    const t = setup();
+    await t.host();
+    await flush();
+    t.live.syncViewerCount.mockClear();
+    const waiting: (() => void)[] = [];
+    t.live.syncViewerCount.mockImplementation(
+      () => new Promise<undefined>((resolve) => waiting.push(() => resolve(undefined))),
+    );
+    await t.viewer('a');
+    await t.viewer('b');
+    const c = await t.viewer('c');
+    c.close();
+    expect(t.live.syncViewerCount.mock.calls).toEqual([[STREAM, 1]]);
+    waiting[0]!();
+    await flush();
+    expect(t.live.syncViewerCount.mock.calls).toEqual([
+      [STREAM, 1],
+      [STREAM, 2],
+    ]);
+    waiting[1]!();
+    await flush();
+    expect(waiting).toHaveLength(2);
   });
 
   it('limits the sockets of an address without a ticket, not the people behind it', async () => {

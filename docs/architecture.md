@@ -1141,7 +1141,7 @@ Restart: an API deploy keeps the media; the WebSocket closes with 1012 and clien
 
 | Route | Limit | Answer |
 |---|---|---|
-| `GET /swipe/live` | 30/min | `{ items }` of at most 40 cards `{ id, title, audience, viewerCount, startedAt, fromMatch, mine, host: { nickname, verified, photoId } }`: the caller's own first, then matches, then more viewers. Entry gate of [Swipe social permissions](#swipe-social-permissions) |
+| `GET /swipe/live` | 120/min (the page asks every 3 seconds while it is visible, and when it comes back) | `{ items }` of at most 40 cards `{ id, title, audience, viewerCount, startedAt, fromMatch, mine, host: { nickname, verified, photoId } }`: the caller's own first, then matches, then more viewers. Entry gate of [Swipe social permissions](#swipe-social-permissions) |
 | `POST /swipe/live` | 10/min | Start. Strict body `{ title, audience?, consent: true, ackScreenshots: true }`: `title` 1 to 80 characters (line breaks become spaces), `audience` `DECK` (default) or `MATCHES`. 201 with the card. 400 without both ticks, or with contact details in the title (`errors: [{ path: 'title' }]`); the publishing answers of Flash (403 suspended, a generic 403 for an inactive account or an open MINOR report, 409 `ACCOUNT_INCOMPLETE` without a nickname); the same generic 403 while a NON_CONSENSUAL report that ended a Live of the host waits for the team ("No new Live after a non-consensual end" below); 409 `LIVE_ACTIVE` when the host has one; 429 only from the route's limit |
 | `GET /swipe/live/:id` | 60/min | The card of a Live the caller may watch; 404 for every other case, whatever the cause |
 | `POST /swipe/live/:id/ticket` | 30/min | 200 `{ ticket, expiresIn: 30, role: 'host' \| 'viewer', iceServers }` (and `iceTransportPolicy`: `'relay'` or `'all'`). The host gets a `host` ticket for their own Live. 403 inactive account, shared suspension, no nickname, or kicked from this Live; 404 when the Live is not watchable by the caller; 503 `LIVE_UNAVAILABLE` and `LIVE_CAPACITY`. A person holds one pending viewer ticket: asking again revokes the earlier one |
@@ -1166,7 +1166,7 @@ Restart: an API deploy keeps the media; the WebSocket closes with 1012 and clien
 | | `end` | Host only: ends the Live |
 | server to client | `ready` | Host: `{ role: 'host', selfId, viewers: [{ viewerId, nickname, verified }] }`. Viewer: `{ role: 'viewer', selfId, viewerCount, hostOnline }` |
 | | `viewer-joined`, `viewer-left` | To the host: `{ viewerId, nickname, verified }` and `{ viewerId }`. When the host (re)authenticates, the server **replays one `viewer-joined` for each viewer already in the room, after `ready`**; the website treats a repeat of a viewer it already has as harmless |
-| | `viewers` | The count (viewers) and the count plus list (host), after every change |
+| | `viewers` | The count (viewers) and the count plus list (host), at once with every join and leave (owner, 2026-12-24); above 20 viewers those of the same 100 ms share one message. Someone who closes the page leaves at once; someone whose phone or network is gone answers no ping and is taken out after 5 to 10 seconds. The stored count, which the list of Lives shows, is written with each change, one write at a time |
 | | `signal { from, data }` | Relayed signaling |
 | | `comment { id, from: { nickname, verified, isHost }, text, at }`, `react { id, from, kind }` | To everyone in the room |
 | | `kicked` | To a removed viewer, before the close (4003) |

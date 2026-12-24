@@ -25,13 +25,27 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      void refreshAction().then((result) => {
-        if (result.ok) setItems(result.items);
-      });
-    }, LIVE_POLL_MS);
-    return () => clearInterval(timer);
+    const state = { asking: false, gone: false };
+    async function ask() {
+      if (state.asking || document.visibilityState !== 'visible') return;
+      state.asking = true;
+      try {
+        const result = await refreshAction();
+        if (result.ok && !state.gone) setItems(result.items);
+      } catch {
+        // The network, or a deploy: the next one asks again.
+      } finally {
+        state.asking = false;
+      }
+    }
+    const onVisible = () => void ask();
+    const timer = setInterval(onVisible, LIVE_POLL_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      state.gone = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [refreshAction]);
 
   function handleRefresh() {

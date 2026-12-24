@@ -26,15 +26,24 @@ export const SWIPE_WS_PATH = WS_PATHS.swipe;
 
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const AUTH_TIMEOUT_MS = 5_000;
-const HEARTBEAT_MS = 30_000;
+export const HEARTBEAT_MS = 5_000;
+/**
+ * A socket that answers nothing this long is gone (no network, a phone that went off): the viewer
+ * stops counting 5 to 10 seconds after. A host has longer: their Live does not depend on it.
+ */
+const VIEWER_SILENCE_MS = 8_000;
+const HOST_SILENCE_MS = 30_000;
 /**
  * Sockets of one address that have not shown a valid ticket yet. Not the ones that have: a mobile
  * network puts many people behind one address, and an account holds one viewer socket anyway.
  */
 const MAX_PENDING_SOCKETS_PER_IP = 10;
-/** Above this many viewers, their count goes out at most once in `COUNT_EVERY_MS`. */
+/**
+ * The viewer count goes out with every join and leave. Above this many viewers, those of the same
+ * instant share one message: nobody sees the wait, and a crowd coming in is not a flood.
+ */
 const COUNT_AT_ONCE_UP_TO = 20;
-const COUNT_EVERY_MS = 1_000;
+const COUNT_EVERY_MS = 100;
 const MSG_WINDOW_MS = 10_000;
 const VIEWER_MSG_LIMIT = 150;
 const HOST_MSG_LIMIT = 800;
@@ -52,7 +61,8 @@ interface LiveConnection {
   id: string;
   socket: WebSocket;
   ip: string;
-  alive: boolean;
+  /** When the socket last answered a ping or said something. */
+  seenAt: number;
   authenticating: boolean;
   authTimer?: NodeJS.Timeout;
   /** Counted in `pendingPerIp`: no valid ticket yet. */
@@ -74,6 +84,8 @@ interface LiveRoom {
   /** A viewer count of a big room waiting to go out. */
   countTimer?: NodeJS.Timeout;
   countSentAt: number;
+  /** The count is being written: the write under way ends with the last one. */
+  countStoring: boolean;
   viewers: Map<string, LiveConnection>;
   kickedUsers: Set<string>;
   /** Every viewer account that joined, for the room's life (it survives a kick). */
@@ -177,7 +189,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       id: randomUUID(),
       socket,
       ip,
-      alive: true,
+      seenAt: Date.now(),
       authenticating: false,
       pending: true,
       msgTimes: [],
@@ -197,7 +209,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     conn.authTimer.unref();
 
     socket.on('pong', () => {
-      conn.alive = true;
+      conn.seenAt = Date.now();
     });
     socket.on('message', (raw) => this.onMessage(conn, raw));
     socket.on('close', () => this.onClose(conn));
@@ -205,6 +217,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private onMessage(conn: LiveConnection, raw: RawData): void {
+    conn.seenAt = Date.now();
     const msgLimit = conn.session?.role === 'host' ? HOST_MSG_LIMIT : VIEWER_MSG_LIMIT;
     if (!this.allowRate(conn.msgTimes, msgLimit, MSG_WINDOW_MS)) {
       this.send(conn, { type: 'error', code: 'RATE_LIMIT' });
@@ -320,6 +333,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           host: null,
           viewers: new Map(),
           countSentAt: 0,
+          countStoring: false,
           kickedUsers: new Set(),
           attendees: new Set(),
           blocks: new Map(),
@@ -353,6 +367,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           selfId: conn.id,
           viewers: viewersList,
         });
+        // After a restart of the API the stored count is the one from before.
+        this.storeViewerCount(room);
         // Ask host to initiate peer connections to any viewers already waiting.
         for (const viewer of room.viewers.values()) {
           this.send(conn, {
@@ -627,8 +643,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
   /**
    * How many are watching, to everyone in the room (and who, to the host). Every join and leave is a
-   * message for each viewer, so in a big room they are gathered: one a second, the last word always
-   * sent.
+   * message for each viewer, so in a big room those of the same instant are gathered, the last word
+   * always sent.
    */
   private broadcastViewerCount(room: LiveRoom): void {
     if (room.countTimer) return;
@@ -658,7 +674,24 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     for (const viewer of room.viewers.values()) {
       this.send(viewer, { type: 'viewers', count });
     }
-    this.background('viewer count', () => this.live.syncViewerCount(room.streamId, count));
+    this.storeViewerCount(room);
+  }
+
+  /** The count that the list of Lives shows: one write at a time, so the last one written is the last. */
+  private storeViewerCount(room: LiveRoom): void {
+    if (room.countStoring) return;
+    room.countStoring = true;
+    this.background('viewer count', async () => {
+      try {
+        let stored: number | null = null;
+        while (stored !== room.viewers.size) {
+          stored = room.viewers.size;
+          await this.live.syncViewerCount(room.streamId, stored);
+        }
+      } finally {
+        room.countStoring = false;
+      }
+    });
   }
 
   /** Comments and reactions: not to someone with a block with the sender, either way. */
@@ -753,12 +786,13 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private pingAll(): void {
+    const now = Date.now();
     for (const conn of this.connections) {
-      if (!conn.alive) {
+      const silence = conn.session?.role === 'viewer' ? VIEWER_SILENCE_MS : HOST_SILENCE_MS;
+      if (now - conn.seenAt > silence) {
         conn.socket.terminate();
         continue;
       }
-      conn.alive = false;
       if (conn.socket.readyState === WebSocket.OPEN) {
         conn.socket.ping();
       }

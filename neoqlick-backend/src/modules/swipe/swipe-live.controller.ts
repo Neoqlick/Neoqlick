@@ -16,7 +16,8 @@ export class SwipeLiveController {
 
   /** Active live streams the caller is allowed to watch. */
   @Get('live')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  // The page of Lives asks every 3 seconds.
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   list(@CurrentUser() user: AuthUser): Promise<{ items: LiveCardView[] }> {
     return this.live.list(user);
   }

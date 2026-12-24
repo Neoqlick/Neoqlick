@@ -3,7 +3,8 @@ import { appSocketPath } from './app-socket';
 
 export const LIVE_TITLE_MAX = 80;
 export const LIVE_COMMENT_MAX = 200;
-export const LIVE_POLL_MS = 15_000;
+/** The list of Lives, and how many people watch each one. */
+export const LIVE_POLL_MS = 3_000;
 /** The host's camera: 720×1280 portrait at 24 fps (one upload, whatever the number of viewers). */
 export const LIVE_CAMERA = {
   width: { ideal: 720 },
