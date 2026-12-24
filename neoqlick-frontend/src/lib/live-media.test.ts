@@ -52,7 +52,9 @@ const lk = vi.hoisted(() => {
       setParameters: vi.fn(async (_parameters: unknown) => undefined),
     };
   }
-  class LocalAudioTrack extends LocalTrack {}
+  class LocalAudioTrack extends LocalTrack {
+    checkForSilence = vi.fn(async () => true);
+  }
   class Room {
     static all: Room[] = [];
     static connect: () => Promise<void> = async () => undefined;
@@ -126,7 +128,7 @@ vi.mock('livekit-client', async (original) => ({
   LocalAudioTrack: lk.LocalAudioTrack,
 }));
 
-import { DisconnectReason, RoomEvent, Track } from 'livekit-client';
+import { ConnectionQuality, DisconnectReason, RoomEvent, Track } from 'livekit-client';
 import {
   broadcastLive,
   LIVE_ENCODING,
@@ -149,7 +151,12 @@ class FakeStream {
 }
 
 const access = { url: 'wss://rtc.test', token: 'token' };
-const events = { onState: vi.fn(), onLost: vi.fn() } satisfies LiveMediaEvents;
+const events = {
+  onState: vi.fn(),
+  onLost: vi.fn(),
+  onQuality: vi.fn(),
+  onSilence: vi.fn(),
+} satisfies LiveMediaEvents;
 const onError = vi.fn();
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const room = () => lk.Room.all.at(-1)!;
@@ -163,6 +170,8 @@ beforeEach(() => {
   lk.Room.shown = [];
   events.onState.mockReset();
   events.onLost.mockReset();
+  events.onQuality.mockReset();
+  events.onSilence.mockReset();
   onError.mockReset();
 });
 
@@ -528,6 +537,71 @@ describe('sending a Live', () => {
     expect(events.onState).toHaveBeenCalledTimes(3);
     expect(events.onLost).not.toHaveBeenCalled();
     expect(room().disconnect.mock.calls).toEqual([[false]]);
+  });
+});
+
+describe('what a host hears of their own line and microphone', () => {
+  const raw = (kind: string, id: string) =>
+    ({ kind, id, enabled: true }) as unknown as MediaStreamTrack;
+  const start = (mic = true) =>
+    broadcastLive(
+      access,
+      {
+        tracks: () => [raw('video', 'front'), ...(mic ? [raw('audio', 'mic')] : [])],
+        isOff: () => false,
+      },
+      events,
+      onError,
+    );
+
+  it('tells a poor or lost connection of the host’s own side, and when it is good again', async () => {
+    start();
+    await flush();
+    const local = { isLocal: true };
+    room().emit(RoomEvent.ConnectionQualityChanged, ConnectionQuality.Poor, local);
+    room().emit(RoomEvent.ConnectionQualityChanged, ConnectionQuality.Lost, local);
+    room().emit(RoomEvent.ConnectionQualityChanged, ConnectionQuality.Good, local);
+    room().emit(RoomEvent.ConnectionQualityChanged, ConnectionQuality.Excellent, local);
+    expect(events.onQuality.mock.calls).toEqual([[true], [true], [false], [false]]);
+  });
+
+  it('is deaf to the quality of anybody else, and to everything once it is closed', async () => {
+    const cast = start();
+    await flush();
+    room().emit(RoomEvent.ConnectionQualityChanged, ConnectionQuality.Poor, { isLocal: false });
+    expect(events.onQuality).not.toHaveBeenCalled();
+    cast.close();
+    room().emit(RoomEvent.ConnectionQualityChanged, ConnectionQuality.Poor, { isLocal: true });
+    room().emit(RoomEvent.LocalAudioSilenceDetected);
+    expect(events.onQuality).not.toHaveBeenCalled();
+    expect(events.onSilence).not.toHaveBeenCalled();
+  });
+
+  it('passes on the silence LiveKit detects on the microphone it published', async () => {
+    start();
+    await flush();
+    room().emit(RoomEvent.LocalAudioSilenceDetected);
+    expect(events.onSilence).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the published microphone again: silence, sound, or nothing to ask', async () => {
+    const cast = start();
+    await flush();
+    const microphone = room().published.get(Track.Source.Microphone) as unknown as {
+      checkForSilence: ReturnType<typeof vi.fn>;
+    };
+    expect(await cast.checkSilence!()).toBe(true);
+    microphone.checkForSilence.mockResolvedValue(false);
+    expect(await cast.checkSilence!()).toBe(false);
+    microphone.checkForSilence.mockRejectedValue(new Error('no'));
+    expect(await cast.checkSilence!()).toBeNull();
+    cast.close();
+  });
+
+  it('has no microphone to ask when none was published', async () => {
+    const cast = start(false);
+    await flush();
+    expect(await cast.checkSilence!()).toBeNull();
   });
 });
 

@@ -448,6 +448,21 @@ a.who:hover {
   text-shadow: var(--text-shadow-photo);
 }
 
+/* A practice: one short line where LIVE and the viewers are, cut before it pushes the buttons. */
+.practiceLine {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Tight: on a small phone the room goes to the host's name. */
 .badge.badge {
   flex: none;
@@ -642,6 +657,23 @@ button.pinButton {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
+}
+
+/* The foot of a practice: the declaration over "Go live", which is as wide as its words. */
+.practiceFoot {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.practiceDeclaration {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  line-height: 1.4;
 }
 
 .compose {
@@ -1349,4 +1381,15 @@ button.heartButton[data-pulse] {
 /* The options of a person in the host's list, under their row. */
 .options {
   flex: 1 0 100%;
+}
+
+/* The practice's line comes empty while "Go live" waits for its answer. */
+.practiceLine:empty {
+  display: none;
+}
+
+/* "More" in the setup's top row: a word, as wide as it is, and 44 px high with a mouse as well. */
+.more {
+  flex: none;
+  min-height: 44px;
 }

@@ -6,6 +6,8 @@ const api = vi.hoisted(() => ({
   issueLiveTicket: vi.fn(),
   endLiveStream: vi.fn(),
   listLiveStreams: vi.fn(),
+  goLiveStream: vi.fn(),
+  getLiveStream: vi.fn(),
   reportSwipe: vi.fn(),
   listSwipeMatches: vi.fn(),
   shareLiveInChat: vi.fn(),
@@ -27,6 +29,8 @@ vi.mock('next-intl/server', () => ({
 
 import {
   endLiveAction,
+  goLiveAction,
+  liveCardAction,
   liveTicketAction,
   reportLiveAction,
   shareLiveAction,
@@ -317,5 +321,65 @@ describe('the report of a comment of a Live’s room', () => {
     expect(
       await reportLiveAction('en', { liveId: ID, commentId: COMMENT, reason: 'SPAM' }),
     ).toEqual({ ok: false, gone: true });
+  });
+});
+
+describe('a practice', () => {
+  it('is asked for with no declaration, never the title fallback, and keeps its title', async () => {
+    api.startLiveStream.mockResolvedValue({ id: ID, practice: true });
+    api.issueLiveTicket.mockResolvedValue({ ticket: 't' });
+    expect(await startLiveAction('en', { title: 'Night', practice: true })).toMatchObject({
+      ok: true,
+    });
+    expect(api.startLiveStream).toHaveBeenCalledExactlyOnceWith({
+      title: 'Night',
+      audience: 'DECK',
+      practice: true,
+    });
+  });
+
+  it('is not retried with the nickname when the API wants a title: it is a new API’s', async () => {
+    api.startLiveStream.mockRejectedValue(
+      new ApiError(400, { errors: [{ path: 'title', message: 'Required' }] }),
+    );
+    const result = await startLiveAction('en', { practice: true, fallbackTitle: 'Host_1' });
+    expect(result.ok).toBe(false);
+    expect(api.startLiveStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes live with the declaration the button makes, and answers with the card', async () => {
+    api.goLiveStream.mockResolvedValue({ id: ID });
+    expect(await goLiveAction('en', ID)).toEqual({ ok: true, stream: { id: ID } });
+    expect(api.goLiveStream).toHaveBeenCalledExactlyOnceWith(ID);
+  });
+
+  it.each([null, undefined, 5, 'nope'])('goLiveAction(%j) calls nothing', async (bad) => {
+    expect(await goLiveAction('en', bad)).toMatchObject({ ok: false, gone: true });
+    expect(api.goLiveStream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [404, undefined, 'generic', true],
+    [403, undefined, 'cannotStart', undefined],
+    [409, undefined, 'alreadyLive', undefined],
+    [429, undefined, 'tooMany', undefined],
+    [503, 'LIVE_CAPACITY', 'busy', undefined],
+    [503, 'LIVE_UNAVAILABLE', 'unavailable', undefined],
+    [500, undefined, 'generic', undefined],
+  ])('answers %s with the start’s words', async (status, code, key, gone) => {
+    api.goLiveStream.mockRejectedValue(new ApiError(status, code ? { code } : {}));
+    const result = await goLiveAction('en', ID);
+    expect(result).toMatchObject({ ok: false, message: `Swipe.live.errors.${key}` });
+    expect('gone' in result ? result.gone : undefined).toBe(gone);
+  });
+
+  it('reads the card of the room for a page with no answer, and says when it is gone', async () => {
+    api.getLiveStream.mockResolvedValueOnce({ id: ID, practice: true });
+    expect(await liveCardAction(ID)).toEqual({ ok: true, stream: { id: ID, practice: true } });
+    api.getLiveStream.mockRejectedValueOnce(new ApiError(404));
+    expect(await liveCardAction(ID)).toEqual({ ok: false, gone: true });
+    api.getLiveStream.mockRejectedValueOnce(new ApiError(500));
+    expect(await liveCardAction(ID)).toEqual({ ok: false, gone: false });
+    expect(await liveCardAction('x')).toEqual({ ok: false, gone: true });
   });
 });

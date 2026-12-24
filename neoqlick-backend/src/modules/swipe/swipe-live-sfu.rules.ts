@@ -109,7 +109,8 @@ export const isSfuRoomName = (name: string): boolean => UUID.test(name);
 export const isHostIdentity = (identity: string): boolean => identity.startsWith('h_');
 
 export interface SfuStreamState {
-  status: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM';
+  /** A practice has its room and its host like a Live on air: the events are read the same. */
+  status: 'LIVE' | 'PRACTICE' | 'ENDED' | 'ENDED_BY_TEAM';
   sfuRoom: string | null;
   sfuSid: string | null;
   sfuSidAt: Date | null;
@@ -182,7 +183,7 @@ export function decideSfuEvent(
     }
   }
 
-  if (stream.status !== 'LIVE') {
+  if (stream.status !== 'LIVE' && stream.status !== 'PRACTICE') {
     if (event.kind === 'participant_joined' && event.identity) return { removeIdentity: true };
     if (event.kind === 'room_started') return { deleteRoom: true };
     return ignore('ended');

@@ -565,7 +565,8 @@ export class AccountRepository {
       }),
       // The Live broadcasts the person hosted (metadata only: nothing of a Live is recorded).
       p.swipeLiveStream.findMany({
-        where: { hostId: userId },
+        // A practice is never listed, the running one included: nothing of it is kept.
+        where: { hostId: userId, status: { not: 'PRACTICE' } },
         orderBy: { startedAt: 'asc' },
         select: {
           id: true,

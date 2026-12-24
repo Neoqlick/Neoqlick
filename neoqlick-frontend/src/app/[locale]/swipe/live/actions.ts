@@ -13,6 +13,8 @@ import {
 } from '@/lib/api/swipe';
 import {
   endLiveStream,
+  getLiveStream,
+  goLiveStream,
   issueLiveTicket,
   listLiveStreams,
   startLiveStream,
@@ -30,6 +32,8 @@ const startInputSchema = z.object({
   title: z.string().optional(),
   /** The host's nickname, for an API that still asks for a title. */
   fallbackTitle: z.string().optional(),
+  /** A practice: the room is the host's alone and nobody sees it. */
+  practice: z.boolean().optional(),
 });
 
 const cleanTitle = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
@@ -71,12 +75,15 @@ export async function startLiveAction(
     return { ok: false, message: t('titleTooLong', { max: LIVE_TITLE_MAX }) };
   }
 
-  const body = {
-    audience: 'DECK',
-    // Declared by pressing start, under the sentence that says so.
-    consent: true,
-    ackScreenshots: true,
-  } as const;
+  // A practice declares nothing: nobody sees it. Going live from it is what declares.
+  const body = input.practice
+    ? ({ audience: 'DECK', practice: true } as const)
+    : ({
+        audience: 'DECK',
+        // Declared by pressing start, under the sentence that says so.
+        consent: true,
+        ackScreenshots: true,
+      } as const);
   try {
     let stream: LiveCard;
     try {
@@ -87,7 +94,7 @@ export async function startLiveAction(
       const fallback = cleanTitle(input.fallbackTitle ?? '').slice(0, LIVE_TITLE_MAX);
       const missingTitle =
         isApiError(error) && error.status === 400 && error.errors.some((e) => e.path === 'title');
-      if (title || !fallback || !missingTitle) throw error;
+      if (input.practice || title || !fallback || !missingTitle) throw error;
       stream = await startLiveStream({ title: fallback, ...body });
     }
     const ticket = await issueLiveTicket(stream.id);
@@ -104,6 +111,52 @@ export async function startLiveAction(
       }
     }
     return { ok: false, message: t('generic') };
+  }
+}
+
+export type GoLiveResult =
+  { ok: true; stream: LiveCard } | { ok: false; message: string; gone?: boolean };
+
+/**
+ * "Go live" in a practice. The API answers 404 to everything that is not the host's own practice or
+ * Live, and with the start's own codes to what the start refuses.
+ */
+export async function goLiveAction(rawLocale: string, streamId: unknown): Promise<GoLiveResult> {
+  const locale = cruisingLocaleOrDefault(rawLocale);
+  const t = await getTranslations({ locale, namespace: 'Swipe.live.errors' });
+  if (typeof streamId !== 'string' || !UUID.test(streamId)) {
+    return { ok: false, message: t('generic'), gone: true };
+  }
+  try {
+    const stream = await goLiveStream(streamId);
+    revalidatePath(`/${locale}/swipe/live`);
+    return { ok: true, stream };
+  } catch (error) {
+    if (isApiError(error)) {
+      if (error.status === 404) return { ok: false, message: t('generic'), gone: true };
+      if (error.status === 403) return { ok: false, message: t('cannotStart') };
+      if (error.status === 409) return { ok: false, message: t('alreadyLive') };
+      if (error.status === 429) return { ok: false, message: t('tooMany') };
+      if (error.status === 503) {
+        return { ok: false, message: t(error.code === 'LIVE_CAPACITY' ? 'busy' : 'unavailable') };
+      }
+    }
+    return { ok: false, message: t('generic') };
+  }
+}
+
+/**
+ * The host's own card, for a page whose "Go live" got no answer: it says whether the room is still a
+ * practice (`practice: true`), is the Live already, or is gone.
+ */
+export async function liveCardAction(
+  streamId: unknown,
+): Promise<{ ok: true; stream: LiveCard } | { ok: false; gone: boolean }> {
+  if (typeof streamId !== 'string' || !UUID.test(streamId)) return { ok: false, gone: true };
+  try {
+    return { ok: true, stream: await getLiveStream(streamId) };
+  } catch (error) {
+    return { ok: false, gone: isApiError(error) && error.status === 404 };
   }
 }
 

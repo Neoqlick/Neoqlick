@@ -1295,6 +1295,8 @@ enum SwipeModerationNoticeKind {
 
 enum SwipeLiveStatus {
   LIVE
+  /// A practice: a room only its host is in. It is never listed, counted or kept (see the Before going live part of the architecture).
+  PRACTICE
   ENDED
   ENDED_BY_TEAM
 }

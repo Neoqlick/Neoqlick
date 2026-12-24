@@ -33,7 +33,9 @@ const ID = 'stream-1';
 
 function setup() {
   const repository = {
-    endLive: vi.fn(async () => ({ id: ID, hostId: HOST, title: 't' })),
+    endLive: vi.fn(async () => ({ id: ID, hostId: HOST, title: 't', practice: false })),
+    deleteExpiredPractices: vi.fn(async () => [] as string[]),
+    isPractice: vi.fn(async () => false),
     activeStreams: vi.fn(async () => [] as { id: string; hostId: string; startedAt: Date }[]),
     expiredMeshIds: vi.fn(async () => [] as string[]),
     allowedHosts: vi.fn(async (ids: string[]) => new Set(ids)),
@@ -77,6 +79,7 @@ function setup() {
     viewerCount: vi.fn(() => 0),
     rooms: vi.fn(() => [] as ReturnType<LiveRoomHooks['rooms']>),
     dropViewers: vi.fn(),
+    hostLive: vi.fn(),
   };
   service.registerRoomHooks(hooks as LiveRoomHooks);
   return { service, repository, hooks, events, sfu };

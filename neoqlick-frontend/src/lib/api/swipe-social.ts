@@ -765,6 +765,8 @@ export type LiveCard = {
   mine: boolean;
   /** The API can share this Live in a chat (absent from an API from before it: no "Share"). */
   share?: boolean;
+  /** A practice: only the host is in the room, and nobody else can see it. */
+  practice?: boolean;
   host: {
     nickname: string;
     verified: boolean;
@@ -780,13 +782,19 @@ export type LiveTicket = {
   livekit?: { url: string; token: string };
 };
 
+/** What this API can do for the person: no `practice` from an API from before it. */
+export type LiveCan = { practice?: boolean };
+
+export async function getLiveListing(): Promise<{ items: LiveCard[]; can: LiveCan }> {
+  const answer = await apiFetch<{ items: LiveCard[]; can?: LiveCan }>('/swipe/live', {
+    auth: 'required',
+    forwardClientIp: true,
+  });
+  return { items: answer.items, can: answer.can ?? {} };
+}
+
 export async function listLiveStreams(): Promise<LiveCard[]> {
-  return (
-    await apiFetch<{ items: LiveCard[] }>('/swipe/live', {
-      auth: 'required',
-      forwardClientIp: true,
-    })
-  ).items;
+  return (await getLiveListing()).items;
 }
 
 export function getLiveStream(id: string): Promise<LiveCard> {
@@ -796,13 +804,13 @@ export function getLiveStream(id: string): Promise<LiveCard> {
   });
 }
 
-export function startLiveStream(input: {
-  /** Missing: a Live with no title (an API from before this answers 400). */
-  title?: string;
-  audience: FlashAudience;
-  consent: true;
-  ackScreenshots: true;
-}): Promise<LiveCard> {
+export function startLiveStream(
+  input: {
+    /** Missing: a Live with no title (an API from before this answers 400). */
+    title?: string;
+    audience: FlashAudience;
+  } & ({ consent: true; ackScreenshots: true } | { practice: true }),
+): Promise<LiveCard> {
   return apiFetch<LiveCard>('/swipe/live', {
     method: 'POST',
     body: { ...input, sfu: true },
@@ -820,6 +828,19 @@ export function issueLiveTicket(id: string, stage = false): Promise<LiveTicket> 
   return apiFetch<LiveTicket>(`/swipe/live/${encodeURIComponent(id)}/ticket`, {
     method: 'POST',
     ...(stage ? { body: { stage: true } } : {}),
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/**
+ * A practice becomes the Live: pressing the button is the declaration, as at a plain start. The
+ * answer is the card without `practice`, also when the Live was already on air.
+ */
+export function goLiveStream(id: string): Promise<LiveCard> {
+  return apiFetch<LiveCard>(`/swipe/live/${encodeURIComponent(id)}/go`, {
+    method: 'POST',
+    body: { consent: true, ackScreenshots: true },
     auth: 'required',
     forwardClientIp: true,
   });

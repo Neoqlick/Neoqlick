@@ -82,6 +82,7 @@ function setup() {
     blockViewerFromLive: vi.fn(async () => undefined),
     kickFromSfu: vi.fn(async () => undefined),
     commentsOn: vi.fn<(streamId: string) => Promise<boolean | null>>(async () => true),
+    isPractice: vi.fn<(streamId: string) => Promise<boolean>>(async () => false),
     storeCommentsOn: vi.fn(async () => undefined),
     moderatorsOf: vi.fn<(streamId: string, sfu: boolean) => Promise<string[]>>(async () => []),
     nameModerator: vi.fn<(streamId: string, userId: string) => Promise<boolean>>(async () => true),
@@ -2690,5 +2691,82 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
     await flush();
     expect(a.closedWith).toBe(4003);
     expect(t.live.blockViewerFromLive).toHaveBeenCalledWith(HOST, 'a', 'a');
+  });
+});
+
+describe('SwipeLiveGateway: a practice', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('PR1 the host of protocol 4 reads practice in `ready`; a page below 4 reads nothing of it', async () => {
+    const practice = setup();
+    practice.live.isPractice.mockResolvedValue(true);
+    expect((await host4(practice)).of('ready')[0]).toMatchObject({ practice: true });
+
+    const real = setup();
+    expect((await host4(real)).of('ready')[0]).toMatchObject({ practice: false });
+
+    const old = setup();
+    old.live.isPractice.mockResolvedValue(true);
+    expect(
+      (
+        await old.connect(
+          { userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true },
+          3,
+        )
+      ).of('ready')[0],
+    ).not.toHaveProperty('practice');
+    expect(old.live.isPractice).not.toHaveBeenCalled();
+  });
+
+  it('PR2 `ready` is read after the host is in the room: a go that comes meanwhile reaches the socket, and `ready` follows it', async () => {
+    const t = setup();
+    const status = deferred<boolean>();
+    t.live.isPractice.mockReturnValue(status.promise);
+    const host = await host4(t);
+    expect(host.of('ready')).toEqual([]);
+    // The host is in the room already, so the host socket hears the Live.
+    t.hooks().hostLive(STREAM);
+    status.resolve(false);
+    await flush();
+    expect(host.sent.map((m) => m.type).slice(0, 2)).toEqual(['live', 'ready']);
+    expect(host.of('ready')[0]).toMatchObject({ practice: false });
+  });
+
+  it('PR3 `live` goes to the host only, and nowhere when the host is not connected', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const viewer = await viewer4(t, 'v1');
+    t.hooks().hostLive(STREAM);
+    expect(host.of('live')).toEqual([{ type: 'live' }]);
+    expect(viewer.of('live')).toEqual([]);
+    expect(() => t.hooks().hostLive('another-stream')).not.toThrow();
+  });
+
+  it('PR4 a host who leaves while their `ready` is being read gets none', async () => {
+    const t = setup();
+    const status = deferred<boolean>();
+    t.live.isPractice.mockReturnValue(status.promise);
+    const host = await host4(t);
+    host.close();
+    status.resolve(true);
+    await flush();
+    expect(host.of('ready')).toEqual([]);
+  });
+
+  it('PR5 a room closed while it is read says nothing more than the end', async () => {
+    const t = setup();
+    const status = deferred<boolean>();
+    t.live.isPractice.mockReturnValue(status.promise);
+    const host = await host4(t);
+    t.hooks().forceEnd(STREAM, 'host-ended');
+    status.resolve(true);
+    await flush();
+    expect(host.of('ready')).toEqual([]);
+    expect(host.of('ended')).toHaveLength(1);
   });
 });

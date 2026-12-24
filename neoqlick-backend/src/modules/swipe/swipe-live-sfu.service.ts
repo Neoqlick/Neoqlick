@@ -124,6 +124,11 @@ export class SwipeLiveSfuService {
     this.onAir = onAir;
   }
 
+  /** The host's track is on air and the Live just became real (`go`): the announcement is claimed now. */
+  announceOnAir(streamId: string, now: Date): void {
+    this.announce(streamId, now);
+  }
+
   /** In the background, after the write that put the host on air has committed. */
   private announce(streamId: string, now: Date): void {
     void this.onAir?.(streamId, now).catch((error) => {
@@ -181,9 +186,10 @@ export class SwipeLiveSfuService {
 
   /**
    * K11: a Live ended, whatever the cause: its seats are free and its room goes (a no-op for a mesh
-   * Live or no room).
+   * Live or no room). A deleted practice has no row left to ask, so whoever deleted it says so
+   * (`known.sfu`): the room is closed without looking the row up.
    */
-  async closeRoom(streamId: string): Promise<void> {
+  async closeRoom(streamId: string, known?: { sfu: true }): Promise<void> {
     try {
       await this.capacity.releaseRoom(streamId);
     } catch (error) {
@@ -191,7 +197,7 @@ export class SwipeLiveSfuService {
     }
     if (!this.rooms.available) return;
     try {
-      if (!(await this.repository.isSfu(streamId))) return;
+      if (!known && !(await this.repository.isSfu(streamId))) return;
     } catch (error) {
       this.logger.warn(`Could not look up Live ${streamId} to close its room: ${String(error)}`);
       return;

@@ -9,21 +9,47 @@ import {
 const AUDIENCES = ['DECK', 'MATCHES'] as const;
 
 /** Starting a Swipe Live broadcast. */
-export const startLiveSchema = z.strictObject({
-  /** Optional: missing, empty or only spaces is stored as `''`. */
-  title: z
-    .string()
-    .trim()
-    .max(LIVE_TITLE_MAX)
-    .optional()
-    .transform((value) => (value ?? '').replace(/[\r\n]+/g, ' ').trim()),
-  audience: z.enum(AUDIENCES).default('DECK'),
+export const startLiveSchema = z
+  .strictObject({
+    /** Optional: missing, empty or only spaces is stored as `''`. */
+    title: z
+      .string()
+      .trim()
+      .max(LIVE_TITLE_MAX)
+      .optional()
+      .transform((value) => (value ?? '').replace(/[\r\n]+/g, ' ').trim()),
+    audience: z.enum(AUDIENCES).default('DECK'),
+    /** Required unless it is a practice (nobody sees one); an old page's body is valid as it was. */
+    consent: z.literal(true).optional(),
+    ackScreenshots: z.literal(true).optional(),
+    /** The website asks for the SFU; without it the Live is a mesh Live. */
+    sfu: z.boolean().default(false),
+    /** A practice: a room only the host is in, on the SFU. An old page never sends it. */
+    practice: z.boolean().default(false),
+  })
+  .superRefine((value, context) => {
+    if (!value.practice) {
+      for (const field of ['consent', 'ackScreenshots'] as const) {
+        if (value[field] !== true) {
+          context.addIssue({
+            code: 'custom',
+            path: [field],
+            message: 'Invalid input: expected true',
+          });
+        }
+      }
+    } else if (!value.sfu) {
+      context.addIssue({ code: 'custom', path: ['sfu'], message: 'A practice runs on the SFU' });
+    }
+  });
+export type StartLiveInput = z.infer<typeof startLiveSchema>;
+
+/** `go`: the declaration of the setup, pressed in the practice's foot. */
+export const goLiveSchema = z.strictObject({
   consent: z.literal(true),
   ackScreenshots: z.literal(true),
-  /** The website asks for the SFU; without it the Live is a mesh Live. */
-  sfu: z.boolean().default(false),
 });
-export type StartLiveInput = z.infer<typeof startLiveSchema>;
+export type GoLiveInput = z.infer<typeof goLiveSchema>;
 
 /**
  * What a page may say when it asks for a ticket. `stage`: the page is a guest on camera and is
