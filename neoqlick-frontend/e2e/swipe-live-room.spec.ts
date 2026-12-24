@@ -636,7 +636,8 @@ async function contrastOverWhite(page: Page): Promise<{ name: string; contrast: 
           },
         };
       })
-      .filter(({ box }) => box.width > 0 && box.height > 0);
+      // A line that has scrolled out but for a sliver has no whole pixel to look at.
+      .filter(({ box }) => box.width >= 1 && box.height >= 1);
   });
   const style = await page.addStyleTag({
     content: `[data-live-frame] { background: #fff !important; } [data-live-frame] * { display: none !important; }
