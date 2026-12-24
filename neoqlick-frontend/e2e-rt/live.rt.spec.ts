@@ -184,6 +184,7 @@ test('a camera turned off is off for the viewers, also after a flip, and a remov
     await expect.poll(() => moves(page), { timeout: 15_000 }).toBe(true);
 
     await hostPage.getByRole('button', { name: 'Espectadores (1)' }).click();
+    await hostPage.getByRole('button', { name: /^Opciones de / }).click();
     await hostPage.getByRole('button', { name: 'Expulsar', exact: true }).click();
     const out = page.getByRole('heading', { name: 'Te han expulsado de este directo.' });
     await expect(out).toBeVisible();

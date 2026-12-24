@@ -212,3 +212,42 @@ describe('A Live shared in a chat, in Swipe’s privacy text', () => {
     },
   );
 });
+
+describe('Moderators and questions in Swipe’s texts', () => {
+  const rules = {
+    en: 'The host can also name viewers as moderators for that Live: they can remove viewers and turn comments off, but they cannot end the Live.',
+    es: 'Quien emite también puede nombrar moderadores a espectadores durante ese directo: pueden expulsar a espectadores y desactivar los comentarios, pero no terminar el directo.',
+    fr: 'La personne qui diffuse peut aussi nommer des spectateurs modérateurs pour ce direct : ils peuvent expulser des spectateurs et désactiver les commentaires, mais ils ne peuvent pas terminer le direct.',
+    de: 'Die Person, die überträgt, kann außerdem Zuschauende für dieses Live zu Moderatoren ernennen: Sie können Zuschauende entfernen und Kommentare ausschalten, aber das Live nicht beenden.',
+    it: 'Chi trasmette può anche nominare moderatori alcuni spettatori per quella diretta: possono rimuovere spettatori e disattivare i commenti, ma non possono terminare la diretta.',
+    pt: 'O anfitrião também pode nomear espectadores como moderadores para esse direto: podem remover espectadores e desligar os comentários, mas não podem terminar o direto.',
+    'pt-br':
+      'Quem transmite também pode nomear espectadores como moderadores para essa Live: eles podem remover espectadores e desligar os comentários, mas não podem encerrar a Live.',
+  } as const;
+  const privacy = {
+    en: 'The moderators a host names see, like the host, the nicknames of those who are watching. Questions are seen only by the host and kept nowhere unless the host shows one. If a host names you a moderator, we keep in which Live and when, until 30 minutes after it ends; it is in your download without who named you.',
+    es: 'Los moderadores que nombra quien emite ven, igual que esa persona, los nombres de usuario de quienes están viendo. Las preguntas solo las ve quien emite y no se guardan en ningún sitio salvo que muestre una. Si quien emite te nombra moderador, guardamos en qué directo y cuándo, hasta 30 minutos después de que termine; está en tu descarga sin quién te nombró.',
+    fr: 'Les modérateurs que nomme la personne qui diffuse voient, comme elle, les pseudos de celles et ceux qui regardent. Les questions ne sont vues que par la personne qui diffuse et ne sont conservées nulle part, sauf si elle en affiche une. Si une personne qui diffuse te nomme modérateur, nous conservons dans quel direct et quand, jusqu’à 30 minutes après sa fin ; c’est dans ton téléchargement, sans qui t’a nommé.',
+    de: 'Moderatoren, die die übertragende Person ernennt, sehen wie sie die Nicknames der Zuschauenden. Fragen sieht nur die übertragende Person; sie werden nirgends gespeichert, außer sie zeigt eine an. Wenn dich eine übertragende Person zum Moderator ernennt, speichern wir, in welchem Live und wann, bis 30 Minuten nach dessen Ende; es ist in deinem Datenexport enthalten, ohne wer dich ernannt hat.',
+    it: 'I moderatori nominati da chi trasmette vedono, come chi trasmette, i nickname di chi sta guardando. Le domande le vede solo chi trasmette e non vengono conservate da nessuna parte, a meno che non ne mostri una. Se chi trasmette ti nomina moderatore, conserviamo in quale diretta e quando, fino a 30 minuti dopo la sua fine; è nel tuo download, senza chi ti ha nominato.',
+    pt: 'Os moderadores que o anfitrião nomeia veem, como o anfitrião, os nomes de utilizador de quem está a ver. As perguntas só o anfitrião as vê e não são guardadas em lado nenhum, a não ser que ele mostre uma. Se um anfitrião te nomear moderador, guardamos em que direto e quando, até 30 minutos depois de terminar; está na tua descarga, sem quem te nomeou.',
+    'pt-br':
+      'Os moderadores que quem transmite nomeia veem, como essa pessoa, os apelidos de quem está assistindo. As perguntas só quem transmite vê e não são guardadas em lugar nenhum, a menos que a pessoa mostre uma. Se quem transmite nomear você moderador, guardamos em qual Live e quando, até 30 minutos depois de ela terminar; isso está no seu download, sem quem nomeou você.',
+  } as const;
+
+  it.each(Object.keys(rules) as (keyof typeof rules)[])(
+    'says in %s, once in the rules and once in the privacy text, what belongs to moderators and questions',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      expect(terms.split(rules[locale])).toHaveLength(2);
+      expect(policy.split(privacy[locale])).toHaveLength(2);
+      expect(terms).not.toContain(privacy[locale]);
+      expect(policy).not.toContain(rules[locale]);
+      // The rules' sentence sits under the heading of the part on Lives.
+      const before = terms.slice(0, terms.indexOf(rules[locale]));
+      const heading = before.slice(before.lastIndexOf('\n## ') + 1).split('\n')[0];
+      expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);
+    },
+  );
+});

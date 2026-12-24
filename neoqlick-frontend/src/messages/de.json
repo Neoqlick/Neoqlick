@@ -2255,7 +2255,8 @@
         "busy": "Bei Live ist viel los, versuch es gleich noch einmal.",
         "unavailable": "Live ist gerade nicht verfügbar.",
         "retry": "Erneut versuchen",
-        "reportGone": "Dieses Live kann von hier aus nicht mehr gemeldet werden."
+        "reportGone": "Dieses Live kann von hier aus nicht mehr gemeldet werden.",
+        "reportCommentGone": "Dieser Kommentar kann nicht mehr gemeldet werden."
       },
       "errors": {
         "noCamera": "Dein Browser unterstützt keinen Kamerazugriff.",
@@ -2290,6 +2291,40 @@
         "notice": "Alle, die zuschauen, sehen und hören dich und könnten ihren Bildschirm aufnehmen.",
         "full": "Kein Platz für eine weitere Person.",
         "refused": "Das hat nicht geklappt."
+      },
+      "ask": {
+        "title": "Eine Frage stellen",
+        "placeholder": "Deine Frage",
+        "commentsOff": "Kommentare sind ausgeschaltet.",
+        "unavailable": "Fragen sind gerade nicht möglich."
+      },
+      "questions": {
+        "title": "Fragen",
+        "show": "Zeigen",
+        "done": "Erledigt",
+        "showNamed": "Frage von {name} zeigen",
+        "doneNamed": "Erledigt: Frage von {name}",
+        "more": "Und {count} weitere",
+        "dotAsks": "{count, plural, one {# Beitrittsanfrage} other {# Beitrittsanfragen}}",
+        "dotQuestions": "{count, plural, one {# Frage} other {# Fragen}}"
+      },
+      "questionShown": "Frage von {name}: {text}",
+      "notes": {
+        "questionSent": "Frage gesendet",
+        "moderatorOn": "Du bist jetzt Moderator",
+        "moderatorOff": "Du bist kein Moderator mehr"
+      },
+      "moderator": {
+        "label": "Moderator",
+        "make": "Zum Moderator machen",
+        "unmake": "Moderator entfernen",
+        "makeNamed": "{name} zum Moderator machen",
+        "unmakeNamed": "{name} als Moderator entfernen",
+        "removeNamed": "{name} entfernen",
+        "reportComment": "Kommentar melden",
+        "gone": "Diese Person ist nicht mehr da.",
+        "refused": "Das geht nicht.",
+        "optionsFor": "Optionen für {name}"
       }
     },
     "highlights": {

@@ -251,13 +251,27 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                       <strong>{t('snapshotLive')}:</strong>{' '}
                       {report.liveSnapshot.title || t('noTitle')}
                     </p>
+                    {report.liveSnapshot.commentId ? (
+                      <p className={styles.muted}>{t('snapshotLiveComment')}</p>
+                    ) : null}
                     {report.liveSnapshot.transcript.length > 0 ? (
                       <ol className={swipe.transcript}>
-                        {report.liveSnapshot.transcript.map((line) => (
-                          <li key={`${line.at}-${line.from}-${line.text}`}>
-                            <strong>{line.from}:</strong> {line.text}
-                          </li>
-                        ))}
+                        {report.liveSnapshot.transcript.map((line) => {
+                          const reported =
+                            !!report.liveSnapshot?.commentId &&
+                            line.id === report.liveSnapshot.commentId;
+                          return (
+                            <li
+                              key={`${line.at}-${line.from}-${line.text}`}
+                              aria-current={reported ? 'true' : undefined}
+                              className={reported ? swipe.reportedLine : undefined}
+                            >
+                              <strong>{line.from}:</strong>{' '}
+                              {line.question ? <em>{t('snapshotQuestion')}</em> : null} {line.text}
+                              {reported ? <> ({t('snapshotReportedLine')})</> : null}
+                            </li>
+                          );
+                        })}
                       </ol>
                     ) : null}
                   </div>

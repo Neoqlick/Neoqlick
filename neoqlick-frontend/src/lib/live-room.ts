@@ -20,13 +20,97 @@ export type JoinLine = {
   id: string;
   joined: { names: string[]; others: number; stage?: 'on' | 'off' };
 };
-export type RoomLine = CommentLine | JoinLine;
+/** A quiet line of the person's own: their question was sent, or they became (or stopped being) a moderator. */
+export type NoteLine = { id: string; note: 'questionSent' | 'moderatorOn' | 'moderatorOff' };
+export type RoomLine = CommentLine | JoinLine | NoteLine;
 export type PinnedComment = CommentLine;
 /** `x` is its place across the lane and `wait` when it starts to rise (ms), after its message. */
 export type Heart = { id: number; x: number; wait: number };
 
 export function isJoinLine(line: RoomLine): line is JoinLine {
   return 'joined' in line;
+}
+
+export function isNoteLine(line: RoomLine): line is NoteLine {
+  return 'note' in line;
+}
+
+/** A comment line, which is what a moderator can tap: its id is the API's (a UUID). */
+export function isCommentLine(line: RoomLine): line is CommentLine {
+  return 'from' in line;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isRoomId = (value: unknown): value is string =>
+  typeof value === 'string' && UUID.test(value);
+
+/** The question on screen: who asked and what, nothing else. */
+export type ShownQuestion = {
+  id: string;
+  from: { nickname: string; verified: boolean };
+  text: string;
+};
+/** One open question in the host's list. */
+export type QuestionRow = { id: string; nickname: string; verified: boolean; text: string };
+/** The host's list: the oldest open ones, and how many more there are. */
+export type OpenQuestions = { items: QuestionRow[]; more: number };
+export const NO_QUESTIONS: OpenQuestions = { items: [], more: 0 };
+
+/** The `shown` of `ready` or of `question-shown`: a question, or null (nothing on screen). */
+export function parseShown(value: unknown): ShownQuestion | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { id, from, text } = value as Record<string, unknown>;
+  const who = person(from);
+  if (!who || !isRoomId(id) || typeof text !== 'string' || text === '') return null;
+  return { id, from: { nickname: who.nickname, verified: who.verified }, text };
+}
+
+/** The `questions` message or `ready.questions`: rows that are not questions are left out. */
+export function parseQuestions(message: unknown): OpenQuestions {
+  if (typeof message !== 'object' || message === null) return NO_QUESTIONS;
+  const { items, more } = message as Record<string, unknown>;
+  const rows: QuestionRow[] = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { id, nickname, verified, text } = item as Record<string, unknown>;
+    if (!isRoomId(id) || typeof nickname !== 'string' || typeof text !== 'string') continue;
+    rows.push({ id, nickname, verified: verified === true, text });
+  }
+  const others =
+    typeof more === 'number' && Number.isFinite(more) ? Math.max(0, Math.floor(more)) : 0;
+  return { items: rows, more: others };
+}
+
+/** A person of the list of who is watching, as the host or a moderator sees them. */
+export type ViewerRow = {
+  viewerId: string;
+  nickname: string;
+  verified: boolean;
+  /** The host: this page can be invited on camera. */
+  canGuest?: boolean;
+  /** The host: this page can be named a moderator (it speaks protocol 4). */
+  canMod?: boolean;
+  moderator?: boolean;
+  onCamera?: boolean;
+};
+
+export function parseViewerRows(value: unknown): ViewerRow[] {
+  const rows: ViewerRow[] = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    if (typeof item !== 'object' || item === null) continue;
+    const row = item as Record<string, unknown>;
+    if (typeof row.viewerId !== 'string' || typeof row.nickname !== 'string') continue;
+    rows.push({
+      viewerId: row.viewerId,
+      nickname: row.nickname,
+      verified: row.verified === true,
+      ...(typeof row.canGuest === 'boolean' ? { canGuest: row.canGuest } : {}),
+      ...(typeof row.canMod === 'boolean' ? { canMod: row.canMod } : {}),
+      ...(typeof row.moderator === 'boolean' ? { moderator: row.moderator } : {}),
+      ...(typeof row.onCamera === 'boolean' ? { onCamera: row.onCamera } : {}),
+    });
+  }
+  return rows;
 }
 
 /** The newest lines only: the list never grows without end. */

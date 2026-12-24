@@ -53,6 +53,10 @@
   font-size: var(--text-sm);
 }
 
+.reportedLine {
+  font-weight: 700;
+}
+
 .grid {
   display: grid;
   gap: var(--space-4);

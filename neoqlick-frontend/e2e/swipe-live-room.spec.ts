@@ -301,11 +301,12 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
   request,
   baseURL,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const base = neoqlickUrl('swipe', baseURL);
   const host = await account(request, 'lvh');
   const viewer = await account(request, 'lvv');
   const mate = await account(request, 'lvm');
+  const victim = await account(request, 'lvz');
   try {
     const hostPage = await swipePage(browser, base, host, SIZES[0]!);
 
@@ -598,6 +599,11 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await button.click();
       const sheet = hostPage.getByRole('dialog', { name: 'Espectadores (1)' });
       await expect(sheet.getByText(viewer.username)).toBeVisible();
+      // One "…" button per person: the removals are under it.
+      await expect(sheet.getByRole('button', { name: 'Expulsar y bloquear' })).toHaveCount(0);
+      await sheet
+        .getByRole('button', { name: new RegExp(`^Opciones de ${viewer.username}`) })
+        .click();
       await expect(sheet.getByRole('button', { name: 'Expulsar y bloquear' })).toBeVisible();
       await shot(hostPage, 'host-viewers', PHONES[1]!);
       await hostPage.keyboard.press('Escape');
@@ -652,6 +658,102 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(layer(viewerPage)).toBeVisible();
     });
 
+    // A person who asks, and a moderator who removes them: two more pages in the room. The asker
+    // is new, so that the comments of the viewer above and what is asked here are not counted on
+    // one socket (5 in 10 seconds are allowed for both together).
+    const victimPage = await swipePage(browser, base, victim, SIZES[0]!);
+    await victimPage.goto(`/es/live/${id}`);
+    await playing(victimPage);
+    const modPage = await swipePage(browser, base, mate, SIZES[0]!);
+    await modPage.goto(`/es/live/${id}`);
+    await playing(modPage);
+    const peopleButton = (page: Page) => page.getByRole('button', { name: /^Espectadores \(/ });
+    const live = (page: Page) => page.locator('[data-live-question]');
+
+    await test.step('a question goes from a viewer to the host, to the screen of everybody, and ends', async () => {
+      const ask = async (words: string) => {
+        await victimPage.getByRole('button', { name: 'Hacer una pregunta' }).click();
+        const sheet = victimPage.getByRole('dialog', { name: 'Hacer una pregunta' });
+        await expect(sheet.getByRole('textbox')).toBeFocused();
+        await sheet.getByRole('textbox').fill(words);
+        await sheet.getByRole('button', { name: 'Enviar', exact: true }).click();
+        // Said when the room had no objection; the sheet goes with it.
+        await expect(victimPage.getByText('Pregunta enviada').last()).toBeVisible();
+        await expect(sheet).toBeHidden();
+      };
+      await ask('¿Desde qué ciudad nos hablas?');
+      // Only the host gets it: the dot has its name and nobody else's page shows it.
+      await expect(peopleButton(hostPage)).toHaveAttribute('aria-label', /1 pregunta/);
+      await expect(live(viewerPage)).toHaveCount(0);
+      await peopleButton(hostPage).click();
+      const sheet = hostPage.getByRole('dialog', { name: /^Espectadores \(/ });
+      await sheet
+        .getByRole('button', { name: `Mostrar la pregunta de ${victim.username}` })
+        .click();
+      for (const page of [hostPage, viewerPage, victimPage]) {
+        await expect(live(page)).toContainText('¿Desde qué ciudad nos hablas?');
+      }
+      await shot(hostPage, 'host-question', PHONES[0]!);
+      await hostPage.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await live(hostPage).getByRole('button', { name: 'Hecho' }).click();
+      for (const page of [hostPage, viewerPage, victimPage])
+        await expect(live(page)).toHaveCount(0);
+      await expect(peopleButton(hostPage)).not.toHaveAttribute('aria-label', /pregunta/);
+    });
+
+    await test.step('the host names a moderator, who sees who watches and removes a viewer', async () => {
+      await peopleButton(hostPage).click();
+      const sheet = hostPage.getByRole('dialog', { name: /^Espectadores \(/ });
+      await sheet.getByRole('button', { name: `Opciones de ${mate.username}` }).click();
+      await sheet.getByRole('button', { name: `Hacer a ${mate.username} moderador` }).click();
+      await expect(modPage.getByText('Ahora eres moderador')).toBeVisible();
+      await sheet.getByRole('button', { name: `Opciones de ${mate.username}` }).click();
+      await expect(
+        sheet.getByRole('button', { name: `Quitar a ${mate.username} como moderador` }),
+      ).toBeVisible();
+      await hostPage.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      // At most five buttons for a moderator, and the viewers sheet is one of them.
+      const buttons = await modPage.locator('[data-live-controls] button').count();
+      expect(buttons).toBeLessThanOrEqual(5);
+      await expect(peopleButton(modPage)).toBeVisible();
+      // The viewer's comment is a button for the moderator, with two buttons under it.
+      await viewerPage.getByLabel('Escribe un comentario…').fill('Un comentario para moderar');
+      await viewerPage.getByRole('button', { name: 'Enviar', exact: true }).click();
+      await modPage.getByRole('button', { name: /Un comentario para moderar/ }).click();
+      await expect(modPage.getByRole('button', { name: 'Denunciar', exact: true })).toBeVisible();
+      await expect(modPage.getByRole('button', { name: 'Expulsar', exact: true })).toBeVisible();
+      await shot(modPage, 'moderator-comment', PHONES[0]!);
+
+      // A question on screen goes with the person who asked it when a moderator removes them.
+      await victimPage.getByRole('button', { name: 'Hacer una pregunta' }).click();
+      const asking = victimPage.getByRole('dialog', { name: 'Hacer una pregunta' });
+      await asking.getByRole('textbox').fill('¿Hasta cuándo sigues?');
+      await asking.getByRole('button', { name: 'Enviar', exact: true }).click();
+      await expect(asking).toBeHidden();
+      await peopleButton(hostPage).click();
+      await sheet
+        .getByRole('button', { name: `Mostrar la pregunta de ${victim.username}` })
+        .click();
+      await expect(live(modPage)).toContainText('¿Hasta cuándo sigues?');
+      await hostPage.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+
+      await peopleButton(modPage).click();
+      const list = modPage.getByRole('dialog', { name: /^Espectadores \(/ });
+      // The moderator cannot remove another moderator, and has no block.
+      await expect(list.getByRole('button', { name: `Expulsar a ${mate.username}` })).toHaveCount(
+        0,
+      );
+      await expect(list.getByRole('button', { name: /bloquear/i })).toHaveCount(0);
+      await list.getByRole('button', { name: `Expulsar a ${victim.username}` }).click();
+      await expect(victimPage.getByText('Te han expulsado de este directo.')).toBeVisible();
+      for (const page of [hostPage, viewerPage, modPage]) await expect(live(page)).toHaveCount(0);
+      await modPage.keyboard.press('Escape');
+      await expect(list).toBeHidden();
+    });
+
     await test.step('Escape never ends the Live; the question does', async () => {
       await hostPage.keyboard.press('Escape');
       await expect(layer(hostPage)).toBeVisible();
@@ -693,6 +795,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
     await deleteNeoqlickUser(request, host);
     await deleteNeoqlickUser(request, viewer);
     await deleteNeoqlickUser(request, mate);
+    await deleteNeoqlickUser(request, victim);
   }
 });
 

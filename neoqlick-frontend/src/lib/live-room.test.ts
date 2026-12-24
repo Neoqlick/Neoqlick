@@ -7,8 +7,12 @@ import {
   heartsDrawn,
   isJoinLine,
   joinedSentence,
+  NO_QUESTIONS,
   parseComment,
   parseJoined,
+  parseQuestions,
+  parseShown,
+  parseViewerRows,
   type CommentLine,
   type Heart,
   type RoomLine,
@@ -190,5 +194,63 @@ describe('the quiet lines of the stage', () => {
     });
     expect(joinedSentence({ names: ['Ana'], others: 0 }).key).toBe('joined');
     expect(joinedSentence({ names: ['Ana'], others: 4 }).key).toBe('joinedMore');
+  });
+});
+
+describe('the questions of a room', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+
+  it('reads the shown question as who asked and what, and nothing else', () => {
+    expect(
+      parseShown({
+        id: ID,
+        from: { nickname: 'Ana', verified: true, userId: 'secret' },
+        text: 'Hola',
+        at: 'x',
+      }),
+    ).toEqual({ id: ID, from: { nickname: 'Ana', verified: true }, text: 'Hola' });
+  });
+
+  it.each([
+    null,
+    undefined,
+    'x',
+    {},
+    { id: 'no', from: person, text: 'a' },
+    { id: ID, from: person, text: '' },
+  ])('reads %j as no question on screen', (value) => {
+    expect(parseShown(value)).toBeNull();
+  });
+
+  it('reads the host’s list: rows that are not questions are left out, and `more` is a count', () => {
+    const rows = [
+      { id: ID, nickname: 'Ana', verified: true, text: 'Una' },
+      { id: 'not-an-id', nickname: 'Luis', verified: false, text: 'Dos' },
+      { id: ID, nickname: 5, text: 'Tres' },
+      null,
+    ];
+    expect(parseQuestions({ items: rows, more: 3 })).toEqual({
+      items: [{ id: ID, nickname: 'Ana', verified: true, text: 'Una' }],
+      more: 3,
+    });
+    expect(parseQuestions({ items: rows, more: -2 }).more).toBe(0);
+    expect(parseQuestions({ items: rows, more: 'a lot' }).more).toBe(0);
+    expect(parseQuestions(undefined)).toBe(NO_QUESTIONS);
+    expect(parseQuestions({ items: 'x' })).toEqual({ items: [], more: 0 });
+  });
+
+  it('reads the rows of who is watching with the flags of protocol 4 only when they are booleans', () => {
+    expect(
+      parseViewerRows([
+        { viewerId: 'a', nickname: 'Ana', verified: true, canMod: true, moderator: false },
+        { viewerId: 'b', nickname: 'Luis', onCamera: true, canGuest: 'yes' },
+        { nickname: 'no id' },
+        'x',
+      ]),
+    ).toEqual([
+      { viewerId: 'a', nickname: 'Ana', verified: true, canMod: true, moderator: false },
+      { viewerId: 'b', nickname: 'Luis', verified: false, onCamera: true },
+    ]);
+    expect(parseViewerRows(undefined)).toEqual([]);
   });
 });

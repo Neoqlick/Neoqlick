@@ -17,11 +17,15 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { useFullScreenLayer } from '@/lib/full-screen-layer';
 import { heldUpright, liveFit, visibleArea } from '@/lib/live-layer';
 import {
+  isCommentLine,
   isJoinLine,
+  isNoteLine,
+  isRoomId,
   joinedSentence,
   type Heart,
   type PinnedComment,
   type RoomLine,
+  type ShownQuestion,
 } from '@/lib/live-room';
 import { LIVE_COMMENT_MAX } from '@/lib/swipe-live';
 import pageStyles from './Live.module.css';
@@ -276,6 +280,8 @@ export function LiveInfo({
   title,
   pinned,
   onUnpin,
+  question,
+  onQuestionDone,
   lead,
   error,
 }: {
@@ -283,10 +289,15 @@ export function LiveInfo({
   pinned?: PinnedComment | null;
   /** The host's button on the pinned line. */
   onUnpin?: () => void;
+  /** The question on screen: it takes the pinned line's place, and the pin comes back after it. */
+  question?: ShownQuestion | null;
+  /** The host's cross on the question: it is done. */
+  onQuestionDone?: (id: string) => void;
   lead?: string;
   error: string | null;
 }) {
   const t = useTranslations('Swipe.live');
+  const tv = useTranslations('Swipe');
   return (
     <div className={styles.info}>
       {title?.text ? (
@@ -294,7 +305,34 @@ export function LiveInfo({
           {title.text}
         </h1>
       ) : null}
-      {pinned ? (
+      {/* Read whole, with its nickname, whatever the screen cuts. Always there: a line that comes is read out. */}
+      <p className={styles.srOnly} aria-live="polite">
+        {question ? t('questionShown', { name: question.from.nickname, text: question.text }) : ''}
+      </p>
+      {question ? (
+        <div className={`${styles.pin} ${styles.question}`} data-live-question>
+          <p className={styles.questionText} aria-hidden="true">
+            <strong>{question.from.nickname}</strong>
+            {question.from.verified ? <VerifiedBadge label={tv('verified')} /> : null}:{' '}
+            {question.text}
+          </p>
+          {onQuestionDone ? (
+            <Button
+              variant="ghost"
+              iconOnly
+              onDark
+              onClick={(event) => {
+                onQuestionDone(question.id);
+                focusLayer(event.currentTarget);
+              }}
+              aria-label={t('questions.done')}
+              title={t('questions.done')}
+            >
+              <Icon name="close" />
+            </Button>
+          ) : null}
+        </div>
+      ) : pinned ? (
         <div className={styles.pin} data-live-pin>
           <p className={styles.pinText}>
             <strong>{pinned.from.nickname}</strong>: {pinned.text}
@@ -339,17 +377,48 @@ type HostPin = {
   onInvite?: (commentId: string) => void;
 };
 
+type ModeratorTools = {
+  onReport: (commentId: string) => void;
+  onRemove: (commentId: string) => void;
+};
+
 /**
  * The comments and the "joined" lines, the newest at the bottom: the list follows it unless the
  * person scrolled up. With `hostPin` (the host, on a room that knows the pin) a tap on a comment
- * shows one button under it, "Pin" or "Unpin".
+ * shows one button under it, "Pin" or "Unpin"; with `moderation` (a moderator) it shows "Report"
+ * and "Remove".
  */
-export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: HostPin }) {
+export function LiveComments({
+  lines,
+  hostPin,
+  moderation,
+  hidden,
+}: {
+  lines: RoomLine[];
+  hostPin?: HostPin;
+  moderation?: ModeratorTools;
+  /** Comments the person reported: they are not drawn for them any more. */
+  hidden?: ReadonlySet<string>;
+}) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
   const [chosen, setChosen] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const follows = useRef(true);
+  /** Whether the list followed the newest line before a line was opened: it goes back to that. */
+  const followedBefore = useRef(true);
+  /** Opens a line (its buttons under it) or closes it; an open line is not scrolled away from. */
+  function choose(id: string | null) {
+    if (id !== null && chosen === null) followedBefore.current = follows.current;
+    if (id !== null) follows.current = false;
+    else follows.current = followedBefore.current;
+    setChosen(id);
+  }
+  // The whole opened line, the comment and its buttons, comes into view (a strip is a few lines).
+  useLayoutEffect(() => {
+    if (chosen === null) return;
+    listRef.current?.querySelector('[data-chosen]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [chosen]);
   /** The height the last scroll was measured at: a list being resized is not a person scrolling. */
   const settledHeight = useRef(0);
 
@@ -388,6 +457,14 @@ export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: 
       <li className={styles.note}>{t('noRecordingHint')}</li>
       {lines.length === 0 ? <li className={styles.note}>{t('commentsEmpty')}</li> : null}
       {lines.map((item) => {
+        if (isNoteLine(item)) {
+          return (
+            <li key={item.id} className={styles.joined}>
+              {t(`notes.${item.note}`)}
+            </li>
+          );
+        }
+        if (isCommentLine(item) && hidden?.has(item.id)) return null;
         if (isJoinLine(item)) {
           const { key, values } = joinedSentence(item.joined);
           return (
@@ -404,6 +481,53 @@ export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: 
             {item.from.verified ? <VerifiedBadge label={tv('verified')} /> : null}: {item.text}
           </>
         );
+        // A moderator taps what is a comment of somebody else: a line the room can find again.
+        const tools = moderation && !item.from.isHost && isRoomId(item.id) ? moderation : null;
+        if (tools) {
+          const open = chosen === item.id;
+          return (
+            <li key={item.id} className={styles.comment} data-tap data-chosen={open || undefined}>
+              <button
+                type="button"
+                className={styles.commentTap}
+                aria-expanded={open}
+                onClick={() => choose(open ? null : item.id)}
+              >
+                <span>{who}</span>
+              </button>
+              {open ? (
+                <div className={styles.commentActions}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onDark
+                    className={styles.pinButton}
+                    onClick={(event) => {
+                      tools.onReport(item.id);
+                      event.currentTarget.closest('li')?.querySelector('button')?.focus();
+                      choose(null);
+                    }}
+                  >
+                    {t('share.report')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onDark
+                    className={styles.pinButton}
+                    onClick={(event) => {
+                      tools.onRemove(item.id);
+                      event.currentTarget.closest('li')?.querySelector('button')?.focus();
+                      choose(null);
+                    }}
+                  >
+                    {t('studio.kick')}
+                  </Button>
+                </div>
+              ) : null}
+            </li>
+          );
+        }
         if (!hostPin) {
           return (
             <li key={item.id} className={styles.comment}>
@@ -419,7 +543,7 @@ export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: 
               type="button"
               className={styles.commentTap}
               aria-expanded={open}
-              onClick={() => setChosen(open ? null : item.id)}
+              onClick={() => choose(open ? null : item.id)}
             >
               <span>{who}</span>
             </button>
@@ -435,7 +559,7 @@ export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: 
                     else hostPin.onPin(item.id);
                     // This button goes: the focus stays on its comment.
                     event.currentTarget.closest('li')?.querySelector('button')?.focus();
-                    setChosen(null);
+                    choose(null);
                   }}
                 >
                   {pinned ? t('unpin') : t('pin')}
@@ -449,7 +573,7 @@ export function LiveComments({ lines, hostPin }: { lines: RoomLine[]; hostPin?: 
                     onClick={(event) => {
                       hostPin.onInvite?.(item.id);
                       event.currentTarget.closest('li')?.querySelector('button')?.focus();
-                      setChosen(null);
+                      choose(null);
                     }}
                   >
                     {t('guest.invite')}
@@ -527,9 +651,11 @@ type LiveSheetProps = {
   /** Escape, a press outside and the close button. */
   onClose: () => void;
   /** Takes the focus instead of the title (the safe answer of a question). */
-  focusRef?: RefObject<HTMLButtonElement | null>;
+  focusRef?: RefObject<HTMLElement | null>;
   /** A button of the sheet's header, beside the close button (the host's "Share"). */
   action?: ReactNode;
+  /** What Escape does, when it is not to close the sheet (it closes something inside it first). */
+  onEscape?: () => void;
   children: ReactNode;
 };
 
@@ -538,7 +664,14 @@ type LiveSheetProps = {
  * Mounted is open. The focus goes in, stays in when what had it goes away (a removed viewer's
  * row, a sent form), and back to the button that opened it.
  */
-export function LiveSheet({ title, onClose, focusRef, action, children }: LiveSheetProps) {
+export function LiveSheet({
+  title,
+  onClose,
+  focusRef,
+  action,
+  onEscape,
+  children,
+}: LiveSheetProps) {
   const t = useTranslations('Swipe.live');
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -547,11 +680,14 @@ export function LiveSheet({ title, onClose, focusRef, action, children }: LiveSh
   useEffect(() => {
     const dialog = dialogRef.current;
     const opener = document.activeElement;
+    const layer = dialog?.closest<HTMLElement>('[data-live-layer]');
     if (dialog && !dialog.open) dialog.showModal();
     (focusRef?.current ?? titleRef.current)?.focus();
     return () => {
       dialog?.close();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      // The button that opened it is gone (a tool that was taken away): the room has the focus.
+      else if (layer?.isConnected) layer.focus({ preventScroll: true });
     };
   }, [focusRef]);
 
@@ -567,7 +703,7 @@ export function LiveSheet({ title, onClose, focusRef, action, children }: LiveSh
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        (onEscape ?? onClose)();
       }}
       onClose={(event) => {
         // Closed by the browser (a repeated Escape cannot be cancelled); ours is reopened or gone.

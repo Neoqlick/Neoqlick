@@ -240,6 +240,52 @@ describe('the report of a chat', () => {
   });
 });
 
+describe('the report of a Live', () => {
+  const who = { name: 'Ana', email: 'a@example.com', nickname: 'ana' };
+  const at = '2026-12-01T00:00:00Z';
+  const live = (commentId: string | null) => ({
+    id: 'r4',
+    about: 'LIVE',
+    reason: 'HARASSMENT',
+    details: null,
+    createdAt: at,
+    status: 'OPEN',
+    photo: null,
+    flash: null,
+    transcript: [],
+    liveSnapshot: {
+      streamId: 's1',
+      title: 'Night',
+      audience: 'ALL',
+      hostNickname: 'host',
+      startedAt: at,
+      commentId,
+      transcript: [
+        { id: 'c1', from: 'ana', text: 'first line', at },
+        { id: 'c2', from: 'leo', text: 'what do you do', at, question: true },
+      ],
+    },
+    reporter: { ...who, id: 'u2', decided: 0, dismissed: 0 },
+    reported: { ...who, id: 'u1', suspended: false, reports: 1 },
+  });
+
+  it('says it is about a comment and marks that line, and says a question was one', async () => {
+    api.reports = [live('c2')];
+    const out = await render('reports');
+    expect(out).toContain('AdminSwipe.snapshotLiveComment');
+    expect(out.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(out).toMatch(/aria-current="true"[^>]*><strong>leo:<\/strong>/);
+    expect(out.match(/AdminSwipe\.snapshotQuestion/g)).toHaveLength(1);
+  });
+
+  it('says nothing of a comment for a report of the Live itself', async () => {
+    api.reports = [live(null)];
+    const out = await render('reports');
+    expect(out).not.toContain('snapshotLiveComment');
+    expect(out).not.toContain('aria-current');
+  });
+});
+
 describe('the report queue shows the text of a reported answer as it was reported', () => {
   const answerReport = (extra: object) => ({
     id: 'r2',

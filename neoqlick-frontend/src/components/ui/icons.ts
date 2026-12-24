@@ -22,6 +22,7 @@ export const ICONS = {
   eyeOff: `<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>`,
   flag: `<path d="M6 21V4M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>`,
   flip: `<path d="M4 8h12l-3-3M20 16H8l3 3"/>`,
+  help: `<circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.4a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.1-2.6 3.9M12 17.3v.1"/>`,
   heart: `<path d="M12 20s-8-4.6-8-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8C20 15.4 12 20 12 20Z"/>`,
   heartFilled: `<path fill="currentColor" d="M12 20s-8-4.6-8-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8C20 15.4 12 20 12 20Z"/>`,
   image: `<path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/>`,

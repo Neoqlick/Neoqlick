@@ -31,6 +31,8 @@ import {
   LiveTop,
   ROOM_NAME_ID,
 } from './LiveRoomParts';
+import { parseViewerRows, type ViewerRow } from '@/lib/live-room';
+import { LiveQuestionList } from './LiveQuestionParts';
 import { LiveShareSheet } from './LiveShareSheet';
 import { LiveRequestLine, LiveTiles } from './LiveStageParts';
 import { useLiveCamera } from './useLiveCamera';
@@ -53,8 +55,6 @@ type LiveStudioProps = {
   endAction: (locale: string, streamId: string) => Promise<{ ok: boolean }>;
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
 };
-
-type ViewerItem = { viewerId: string; nickname: string; verified: boolean; canGuest?: boolean };
 
 /** The studio of a Live: the camera's preview, then the broadcast and its chat. */
 export function LiveStudio({
@@ -87,7 +87,7 @@ export function LiveStudio({
   useEffect(() => () => hearing.current?.(), []);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(errorTimer.current), []);
-  const [viewers, setViewers] = useState<ViewerItem[]>([]);
+  const [viewers, setViewers] = useState<ViewerRow[]>([]);
   /** Ahead of the names in a big Live, where those come once a second. */
   const [viewerCount, setViewerCount] = useState(0);
   const [commentText, setCommentText] = useState('');
@@ -95,6 +95,8 @@ export function LiveStudio({
   /** The open sheet of the room: who is watching, or the question before ending. */
   const [sheet, setSheet] = useState<'none' | 'viewers' | 'share' | 'end'>('none');
   const [pending, startTransition] = useTransition();
+  /** The person whose options are open under their row: one at a time. */
+  const [optionsOf, setOptionsOf] = useState<string | null>(null);
 
   const keepRef = useRef<HTMLButtonElement>(null);
   const liveRef = useRef<LiveConnection | null>(null);
@@ -175,11 +177,28 @@ export function LiveStudio({
     const next = handleStage(msg);
     if (msg.type === 'ready' || msg.type === 'guests') onGuests(next.on);
     if (msg.type === 'ready' && Array.isArray(msg.viewers)) {
-      setViewers(msg.viewers as ViewerItem[]);
-      setViewerCount(msg.viewers.length);
+      const rows = parseViewerRows(msg.viewers);
+      setViewers(rows);
+      setViewerCount(rows.length);
     } else if (msg.type === 'viewers') {
       if (typeof msg.count === 'number') setViewerCount(msg.count);
-      if (Array.isArray(msg.list)) setViewers(msg.list as ViewerItem[]);
+      if (Array.isArray(msg.list)) setViewers(parseViewerRows(msg.list));
+    } else if (msg.type === 'moderator' && typeof msg.viewerId === 'string') {
+      // One row of the list changed: it is told at once, and the list follows within a second.
+      setViewers((now) =>
+        now.map((row) =>
+          row.viewerId === msg.viewerId ? { ...row, moderator: msg.on === true } : row,
+        ),
+      );
+    } else if (msg.type === 'error' && (msg.code === 'VIEWER_GONE' || msg.code === 'UNAVAILABLE')) {
+      // A naming that did not happen: one short word, which goes by itself.
+      clearTimeout(errorTimer.current);
+      const text = tRef.current(msg.code === 'VIEWER_GONE' ? 'moderator.gone' : 'guest.refused');
+      setError(text);
+      errorTimer.current = setTimeout(
+        () => setError((now) => (now === text ? null : now)),
+        LIVE_GUEST_ERROR_MS,
+      );
     } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
       setError(tRef.current('errors.contactBlocked'));
     } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE' && !invitingRef.current) {
@@ -423,7 +442,31 @@ export function LiveStudio({
     );
   }
 
-  const closeSheet = () => setSheet('none');
+  const closeSheet = () => {
+    setOptionsOf(null);
+    setSheet('none');
+  };
+  /** Escape closes the options of a row before it closes the sheet, and the focus goes back to "…". */
+  const escapeViewers = () => {
+    if (optionsOf === null) {
+      closeSheet();
+      return;
+    }
+    const from = optionsOf;
+    setOptionsOf(null);
+    document.getElementById(`live-options-${from}`)?.focus();
+  };
+  /** The dot is shared: requests to join and open questions, and its name says each that is not zero. */
+  const asksOpen = stage.asks.length;
+  const questionsOpen = chat.v4 ? chat.questions.items.length + chat.questions.more : 0;
+  const dotCount = asksOpen + questionsOpen;
+  const viewersName = [
+    t('studio.viewersHeading', { count: viewers.length }),
+    asksOpen > 0 ? t('questions.dotAsks', { count: asksOpen }) : null,
+    questionsOpen > 0 ? t('questions.dotQuestions', { count: questionsOpen }) : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const people = tiles.tiles(
     { nickname: nickname || stream.host.nickname, verified: stream.host.verified },
     0,
@@ -471,6 +514,7 @@ export function LiveStudio({
           <LiveSheet
             title={t('studio.viewersHeading', { count: viewers.length })}
             onClose={closeSheet}
+            onEscape={escapeViewers}
             action={
               stream.share ? (
                 <Button variant="secondary" size="sm" onClick={() => setSheet('share')}>
@@ -479,6 +523,14 @@ export function LiveStudio({
               ) : undefined
             }
           >
+            {chat.v4 ? (
+              <LiveQuestionList
+                questions={chat.questions}
+                shownId={chat.shown?.id ?? null}
+                onShow={chat.showQuestion}
+                onDone={chat.doneQuestion}
+              />
+            ) : null}
             {viewers.length === 0 ? (
               <p className={room.sheetText}>{t('studio.viewersEmpty')}</p>
             ) : (
@@ -486,11 +538,15 @@ export function LiveStudio({
                 {viewers.map((viewer) => {
                   const asked = stage.asks.some((ask) => ask.viewerId === viewer.viewerId);
                   const invited = stage.invited.includes(viewer.viewerId);
+                  const open = optionsOf === viewer.viewerId;
                   return (
                     <li key={viewer.viewerId} className={room.viewerRow}>
                       <span className={room.viewerName}>
                         {viewer.nickname}
                         {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
+                        {viewer.moderator ? (
+                          <span className={room.tag}>{t('moderator.label')}</span>
+                        ) : null}
                       </span>
                       <div className={room.sheetActions}>
                         {asked ? (
@@ -521,20 +577,63 @@ export function LiveStudio({
                           </Button>
                         ) : null}
                         <Button
+                          id={`live-options-${viewer.viewerId}`}
                           variant="secondary"
                           size="sm"
-                          onClick={() => handleKick(viewer.viewerId, false)}
+                          iconOnly
+                          aria-haspopup="true"
+                          aria-expanded={open}
+                          aria-controls={`live-options-list-${viewer.viewerId}`}
+                          aria-label={t('moderator.optionsFor', { name: viewer.nickname })}
+                          title={t('moderator.optionsFor', { name: viewer.nickname })}
+                          onClick={() => setOptionsOf(open ? null : viewer.viewerId)}
                         >
-                          {t('studio.kick')}
-                        </Button>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() => handleKick(viewer.viewerId, true)}
-                        >
-                          {t('studio.kickBlock')}
+                          <Icon name="more" />
                         </Button>
                       </div>
+                      {open ? (
+                        <div
+                          id={`live-options-list-${viewer.viewerId}`}
+                          className={`${room.sheetActions} ${room.options}`}
+                        >
+                          {chat.v4 && viewer.canMod ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              aria-label={t(
+                                viewer.moderator ? 'moderator.unmakeNamed' : 'moderator.makeNamed',
+                                { name: viewer.nickname },
+                              )}
+                              onClick={() => {
+                                chat.nameModerator(viewer.viewerId, !viewer.moderator);
+                                setOptionsOf(null);
+                              }}
+                            >
+                              {t(viewer.moderator ? 'moderator.unmake' : 'moderator.make')}
+                            </Button>
+                          ) : null}
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              handleKick(viewer.viewerId, false);
+                              setOptionsOf(null);
+                            }}
+                          >
+                            {t('studio.kick')}
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => {
+                              handleKick(viewer.viewerId, true);
+                              setOptionsOf(null);
+                            }}
+                          >
+                            {t('studio.kickBlock')}
+                          </Button>
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -570,9 +669,15 @@ export function LiveStudio({
         title={{ id: 'live-room-title', text: stream.title }}
         pinned={chat.pinned}
         onUnpin={chat.v2 ? chat.unpin : undefined}
+        question={chat.v4 ? chat.shown : null}
+        onQuestionDone={chat.v4 ? chat.doneQuestion : undefined}
         error={error}
       />
-      <div className={room.controls}>
+      <div className={room.controls} data-live-controls>
+        {/* Said politely when the number of open questions changes; it takes no place on screen. */}
+        <output className={room.srOnly}>
+          {questionsOpen > 0 ? t('questions.dotQuestions', { count: questionsOpen }) : ''}
+        </output>
         <Button
           variant="secondary"
           iconOnly
@@ -611,10 +716,10 @@ export function LiveStudio({
           iconOnly
           onDark
           onClick={() => setSheet('viewers')}
-          data-dot={stage.asks.length > 0 || undefined}
+          data-dot={dotCount > 0 || undefined}
           aria-haspopup="dialog"
-          aria-label={t('studio.viewersHeading', { count: viewers.length })}
-          title={t('studio.viewersHeading', { count: viewers.length })}
+          aria-label={viewersName}
+          title={viewersName}
         >
           <Icon name="users" size="lg" />
         </Button>
