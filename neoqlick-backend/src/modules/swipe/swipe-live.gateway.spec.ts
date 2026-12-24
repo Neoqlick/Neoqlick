@@ -75,6 +75,8 @@ function setup() {
     syncViewerCount: vi.fn(async () => undefined),
     blockViewerFromLive: vi.fn(async () => undefined),
     kickFromSfu: vi.fn(async () => undefined),
+    commentsOn: vi.fn<(streamId: string) => Promise<boolean | null>>(async () => true),
+    storeCommentsOn: vi.fn(async () => undefined),
     blockedAmong: vi.fn<(userId: string, ids: string[]) => Promise<Set<string>>>(
       async () => new Set<string>(),
     ),
@@ -88,6 +90,7 @@ function setup() {
 
   const connect = async (
     payload: Omit<LiveTicketPayload, 'expiresAt' | 'streamId' | 'verified'> & { streamId?: string },
+    v?: number,
   ) => {
     const socket = new FakeSocket();
     (
@@ -102,16 +105,28 @@ function setup() {
       verified: false,
       expiresAt: Date.now() + 1e6,
     });
-    socket.emit('message', Buffer.from(JSON.stringify({ type: 'auth', ticket })));
+    socket.emit(
+      'message',
+      Buffer.from(JSON.stringify({ type: 'auth', ticket, ...(v ? { v } : {}) })),
+    );
     await flush();
     return socket;
   };
-  const host = () => connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host' });
-  const viewer = (userId: string, streamId = STREAM) =>
-    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, streamId });
+  const host = (v?: number) =>
+    connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host' }, v);
+  const viewer = (userId: string, streamId = STREAM, v?: number) =>
+    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, streamId }, v);
+  /** A viewer of the new protocol (`auth.v` 2), whose ticket says whether it is a first join. */
+  const viewer2 = (userId: string, firstJoin = false) =>
+    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, sfu: true, firstJoin }, 2);
 
-  return { gateway, live, hooks: () => hooks!, host, viewer, connect, say };
+  return { gateway, live, hooks: () => hooks!, host, viewer, viewer2, connect, say };
 }
+
+const blocked = (t: ReturnType<typeof setup>, userId: string, others: string[]) =>
+  t.live.blockedAmong.mockImplementation(async (id: string) =>
+    id === userId ? new Set(others) : new Set<string>(),
+  );
 
 describe('SwipeLiveGateway', () => {
   beforeEach(() => {
@@ -460,13 +475,16 @@ describe('SwipeLiveGateway', () => {
 
     t.say(a, { type: 'comment', text: 'hello everyone' });
     t.say(a, { type: 'react', kind: 'FIRE' });
-    await flush();
-    for (const type of ['comment', 'react']) {
-      expect(host.of(type)).toHaveLength(1);
-      expect(c.of(type)).toHaveLength(1);
-      expect(a.of(type)).toHaveLength(1);
-      expect(b.of(type)).toHaveLength(0);
-    }
+    await vi.advanceTimersByTimeAsync(400);
+    expect(host.of('comment')).toHaveLength(1);
+    expect(c.of('comment')).toHaveLength(1);
+    expect(a.of('comment')).toHaveLength(1);
+    expect(b.of('comment')).toHaveLength(0);
+    // A reaction of an old page is a heart: not to the sender, not to the person with a block.
+    expect(host.of('react')).toHaveLength(1);
+    expect(c.of('react')).toHaveLength(1);
+    expect(a.of('react')).toHaveLength(0);
+    expect(b.of('react')).toHaveLength(0);
 
     t.say(b, { type: 'comment', text: 'and me' });
     await flush();
@@ -489,6 +507,7 @@ describe('SwipeLiveGateway', () => {
     t.say(b, { type: 'react', kind: 'FIRE' });
     await flush();
     expect(host.of('comment')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(400);
     expect(host.of('react')).toHaveLength(0);
 
     pending.forEach((resolve) => resolve(new Set()));
@@ -533,5 +552,384 @@ describe('SwipeLiveGateway', () => {
     t.hooks().dropViewers(new Set(['a']), 'standing');
     expect(t.hooks().attendedBy(STREAM, 'a')).toBe(true);
     expect(t.hooks().viewerCount()).toBe(0);
+  });
+
+  describe('the room of protocol 2', () => {
+    it('answers ready with the version, the pin and the switch only to a page that asked for it', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const old = await t.viewer('old');
+      const fresh = await t.viewer('new', STREAM, 2);
+      expect(host.of('ready')[0]).toMatchObject({ v: 2, pinned: null, commentsOn: true });
+      expect(fresh.of('ready')[0]).toMatchObject({ v: 2, pinned: null, commentsOn: true });
+      const oldReady = old.of('ready')[0]!;
+      expect(oldReady).not.toHaveProperty('v');
+      expect(oldReady).not.toHaveProperty('pinned');
+      expect(oldReady).not.toHaveProperty('commentsOn');
+    });
+
+    it('gathers the hearts of a window into one message per recipient, without names or blocks', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      blocked(t, 'b', ['a']);
+      const b = await t.viewer('b', STREAM, 2);
+      t.live.blockedAmong.mockImplementation(async () => new Set<string>());
+      const c = await t.viewer('c', STREAM, 2);
+
+      t.say(a, { type: 'hearts', n: 3 });
+      t.say(c, { type: 'hearts', n: 2 });
+      await vi.advanceTimersByTimeAsync(299);
+      expect(host.of('hearts')).toEqual([]);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(host.of('hearts')).toEqual([{ type: 'hearts', n: 5 }]);
+      expect(a.of('hearts')).toEqual([{ type: 'hearts', n: 2 }]);
+      expect(b.of('hearts')).toEqual([{ type: 'hearts', n: 2 }]);
+      expect(c.of('hearts')).toEqual([{ type: 'hearts', n: 3 }]);
+    });
+
+    it('drops the hearts past 5 messages a second without an error and ignores the host and bad sizes', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      for (let i = 0; i < 8; i += 1) t.say(a, { type: 'hearts', n: 1 });
+      t.say(host, { type: 'hearts', n: 9 });
+      t.say(a, { type: 'hearts', n: 21 });
+      await vi.advanceTimersByTimeAsync(400);
+      expect(host.of('hearts')).toEqual([{ type: 'hearts', n: 5 }]);
+      // The host's own 9 were not counted: the sender sees nobody's hearts.
+      expect(a.of('hearts')).toEqual([]);
+      expect(a.of('error').map((e) => e.code)).toEqual(['BAD_MESSAGE']);
+    });
+
+    it('leaves no timer in a room with no hearts and none after the room ends', async () => {
+      const t = setup();
+      await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      const idle = vi.getTimerCount();
+      t.say(a, { type: 'hearts', n: 1 });
+      expect(vi.getTimerCount()).toBe(idle + 1);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(vi.getTimerCount()).toBe(idle);
+      t.say(a, { type: 'hearts', n: 1 });
+      t.hooks().forceEnd(STREAM, 'ended');
+      expect(vi.getTimerCount()).toBeLessThan(idle);
+    });
+
+    it('counts a reaction of an old page as one heart and shows an old page up to 5 nameless hearts', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const old = await t.viewer('old');
+      const fresh = await t.viewer('fresh', STREAM, 2);
+      t.say(old, { type: 'react', kind: 'LAUGH' });
+      t.say(fresh, { type: 'hearts', n: 20 });
+      await vi.advanceTimersByTimeAsync(400);
+      expect(host.of('hearts')).toEqual([{ type: 'hearts', n: 21 }]);
+      expect(fresh.of('hearts')).toEqual([{ type: 'hearts', n: 1 }]);
+      expect(old.of('hearts')).toEqual([]);
+      const seen = old.of('react');
+      expect(seen).toHaveLength(5);
+      expect(seen.every((r) => r.from === '' && r.kind === 'HEART')).toBe(true);
+    });
+
+    it('announces a first join at once, then the joins of a window as one line, never to the newcomer', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const first = await t.viewer2('ana', true);
+      expect(host.of('joined')).toEqual([{ type: 'joined', names: ['ana'], others: 0 }]);
+      expect(first.of('joined')).toEqual([]);
+
+      const [luis, sam, kim, joe] = [
+        await t.viewer2('luis', true),
+        await t.viewer2('sam', true),
+        await t.viewer2('kim', true),
+        await t.viewer2('joe', true),
+      ];
+      expect(host.of('joined')).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1_001);
+      expect(host.of('joined')[1]).toEqual({
+        type: 'joined',
+        names: ['luis', 'sam', 'kim'],
+        others: 1,
+      });
+      expect(first.of('joined')[0]).toEqual({
+        type: 'joined',
+        names: ['luis', 'sam', 'kim'],
+        others: 1,
+      });
+      expect(luis.of('joined')[0]).toEqual({
+        type: 'joined',
+        names: ['sam', 'kim', 'joe'],
+        others: 0,
+      });
+      expect(joe.of('joined')[0]).toEqual({
+        type: 'joined',
+        names: ['luis', 'sam', 'kim'],
+        others: 0,
+      });
+      void sam;
+      void kim;
+    });
+
+    it('opens no join window in a quiet room and the next window after a gathered line', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const idle = vi.getTimerCount();
+      await t.viewer2('a', true);
+      await vi.advanceTimersByTimeAsync(1_100);
+      expect(vi.getTimerCount()).toBe(idle + 0);
+      await t.viewer2('b', true);
+      expect(host.of('joined')).toHaveLength(2);
+    });
+
+    it('does not announce a reconnection, a second tab or a return, and announces the first join of an old page to new pages only', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      await t.viewer2('a', false);
+      const mesh = await t.viewer('m', STREAM, 2);
+      expect(host.of('joined')).toEqual([{ type: 'joined', names: ['m'], others: 0 }]);
+      mesh.close();
+      await t.viewer('m', STREAM, 2);
+      await t.viewer('m', STREAM, 2);
+      const old = await t.viewer('old');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(host.of('joined')).toEqual([
+        { type: 'joined', names: ['m'], others: 0 },
+        { type: 'joined', names: ['old'], others: 0 },
+      ]);
+      expect(old.of('joined')).toEqual([]);
+    });
+
+    it('keeps a person with a block out of the line and sends nothing when the line is empty', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      await t.viewer2('a', false);
+      blocked(t, 'b', ['a']);
+      const b = await t.connect(
+        { userId: 'b', hostId: HOST, role: 'viewer', nickname: 'b', sfu: true, firstJoin: true },
+        2,
+      );
+      const a = [...t.hooks().rooms()][0]!;
+      expect(a.viewerUserIds).toContain('b');
+      expect(host.of('joined')).toEqual([{ type: 'joined', names: ['b'], others: 0 }]);
+      expect(b.of('joined')).toEqual([]);
+      t.live.blockedAmong.mockImplementation(async () => new Set<string>());
+      const c = await t.viewer2('c', true);
+      await vi.advanceTimersByTimeAsync(1_001);
+      expect(c.of('joined')).toEqual([]);
+    });
+
+    it('pins a comment for everybody, per recipient, and ends it on unpin, replace, kick and end', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      blocked(t, 'b', ['a']);
+      const b = await t.viewer('b', STREAM, 2);
+      t.live.blockedAmong.mockImplementation(async () => new Set<string>());
+      const c = await t.viewer('c', STREAM, 2);
+      t.say(a, { type: 'comment', text: 'first' });
+      t.say(c, { type: 'comment', text: 'second' });
+      await flush();
+      const [first, second] = host.of('comment') as { id: string }[];
+
+      t.say(host, { type: 'pin', commentId: first!.id });
+      expect(host.of('pinned')).toEqual([
+        {
+          type: 'pinned',
+          comment: expect.objectContaining({
+            id: first!.id,
+            text: 'first',
+            from: expect.any(Object),
+          }),
+        },
+      ]);
+      expect(c.of('pinned')).toHaveLength(1);
+      expect(b.of('pinned')).toEqual([{ type: 'pinned', comment: null }]);
+
+      // Whoever arrives later gets it in `ready`, as they may see it.
+      const late = await t.viewer('late', STREAM, 2);
+      expect((late.of('ready')[0] as { pinned: { text: string } }).pinned.text).toBe('first');
+      expect(host.of('ready')).toHaveLength(1);
+
+      t.say(host, { type: 'pin', commentId: second!.id });
+      expect((host.of('pinned')[1] as { comment: { text: string } }).comment.text).toBe('second');
+      t.say(host, { type: 'unpin' });
+      expect(host.of('pinned')[2]).toEqual({ type: 'pinned', comment: null });
+
+      t.say(host, { type: 'pin', commentId: second!.id });
+      t.say(host, {
+        type: 'kick',
+        viewerId: (host.of('viewer-joined')[2] as { viewerId: string }).viewerId,
+      });
+      expect(host.of('pinned').at(-1)).toEqual({ type: 'pinned', comment: null });
+      expect(host.of('pinned')).toHaveLength(5);
+    });
+
+    it('answers COMMENT_GONE for a comment that is not among the last ones, and ignores a viewer or an old page', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      const oldHost = await t.connect({
+        userId: 'x',
+        hostId: 'x',
+        role: 'host',
+        nickname: 'x',
+        streamId: '22222222-2222-4222-8222-222222222222',
+      });
+      t.say(host, { type: 'pin', commentId: '33333333-3333-4333-8333-333333333333' });
+      expect(host.of('error')).toEqual([{ type: 'error', code: 'COMMENT_GONE' }]);
+      t.say(a, { type: 'comment', text: 'hi' });
+      await flush();
+      const id = (host.of('comment')[0] as { id: string }).id;
+      t.say(a, { type: 'pin', commentId: id });
+      t.say(a, { type: 'comments', on: false });
+      expect(host.of('pinned')).toEqual([]);
+      expect(host.of('comments')).toEqual([]);
+      void oldHost;
+    });
+
+    it('keeps a pin of a comment that left the last 30 and sends null to the new block of the author', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      const b = await t.viewer('b', STREAM, 2);
+      t.say(a, { type: 'comment', text: 'pinned one' });
+      await flush();
+      const id = (host.of('comment')[0] as { id: string }).id;
+      t.say(host, { type: 'pin', commentId: id });
+      for (let i = 0; i < 31; i += 1) {
+        t.say(host, {
+          type: 'comment',
+          text: 'great stream',
+        });
+        await vi.advanceTimersByTimeAsync(2_100);
+      }
+      expect(
+        t
+          .hooks()
+          .transcriptOf(STREAM)
+          .some((line) => line.id === id),
+      ).toBe(false);
+      t.say(host, { type: 'pin', commentId: id });
+      expect(host.of('error').at(-1)).toEqual({ type: 'error', code: 'COMMENT_GONE' });
+      expect(b.of('pinned')).toHaveLength(1);
+
+      t.hooks().handleBlock('a', 'b');
+      expect(b.of('pinned').at(-1)).toEqual({ type: 'pinned', comment: null });
+      expect(a.of('pinned')).toHaveLength(1);
+      expect(host.of('pinned')).toHaveLength(1);
+    });
+
+    it('ends the pin when the host blocks its author and gives the transcript ids to reports', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      t.say(a, { type: 'comment', text: 'hello' });
+      await flush();
+      const id = (host.of('comment')[0] as { id: string }).id;
+      expect(t.hooks().transcriptOf(STREAM)[0]).toMatchObject({ id, from: 'a', text: 'hello' });
+      t.say(host, { type: 'pin', commentId: id });
+      t.hooks().handleBlock(HOST, 'a');
+      expect(host.of('pinned').at(-1)).toEqual({ type: 'pinned', comment: null });
+    });
+
+    it('hides the pin of someone who left from whoever has a block with them, before or since', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      const c = await t.viewer('c', STREAM, 2);
+      t.say(a, { type: 'comment', text: 'bye' });
+      await flush();
+      const id = (host.of('comment')[0] as { id: string }).id;
+      a.close();
+      blocked(t, 'b', ['a']);
+      const b = await t.viewer('b', STREAM, 2);
+      t.say(host, { type: 'pin', commentId: id });
+      expect(b.of('pinned')).toEqual([{ type: 'pinned', comment: null }]);
+      expect(c.of('pinned')).toHaveLength(1);
+      b.close();
+      const back = await t.viewer('b', STREAM, 2);
+      expect(back.of('ready')[0]).toMatchObject({ pinned: null });
+
+      t.hooks().handleBlock('c', 'a');
+      expect(c.of('pinned').at(-1)).toEqual({ type: 'pinned', comment: null });
+      expect(host.of('pinned')).toHaveLength(1);
+    });
+
+    it('takes down the pin of an account out of standing, also when it had left, and it cannot be pinned again', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      t.say(a, { type: 'comment', text: 'hello' });
+      await flush();
+      const id = (host.of('comment')[0] as { id: string }).id;
+      t.say(host, { type: 'pin', commentId: id });
+      a.close();
+      t.hooks().dropViewers(new Set(['a']), 'standing');
+      expect(host.of('pinned').at(-1)).toEqual({ type: 'pinned', comment: null });
+      t.say(host, { type: 'pin', commentId: id });
+      expect(host.of('error').at(-1)).toEqual({ type: 'error', code: 'COMMENT_GONE' });
+      // The report still has the line.
+      expect(t.hooks().transcriptOf(STREAM)).toHaveLength(1);
+    });
+
+    it('refuses comments while off, keeps the pin and the rest, stores the switch and tells everyone', async () => {
+      const t = setup();
+      const host = await t.host(2);
+      const a = await t.viewer('a', STREAM, 2);
+      const old = await t.viewer('old');
+      t.say(a, { type: 'comment', text: 'before' });
+      await flush();
+      const id = (host.of('comment')[0] as { id: string }).id;
+      t.say(host, { type: 'pin', commentId: id });
+
+      t.say(host, { type: 'comments', on: false });
+      await flush();
+      expect(t.live.storeCommentsOn).toHaveBeenCalledWith(STREAM, HOST, false);
+      expect(host.of('comments')).toEqual([{ type: 'comments', on: false }]);
+      expect(a.of('comments')).toEqual([{ type: 'comments', on: false }]);
+      expect(old.of('comments')).toEqual([]);
+
+      t.say(a, { type: 'comment', text: 'late' });
+      t.say(host, { type: 'comment', text: 'host too' });
+      t.say(old, { type: 'comment', text: 'old page' });
+      await flush();
+      expect(a.of('error')).toEqual([{ type: 'error', code: 'COMMENTS_OFF' }]);
+      expect(host.of('error')).toEqual([{ type: 'error', code: 'COMMENTS_OFF' }]);
+      expect(old.of('error')).toEqual([{ type: 'error', code: 'COMMENTS_OFF' }]);
+      expect(host.of('comment')).toHaveLength(1);
+      expect(t.hooks().transcriptOf(STREAM)).toHaveLength(1);
+      expect(host.of('pinned').at(-1)).toMatchObject({ comment: { id } });
+
+      const later = await t.viewer('later', STREAM, 2);
+      expect(later.of('ready')[0]).toMatchObject({ commentsOn: false });
+      t.say(a, { type: 'hearts', n: 1 });
+      await vi.advanceTimersByTimeAsync(400);
+      expect(host.of('hearts')).toEqual([{ type: 'hearts', n: 1 }]);
+
+      t.say(host, { type: 'comments', on: true });
+      t.say(a, { type: 'comment', text: 'open again' });
+      await flush();
+      expect(host.of('comment')).toHaveLength(2);
+    });
+
+    it('opens a room with the stored switch, and a reconnected host gets it back in ready', async () => {
+      const t = setup();
+      t.live.commentsOn.mockResolvedValue(false);
+      const host = await t.host(2);
+      expect(host.of('ready')[0]).toMatchObject({ commentsOn: false });
+      const again = await t.host(2);
+      expect(host.closedWith).toBe(4009);
+      expect(again.of('ready')[0]).toMatchObject({ commentsOn: false, pinned: null });
+      expect(t.live.commentsOn).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers ended and makes no room when the Live is not on air at the stored read', async () => {
+      const t = setup();
+      t.live.commentsOn.mockResolvedValue(null);
+      const host = await t.host(2);
+      expect(host.of('ended')).toEqual([{ type: 'ended', reason: 'ended' }]);
+      expect(t.hooks().rooms()).toEqual([]);
+    });
   });
 });

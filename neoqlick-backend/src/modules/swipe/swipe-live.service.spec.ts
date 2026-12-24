@@ -368,6 +368,7 @@ const VIEWER = 'viewer';
 
 function budgetSetup(budget: number) {
   const t = setup();
+  const sfu = fakeSfu();
   const flash = {
     authorState: vi.fn(async () => ({
       exists: true,
@@ -403,10 +404,10 @@ function budgetSetup(budget: number) {
     { record: vi.fn(async () => undefined) } as unknown as ActivityService,
     {} as AdultSafetyService,
     new AdultEvents(),
-    fakeSfu(),
+    sfu,
   );
   service.registerRoomHooks(t.hooks as LiveRoomHooks);
-  return { service, hooks: t.hooks };
+  return { service, hooks: t.hooks, sfu };
 }
 
 describe('SwipeLiveService.issueTicket and the relay budget', () => {
@@ -433,5 +434,20 @@ describe('SwipeLiveService.issueTicket and the relay budget', () => {
     await expect(t.service.issueTicket(user, ID)).rejects.toMatchObject({
       response: { code: 'LIVE_CAPACITY' },
     });
+  });
+
+  it('marks the ticket of an SFU viewer only at their first admission, so the room announces one join', async () => {
+    const t = budgetSetup(80);
+    const access = { token: 'jwt', url: 'wss://rtc', expiresIn: 120 };
+    (t.sfu as unknown as { isSfu: ReturnType<typeof vi.fn> }).isSfu.mockResolvedValue(true);
+    const admission = vi.fn();
+    Object.assign(t.sfu, { viewerAdmission: admission, wasKicked: vi.fn(async () => false) });
+    admission.mockResolvedValueOnce({ access, firstJoin: true });
+    admission.mockResolvedValueOnce({ access, firstJoin: false });
+
+    const first = await t.service.issueTicket(user, ID);
+    expect(t.service.redeemTicket(first.ticket)).toMatchObject({ sfu: true, firstJoin: true });
+    const second = await t.service.issueTicket(user, ID);
+    expect(t.service.redeemTicket(second.ticket)).not.toHaveProperty('firstJoin');
   });
 });

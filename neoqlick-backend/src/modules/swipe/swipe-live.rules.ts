@@ -16,6 +16,19 @@ export const LIVE_MAX_DURATION_MS = 2 * 60 * 60 * 1000;
 export const LIVE_TICKET_TTL_MS = 30_000;
 export const LIVE_HOST_GRACE_MS = 15_000;
 export const LIVE_TRANSCRIPT_MAX = 30;
+/** The newest protocol of the room: hearts, joins, the pin and the comments toggle. */
+export const LIVE_PROTOCOL_VERSION = 2;
+/** Hearts in one `hearts` message, and how many such messages a socket may send a second. */
+export const LIVE_HEARTS_PER_MESSAGE_MAX = 20;
+export const LIVE_HEARTS_MESSAGES_PER_SECOND = 5;
+/** Hearts of this long a window are gathered into one message per recipient. */
+export const LIVE_HEART_WINDOW_MS = 300;
+/** Joins of this long a window go out as one line. */
+export const LIVE_JOIN_WINDOW_MS = 1_000;
+/** Nicknames named in a "joined" line; the rest are counted. */
+export const LIVE_JOIN_NAMES_MAX = 3;
+/** Hearts an old page's room gets per window, in place of the grouped message. */
+export const LIVE_OLD_HEARTS_PER_WINDOW_MAX = 5;
 export const LIVE_SNAPSHOT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 export const LIVE_LIST_MAX = 40;
 /** A host who never connected gets this long after the Live started before the sweep ends it. */
@@ -50,4 +63,58 @@ export function shouldEndLiveOnReport(
   if (reason === 'MINOR') return true;
   // Live only: a dismissed report of this person about any Live of this host also says no.
   return !history.reporterHadDismissed && mayActAtOnce(history, false);
+}
+
+/**
+ * The hearts one recipient is shown for a window: the window's total less their own and those of
+ * people with a block with them (either way). `byUser` is hearts per sender account.
+ */
+export function heartsShownTo(
+  byUser: ReadonlyMap<string, number>,
+  total: number,
+  recipientId: string,
+  blockedWith: ReadonlySet<string> | undefined,
+): number {
+  let shown = total - (byUser.get(recipientId) ?? 0);
+  if (blockedWith) {
+    if (blockedWith.size <= byUser.size) {
+      for (const other of blockedWith) {
+        if (other !== recipientId) shown -= byUser.get(other) ?? 0;
+      }
+    } else {
+      for (const [sender, hearts] of byUser) {
+        if (sender !== recipientId && blockedWith.has(sender)) shown -= hearts;
+      }
+    }
+  }
+  return Math.max(0, shown);
+}
+
+export interface JoinedPerson {
+  userId: string;
+  nickname: string;
+}
+
+export interface JoinedLine {
+  names: string[];
+  others: number;
+}
+
+/**
+ * The "joined" line one recipient gets: without themselves and without people they have a block
+ * with. `null` when nobody is left (a line left empty is not sent).
+ */
+export function joinedLineFor(
+  joined: readonly JoinedPerson[],
+  recipientId: string,
+  blockedWith: ReadonlySet<string> | undefined,
+): JoinedLine | null {
+  const people = joined.filter(
+    (person) => person.userId !== recipientId && !blockedWith?.has(person.userId),
+  );
+  if (people.length === 0) return null;
+  return {
+    names: people.slice(0, LIVE_JOIN_NAMES_MAX).map((person) => person.nickname),
+    others: Math.max(0, people.length - LIVE_JOIN_NAMES_MAX),
+  };
 }

@@ -251,8 +251,9 @@ describe('Swipe Live broadcasts (e2e)', () => {
 
       // Viewer sends reaction -> host receives it.
       viewerWs.ws.send(JSON.stringify({ type: 'react', kind: 'FIRE' }));
+      // An old page: any kind is one heart, with no name, after the window of a few hundred ms.
       const reactMsg = await hostWs.next((m) => m.type === 'react');
-      expect(reactMsg.kind).toBe('FIRE');
+      expect(reactMsg).toMatchObject({ kind: 'HEART', from: '' });
 
       // Host kicks viewer.
       hostWs.ws.send(JSON.stringify({ type: 'kick', viewerId: viewerConnId }));

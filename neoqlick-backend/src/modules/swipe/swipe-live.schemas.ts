@@ -1,16 +1,22 @@
 import { z } from 'zod';
-import { LIVE_COMMENT_MAX, LIVE_REACTIONS, LIVE_TITLE_MAX } from './swipe-live.rules.js';
+import {
+  LIVE_COMMENT_MAX,
+  LIVE_HEARTS_PER_MESSAGE_MAX,
+  LIVE_REACTIONS,
+  LIVE_TITLE_MAX,
+} from './swipe-live.rules.js';
 
 const AUDIENCES = ['DECK', 'MATCHES'] as const;
 
 /** Starting a Swipe Live broadcast. */
 export const startLiveSchema = z.strictObject({
+  /** Optional: missing, empty or only spaces is stored as `''`. */
   title: z
     .string()
     .trim()
-    .min(1)
     .max(LIVE_TITLE_MAX)
-    .transform((value) => value.replace(/[\r\n]+/g, ' ').trim()),
+    .optional()
+    .transform((value) => (value ?? '').replace(/[\r\n]+/g, ' ').trim()),
   audience: z.enum(AUDIENCES).default('DECK'),
   consent: z.literal(true),
   ackScreenshots: z.literal(true),
@@ -52,6 +58,8 @@ export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('auth'),
     ticket: z.string().min(16).max(200),
+    /** The protocol version of the page: 2 asks for hearts, joins, the pin and the comments toggle. */
+    v: z.number().int().min(1).max(1000).optional(),
   }),
   z.object({
     type: z.literal('signal'),
@@ -70,6 +78,21 @@ export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('kick'),
     viewerId: z.string().uuid(),
     block: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('hearts'),
+    n: z.number().int().min(1).max(LIVE_HEARTS_PER_MESSAGE_MAX),
+  }),
+  z.object({
+    type: z.literal('pin'),
+    commentId: z.string().uuid(),
+  }),
+  z.object({
+    type: z.literal('unpin'),
+  }),
+  z.object({
+    type: z.literal('comments'),
+    on: z.boolean(),
   }),
   z.object({
     type: z.literal('end'),

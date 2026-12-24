@@ -110,6 +110,8 @@ export interface LiveTicketPayload {
   verified: boolean;
   /** The Live runs on the SFU: no mesh signaling, no viewer cap of the room, no WebSocket grace. */
   sfu?: boolean;
+  /** An SFU viewer's first admission to this Live (the attendance row was created): a join line. */
+  firstJoin?: boolean;
   expiresAt: number;
 }
 
@@ -403,6 +405,20 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     return 'ok';
   }
 
+  /** Whether a Live on air has its comments open; `null` when it is not on air. */
+  commentsOn(streamId: string): Promise<boolean | null> {
+    return this.repository.commentsOnOf(streamId);
+  }
+
+  /** Stores the host's toggle (a failure is logged: the room already has the new value). */
+  async storeCommentsOn(streamId: string, hostId: string, on: boolean): Promise<void> {
+    try {
+      await this.repository.setCommentsOn(streamId, hostId, on);
+    } catch (error) {
+      this.logger.warn(`Could not store Live comments switch: ${String(error)}`);
+    }
+  }
+
   blockedAmong(userId: string, ids: string[]): Promise<Set<string>> {
     return this.repository.blockedAmong(userId, ids);
   }
@@ -594,7 +610,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     const problem = publishingProblem(state, now, LIVE_PUBLISHING);
     if (problem) throw problem;
 
-    if (sharesContact(input.title)) {
+    if (input.title !== '' && sharesContact(input.title)) {
       throw new BadRequestException({
         errors: [
           { path: 'title', message: 'Do not include contact details or links in the title' },
@@ -690,10 +706,15 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     // K4 to K8: the SFU token first, so a refusal (capacity, kick, 503) leaves no ticket behind.
     let livekit: SfuAccess | undefined;
+    let firstJoin = false;
     if (onSfu) {
-      livekit = isHost
-        ? await this.sfu.hostAccess(stream.id, user.id, nickname, now)
-        : await this.sfu.viewerAccess(stream.id, user.id, now);
+      if (isHost) {
+        livekit = await this.sfu.hostAccess(stream.id, user.id, nickname, now);
+      } else {
+        const admitted = await this.sfu.viewerAdmission(stream.id, user.id, now);
+        livekit = admitted.access;
+        firstJoin = admitted.firstJoin;
+      }
     }
 
     if (!isHost && !onSfu) {
@@ -730,6 +751,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       nickname,
       verified: state.verified,
       sfu: onSfu,
+      ...(firstJoin ? { firstJoin: true } : {}),
       expiresAt: now.getTime() + LIVE_TICKET_TTL_MS,
     });
 

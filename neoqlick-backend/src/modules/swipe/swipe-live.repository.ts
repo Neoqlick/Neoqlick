@@ -18,6 +18,8 @@ import { LIVE_LIST_MAX, shouldEndLiveOnReport } from './swipe-live.rules.js';
 import { notSuspended } from './swipe.repository.js';
 
 export interface LiveTranscriptLine {
+  /** The comment's id (absent in snapshots written before the pin existed). */
+  id?: string;
   from: string;
   text: string;
   at: string;
@@ -175,6 +177,22 @@ export class SwipeLiveRepository {
         return { stream };
       }),
     );
+  }
+
+  /** Whether the comments of a Live on air are open; `null` when it is not on air. */
+  async commentsOnOf(id: string): Promise<boolean | null> {
+    const row = await this.prisma.swipeLiveStream.findFirst({
+      where: { id, status: 'LIVE' },
+      select: { commentsOn: true },
+    });
+    return row ? row.commentsOn : null;
+  }
+
+  async setCommentsOn(id: string, hostId: string, on: boolean): Promise<void> {
+    await this.prisma.swipeLiveStream.updateMany({
+      where: { id, hostId, status: 'LIVE' },
+      data: { commentsOn: on },
+    });
   }
 
   findActiveById(id: string): Promise<LiveRowWithHost | null> {

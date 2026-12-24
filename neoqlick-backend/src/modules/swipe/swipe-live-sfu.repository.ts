@@ -55,7 +55,7 @@ export interface ActiveSfuStream extends SfuStreamState {
 }
 
 export type AdmitResult =
-  | { ok: true; previous: { streamId: string; identity: string }[] }
+  | { ok: true; previous: { streamId: string; identity: string }[]; firstJoin: boolean }
   | { full: true }
   | { kicked: true }
   | { gone: true };
@@ -251,7 +251,8 @@ export class SwipeLiveSfuRepository {
           });
           for (const row of elsewhere) await seats.release(row.streamId, row.identity, tx);
           if (!(await seats.reserve(tx))) throw new BudgetFull();
-          return { ok: true as const, previous: elsewhere };
+          // The first row of this person in this Live is their first admission to it.
+          return { ok: true as const, previous: elsewhere, firstJoin: mine === null };
         }),
       );
     } catch (error) {

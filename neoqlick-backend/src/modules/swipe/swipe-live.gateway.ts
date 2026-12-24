@@ -12,7 +12,19 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { clientIp, ownUpgrade, rejectUpgrade, WS_PATHS } from '../../common/websocket/websocket.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { sharesContact } from './swipe-chat-guard.js';
-import { LIVE_HOST_GRACE_MS, LIVE_MAX_VIEWERS, LIVE_TRANSCRIPT_MAX } from './swipe-live.rules.js';
+import {
+  heartsShownTo,
+  joinedLineFor,
+  LIVE_HEART_WINDOW_MS,
+  LIVE_HEARTS_MESSAGES_PER_SECOND,
+  LIVE_HOST_GRACE_MS,
+  LIVE_JOIN_WINDOW_MS,
+  LIVE_MAX_VIEWERS,
+  LIVE_OLD_HEARTS_PER_WINDOW_MAX,
+  LIVE_PROTOCOL_VERSION,
+  LIVE_TRANSCRIPT_MAX,
+  type JoinedPerson,
+} from './swipe-live.rules.js';
 import { liveWsClientMessageSchema, type LiveWsClientMessage } from './swipe-live.schemas.js';
 import type { LiveTranscriptLine } from './swipe-live.repository.js';
 import {
@@ -58,6 +70,7 @@ const COMMENT_WINDOW_MS = 10_000;
 const COMMENT_LIMIT = 5;
 const REACT_WINDOW_MS = 5_000;
 const REACT_LIMIT = 10;
+const HEARTS_WINDOW_MS = 1_000;
 
 type SignalPayload = Extract<LiveWsClientMessage, { type: 'signal' }>['data'];
 
@@ -76,8 +89,24 @@ interface LiveConnection {
   signalTimes: number[];
   commentTimes: number[];
   reactTimes: number[];
+  heartTimes: number[];
+  /** The page speaks protocol 2 (`auth.v`): it gets hearts, joins, the pin and the comments switch. */
+  v2: boolean;
   /** Joined a room and (for a viewer) its block list is loaded: comments and reactions reach it. */
   admitted: boolean;
+}
+
+/** A comment on one line of the room: who wrote it, kept to filter the pin by block. */
+interface CommentAuthor {
+  userId: string;
+  from: { nickname: string; verified: boolean; isHost: boolean };
+}
+
+/** The pinned comment: a copy, so it outlives its line among the last ones. */
+interface PinnedComment extends CommentAuthor {
+  id: string;
+  text: string;
+  at: string;
 }
 
 interface LiveRoom {
@@ -102,6 +131,19 @@ interface LiveRoom {
   /** When the host's socket last dropped (ms). */
   hostLastDisconnectAt: number | null;
   transcript: LiveTranscriptLine[];
+  /** Who wrote each of the lines in `transcript`, by comment id. */
+  authors: Map<string, CommentAuthor>;
+  pinned: PinnedComment | null;
+  /** The host's switch, stored with the row. */
+  commentsOn: boolean;
+  /** The comments switch is being written: the write under way ends with the last value. */
+  commentsStoring: boolean;
+  /** Hearts of the open window by sender account; no timer while it is empty. */
+  heartTimer?: NodeJS.Timeout;
+  hearts: Map<string, number>;
+  /** People who joined in the open window, waiting for its end; the window's timer is open while set. */
+  joinTimer?: NodeJS.Timeout;
+  joinsWaiting: JoinedPerson[];
 }
 
 /**
@@ -155,6 +197,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
       if (room.countTimer) clearTimeout(room.countTimer);
       if (room.listTimer) clearTimeout(room.listTimer);
+      this.clearRoomTimers(room);
     }
     this.rooms.clear();
     this.connections.clear();
@@ -205,6 +248,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       signalTimes: [],
       commentTimes: [],
       reactTimes: [],
+      heartTimes: [],
+      v2: false,
       admitted: false,
     };
     this.connections.add(conn);
@@ -257,10 +302,12 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
     const msg = parsed.data;
     if (msg.type === 'auth') {
-      this.handleAuth(conn, msg.ticket).catch((error: unknown) => {
-        this.logger.error(`Swipe Live WS auth crashed: ${String(error)}`);
-        conn.socket.close(1011, 'Auth error');
-      });
+      this.handleAuth(conn, msg.ticket, (msg.v ?? 1) >= LIVE_PROTOCOL_VERSION).catch(
+        (error: unknown) => {
+          this.logger.error(`Swipe Live WS auth crashed: ${String(error)}`);
+          conn.socket.close(1011, 'Auth error');
+        },
+      );
       return;
     }
     if (!conn.session) {
@@ -286,7 +333,21 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         break;
       case 'react':
         if (!conn.admitted) break;
-        this.handleReact(room, conn, msg.kind);
+        this.handleReact(room, conn);
+        break;
+      case 'hearts':
+        // Only a viewer of the new protocol sends hearts (the host sees them, sends none).
+        if (!conn.admitted || !conn.v2 || conn.session.role !== 'viewer') break;
+        this.handleHearts(room, conn, msg.n);
+        break;
+      case 'pin':
+        if (conn.session.role === 'host' && conn.v2) this.handlePin(room, conn, msg.commentId);
+        break;
+      case 'unpin':
+        if (conn.session.role === 'host' && conn.v2) this.setPinned(room, null);
+        break;
+      case 'comments':
+        if (conn.session.role === 'host' && conn.v2) this.handleCommentsSwitch(room, conn, msg.on);
         break;
       case 'kick':
         this.handleKick(room, conn, msg.viewerId, msg.block === true);
@@ -301,7 +362,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  private async handleAuth(conn: LiveConnection, ticketToken: string): Promise<void> {
+  private async handleAuth(conn: LiveConnection, ticketToken: string, v2: boolean): Promise<void> {
     if (conn.session || conn.authenticating) return;
     conn.authenticating = true;
 
@@ -334,6 +395,25 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         return;
       }
 
+      // Read before the room is made (nothing awaits from the check above to the room below, but
+      // this read does): a room that exists by then keeps its own value.
+      let commentsOn = true;
+      if (!this.rooms.has(payload.streamId)) {
+        const stored = await this.live.commentsOn(payload.streamId);
+        if (stored === null) {
+          this.send(conn, { type: 'ended', reason: 'ended' });
+          conn.socket.close(1000, 'Stream ended');
+          return;
+        }
+        commentsOn = stored;
+        if (conn.socket.readyState !== WebSocket.OPEN) return;
+        if (this.live.wasClosed(payload.streamId)) {
+          this.send(conn, { type: 'ended', reason: 'ended' });
+          conn.socket.close(1000, 'Stream ended');
+          return;
+        }
+      }
+
       let room = this.rooms.get(payload.streamId);
       if (!room) {
         room = {
@@ -349,6 +429,12 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           blocks: new Map(),
           hostLastDisconnectAt: null,
           transcript: [],
+          authors: new Map(),
+          pinned: null,
+          commentsOn,
+          commentsStoring: false,
+          hearts: new Map(),
+          joinsWaiting: [],
         };
         this.rooms.set(payload.streamId, room);
       }
@@ -364,6 +450,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         }
         room.host = conn;
         conn.session = payload;
+        conn.v2 = v2;
         conn.admitted = true;
 
         const viewersList = [...room.viewers.values()].map((viewer) => ({
@@ -376,6 +463,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           role: 'host',
           selfId: conn.id,
           viewers: viewersList,
+          ...(v2 ? this.roomState(room, conn) : {}),
         });
         // After a restart of the API the stored count is the one from before.
         this.storeViewerCount(room);
@@ -420,6 +508,12 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       }
 
       conn.session = payload;
+      conn.v2 = v2;
+      // The first admission of this person to this Live: for an SFU Live the attendance row was
+      // created with the ticket, for a mesh Live they are not among the room's attendees yet.
+      const firstJoin = payload.sfu
+        ? payload.firstJoin === true
+        : !room.attendees.has(payload.userId);
       room.viewers.set(conn.id, conn);
       room.attendees.add(payload.userId);
       await this.loadBlocks(room, payload.userId);
@@ -432,7 +526,10 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         selfId: conn.id,
         viewerCount: room.viewers.size,
         hostOnline: room.host !== null,
+        ...(v2 ? this.roomState(room, conn) : {}),
       });
+      if (firstJoin)
+        this.announceJoin(room, { userId: payload.userId, nickname: payload.nickname });
 
       if (room.host) {
         this.send(room.host, {
@@ -480,6 +577,10 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
   private handleComment(room: LiveRoom, conn: LiveConnection, text: string): void {
     if (!conn.session) return;
+    if (!room.commentsOn) {
+      this.send(conn, { type: 'error', code: 'COMMENTS_OFF' });
+      return;
+    }
     if (!this.allowRate(conn.commentTimes, COMMENT_LIMIT, COMMENT_WINDOW_MS)) {
       this.send(conn, { type: 'error', code: 'RATE_LIMIT' });
       return;
@@ -489,32 +590,192 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       return;
     }
     const at = new Date().toISOString();
-    const entry: LiveTranscriptLine = { from: conn.session.nickname, text, at };
+    const id = randomUUID();
+    const from = {
+      nickname: conn.session.nickname,
+      verified: conn.session.verified,
+      isHost: conn.session.role === 'host',
+    };
+    const entry: LiveTranscriptLine = { id, from: conn.session.nickname, text, at };
     room.transcript.push(entry);
-    if (room.transcript.length > LIVE_TRANSCRIPT_MAX) room.transcript.shift();
+    room.authors.set(id, { userId: conn.session.userId, from });
+    if (room.transcript.length > LIVE_TRANSCRIPT_MAX) {
+      const dropped = room.transcript.shift();
+      if (dropped?.id) room.authors.delete(dropped.id);
+    }
 
-    this.broadcastRoom(room, conn, {
-      type: 'comment',
-      id: randomUUID(),
-      from: {
-        nickname: conn.session.nickname,
-        verified: conn.session.verified,
-        isHost: conn.session.role === 'host',
-      },
-      text,
-      at,
+    this.broadcastRoom(room, conn, { type: 'comment', id, from, text, at });
+  }
+
+  /** What `ready` adds for a page of protocol 2: the version, the pin (as this person may see it), the switch. */
+  private roomState(room: LiveRoom, to: LiveConnection): Record<string, unknown> {
+    return {
+      v: LIVE_PROTOCOL_VERSION,
+      pinned: this.pinnedFor(room, to),
+      commentsOn: room.commentsOn,
+    };
+  }
+
+  private pinnedFor(room: LiveRoom, to: LiveConnection): Record<string, unknown> | null {
+    const pin = room.pinned;
+    if (!pin) return null;
+    if (room.blocks.get(to.session?.userId ?? '')?.has(pin.userId)) return null;
+    return { id: pin.id, from: pin.from, text: pin.text, at: pin.at };
+  }
+
+  private handlePin(room: LiveRoom, conn: LiveConnection, commentId: string): void {
+    const line = room.transcript.find((entry) => entry.id === commentId);
+    const author = room.authors.get(commentId);
+    if (!line || !author) {
+      this.send(conn, { type: 'error', code: 'COMMENT_GONE' });
+      return;
+    }
+    this.setPinned(room, {
+      id: commentId,
+      userId: author.userId,
+      from: author.from,
+      text: line.text,
+      at: line.at,
     });
   }
 
-  private handleReact(room: LiveRoom, conn: LiveConnection, kind: string): void {
+  /** Replaces the pin (or clears it) and tells every page of protocol 2, each as it may see it. */
+  private setPinned(room: LiveRoom, pin: PinnedComment | null): void {
+    if (room.pinned === null && pin === null) return;
+    room.pinned = pin;
+    for (const to of this.recipients(room)) {
+      if (to.v2) this.send(to, { type: 'pinned', comment: this.pinnedFor(room, to) });
+    }
+  }
+
+  private handleCommentsSwitch(room: LiveRoom, conn: LiveConnection, on: boolean): void {
+    room.commentsOn = on;
+    for (const to of this.recipients(room)) {
+      if (to.v2) this.send(to, { type: 'comments', on });
+    }
+    if (room.commentsStoring || !conn.session) return;
+    room.commentsStoring = true;
+    const hostId = conn.session.userId;
+    this.background('comments switch', async () => {
+      try {
+        let stored: boolean | null = null;
+        while (stored !== room.commentsOn) {
+          stored = room.commentsOn;
+          await this.live.storeCommentsOn(room.streamId, hostId, stored);
+        }
+      } finally {
+        room.commentsStoring = false;
+      }
+    });
+  }
+
+  /** The host and the viewers who have joined (blocks are loaded): everyone a message may reach. */
+  private recipients(room: LiveRoom): LiveConnection[] {
+    const all: LiveConnection[] = [];
+    if (room.host?.admitted) all.push(room.host);
+    for (const viewer of room.viewers.values()) if (viewer.admitted) all.push(viewer);
+    return all;
+  }
+
+  // ---- Hearts and joins --------------------------------------------------------------------------
+
+  private handleHearts(room: LiveRoom, conn: LiveConnection, n: number): void {
+    if (!conn.session) return;
+    // Past this the surplus is dropped without an error: no hand taps so fast.
+    if (!this.allowRate(conn.heartTimes, LIVE_HEARTS_MESSAGES_PER_SECOND, HEARTS_WINDOW_MS)) return;
+    this.addHearts(room, conn.session.userId, n);
+  }
+
+  /** One heart or many from this account into the open window; the first one opens it. */
+  private addHearts(room: LiveRoom, userId: string, n: number): void {
+    room.hearts.set(userId, (room.hearts.get(userId) ?? 0) + n);
+    if (room.heartTimer) return;
+    room.heartTimer = setTimeout(() => {
+      room.heartTimer = undefined;
+      if (this.rooms.get(room.streamId) === room) this.flushHearts(room);
+    }, LIVE_HEART_WINDOW_MS);
+    room.heartTimer.unref();
+  }
+
+  /** One message per recipient: the window's total less their own and their blocks'; same count, same message. */
+  private flushHearts(room: LiveRoom): void {
+    const byUser = room.hearts;
+    room.hearts = new Map();
+    let total = 0;
+    for (const hearts of byUser.values()) total += hearts;
+    if (total === 0) return;
+    const built = new Map<number, Record<string, unknown>>();
+    for (const to of this.recipients(room)) {
+      const shown = heartsShownTo(
+        byUser,
+        total,
+        to.session?.userId ?? '',
+        room.blocks.get(to.session?.userId ?? ''),
+      );
+      if (shown === 0) continue;
+      if (to.v2) {
+        let message = built.get(shown);
+        if (!message) {
+          message = { type: 'hearts', n: shown };
+          built.set(shown, message);
+        }
+        this.send(to, message);
+        continue;
+      }
+      // An old page has no `hearts`: a few `react` messages, with no name.
+      for (let i = 0; i < Math.min(shown, LIVE_OLD_HEARTS_PER_WINDOW_MAX); i += 1) {
+        this.send(to, { type: 'react', id: randomUUID(), from: '', kind: 'HEART' });
+      }
+    }
+  }
+
+  /**
+   * "<names> joined": the first join of a quiet room goes out at once and opens a window; joins in
+   * it go out together when it ends, which opens the next one. A room with no joins has no timer.
+   */
+  private announceJoin(room: LiveRoom, person: JoinedPerson): void {
+    if (room.joinTimer) {
+      room.joinsWaiting.push(person);
+      return;
+    }
+    this.sendJoined(room, [person]);
+    this.openJoinWindow(room);
+  }
+
+  private openJoinWindow(room: LiveRoom): void {
+    room.joinTimer = setTimeout(() => {
+      room.joinTimer = undefined;
+      if (this.rooms.get(room.streamId) !== room) return;
+      const waiting = room.joinsWaiting.filter((person) => !room.kickedUsers.has(person.userId));
+      room.joinsWaiting = [];
+      if (waiting.length === 0) return;
+      this.sendJoined(room, waiting);
+      this.openJoinWindow(room);
+    }, LIVE_JOIN_WINDOW_MS);
+    room.joinTimer.unref();
+  }
+
+  private sendJoined(room: LiveRoom, joined: JoinedPerson[]): void {
+    for (const to of this.recipients(room)) {
+      if (!to.v2) continue;
+      const userId = to.session?.userId ?? '';
+      const line = joinedLineFor(joined, userId, room.blocks.get(userId));
+      if (line) this.send(to, { type: 'joined', ...line });
+    }
+  }
+
+  private clearRoomTimers(room: LiveRoom): void {
+    if (room.heartTimer) clearTimeout(room.heartTimer);
+    if (room.joinTimer) clearTimeout(room.joinTimer);
+    room.heartTimer = undefined;
+    room.joinTimer = undefined;
+  }
+
+  private handleReact(room: LiveRoom, conn: LiveConnection): void {
     if (!conn.session) return;
     if (!this.allowRate(conn.reactTimes, REACT_LIMIT, REACT_WINDOW_MS)) return;
-    this.broadcastRoom(room, conn, {
-      type: 'react',
-      id: randomUUID(),
-      from: conn.session.nickname,
-      kind,
-    });
+    // Every kind an old page sends is a heart now; the room tells no name.
+    this.addHearts(room, conn.session.userId, 1);
   }
 
   private handleKick(room: LiveRoom, conn: LiveConnection, viewerId: string, block: boolean): void {
@@ -538,6 +799,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         viewer.socket.close(4003, 'Removed by host');
       }
     }
+    if (room.pinned?.userId === targetUserId) this.setPinned(room, null);
     this.broadcastViewerCount(room);
 
     if (block) {
@@ -595,6 +857,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
     if (room.countTimer) clearTimeout(room.countTimer);
     if (room.listTimer) clearTimeout(room.listTimer);
+    this.clearRoomTimers(room);
     this.rooms.delete(streamId);
 
     if (room.host) {
@@ -616,13 +879,27 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     for (const room of this.rooms.values()) {
       const inRoom = (userId: string): boolean =>
         [...room.viewers.values()].some((viewer) => viewer.session?.userId === userId);
-      // Two viewers: they stop seeing each other's comments and reactions.
-      if (inRoom(a) && inRoom(b)) this.addBlock(room, a, b);
+      // Two viewers: they stop seeing each other's comments and reactions. One of them may have
+      // left already, with a comment that is pinned or can be.
+      if (inRoom(a) || inRoom(b)) {
+        this.addBlock(room, a, b);
+        // Whoever now has a block with the pinned comment's author stops seeing the pin.
+        const author = room.pinned?.userId;
+        if (author === a || author === b) {
+          const other = author === a ? b : a;
+          for (const to of this.recipients(room)) {
+            if (to.v2 && to.session?.userId === other) {
+              this.send(to, { type: 'pinned', comment: null });
+            }
+          }
+        }
+      }
       const hostId = room.hostUserId;
       if (!hostId) continue;
       const blockedViewerUserId = hostId === a ? b : hostId === b ? a : null;
       if (!blockedViewerUserId) continue;
       room.kickedUsers.add(blockedViewerUserId);
+      if (room.pinned?.userId === blockedViewerUserId) this.setPinned(room, null);
       let removed = false;
       for (const [viewerId, viewer] of room.viewers) {
         if (viewer.session?.userId === blockedViewerUserId) {
@@ -741,10 +1018,15 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
    * one's query sees the earlier one.
    */
   private async loadBlocks(room: LiveRoom, userId: string): Promise<void> {
-    const others = [...room.viewers.values()]
-      .map((viewer) => viewer.session?.userId)
-      .filter((id): id is string => id !== undefined && id !== userId);
-    if (others.length === 0) return;
+    // Whoever watches, and whoever left a comment behind: the host can pin it after they are gone.
+    const known = new Set([...room.authors.values()].map((author) => author.userId));
+    if (room.pinned) known.add(room.pinned.userId);
+    for (const viewer of room.viewers.values())
+      if (viewer.session) known.add(viewer.session.userId);
+    known.delete(userId);
+    known.delete(room.hostUserId);
+    if (known.size === 0) return;
+    const others = [...known];
     const blocked = await this.live.blockedAmong(userId, others);
     for (const other of blocked) this.addBlock(room, userId, other);
   }
@@ -781,6 +1063,11 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** Closes every viewer socket of these accounts in every room. */
   private dropViewers(userIds: ReadonlySet<string>, reason: string): void {
     for (const room of this.rooms.values()) {
+      // What they wrote is not pinned any more, nor can it be, also when they had left.
+      if (room.pinned && userIds.has(room.pinned.userId)) this.setPinned(room, null);
+      for (const [commentId, author] of room.authors) {
+        if (userIds.has(author.userId)) room.authors.delete(commentId);
+      }
       let removed = false;
       for (const [id, viewer] of room.viewers) {
         if (!viewer.session || !userIds.has(viewer.session.userId)) continue;
