@@ -279,6 +279,17 @@ describe('the connection to a Live', () => {
     expect(ends).toEqual(['ended']);
   });
 
+  it('nor when the chat is lost while the reason is awaited', async () => {
+    await onAir();
+    rejoins = true;
+    rooms[0]!.events.onLost('removed');
+    await advance(200);
+    socket(0).dies(1006);
+    await advance(5_000);
+    expect(askTicket).toHaveBeenCalledTimes(1);
+    expect(ends).toEqual(['ended']);
+  });
+
   it('and a ticket that was on its way then opens nothing', async () => {
     await onAir();
     let answer!: (value: LiveTicketAnswer) => void;
