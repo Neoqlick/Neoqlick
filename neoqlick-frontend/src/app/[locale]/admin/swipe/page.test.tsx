@@ -211,6 +211,35 @@ describe('the Swipe panel: photos are not approved before they are published', (
   });
 });
 
+describe('the report of a chat', () => {
+  it('says that a line shared a Live, instead of leaving it empty', async () => {
+    const who = { name: 'Ana', email: 'a@example.com', nickname: 'ana' };
+    const at = '2026-12-01T00:00:00Z';
+    api.reports = [
+      {
+        id: 'r3',
+        about: 'CHAT',
+        reason: 'HARASSMENT',
+        details: null,
+        createdAt: at,
+        status: 'OPEN',
+        photo: null,
+        flash: null,
+        transcript: [
+          { from: 'reporter', text: 'hello there', at },
+          { from: 'reported', text: '', at, liveShare: true },
+        ],
+        reporter: { ...who, id: 'u2', decided: 0, dismissed: 0 },
+        reported: { ...who, id: 'u1', suspended: false, reports: 1 },
+      },
+    ];
+    const out = await render('reports');
+    expect(out).toContain('hello there');
+    expect(out).toMatch(/AdminSwipe\.reported:<\/strong> <em>Swipe\.matches\.sharedLive<\/em>/);
+    expect(out.match(/sharedLive/g)).toHaveLength(1);
+  });
+});
+
 describe('the report queue shows the text of a reported answer as it was reported', () => {
   const answerReport = (extra: object) => ({
     id: 'r2',

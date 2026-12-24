@@ -103,6 +103,7 @@ describe('Flash: the reply in the chat (e2e)', () => {
         'createdAt',
         'flashReply',
         'id',
+        'liveShare',
         'mine',
         'text',
       ]);

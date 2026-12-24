@@ -2257,6 +2257,7 @@
       "lead": "Personas que te han dado like y a las que tú también.",
       "leadNoPhotos": "Hay match cuando os dais like las dos personas. Para que te vean, añade tus fotos en «Mi perfil».",
       "noMessages": "Aún no os habéis escrito",
+      "sharedLive": "Directo compartido",
       "you": "Tú",
       "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",
       "emptyTitle": "Todavía no tienes matches",
@@ -2287,6 +2288,13 @@
       "contactBlocked": "Aún no se pueden compartir teléfonos, correos, enlaces ni otras apps. Seguid hablando aquí: cada uno tiene que enviar al menos {count} mensajes.",
       "guard": "Por tu seguridad, hasta que cada uno haya enviado {count} mensajes no se pueden compartir teléfonos, correos, enlaces ni otras apps.",
       "flashReply": "Respuesta a un Flash",
+      "liveCard": {
+        "by": "Directo de {nickname}, ver",
+        "live": "DIRECTO",
+        "watch": "Ver",
+        "ended": "Directo terminado",
+        "unavailable": "Este directo no está disponible"
+      },
       "nowSafety": {
         "title": "Quedar desde Ahora",
         "body": "Avisa a alguien de dónde vas, queda en un lugar público, lleva el móvil con batería y márchate si algo no te cuadra.",
@@ -2780,6 +2788,20 @@
         "endQuestion": "¿Finalizar tu directo?",
         "endBody": "Terminará para todas las personas que lo están viendo.",
         "endCancel": "Seguir en directo"
+      },
+      "share": {
+        "more": "Más",
+        "title": "Compartir",
+        "share": "Compartir",
+        "report": "Denunciar",
+        "send": "Enviar",
+        "sent": "Enviado",
+        "sendTo": "Enviar a {nickname}",
+        "sentTo": "Enviado a {nickname}",
+        "sendError": "No se ha enviado. Inténtalo de nuevo.",
+        "showMore": "Ver más",
+        "empty": "Todavía no tienes matches",
+        "loadError": "No hemos podido cargar tus matches. Inténtalo de nuevo."
       },
       "viewer": {
         "connecting": "Conectando con el directo…",

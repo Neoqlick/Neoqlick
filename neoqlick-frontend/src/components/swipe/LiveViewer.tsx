@@ -29,6 +29,7 @@ import { LIVE_REPORT_WINDOW_MS, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { useScreenWakeLock } from '@/lib/wake-lock';
+import { LiveShareSheet } from './LiveShareSheet';
 import { ReportForm } from './ReportForm';
 import {
   LiveComments,
@@ -87,6 +88,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const [reporting, setReporting] = useState(false);
   /** The report's sheet in the room: it stays to say that the report was sent. */
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** "More" (Share and Report) and the share sheet it opens: one sheet at a time, with the report's. */
+  const [panel, setPanel] = useState<'more' | 'share' | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportBlock, setReportBlock] = useState(false);
   // The bell's polling and the app host's bar wait while a Live is on screen, not on its last notice.
@@ -113,7 +116,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const goingRef = useRef(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   /** An offer that comes while the report is open waits: the camera stays shut until it closes. */
-  const offerShown = stage.you === 'offered' && !sheetOpen;
+  const offerShown = stage.you === 'offered' && !sheetOpen && panel === null;
   const camera = useLiveCamera({
     enabled: over === null && (stage.you === 'guest' || offerShown),
     cast: () => watchRef.current,
@@ -501,6 +504,31 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
             onGo={handleGo}
             onCancel={handleBack}
           />
+        ) : panel !== null ? (
+          <LiveSheet
+            title={panel === 'share' ? t('share.title') : t('share.more')}
+            onClose={() => setPanel(null)}
+          >
+            {panel === 'share' ? (
+              <LiveShareSheet locale={locale} liveId={stream.id} blur={blur} />
+            ) : (
+              <div className={room.sheetActions}>
+                <Button variant="secondary" onClick={() => setPanel('share')}>
+                  {t('share.share')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setPanel(null);
+                    setReporting(true);
+                    setSheetOpen(true);
+                  }}
+                >
+                  {t('share.report')}
+                </Button>
+              </div>
+            )}
+          </LiveSheet>
         ) : sheetOpen ? (
           <LiveSheet title={t('viewer.report')} onClose={closeReport}>
             {reportError ? (
@@ -590,7 +618,21 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         >
           <Icon name={muted ? 'soundOff' : 'sound'} size="lg" />
         </Button>
-        {stream.mine ? null : (
+        {stream.mine ? null : stream.share && !guest ? (
+          // The API can share this Live in a chat: the report goes behind "More" with Share, so the
+          // row has the buttons it had. A guest on camera cannot share and keeps the report button.
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            onClick={() => setPanel('more')}
+            aria-haspopup="dialog"
+            aria-label={t('share.more')}
+            title={t('share.more')}
+          >
+            <Icon name="more" size="lg" />
+          </Button>
+        ) : (
           <Button
             variant="secondary"
             iconOnly

@@ -16,7 +16,7 @@ import {
   highlightSwipePhoto,
   moveSwipePhoto,
   getSwipeDeck,
-  listSwipeMessages,
+  readSwipeMessages,
   onboardSwipe,
   reportSwipe,
   requestSwipeTakedown,
@@ -34,6 +34,7 @@ import {
   type SwipeCard,
   type SwipeGender,
   type SwipeMessage,
+  type SwipeShareCard,
   type SwipeProfilePatch,
   type SwipeReportReason,
 } from '@/lib/api/swipe';
@@ -494,10 +495,12 @@ export async function blockPersonAction(input: {
 export async function messagesAction(
   matchId: string,
   after?: string,
-): Promise<{ ok: true; items: SwipeMessage[] } | { ok: false; gone: boolean }> {
+): Promise<
+  { ok: true; items: SwipeMessage[]; cards?: SwipeShareCard[] } | { ok: false; gone: boolean }
+> {
   if (!UUID.test(matchId)) return { ok: false, gone: true };
   try {
-    return { ok: true, items: await listSwipeMessages(matchId, after) };
+    return { ok: true, ...(await readSwipeMessages(matchId, after)) };
   } catch (error) {
     return { ok: false, gone: isApiError(error) && error.status === 404 };
   }

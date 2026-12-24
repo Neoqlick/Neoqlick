@@ -44,6 +44,7 @@ import type { StartLiveInput } from './swipe-live.schemas.js';
 import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
 import { SFU_SILENCE_MS } from './swipe-live-sfu.rules.js';
 import { SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import { shareCardState, type ShareFacts } from './swipe-live-share.rules.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { LiveAfterReport } from './swipe-emails.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
@@ -68,7 +69,22 @@ export interface LiveCardView {
     verified: boolean;
     photoId: string | null;
   };
+  /** The Live can be shared in a chat: a page that reads this shows "Share". */
+  share: true;
 }
+
+/** What a chat's card says of a shared Live to the person who reads it (the states are in `swipe-live-share.rules.ts`). */
+export type ShareCardView =
+  | {
+      state: 'live';
+      live: {
+        id: string;
+        title: string;
+        host: { nickname: string; verified: boolean; photoId: string | null };
+      };
+    }
+  | { state: 'ended'; live: { host: { nickname: string } } }
+  | { state: 'unavailable' };
 
 export interface LiveTicketView {
   ticket: string;
@@ -182,6 +198,7 @@ const toCard = (row: LiveRowWithHost, viewerId: string, fromMatch: boolean): Liv
     verified: row.host.adultVerification?.status === 'APPROVED',
     photoId: row.host.swipePhotos[0]?.id ?? null,
   },
+  share: true,
 });
 
 const notFound = () => new NotFoundException('Live stream not found');
@@ -608,6 +625,69 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       if (visible) found.set(stream.hostId, stream.id);
     }
     return found;
+  }
+
+  /**
+   * The cards of the Lives shared in a chat, for the person who reads it now, by Live id; a Live
+   * that is not found (its row is gone) is `unavailable`. The rule is the Lives list's
+   * (`liveVisibility`) and the room's memory of who was removed, read for all of them with a
+   * handful of reads whatever their number: the Lives, the hosts' standing, the blocks, the matches
+   * and the durable kicks.
+   */
+  async shareCards(
+    readerId: string,
+    liveIds: readonly string[],
+    now = new Date(),
+  ): Promise<Map<string, ShareCardView>> {
+    const ids = [...new Set(liveIds)];
+    const cards = new Map<string, ShareCardView>();
+    if (ids.length === 0) return cards;
+    const streams = await this.repository.findForShare(ids);
+    const hostIds = [...new Set(streams.map((stream) => stream.hostId))];
+    const [allowed, blocked, matched, kickedOnSfu] = await Promise.all([
+      this.repository.allowedHosts(hostIds, now),
+      this.repository.blockedAmong(readerId, hostIds),
+      this.repository.matchedAmong(readerId, hostIds),
+      this.sfu.kickedAmong(
+        readerId,
+        streams.filter((stream) => stream.sfuRoom).map((stream) => stream.id),
+      ),
+    ]);
+    const byId = new Map(streams.map((stream) => [stream.id, stream]));
+    for (const id of ids) {
+      const stream = byId.get(id) ?? null;
+      const facts: ShareFacts = {
+        stream,
+        hostAllowed: stream !== null && allowed.has(stream.hostId),
+        blocked: stream !== null && blocked.has(stream.hostId),
+        matched: stream !== null && matched.has(stream.hostId),
+        removed: stream !== null && (this.wasKicked(id, readerId) || kickedOnSfu.has(id)),
+      };
+      const state = shareCardState(readerId, facts);
+      const nickname = stream?.host.swipeProfile?.nickname ?? '—';
+      if (!stream || state === 'unavailable') cards.set(id, { state: 'unavailable' });
+      else if (state === 'ended') cards.set(id, { state, live: { host: { nickname } } });
+      else {
+        cards.set(id, {
+          state,
+          live: {
+            id,
+            title: stream.title,
+            host: {
+              nickname,
+              verified: stream.host.adultVerification?.status === 'APPROVED',
+              photoId: stream.host.swipePhotos[0]?.id ?? null,
+            },
+          },
+        });
+      }
+    }
+    return cards;
+  }
+
+  /** Whether this person may share this Live now: its card, for them, is `live`. */
+  async mayShare(userId: string, liveId: string, now = new Date()): Promise<boolean> {
+    return (await this.shareCards(userId, [liveId], now)).get(liveId)?.state === 'live';
   }
 
   /**

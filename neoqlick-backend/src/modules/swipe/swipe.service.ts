@@ -38,7 +38,7 @@ import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
 import { SwipeArchiveRepository } from './swipe-archive.repository.js';
 import { SwipeHighlightRepository } from './swipe-highlight.repository.js';
 import { circleViewerOf } from './swipe-flash.viewable.js';
-import { SwipeLiveService } from './swipe-live.service.js';
+import { SwipeLiveService, type ShareCardView } from './swipe-live.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import {
@@ -336,7 +336,8 @@ export interface MatchView {
     /** The Live they have on air that I may see (the Lives list's rule), or null: the ring. */
     liveId: string | null;
   };
-  lastMessage: { text: string; mine: boolean; at: string } | null;
+  /** `liveShare`: the last message shared a Live (its `text` is empty). */
+  lastMessage: { text: string; mine: boolean; at: string; liveShare: boolean } | null;
   unread: number;
   /** Present while the 48-hour safety advice banner applies (matches created from Now). */
   safetyUntil: string | null;
@@ -350,6 +351,17 @@ export interface MessageView {
   createdAt: string;
   /** The message answered a Flash (the Flash itself is never named, and may be long gone). */
   flashReply: boolean;
+  /** The message shares a Live: its `text` is empty and its card is in `cards` of the page. */
+  liveShare: boolean;
+}
+
+/** The card of one shared Live, for the reader, as of this read. */
+export type MessageCard = { messageId: string } & ShareCardView;
+
+export interface MessagesPage {
+  items: MessageView[];
+  /** One for every share among the last 100 messages of the match, read again at every call. */
+  cards: MessageCard[];
 }
 
 export interface PhotoFile {
@@ -1335,7 +1347,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             liveId: lives.get(partner.id) ?? null,
           },
           lastMessage: last
-            ? { text: last.text, mine: last.senderId === userId, at: last.createdAt.toISOString() }
+            ? {
+                text: last.text,
+                mine: last.senderId === userId,
+                at: last.createdAt.toISOString(),
+                liveShare: last.liveShare,
+              }
             : null,
           unread: await this.repository.countMessagesFrom(match.id, partner.id, readAt),
           safetyUntil:
@@ -1370,17 +1387,57 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     matchId: string,
     after: string | undefined,
     now = new Date(),
-  ): Promise<MessageView[]> {
+  ): Promise<MessagesPage> {
     const { match } = await this.myMatch(userId, matchId);
     const items = await this.repository.messages(match.id, after ? new Date(after) : undefined);
     await this.repository.markRead(match, userId, now);
     await this.push.readMatch(userId, match.id, now);
-    return items.map((message) => ({
+    // The cards of the last 100 messages, every time: a page that only asks for what is new still
+    // learns that a Live it shows has ended. Without `after` the page is those 100 already.
+    const shares = after
+      ? await this.repository.recentShares(match.id)
+      : items.filter((message) => message.liveShare);
+    const cards = await this.cardsOf(userId, shares, now);
+    return {
+      items: items.map((message) => this.messageView(message, userId)),
+      cards,
+    };
+  }
+
+  private messageView(
+    message: {
+      id: string;
+      senderId: string;
+      text: string;
+      createdAt: Date;
+      flashReply: boolean;
+      liveShare: boolean;
+    },
+    userId: string,
+  ): MessageView {
+    return {
       id: message.id,
       mine: message.senderId === userId,
       text: message.text,
       createdAt: message.createdAt.toISOString(),
       flashReply: message.flashReply,
+      liveShare: message.liveShare,
+    };
+  }
+
+  /** The cards of these shares for the reader: a share whose Live's row is gone has no read to make. */
+  private async cardsOf(
+    userId: string,
+    shares: readonly { id: string; liveId: string | null }[],
+    now: Date,
+  ): Promise<MessageCard[]> {
+    const liveIds = shares.flatMap((share) => (share.liveId ? [share.liveId] : []));
+    const cards = await this.liveService.shareCards(userId, liveIds, now);
+    return shares.map((share) => ({
+      messageId: share.id,
+      ...((share.liveId ? cards.get(share.liveId) : undefined) ?? {
+        state: 'unavailable' as const,
+      }),
     }));
   }
 
@@ -1397,9 +1454,14 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     text: string,
     now = new Date(),
     reply?: { flashId: string },
+    share?: { liveId: string },
   ): Promise<MessageView> {
     await this.allowedProfile(userId, now);
     const { match, partnerId } = await this.myMatch(userId, matchId);
+    // A Live the sender cannot see, was removed from, or that is not on air: one 404, no cause.
+    if (share && !(await this.liveService.mayShare(userId, share.liveId, now))) {
+      throw new NotFoundException('Live stream not found');
+    }
     if (sharesContact(text)) {
       const counts = await this.repository.messageCounts(match.id);
       if (
@@ -1420,9 +1482,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         flashId: reply.flashId,
         check: (tx) => this.flashViews.replyVerdict(tx, userId, partnerId, reply.flashId),
       },
+      share?.liveId,
     );
     // Gone or blocked since it was opened.
     if (!message) throw new NotFoundException('Match not found');
+    if (message === 'LIVE_GONE') throw new NotFoundException('Live stream not found');
     if (message === 'FLASH_UNAVAILABLE') throw flashUnavailable();
     const key = `${match.id}:${partnerId}`;
     // The entry folds per match whatever happens; the push keeps its gap.
@@ -1438,13 +1502,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       { matchId: match.id },
       { now, push: pushIt },
     );
-    return {
-      id: message.id,
-      mine: true,
-      text: message.text,
-      createdAt: message.createdAt.toISOString(),
-      flashReply: message.flashReply,
-    };
+    return this.messageView(message, userId);
   }
 
   /** Ends a match: the chat is deleted for both. */
@@ -1561,7 +1619,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     let reportedId: string;
     let photoId: string | null = null;
     let hide = false;
-    let transcript: { from: 'reporter' | 'reported'; text: string; at: string }[] = [];
+    let transcript: {
+      from: 'reporter' | 'reported';
+      text: string;
+      at: string;
+      liveShare?: true;
+    }[] = [];
 
     if (input.photoId) {
       const photo = await this.repository.findPhoto(input.photoId);
@@ -1579,6 +1642,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           from: message.senderId === userId ? 'reporter' : 'reported',
           text: message.text,
           at: message.createdAt.toISOString(),
+          // A shared Live is marked, not left as an empty line.
+          ...(message.liveShare ? { liveShare: true as const } : {}),
         }),
       );
       await this.safety.block(userId, partnerId, 'SWIPE');
@@ -1687,6 +1752,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             message.senderId === input.reporterId ? ('reporter' as const) : ('reported' as const),
           text: message.text,
           at: message.createdAt.toISOString(),
+          ...(message.liveShare ? { liveShare: true as const } : {}),
         }))
       : [];
     const report = await this.repository.createReport({

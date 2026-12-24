@@ -1693,6 +1693,7 @@
       "lead": "Les personnes qui t’ont liké et que tu as likées.",
       "leadNoPhotos": "Un match a lieu quand deux personnes se plaisent. Pour être vu par les autres, ajoute tes photos dans « Mon profil ».",
       "noMessages": "Tu n’as pas encore écrit",
+      "sharedLive": "Direct partagé",
       "you": "Toi",
       "unread": "{count, plural, one {# nouveau message} other {# nouveaux messages}}",
       "emptyTitle": "Pas encore de matchs",
@@ -1723,6 +1724,13 @@
       "contactBlocked": "Les numéros de téléphone, e-mails, liens et autres applis ne peuvent pas encore être partagés. Continuez à parler ici : chacun de vous doit envoyer au moins {count} messages.",
       "guard": "Pour ta sécurité, les numéros de téléphone, e-mails, liens et autres applis ne peuvent pas être partagés tant que chacun de vous n’a pas envoyé {count} messages.",
       "flashReply": "Réponse à un Flash",
+      "liveCard": {
+        "by": "Direct de {nickname}, regarder",
+        "live": "DIRECT",
+        "watch": "Regarder",
+        "ended": "Direct terminé",
+        "unavailable": "Ce direct n’est pas disponible"
+      },
       "nowSafety": {
         "title": "Se retrouver depuis Maintenant",
         "body": "Dis à quelqu’un où tu vas, retrouvez-vous dans un lieu public, garde ton téléphone chargé et pars dès que quelque chose te semble anormal.",
@@ -2216,6 +2224,20 @@
         "endQuestion": "Terminer ton direct ?",
         "endBody": "Il s’arrêtera pour toutes les personnes qui le regardent.",
         "endCancel": "Continuer le direct"
+      },
+      "share": {
+        "more": "Plus",
+        "title": "Partager",
+        "share": "Partager",
+        "report": "Signaler",
+        "send": "Envoyer",
+        "sent": "Envoyé",
+        "sendTo": "Envoyer à {nickname}",
+        "sentTo": "Envoyé à {nickname}",
+        "sendError": "Non envoyé. Réessaie.",
+        "showMore": "Voir plus",
+        "empty": "Pas encore de matchs",
+        "loadError": "Impossible de charger tes matchs. Réessaie."
       },
       "viewer": {
         "connecting": "Connexion à la diffusion en direct…",

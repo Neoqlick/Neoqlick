@@ -7,11 +7,15 @@ const api = vi.hoisted(() => ({
   endLiveStream: vi.fn(),
   listLiveStreams: vi.fn(),
   reportSwipe: vi.fn(),
+  listSwipeMatches: vi.fn(),
+  shareLiveInChat: vi.fn(),
 }));
 vi.mock('@/lib/api/swipe-social', () => api);
 vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
   reportSwipe: api.reportSwipe,
+  listSwipeMatches: api.listSwipeMatches,
+  shareLiveInChat: api.shareLiveInChat,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next-intl/server', () => ({
@@ -21,7 +25,14 @@ vi.mock('next-intl/server', () => ({
       `${namespace}.${key}`,
 }));
 
-import { endLiveAction, liveTicketAction, reportLiveAction, startLiveAction } from './actions';
+import {
+  endLiveAction,
+  liveTicketAction,
+  reportLiveAction,
+  shareLiveAction,
+  shareTargetsAction,
+  startLiveAction,
+} from './actions';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const good = { title: 'Hola' };
@@ -220,5 +231,52 @@ describe('Live ticket and start answers of the API', () => {
       ok: false,
       message: 'Swipe.live.errors.unavailable',
     });
+  });
+});
+
+describe('sharing a Live in a chat', () => {
+  const MATCH = '22222222-2222-4222-8222-222222222222';
+
+  it('gives the share sheet each match as who and a face, and nothing else of the match', async () => {
+    api.listSwipeMatches.mockResolvedValue([
+      {
+        id: MATCH,
+        partner: { nickname: 'ana', verified: true, photoId: 'p1', bio: 'private', albumPhotos: 2 },
+        lastMessage: { text: 'secret', mine: true, at: 'x' },
+        unread: 3,
+      },
+      { id: ID, partner: { nickname: '', verified: false, photoId: null }, unread: 0 },
+    ]);
+    expect(await shareTargetsAction()).toEqual({
+      ok: true,
+      items: [{ id: MATCH, nickname: 'ana', verified: true, photoId: 'p1' }],
+    });
+  });
+
+  it('says it could not read the matches, never an empty list', async () => {
+    api.listSwipeMatches.mockRejectedValue(new ApiError(503));
+    expect(await shareTargetsAction()).toEqual({ ok: false });
+  });
+
+  it('sends the Live to the match with the ids and nothing else', async () => {
+    api.shareLiveInChat.mockResolvedValue({ id: 'm' });
+    expect(await shareLiveAction(MATCH, ID)).toEqual({ ok: true });
+    expect(api.shareLiveInChat).toHaveBeenCalledWith(MATCH, ID);
+  });
+
+  it.each([404, 400, 429, 503])('answers not sent when the API answers %i', async (status) => {
+    api.shareLiveInChat.mockRejectedValue(new ApiError(status));
+    expect(await shareLiveAction(MATCH, ID)).toEqual({ ok: false });
+  });
+
+  it.each([
+    [null, ID],
+    [MATCH, undefined],
+    ['x', ID],
+    [MATCH, '../y'],
+    [5, 6],
+  ])('calls nothing for ids that are not ids (%j, %j)', async (match, live) => {
+    expect(await shareLiveAction(match, live)).toEqual({ ok: false });
+    expect(api.shareLiveInChat).not.toHaveBeenCalled();
   });
 });

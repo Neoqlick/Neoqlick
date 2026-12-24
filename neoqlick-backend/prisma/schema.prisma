@@ -848,13 +848,19 @@ model SwipeMessage {
   flashId    String?  @map("flash_id") @db.Uuid
   /// Stays true after the Flash row is gone: the chat still says "Reply to a Flash".
   flashReply Boolean  @default(false) @map("flash_reply")
+  /// The Live this message shares (text is then empty); null once that Live's row is gone.
+  liveId     String?  @map("live_id") @db.Uuid
+  /// Stays true after the Live row is gone: the chat still says "Shared a Live".
+  liveShare  Boolean  @default(false) @map("live_share")
 
-  match  SwipeMatch  @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  sender User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  flash  SwipeFlash? @relation(fields: [flashId], references: [id], onDelete: SetNull)
+  match  SwipeMatch       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  flash  SwipeFlash?      @relation(fields: [flashId], references: [id], onDelete: SetNull)
+  live   SwipeLiveStream? @relation(fields: [liveId], references: [id], onDelete: SetNull)
 
   @@index([matchId, createdAt])
   @@index([flashId])
+  @@index([liveId])
   @@map("swipe_messages")
 }
 
@@ -1327,6 +1333,8 @@ model SwipeLiveStream {
   host       User                  @relation(fields: [hostId], references: [id], onDelete: Cascade)
   attendance SwipeLiveAttendance[]
   guests     SwipeLiveGuest[]
+  /// The chat messages that share this Live.
+  shares     SwipeMessage[]
 
   @@index([status, startedAt])
   @@index([hostId, status])

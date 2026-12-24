@@ -4,12 +4,13 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useRouter } from '@/i18n/navigation';
-import type { SwipeMessage } from '@/lib/api/swipe';
+import type { SwipeMessage, SwipeShareCard } from '@/lib/api/swipe';
 import { isSafetyActive } from '@/lib/swipe-now';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { LiveRingLink } from './LiveRingLink';
-import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES } from './logic';
+import { LiveShareCard } from './LiveShareCard';
+import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES, shareCardsOf } from './logic';
 import { ReportForm } from './ReportForm';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import styles from './Swipe.module.css';
@@ -32,10 +33,14 @@ type SwipeChatProps = {
   /** Same-tab link to Cruising's "Check on me" timer. */
   safetyTimerHref?: string;
   initial: SwipeMessage[];
+  /** The cards of the Lives shared in `initial` (none from an older API). */
+  initialCards?: SwipeShareCard[];
   loadAction: (
     matchId: string,
     after?: string,
-  ) => Promise<{ ok: true; items: SwipeMessage[] } | { ok: false; gone: boolean }>;
+  ) => Promise<
+    { ok: true; items: SwipeMessage[]; cards?: SwipeShareCard[] } | { ok: false; gone: boolean }
+  >;
   sendAction: (
     matchId: string,
     text: string,
@@ -68,6 +73,7 @@ export function SwipeChat({
   safetyUntil,
   safetyTimerHref,
   initial,
+  initialCards,
   loadAction,
   sendAction,
   endAction,
@@ -79,6 +85,7 @@ export function SwipeChat({
   const tl = useTranslations('Swipe.live');
   const router = useRouter();
   const [messages, setMessages] = useState(initial);
+  const [cards, setCards] = useState(() => shareCardsOf({}, initialCards));
   const [optimistic, setOptimistic] = useState<PendingMessage[]>([]);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +105,9 @@ export function SwipeChat({
       if (document.visibilityState !== 'visible') return;
       void loadAction(matchId, lastRef.current).then((result) => {
         if (result.ok) {
+          // The cards come with every read, also an empty one: a Live that ended shows it now. They
+          // change no message, so nothing here refreshes the page or moves the list.
+          setCards((current) => shareCardsOf(current, result.cards));
           if (result.items.length > 0)
             setMessages((current) => mergeMessages(current, result.items));
         } else if (result.gone) {
@@ -279,7 +289,11 @@ export function SwipeChat({
             {message.flashReply ? (
               <span className={styles.flashReplyTag}>{t('flashReply')}</span>
             ) : null}
-            <span className={styles.bubble}>{message.text}</span>
+            {message.liveShare ? (
+              <LiveShareCard locale={locale} card={cards[message.id]} blur={blur} />
+            ) : (
+              <span className={styles.bubble}>{message.text}</span>
+            )}
             <time className={styles.time} dateTime={message.createdAt}>
               {time(message.createdAt)}
             </time>

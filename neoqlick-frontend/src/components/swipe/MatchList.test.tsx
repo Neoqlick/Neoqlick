@@ -16,6 +16,7 @@ import { MatchList, type MatchLabels } from './MatchList';
 const labels: MatchLabels = {
   you: 'You',
   noMessages: 'None yet',
+  sharedLive: 'Shared a Live',
   verified: 'Verified',
   profile: 'Profile',
   album: (n) => `${n} private`,
@@ -63,6 +64,33 @@ describe('MatchList', () => {
       );
     expect(out(true)).toContain('loading="lazy"');
     expect(out(false)).not.toContain('loading=');
+  });
+
+  describe('the last message of a shared Live', () => {
+    const last = (lastMessage: unknown) =>
+      renderToStaticMarkup(
+        <MatchList
+          locale="en"
+          matches={[{ ...match('m1', 'ana'), lastMessage } as SwipeMatch]}
+          blur={false}
+          labels={labels}
+        />,
+      );
+
+    it('says "Shared a Live", never the empty text, and with "You:" when it is mine', () => {
+      const theirs = last({ text: '', mine: false, at: 'x', liveShare: true });
+      expect(theirs).toContain('<span>Shared a Live</span>');
+      expect(last({ text: '', mine: true, at: 'x', liveShare: true })).toContain(
+        'You: Shared a Live',
+      );
+    });
+
+    it('shows the text of any other message, also from an API that sends no liveShare', () => {
+      expect(last({ text: 'hola', mine: false, at: 'x' })).toContain('<span>hola</span>');
+      expect(last({ text: 'hola', mine: false, at: 'x', liveShare: false })).not.toContain(
+        'Shared a Live',
+      );
+    });
   });
 
   describe('a match who is live', () => {

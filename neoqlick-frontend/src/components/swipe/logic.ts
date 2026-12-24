@@ -1,4 +1,4 @@
-import type { SwipeCard, SwipeCardPhoto, SwipeMessage } from '@/lib/api/swipe';
+import type { SwipeCard, SwipeCardPhoto, SwipeMessage, SwipeShareCard } from '@/lib/api/swipe';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 
 /** Messages each person sends in a match before contact details can be shared (the API's). */
@@ -91,6 +91,21 @@ export function mergeMessages(current: SwipeMessage[], more: SwipeMessage[]): Sw
   return [...current, ...more.filter((message) => !known.has(message.id))].toSorted((a, b) =>
     a.createdAt.localeCompare(b.createdAt),
   );
+}
+
+/**
+ * The cards of shared Lives by message, as the last read brought them. Every read carries those of
+ * the last 100 messages, so a share it leaves out is older than that: it has no card any more, and
+ * the chat paints it as not available. A read that says nothing of
+ * cards changes nothing.
+ */
+export function shareCardsOf(
+  current: Record<string, SwipeShareCard>,
+  read: readonly SwipeShareCard[] | undefined,
+): Record<string, SwipeShareCard> {
+  // The same object when there were none and there are none: nothing to draw again.
+  if (!read || (read.length === 0 && Object.keys(current).length === 0)) return current;
+  return Object.fromEntries(read.map((card) => [card.messageId, card]));
 }
 
 /** Pixels a press may move and still be a tap: the same finger that did not drag the card. */

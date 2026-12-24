@@ -57,7 +57,7 @@ type Verified = { adultVerification: { status: AdultVerificationStatus } | null 
 export type MatchWithPeople = SwipeMatch & {
   userA: { id: string; swipeProfile: PartnerProfile | null } & Verified;
   userB: { id: string; swipeProfile: PartnerProfile | null } & Verified;
-  messages: { text: string; senderId: string; createdAt: Date }[];
+  messages: { text: string; senderId: string; createdAt: Date; liveShare: boolean }[];
 };
 
 export interface PartnerProfile {
@@ -865,7 +865,7 @@ export class SwipeRepository implements AdultAppStore {
         messages: {
           orderBy: { createdAt: 'desc' },
           take: 1,
-          select: { text: true, senderId: true, createdAt: true },
+          select: { text: true, senderId: true, createdAt: true, liveShare: true },
         },
       },
     });
@@ -907,6 +907,20 @@ export class SwipeRepository implements AdultAppStore {
     return last.toReversed();
   }
 
+  /** The Lives shared in the last 100 messages (oldest first): the cards are made for these. */
+  async recentShares(matchId: string): Promise<{ id: string; liveId: string | null }[]> {
+    const last = await this.prisma.swipeMessage.findMany({
+      where: { matchId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: { id: true, liveId: true, liveShare: true },
+    });
+    return last
+      .filter((row) => row.liveShare)
+      .map((row) => ({ id: row.id, liveId: row.liveId }))
+      .toReversed();
+  }
+
   lastMessages(matchId: string, take: number) {
     return this.prisma.swipeMessage
       .findMany({ where: { matchId }, orderBy: { createdAt: 'desc' }, take })
@@ -923,7 +937,8 @@ export class SwipeRepository implements AdultAppStore {
     text: string,
     now: Date,
     reply?: { flashId: string; check: (tx: Prisma.TransactionClient) => Promise<FlashVerdict> },
-  ): Promise<SwipeMessage | null | 'FLASH_UNAVAILABLE'> {
+    liveId?: string,
+  ): Promise<SwipeMessage | null | 'FLASH_UNAVAILABLE' | 'LIVE_GONE'> {
     const readField = match.userAId === senderId ? { readAAt: now } : { readBAt: now };
     return this.prisma.$transaction(
       async (tx) => {
@@ -936,6 +951,10 @@ export class SwipeRepository implements AdultAppStore {
         const alive = await tx.swipeMatch.count({ where: { id: match.id } });
         if (alive === 0) return null;
         if (verdict === 'UNAVAILABLE') return 'FLASH_UNAVAILABLE';
+        // A shared Live that ended its row meanwhile (its host's account went): no dangling id.
+        if (liveId && (await tx.swipeLiveStream.count({ where: { id: liveId } })) === 0) {
+          return 'LIVE_GONE';
+        }
         const message = await tx.swipeMessage.create({
           data: {
             matchId: match.id,
@@ -943,6 +962,7 @@ export class SwipeRepository implements AdultAppStore {
             text,
             createdAt: now,
             ...(reply ? { flashId: reply.flashId, flashReply: true } : {}),
+            ...(liveId ? { liveId, liveShare: true } : {}),
           },
         });
         await tx.swipeMatch.update({
@@ -955,11 +975,11 @@ export class SwipeRepository implements AdultAppStore {
     );
   }
 
-  /** Messages each person has sent in a match. */
+  /** Messages each person has written in a match: a shared Live is a card, not something written. */
   async messageCounts(matchId: string): Promise<Map<string, number>> {
     const rows = await this.prisma.swipeMessage.groupBy({
       by: ['senderId'],
-      where: { matchId },
+      where: { matchId, liveShare: false },
       _count: { _all: true },
     });
     return new Map(rows.map((row) => [row.senderId, row._count._all]));

@@ -189,3 +189,26 @@ describe('Hidden words in Swipe’s texts', () => {
     expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('19 de diciembre de 2026');
   });
 });
+
+describe('A Live shared in a chat, in Swipe’s privacy text', () => {
+  const shared = {
+    en: 'A Live you share in a chat is a card kept like any message, and it never shows who is watching.',
+    es: 'Un Directo que compartes en un chat es una tarjeta que se guarda como cualquier mensaje y nunca muestra quién lo está viendo.',
+    fr: 'Un Direct que tu partages dans une conversation est une carte conservée comme n’importe quel message, et elle n’indique jamais qui regarde.',
+    de: 'Eine Live-Übertragung, die du in einem Chat teilst, ist eine Karte, die wie jede Nachricht gespeichert wird; sie zeigt nie, wer zuschaut.',
+    it: 'Una Diretta che condividi in una chat è una scheda conservata come qualsiasi messaggio e non mostra mai chi sta guardando.',
+    pt: 'Um direto que partilhas numa conversa é um cartão guardado como qualquer mensagem e nunca mostra quem está a ver.',
+    'pt-br':
+      'Uma Live que você compartilha em uma conversa é um cartão guardado como qualquer mensagem e nunca mostra quem está assistindo.',
+  } as const;
+
+  it.each(Object.keys(shared) as (keyof typeof shared)[])(
+    'says it once in %s, in the privacy text and not in the rules',
+    (locale) => {
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      expect(policy.split(shared[locale])).toHaveLength(2);
+      expect(terms).not.toContain(shared[locale]);
+    },
+  );
+});

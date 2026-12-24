@@ -1693,6 +1693,7 @@
       "lead": "Le persone a cui sei piaciuto/a e che sono piaciute a te.",
       "leadNoPhotos": "Un match avviene quando due persone si piacciono. Per essere viste dagli altri, aggiungi le tue foto in «Il mio profilo».",
       "noMessages": "Non hai ancora scritto",
+      "sharedLive": "Diretta condivisa",
       "you": "Tu",
       "unread": "{count, plural, one {# nuovo messaggio} other {# nuovi messaggi}}",
       "emptyTitle": "Ancora nessun match",
@@ -1723,6 +1724,13 @@
       "contactBlocked": "Numeri di telefono, e-mail, link e altre app non si possono ancora condividere. Continuate a parlare qui: ciascuno di voi deve inviare almeno {count} messaggi.",
       "guard": "Per la tua sicurezza, numeri di telefono, e-mail, link e altre app non si possono condividere finché ciascuno di voi non ha inviato {count} messaggi.",
       "flashReply": "Rispondi a un Flash",
+      "liveCard": {
+        "by": "Diretta di {nickname}, guarda",
+        "live": "DIRETTA",
+        "watch": "Guarda",
+        "ended": "Diretta terminata",
+        "unavailable": "Questa diretta non è disponibile"
+      },
       "nowSafety": {
         "title": "Incontrarsi da «Adesso»",
         "body": "Dì a qualcuno dove stai andando, incontratevi in un luogo pubblico, tieni il telefono carico e vai via ogni volta che qualcosa non ti convince.",
@@ -2216,6 +2224,20 @@
         "endQuestion": "Terminare la tua diretta?",
         "endBody": "Finirà per tutte le persone che la stanno guardando.",
         "endCancel": "Continua la diretta"
+      },
+      "share": {
+        "more": "Altro",
+        "title": "Condividi",
+        "share": "Condividi",
+        "report": "Segnala",
+        "send": "Invia",
+        "sent": "Inviata",
+        "sendTo": "Invia a {nickname}",
+        "sentTo": "Inviata a {nickname}",
+        "sendError": "Non inviata. Riprova.",
+        "showMore": "Mostra altro",
+        "empty": "Ancora nessun match",
+        "loadError": "Non siamo riusciti a caricare i tuoi match. Riprova."
       },
       "viewer": {
         "connecting": "Connessione alla diretta…",

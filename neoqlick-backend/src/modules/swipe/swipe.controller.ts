@@ -102,6 +102,7 @@ import {
   type CardView,
   type MatchView,
   type SwipeStats,
+  type MessagesPage,
   type MessageView,
   type MyPhotoView,
   type PersonView,
@@ -606,19 +607,21 @@ export class SwipeController {
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
     @Query({ schema: messagesQuerySchema }) query: MessagesQuery,
-  ): Promise<{ items: MessageView[] }> {
-    return { items: await this.swipe.messages(user.id, params.id, query.after) };
+  ): Promise<MessagesPage> {
+    return this.swipe.messages(user.id, params.id, query.after);
   }
 
   @Post('matches/:id/messages')
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  // A brake on scripts: a person sending a Live to each match of a page of 30 never meets it.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async sendMessage(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: messageSchema }) body: MessageInput,
   ): Promise<MessageView> {
     const reply = body.flashId ? { flashId: body.flashId } : undefined;
-    return this.swipe.sendMessage(user.id, params.id, body.text, new Date(), reply);
+    const share = body.liveId ? { liveId: body.liveId } : undefined;
+    return this.swipe.sendMessage(user.id, params.id, body.text ?? '', new Date(), reply, share);
   }
 
   @Delete('matches/:id')

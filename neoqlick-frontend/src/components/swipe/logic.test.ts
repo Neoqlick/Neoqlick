@@ -10,6 +10,7 @@ import {
   isProfileTap,
   mergeCards,
   mergeMessages,
+  shareCardsOf,
   photoKeyStep,
   restoreCard,
   sameCard,
@@ -133,6 +134,31 @@ describe('swipe chat', () => {
       message('2', '2026-11-08T10:01:00.000Z'),
     ]);
     expect(merged.map((item) => item.id)).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('the cards of the Lives shared in a chat', () => {
+  const live = {
+    messageId: 's1',
+    state: 'live',
+    live: { id: 'L', host: { nickname: 'a' } },
+  } as const;
+  const ended = { messageId: 's1', state: 'ended', live: { host: { nickname: 'a' } } } as const;
+  const other = { messageId: 's2', state: 'unavailable' } as const;
+
+  it('are those of the last read: a share it leaves out is too old to have one', () => {
+    const known = shareCardsOf({}, [live as never, other]);
+    expect(known).toEqual({ s1: live, s2: other });
+    expect(shareCardsOf(known, [ended])).toEqual({ s1: ended });
+    expect(shareCardsOf(known, [])).toEqual({});
+    expect(known.s1).toBe(live);
+  });
+
+  it('stay as they were, the same object, for a read with nothing to say of them', () => {
+    const none = {};
+    expect(shareCardsOf(none, [])).toBe(none);
+    const known = { s1: live as never };
+    expect(shareCardsOf(known, undefined)).toBe(known);
   });
 });
 

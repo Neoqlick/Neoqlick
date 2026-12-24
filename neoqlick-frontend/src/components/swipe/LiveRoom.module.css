@@ -858,6 +858,13 @@ button.heartButton[data-pulse] {
   gap: var(--space-3);
 }
 
+.sheetTools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .sheetTitle {
   margin: 0;
   font-family: var(--font-family-display);
