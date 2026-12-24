@@ -5,13 +5,22 @@ const state = vi.hoisted(() => ({
   canUpload: true,
   photos: [] as Array<{ status: string; inAlbum: boolean }> | null,
   shown: [] as Array<{ hasPhotos: boolean }>,
-  tray: null as null | { people: unknown[]; mine: { live: number } },
+  tray: null as null | { people: unknown[]; mine: { live: number; photoId?: string | null } },
   mine: [] as Array<{ id: string; status: string; expiresAt: string }>,
   mineCalls: 0,
-  trays: [] as Array<{ ownFlashId: string | null; base: string; blur: boolean }>,
+  trays: [] as Array<{
+    ownFlashId: string | null;
+    base: string;
+    blur: boolean;
+    lives: Array<{ id: string }>;
+    tray: { people: unknown[]; mine: { live: number; photoId: string | null } };
+  }>,
   webapp: null as string | null,
+  lives: [] as Array<{ id: string }> | null,
+  liveCalls: 0,
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
 }));
@@ -29,7 +38,11 @@ vi.mock('@/lib/api/swipe-social', () => ({
     if (state.tray === null) throw new Error('down');
     return state.tray;
   },
-  listLiveStreams: async () => [],
+  listLiveStreams: async () => {
+    state.liveCalls += 1;
+    if (state.lives === null) throw new Error('down');
+    return state.lives;
+  },
   listMyFlashes: async () => {
     state.mineCalls += 1;
     return state.mine;
@@ -37,7 +50,13 @@ vi.mock('@/lib/api/swipe-social', () => ({
 }));
 vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => state.webapp }));
 vi.mock('@/components/swipe/FlashTray', () => ({
-  FlashTray: (props: { ownFlashId: string | null; base: string; blur: boolean }) => {
+  FlashTray: (props: {
+    ownFlashId: string | null;
+    base: string;
+    blur: boolean;
+    lives: Array<{ id: string }>;
+    tray: { people: unknown[]; mine: { live: number; photoId: string | null } };
+  }) => {
     state.trays.push(props);
     return null;
   },
@@ -74,6 +93,8 @@ beforeEach(() => {
   state.mineCalls = 0;
   state.trays.length = 0;
   state.webapp = null;
+  state.lives = [];
+  state.liveCalls = 0;
 });
 
 describe('Swipe deck: "share yours" goes by having a LIVE photo', () => {
@@ -128,5 +149,43 @@ describe('Swipe deck: the Flash tray', () => {
     state.webapp = 'swipe';
     await render();
     expect(state.trays[0]!.base).toBe('/en');
+  });
+
+  it('gives the tray the people who are live, read on the server, and draws no row of its own', async () => {
+    state.tray = { people: [], mine: { live: 0, photoId: null } };
+    state.lives = [{ id: 'L1' }, { id: 'L2' }];
+    const html = await render();
+    expect(state.liveCalls).toBe(1);
+    expect(state.trays[0]!.lives).toEqual([{ id: 'L1' }, { id: 'L2' }]);
+    expect(html).not.toContain('ringsNav');
+  });
+
+  it('still shows the people who are live when the Flash tray cannot be read', async () => {
+    state.tray = null;
+    state.lives = [{ id: 'L1' }];
+    await render();
+    expect(state.trays).toHaveLength(1);
+    expect(state.trays[0]!.lives).toEqual([{ id: 'L1' }]);
+    expect(state.trays[0]!.tray).toEqual({
+      people: [],
+      mine: { photoId: null, nickname: null, live: 0 },
+    });
+  });
+
+  it('shows no row when neither can be read or both are empty, and the deck stays', async () => {
+    state.tray = null;
+    state.lives = null;
+    await render();
+    state.lives = [];
+    await render();
+    expect(state.trays).toHaveLength(0);
+    expect(state.shown.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the Flash tray when the list of Lives fails', async () => {
+    state.tray = { people: [], mine: { live: 0, photoId: null } };
+    state.lives = null;
+    await render();
+    expect(state.trays[0]!.lives).toEqual([]);
   });
 });

@@ -31,6 +31,18 @@ describe('the page an incoming call opens', () => {
   });
 });
 
+describe('the page the start of a Live opens', () => {
+  it('is that Live, or the list of Lives with no usable id', () => {
+    expect(pushUrl('SWIPE', 'LIVE_STARTED', 'es', { liveId: TIE })).toBe(`/es/live/${TIE}`);
+    expect(pushUrl('SWIPE', 'LIVE_STARTED', 'es', { liveId: TIE }, true)).toBe(
+      `/es/swipe/live/${TIE}`,
+    );
+    expect(pushUrl('SWIPE', 'LIVE_STARTED', 'en', null)).toBe('/en/live');
+    expect(pushUrl('SWIPE', 'LIVE_STARTED', 'en', { liveId: '../../x' })).toBe('/en/live');
+    expect(pushUrl('SWIPE', 'MATCH', 'en', { liveId: TIE })).toBe('/en/matches');
+  });
+});
+
 describe('the page a push opens on the app host', () => {
   it("has the app's folder, because the three apps repeat names, and is the same page", () => {
     expect(pushUrl('SWIPE', 'MATCH', 'es', null, true)).toBe('/es/swipe/matches');

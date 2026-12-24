@@ -1971,6 +1971,7 @@
       "tray": {
         "label": "Flashes",
         "yours": "Seu Flash",
+        "yoursLive": "Sua live",
         "live": "No ar",
         "add": "Adicionar um Flash",
         "member": "Membro",
@@ -2156,6 +2157,7 @@
       "refresh": "Atualizar",
       "empty": "Ninguém está transmitindo ao vivo agora. Seja o primeiro a entrar ao vivo.",
       "liveBadge": "AO VIVO",
+      "ringLabel": "{name} está ao vivo, assistir",
       "viewersCount": "{count} assistindo",
       "backToDirectory": "Voltar para as Lives",
       "noRecordingHint": "Só ao vivo: o vídeo e o áudio nunca são gravados nem armazenados.",

@@ -131,7 +131,6 @@ const ALLOWED = new Set<string>([
   'components/swipe/FlashViewer.module.css | .warning | 20rem',
   'components/swipe/FlashViewer.module.css | .errorText | 20rem',
   'components/swipe/Live.module.css | .notice p | 36ch',
-  'components/swipe/Live.module.css | .ringName | 5.5rem',
   'components/videochat/VideochatRoom.module.css | .statusHint | 26rem',
   // Dialogs, drawers and cards that hold one task.
   'components/app/app.module.css | .replyPicker | 22rem',

@@ -124,11 +124,13 @@ export const CATALOGUE: readonly KindSpec[] = [
     data: z.strictObject({ matchId: id }),
   }),
   spec('SWIPE', 'LOVED', { limited: true, actor: 'required' }),
+  // A person you matched with went live: push on until the person turns it off, not urgent (quiet
+  // hours hold it) and counted by the person's own daily limit. One entry per Live.
   spec('SWIPE', 'LIVE_STARTED', {
-    pushDefault: false,
     limited: true,
     actor: 'required',
     data: z.strictObject({ liveId: id }),
+    group: (data) => (text(data.liveId) ? `live:${text(data.liveId)}` : null),
   }),
   spec('SWIPE', 'LIVE_REMINDER', {
     limited: true,

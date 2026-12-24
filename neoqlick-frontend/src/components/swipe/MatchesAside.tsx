@@ -26,6 +26,7 @@ export async function MatchesAside({ locale: raw, openId }: { locale: string; op
   const t = await getTranslations({ locale, namespace: 'Swipe.matches' });
   const tv = await getTranslations({ locale, namespace: 'Swipe' });
   const tp = await getTranslations({ locale, namespace: 'Swipe.profileView' });
+  const tl = await getTranslations({ locale, namespace: 'Swipe.live' });
   const labels = {
     you: t('you'),
     noMessages: t('noMessages'),
@@ -34,6 +35,8 @@ export async function MatchesAside({ locale: raw, openId }: { locale: string; op
     album: (count: number) => tv('album.matchHint', { count }),
     unread: (count: number) => t('unread', { count }),
     viewProfileOf: (nickname: string) => tp('viewProfileOf', { nickname }),
+    live: tl('liveBadge'),
+    liveOf: (nickname: string) => tl('ringLabel', { name: nickname }),
   };
 
   return (

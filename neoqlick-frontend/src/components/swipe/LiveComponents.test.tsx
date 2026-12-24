@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { isRecoverableLiveClose, LIVE_CAMERA, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { LiveDirectory } from './LiveDirectory';
-import { LiveRings } from './LiveRings';
 import { LiveStudio } from './LiveStudio';
 import { LiveViewer } from './LiveViewer';
 
@@ -49,15 +48,6 @@ describe('Swipe Live components', () => {
     expect(out).toContain('/en/swipe/img/p1');
   });
 
-  it('renders LiveRings for active streams on the deck', () => {
-    const out = renderToStaticMarkup(
-      <LiveRings locale="es" streams={[sampleStream]} blur={false} />,
-    );
-    expect(out).toContain('Luna_22');
-    expect(out).toContain('Swipe.live.liveBadge');
-    expect(out).toContain(`/swipe/live/${sampleStream.id}`);
-  });
-
   it('renders LiveStudio setup with the declaration by the button, no ticks and no audience', () => {
     const out = renderToStaticMarkup(
       <LiveStudio locale="en" nickname="Host_1" blur={false} startAction={noop} endAction={noop} />,
@@ -84,18 +74,13 @@ describe('Swipe Live components', () => {
     expect(out).toContain('Swipe.live.viewer.unmute');
   });
 
-  it('links own active stream in LiveDirectory and LiveRings to /swipe/live/go', () => {
+  it('links own active stream in LiveDirectory to /swipe/live/go', () => {
     const ownStream = { ...sampleStream, mine: true };
     const dirOut = renderToStaticMarkup(
       <LiveDirectory locale="es" initial={[ownStream]} blur={false} refreshAction={noop} />,
     );
-    const ringsOut = renderToStaticMarkup(
-      <LiveRings locale="es" streams={[ownStream]} blur={false} />,
-    );
     expect(dirOut).toContain('href="/swipe/live/go"');
     expect(dirOut).not.toContain(`/swipe/live/${ownStream.id}`);
-    expect(ringsOut).toContain('href="/swipe/live/go"');
-    expect(ringsOut).not.toContain(`/swipe/live/${ownStream.id}`);
   });
 
   it('shows recovery end button in LiveStudio when an active own stream already exists', () => {

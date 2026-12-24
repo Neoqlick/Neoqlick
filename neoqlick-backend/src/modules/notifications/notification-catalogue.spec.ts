@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AdultApp } from '../../generated/prisma/enums.js';
-import { CATALOGUE, kindSpec, kindsOf } from './notification-catalogue.js';
+import { CATALOGUE, effectiveChoice, kindSpec, kindsOf } from './notification-catalogue.js';
 
 const ID = '3f0c2a52-7b5e-4b1e-9d7b-0a2f6d6a7c11';
 
@@ -80,12 +80,7 @@ describe('the notification catalogue', () => {
     expect(never.filter((entry) => entry.limited)).toEqual([]);
     expect(
       CATALOGUE.filter((entry) => !entry.pushDefault).map((e) => `${e.app}:${e.kind}`),
-    ).toEqual([
-      'CRUISING:VISITS',
-      'SWIPE:LIVE_STARTED',
-      'VIDEOCHAT:WAITING',
-      'VIDEOCHAT:PEAK_TIME',
-    ]);
+    ).toEqual(['CRUISING:VISITS', 'VIDEOCHAT:WAITING', 'VIDEOCHAT:PEAK_TIME']);
     expect(CATALOGUE.filter((entry) => entry.mandatory).map((e) => e.kind)).toEqual([
       'SPOT_PUBLISHED',
       'SPOT_REJECTED',
@@ -165,6 +160,31 @@ describe('the notification catalogue', () => {
       }
     }
     expect(kindSpec('SWIPE', 'MISSED_CALL')?.app).toBe('SWIPE');
+  });
+
+  it('has LIVE_STARTED as the way in to a Live: push on, not urgent, limited by the person, one entry per Live', () => {
+    const started = kindSpec('SWIPE', 'LIVE_STARTED')!;
+    expect(started).toMatchObject({
+      pushDefault: true,
+      pushable: true,
+      urgent: false,
+      mandatory: false,
+      counted: false,
+      limited: true,
+      actor: 'required',
+    });
+    expect(effectiveChoice(started)).toEqual({ centre: true, push: true });
+    // A stored choice keeps its meaning.
+    expect(effectiveChoice(started, { centre: true, push: false })).toEqual({
+      centre: true,
+      push: false,
+    });
+    expect(started.group({ liveId: ID }, '2026-12-18')).toBe(`live:${ID}`);
+    expect(started.data.safeParse({ liveId: ID }).success).toBe(true);
+    // Ids only: no title, no name.
+    expect(started.data.safeParse({ liveId: ID, title: 'x' }).success).toBe(false);
+    expect(started.data.safeParse({ liveId: 'x' }).success).toBe(false);
+    expect(started.data.safeParse({}).success).toBe(false);
   });
 
   it('folds under the keys of today', () => {

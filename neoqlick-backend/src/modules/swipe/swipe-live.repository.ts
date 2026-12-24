@@ -179,6 +179,60 @@ export class SwipeLiveRepository {
     );
   }
 
+  /**
+   * Claims the announcement of a Live's start: one conditional write, so only the first caller gets
+   * the Live (a repeated event, a return of the host or a second process get null). Only a Live that
+   * is on air and runs on the SFU: a mesh row is never announced.
+   */
+  async claimStartNotified(
+    id: string,
+    now: Date,
+  ): Promise<{ hostId: string; audience: SwipeFlashAudience } | null> {
+    const rows = await this.prisma.$queryRaw<{ host_id: string; audience: SwipeFlashAudience }[]>`
+      UPDATE swipe_live_streams
+      SET start_notified_at = ${now}
+      WHERE id = ${id}::uuid
+        AND start_notified_at IS NULL
+        AND status = 'LIVE'
+        AND sfu_room IS NOT NULL
+      RETURNING host_id, audience
+    `;
+    const row = rows[0];
+    return row ? { hostId: row.host_id, audience: row.audience } : null;
+  }
+
+  /** The Live as it is now when it is still on air and its host is in good standing; else null. */
+  stillOnAir(
+    id: string,
+    now: Date,
+  ): Promise<{ hostId: string; audience: SwipeFlashAudience } | null> {
+    return this.prisma.swipeLiveStream.findFirst({
+      where: { id, status: 'LIVE', host: liveHostWhere(now) },
+      select: { hostId: true, audience: true },
+    });
+  }
+
+  /** A page of the host's matches, after `afterId` (the match's id), oldest id first. */
+  async matchesPage(
+    hostId: string,
+    afterId: string | null,
+    take: number,
+  ): Promise<{ id: string; partnerId: string }[]> {
+    const rows = await this.prisma.swipeMatch.findMany({
+      where: {
+        OR: [{ userAId: hostId }, { userBId: hostId }],
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take,
+      select: { id: true, userAId: true, userBId: true },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      partnerId: row.userAId === hostId ? row.userBId : row.userAId,
+    }));
+  }
+
   /** Whether the comments of a Live on air are open; `null` when it is not on air. */
   async commentsOnOf(id: string): Promise<boolean | null> {
     const row = await this.prisma.swipeLiveStream.findFirst({
@@ -297,6 +351,31 @@ export class SwipeLiveRepository {
     });
 
     return { streams, matchHostIds };
+  }
+
+  /** The Lives on air of these hosts (at most one each): the ring on avatars asks for a page at once. */
+  activeOfHosts(
+    hostIds: string[],
+  ): Promise<{ id: string; hostId: string; audience: SwipeFlashAudience }[]> {
+    return this.prisma.swipeLiveStream.findMany({
+      where: { status: 'LIVE', hostId: { in: hostIds } },
+      select: { id: true, hostId: true, audience: true },
+    });
+  }
+
+  /** Which of `ids` are matched with `userId`. */
+  async matchedAmong(userId: string, ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.swipeMatch.findMany({
+      where: {
+        OR: [
+          { userAId: userId, userBId: { in: ids } },
+          { userBId: userId, userAId: { in: ids } },
+        ],
+      },
+      select: { userAId: true, userBId: true },
+    });
+    return new Set(rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId)));
   }
 
   async isBlockedBetween(a: string, b: string): Promise<boolean> {

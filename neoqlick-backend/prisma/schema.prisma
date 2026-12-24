@@ -1293,19 +1293,22 @@ enum SwipeLiveStatus {
 
 /// A live broadcast inside Swipe (no video is recorded or stored).
 model SwipeLiveStream {
-  id          String             @id @default(uuid()) @db.Uuid
-  hostId      String             @map("host_id") @db.Uuid
-  title       String             @db.VarChar(80)
-  audience    SwipeFlashAudience @default(DECK)
-  status      SwipeLiveStatus    @default(LIVE)
-  viewerCount Int                @default(0) @map("viewer_count")
-  peakViewers Int                @default(0) @map("peak_viewers")
-  startedAt   DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
-  endedAt     DateTime?          @map("ended_at") @db.Timestamptz(3)
-  endReason   String?            @map("end_reason") @db.VarChar(300)
-  reviewedAt  DateTime?          @map("reviewed_at") @db.Timestamptz(3)
+  id              String             @id @default(uuid()) @db.Uuid
+  hostId          String             @map("host_id") @db.Uuid
+  title           String             @db.VarChar(80)
+  audience        SwipeFlashAudience @default(DECK)
+  status          SwipeLiveStatus    @default(LIVE)
+  viewerCount     Int                @default(0) @map("viewer_count")
+  peakViewers     Int                @default(0) @map("peak_viewers")
+  startedAt       DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt         DateTime?          @map("ended_at") @db.Timestamptz(3)
+  endReason       String?            @map("end_reason") @db.VarChar(300)
+  reviewedAt      DateTime?          @map("reviewed_at") @db.Timestamptz(3)
   /// Whether comments are open: the host's toggle, kept so a restart does not open what they closed.
-  commentsOn  Boolean            @default(true) @map("comments_on")
+  commentsOn      Boolean            @default(true) @map("comments_on")
+  /// When the matches of the host were told this Live started: claimed once, when the host's track first
+  /// goes on air (one conditional write), so a repeated webhook or a return never tells them again.
+  startNotifiedAt DateTime?          @map("start_notified_at") @db.Timestamptz(3)
 
   /// The SFU room (= the Live's id), set only when the start asked for the SFU; null: the mesh.
   sfuRoom      String?            @map("sfu_room") @db.VarChar(64)

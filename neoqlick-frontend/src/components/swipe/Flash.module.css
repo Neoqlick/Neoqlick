@@ -599,6 +599,24 @@
   box-shadow: none;
 }
 
+/* A person who is live: the ring is the Live's (red to violet), and LIVE says it in text. */
+.circleLive .circleRing {
+  background: linear-gradient(135deg, var(--danger), var(--color-accent), var(--color-brand));
+}
+
+.circleLiveTag {
+  padding: 0.1rem var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--color-white);
+  font-size: var(--text-2xs);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .circleAvatar {
   display: grid;
   place-items: center;
@@ -658,6 +676,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The name is what gets cut: the verified badge beside it stays whole. */
+.circleNameText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .circleMeta {

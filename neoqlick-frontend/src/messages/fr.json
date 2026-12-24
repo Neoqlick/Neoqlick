@@ -1971,6 +1971,7 @@
       "tray": {
         "label": "Flashes",
         "yours": "Ton Flash",
+        "yoursLive": "Ton direct",
         "live": "En ligne",
         "add": "Ajouter un Flash",
         "member": "Membre",
@@ -2156,6 +2157,7 @@
       "refresh": "Actualiser",
       "empty": "Personne ne diffuse en direct pour le moment. Sois le premier à passer en direct.",
       "liveBadge": "DIRECT",
+      "ringLabel": "{name} est en direct, regarder",
       "viewersCount": "{count} spectateurs",
       "backToDirectory": "Retour aux Directs",
       "noRecordingHint": "En direct uniquement : la vidéo et le son ne sont jamais enregistrés ni conservés.",

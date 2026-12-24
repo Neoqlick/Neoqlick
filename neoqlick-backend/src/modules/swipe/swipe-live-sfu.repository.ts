@@ -52,6 +52,8 @@ export interface ActiveSfuStream extends SfuStreamState {
   id: string;
   hostId: string;
   startedAt: Date;
+  /** When its start was announced to the host's matches; null: not yet. */
+  startNotifiedAt: Date | null;
 }
 
 export type AdmitResult =
@@ -313,7 +315,7 @@ export class SwipeLiveSfuRepository {
   async activeSfuStreams(): Promise<ActiveSfuStream[]> {
     const rows = await this.prisma.swipeLiveStream.findMany({
       where: { status: 'LIVE', sfuRoom: { not: null } },
-      select: { id: true, hostId: true, startedAt: true, ...STREAM_STATE },
+      select: { id: true, hostId: true, startedAt: true, startNotifiedAt: true, ...STREAM_STATE },
       take: 1000,
     });
     return rows.map((row) => ({
@@ -321,6 +323,7 @@ export class SwipeLiveSfuRepository {
       id: row.id,
       hostId: row.hostId,
       startedAt: row.startedAt,
+      startNotifiedAt: row.startNotifiedAt,
     }));
   }
 
@@ -328,10 +331,16 @@ export class SwipeLiveSfuRepository {
   async activeSfuStream(id: string): Promise<ActiveSfuStream | null> {
     const row = await this.prisma.swipeLiveStream.findFirst({
       where: { id, status: 'LIVE', sfuRoom: { not: null } },
-      select: { id: true, hostId: true, startedAt: true, ...STREAM_STATE },
+      select: { id: true, hostId: true, startedAt: true, startNotifiedAt: true, ...STREAM_STATE },
     });
     return row
-      ? { ...toState(row), id: row.id, hostId: row.hostId, startedAt: row.startedAt }
+      ? {
+          ...toState(row),
+          id: row.id,
+          hostId: row.hostId,
+          startedAt: row.startedAt,
+          startNotifiedAt: row.startNotifiedAt,
+        }
       : null;
   }
 

@@ -1072,6 +1072,7 @@ describe('My profile: the API (e2e)', () => {
       'gender',
       'highlights',
       'interests',
+      'liveId',
       'lovesYou',
       'matchId',
       'mine',

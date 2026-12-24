@@ -146,6 +146,18 @@
   gap: var(--space-2);
 }
 
+/* The name row of a live person: the small ringed face, then the name, which wraps and never overflows. */
+.nameRowLive {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.nameRowLive > .name {
+  min-width: 0;
+}
+
 .name {
   font-family: var(--font-family-display);
   font-size: var(--text-title-lg);

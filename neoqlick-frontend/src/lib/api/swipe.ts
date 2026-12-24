@@ -136,6 +136,8 @@ export type SwipeCard = {
   verified: boolean;
   /** They gave one of my photos a "love". */
   lovesYou: boolean;
+  /** Their Live while they are live and the viewer may see it (absent from an older API: no ring). */
+  liveId?: string | null;
 };
 
 /**
@@ -154,6 +156,8 @@ export type SwipePerson = {
   lovesYou: boolean;
   canVote: boolean;
   matchId: string | null;
+  /** Their Live while they are live and the viewer may see it (absent from an older API: no ring). */
+  liveId?: string | null;
   photos: SwipeCardPhoto[];
   /** The pinned photos of the album shelf, "Pinned photo" in the UI (absent from an older API). */
   highlights?: SwipeCardPhoto[];
@@ -176,6 +180,8 @@ export type SwipeMatch = {
     bio: string | null;
     verified: boolean;
     photoId: string | null;
+    /** Their Live while they are live and the viewer may see it (absent from an older API: no ring). */
+    liveId?: string | null;
     /** Live photos in their private album. */
     albumPhotos: number;
   };

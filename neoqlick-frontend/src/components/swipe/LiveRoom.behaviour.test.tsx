@@ -1157,6 +1157,51 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(text()).toContain('Swipe.live.errors.commentGone');
     });
 
+    it('clears that warning when the host taps Pin again, and shows it again if the room says so', async () => {
+      const ws = await hosting();
+      await say(ws, { type: 'comment', id: COMMENT_ID, from: ANA, text: 'Hola a todos' });
+      const line = [...container.querySelectorAll('li')].find((li) =>
+        li.textContent?.includes('Hola'),
+      )!;
+      await click(line.querySelector('button'));
+      await click(buttonWith('Swipe.live.pin'));
+      await say(ws, { type: 'error', code: 'COMMENT_GONE' });
+      expect(text()).toContain('Swipe.live.errors.commentGone');
+      await click(line.querySelector('button'));
+      await click(buttonWith('Swipe.live.pin'));
+      expect(sentOf(ws, 'pin')).toHaveLength(2);
+      expect(text()).not.toContain('Swipe.live.errors.commentGone');
+      await say(ws, { type: 'error', code: 'COMMENT_GONE' });
+      expect(text()).toContain('Swipe.live.errors.commentGone');
+    });
+
+    it('clears the warnings when the host sends a comment', async () => {
+      const ws = await hosting();
+      const type = async (value: string) => {
+        const input = commentBox() as HTMLInputElement;
+        await act(async () => {
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+          setter.call(input, value);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await act(async () => {
+          input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+      };
+      await say(ws, { type: 'error', code: 'COMMENT_GONE' });
+      expect(text()).toContain('Swipe.live.errors.commentGone');
+      await type('   ');
+      expect(sentOf(ws, 'comment')).toEqual([]);
+      expect(text()).toContain('Swipe.live.errors.commentGone');
+      await type('hola');
+      expect(sentOf(ws, 'comment')).toEqual([{ type: 'comment', text: 'hola' }]);
+      expect(text()).not.toContain('Swipe.live.errors.commentGone');
+      await say(ws, { type: 'error', code: 'CONTACT_BLOCKED' });
+      expect(text()).toContain('Swipe.live.errors.contactBlocked');
+      await type('adios');
+      expect(text()).not.toContain('Swipe.live.errors.contactBlocked');
+    });
+
     it('is not offered to the host by an API that does not say v: 2', async () => {
       const ws = await hosting({ v: undefined });
       await say(ws, { type: 'comment', id: COMMENT_ID, from: ANA, text: 'Hola a todos' });

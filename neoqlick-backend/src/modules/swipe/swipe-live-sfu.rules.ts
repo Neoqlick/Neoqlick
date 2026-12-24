@@ -131,6 +131,8 @@ export interface SfuDecision {
   deleteRoom?: boolean;
   /** Everyone in the room is gone (the room finished). */
   disconnectAll?: boolean;
+  /** The host's own track was published: the Live is on air with a picture (it may be announced). */
+  hostTrack?: true;
 }
 
 const ignore = (ignored: NonNullable<SfuDecision['ignored']>): SfuDecision => ({ ignored });
@@ -222,8 +224,8 @@ export function decideSfuEvent(
     }
     case 'track_published': {
       if (!isHost) return decision.adopt ? decision : ignore('noop');
-      if (stream.phase === 'ON_AIR') return { ...decision, stampStream: true };
-      return { ...decision, stampStream: true, phase: 'ON_AIR' };
+      if (stream.phase === 'ON_AIR') return { ...decision, stampStream: true, hostTrack: true };
+      return { ...decision, stampStream: true, phase: 'ON_AIR', hostTrack: true };
     }
     default:
       return decision.adopt ? decision : ignore('unhandled');

@@ -1971,6 +1971,7 @@
       "tray": {
         "label": "Flashes",
         "yours": "Dein Flash",
+        "yoursLive": "Dein Live",
         "live": "Online",
         "add": "Flash hinzufügen",
         "member": "Mitglied",
@@ -2156,6 +2157,7 @@
       "refresh": "Aktualisieren",
       "empty": "Gerade überträgt niemand live. Sei die erste Person, die live geht.",
       "liveBadge": "LIVE",
+      "ringLabel": "{name} ist live, ansehen",
       "viewersCount": "{count} sehen zu",
       "backToDirectory": "Zurück zu Live",
       "noRecordingHint": "Nur live: Video und Ton werden nie aufgezeichnet oder gespeichert.",

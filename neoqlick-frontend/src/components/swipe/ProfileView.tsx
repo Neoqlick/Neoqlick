@@ -6,6 +6,7 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { countryName } from '@/lib/cruising';
 import { photoFrame } from '@/lib/photo-frame';
 import { profileFacts } from '@/lib/swipe-profile';
+import { LiveRingLink } from './LiveRingLink';
 import { stepPhoto, type ProfileData } from './logic';
 import styles from './ProfileView.module.css';
 
@@ -60,6 +61,7 @@ export function ProfileView({
   const tp = useTranslations('Swipe.profileView');
   const tg = useTranslations('Swipe.genders');
   const ts = useTranslations('Swipe');
+  const tl = useTranslations('Swipe.live');
   const ti = useTranslations('Videochat.interests');
   const [ownIndex, setOwnIndex] = useState(0);
   const [ownRevealed, setOwnRevealed] = useState<string | null>(null);
@@ -150,10 +152,24 @@ export function ProfileView({
         </div>
       )}
       <div className={styles.info}>
-        <Heading id={headingId} className={styles.name}>
-          {person.nickname}
-          {person.verified ? <VerifiedBadge label={ts('verified')} /> : null}
-        </Heading>
+        <div className={person.liveId ? styles.nameRowLive : undefined}>
+          {person.liveId ? (
+            // Only while they are live, small, beside the name: nothing is put over the photo.
+            <LiveRingLink
+              locale={locale}
+              liveId={person.liveId}
+              photoId={photos[0]?.id ?? null}
+              name={person.nickname}
+              blur={blur}
+              label={tl('ringLabel', { name: person.nickname })}
+              size="2.25rem"
+            />
+          ) : null}
+          <Heading id={headingId} className={styles.name}>
+            {person.nickname}
+            {person.verified ? <VerifiedBadge label={ts('verified')} /> : null}
+          </Heading>
+        </div>
         {facts.length > 0 ? <p className={styles.facts}>{facts.join(' · ')}</p> : null}
         {alsoOn}
         {person.bio ? <p className={styles.bio}>{person.bio}</p> : null}

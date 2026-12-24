@@ -8,6 +8,7 @@ import type { SwipeMessage } from '@/lib/api/swipe';
 import { isSafetyActive } from '@/lib/swipe-now';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
+import { LiveRingLink } from './LiveRingLink';
 import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES } from './logic';
 import { ReportForm } from './ReportForm';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
@@ -21,6 +22,11 @@ type SwipeChatProps = {
   bio: string | null;
   /** The partner's verification photo was approved. */
   verified: boolean;
+  /** The partner's Live while they are live: their face gets the ring, as its own link to it. */
+  liveId?: string | null;
+  /** The partner's first live photo and the viewer's blur switch, for that face. */
+  photoId?: string | null;
+  blur?: boolean;
   /** Shown as a static safety card while in the future (48 hours on Now matches). */
   safetyUntil?: string | null;
   /** Same-tab link to Cruising's "Check on me" timer. */
@@ -56,6 +62,9 @@ export function SwipeChat({
   nickname,
   bio,
   verified,
+  liveId = null,
+  photoId = null,
+  blur = false,
   safetyUntil,
   safetyTimerHref,
   initial,
@@ -67,6 +76,7 @@ export function SwipeChat({
   const ownHost = useOwnHost();
   const t = useTranslations('Swipe.chat');
   const tv = useTranslations('Swipe');
+  const tl = useTranslations('Swipe.live');
   const router = useRouter();
   const [messages, setMessages] = useState(initial);
   const [optimistic, setOptimistic] = useState<PendingMessage[]>([]);
@@ -182,17 +192,32 @@ export function SwipeChat({
   return (
     <div className={styles.chat} data-tabbar-hidden>
       <div className={styles.chatHeader}>
-        <div>
-          <h1 className={styles.chatTitle}>
-            {nickname ? (
-              // A plain link, never prefetched: opening a profile is the person's own act.
-              <a href={swipeProfileHref(locale, nickname, ownHost)} className={styles.nameLink}>
-                {nickname}
-              </a>
-            ) : null}
-            {verified ? <VerifiedBadge label={tv('verified')} /> : null}
-          </h1>
-          {bio ? <p className={styles.hint}>{bio}</p> : null}
+        <div className={liveId ? styles.chatWho : undefined}>
+          {liveId ? (
+            // Beside the title's own link to the profile, never inside it.
+            <LiveRingLink
+              locale={locale}
+              liveId={liveId}
+              photoId={photoId}
+              name={nickname}
+              blur={blur}
+              label={tl('ringLabel', { name: nickname })}
+              tag={tl('liveBadge')}
+              size="3rem"
+            />
+          ) : null}
+          <div>
+            <h1 className={styles.chatTitle}>
+              {nickname ? (
+                // A plain link, never prefetched: opening a profile is the person's own act.
+                <a href={swipeProfileHref(locale, nickname, ownHost)} className={styles.nameLink}>
+                  {nickname}
+                </a>
+              ) : null}
+              {verified ? <VerifiedBadge label={tv('verified')} /> : null}
+            </h1>
+            {bio ? <p className={styles.hint}>{bio}</p> : null}
+          </div>
         </div>
         <div className={styles.matchActions}>
           <Button

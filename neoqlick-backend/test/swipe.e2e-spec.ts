@@ -293,6 +293,16 @@ describe('Swipe (e2e)', () => {
     expect(deck.body.items.map((card: { id: string }) => card.id)).toContain(anaPhoto.id);
     expect(deck.body.items.map((card: { id: string }) => card.id)).not.toContain(beaPhoto.id);
     expect(deck.body.items[0]).not.toHaveProperty('ownerId');
+    // Nobody is live: every card says so, with the field there (the ring on the card).
+    for (const card of deck.body.items as { liveId?: unknown }[]) expect(card.liveId).toBeNull();
+    // Ana goes live (a row is enough: the ring reads the Lives list's rule, not the media).
+    const anaLive = await prisma.swipeLiveStream.create({
+      data: { hostId: ana.id, title: 'Ana live', audience: 'DECK' },
+    });
+    const deckLive = await request(server()).get('/v1/swipe/deck').set(bea.auth).expect(200);
+    expect(
+      deckLive.body.items.find((card: { id: string }) => card.id === anaPhoto.id),
+    ).toMatchObject({ liveId: anaLive.id });
     // Ana has the badge, so her card carries it (the badge is the verification, never a condition).
     expect(deck.body.items.find((card: { id: string }) => card.id === anaPhoto.id)).toMatchObject({
       verified: true,
@@ -363,6 +373,27 @@ describe('Swipe (e2e)', () => {
       .expect(200);
     const withAlbum = await request(server()).get('/v1/swipe/matches').set(bea.auth).expect(200);
     expect(withAlbum.body.items[0].partner).toMatchObject({ albumPhotos: 1, photoId: anaPhoto.id });
+    // The match's avatar, and the person's page, carry the Live that the list would show Bea.
+    expect(withAlbum.body.items[0].partner.liveId).toBe(anaLive.id);
+    const listed = await request(server()).get('/v1/swipe/live').set(bea.auth).expect(200);
+    expect(listed.body.items.map((item: { id: string }) => item.id)).toContain(anaLive.id);
+    const page = await request(server())
+      .get(`/v1/swipe/people/${nick('Ana')}`)
+      .set(bea.auth)
+      .expect(200);
+    expect(page.body.liveId).toBe(anaLive.id);
+    // Once the Live ended nobody has a ring or a card for it.
+    await prisma.swipeLiveStream.update({
+      where: { id: anaLive.id },
+      data: { status: 'ENDED', endedAt: new Date() },
+    });
+    const ended = await request(server()).get('/v1/swipe/matches').set(bea.auth).expect(200);
+    expect(ended.body.items[0].partner.liveId).toBeNull();
+    const endedPage = await request(server())
+      .get(`/v1/swipe/people/${nick('Ana')}`)
+      .set(bea.auth)
+      .expect(200);
+    expect(endedPage.body.liveId).toBeNull();
 
     // Voted: no longer in the deck.
     const after = await request(server()).get('/v1/swipe/deck').set(bea.auth).expect(200);
