@@ -33,6 +33,7 @@ export function LiveShareSheet({
   blur: boolean;
 }) {
   const t = useTranslations('Swipe.live.share');
+  const tc = useTranslations('Common');
   const [targets, setTargets] = useState<ShareTarget[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState(SHARE_PAGE);
@@ -75,7 +76,7 @@ export function LiveShareSheet({
       </p>
     );
   }
-  if (targets === null) return null;
+  if (targets === null) return <output className={room.sheetText}>{tc('loading')}</output>;
   if (targets.length === 0) return <p className={room.sheetText}>{t('empty')}</p>;
 
   return (

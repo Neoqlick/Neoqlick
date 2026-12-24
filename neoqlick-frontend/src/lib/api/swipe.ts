@@ -298,7 +298,13 @@ export type AdminReport = {
   about?: 'PHOTO' | 'CHAT' | 'FLASH' | 'NOW' | 'LIVE';
   reason: SwipeReportReason;
   details: string | null;
-  transcript: Array<{ from: 'reporter' | 'reported'; text: string; at: string }>;
+  /** `liveShare`: the line shared a Live, and its text is empty. */
+  transcript: Array<{
+    from: 'reporter' | 'reported';
+    text: string;
+    at: string;
+    liveShare?: boolean;
+  }>;
   nowSnapshot?: NowReportSnapshot | null;
   liveSnapshot?: LiveReportSnapshot | null;
   status: 'OPEN' | 'DISMISSED' | 'ACTIONED';

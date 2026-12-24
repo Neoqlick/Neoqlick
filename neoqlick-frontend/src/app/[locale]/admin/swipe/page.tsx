@@ -82,6 +82,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const tr = await getTranslations({ locale, namespace: 'Swipe.report.reasons' });
+  const tm = await getTranslations({ locale, namespace: 'Swipe.matches' });
   const reasonText = await getAdultReasonText(locale);
   const query = await searchParams;
   const requested = firstParam(query.tab);
@@ -266,7 +267,8 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     {report.transcript.map((line) => (
                       <li key={`${line.at}-${line.text}`}>
                         <strong>{line.from === 'reporter' ? t('reporter') : t('reported')}:</strong>{' '}
-                        {line.text}
+                        {/* A shared Live is a card in the chat: its line has no text. */}
+                        {line.liveShare ? <em>{tm('sharedLive')}</em> : line.text}
                       </li>
                     ))}
                   </ol>

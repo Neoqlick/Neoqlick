@@ -10,7 +10,7 @@ import {
   isProfileTap,
   mergeCards,
   mergeMessages,
-  mergeShareCards,
+  shareCardsOf,
   photoKeyStep,
   restoreCard,
   sameCard,
@@ -146,16 +146,19 @@ describe('the cards of the Lives shared in a chat', () => {
   const ended = { messageId: 's1', state: 'ended', live: { host: { nickname: 'a' } } } as const;
   const other = { messageId: 's2', state: 'unavailable' } as const;
 
-  it('takes what a read brings in place of what it knew of the same message, and keeps the rest', () => {
-    const known = mergeShareCards({}, [live as never, other]);
-    expect(mergeShareCards(known, [ended])).toEqual({ s1: ended, s2: other });
+  it('are those of the last read: a share it leaves out is too old to have one', () => {
+    const known = shareCardsOf({}, [live as never, other]);
+    expect(known).toEqual({ s1: live, s2: other });
+    expect(shareCardsOf(known, [ended])).toEqual({ s1: ended });
+    expect(shareCardsOf(known, [])).toEqual({});
     expect(known.s1).toBe(live);
   });
 
-  it('changes nothing for a read with no cards, and returns the same object (no render)', () => {
+  it('stay as they were, the same object, for a read with nothing to say of them', () => {
+    const none = {};
+    expect(shareCardsOf(none, [])).toBe(none);
     const known = { s1: live as never };
-    expect(mergeShareCards(known, [])).toBe(known);
-    expect(mergeShareCards(known, undefined)).toBe(known);
+    expect(shareCardsOf(known, undefined)).toBe(known);
   });
 });
 

@@ -10,7 +10,7 @@ import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { LiveRingLink } from './LiveRingLink';
 import { LiveShareCard } from './LiveShareCard';
-import { mergeShareCards, mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES } from './logic';
+import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES, shareCardsOf } from './logic';
 import { ReportForm } from './ReportForm';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import styles from './Swipe.module.css';
@@ -85,7 +85,7 @@ export function SwipeChat({
   const tl = useTranslations('Swipe.live');
   const router = useRouter();
   const [messages, setMessages] = useState(initial);
-  const [cards, setCards] = useState(() => mergeShareCards({}, initialCards));
+  const [cards, setCards] = useState(() => shareCardsOf({}, initialCards));
   const [optimistic, setOptimistic] = useState<PendingMessage[]>([]);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +107,7 @@ export function SwipeChat({
         if (result.ok) {
           // The cards come with every read, also an empty one: a Live that ended shows it now. They
           // change no message, so nothing here refreshes the page or moves the list.
-          setCards((current) => mergeShareCards(current, result.cards));
+          setCards((current) => shareCardsOf(current, result.cards));
           if (result.items.length > 0)
             setMessages((current) => mergeMessages(current, result.items));
         } else if (result.gone) {

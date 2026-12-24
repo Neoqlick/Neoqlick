@@ -612,7 +612,8 @@ export class SwipeController {
   }
 
   @Post('matches/:id/messages')
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  // A brake on scripts: a person sending a Live to each match of a page of 30 never meets it.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async sendMessage(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,

@@ -93,15 +93,19 @@ export function mergeMessages(current: SwipeMessage[], more: SwipeMessage[]): Sw
   );
 }
 
-/** The cards of shared Lives by message: what a read brought replaces what was known of the same message, the rest stays. */
-export function mergeShareCards(
+/**
+ * The cards of shared Lives by message, as the last read brought them. Every read carries those of
+ * the last 100 messages, so a share it leaves out is older than that: it has no card any more, and
+ * the chat paints it as not available. A read that says nothing of
+ * cards changes nothing.
+ */
+export function shareCardsOf(
   current: Record<string, SwipeShareCard>,
-  more: readonly SwipeShareCard[] | undefined,
+  read: readonly SwipeShareCard[] | undefined,
 ): Record<string, SwipeShareCard> {
-  if (!more || more.length === 0) return current;
-  const next = { ...current };
-  for (const card of more) next[card.messageId] = card;
-  return next;
+  // The same object when there were none and there are none: nothing to draw again.
+  if (!read || (read.length === 0 && Object.keys(current).length === 0)) return current;
+  return Object.fromEntries(read.map((card) => [card.messageId, card]));
 }
 
 /** Pixels a press may move and still be a tap: the same finger that did not drag the card. */
