@@ -26,10 +26,14 @@ export type ScheduleApi = {
   update: (
     locale: string,
     id: string,
-    input: { title: string; startsAt: string },
+    input: { title: string; startsAt?: string },
   ) => Promise<ScheduleResult>;
   remove: (id: string) => Promise<{ ok: boolean }>;
 };
+
+/** The list and more of it, joined by id: a repeated one stays as it is in the list. */
+const join = (base: LiveSchedule[], more: LiveSchedule[]) =>
+  [...base, ...more.filter((one) => !base.some((have) => have.id === one.id))].sort(byTime);
 
 const byTime = (a: LiveSchedule, b: LiveSchedule) =>
   a.startsAt < b.startsAt ? -1 : a.startsAt > b.startsAt ? 1 : a.id < b.id ? -1 : 1;
@@ -73,13 +77,15 @@ export function LiveScheduleSheet({
       .mine()
       .then((page) => {
         if (gone.current) return;
-        if (page.ok) {
-          setItems([...page.items].sort(byTime));
-          setNext(page.next);
-        } else setItems([]);
+        // What was made while it was coming stays: the answer is joined to it, not put over it.
+        setItems((now) => join(now ?? [], page.ok ? page.items : []));
+        if (page.ok) setNext(page.next);
+        else setError(genericRef.current);
       })
       .catch(() => {
-        if (!gone.current) setItems([]);
+        if (gone.current) return;
+        setItems((now) => now ?? []);
+        setError(genericRef.current);
       });
     return () => {
       gone.current = true;
@@ -100,7 +106,10 @@ export function LiveScheduleSheet({
   }, [editing, items]);
 
   const instant = instantOfInput(when);
-  const problem = when ? timeProblem(instant) : null;
+  // Changing only the title leaves the time as it is: it is not asked for, so it can be saved with
+  // less than five minutes to go, and once the time has passed.
+  const timeChanged = !editing || when !== localInputValue(new Date(editing.startsAt));
+  const problem = when && timeChanged ? timeProblem(instant) : null;
   const ready = instant !== null && problem === null;
 
   async function more() {
@@ -110,7 +119,7 @@ export function LiveScheduleSheet({
       const page = await api.mine(next);
       if (gone.current) return;
       if (page.ok) {
-        setItems((now) => [...(now ?? []), ...page.items].sort(byTime));
+        setItems((now) => join(now ?? [], page.items));
         setNext(page.next);
       } else setError(genericRef.current);
     } catch {
@@ -160,13 +169,19 @@ export function LiveScheduleSheet({
     const startsAt = instant.toISOString();
     try {
       const result = editing
-        ? await api.update(locale, editing.id, { title: title.trim(), startsAt })
+        ? await api.update(locale, editing.id, {
+            title: title.trim(),
+            ...(timeChanged ? { startsAt } : {}),
+          })
         : await api.create(locale, { ...(title.trim() ? { title: title.trim() } : {}), startsAt });
       if (gone.current) return;
       if (result.ok) {
         const saved = result.item;
         setItems((now) =>
-          [...(now ?? []).filter((one) => one.id !== saved.id), saved].sort(byTime),
+          join(
+            (now ?? []).filter((one) => one.id !== saved.id),
+            [saved],
+          ),
         );
         // The new one is seen, the changed one gets the focus back.
         if (editing) stopEditing(saved.id);

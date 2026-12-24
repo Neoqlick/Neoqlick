@@ -81,8 +81,9 @@ test('a host schedules a Live, a second person sees it under "Coming up" and ask
     const more = hostPage.getByRole('dialog');
     await more.getByRole('button', { name: 'Programar un directo' }).click();
 
-    const sheet = hostPage.getByRole('dialog', { name: 'Programar un directo' });
-    await expect(sheet).toBeVisible();
+    // The dialog's name changes while one is changed, so it is found as the dialog.
+    const sheet = hostPage.getByRole('dialog');
+    await expect(sheet).toHaveAccessibleName('Programar un directo');
     await sheet.getByLabel('Título (opcional)').fill(title);
     await sheet.getByLabel('Fecha y hora').fill(fieldValue());
     // The time as it will be stored, in the host's own zone.
@@ -105,9 +106,10 @@ test('a host schedules a Live, a second person sees it under "Coming up" and ask
     // Changing one: only the two lines and two buttons, and "Volver" brings the list back.
     await own.getByRole('button').click();
     await sheet.getByRole('button', { name: /^Cambiar / }).click();
-    await expect(sheet.getByRole('heading', { name: 'Cambiar el directo' })).toBeVisible();
+    await expect(sheet).toHaveAccessibleName('Cambiar el directo');
     await expect(sheet.getByRole('listitem')).toHaveCount(0);
     await sheet.getByRole('button', { name: 'Volver' }).click();
+    await expect(sheet).toHaveAccessibleName('Programar un directo');
     await expect(own).toBeVisible();
     await expect(own.getByRole('button')).toBeFocused();
 

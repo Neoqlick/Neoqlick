@@ -362,6 +362,98 @@ describe('the "Schedule a Live" sheet', () => {
     expect(dialog().querySelector('li')).toBeNull();
   });
 
+  it('does not repeat a row that a later page brings again', async () => {
+    api.mine
+      .mockResolvedValueOnce({
+        ok: true,
+        items: [mine(ID_A, '', '2027-01-01T20:00:00.000Z')],
+        next: 'c1',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        items: [
+          mine(ID_A, '', '2027-01-01T20:00:00.000Z'),
+          mine(ID_B, '', '2027-01-03T20:00:00.000Z'),
+        ],
+        next: null,
+      });
+    await sheet();
+    await press(byName('share.showMore', dialog()));
+    expect(dialog().querySelectorAll('li')).toHaveLength(2);
+  });
+
+  it('keeps a row that was just made when a slow first answer comes after it', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.mine.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    api.create.mockImplementation(async (_l: string, input: { startsAt: string }) => ({
+      ok: true,
+      item: mine(ID_A, 'Made', input.startsAt),
+    }));
+    await sheet();
+    await type(when(), '2026-12-31T21:30');
+    await press(submit());
+    expect(dialog().querySelectorAll('li')).toHaveLength(1);
+    await act(async () =>
+      answer({ ok: true, items: [mine(ID_B, '', '2027-01-03T20:00:00.000Z')], next: null }),
+    );
+    expect(dialog().querySelectorAll('li')).toHaveLength(2);
+    expect(dialog().textContent).toContain('Made');
+  });
+
+  it('says so when the own list cannot be read, instead of looking as if there were none', async () => {
+    api.mine.mockResolvedValueOnce({ ok: false });
+    await sheet();
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toBe('Swipe.live.errors.generic');
+    expect(submit()).not.toBeNull();
+  });
+
+  it('says so when the own list never arrives (the network drops)', async () => {
+    api.mine.mockRejectedValueOnce(new TypeError('fetch failed'));
+    await sheet();
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toBe('Swipe.live.errors.generic');
+  });
+
+  it('saves a change of the title alone without the time, also with the time already past', async () => {
+    vi.setSystemTime(Date.parse('2027-01-01T21:00:00.000Z'));
+    api.mine.mockResolvedValue({
+      ok: true,
+      items: [mine(ID_A, 'Late show', '2027-01-01T20:58:00.000Z')],
+      next: null,
+    });
+    api.update.mockImplementation(async (_l: string, id: string, input: { title: string }) => ({
+      ok: true,
+      item: mine(id, input.title, '2027-01-01T20:58:00.000Z'),
+    }));
+    await sheet();
+    await press(dialog().querySelector<HTMLElement>('li button')!);
+    await press(byName('schedule.changeNamed', dialog()));
+    expect(submit().disabled).toBe(false);
+    expect(dialog().textContent).not.toContain('schedule.timeRange');
+    await type(title(), 'Renamed');
+    await press(submit());
+    expect(api.update).toHaveBeenCalledWith('en', ID_A, { title: 'Renamed' });
+  });
+
+  it('sends the time when it is the time that changed, and then it is checked', async () => {
+    api.mine.mockResolvedValue({
+      ok: true,
+      items: [mine(ID_A, '', '2027-01-01T20:00:00.000Z')],
+      next: null,
+    });
+    api.update.mockResolvedValue({ ok: true, item: mine(ID_A, '', '2027-01-02T20:00:00.000Z') });
+    await sheet();
+    await press(dialog().querySelector<HTMLElement>('li button')!);
+    await press(byName('schedule.changeNamed', dialog()));
+    await type(when(), '2026-12-30T10:01');
+    expect(submit().disabled).toBe(true);
+    await type(when(), '2027-01-02T21:00');
+    await press(submit());
+    expect(api.update).toHaveBeenCalledWith('en', ID_A, {
+      title: '',
+      startsAt: '2027-01-02T20:00:00.000Z',
+    });
+  });
+
   it('pages the own list: "Show more" asks for the next page', async () => {
     api.mine
       .mockResolvedValueOnce({

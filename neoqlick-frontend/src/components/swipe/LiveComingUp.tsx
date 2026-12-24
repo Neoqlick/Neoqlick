@@ -46,6 +46,8 @@ export function LiveComingUp({ locale, initial, moreAction, reminderAction }: Li
   const [announce, setAnnounce] = useState('');
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** A reminder the server refused or that never arrived: said, and heard by a screen reader. */
+  const [refused, setRefused] = useState(false);
   /** Cards whose reminder is being asked for: one answer at a time for each. */
   const asking = useRef(new Set<string>());
   const gone = useRef(false);
@@ -77,6 +79,7 @@ export function LiveComingUp({ locale, initial, moreAction, reminderAction }: Li
     if (asking.current.has(card.id)) return;
     const was = card.reminded;
     asking.current.add(card.id);
+    setRefused(false);
     const set = (reminded: boolean) =>
       setCards((all) => all.map((one) => (one.id === card.id ? { ...one, reminded } : one)));
     // At once; it goes back if the server refuses.
@@ -95,6 +98,7 @@ export function LiveComingUp({ locale, initial, moreAction, reminderAction }: Li
       else {
         set(was);
         setAnnounce('');
+        setRefused(true);
       }
     })();
   }
@@ -176,6 +180,11 @@ export function LiveComingUp({ locale, initial, moreAction, reminderAction }: Li
           );
         })}
       </ul>
+      {refused ? (
+        <p className={styles.comingError} role="alert">
+          {t('errors.generic')}
+        </p>
+      ) : null}
       {failed ? <p className={styles.comingError}>{t('errors.generic')}</p> : null}
       {next ? (
         <div>

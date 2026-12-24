@@ -11,6 +11,7 @@ import {
 import styles from '@/components/app/app.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Tabs } from '@/components/ui/Tabs';
+import { isApiError } from '@/lib/api/errors';
 import { Link } from '@/i18n/navigation';
 import type { SiteLocale } from '@/i18n/routing';
 import {
@@ -477,18 +478,21 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
   const tl = await getTranslations({ locale, namespace: 'AdminSwipe.lives' });
   const loaded = await loadAdmin(locale, listAdminLives());
   const items = loaded.ok ? loaded.data : [];
-  // The schedules are asked after the Lives: an API from before them answers 404, and that is not
-  // an error of this screen.
+  // The schedules are asked after the Lives: an API from before them answers 404, and only that is
+  // "it does not know them"; any other failure is said as the tab says its own.
   const scheduled = await loadAdmin(
     locale,
-    listAdminLiveSchedules().catch(() => []),
+    listAdminLiveSchedules().catch((error: unknown) => {
+      if (isApiError(error) && error.status === 404) return [];
+      throw error;
+    }),
   );
   const schedules = scheduled.ok ? scheduled.data : [];
 
   return (
     <section className={styles.panel}>
       <h2 className={styles.panelTitle}>{t('tabs.lives')}</h2>
-      {!loaded.ok ? <AdminLoadError href="/admin/swipe?tab=lives" /> : null}
+      {!loaded.ok || !scheduled.ok ? <AdminLoadError href="/admin/swipe?tab=lives" /> : null}
       {loaded.ok && items.length === 0 ? (
         <EmptyState compact headingLevel={3} title={nothing} body={tl('empty')} />
       ) : null}

@@ -469,6 +469,16 @@ describe('Scheduled Live Server Actions', () => {
     });
   });
 
+  it('update sends the time only when it is given, so a title alone can be saved at any moment', async () => {
+    api.updateLiveSchedule.mockResolvedValue({ id: ID, title: 'x', startsAt: at });
+    await updateScheduleAction('en', ID, { title: 'x' });
+    expect(api.updateLiveSchedule).toHaveBeenCalledWith(ID, { title: 'x' });
+    expect(await updateScheduleAction('en', ID, { startsAt: 'nope' })).toMatchObject({
+      ok: false,
+      field: 'startsAt',
+    });
+  });
+
   it('update sends an empty title so that it can be cleared', async () => {
     api.updateLiveSchedule.mockResolvedValue({ id: ID, title: '', startsAt: at });
     await updateScheduleAction('en', ID, { title: '', startsAt: at });

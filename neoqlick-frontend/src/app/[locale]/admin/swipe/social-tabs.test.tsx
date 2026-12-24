@@ -388,6 +388,14 @@ describe('the scheduled Lives in the team’s Lives screen', () => {
     const html = await render(AdminLivesTab({ locale: 'en' }));
     expect(html).not.toContain('AdminSwipe.lives.scheduled');
     expect(html).toContain('AdminSwipe.lives.empty');
+    expect(html).not.toContain('tab=lives');
+  });
+
+  it('says any other failure of the schedules as the tab says its own, not as "none"', async () => {
+    for (const fail of [new ApiError(500), new ApiError(503), new TypeError('fetch failed')]) {
+      api.scheduleFail = fail;
+      expect(await render(AdminLivesTab({ locale: 'en' }))).toContain('tab=lives');
+    }
   });
 
   it('lists each with its host, title and time, and removes it only after asking', async () => {

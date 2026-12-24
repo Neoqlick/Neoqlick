@@ -155,9 +155,15 @@ describe('Coming up', () => {
     await click(remindOf(1));
     expect(remindOf(1).getAttribute('aria-pressed')).toBe('false');
     expect(container.querySelector('output')?.textContent).toBe('');
+    // Said where it is seen and heard, not in silence.
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('errors.generic');
     reminder.mockRejectedValueOnce(new TypeError('fetch failed'));
     await click(remindOf(2));
     expect(remindOf(2).getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('errors.generic');
+    // The next press takes it away until it fails again.
+    await click(remindOf(1));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('removes the card that is gone, and the whole section with the last one', async () => {

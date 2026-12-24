@@ -176,6 +176,14 @@ const scheduleInputSchema = z.object({
   startsAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
 });
 
+const scheduleChangeSchema = z.object({
+  title: z.string().optional(),
+  startsAt: z
+    .string()
+    .refine((value) => !Number.isNaN(Date.parse(value)))
+    .optional(),
+});
+
 export type ScheduleResult =
   | { ok: true; item: LiveSchedule }
   | { ok: false; message: string; field?: 'title' | 'startsAt'; gone?: boolean };
@@ -228,16 +236,22 @@ export async function updateScheduleAction(
   id: unknown,
   rawInput: unknown,
 ): Promise<ScheduleResult> {
-  const parsed = scheduleInputSchema.safeParse(rawInput);
-  if (typeof id !== 'string' || !UUID.test(id) || !parsed.success) {
+  if (typeof id !== 'string' || !UUID.test(id))
     return scheduleFailure(rawLocale, new ApiError(404, {}));
+  const parsed = scheduleChangeSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return scheduleFailure(
+      rawLocale,
+      new ApiError(400, { errors: [{ path: 'startsAt', message: '' }] }),
+    );
   }
   const title = cleanTitle(parsed.data.title ?? '');
   if (title.length > LIVE_TITLE_MAX) return scheduleFailure(rawLocale, new ApiError(400, {}));
   try {
+    // The time goes only when the host changed it: a title alone is saved at any moment.
     const item = await updateLiveSchedule(id, {
       title,
-      startsAt: new Date(parsed.data.startsAt).toISOString(),
+      ...(parsed.data.startsAt ? { startsAt: new Date(parsed.data.startsAt).toISOString() } : {}),
     });
     return { ok: true, item };
   } catch (error) {
