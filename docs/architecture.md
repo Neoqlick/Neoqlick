@@ -1235,7 +1235,7 @@ Owner, 2026-12-24: Lives work as in the model app, with no limits of use. The fi
 
 ##### Conversation (fourth delivery)
 
-Owner, 2026-12-24: Lives work as in the model app, with no limits of use. The first three deliveries are built ([The room and the way in](#the-room-and-the-way-in), [Guests](#guests-third-delivery)). This one adds four things: **questions**, **moderators**, **hidden words** and **sharing a Live in a chat**. **Hidden words and sharing are built; the rest is specified, not built.** Nothing here records anything; sharing to a Flash is out of this delivery.
+Owner, 2026-12-24: Lives work as in the model app, with no limits of use. The first three deliveries are built ([The room and the way in](#the-room-and-the-way-in), [Guests](#guests-third-delivery)). This one adds four things: **questions**, **moderators**, **hidden words** and **sharing a Live in a chat**. **Hidden words, sharing, and questions and moderators on the API are built; the room on the website is specified, not built.** Nothing here records anything; sharing to a Flash is out of this delivery.
 
 **No limits of use.** Nothing counts questions, hidden words, moderators or shares per person or per Live. What stays: the brake on sending, which is protection against scripts (a question has the same one as a comment: 5 in 10 seconds per socket), and technical sizes, each named where it appears (a text of 200 characters, a word of 40, a page of 20 or 50 on screen).
 
@@ -1362,7 +1362,7 @@ With one picture the column holds at most 6 buttons for the host (304 px, as tod
 
 | What | Where | How long |
 |---|---|---|
-| Moderator named | `SwipeLiveAttendance.moderatorAt` (nullable `timestamptz`, additive migration) | With the attendance row: 30 minutes after the Live ends; with the account |
+| Moderator named | `SwipeLiveAttendance.moderatorAt` (nullable `timestamptz`, additive migration) | With the attendance row: 30 minutes after the Live ends; with the account; meanwhile in the person's export (`swipe.liveModerator`: the Live and the date, never who named them) |
 | Hidden words | New table `SwipeLiveHiddenWord`: `id`, `userId` (cascade), `word` (`varchar(40)`, as typed), `key` (`varchar(40)`, normalised), `createdAt`; unique on (`userId`, `key`) | Until the member removes it or deletes the account; in the export (`swipe.liveHiddenWords`: word, date) |
 | A shared Live | `SwipeMessage.liveId` (nullable, foreign key `SetNull`, indexed) and `liveShare` (boolean, default false) | As the message: until the match ends or an account is deleted; the export lists the sender's messages with `liveShare` and an empty text, never an id |
 | Questions, the shown one, whether the host has hidden words, the moderators of a room | The room's memory | Until the Live ends or the API restarts (moderators are read again from the rows when the room is made) |
@@ -1390,7 +1390,7 @@ With one picture the column holds at most 6 buttons for the host (304 px, as tod
 
 - **Hidden words (built).** The table and migration, the routes, the filter in the room for comments, the export and the deletion, the settings section, the languages, the privacy sentence on hidden words and the terms sentence, the tests. Releasable alone: it needs no protocol.
 - **Sharing (built).** The migration for `liveId` and `liveShare`, the messages route with `liveId`, `cards`, `lastMessage.liveShare`, `share` on the Live card, `messageCounts`; then, in the same pull request, the chat's card and, in the room, "More" (with the report that is a button today) and the sheet. The pull request ends with the privacy sentence.
-- **The room, on the API.** The migration for `moderatorAt`, protocol 4 and its messages, questions in the room with the hidden-word filter, moderators, the comment report with `commentId`, the transcript's question lines, the export and the tests. Nothing in the website calls it, so it changes nothing for people.
+- **The room, on the API (built).** The migration for `moderatorAt`, protocol 4 and its messages, questions in the room with the hidden-word filter, moderators, the comment report with `commentId`, the transcript's question lines, the export and the tests. Nothing in the website calls it, so it changes nothing for people.
 - **The room, on the website.** The question sheet and line, the host's Questions part, the naming, the moderator's tools, the report of a comment, the languages, the terms sentence, the privacy sentences on moderators and questions, and the tests. It shows controls only when `ready.v` is 4, so it also works against an API without the third pull request.
 
 ##### Target design: Live on an SFU (planned)

@@ -126,6 +126,15 @@ const code = async (promise: Promise<unknown>) => {
   return null;
 };
 
+/** A promise settled from outside. */
+function openPromise<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  const settle: { resolve?: (value: T) => void } = {};
+  const promise = new Promise<T>((done) => {
+    settle.resolve = done;
+  });
+  return { promise, resolve: (value) => settle.resolve?.(value) };
+}
+
 describe('SwipeLiveSfuService tokens (K1, K2, K4 to K8)', () => {
   it('K1: without the SFU configured, a Live that asks for it answers 503 LIVE_UNAVAILABLE', async () => {
     const t = setup({ configured: false });
@@ -403,6 +412,35 @@ describe('SwipeLiveSfuService moderation (K9 to K11)', () => {
     t.repository.attendanceWithHost.mockRejectedValueOnce(new Error('database down'));
     await expect(t.service.onBlock(VIEWER, HOST)).rejects.toThrow('database down');
     expect(t.repository.clearModeratorsWithHost).toHaveBeenCalledWith(VIEWER, HOST);
+  });
+
+  it('M3: a clearing that fails while the removal still waits has a handler at once, and the caller gets the error', async () => {
+    for (const run of [
+      (t: ReturnType<typeof setup>) => t.service.removeUser(VIEWER),
+      (t: ReturnType<typeof setup>) => t.service.onBlock(VIEWER, HOST),
+    ]) {
+      const t = setup();
+      const pending = openPromise<{ streamId: string; identity: string }[]>();
+      // A rejecting thenable that tells when somebody starts to wait on it: a handler.
+      const watched = vi.fn((_resolve: unknown, reject: (reason: Error) => void) => {
+        reject(new Error('clear failed'));
+      });
+      const failing = {};
+      Reflect.set(failing, 'then', watched);
+      t.repository.attendanceOfUser.mockReturnValue(pending.promise);
+      t.repository.attendanceWithHost.mockReturnValue(pending.promise);
+      t.repository.clearModeratorsOfUser.mockReturnValue(failing as Promise<undefined>);
+      t.repository.clearModeratorsWithHost.mockReturnValue(failing as Promise<undefined>);
+      const settled = run(t).then(
+        () => 'resolved',
+        (error: Error) => error.message,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(watched).toHaveBeenCalled();
+      pending.resolve([{ streamId: ROOM, identity: 'v_a' }]);
+      expect(await settled).toBe('clear failed');
+      expect(t.rooms.removeParticipant).toHaveBeenCalled();
+    }
   });
 
   it('M2: a lost standing clears the moderator role of every Live of the person', async () => {

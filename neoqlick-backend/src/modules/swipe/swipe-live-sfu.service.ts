@@ -343,28 +343,21 @@ export class SwipeLiveSfuService {
       [a, b],
       [b, a],
     ] as const) {
-      // Started first, awaited after: a failure of one must not skip the other.
-      const cleared = this.repository.clearModeratorsWithHost(hostId, userId);
-      try {
+      await bothOf(this.repository.clearModeratorsWithHost(hostId, userId), async () => {
         for (const row of await this.repository.attendanceWithHost(hostId, userId)) {
           await this.expel(row);
         }
-      } finally {
-        await cleared;
-      }
+      });
     }
   }
 
   /** K10: a person out of standing leaves every room they are in. */
   async removeUser(userId: string): Promise<void> {
-    const cleared = this.repository.clearModeratorsOfUser(userId);
-    try {
+    await bothOf(this.repository.clearModeratorsOfUser(userId), async () => {
       for (const row of await this.repository.attendanceOfUser(userId)) {
         await this.expel(row);
       }
-    } finally {
-      await cleared;
-    }
+    });
   }
 
   /** A person leaves one Live's room (a block with someone on camera): participant removed, seat free. */
@@ -711,4 +704,16 @@ export class SwipeLiveSfuService {
     }
     return { changed: to !== null, row };
   }
+}
+
+/**
+ * Two jobs that run together: a failure of one never skips the other, and a rejection of the
+ * first while the second still waits has a handler from the start. The first error is thrown.
+ */
+export async function bothOf(
+  started: Promise<unknown>,
+  work: () => Promise<unknown>,
+): Promise<void> {
+  const results = await Promise.allSettled([started, work()]);
+  for (const result of results) if (result.status === 'rejected') throw result.reason;
 }

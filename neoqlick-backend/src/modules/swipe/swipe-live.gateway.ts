@@ -527,7 +527,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         for (const [existingId, existing] of other.viewers) {
           if (existing.session?.userId !== payload.userId) continue;
           other.viewers.delete(existingId);
-          this.room.viewerLeft(other, existingId, payload.userId);
+          this.room.viewerLeft(other, existingId, payload.userId, existing.admitted);
           existing.socket.close(4009, 'Replaced by another tab');
           left = true;
         }
@@ -1008,7 +1008,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
 
     if (room.viewers.delete(conn.id)) {
-      this.room.viewerLeft(room, conn.id, conn.session.userId);
+      this.room.viewerLeft(room, conn.id, conn.session.userId, conn.admitted);
       this.stage.personLeft(this.stageView(room), conn.session.userId);
       this.broadcastViewerCount(room);
     }
@@ -1021,6 +1021,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (room.countTimer) clearTimeout(room.countTimer);
     if (room.listTimer) clearTimeout(room.listTimer);
     this.clearRoomTimers(room);
+    this.room.roomClosed(room);
     this.rooms.delete(streamId);
     this.stage.roomClosed(streamId);
 
@@ -1076,7 +1077,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           room.viewers.delete(viewerId);
           this.send(viewer, { type: 'ended', reason: 'blocked' });
           viewer.socket.close(4003, 'Blocked');
-          this.room.viewerLeft(room, viewerId, blockedViewerUserId);
+          this.room.viewerLeft(room, viewerId, blockedViewerUserId, viewer.admitted);
           removed = true;
         }
       }
@@ -1100,7 +1101,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       room.viewers.delete(id);
       this.send(viewer, { type: 'ended', reason });
       viewer.socket.close(4003, 'Not allowed');
-      this.room.viewerLeft(room, id, userId);
+      this.room.viewerLeft(room, id, userId, viewer.admitted);
       removed = true;
     }
     // A lost standing takes the role and the questions; a block with somebody on camera does not.
@@ -1293,6 +1294,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     // Whoever is on camera is seen by everyone, with or without a chat socket.
     for (const guest of onCamera) known.add(guest.userId);
     if (room.pinned) known.add(room.pinned.userId);
+    // A question stays when its author leaves: whoever comes in may be shown it.
+    for (const asker of room.questions.authors()) known.add(asker);
     if (room.questions.shown) known.add(room.questions.shown.userId);
     for (const viewer of room.viewers.values())
       if (viewer.session) known.add(viewer.session.userId);
@@ -1369,7 +1372,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         room.viewers.delete(id);
         this.send(viewer, { type: 'ended', reason });
         viewer.socket.close(4003, 'Not allowed');
-        this.room.viewerLeft(room, id, viewer.session.userId);
+        this.room.viewerLeft(room, id, viewer.session.userId, viewer.admitted);
         removed = true;
       }
       for (const userId of userIds) this.room.personRemoved(room, userId);

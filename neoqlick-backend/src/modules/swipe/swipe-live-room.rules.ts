@@ -221,6 +221,11 @@ export class LiveQuestions {
     this.open.set(question.id, question);
   }
 
+  /** The accounts that have an open question (the shown one is among them). */
+  authors(): string[] {
+    return [...new Set([...this.open.values()].map((question) => question.userId))];
+  }
+
   /** Q2: the oldest 20, and how many more there are. */
   listed(): { items: QuestionView[]; more: number } {
     const items: QuestionView[] = [];

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { sharesContact } from './swipe-chat-guard.js';
 import { LIVE_TRANSCRIPT_MAX } from './swipe-live.rules.js';
 import type { LiveTranscriptLine } from './swipe-live.repository.js';
@@ -21,8 +21,9 @@ import type { LiveConnection, LiveRoom } from './swipe-live-room.types.js';
 import { SwipeLiveStageService } from './swipe-live-stage.service.js';
 import type { OpenGuest } from './swipe-live-guest.repository.js';
 
-/** The comments of one author, and now also their questions, wait for each other on one queue. */
+/** A write of the room's rows is tried this many times, with a growing pause between tries. */
 const WRITE_ATTEMPTS = 3;
+const WRITE_PAUSE_MS = 50;
 
 /**
  * What kind of fault this was, never its message: a database error carries the query's values, and
@@ -61,8 +62,10 @@ type KickMessage = Extract<LiveWsClientMessage, { type: 'kick' }>;
  * wait; nothing here ever logs a person's text.
  */
 @Injectable()
-export class SwipeLiveRoomService {
+export class SwipeLiveRoomService implements OnModuleDestroy {
   private readonly logger = new Logger(SwipeLiveRoomService.name);
+  /** The pauses between tries of a write, by room: each can be cut short, and none outlives its room. */
+  private readonly pauses = new Map<LiveRoom, Set<() => void>>();
   private sink: RoomSink | null = null;
 
   constructor(
@@ -70,6 +73,34 @@ export class SwipeLiveRoomService {
     private readonly hiddenWords: SwipeLiveHiddenWordsService,
     private readonly stage: SwipeLiveStageService,
   ) {}
+
+  onModuleDestroy(): void {
+    for (const room of this.pauses.keys()) this.roomClosed(room);
+  }
+
+  /** The room is over: a write waiting between tries stops waiting and stops trying. */
+  roomClosed(room: LiveRoom): void {
+    for (const cut of this.pauses.get(room) ?? []) cut();
+    this.pauses.delete(room);
+  }
+
+  /** Waits; false when the room closed or the API stopped meanwhile. No timer is left behind. */
+  private pause(room: LiveRoom, ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const cuts = this.pauses.get(room) ?? new Set<() => void>();
+      this.pauses.set(room, cuts);
+      const timer = setTimeout(() => {
+        cuts.delete(cut);
+        resolve(true);
+      }, ms);
+      const cut = (): void => {
+        clearTimeout(timer);
+        cuts.delete(cut);
+        resolve(false);
+      };
+      cuts.add(cut);
+    });
+  }
 
   attach(sink: RoomSink): void {
     this.sink = sink;
@@ -211,6 +242,8 @@ export class SwipeLiveRoomService {
     const blocked = room.blocks.get(to.session?.userId ?? '');
     const rows: Record<string, unknown>[] = [];
     for (const viewer of room.viewers.values()) {
+      // Somebody whose blocks are still loading is not in the list yet, nor in the count.
+      if (!viewer.admitted) continue;
       const userId = viewer.session?.userId ?? '';
       if (viewer !== to && blocked?.has(userId)) continue;
       rows.push({
@@ -228,10 +261,10 @@ export class SwipeLiveRoomService {
   countFor(room: LiveRoom, to: LiveConnection): number {
     if (!to.v4 || !room.moderators.has(to.session?.userId ?? '')) return room.viewers.size;
     const blocked = room.blocks.get(to.session?.userId ?? '');
-    if (!blocked || blocked.size === 0) return room.viewers.size;
     let count = 0;
     for (const viewer of room.viewers.values()) {
-      if (viewer === to || !blocked.has(viewer.session?.userId ?? '')) count += 1;
+      if (!viewer.admitted) continue;
+      if (viewer === to || !blocked?.has(viewer.session?.userId ?? '')) count += 1;
     }
     return count;
   }
@@ -259,8 +292,10 @@ export class SwipeLiveRoomService {
   }
 
   /** Somebody left the room: the host and the moderators who may know them are told. */
-  viewerLeft(room: LiveRoom, viewerId: string, userId: string): void {
+  viewerLeft(room: LiveRoom, viewerId: string, userId: string, admitted = true): void {
     if (room.host) this.out.send(room.host, { type: 'viewer-left', viewerId });
+    // A moderator never heard of somebody whose blocks were still loading.
+    if (!admitted) return;
     for (const viewer of room.viewers.values()) {
       if (!this.isModerator(room, viewer)) continue;
       if (room.blocks.get(viewer.session?.userId ?? '')?.has(userId)) continue;
@@ -408,11 +443,6 @@ export class SwipeLiveRoomService {
     }
   }
 
-  /** The shown question for one person (a block with its author makes it nothing). */
-  shownFor(room: LiveRoom, to: LiveConnection): Record<string, unknown> | null {
-    return shownTo(room.questions.shown, room.blocks.get(to.session?.userId ?? ''));
-  }
-
   /** Whoever now has a block with the shown question's author stops seeing it. */
   blockedWithShown(room: LiveRoom, a: string, b: string): void {
     const author = room.questions.shown?.userId;
@@ -482,6 +512,7 @@ export class SwipeLiveRoomService {
     if (!conn.v4 || !room.moderators.has(conn.session.userId)) return;
     this.moderatorKick(room, conn, message, by).catch((error: unknown) => {
       this.logger.error(`Swipe Live moderator's removal failed: ${errorKind(error)}`);
+      this.out.send(conn, { type: 'error', code: 'UNAVAILABLE' });
     });
   }
 
@@ -582,6 +613,7 @@ export class SwipeLiveRoomService {
       })
       .catch((error: unknown) => {
         this.logger.error(`Swipe Live moderator's switch failed: ${errorKind(error)}`);
+        this.out.send(conn, { type: 'error', code: 'UNAVAILABLE' });
       });
   }
 
@@ -620,7 +652,9 @@ export class SwipeLiveRoomService {
       } catch (error) {
         if (attempt === WRITE_ATTEMPTS) {
           this.logger.error(`Swipe Live unnaming could not be written: ${errorKind(error)}`);
+          return;
         }
+        if (!(await this.pause(room, WRITE_PAUSE_MS * attempt))) return;
       }
     }
   }

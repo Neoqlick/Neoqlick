@@ -2247,6 +2247,7 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
       .mockRejectedValueOnce(new Error('down'))
       .mockResolvedValue(undefined);
     await name(host, a, false);
+    await vi.advanceTimersByTimeAsync(200);
     expect(a.of('moderator-you').at(-1)).toEqual({ type: 'moderator-you', on: false });
     expect(t.live.unnameModerator).toHaveBeenCalledTimes(3);
     expect(errors(host)).toEqual([]);
@@ -2539,6 +2540,102 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
         expect(errors(mod)).toEqual([]);
       }
     }
+  });
+
+  it('M27 a naming that is being unwritten stops waiting when the room closes, and leaves no timer', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await name(host, a);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const idle = vi.getTimerCount();
+    t.live.unnameModerator.mockRejectedValue(new Error('down'));
+    await name(host, a, false);
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBeGreaterThan(idle);
+    t.hooks().forceEnd(STREAM, 'ended');
+    await flush();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(idle);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(1);
+  });
+
+  it('M28 when the stage cannot be read, a moderator is told UNAVAILABLE for a removal and for the switch', async () => {
+    const t = setup();
+    const { mod, a } = await modRoom(t);
+    t.guests.current.mockRejectedValue(new Error('down'));
+    say(mod, { type: 'kick', viewerId: selfId(a) });
+    say(mod, { type: 'comments', on: false });
+    await flush();
+    expect(errors(mod)).toEqual(['UNAVAILABLE', 'UNAVAILABLE']);
+    expect(a.closedWith).toBeNull();
+  });
+
+  it('Q22 a question stays when its author leaves: whoever comes in with a block with them reads null', async () => {
+    const t = setup();
+    blocked(t, 'bob', ['ana']);
+    const host = await host4(t);
+    const ana = await viewer4(t, 'ana');
+    await ask(ana, 'Asked and gone');
+    ana.close();
+    const bob = await viewer4(t, 'bob');
+    const cleo = await viewer4(t, 'cleo');
+    say(host, { type: 'question-show', id: questionId(host, 'Asked and gone') });
+    await flush();
+    expect(shownOf(bob)).toEqual([null]);
+    expect(shownOf(cleo)).toEqual([expect.objectContaining({ text: 'Asked and gone' })]);
+  });
+
+  it('M29 a person whose blocks are still loading is not in a moderator list or count, nor missed when they leave', async () => {
+    const t = setup();
+    const wait = deferred<Set<string>>();
+    t.live.blockedAmong.mockImplementation(async (id: string, ids: string[]) => {
+      if (id === 'c') return wait.promise;
+      // As the database: c and the moderator have a block.
+      return id === 'mod' && ids.includes('c') ? new Set(['c']) : new Set<string>();
+    });
+    t.live.moderatorsOf.mockResolvedValue(['mod']);
+    const host = await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const joining = viewer4(t, 'c');
+    await flush();
+    // Somebody else comes in meanwhile: the list and the count go out again.
+    const d = await viewer4(t, 'd');
+    await vi.advanceTimersByTimeAsync(1_100);
+    const last = mod.of('viewers').at(-1) as { count: number; list: { nickname: string }[] };
+    expect(last.list.map((row) => row.nickname)).toEqual(['mod', 'd']);
+    expect(last.count).toBe(2);
+    expect(mod.of('viewers').every((m) => m.count !== 3)).toBe(true);
+    wait.resolve(new Set(['mod']));
+    const c = await joining;
+    await vi.advanceTimersByTimeAsync(1_100);
+    // After admission the person with a block stays out of the list, the count and the leaving.
+    const after = mod.of('viewers').at(-1) as { count: number; list: { nickname: string }[] };
+    expect(after.list.map((row) => row.nickname)).toEqual(['mod', 'd']);
+    c.close();
+    d.close();
+    expect(mod.of('viewer-left')).toEqual([{ type: 'viewer-left', viewerId: selfId(d) }]);
+    expect(host.of('viewer-left')).toHaveLength(2);
+  });
+
+  it('M30 somebody who leaves before they were admitted is no viewer-left for a moderator', async () => {
+    const t = setup();
+    const wait = deferred<Set<string>>();
+    t.live.blockedAmong.mockImplementation(async (id: string) =>
+      id === 'c' ? wait.promise : new Set<string>(),
+    );
+    t.live.moderatorsOf.mockResolvedValue(['mod']);
+    await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const joining = viewer4(t, 'c');
+    await flush();
+    const sockets = (t.gateway as unknown as { connections: Set<{ socket: FakeSocket }> })
+      .connections;
+    [...sockets].at(-1)!.socket.close();
+    wait.resolve(new Set());
+    await joining;
+    await flush();
+    expect(mod.of('viewer-left')).toEqual([]);
   });
 
   it('M25 the closed room carries the moderators and who wrote each line, for the report of a comment', async () => {
