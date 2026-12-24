@@ -2814,7 +2814,9 @@
         "back": "Back to watching",
         "wants": "{name} wants to join",
         "invitedYou": "{name} invited you",
-        "notice": "Everyone watching sees and hears you, and could capture their screen."
+        "notice": "Everyone watching sees and hears you, and could capture their screen.",
+        "full": "No room for another guest.",
+        "refused": "That did not work."
       }
     },
     "highlights": {

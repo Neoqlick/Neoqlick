@@ -2250,7 +2250,9 @@
         "back": "Revenir en spectateur",
         "wants": "{name} veut rejoindre",
         "invitedYou": "{name} t’invite",
-        "notice": "Toutes les personnes qui regardent te voient et t’entendent, et pourraient capturer leur écran."
+        "notice": "Toutes les personnes qui regardent te voient et t’entendent, et pourraient capturer leur écran.",
+        "full": "Plus de place pour une autre personne.",
+        "refused": "Ça n’a pas marché."
       }
     },
     "highlights": {

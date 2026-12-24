@@ -133,6 +133,8 @@ const GUEST_WORDS = [
   'wants',
   'invitedYou',
   'notice',
+  'full',
+  'refused',
 ] as const;
 
 describe.each(Object.keys(CATALOGUES) as Locale[])('the guests of a Live in %s', (locale) => {

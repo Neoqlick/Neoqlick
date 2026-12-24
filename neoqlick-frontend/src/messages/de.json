@@ -2250,7 +2250,9 @@
         "back": "Zurück zum Zuschauen",
         "wants": "{name} möchte beitreten",
         "invitedYou": "{name} hat dich eingeladen",
-        "notice": "Alle, die zuschauen, sehen und hören dich und könnten ihren Bildschirm aufnehmen."
+        "notice": "Alle, die zuschauen, sehen und hören dich und könnten ihren Bildschirm aufnehmen.",
+        "full": "Kein Platz für eine weitere Person.",
+        "refused": "Das hat nicht geklappt."
       }
     },
     "highlights": {

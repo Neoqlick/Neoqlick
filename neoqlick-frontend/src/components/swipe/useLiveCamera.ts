@@ -61,6 +61,8 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
   const outgoingRef = useRef<MediaStreamTrack[]>([]);
   const micOffRef = useRef(false);
   const unmountedRef = useRef(false);
+  /** Each `stop` is a new one: an opening that began before it must not keep what it gets. */
+  const epochRef = useRef(0);
   const facingRef = useRef(facingMode);
   const switchingRef = useRef(false);
   useEffect(() => {
@@ -69,6 +71,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
 
   /** Stops every track the page opened, now, and forgets them. */
   const stop = useCallback(() => {
+    epochRef.current += 1;
     clearTimeout(settleRef.current);
     // Leaving in the middle of a flip: the old camera is not in the stream any more.
     for (const track of outgoingRef.current) track.stop();
@@ -102,6 +105,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
   useEffect(() => {
     if (!enabled || mediaRef.current) return;
     const abort = new AbortController();
+    const epoch = epochRef.current;
     async function initCamera() {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         errorRef.current(tRef.current('errors.noCamera'));
@@ -112,7 +116,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
           video: { facingMode: 'user', ...LIVE_CAMERA },
           audio: true,
         });
-        if (abort.signal.aborted || unmountedRef.current) {
+        if (abort.signal.aborted || unmountedRef.current || epoch !== epochRef.current) {
           for (const track of local.getTracks()) track.stop();
           return;
         }

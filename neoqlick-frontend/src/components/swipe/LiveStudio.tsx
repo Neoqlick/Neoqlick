@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { guestErrorKey, LIVE_GUEST_ERROR_MS } from '@/lib/live-stage';
 import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
@@ -73,6 +74,8 @@ export function LiveStudio({
   // The bell's polling waits while the person is live.
   useRealtimeBusy(stream !== null && !ended);
   const [error, setError] = useState<string | null>(null);
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(errorTimer.current), []);
   const [viewers, setViewers] = useState<ViewerItem[]>([]);
   /** Ahead of the names in a big Live, where those come once a second. */
   const [viewerCount, setViewerCount] = useState(0);
@@ -140,6 +143,11 @@ export function LiveStudio({
       setError(tRef.current('errors.contactBlocked'));
     } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE') {
       setError(tRef.current('errors.commentGone'));
+    } else if (msg.type === 'error' && guestErrorKey(msg.code)) {
+      // "Accept" or "Invite" that did nothing: one short word, which goes by itself.
+      clearTimeout(errorTimer.current);
+      setError(tRef.current(guestErrorKey(msg.code)!));
+      errorTimer.current = setTimeout(() => setError(null), LIVE_GUEST_ERROR_MS);
     }
   }
 

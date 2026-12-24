@@ -2250,7 +2250,9 @@
         "back": "Voltar a assistir",
         "wants": "{name} quer entrar",
         "invitedYou": "{name} convidou você",
-        "notice": "Quem está assistindo vê e ouve você e pode capturar a tela."
+        "notice": "Quem está assistindo vê e ouve você e pode capturar a tela.",
+        "full": "Não há lugar para mais uma pessoa.",
+        "refused": "Não foi possível."
       }
     },
     "highlights": {

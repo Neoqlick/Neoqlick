@@ -155,7 +155,8 @@ export function LiveVideo({
   );
   function fitTo(video: HTMLVideoElement) {
     const fills = own && heldUpright(window.innerWidth, window.innerHeight);
-    setFit(tiled || fills ? 'cover' : liveFit(video.videoWidth, video.videoHeight));
+    // The real fit is kept: a picture that was tiled and is alone again is whole again.
+    setFit(fills ? 'cover' : liveFit(video.videoWidth, video.videoHeight));
   }
   function measure(video: HTMLVideoElement) {
     fitTo(video);
@@ -491,7 +492,10 @@ export function LiveCompose({
   }, [commentsOn]);
   return (
     <div ref={footRef} className={styles.foot}>
-      {above}
+      {/* Always there, so that a line that comes (a request, an invitation) is read out. */}
+      <div className={styles.stageSlot} aria-live="polite">
+        {above}
+      </div>
       {commentsOn ? (
         <form className={styles.compose} onSubmit={onSubmit}>
           <input

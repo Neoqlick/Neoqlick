@@ -2250,7 +2250,9 @@
         "back": "Torna a guardare",
         "wants": "{name} vuole partecipare",
         "invitedYou": "{name} ti invita",
-        "notice": "Chi guarda ti vede e ti sente, e potrebbe catturare lo schermo."
+        "notice": "Chi guarda ti vede e ti sente, e potrebbe catturare lo schermo.",
+        "full": "Non c’è posto per un’altra persona.",
+        "refused": "Non è stato possibile."
       }
     },
     "highlights": {

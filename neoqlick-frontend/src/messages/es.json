@@ -2814,7 +2814,9 @@
         "back": "Volver a mirar",
         "wants": "{name} quiere unirse",
         "invitedYou": "{name} te ha invitado",
-        "notice": "Todas las personas que miran te ven y te oyen, y podrían capturar su pantalla."
+        "notice": "Todas las personas que miran te ven y te oyen, y podrían capturar su pantalla.",
+        "full": "No hay sitio para otra persona.",
+        "refused": "No ha sido posible."
       }
     },
     "highlights": {

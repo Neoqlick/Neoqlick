@@ -56,6 +56,9 @@ const ticket = (n: number) => ({
   livekit: { url: 'wss://rtc.test', token: `media-${n}` },
 });
 
+/** Whether the page has just left the camera (see `rejoins`). */
+let rejoins = false;
+
 function connect(role: 'host' | 'viewer' = 'viewer', first = role === 'host') {
   connection = connectLive({
     role,
@@ -71,6 +74,7 @@ function connect(role: 'host' | 'viewer' = 'viewer', first = role === 'host') {
     onChat: (up) => chat.push(up),
     onMedia: (state) => media.push(state),
     onEnd: (why) => ends.push(why),
+    rejoins: () => rejoins,
   });
 }
 
@@ -87,6 +91,7 @@ async function onAir(role: 'host' | 'viewer' = 'viewer') {
 }
 
 beforeEach(() => {
+  rejoins = false;
   vi.useFakeTimers();
   vi.stubGlobal('WebSocket', FakeSocket);
   FakeSocket.all = [];
@@ -355,12 +360,43 @@ describe('the connection to a Live', () => {
     expect(ends).toEqual(['kicked']);
   });
 
-  it('a viewer taken out with no reason given is out all the same', async () => {
+  it('a viewer taken out of the media with no reason is out all the same, with the chat alive', async () => {
     await onAir();
+    rooms[0]!.events.onLost('removed');
+    await advance(60_000);
+    expect(ends).toEqual(['ended']);
+    expect(askTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it('a guest taken out of the media just after their turn joins back with a plain ticket', async () => {
+    await onAir();
+    rejoins = true;
+    rooms[0]!.events.onLost('removed');
+    await advance(2_000);
+    // The API took a guest off the air after their turn: no word of a removal, so no end.
+    expect(ends).toEqual([]);
+    expect(askTicket).toHaveBeenCalledTimes(1);
+    await advance(LIVE_RETRY_WAITS_MS[0]);
+    expect(askTicket).toHaveBeenCalledTimes(2);
+    expect(ends).toEqual([]);
+  });
+
+  it('a real removal is told by the ticket that follows: kicked, or gone for a block', async () => {
+    await onAir();
+    rejoins = true;
+    askTicket.mockResolvedValue({ ok: false, reason: 'kicked' });
+    rooms[0]!.events.onLost('removed');
+    await advance(2_000 + LIVE_RETRY_WAITS_MS[0]);
+    expect(ends).toEqual(['kicked']);
+  });
+
+  it('a viewer taken out of the media with the chat down is out all the same', async () => {
+    await onAir();
+    rejoins = true;
+    socket(0).close();
     rooms[0]!.events.onLost('removed');
     await advance(2_000);
     expect(ends).toEqual(['ended']);
-    expect(askTicket).toHaveBeenCalledTimes(1);
   });
 
   it('a host taken out of the media asks the API whether the Live goes on', async () => {

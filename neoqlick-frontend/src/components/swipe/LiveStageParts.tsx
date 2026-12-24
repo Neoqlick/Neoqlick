@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { LIVE_OFF_BUTTON_MS, type LiveTileInfo, type StageAsk } from '@/lib/live-stage';
 import { LiveSheet, LiveVideo, type VideoRef } from './LiveRoomParts';
@@ -52,10 +52,27 @@ export function LiveTiles({
   const [chosen, setChosen] = useState<number | null>(null);
   // "Off camera" goes by itself, and with the guest it belongs to.
   const shown = chosen !== null && tiles.some((tile) => tile.slot === chosen) ? chosen : null;
+  /** The keyboard is on "Off camera": it does not go away from under it. */
+  const [holdingSlot, setHoldingSlot] = useState<number | null>(null);
+  const holding = shown !== null && holdingSlot === shown;
+  const offRef = useRef<HTMLButtonElement | null>(null);
+  const nameRefs = useRef(new Map<number, HTMLButtonElement>());
+  const wasShown = useRef<number | null>(null);
+  const hadFocus = useRef(false);
   useEffect(() => {
-    if (shown === null) return undefined;
+    if (shown === null || holding) return undefined;
     const timer = setTimeout(() => setChosen(null), LIVE_OFF_BUTTON_MS);
     return () => clearTimeout(timer);
+  }, [shown, holding]);
+  // The focus goes to "Off camera" when it comes, and back to the name when it goes.
+  useEffect(() => {
+    if (shown !== null) {
+      offRef.current?.focus({ preventScroll: true });
+    } else if (wasShown.current !== null && hadFocus.current) {
+      nameRefs.current.get(wasShown.current)?.focus({ preventScroll: true });
+    }
+    if (shown === null) hadFocus.current = false;
+    wasShown.current = shown;
   }, [shown]);
 
   return (
@@ -81,7 +98,7 @@ export function LiveTiles({
               onSize={tile.own ? onOwnSize : undefined}
             />
             {many && !tile.picture ? (
-              <span className={styles.dark} aria-hidden="true">
+              <span className={styles.dark} aria-hidden="true" data-dark>
                 <span className={styles.initial}>{firstLetter(tile.nickname)}</span>
               </span>
             ) : null}
@@ -90,10 +107,21 @@ export function LiveTiles({
                 {canOff && shown === tile.slot ? (
                   // In the place of the name, in one line, for a few seconds.
                   <Button
+                    ref={offRef}
                     variant="secondary"
                     size="sm"
                     onDark
                     className={styles.offButton}
+                    onFocus={() => {
+                      hadFocus.current = true;
+                      setHoldingSlot(tile.slot);
+                    }}
+                    onBlur={(event) => {
+                      // A button that is taken out of the page loses its focus without moving it.
+                      if (!event.currentTarget.isConnected) return;
+                      hadFocus.current = false;
+                      setHoldingSlot(null);
+                    }}
                     onClick={(event) => {
                       event.stopPropagation();
                       setChosen(null);
@@ -105,6 +133,10 @@ export function LiveTiles({
                 ) : canOff ? (
                   <button
                     type="button"
+                    ref={(element) => {
+                      if (element) nameRefs.current.set(tile.slot, element);
+                      else nameRefs.current.delete(tile.slot);
+                    }}
                     className={`${styles.pill} ${styles.pillButton}`}
                     aria-expanded="false"
                   >
@@ -137,7 +169,7 @@ export function LiveRequestLine({
 }) {
   const t = useTranslations('Swipe.live');
   return (
-    <output className={styles.stageLine} data-stage-line="request">
+    <div className={styles.stageLine} data-stage-line="request">
       <span className={styles.stageText}>{t('guest.wants', { name: ask.nickname })}</span>
       <span className={styles.stageActions}>
         <Button variant="primary" size="sm" onClick={onAccept}>
@@ -147,7 +179,7 @@ export function LiveRequestLine({
           {t('guest.decline')}
         </Button>
       </span>
-    </output>
+    </div>
   );
 }
 
@@ -163,7 +195,7 @@ export function LiveInvitationLine({
 }) {
   const t = useTranslations('Swipe.live');
   return (
-    <output className={styles.stageLine} data-stage-line="invitation">
+    <div className={styles.stageLine} data-stage-line="invitation">
       <span className={styles.stageText}>{t('guest.invitedYou', { name: host })}</span>
       <span className={styles.stageActions}>
         <Button variant="primary" size="sm" onClick={onJoin}>
@@ -173,16 +205,16 @@ export function LiveInvitationLine({
           {t('guest.notNow')}
         </Button>
       </span>
-    </output>
+    </div>
   );
 }
 
 export function LiveNotNowLine() {
   const t = useTranslations('Swipe.live');
   return (
-    <output className={styles.stageLine} data-stage-line="not-now">
+    <div className={styles.stageLine} data-stage-line="not-now">
       <span className={styles.stageText}>{t('guest.notNow')}</span>
-    </output>
+    </div>
   );
 }
 

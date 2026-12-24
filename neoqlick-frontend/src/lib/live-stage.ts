@@ -10,6 +10,26 @@ export const LIVE_GUESTS_MAX = 3;
 export const LIVE_OFF_BUTTON_MS = 4_000;
 /** How long "Not now" stays in the line above the comment box. */
 export const LIVE_NOT_NOW_MS = 5_000;
+/** How long "Go live" waits for the server's answer before the page goes back to watching. */
+export const LIVE_GO_WAIT_MS = 15_000;
+/**
+ * The API takes a person who still publishes out of the media room some 5 seconds after their turn
+ * ended: within this long after the turn, that is no removal from the Live, and the page joins back.
+ */
+export const LIVE_OFF_AIR_MS = 15_000;
+/** How long a short word about a refused request stays where the room's errors show. */
+export const LIVE_GUEST_ERROR_MS = 6_000;
+
+/**
+ * The short word for what the API refused about the stage, which names no cause: the stage is full,
+ * or it did not work (anything else, and a comment that is no longer there).
+ */
+export function guestErrorKey(code: unknown): 'guest.full' | 'guest.refused' | null {
+  if (code === 'GUEST_FULL') return 'guest.full';
+  if (code === 'GUEST_REFUSED' || code === 'COMMENT_GONE') return 'guest.refused';
+  return null;
+}
+
 /** How long a page that was given the guest's grant waits for the server to tell it so. */
 export const LIVE_PERMISSION_WAIT_MS = 10_000;
 

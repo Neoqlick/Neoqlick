@@ -682,6 +682,11 @@ button.heartButton[data-pulse] {
 }
 
 /* A request to join, an invitation, "Not now": one line over the comment box. */
+/* The live region of the line over the comment box: always there, taking no room while empty. */
+.stageSlot:empty {
+  margin-block-end: calc(-1 * var(--space-2));
+}
+
 .stageLine {
   display: flex;
   flex-wrap: wrap;

@@ -671,6 +671,7 @@ describe('the guests of a Live in its room', () => {
   });
   const onPeople = vi.fn();
   const onSelf = vi.fn();
+  const onSoundBlocked = vi.fn();
   const watch = () =>
     watchLive(
       access,
@@ -678,7 +679,7 @@ describe('the guests of a Live in its room', () => {
         video: (slot) => (places[slot] ?? null) as unknown as HTMLVideoElement | null,
         source: () => source as never,
       },
-      { ...events, onPeople, onSelf },
+      { ...events, onPeople, onSelf, onSoundBlocked },
       onError,
     );
   const enter = (identity: string, publications: Record<string, unknown> = {}, metadata?: string) =>
@@ -697,6 +698,7 @@ describe('the guests of a Live in its room', () => {
     source = null;
     onPeople.mockReset();
     onSelf.mockReset();
+    onSoundBlocked.mockReset();
   });
 
   it('draws the host and each guest in the element of their place, with each one their own sound', async () => {
@@ -726,6 +728,46 @@ describe('the guests of a Live in its room', () => {
     expect(places[2]!.srcObject).toBeNull();
     // The sound button of the page decides for all of them: nothing here unmutes anybody.
     expect([0, 1, 3].map((slot) => places[slot]!.muted)).toEqual([true, true, true]);
+  });
+
+  it('lets go of the sound of a person together with their picture', async () => {
+    watch();
+    await flush();
+    const ana = picture();
+    enter(
+      'v_ana',
+      { [Track.Source.Microphone]: { track: { mediaStreamTrack: voice('ana') } } },
+      '1',
+    );
+    room().emit(RoomEvent.TrackSubscribed, ana, {}, { identity: 'v_ana' });
+    const element = places[1]!;
+    expect(element.srcObject!.getAudioTracks()).toEqual([voice('ana')]);
+    room().remoteParticipants.delete('v_ana');
+    room().emit(RoomEvent.ParticipantDisconnected, { identity: 'v_ana' });
+    expect(ana.detach).toHaveBeenCalled();
+    expect(element.srcObject!.getAudioTracks()).toEqual([]);
+  });
+
+  it('plays muted and tells the page when the browser refuses to play with sound', async () => {
+    watch();
+    await flush();
+    const element = places[1]!;
+    element.muted = false;
+    element.play.mockRejectedValueOnce(new Error('NotAllowedError'));
+    enter('v_ana', {}, '1');
+    room().emit(RoomEvent.TrackSubscribed, picture(), {}, { identity: 'v_ana' });
+    await flush();
+    expect(element.muted).toBe(true);
+    expect(element.play).toHaveBeenCalledTimes(2);
+    expect(onSoundBlocked).toHaveBeenCalledOnce();
+    // A mute the person chose is not "blocked".
+    onSoundBlocked.mockClear();
+    const other = places[2]!;
+    other.play.mockRejectedValueOnce(new Error('x'));
+    enter('v_luis', {}, '2');
+    room().emit(RoomEvent.TrackSubscribed, picture(), {}, { identity: 'v_luis' });
+    await flush();
+    expect(onSoundBlocked).not.toHaveBeenCalled();
   });
 
   it('draws a guest whose place is written after their picture came, not before', async () => {
@@ -958,19 +1000,36 @@ describe('the guests of a Live in its room', () => {
       expect(published()).toEqual([]);
     });
 
-    it('gives up waiting for a permission that never comes, and stays a viewer', async () => {
+    it('gives up waiting for a permission that never comes, holds nothing, and sends if it comes later', async () => {
       vi.useFakeTimers();
       const cast = watch();
       await vi.advanceTimersByTimeAsync(0);
       source = makeSource();
       cast.sync();
       await vi.advanceTimersByTimeAsync(LIVE_PERMISSION_WAIT_MS + 1);
-      // The permission that comes too late finds nobody waiting for it.
+      expect(published()).toEqual([]);
+      expect(events.onLost).not.toHaveBeenCalled();
+      // The page is not left believing it is on the air: the same source asks again, and a later
+      // grant sends what the page has.
+      room().localParticipant.permissions = { canPublish: true };
+      room().emit(RoomEvent.ParticipantPermissionsChanged, undefined, room().localParticipant);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(published()).toHaveLength(2);
+    });
+
+    it('a late grant sends nothing when the page has nothing to send any more', async () => {
+      vi.useFakeTimers();
+      const cast = watch();
+      await vi.advanceTimersByTimeAsync(0);
+      source = makeSource();
+      cast.sync();
+      await vi.advanceTimersByTimeAsync(LIVE_PERMISSION_WAIT_MS + 1);
+      source = null;
+      cast.sync();
       room().localParticipant.permissions = { canPublish: true };
       room().emit(RoomEvent.ParticipantPermissionsChanged, undefined, room().localParticipant);
       await vi.advanceTimersByTimeAsync(0);
       expect(published()).toEqual([]);
-      expect(events.onLost).not.toHaveBeenCalled();
     });
 
     it('a camera that cannot be sent is a loss, and the page tries again with a new ticket', async () => {

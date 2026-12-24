@@ -11,7 +11,14 @@ import { Icon } from '@/components/ui/Icon';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import { connectLive, type LiveConnection, type LiveEnd } from '@/lib/live-connection';
 import { watchLive, type LiveMediaState, type LiveSource, type LiveWatch } from '@/lib/live-media';
-import { canAsk, wantsCamera } from '@/lib/live-stage';
+import {
+  canAsk,
+  guestErrorKey,
+  LIVE_GO_WAIT_MS,
+  LIVE_OFF_AIR_MS,
+  LIVE_GUEST_ERROR_MS,
+  wantsCamera,
+} from '@/lib/live-stage';
 import { LIVE_REPORT_WINDOW_MS, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
@@ -89,7 +96,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const chat = useLiveRoom(liveRef, chatUp);
   const { handle: handleRoom } = chat;
   const guestStage = useLiveStage(liveRef);
-  const { stage, stageRef } = guestStage;
+  const { stage, stageRef, wantRef, leave } = guestStage;
   const { handle: handleStage } = guestStage;
   const tiles = useLiveTiles(() => watchRef.current?.sync());
   const { onPeople, onGuests } = tiles;
@@ -99,8 +106,10 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const [going, setGoing] = useState(false);
   const goingRef = useRef(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  /** An offer that comes while the report is open waits: the camera stays shut until it closes. */
+  const offerShown = stage.you === 'offered' && !sheetOpen;
   const camera = useLiveCamera({
-    enabled: over === null && wantsCamera(stage.you),
+    enabled: over === null && (stage.you === 'guest' || offerShown),
     cast: () => watchRef.current,
     onError: setCameraError,
   });
@@ -114,6 +123,18 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     isOff: (kind) =>
       kind === 'video' ? cameraRef.current.camOffRef.current : cameraRef.current.micOffRef.current,
   }));
+  /** A short word about a request that was refused, in the place where the room's errors show. */
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(errorTimer.current), []);
+  const showGuestError = useCallback((text: string) => {
+    clearTimeout(errorTimer.current);
+    setError(text);
+    errorTimer.current = setTimeout(() => setError(null), LIVE_GUEST_ERROR_MS);
+  }, []);
+  /** The way back to watching, for what is not a button (the API took this page off the air). */
+  const backRef = useRef<() => void>(() => undefined);
+  /** When this page's turn on camera ended with the person still a viewer of this Live. */
+  const offAirRef = useRef<number | null>(null);
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -157,12 +178,19 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       if (next.v3 && (msg.type === 'ready' || msg.type === 'guest-you')) {
         // Every way back to watching ends here: the answer of the server, or a page that reconnected.
         if (!wantsCamera(next.you)) leaveStage();
-        else if (next.you === 'guest') {
+        // Not "gone": there another tab or another Live of the same person has the media now.
+        if (next.why === 'left' || next.why === 'off' || next.why === 'refused') {
+          offAirRef.current = Date.now();
+        } else if (next.you === 'guest') {
           goingRef.current = false;
           setGoing(false);
           // The turn is on: the room sends what the page has.
           watchRef.current?.sync();
         }
+      }
+      if (msg.type === 'error' && !wantRef.current) {
+        const key = guestErrorKey(msg.code);
+        if (key) showGuestError(tRef.current(key));
       }
       if (msg.type === 'ready' && typeof msg.viewerCount === 'number') {
         setViewerCount(msg.viewerCount);
@@ -179,8 +207,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       role: 'viewer',
       // A page on camera says so with every ticket, also when only its chat recovers: any other
       // ticket ends its turn.
-      askTicket: () =>
-        ticketActionRef.current(stream.id, stageRef.current.you === 'guest' || goingRef.current),
+      askTicket: () => ticketActionRef.current(stream.id, wantRef.current),
       socketUrl: swipeLiveWsUrl(null, ownHost),
       openMedia: (access, events) => {
         const watch = watchLive(
@@ -188,15 +215,34 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
           {
             video: tiles.video,
             source: () =>
-              stageRef.current.you === 'guest' && cameraRef.current.mediaRef.current
+              wantRef.current &&
+              stageRef.current.you === 'guest' &&
+              cameraRef.current.mediaRef.current
                 ? source
                 : null,
           },
-          { ...events, onPeople, onSelf: setSelfSlot },
+          {
+            ...events,
+            onPeople,
+            onSelf: setSelfSlot,
+            onSoundBlocked: () => setMuted(true),
+            onLost: (why) => {
+              // Taken off the air by the API (the turn ended and the media stayed): this page is a
+              // viewer again, and the next ticket is a plain one.
+              if (why === 'removed') backRef.current();
+              events.onLost(why);
+            },
+          },
           reportBrowserError,
         );
         watchRef.current = watch;
         return watch;
+      },
+      rejoins: () => {
+        const at = offAirRef.current;
+        // Once per turn: two pages of a person never throw each other out in turns.
+        offAirRef.current = null;
+        return at !== null && Date.now() - at < LIVE_OFF_AIR_MS;
       },
       onMessage: handleMessage,
       onChat: setChatUp,
@@ -222,6 +268,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     onGuests,
     onPeople,
     stageRef,
+    wantRef,
+    showGuestError,
     source,
     tiles.video,
     leaveStage,
@@ -239,7 +287,14 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     setMuted(!on);
     for (const element of tiles.all()) {
       element.muted = !on;
-      if (on) void element.play().catch(() => undefined);
+      if (on) {
+        // A browser that will not play with sound plays muted, and the sound button says so.
+        void element.play().catch(() => {
+          element.muted = true;
+          setMuted(true);
+          void element.play().catch(() => undefined);
+        });
+      }
     }
   }
 
@@ -259,11 +314,35 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     }
   }
 
-  /** "Back to watching" and "Cancel": the camera goes first, then the server is told. */
+  /**
+   * "Back to watching" and "Cancel": this page is a viewer at once and its camera goes, whatever the
+   * chat does; the server is told as soon as it can be.
+   */
   function handleBack() {
+    if (stageRef.current.you === 'guest') offAirRef.current = Date.now();
+    guestStage.leave();
     leaveStage();
-    guestStage.back();
   }
+  useEffect(() => {
+    backRef.current = () => {
+      const you = stageRef.current.you;
+      if (wantRef.current || you === 'guest' || you === 'offered') {
+        guestStage.leave();
+        leaveStage();
+      }
+    };
+  });
+
+  // A "Go live" the server never answers is not waited for for ever.
+  useEffect(() => {
+    if (!going) return undefined;
+    const timer = setTimeout(() => {
+      leave();
+      leaveStage();
+      showGuestError(tRef.current('guest.refused'));
+    }, LIVE_GO_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [going, leave, leaveStage, showGuestError]);
 
   async function handleReport(reason: string, details: string) {
     setReportError(null);
@@ -382,7 +461,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       }
       onPictureTap={chat.tapHeart}
       sheet={
-        stage.you === 'offered' ? (
+        offerShown ? (
           <LiveGuestSheet
             ready={camera.ready}
             error={cameraError}
@@ -431,7 +510,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       <LiveInfo
         title={{ id: 'live-room-title', text: stream.title }}
         pinned={chat.pinned}
-        error={error}
+        error={error ?? (guest ? cameraError : null)}
       />
       <div className={room.controls} data-live-controls>
         {guest ? (

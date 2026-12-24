@@ -49,6 +49,8 @@ export type LiveMediaEvents = {
   onPeople?: (people: LiveMediaPerson[]) => void;
   /** This page's own place on camera (the slot the server gave it), or null. */
   onSelf?: (slot: number | null) => void;
+  /** The browser refused to play with sound: the picture plays muted, and the page says so. */
+  onSoundBlocked?: () => void;
 };
 
 /** Portrait, as the page shows it: 720p at 24 fps, and the two smaller layers of the simulcast. */
@@ -220,12 +222,29 @@ function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
     events.onPeople?.(list);
   }
 
+  /** A browser may refuse sound it was not asked for: then it plays muted, and the page is told. */
+  async function start(element: HTMLVideoElement) {
+    try {
+      await element.play();
+    } catch {
+      if (element.muted) return;
+      element.muted = true;
+      events.onSoundBlocked?.();
+      await element.play?.()?.catch(() => undefined);
+    }
+  }
+
   /** The video is drawn from a track LiveKit follows; the sound joins it in the same element. */
   function play() {
     const now = people();
     // What lost its place, or its picture, is let go of.
     for (const [slot, track] of drawn) {
       if (!now.some((person) => person.slot === slot && pictures.get(person.identity) === track)) {
+        // The sound of the person goes with their picture: the element keeps nothing of them.
+        const stream = view.video(slot)?.srcObject;
+        if (stream instanceof MediaStream) {
+          for (const old of stream.getAudioTracks()) stream.removeTrack(old);
+        }
         track.detach();
         drawn.delete(slot);
       }
@@ -247,7 +266,7 @@ function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
       }
       // Attaching sets it by itself; whether the Live is heard is the viewer's choice.
       element.muted = muted;
-      void element.play()?.catch(() => undefined);
+      void start(element);
     }
     tell(now);
   }
@@ -484,8 +503,15 @@ export function watchLive(
 
   /** Whoever has the permission to publish can: it arrives with the server's update, not before. */
   const waiting = new Set<() => void>();
+  /** The permission never came in time: when it does come, whatever the page then wants goes out. */
+  let lateGrant = false;
   room.on(RoomEvent.ParticipantPermissionsChanged, (_previous, participant) => {
-    if (participant === room.localParticipant) for (const wake of waiting) wake();
+    if (participant !== room.localParticipant) return;
+    for (const wake of waiting) wake();
+    if (lateGrant && room.localParticipant.permissions?.canPublish) {
+      lateGrant = false;
+      carry();
+    }
   });
   const allowed = () =>
     new Promise<boolean>((resolve) => {
@@ -531,7 +557,16 @@ export function watchLive(
     cast = turn;
     void (async () => {
       try {
-        if (!(await allowed())) return;
+        if (!(await allowed())) {
+          // Not live, and not believing so: nothing is held for it, and a later grant sends.
+          if (cast === turn) {
+            cast = null;
+            sending = null;
+            lateGrant = true;
+            void turn.stop();
+          }
+          return;
+        }
         // The turn may have ended while the permission was awaited.
         if (cast !== turn || session.over) return;
         await turn.publish();

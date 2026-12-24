@@ -3,7 +3,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
-import { LIVE_NOT_NOW_MS, LIVE_OFF_BUTTON_MS } from '@/lib/live-stage';
+import {
+  LIVE_GO_WAIT_MS,
+  LIVE_GUEST_ERROR_MS,
+  LIVE_NOT_NOW_MS,
+  LIVE_OFF_BUTTON_MS,
+} from '@/lib/live-stage';
 import type { LiveMediaEvents, LiveSource, LiveWatchView } from '@/lib/live-media';
 import { LiveStudio } from './LiveStudio';
 import { LiveViewer } from './LiveViewer';
@@ -1587,6 +1592,204 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(goLive().disabled).toBe(false);
     });
 
+    describe('a person who leaves does not wait for the server', () => {
+      const stageFlag = (ticketAction: ReturnType<typeof vi.fn>) => ticketAction.mock.calls.at(-1);
+
+      it('"Back to watching" with the chat down: viewer at once, no guest controls, no stage flag', async () => {
+        const { ws, ticketAction } = await onCamera();
+        await act(async () => ws.close(1006));
+        await click(buttonWith('Swipe.live.guest.back'));
+        // Nothing could be sent, and the screen does not wait for it.
+        expect(container.querySelector('[data-live-controls]')!.children).toHaveLength(3);
+        expect(tracksStopped()).toBe(true);
+        expect(view().source()).toBeNull();
+        await advance(6_000);
+        expect(stageFlag(ticketAction)).toEqual([sampleStream.id, false]);
+      });
+
+      it('"Cancel" with the chat down closes the sheet, and a later offer for the same person is declined again', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await act(async () => ws.close(1006));
+        await click(buttonWith('Swipe.live.guest.cancel'));
+        expect(container.querySelector('dialog')).toBeNull();
+        expect(sentOf(ws, 'guest-back')).toHaveLength(0);
+        await advance(6_000);
+        const again = FakeWebSocket.instances.at(-1)!;
+        await act(async () => again.emitOpen());
+        gum.mockClear();
+        await say(again, {
+          type: 'ready',
+          role: 'viewer',
+          selfId: 'v-1',
+          viewerCount: 1,
+          ...OPEN,
+          guestYou: { state: 'offered' },
+        });
+        // No sheet, no camera, "Go live" is not there waiting, and the server is told again.
+        expect(container.querySelector('dialog')).toBeNull();
+        expect(gum).not.toHaveBeenCalled();
+        expect(sentOf(again, 'guest-back')).toHaveLength(1);
+      });
+
+      it('a camera that was still opening when the person cancelled is stopped when it arrives', async () => {
+        let arrive: (stream: unknown) => void = () => undefined;
+        gum.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await click(buttonWith('Swipe.live.guest.cancel'));
+        await act(async () => arrive(new FakeMediaStream([videoTrack, audioTrack])));
+        expect(videoTrack.stop).toHaveBeenCalled();
+        expect(audioTrack.stop).toHaveBeenCalled();
+        void ws;
+      });
+
+      it('"Go live" and "Cancel" at once: the guest turn that the server then answers is taken back', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await click(goLive());
+        await click(buttonWith('Swipe.live.guest.cancel'));
+        expect(sentOf(ws, 'guest-back')).toHaveLength(1);
+        // The server handled the two the other way round: it answers "guest".
+        await you(ws, 'guest');
+        expect(sentOf(ws, 'guest-back')).toHaveLength(2);
+        expect(container.querySelector('[data-live-controls]')!.children).toHaveLength(3);
+        expect(view().source()).toBeNull();
+        expect(tracksStopped()).toBe(true);
+      });
+
+      it('a new request after leaving makes a new offer that works as any other', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await click(buttonWith('Swipe.live.guest.cancel'));
+        await you(ws, 'viewer');
+        await click(ask());
+        await you(ws, 'asking');
+        gum.mockClear();
+        await you(ws, 'offered');
+        await advance(0);
+        expect(container.querySelector('dialog')).not.toBeNull();
+        expect(gum).toHaveBeenCalledOnce();
+      });
+
+      it('an invitation after leaving, answered with "Join", makes a new offer too', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await click(buttonWith('Swipe.live.guest.cancel'));
+        await you(ws, 'invited');
+        await click(buttonWith('Swipe.live.guest.join'));
+        await you(ws, 'offered');
+        await advance(0);
+        expect(container.querySelector('dialog')).not.toBeNull();
+      });
+
+      it('a person the API took off the air after their turn joins back once, with a plain ticket', async () => {
+        const { ws, ticketAction } = await onCamera();
+        await you(ws, 'viewer', 'off');
+        // The turn ended and the media stayed: the API removes the guest, the chat says nothing.
+        await act(async () => rooms.at(-1)!.events.onLost('removed'));
+        expect(container.querySelector('[data-live-controls]')!.children).toHaveLength(3);
+        expect(tracksStopped()).toBe(true);
+        await advance(2_000 + 6_000);
+        expect(stageFlag(ticketAction)).toEqual([sampleStream.id, false]);
+        expect(text()).not.toContain('Swipe.live.viewer.ended');
+      });
+
+      it('a removal whose turn went to another tab or another Live is the end of this page', async () => {
+        const { ws, ticketAction } = await onCamera();
+        await you(ws, 'viewer', 'gone');
+        const asked = ticketAction.mock.calls.length;
+        await act(async () => rooms.at(-1)!.events.onLost('removed'));
+        await advance(2_000 + 6_000);
+        // Going back would throw the other page out, and that one this one, in turns.
+        expect(ticketAction).toHaveBeenCalledTimes(asked);
+        expect(text()).toContain('Swipe.live.viewer.ended');
+      });
+
+      it('"Not now" to an invitation is a viewer at once', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'invited');
+        await click(buttonWith('Swipe.live.guest.notNow'));
+        expect(container.querySelector('[data-stage-line="invitation"]')).toBeNull();
+        expect(sentOf(ws, 'guest-unask')).toHaveLength(1);
+      });
+
+      it('a "Go live" the server never answers is given up after a while', async () => {
+        const { ws } = await viewer();
+        await you(ws, 'offered');
+        await advance(0);
+        await click(goLive());
+        expect(goLive().disabled).toBe(true);
+        await advance(LIVE_GO_WAIT_MS + 1);
+        expect(container.querySelector('dialog')).toBeNull();
+        expect(sentOf(ws, 'guest-back')).toHaveLength(1);
+        expect(tracksStopped()).toBe(true);
+        expect(text()).toContain('Swipe.live.guest.refused');
+      });
+    });
+
+    it("shows the errors of a guest's camera, as the host sees them", async () => {
+      const { ws } = await onCamera();
+      gum.mockRejectedValueOnce(new Error('busy'));
+      await click(buttonWith('Swipe.live.studio.flipCam'));
+      await advance(0);
+      expect(text()).toContain('Swipe.live.errors.');
+      void ws;
+    });
+
+    it('says something short, once, when the stage is full or the answer is no', async () => {
+      const { ws } = await viewer();
+      await say(ws, { type: 'error', code: 'GUEST_FULL' });
+      expect(text()).toContain('Swipe.live.guest.full');
+      await advance(LIVE_GUEST_ERROR_MS + 1);
+      expect(text()).not.toContain('Swipe.live.guest.full');
+      await say(ws, { type: 'error', code: 'GUEST_REFUSED' });
+      expect(text()).toContain('Swipe.live.guest.refused');
+    });
+
+    it('keeps an offer that comes while the report is open until it closes', async () => {
+      const { ws } = await viewer();
+      await click(buttonWith('Swipe.live.viewer.report'));
+      expect(container.querySelector('dialog')).not.toBeNull();
+      await you(ws, 'offered');
+      await advance(0);
+      // The report is still what is open, and the camera has not been asked for.
+      expect(text()).toContain('Swipe.live.viewer.report');
+      expect(buttonWith('Swipe.live.guest.goLive')).toBeUndefined();
+      expect(gum).not.toHaveBeenCalled();
+      await click(container.querySelector('dialog button[aria-label="Swipe.live.closeSheet"]'));
+      await advance(0);
+      expect(gum).toHaveBeenCalledOnce();
+      expect(goLive()).toBeDefined();
+    });
+
+    it('has the line of requests and invitations in a live region that is always there', async () => {
+      const { ws } = await viewer();
+      const slot = () => container.querySelector('[class*="stageSlot"]');
+      const region = slot();
+      expect(region).not.toBeNull();
+      expect(region!.children).toHaveLength(0);
+      await you(ws, 'invited');
+      // The same element: one that appears together with its text is not read out.
+      expect(slot()).toBe(region);
+      expect(region!.getAttribute('aria-live')).toBe('polite');
+      expect(region!.querySelector('[data-stage-line="invitation"]')).not.toBeNull();
+    });
+
+    it('plays muted, and says so in the sound button, when the browser refuses sound', async () => {
+      const { ws } = await viewer();
+      playSpy.mockRejectedValueOnce(new Error('NotAllowedError'));
+      await click(buttonWith('Swipe.live.viewer.unmute'));
+      expect(buttonWith('Swipe.live.viewer.unmute')).toBeDefined();
+      expect(container.querySelector('video')!.muted).toBe(true);
+      void ws;
+    });
+
     describe('the pictures', () => {
       const layer = () => container.querySelector<HTMLElement>('[data-live-layer]')!;
       const host = { nickname: 'Host_1', verified: true };
@@ -1651,6 +1854,12 @@ describe('a Live: its chat, its media and its camera', () => {
         expect(tile().querySelector('svg, img')).toBeNull();
         await click(tile());
         expect(labels()).toEqual(['Swipe.live.guest.off']);
+        // The focus is on it, and it does not go away from under the keyboard.
+        expect(document.activeElement).toBe(tile().querySelector('button'));
+        await advance(LIVE_OFF_BUTTON_MS * 3);
+        expect(labels()).toEqual(['Swipe.live.guest.off']);
+        // Once the focus has gone it goes by itself.
+        await act(async () => (document.activeElement as HTMLElement).blur());
         await advance(LIVE_OFF_BUTTON_MS + 1);
         expect(labels()).toEqual(['Guest1']);
         void ws;
@@ -1712,6 +1921,7 @@ describe('a Live: its chat, its media and its camera', () => {
         await hosting({ ...HOST_V3, guestAsks: undefined, guests: { open: true, on: [turn] } });
         await click(container.querySelector('figure[data-slot="1"]'));
         expect(buttonWith('Swipe.live.guest.off')).toBeDefined();
+        await act(async () => (document.activeElement as HTMLElement).blur());
         await advance(LIVE_OFF_BUTTON_MS + 1);
         expect(buttonWith('Swipe.live.guest.off')).toBeUndefined();
       });

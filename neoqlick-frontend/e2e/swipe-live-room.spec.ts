@@ -6,7 +6,13 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
-import { bridgeLiveSocket, closeBridges, onboardSwipe, signInWithToken } from '../e2e-rt/rt';
+import {
+  bridgeLiveSocket,
+  closeBridges,
+  onboardSwipe,
+  signInWithToken,
+  type SocketBridge,
+} from '../e2e-rt/rt';
 import { API_URL, createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag } from './helpers';
 import { behindTheLayer, ONLY_NIGHT } from './night-layer';
 
@@ -39,6 +45,8 @@ const SIZES = [...PHONES, ...WIDE];
 type Size = (typeof SIZES)[number];
 
 const open: BrowserContext[] = [];
+/** The bridge of each page's chat socket: a test can cut it, as a lost network does. */
+const chats = new WeakMap<Page, SocketBridge>();
 type Account = { name: string; username: string; email: string; password: string; token: string };
 
 async function account(request: APIRequestContext, name: string): Promise<Account> {
@@ -61,9 +69,11 @@ async function swipePage(browser: Browser, base: string, who: Account, size: Siz
     permissions: ['camera', 'microphone'],
   });
   open.push(context);
-  await bridgeLiveSocket(context, API_URL, base);
+  const bridge = await bridgeLiveSocket(context, API_URL, base);
   await signInWithToken(context, base, who.token);
-  return context.newPage();
+  const page = await context.newPage();
+  chats.set(page, bridge);
+  return page;
 }
 
 async function shot(page: Page, name: string, size: Size) {
@@ -224,13 +234,28 @@ async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
   }
 }
 
-/** The video of the page is playing something. */
-const playing = (page: Page) =>
-  expect
-    .poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), {
-      timeout: 40_000,
-    })
+/** The tile of a place: 0 is the host, 1 to 3 the guests. A page has one tile with no guests. */
+const tileOf = (page: Page, slot: number) => page.locator(`figure[data-slot="${slot}"]`);
+
+/**
+ * The picture of a place is really moving: it has a size, the time of the video advances, and the
+ * dark tile with an initial is gone. A page has several videos once there are guests (and a preview
+ * of its own, in a sheet), so a place is always asked for by its tile.
+ */
+async function moving(page: Page, slot: number) {
+  const video = tileOf(page, slot).locator('video');
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 40_000 })
     .toBeGreaterThan(0);
+  const before = await video.evaluate((v: HTMLVideoElement) => v.currentTime);
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 20_000 })
+    .toBeGreaterThan(before);
+  await expect(tileOf(page, slot).locator('[data-dark]')).toHaveCount(0);
+}
+
+/** The host's picture of the page is playing something. */
+const playing = (page: Page) => moving(page, 0);
 
 test('a Live is vertical and full screen for its host and its viewer, at every size', async ({
   browser,
@@ -618,20 +643,8 @@ test('guests go on camera next to the host, are drawn in tiles at every size, an
     await watcherPage.goto(`/es/live/${id}`);
     await playing(watcherPage);
 
-    const tile = (page: Page, slot: number) => page.locator(`figure[data-slot="${slot}"]`);
-    /** The picture of a tile is moving: it has a size, and it is not the dark tile of an initial. */
-    const tileMoves = (page: Page, slot: number) =>
-      expect
-        .poll(
-          () =>
-            tile(page, slot)
-              .locator('video')
-              .evaluate((v: HTMLVideoElement) => v.videoWidth),
-          {
-            timeout: 40_000,
-          },
-        )
-        .toBeGreaterThan(0);
+    const tile = tileOf;
+    const tileMoves = moving;
 
     /** Asks from a new page, the host accepts, the guest reads the preview and goes on. */
     async function joins(who: Account, size: Size) {
@@ -778,6 +791,22 @@ test('guests go on camera next to the host, are drawn in tiles at every size, an
       await resize(hostPage, SIZES[1]!);
       await resize(watcherPage, SIZES[1]!);
       await resize(onePage, SIZES[1]!);
+    });
+
+    await test.step('a guest who loses the network and comes back keeps the place and the picture', async () => {
+      // The chat is cut as a lost network does, and the browser is offline while the page recovers.
+      await onePage.context().setOffline(true);
+      chats.get(onePage)!.drop();
+      await expect(onePage.getByText('Reconectando…')).toBeVisible({ timeout: 40_000 });
+      await onePage.context().setOffline(false);
+      await expect(onePage.getByText('Reconectando…')).toBeHidden({ timeout: 60_000 });
+      // Still on camera: the ticket of the recovery said so, so the turn was not ended.
+      await expect(onePage.getByRole('button', { name: 'Volver a mirar' })).toBeVisible();
+      for (const page of [hostPage, watcherPage, twoPage]) {
+        await expect(page.locator('figure[data-slot]')).toHaveCount(3, { timeout: 60_000 });
+        await moving(page, 1);
+      }
+      await moving(onePage, 1);
     });
 
     await test.step('a third guest makes four pictures, two by two', async () => {
