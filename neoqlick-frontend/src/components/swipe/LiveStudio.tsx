@@ -446,11 +446,11 @@ export function LiveStudio({
     setOptionsOf(null);
     setSheet('none');
   };
-  /** Escape closes the options of a row before it closes the sheet, and the focus goes back to "…". */
   // The options go with their row, and do not come back with a person who returns.
   if (optionsOf !== null && !viewers.some((row) => row.viewerId === optionsOf)) {
     setOptionsOf(null);
   }
+  /** Escape closes the options of a row before it closes the sheet, and the focus goes back to "…". */
   const escapeViewers = () => {
     if (optionsOf === null) {
       closeSheet();

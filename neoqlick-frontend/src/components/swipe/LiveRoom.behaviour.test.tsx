@@ -1833,6 +1833,26 @@ describe('a Live: its chat, its media and its camera', () => {
         expect(text()).toContain('Swipe.live.guest.refused');
       });
 
+      it('keeps what the room had when the switch is pressed twice and refused twice', async () => {
+        const { ws } = await asViewer(MODERATOR);
+        await click(viewersButton());
+        await click(buttonWith('Swipe.live.studio.commentsOff'));
+        await click(buttonWith('Swipe.live.studio.commentsOn'));
+        await say(ws, { type: 'error', code: 'UNAVAILABLE' });
+        await say(ws, { type: 'error', code: 'UNAVAILABLE' });
+        expect(buttonWith('Swipe.live.studio.commentsOff')).toBeDefined();
+      });
+
+      it('puts the switch back when the role goes before the API answers it', async () => {
+        const { ws } = await asViewer(MODERATOR);
+        await click(viewersButton());
+        await click(buttonWith('Swipe.live.studio.commentsOff'));
+        await say(ws, { type: 'moderator-you', on: false });
+        await say(ws, { type: 'moderator-you', on: true });
+        await click(viewersButton());
+        expect(buttonWith('Swipe.live.studio.commentsOff')).toBeDefined();
+      });
+
       it('says a comment that is gone in its own words, not "gone from here"', async () => {
         const { ws } = await asViewer(MODERATOR);
         await say(ws, { type: 'error', code: 'COMMENT_GONE' });

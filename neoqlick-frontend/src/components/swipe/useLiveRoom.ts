@@ -180,6 +180,11 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
           // A line only for a change: "You are now a moderator" is not said twice.
           if (moderatorRef.current !== on) note(on ? 'moderatorOn' : 'moderatorOff');
           moderatorRef.current = on;
+          // The API does not answer a switch pressed as the role went: nothing changed.
+          if (!on && switching.current !== null) {
+            setCommentsOn(switching.current);
+            switching.current = null;
+          }
           setModerator(on);
           break;
         }
@@ -241,7 +246,8 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
   function toggleComments() {
     const on = !commentsOn;
     if (send({ type: 'comments', on })) {
-      switching.current = commentsOn;
+      // Pressed twice before an answer: what it was is still what the room had.
+      switching.current ??= commentsOn;
       setCommentsOn(on);
     }
   }

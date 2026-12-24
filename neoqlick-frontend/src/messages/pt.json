@@ -2325,7 +2325,7 @@
         "gone": "Já não está aqui.",
         "refused": "Não podes fazer isso.",
         "optionsFor": "Opções de {name}",
-        "removeBlockNamed": "Expulsar e bloquear {name}",
+        "removeBlockNamed": "Remover e bloquear {name}",
         "commentGone": "Este comentário já não está disponível."
       }
     },
