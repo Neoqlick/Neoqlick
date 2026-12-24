@@ -5,7 +5,7 @@
  * ticket, and the Live is over for this page when the tries run out.
  */
 import type { LiveMediaAccess, LiveMediaEvents, LiveMediaState } from './live-media';
-import { isRecoverableLiveClose, LIVE_RETRY_WAITS_MS } from './swipe-live';
+import { isRecoverableLiveClose, LIVE_PROTOCOL, LIVE_RETRY_WAITS_MS } from './swipe-live';
 import { createRestartBackoff, isServiceRestart } from './ws-restart';
 
 type TicketParts = { ticket: string; livekit?: LiveMediaAccess };
@@ -197,7 +197,7 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
         lost('chat');
       }
     }, CHAT_CHECK_MS);
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket, v: LIVE_PROTOCOL }));
     ws.onmessage = (event) => {
       if (over || socket !== ws) return;
       let message: Record<string, unknown>;

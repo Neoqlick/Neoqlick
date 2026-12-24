@@ -290,6 +290,28 @@ describe.each(TABS)('the %s queue', (_name, tab, empty, retry) => {
   });
 });
 
+describe('a Live with no title', () => {
+  const live = (title: string) => ({
+    id: 'l1',
+    host: { id: 'h', nickname: 'Host', email: 'h@x.test' },
+    audience: 'DECK',
+    viewerCount: 1,
+    peakViewers: 2,
+    reviewedAt: null,
+    title,
+    startedAt: '2026-12-03T10:00:00.000Z',
+  });
+
+  it('is told "No title" in the team\'s Lives line, and a title is shown as it is', async () => {
+    api.items = [live('')];
+    expect(await render(AdminLivesTab({ locale: 'en' }))).toContain('AdminSwipe.noTitle');
+    api.items = [live('Late night')];
+    const html = await render(AdminLivesTab({ locale: 'en' }));
+    expect(html).toContain('Late night');
+    expect(html).not.toContain('AdminSwipe.noTitle');
+  });
+});
+
 describe('irreversible decisions ask first, naming the action', () => {
   it('ending a Live and ending a Now', async () => {
     api.items = [

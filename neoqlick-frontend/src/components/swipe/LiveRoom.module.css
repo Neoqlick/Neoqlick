@@ -24,6 +24,8 @@
   color: var(--color-white);
   font-family: var(--font-family-body);
   -webkit-tap-highlight-color: transparent;
+  /* A quick second tap is another heart, not a zoom. */
+  touch-action: manipulation;
 }
 
 .root:focus {
@@ -78,30 +80,50 @@
   background: var(--scrim-strong);
 }
 
-/* They rise on the right, beside the column of controls. */
-.floatingBar {
+/* The same place as the video, over the comments: a heart is seen whole, and lets every tap by. */
+.over {
   position: absolute;
-  inset-inline-end: 4.5rem;
-  inset-block-end: calc(9rem + var(--kb));
-  display: flex;
-  flex-direction: column-reverse;
-  gap: var(--space-1);
+  left: var(--frame-x);
+  top: var(--frame-y);
+  z-index: var(--z-raised);
+  width: var(--frame-w);
+  height: var(--frame-h);
+  overflow: hidden;
   pointer-events: none;
 }
 
-.floatingEmoji {
+/* They rise on the right, beside the column of controls: a narrow lane, each heart a little to one
+   side of the last, and never in the way of a tap. */
+.floatingBar {
+  position: absolute;
+  inset-inline-end: 4.5rem;
+  inset-block-end: calc(5rem + var(--kb));
+  width: 3.5rem;
+  height: 0;
+  pointer-events: none;
+}
+
+.floatingHeart {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: var(--lane, 0px);
   font-size: var(--text-stat);
-  animation: floatUp var(--duration-ping) ease-out forwards;
+  line-height: 1;
+  animation: floatUp var(--duration-ping) ease-out var(--wait, 0ms) both;
 }
 
 @keyframes floatUp {
   0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  12% {
     opacity: 1;
-    transform: translateY(0) scale(0.9);
+    transform: translateY(-1rem) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-4.5rem) scale(1.25);
+    transform: translateY(-9rem) scale(1.25);
   }
 }
 
@@ -235,6 +257,8 @@ a.who:hover {
   z-index: var(--z-raised);
   grid-area: 2 / 1 / 3 / 2;
   display: grid;
+  /* As wide as its place: a long pinned comment is cut, it does not push. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   justify-items: start;
   min-width: 0;
@@ -284,8 +308,12 @@ a.who:hover {
   text-shadow: var(--text-shadow-photo);
 }
 
-.badge {
+/* Tight: on a small phone the room goes to the host's name. */
+.badge.badge {
   flex: none;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
@@ -311,7 +339,7 @@ a.who:hover {
 .controls button:focus-visible,
 .top :is(a, button):focus-visible,
 .comments:focus-visible,
-.reactButton:focus-visible,
+.commentTap:focus-visible,
 .commentInput:focus-visible {
   outline: 3px solid var(--color-white);
   outline-offset: 2px;
@@ -341,6 +369,12 @@ a.who:hover {
   list-style: none;
   scrollbar-width: thin;
   scrollbar-color: var(--color-muted-on-ink) transparent;
+  /* What is not a line is the picture: a tap beside a short comment is a heart. */
+  pointer-events: none;
+}
+
+.comments > li {
+  pointer-events: auto;
 }
 
 /* Each one has its own dark ground: it reads over a white video, wherever the gradient ends. */
@@ -364,6 +398,79 @@ a.who:hover {
   color: var(--color-accent-soft);
 }
 
+/* "Ana joined": quieter than a comment, with no ground of its own beyond the same scrim. */
+.joined {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--scrim-strong);
+  color: var(--color-muted-on-ink);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* The host taps a comment to pin it: the line is a button that looks like the line, 44 px high. */
+.comment[data-tap] {
+  padding: 0;
+}
+
+.commentTap {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.comment[data-chosen] {
+  background: var(--color-grape);
+}
+
+.commentActions {
+  display: flex;
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+/* Pin and Unpin: small, with the target still 44 px. */
+button.pinButton {
+  min-height: 44px;
+}
+
+/* The comment the host pinned: one line under the title, for everybody. */
+.pin {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--scrim-strong);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+.pinText {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---- The foot: the comment box and the reactions. ------------------------------------------ */
 
 .foot {
@@ -371,6 +478,7 @@ a.who:hover {
   z-index: var(--z-raised);
   grid-area: 5 / 1 / 6 / -1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   min-width: 0;
 }
@@ -400,46 +508,41 @@ a.who:hover {
   border-radius: var(--radius-pill);
 }
 
-.reactButton:focus-visible {
-  border-radius: 50%;
-}
-
 .commentInput::placeholder {
   color: var(--color-muted-on-ink);
   opacity: 1;
 }
 
-.reactionsRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
+/* While comments are off: one short line in the place of the box. */
+.commentsOff {
+  display: block;
+  flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.reactButton {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--scrim-strong);
-  font-size: var(--text-title);
-  cursor: pointer;
-  transition: transform var(--transition-fast);
+  color: var(--color-muted-on-ink);
+  font-size: var(--text-sm);
+  line-height: 1.4;
 }
 
-.reactButton:hover {
+/* The heart is coral; pressing it shows for a moment, with no movement. */
+.heartButton {
+  flex: none;
+  transition: background-color var(--transition-fast);
+}
+
+.heartButton svg {
+  color: var(--color-accent);
+}
+
+button.heartButton[data-pulse] {
   background: var(--color-grape);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .reactButton:active {
+  .heartButton:active {
     transform: scale(0.92);
   }
 }
@@ -495,27 +598,6 @@ a.who:hover {
 
 .setup > * {
   flex: none;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.label {
-  padding: 0;
-  color: var(--text);
-  font-size: var(--text-ui);
-  font-weight: 700;
-}
-
-/* A legend is outside the gap of its fieldset. */
-legend.label {
-  margin-bottom: var(--space-2);
 }
 
 .input {
@@ -704,6 +786,8 @@ legend.label {
     grid-area: 4 / 3 / 5 / 4;
     align-self: stretch;
     max-height: none;
+    /* Beside the picture, not over it: the whole list is a list. */
+    pointer-events: auto;
   }
 
   /* The newest at the bottom also when they are few. */
@@ -740,8 +824,20 @@ legend.label {
   }
 }
 
+/* A phone on its side: the column takes a little more, so the host's name is not squeezed out. */
+@media (min-width: 35rem) and (min-aspect-ratio: 2/3) and (max-height: 30rem) {
+  .root {
+    --side-min: 20rem;
+  }
+}
+
+/* With reduced motion the hearts do not float: the newest few stay where they are, and fade. */
 @media (prefers-reduced-motion: reduce) {
-  .floatingEmoji {
+  .floatingHeart {
     animation: none;
+  }
+
+  .floatingHeart:nth-last-child(n + 4) {
+    display: none;
   }
 }

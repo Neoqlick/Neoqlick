@@ -201,7 +201,8 @@ describe('an OpenStreetMap tile', () => {
       return new Response(png(), { status: 200 });
     };
     const first = service.tile('osm', 1, 1);
-    await new Promise((resolve) => setImmediate(resolve));
+    // It has the turn once it asks upstream: it reads the disk first, which takes what it takes.
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
     await expect(service.tile('osm', 2, 2)).rejects.toBeInstanceOf(TileBusyException);
     expect(calls).toHaveLength(1);
     release();

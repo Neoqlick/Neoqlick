@@ -20,8 +20,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** What a Server Action is sent can be anything: the shape is checked before it is used. */
 const startInputSchema = z.object({
-  title: z.string(),
+  /** Optional: a Live with no title is a Live with none. */
+  title: z.string().optional(),
+  /** The host's nickname, for an API that still asks for a title. */
+  fallbackTitle: z.string().optional(),
 });
+
+const cleanTitle = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
 const reportInputSchema = z.object({
   liveId: z.string(),
   reason: z.string(),
@@ -54,19 +59,30 @@ export async function startLiveAction(
   if (!parsed.success) return { ok: false, error: 'invalid', message: t('generic') };
   const input = parsed.data;
 
-  const cleanTitle = input.title.replace(/[\r\n]+/g, ' ').trim();
-  if (!cleanTitle || cleanTitle.length > LIVE_TITLE_MAX) {
-    return { ok: false, message: t('titleRequired', { max: LIVE_TITLE_MAX }) };
+  const title = cleanTitle(input.title ?? '');
+  if (title.length > LIVE_TITLE_MAX) {
+    return { ok: false, message: t('titleTooLong', { max: LIVE_TITLE_MAX }) };
   }
 
+  const body = {
+    audience: 'DECK',
+    // Declared by pressing start, under the sentence that says so.
+    consent: true,
+    ackScreenshots: true,
+  } as const;
   try {
-    const stream = await startLiveStream({
-      title: cleanTitle,
-      audience: 'DECK',
-      // Declared by pressing start, under the sentence that says so.
-      consent: true,
-      ackScreenshots: true,
-    });
+    let stream: LiveCard;
+    try {
+      stream = await startLiveStream({ ...(title ? { title } : {}), ...body });
+    } catch (error) {
+      // An API from before the title became optional answers 400 for the missing one: once more,
+      // with the host's nickname, so that starting is still one tap.
+      const fallback = cleanTitle(input.fallbackTitle ?? '').slice(0, LIVE_TITLE_MAX);
+      const missingTitle =
+        isApiError(error) && error.status === 400 && error.errors.some((e) => e.path === 'title');
+      if (title || !fallback || !missingTitle) throw error;
+      stream = await startLiveStream({ title: fallback, ...body });
+    }
     const ticket = await issueLiveTicket(stream.id);
     revalidatePath(`/${locale}/swipe/live`);
     return { ok: true, stream, ticket };

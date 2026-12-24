@@ -2728,21 +2728,26 @@
       "commentsEmpty": "No comments yet. Say hi.",
       "commentPlaceholder": "Write a comment…",
       "send": "Send",
+      "joined": "{shown, plural, =1 {{a} joined} =2 {{a} and {b} joined} other {{a}, {b} and {c} joined}}",
+      "joinedMore": "{shown, plural, =1 {{a}} =2 {{a}, {b}} other {{a}, {b}, {c}}} and {others, plural, one {# other} other {# others}} joined",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "commentsOff": "Comments are off",
       "studio": {
         "title": "Go live",
-        "lead": "Check your camera and write a title. People on Swipe will be able to see you.",
+        "lead": "Check your camera. People on Swipe will be able to see you.",
         "cameraWait": "Requesting camera and microphone access…",
-        "titleLabel": "Broadcast title",
-        "titlePlaceholder": "e.g. Late night chat",
-        "titleHint": "Do not include phone numbers, emails or links.",
+        "titleOptional": "Title (optional)",
         "declaration": "By starting you confirm that you are 18 or older, that everyone on camera consents and that you follow Swipe's rules. Viewers could capture or record their screen.",
         "start": "Start live broadcast",
         "starting": "Going live…",
-        "startHint": "To start, allow the camera and write a title.",
+        "startHint": "To start, allow the camera.",
         "muteMic": "Mute mic",
         "unmuteMic": "Unmute mic",
         "camOff": "Camera off",
         "camOn": "Camera on",
+        "commentsOff": "Comments off",
+        "commentsOn": "Comments on",
         "flipCam": "Switch camera",
         "reconnecting": "Reconnecting…",
         "end": "End live",
@@ -2763,7 +2768,7 @@
         "unmute": "Tap to unmute",
         "mute": "Mute",
         "leave": "Leave",
-        "reactionsLabel": "Send a reaction",
+        "heart": "Send a heart",
         "report": "Report live",
         "alsoBlock": "Also block this host",
         "reported": "Report sent. Thank you for letting the team know.",
@@ -2778,7 +2783,8 @@
       "errors": {
         "noCamera": "Your browser does not support camera access.",
         "cameraDenied": "Allow camera and microphone permissions to go live.",
-        "titleRequired": "Write a title up to {max} characters.",
+        "titleTooLong": "The title can have up to {max} characters.",
+        "commentGone": "That comment can't be pinned any more.",
         "titleForbidden": "Do not write contact details or links in the title.",
         "cannotStart": "You cannot go live right now.",
         "alreadyLive": "You already have an active live broadcast.",
@@ -2789,13 +2795,6 @@
         "busy": "Live is busy, try again in a moment.",
         "unavailable": "Live is not available right now. Try again later.",
         "flipFailed": "Could not switch the camera. Try again."
-      },
-      "reactions": {
-        "HEART": "Send a heart",
-        "FIRE": "Send fire",
-        "CLAP": "Send applause",
-        "WOW": "Send wow",
-        "LAUGH": "Send laughter"
       }
     },
     "highlights": {
@@ -3113,7 +3112,8 @@
       "mentionNoNickname": "Person without a nickname",
       "place": "Place",
       "altText": "Alt text"
-    }
+    },
+    "noTitle": "No title"
   },
   "Cruising": {
     "metaTitle": "Gay cruising spots: map by city (18+)",

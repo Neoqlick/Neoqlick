@@ -85,3 +85,29 @@ describe('the list of Lives keeps its viewer counts fresh', () => {
     expect(host.textContent).toContain('viewersCount:9');
   });
 });
+
+describe('a card of a Live with and without a title', () => {
+  const link = 'a[href="/swipe/live/11111111-1111-4111-8111-111111111111"]';
+
+  it('shows the nickname and LIVE and no empty line when there is no title', async () => {
+    await act(async () =>
+      root.render(
+        <LiveDirectory
+          locale="en"
+          initial={[{ ...card(1), title: '' }]}
+          blur={false}
+          refreshAction={vi.fn()}
+        />,
+      ),
+    );
+    const body = host.querySelector(link)!;
+    expect(body.textContent).toContain('Luna_22');
+    expect(body.textContent).toContain('liveBadge');
+    expect(body.querySelectorAll('p')).toHaveLength(0);
+  });
+
+  it('draws a title as a line of its own', async () => {
+    await show(vi.fn());
+    expect(host.querySelector(`${link} p`)!.textContent).toBe('Hello');
+  });
+});

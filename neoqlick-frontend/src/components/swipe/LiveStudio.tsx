@@ -12,14 +12,7 @@ import type { LiveCard, LiveTicket } from '@/lib/api/swipe-social';
 import { switchTrack } from '@/lib/media-switch';
 import { connectLive, type LiveConnection } from '@/lib/live-connection';
 import { broadcastLive, type LiveBroadcast, type LiveMediaState } from '@/lib/live-media';
-import {
-  LIVE_CAMERA,
-  LIVE_CAMERA_SWAPPED,
-  LIVE_REACTION_EMOJI,
-  LIVE_TITLE_MAX,
-  swipeLiveWsUrl,
-  type LiveReactionKind,
-} from '@/lib/swipe-live';
+import { LIVE_CAMERA, LIVE_CAMERA_SWAPPED, LIVE_TITLE_MAX, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { needsSwap, UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
@@ -29,14 +22,13 @@ import {
   LiveInfo,
   LiveLayer,
   LiveNotice,
-  LiveReactionsRise,
   LiveSheet,
   LiveStatus,
   LiveTop,
   LiveVideo,
-  type CommentItem,
-  type FloatingReaction,
+  ROOM_NAME_ID,
 } from './LiveRoomParts';
+import { useLiveRoom } from './useLiveRoom';
 import styles from './Live.module.css';
 import room from './LiveRoom.module.css';
 
@@ -46,7 +38,10 @@ type LiveStudioProps = {
   /** The person's photo-blur switch: their own photo is blurred as everywhere else. */
   blur: boolean;
   existingStream?: LiveCard | null;
-  startAction: (locale: string, input: { title: string }) => Promise<StartLiveResult>;
+  startAction: (
+    locale: string,
+    input: { title?: string; fallbackTitle?: string },
+  ) => Promise<StartLiveResult>;
   endAction: (locale: string, streamId: string) => Promise<{ ok: boolean }>;
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
 };
@@ -85,9 +80,7 @@ export function LiveStudio({
   const [viewers, setViewers] = useState<ViewerItem[]>([]);
   /** Ahead of the names in a big Live, where those come once a second. */
   const [viewerCount, setViewerCount] = useState(0);
-  const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentText, setCommentText] = useState('');
-  const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [ending, setEnding] = useState(false);
   /** The open sheet of the room: who is watching, or the question before ending. */
   const [sheet, setSheet] = useState<'none' | 'viewers' | 'end'>('none');
@@ -97,6 +90,8 @@ export function LiveStudio({
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRef = useRef<MediaStream | null>(null);
   const liveRef = useRef<LiveConnection | null>(null);
+  const chat = useLiveRoom(liveRef, chatUp);
+  const { handle: handleRoom } = chat;
   const castRef = useRef<LiveBroadcast | null>(null);
   /** This phone reads the sides of the picture the other way round: every camera opens so. */
   const sidesSwappedRef = useRef(false);
@@ -184,31 +179,17 @@ export function LiveStudio({
   }, [stream]);
 
   function handleMessage(msg: Record<string, unknown>) {
+    handleRoom(msg);
     if (msg.type === 'ready' && Array.isArray(msg.viewers)) {
       setViewers(msg.viewers as ViewerItem[]);
       setViewerCount(msg.viewers.length);
     } else if (msg.type === 'viewers') {
       if (typeof msg.count === 'number') setViewerCount(msg.count);
       if (Array.isArray(msg.list)) setViewers(msg.list as ViewerItem[]);
-    } else if (msg.type === 'comment') {
-      setComments((prev) => [
-        ...prev.slice(-49),
-        {
-          id: String(msg.id ?? Date.now()),
-          from: msg.from as CommentItem['from'],
-          text: String(msg.text ?? ''),
-        },
-      ]);
-    } else if (msg.type === 'react') {
-      const kind = msg.kind as LiveReactionKind;
-      const emoji = LIVE_REACTION_EMOJI[kind] ?? '❤️';
-      const id = String(msg.id ?? `${Date.now()}-${Math.random()}`);
-      setReactions((prev) => [...prev.slice(-14), { id, emoji }]);
-      setTimeout(() => {
-        setReactions((prev) => prev.filter((item) => item.id !== id));
-      }, 1900);
     } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
       setError(tRef.current('errors.contactBlocked'));
+    } else if (msg.type === 'error' && msg.code === 'COMMENT_GONE') {
+      setError(tRef.current('errors.commentGone'));
     }
   }
 
@@ -245,7 +226,12 @@ export function LiveStudio({
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await startAction(locale, { title });
+      // The title only when there is one; the nickname is for an API that still asks for it.
+      const typed = title.trim();
+      const result = await startAction(locale, {
+        ...(typed ? { title: typed } : {}),
+        fallbackTitle: nickname,
+      });
       if (!result.ok) {
         setError(result.message);
         return;
@@ -509,7 +495,7 @@ export function LiveStudio({
   if (existing && !stream && !ended) {
     return (
       <LiveNotice title={t('errors.alreadyLive')}>
-        <p>{existing.title}</p>
+        {existing.title ? <p>{existing.title}</p> : null}
         {error ? (
           <p className={styles.error} role="alert">
             {error}
@@ -542,7 +528,7 @@ export function LiveStudio({
   // what is drawn over it, and nothing else.
   if (!stream) {
     // Off here is only a camera that was lost: nobody goes live in the dark without knowing.
-    const missing = !cameraReady || camOff || !title.trim();
+    const missing = !cameraReady || camOff;
     return (
       <LiveLayer
         labelledBy="live-setup-title"
@@ -604,24 +590,16 @@ export function LiveStudio({
         <LiveInfo lead={t('studio.lead')} error={error} />
 
         <form className={room.setup} onSubmit={handleStart}>
-          <div className={room.field}>
-            <label className={room.label} htmlFor="live-title">
-              {t('studio.titleLabel')}
-            </label>
-            <input
-              id="live-title"
-              className={room.input}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={LIVE_TITLE_MAX}
-              placeholder={t('studio.titlePlaceholder')}
-              aria-describedby="live-title-hint"
-              required
-            />
-            <p id="live-title-hint" className={room.hint}>
-              {t('studio.titleHint')} ({title.length}/{LIVE_TITLE_MAX})
-            </p>
-          </div>
+          <input
+            id="live-title"
+            className={room.input}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={LIVE_TITLE_MAX}
+            placeholder={t('studio.titleOptional')}
+            aria-label={t('studio.titleOptional')}
+            enterKeyHint="go"
+          />
 
           {missing ? (
             <p id="live-start-hint" className={room.hint}>
@@ -651,8 +629,9 @@ export function LiveStudio({
   const closeSheet = () => setSheet('none');
   return (
     <LiveLayer
-      labelledBy="live-room-title"
+      labelledBy={stream.title ? 'live-room-title' : ROOM_NAME_ID}
       step="room"
+      hearts={chat.hearts}
       frame={
         <>
           <LiveVideo
@@ -667,7 +646,6 @@ export function LiveStudio({
           ) : media === 'reconnecting' || !chatUp ? (
             <LiveStatus>{t('studio.reconnecting')}</LiveStatus>
           ) : null}
-          <LiveReactionsRise reactions={reactions} />
         </>
       }
       sheet={
@@ -740,7 +718,12 @@ export function LiveStudio({
           </Button>
         }
       />
-      <LiveInfo title={{ id: 'live-room-title', text: stream.title }} error={error} />
+      <LiveInfo
+        title={{ id: 'live-room-title', text: stream.title }}
+        pinned={chat.pinned}
+        onUnpin={chat.v2 ? chat.unpin : undefined}
+        error={error}
+      />
       <div className={room.controls}>
         <Button
           variant="secondary"
@@ -786,6 +769,19 @@ export function LiveStudio({
         >
           <Icon name="users" size="lg" />
         </Button>
+        {chat.v2 ? (
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            onClick={chat.toggleComments}
+            aria-pressed={!chat.commentsOn}
+            aria-label={t('studio.commentsOff')}
+            title={chat.commentsOn ? t('studio.commentsOff') : t('studio.commentsOn')}
+          >
+            <Icon name={chat.commentsOn ? 'chat' : 'chatOff'} size="lg" />
+          </Button>
+        ) : null}
         <Button
           variant="danger"
           iconOnly
@@ -797,8 +793,20 @@ export function LiveStudio({
           <Icon name="stop" size="lg" />
         </Button>
       </div>
-      <LiveComments comments={comments} />
-      <LiveCompose text={commentText} onText={setCommentText} onSubmit={handleSendComment} />
+      <LiveComments
+        lines={chat.lines}
+        hostPin={
+          chat.v2
+            ? { pinnedId: chat.pinned?.id ?? null, onPin: chat.pin, onUnpin: chat.unpin }
+            : undefined
+        }
+      />
+      <LiveCompose
+        text={commentText}
+        onText={setCommentText}
+        onSubmit={handleSendComment}
+        commentsOn={chat.commentsOn}
+      />
     </LiveLayer>
   );
 }

@@ -388,7 +388,7 @@ test('the bar is hidden in a broadcast, the Flash viewer and composer and an ope
     // Going live and the broadcast itself are a layer of their own, with their own way out.
     await page.goto(`${app}/es/swipe/live/go`);
     await expect(bar(page)).toBeHidden();
-    await page.getByLabel('Título del directo').fill('Un rato de charla');
+    // One tap: the title is optional.
     await page.getByRole('button', { name: 'Empezar directo' }).click();
     const end = page.getByRole('button', { name: 'Finalizar directo' });
     await expect(end.first()).toBeVisible();

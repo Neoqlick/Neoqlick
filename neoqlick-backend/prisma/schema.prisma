@@ -1304,6 +1304,8 @@ model SwipeLiveStream {
   endedAt     DateTime?          @map("ended_at") @db.Timestamptz(3)
   endReason   String?            @map("end_reason") @db.VarChar(300)
   reviewedAt  DateTime?          @map("reviewed_at") @db.Timestamptz(3)
+  /// Whether comments are open: the host's toggle, kept so a restart does not open what they closed.
+  commentsOn  Boolean            @default(true) @map("comments_on")
 
   /// The SFU room (= the Live's id), set only when the start asked for the SFU; null: the mesh.
   sfuRoom      String?            @map("sfu_room") @db.VarChar(64)

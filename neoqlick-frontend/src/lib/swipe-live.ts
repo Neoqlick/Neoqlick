@@ -24,16 +24,23 @@ export const LIVE_CAMERA_SWAPPED = {
  */
 export const LIVE_RETRY_WAITS_MS = [1_200, 2_400, 5_000, 10_000, 15_000, 20_000] as const;
 
-export const LIVE_REACTIONS = ['HEART', 'FIRE', 'CLAP', 'WOW', 'LAUGH'] as const;
-export type LiveReactionKind = (typeof LIVE_REACTIONS)[number];
-
-export const LIVE_REACTION_EMOJI: Record<LiveReactionKind, string> = {
-  HEART: '❤️',
-  FIRE: '🔥',
-  CLAP: '👏',
-  WOW: '😮',
-  LAUGH: '😂',
-};
+/** The protocol this page speaks: it asks for hearts, joins, the pin and the comments switch. */
+export const LIVE_PROTOCOL = 2;
+/** Taps are counted and sent together this often. */
+export const LIVE_HEART_BATCH_MS = 400;
+/** The most hearts one message carries. */
+export const LIVE_HEARTS_PER_MESSAGE = 20;
+/** The most hearts drawn for one message from the room, and on screen at once. */
+export const LIVE_HEARTS_DRAWN_PER_MESSAGE = 8;
+export const LIVE_HEARTS_ON_SCREEN = 24;
+/** An API that does not know hearts takes one reaction at a time: at most twice a second. */
+export const LIVE_OLD_HEART_GAP_MS = 500;
+/** How long a heart takes to rise: the animation's own time, in the stylesheet. */
+export const LIVE_HEART_RISE_MS = 1_900;
+/** Hearts that come in one message rise one after the other, this far apart. */
+export const LIVE_HEART_STEP_MS = 90;
+/** The lines (comments and joins) a page keeps. */
+export const LIVE_LINES_KEPT = 100;
 
 /** Whether a WebSocket close code represents a transient network drop worth a brief reconnect. */
 export function isRecoverableLiveClose(code: number): boolean {

@@ -224,6 +224,14 @@ describe('SwipeLiveSfuService tokens (K1, K2, K4 to K8)', () => {
     expect(t.rooms.createRoom).not.toHaveBeenCalled();
   });
 
+  it('says whether the viewer is admitted to the Live for the first time', async () => {
+    const t = setup();
+    t.repository.admitViewer.mockResolvedValue({ ok: true, previous: [], firstJoin: true });
+    expect((await t.service.viewerAdmission(ROOM, VIEWER, NOW)).firstJoin).toBe(true);
+    t.repository.admitViewer.mockResolvedValue({ ok: true, previous: [], firstJoin: false });
+    expect((await t.service.viewerAdmission(ROOM, VIEWER, NOW)).firstJoin).toBe(false);
+  });
+
   it('K8: a viewer token subscribes only, is hidden, cannot publish or send data', async () => {
     const t = setup();
     const access = await t.service.viewerAccess(ROOM, VIEWER, NOW);

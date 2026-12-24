@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe('Live Server Actions never trust the shape of their input', () => {
-  it.each([null, undefined, 'x', 42, [], {}, { ...good, title: 5 }])(
+  it.each([null, undefined, 'x', 42, [], { ...good, title: 5 }, { fallbackTitle: 5 }])(
     'startLiveAction(%j) answers invalid and calls nothing',
     async (bad) => {
       const result = await startLiveAction('en', bad);
@@ -126,6 +126,73 @@ describe('Live Server Actions never trust the shape of their input', () => {
     expect(await endLiveAction('en', 12)).toEqual({ ok: false, error: 'invalid' });
     expect(api.issueLiveTicket).not.toHaveBeenCalled();
     expect(api.endLiveStream).not.toHaveBeenCalled();
+  });
+});
+
+describe('starting a Live with no title', () => {
+  const rule = { audience: 'DECK', consent: true, ackScreenshots: true };
+  const missingTitle = () =>
+    new ApiError(400, { title: 'Bad request', errors: [{ path: 'title', message: 'required' }] });
+
+  beforeEach(() => {
+    api.startLiveStream.mockResolvedValue({ id: ID });
+    api.issueLiveTicket.mockResolvedValue({ ticket: 't' });
+  });
+
+  it('sends no title at all when none was typed, or only spaces', async () => {
+    expect(await startLiveAction('en', {})).toMatchObject({ ok: true });
+    expect(await startLiveAction('en', { title: '  \n ' })).toMatchObject({ ok: true });
+    expect(api.startLiveStream).toHaveBeenCalledTimes(2);
+    for (const call of api.startLiveStream.mock.calls) expect(call[0]).toEqual(rule);
+  });
+
+  it('turns line breaks of a typed title into spaces and sends it trimmed', async () => {
+    await startLiveAction('en', { title: ' Late\nnight ' });
+    expect(api.startLiveStream).toHaveBeenCalledWith({ title: 'Late night', ...rule });
+  });
+
+  it('refuses a title over 80 characters before asking the API', async () => {
+    expect(await startLiveAction('en', { title: 'x'.repeat(81) })).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.titleTooLong',
+    });
+    expect(api.startLiveStream).not.toHaveBeenCalled();
+  });
+
+  it('against an API that still wants a title, starts again once with the nickname', async () => {
+    api.startLiveStream.mockRejectedValueOnce(missingTitle());
+    const result = await startLiveAction('en', { fallbackTitle: 'Host_1' });
+    expect(result).toMatchObject({ ok: true });
+    expect(api.startLiveStream).toHaveBeenCalledTimes(2);
+    expect(api.startLiveStream).toHaveBeenNthCalledWith(1, rule);
+    expect(api.startLiveStream).toHaveBeenNthCalledWith(2, { title: 'Host_1', ...rule });
+    expect(api.issueLiveTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again only once, and only for a missing title', async () => {
+    api.startLiveStream.mockRejectedValue(missingTitle());
+    expect(await startLiveAction('en', { fallbackTitle: 'Host_1' })).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.titleForbidden',
+    });
+    expect(api.startLiveStream).toHaveBeenCalledTimes(2);
+
+    api.startLiveStream.mockReset().mockRejectedValue(new ApiError(400));
+    await startLiveAction('en', { fallbackTitle: 'Host_1' });
+    expect(api.startLiveStream).toHaveBeenCalledTimes(1);
+
+    api.startLiveStream.mockReset().mockRejectedValue(new ApiError(503));
+    await startLiveAction('en', { fallbackTitle: 'Host_1' });
+    expect(api.startLiveStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('never replaces a title the person typed: the answer is the contact rule', async () => {
+    api.startLiveStream.mockRejectedValue(missingTitle());
+    expect(await startLiveAction('en', { title: 'Call 600', fallbackTitle: 'Host_1' })).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.titleForbidden',
+    });
+    expect(api.startLiveStream).toHaveBeenCalledTimes(1);
   });
 });
 

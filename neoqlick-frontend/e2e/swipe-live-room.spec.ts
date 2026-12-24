@@ -14,7 +14,8 @@ import { behindTheLayer, ONLY_NIGHT } from './night-layer';
  * A Live on screen ("The Live room on screen" in "Swipe Live (Directos)" of the architecture): a
  * host with a fake camera and a viewer, at the sizes of three phones, a phone on its side and a
  * desktop. The video fills a phone and keeps 9:16 on a wide screen, nothing of the site shows
- * around it, no control covers another, and commenting, reacting, reporting and ending work.
+ * around it, no control covers another, and commenting, hearts, the pin, comments off, reporting and
+ * ending work between a host and a viewer.
  *
  * SHOTS=<folder> also saves a picture of every size.
  */
@@ -125,7 +126,11 @@ async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
       const top = Math.max(b.top, s.top);
       return { ...b, top, height: Math.min(b.top + b.height, s.top + s.height) - top };
     };
+    // The host's comments are buttons too, rows of a list that scrolls by itself: they are checked
+    // for their height below, and are not "over" the list they are in.
+    const rows = [...root.querySelectorAll('ul button')].map((element) => box(element));
     const controls = [...root.querySelectorAll('button, a[href], input')]
+      .filter((element) => !element.closest('ul'))
       // A tick or a radio is reached by its whole row.
       .map((element) =>
         element.matches('input[type="checkbox"], input[type="radio"]')
@@ -139,7 +144,9 @@ async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
       }))
       .filter((control) => control.width > 0 && control.height > 0);
     const list = root.querySelector('ul');
-    const side = [...root.querySelectorAll('button')].map((button) => cut(button));
+    const side = [...root.querySelectorAll('button')]
+      .filter((button) => !button.closest('ul'))
+      .map((button) => cut(button));
     const edges = [
       [4, 4],
       [innerWidth - 4, 4],
@@ -153,6 +160,7 @@ async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
       frame: box(root.querySelector('[data-live-frame]')!),
       video: box(root.querySelector('video')!),
       controls,
+      rows,
       list: list ? box(list) : null,
       side,
     };
@@ -171,8 +179,13 @@ async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
     expect(found.frame.width / found.frame.height, `${at}: 9:16`).toBeCloseTo(9 / 16, 2);
     expect(found.frame.top, at).toBeGreaterThanOrEqual(0);
     expect(found.frame.top + found.frame.height, at).toBeLessThanOrEqual(size.height + 0.5);
-    const centre = found.frame.left + found.frame.width / 2;
-    expect(Math.abs(centre - size.width / 2), `${at}: in the centre`).toBeLessThan(2);
+    // In the centre; on a phone on its side, a little to the left, for the column beside it.
+    const off = size.width / 2 - (found.frame.left + found.frame.width / 2);
+    if (size.height > 480) expect(Math.abs(off), `${at}: in the centre`).toBeLessThan(2);
+    else {
+      expect(off, `${at}: not right of the centre`).toBeGreaterThan(-2);
+      expect(size.width - found.frame.left - found.frame.width, at).toBeGreaterThanOrEqual(320);
+    }
   }
 
   type Box = { left: number; top: number; width: number; height: number };
@@ -195,6 +208,9 @@ async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
     for (const other of controls.slice(index + 1)) {
       expect(overlap(one, other), `${at}: "${one.name}" over "${other.name}"`).toBe(false);
     }
+  }
+  for (const row of found.rows) {
+    expect(row.height, `${at}: a comment of the host is 44 px high`).toBeGreaterThanOrEqual(43.5);
   }
   if (found.list) {
     for (const button of found.side) {
@@ -243,11 +259,12 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       // told it is shorter, as the browser does), every field and the button are still reached.
       await resize(hostPage, SIZES[0]!);
       await setKeyboard(hostPage, 260);
+      // Starting is one tap once the camera is there: the title never disables it.
       const start = hostPage.getByRole('button', { name: 'Empezar directo' });
-      await expect(start).toBeDisabled();
+      await expect(start).toBeEnabled();
       await declarationInSight(hostPage, 640 - 260, 'with the keyboard open');
       for (const control of [
-        hostPage.getByLabel('Título del directo'),
+        hostPage.getByLabel('Título (opcional)'),
         hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
         start,
       ]) {
@@ -297,7 +314,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
     });
 
     await test.step('the host goes live', async () => {
-      await hostPage.getByLabel('Título del directo').fill('Charla de noche con un título largo');
+      await hostPage.getByLabel('Título (opcional)').fill('Charla de noche con un título largo');
       await expect(
         hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
       ).toBeVisible();
@@ -319,7 +336,17 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
     await playing(viewerPage);
     await expect(viewerPage.getByText('Conectando con el directo…')).toBeHidden();
 
-    await test.step('comments and reactions reach the other side', async () => {
+    const hearts = (page: Page) => page.locator('[data-live-hearts] span');
+    const pinned = (page: Page) => page.locator('[data-live-pin]');
+    // The picture, between the top bar and the comments, away from every control.
+    const PICTURE = { x: 150, y: 250 };
+
+    await test.step('the host sees who joined, and a newcomer never sees themselves', async () => {
+      await expect(hostPage.getByText(viewer.username + ' se ha unido')).toBeAttached();
+      await expect(viewerPage.getByText('se ha unido')).toHaveCount(0);
+    });
+
+    await test.step('comments reach the other side', async () => {
       const box = viewerPage.getByLabel('Escribe un comentario…');
       for (const text of [
         'Hola, ¿qué tal la noche?',
@@ -335,8 +362,51 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       // The newest is in sight without scrolling, on both sides.
       await expect(viewerPage.getByText('Y el último')).toBeInViewport();
       await expect(hostPage.getByText('Y el último')).toBeInViewport();
+    });
+
+    await test.step('a tap on a control or on a comment is not a heart', async () => {
+      await viewerPage.getByRole('button', { name: 'Silenciar' }).click();
+      await viewerPage.getByRole('button', { name: 'Silenciar' }).click();
+      await viewerPage.getByText('Qué bien se ve').click();
+      await viewerPage.waitForTimeout(1_200);
+      await expect(hearts(viewerPage)).toHaveCount(0);
+      await expect(hearts(hostPage)).toHaveCount(0);
+    });
+
+    await test.step('a tap on the picture is a heart: at once for its sender, once, and for the host', async () => {
+      await viewerPage.mouse.click(PICTURE.x, PICTURE.y);
+      await expect(hearts(viewerPage)).toHaveCount(1);
+      await expect(hearts(hostPage).first()).toBeVisible();
+      // The room sends nobody their own heart back, so the sender's stays one.
+      await viewerPage.waitForTimeout(1_000);
+      expect(await hearts(viewerPage).count()).toBeLessThanOrEqual(1);
+      // The host sends none: a tap on their own picture draws nothing.
+      await expect(hearts(hostPage)).toHaveCount(0);
+      await hostPage.mouse.click(PICTURE.x, PICTURE.y);
+      await hostPage.waitForTimeout(1_000);
+      await expect(hearts(hostPage)).toHaveCount(0);
+      await expect(hearts(viewerPage)).toHaveCount(0);
+      // The button beside the comment box is the same heart.
       await viewerPage.getByRole('button', { name: 'Enviar un corazón' }).click();
-      await expect(hostPage.locator('[data-live-frame]').getByText('❤️')).toBeVisible();
+      await expect(hearts(hostPage).first()).toBeVisible();
+    });
+
+    await test.step('the host pins a comment for everybody, on one line under the title', async () => {
+      await hostPage.getByRole('button', { name: /Qué bien se ve/ }).click();
+      await shot(hostPage, 'host-pin-button', PHONES[0]!);
+      await hostPage.getByRole('button', { name: 'Fijar', exact: true }).click();
+      for (const page of [hostPage, viewerPage]) {
+        await expect(pinned(page)).toContainText('Qué bien se ve');
+        const line = (await pinned(page).boundingBox())!;
+        // One line, whole on screen, under the title.
+        expect(line.height).toBeLessThan(70);
+        expect(line.x).toBeGreaterThanOrEqual(0);
+        expect(line.x + line.width).toBeLessThanOrEqual(360);
+      }
+      // Only the host has a button on it.
+      await expect(pinned(viewerPage).getByRole('button')).toHaveCount(0);
+      await expect(viewerPage.getByRole('button', { name: 'Fijar' })).toHaveCount(0);
+      await expect(pinned(hostPage).getByRole('button', { name: 'Dejar de fijar' })).toBeVisible();
     });
 
     await test.step('every size, both sides', async () => {
@@ -383,6 +453,32 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
           expect(contrast, `"${name}" over a white video`).toBeGreaterThanOrEqual(4.5);
         }
         await resize(page, PHONES[1]!);
+      }
+    });
+
+    await test.step('the host unpins, and the pin goes for everybody', async () => {
+      await pinned(hostPage).getByRole('button', { name: 'Dejar de fijar' }).click();
+      await expect(pinned(hostPage)).toHaveCount(0);
+      await expect(pinned(viewerPage)).toHaveCount(0);
+    });
+
+    await test.step('the host turns comments off and on: one short line takes the place of the box', async () => {
+      const off = hostPage.getByRole('button', { name: 'Desactivar comentarios' });
+      await expect(off).toHaveAttribute('aria-pressed', 'false');
+      await off.click();
+      await expect(off).toHaveAttribute('aria-pressed', 'true');
+      for (const page of [hostPage, viewerPage]) {
+        await expect(page.getByText('Los comentarios están desactivados')).toBeVisible();
+        await expect(page.getByLabel('Escribe un comentario…')).toHaveCount(0);
+      }
+      // The comments already there, and the hearts, go on.
+      await expect(viewerPage.getByText('Y el último')).toBeVisible();
+      await expect(viewerPage.getByRole('button', { name: 'Enviar un corazón' })).toBeVisible();
+      await shot(viewerPage, 'viewer-comments-off', PHONES[1]!);
+      await off.click();
+      await expect(off).toHaveAttribute('aria-pressed', 'false');
+      for (const page of [hostPage, viewerPage]) {
+        await expect(page.getByLabel('Escribe un comentario…')).toBeVisible();
       }
     });
 
@@ -448,6 +544,53 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
   }
 });
 
+test('a Live with no title starts with one tap and draws no empty line anywhere', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const host = await account(request, 'lvn');
+  const viewer = await account(request, 'lvw');
+  const headers = { Authorization: `Bearer ${host.token}` };
+  let id = '';
+  try {
+    const hostPage = await swipePage(browser, base, host, PHONES[0]!);
+    await hostPage.goto('/es/live/go');
+    await playing(hostPage);
+    // One tap: no title typed, no tick, nothing else asked.
+    await hostPage.getByRole('button', { name: 'Empezar directo' }).click();
+    await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
+    // The room has no heading to draw, and is named by its host.
+    await expect(hostPage.locator('[data-live-layer] h1')).toHaveCount(0);
+    await expect(layer(hostPage)).toHaveAccessibleName(host.username);
+
+    const list = await request.get(`${API_URL}/swipe/live`, { headers });
+    const { items } = (await list.json()) as { items: { id: string; mine: boolean }[] };
+    id = items.find((item) => item.mine)!.id;
+
+    const viewerPage = await swipePage(browser, base, viewer, PHONES[0]!);
+    await viewerPage.goto('/es/live');
+    // The card shows the host and LIVE, and no empty paragraph.
+    const card = viewerPage.locator(`a[href$="/live/${id}"]`);
+    await expect(card).toContainText(host.username);
+    await expect(card.locator('p')).toHaveCount(0);
+
+    await card.click();
+    await playing(viewerPage);
+    await expect(viewerPage.locator('[data-live-layer] h1')).toHaveCount(0);
+    await expect(layer(viewerPage)).toHaveAccessibleName(host.username);
+    await shot(viewerPage, 'viewer-no-title', PHONES[0]!);
+  } finally {
+    if (id) await request.post(`${API_URL}/swipe/live/${id}/end`, { headers });
+    await Promise.all(open.splice(0).map((context) => context.close()));
+    closeBridges();
+    await deleteNeoqlickUser(request, host);
+    await deleteNeoqlickUser(request, viewer);
+  }
+});
+
 /**
  * The keyboard of a phone, which a desktop browser does not have: the visible viewport gets shorter
  * by `px` while the layout stays, and says so with a `resize`, as Safari and Chrome do.
@@ -472,28 +615,31 @@ async function contrastOverWhite(page: Page): Promise<{ name: string; contrast: 
   const texts = await page.evaluate(() => {
     const root = document.querySelector('[data-live-layer]')!;
     const list = root.querySelector('ul')!.getBoundingClientRect();
-    return [
-      ...root.querySelectorAll(
-        'h1, li, li strong, input, [class*="hostName"], [class*="viewerPill"]',
-      ),
-    ]
-      .map((element) => {
-        const { left, top, width, height } = element.getBoundingClientRect();
-        const side = element.matches('input') ? 16 : 8;
-        const cutTop = element.closest('ul') ? Math.max(top, list.top) : top;
-        return {
-          name: `${element.tagName} ${element.textContent?.slice(0, 20)}`,
-          color: getComputedStyle(element).color,
-          // Inside its own ground: the round corners are not behind the text.
-          box: {
-            x: left + side,
-            y: cutTop + 4,
-            width: width - 2 * side,
-            height: top + height - cutTop - 8,
-          },
-        };
-      })
-      .filter(({ box }) => box.width > 0 && box.height > 0);
+    return (
+      [
+        ...root.querySelectorAll(
+          'h1, li, li strong, input, [class*="hostName"], [class*="viewerPill"], [class*="pinText"]',
+        ),
+      ]
+        .map((element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          const side = element.matches('input') ? 16 : 8;
+          const cutTop = element.closest('ul') ? Math.max(top, list.top) : top;
+          return {
+            name: `${element.tagName} ${element.textContent?.slice(0, 20)}`,
+            color: getComputedStyle(element).color,
+            // Inside its own ground: the round corners are not behind the text.
+            box: {
+              x: left + side,
+              y: cutTop + 4,
+              width: width - 2 * side,
+              height: top + height - cutTop - 8,
+            },
+          };
+        })
+        // A line that has scrolled out but for a sliver has no whole pixel to look at.
+        .filter(({ box }) => box.width >= 1 && box.height >= 1)
+    );
   });
   const style = await page.addStyleTag({
     content: `[data-live-frame] { background: #fff !important; } [data-live-frame] * { display: none !important; }

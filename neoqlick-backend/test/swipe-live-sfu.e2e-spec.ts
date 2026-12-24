@@ -690,6 +690,143 @@ describe('Swipe Live on the SFU (e2e)', () => {
     await request(server()).post(`/v1/swipe/live/${meshId}/end`).set(mesh.auth).expect(204);
   });
 
+  // ---- The room (protocol 2) -------------------------------------------------------------------
+
+  /** Takes a ticket and joins the room as a page of the new protocol. */
+  async function enter(member: Member, id: string) {
+    const t = await ticket(member, id).expect(200);
+    const socket = await openWs(baseWsUrl);
+    socket.ws.send(JSON.stringify({ type: 'auth', ticket: t.body.ticket, v: 2 }));
+    const ready = await socket.next((m) => m.type === 'ready');
+    return {
+      ...socket,
+      ready,
+      send: (m: Record<string, unknown>) => socket.ws.send(JSON.stringify(m)),
+    };
+  }
+
+  it('starts with no title: missing or blank is stored as an empty string, and the card has it', async () => {
+    const host = await makeMember();
+    const body = { audience: 'DECK', consent: true, ackScreenshots: true, sfu: true };
+    const started = await request(server())
+      .post('/v1/swipe/live')
+      .set(host.auth)
+      .send(body)
+      .expect(201);
+    expect(started.body.title).toBe('');
+    expect((await row(started.body.id as string)).title).toBe('');
+    await request(server())
+      .post(`/v1/swipe/live/${started.body.id as string}/end`)
+      .set(host.auth)
+      .expect(204);
+
+    const blank = await request(server())
+      .post('/v1/swipe/live')
+      .set(host.auth)
+      .send({ ...body, title: '   ' })
+      .expect(201);
+    expect(blank.body.title).toBe('');
+    const list = await request(server()).get('/v1/swipe/live').set(host.auth).expect(200);
+    expect(list.body.items.find((item: { id: string }) => item.id === blank.body.id).title).toBe(
+      '',
+    );
+  });
+
+  it('a block between two viewers keeps comments, hearts and the pin apart; the pin, hearts and the switch work', async () => {
+    const host = await makeMember();
+    const a = await makeMember();
+    const b = await makeMember();
+    const c = await makeMember();
+    await prisma.swipeBlock.create({ data: { blockerId: a.id, blockedId: b.id } });
+    const id = await startSfu(host);
+    const hostWs = await enter(host, id);
+    expect(hostWs.ready).toMatchObject({ v: 2, pinned: null, commentsOn: true });
+    const aWs = await enter(a, id);
+    const bWs = await enter(b, id);
+    const cWs = await enter(c, id);
+    try {
+      // Comments: b never gets a's, but gets c's, which came later.
+      aWs.send({ type: 'comment', text: 'hello from a' });
+      cWs.send({ type: 'comment', text: 'hello from c' });
+      const fromA = await hostWs.next((m) => m.type === 'comment' && m.text === 'hello from a');
+      expect((await bWs.next((m) => m.type === 'comment')).text).toBe('hello from c');
+
+      // Hearts carry no name or id; the sender's own and the blocked person's are not counted.
+      aWs.send({ type: 'hearts', n: 3 });
+      expect(await hostWs.next((m) => m.type === 'hearts')).toEqual({ type: 'hearts', n: 3 });
+      expect(await cWs.next((m) => m.type === 'hearts')).toEqual({ type: 'hearts', n: 3 });
+      cWs.send({ type: 'hearts', n: 1 });
+      expect(await bWs.next((m) => m.type === 'hearts')).toEqual({ type: 'hearts', n: 1 });
+      expect(await aWs.next((m) => m.type === 'hearts')).toEqual({ type: 'hearts', n: 1 });
+
+      // The pin: for everybody but whoever has a block with its author.
+      hostWs.send({ type: 'pin', commentId: fromA.id });
+      expect((await cWs.next((m) => m.type === 'pinned')).comment).toMatchObject({
+        id: fromA.id,
+        text: 'hello from a',
+        from: { nickname: a.nickname, isHost: false },
+      });
+      expect(await bWs.next((m) => m.type === 'pinned')).toEqual({ type: 'pinned', comment: null });
+      hostWs.send({ type: 'pin', commentId: randomUUID() });
+      expect((await hostWs.next((m) => m.type === 'error')).code).toBe('COMMENT_GONE');
+      const late = await enter(await makeMember(), id);
+      expect((late.ready.pinned as { text: string }).text).toBe('hello from a');
+      late.ws.close();
+
+      // The switch: stored, told to everybody, and a comment is refused for anyone.
+      hostWs.send({ type: 'comments', on: false });
+      expect(await cWs.next((m) => m.type === 'comments')).toEqual({ type: 'comments', on: false });
+      cWs.send({ type: 'comment', text: 'too late' });
+      expect((await cWs.next((m) => m.type === 'error')).code).toBe('COMMENTS_OFF');
+      await vi.waitFor(async () => expect((await row(id)).commentsOn).toBe(false));
+      const again = await enter(c, id);
+      expect(again.ready).toMatchObject({ commentsOn: false });
+      expect((again.ready.pinned as { text: string }).text).toBe('hello from a');
+      again.ws.close();
+    } finally {
+      for (const socket of [hostWs, aWs, bWs, cWs]) socket.ws.close();
+    }
+  });
+
+  it('announces a join once per person: not for a second tab or a return, and one gathered line for a crowd', async () => {
+    const host = await makeMember();
+    const a = await makeMember();
+    const b = await makeMember();
+    const id = await startSfu(host);
+    const hostWs = await enter(host, id);
+    const sockets = [hostWs];
+    try {
+      sockets.push(await enter(a, id));
+      expect(await hostWs.next((m) => m.type === 'joined')).toEqual({
+        type: 'joined',
+        names: [a.nickname],
+        others: 0,
+      });
+      // A second tab of a, then b: only b is new, and his line is the next one.
+      sockets.push(await enter(a, id));
+      sockets.push(await enter(b, id));
+      expect(await hostWs.next((m) => m.type === 'joined')).toEqual({
+        type: 'joined',
+        names: [b.nickname],
+        others: 0,
+      });
+      // A return after leaving is no join either: nobody is told while we wait out a window.
+      sockets.pop()?.ws.close();
+      sockets.push(await enter(b, id));
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      const c = await makeMember();
+      sockets.push(await enter(c, id));
+      expect(await hostWs.next((m) => m.type === 'joined')).toEqual({
+        type: 'joined',
+        names: [c.nickname],
+        others: 0,
+      });
+      expect(await prisma.swipeLiveAttendance.count({ where: { streamId: id } })).toBe(3);
+    } finally {
+      for (const socket of sockets) socket.ws.close();
+    }
+  });
+
   // ---- Moderation (K9 to K11) -------------------------------------------------------------------
 
   it('K9: the host kicks over the WebSocket: removed and revoked, stored, and 403 on a new ticket', async () => {

@@ -187,6 +187,18 @@ export class SwipeLiveSfuService {
 
   /** K5 to K8: a viewer's token. Visibility is the caller's; kicks and capacity are decided here. */
   async viewerAccess(streamId: string, userId: string, now = new Date()): Promise<SfuAccess> {
+    return (await this.viewerAdmission(streamId, userId, now)).access;
+  }
+
+  /**
+   * The viewer's token and whether this is the person's first admission to the Live (the attendance
+   * row is created now): the room announces a join only then, never for a reconnection or a return.
+   */
+  async viewerAdmission(
+    streamId: string,
+    userId: string,
+    now = new Date(),
+  ): Promise<{ access: SfuAccess; firstJoin: boolean }> {
     this.requireSfu();
     const identity = this.tokens.identity('v', streamId, userId);
     const admitted = await this.repository.admitViewer(
@@ -202,7 +214,10 @@ export class SwipeLiveSfuService {
     if ('full' in admitted) throw busy();
     for (const old of admitted.previous)
       await this.rooms.removeParticipant(old.streamId, old.identity, now);
-    return this.token(identity, streamId, 'liveViewer');
+    return {
+      access: await this.token(identity, streamId, 'liveViewer'),
+      firstJoin: admitted.firstJoin === true,
+    };
   }
 
   /** Whether the person was removed from this Live (a durable kick; K5). */

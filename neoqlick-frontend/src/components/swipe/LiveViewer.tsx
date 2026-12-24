@@ -11,13 +11,7 @@ import { Icon } from '@/components/ui/Icon';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import { connectLive, type LiveConnection, type LiveEnd } from '@/lib/live-connection';
 import { watchLive, type LiveMediaState } from '@/lib/live-media';
-import {
-  LIVE_REACTION_EMOJI,
-  LIVE_REACTIONS,
-  LIVE_REPORT_WINDOW_MS,
-  swipeLiveWsUrl,
-  type LiveReactionKind,
-} from '@/lib/swipe-live';
+import { LIVE_REPORT_WINDOW_MS, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { useScreenWakeLock } from '@/lib/wake-lock';
@@ -28,14 +22,13 @@ import {
   LiveInfo,
   LiveLayer,
   LiveNotice,
-  LiveReactionsRise,
   LiveSheet,
   LiveStatus,
   LiveTop,
   LiveVideo,
-  type CommentItem,
-  type FloatingReaction,
+  ROOM_NAME_ID,
 } from './LiveRoomParts';
+import { useLiveRoom } from './useLiveRoom';
 import styles from './Live.module.css';
 import room from './LiveRoom.module.css';
 
@@ -71,9 +64,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const status = chatUp ? media : 'reconnecting';
   const [viewerCount, setViewerCount] = useState(stream.viewerCount);
   const [muted, setMuted] = useState(true);
-  const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentText, setCommentText] = useState('');
-  const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   /** The report's sheet in the room: it stays to say that the report was sent. */
@@ -90,6 +81,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const liveRef = useRef<LiveConnection | null>(null);
+  const chat = useLiveRoom(liveRef, chatUp);
+  const { handle: handleRoom } = chat;
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -113,28 +106,12 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   useEffect(() => {
     function handleMessage(msg: Record<string, unknown>) {
+      handleRoom(msg);
       if (msg.type === 'ready' && typeof msg.viewerCount === 'number') {
         setViewerCount(msg.viewerCount);
         setAttended(true);
       } else if (msg.type === 'viewers' && typeof msg.count === 'number') {
         setViewerCount(msg.count);
-      } else if (msg.type === 'comment') {
-        setComments((prev) => [
-          ...prev.slice(-49),
-          {
-            id: String(msg.id ?? Date.now()),
-            from: msg.from as CommentItem['from'],
-            text: String(msg.text ?? ''),
-          },
-        ]);
-      } else if (msg.type === 'react') {
-        const kind = msg.kind as LiveReactionKind;
-        const emoji = LIVE_REACTION_EMOJI[kind] ?? '❤️';
-        const id = String(msg.id ?? `${Date.now()}-${Math.random()}`);
-        setReactions((prev) => [...prev.slice(-14), { id, emoji }]);
-        setTimeout(() => {
-          setReactions((prev) => prev.filter((item) => item.id !== id));
-        }, 1900);
       } else if (msg.type === 'error') {
         if (msg.code === 'CONTACT_BLOCKED') setError(tRef.current('errors.contactBlocked'));
         else if (msg.code === 'RATE_LIMIT') setError(tRef.current('errors.rateLimit'));
@@ -160,17 +137,13 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       liveRef.current = null;
       live.close();
     };
-  }, [stream.id, retryKey, ownHost]);
+  }, [stream.id, retryKey, ownHost, handleRoom]);
 
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     const clean = commentText.trim();
     if (clean && liveRef.current?.send({ type: 'comment', text: clean })) setCommentText('');
-  }
-
-  function handleReact(kind: LiveReactionKind) {
-    liveRef.current?.send({ type: 'react', kind });
   }
 
   function toggleAudio() {
@@ -268,8 +241,9 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   return (
     <LiveLayer
-      labelledBy="live-room-title"
+      labelledBy={stream.title ? 'live-room-title' : ROOM_NAME_ID}
       step="room"
+      hearts={chat.hearts}
       frame={
         <>
           <LiveVideo videoRef={videoRef} muted={muted} />
@@ -282,9 +256,9 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
                   : t('viewer.connecting')}
             </LiveStatus>
           ) : null}
-          <LiveReactionsRise reactions={reactions} />
         </>
       }
+      onPictureTap={chat.tapHeart}
       sheet={
         sheetOpen ? (
           <LiveSheet title={t('viewer.report')} onClose={closeReport}>
@@ -321,7 +295,11 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
           </Button>
         }
       />
-      <LiveInfo title={{ id: 'live-room-title', text: stream.title }} error={error} />
+      <LiveInfo
+        title={{ id: 'live-room-title', text: stream.title }}
+        pinned={chat.pinned}
+        error={error}
+      />
       <div className={room.controls}>
         <Button
           variant="secondary"
@@ -351,22 +329,26 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
           </Button>
         )}
       </div>
-      <LiveComments comments={comments} />
-      <LiveCompose text={commentText} onText={setCommentText} onSubmit={handleSendComment}>
-        <fieldset className={room.reactionsRow} aria-label={t('viewer.reactionsLabel')}>
-          {LIVE_REACTIONS.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              className={room.reactButton}
-              onClick={() => handleReact(kind)}
-              aria-label={t(`reactions.${kind}`)}
-            >
-              {LIVE_REACTION_EMOJI[kind]}
-            </button>
-          ))}
-        </fieldset>
-      </LiveCompose>
+      <LiveComments lines={chat.lines} />
+      <LiveCompose
+        text={commentText}
+        onText={setCommentText}
+        onSubmit={handleSendComment}
+        commentsOn={chat.commentsOn}
+        heart={
+          <Button
+            variant="secondary"
+            iconOnly
+            onDark
+            className={room.heartButton}
+            onClick={chat.tapHeart}
+            data-pulse={chat.pulsing || undefined}
+            aria-label={t('viewer.heart')}
+          >
+            <Icon name="heartFilled" size="lg" />
+          </Button>
+        }
+      />
     </LiveLayer>
   );
 }
