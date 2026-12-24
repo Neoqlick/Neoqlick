@@ -411,6 +411,8 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(viewerPage.getByText('se ha unido')).toHaveCount(0);
     });
 
+    // The room takes 5 comments in 10 seconds from one person, and the next step sends five.
+    let fiveSentAt = 0;
     await test.step('comments reach the other side', async () => {
       const box = viewerPage.getByLabel('Escribe un comentario…');
       for (const text of [
@@ -424,6 +426,7 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
         await viewerPage.getByRole('button', { name: 'Enviar', exact: true }).click();
         await expect(hostPage.getByText(text)).toBeVisible();
       }
+      fiveSentAt = Date.now();
       // The newest is in sight without scrolling, on both sides.
       await expect(viewerPage.getByText('Y el último')).toBeInViewport();
       await expect(hostPage.getByText('Y el último')).toBeInViewport();
@@ -576,6 +579,8 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       const box = viewerPage.getByLabel('Escribe un comentario…');
       const send = viewerPage.getByRole('button', { name: 'Enviar', exact: true });
       const hidden = 'Aquí va una Palabra Secreta, con mayúsculas';
+      // The five comments of before are out of the room's 10 seconds.
+      await viewerPage.waitForTimeout(Math.max(0, fiveSentAt + 10_500 - Date.now()));
       await box.fill(hidden);
       await send.click();
       await expect(viewerPage.getByText(hidden)).toBeVisible();
