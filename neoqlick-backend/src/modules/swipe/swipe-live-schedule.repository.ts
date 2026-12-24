@@ -263,12 +263,16 @@ export class SwipeLiveScheduleRepository {
     });
   }
 
-  /** At boot: no round outlives a restart, so every linked card is finished. */
-  async deleteAllLinked(): Promise<number> {
-    const { count } = await this.prisma.swipeLiveSchedule.deleteMany({
-      where: { liveId: { not: null } },
-    });
-    return count;
+  /**
+   * Cards linked by a Live claimed before `cut` (or never: a row that says nothing): their round was
+   * cut by a restart. A round of this process claims after its start, so it is never in this set.
+   */
+  async deleteLinkedBefore(cut: Date): Promise<number> {
+    return this.prisma.$executeRaw`
+      DELETE FROM swipe_live_schedules s
+      USING swipe_live_streams l
+      WHERE l.id = s.live_id AND (l.start_notified_at IS NULL OR l.start_notified_at < ${cut}::timestamptz)
+    `;
   }
 
   /**
@@ -286,11 +290,22 @@ export class SwipeLiveScheduleRepository {
   }
 
   /** The team's list: the upcoming cards, soonest first, with who made them. */
-  adminList(floor: Date) {
+  adminList(floor: Date, after: ScheduleCursor | undefined, take: number) {
     return this.prisma.swipeLiveSchedule.findMany({
-      where: { liveId: null, startsAt: { gt: floor } },
+      where: {
+        liveId: null,
+        startsAt: { gt: floor },
+        ...(after
+          ? {
+              OR: [
+                { startsAt: { gt: after.startsAt } },
+                { startsAt: after.startsAt, id: { gt: after.id } },
+              ],
+            }
+          : {}),
+      },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-      take: 200,
+      take,
       select: {
         id: true,
         title: true,

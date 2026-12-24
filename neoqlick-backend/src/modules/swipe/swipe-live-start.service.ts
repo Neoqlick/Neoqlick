@@ -29,6 +29,10 @@ export class SwipeLiveStartService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SwipeLiveStartService.name);
   /** The clean-up of what a restart cut, made once and before any round of this process. */
   private booted: Promise<void> | null = null;
+  /** When this process started: a Live claimed before it belongs to a round that is dead. */
+  private readonly bootAt = new Date();
+  /** Whether the clean-up of the cut rounds has worked once. */
+  private cleaned = false;
 
   constructor(
     sfu: SwipeLiveSfuService,
@@ -48,13 +52,27 @@ export class SwipeLiveStartService implements OnApplicationBootstrap {
    * first round of this process claims (a boot's reconcile may announce a Live at once).
    */
   boot(): Promise<void> {
-    this.booted ??= this.schedules.deleteAllLinked().then(
-      () => undefined,
-      (error: unknown) => {
-        this.logger.error(`The schedules of a cut round were not deleted: ${String(error)}`);
-      },
-    );
+    this.booted ??= this.cleanCut();
     return this.booted;
+  }
+
+  /**
+   * Deletes the schedules linked by a Live claimed before this process started. A round of this
+   * process claims after `bootAt`, so it is never touched, whenever this runs.
+   */
+  private async cleanCut(): Promise<void> {
+    try {
+      await this.schedules.deleteLinkedBefore(this.bootAt);
+      this.cleaned = true;
+    } catch (error) {
+      this.logger.error(`The schedules of a cut round were not deleted: ${String(error)}`);
+    }
+  }
+
+  /** The minute sweep tries the boot's clean-up again until it has worked once. */
+  async retryCleanup(): Promise<void> {
+    await this.boot();
+    if (!this.cleaned) await this.cleanCut();
   }
 
   /** The host's track is on air: claim the announcement and, only if won, tell the people. */
@@ -65,7 +83,14 @@ export class SwipeLiveStartService implements OnApplicationBootstrap {
       const claimed = await this.repository.claimStartNotified(streamId, now);
       if (!claimed) return;
       scheduleId = claimed.scheduleId;
-      if (scheduleId) await this.tellReminded(streamId, claimed.hostId, scheduleId, now);
+      if (scheduleId) {
+        // Their round failing leaves the matches their notice; the ones who asked stay out of it.
+        try {
+          await this.tellReminded(streamId, claimed.hostId, scheduleId, now);
+        } catch (error) {
+          this.logger.warn(`The reminders of Live ${streamId} were not all told: ${String(error)}`);
+        }
+      }
       await this.tellMatches(streamId, claimed.hostId, scheduleId, now);
     } catch (error) {
       this.logger.error(`The start of Live ${streamId} was not announced: ${String(error)}`);

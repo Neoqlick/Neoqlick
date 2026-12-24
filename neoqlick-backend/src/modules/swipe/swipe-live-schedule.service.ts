@@ -31,6 +31,7 @@ import {
   type ScheduleHost,
   type ScheduleRow,
 } from './swipe-live-schedule.repository.js';
+import { SwipeLiveStartService } from './swipe-live-start.service.js';
 import type { CreateScheduleInput, UpdateScheduleInput } from './swipe-live-schedule.schemas.js';
 
 export interface ScheduleCard {
@@ -86,6 +87,7 @@ export class SwipeLiveScheduleService implements OnApplicationBootstrap, OnModul
     private readonly flash: SwipeFlashRepository,
     private readonly config: AppConfigService,
     private readonly activity: ActivityService,
+    private readonly starts: SwipeLiveStartService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -107,6 +109,8 @@ export class SwipeLiveScheduleService implements OnApplicationBootstrap, OnModul
     } catch (error) {
       this.logger.error(`The schedules were not swept: ${String(error)}`);
     }
+    // The clean-up at boot is tried again until it has worked once (it never throws).
+    await this.starts.retryCleanup();
   }
 
   private floor(now: Date): Date {
@@ -308,10 +312,16 @@ export class SwipeLiveScheduleService implements OnApplicationBootstrap, OnModul
 
   // ---- The team ----------------------------------------------------------------------------------
 
-  async adminList(now = new Date()): Promise<{ items: AdminScheduleView[] }> {
-    const rows = await this.repository.adminList(this.floor(now));
+  async adminList(
+    after: ScheduleCursor | undefined,
+    now = new Date(),
+  ): Promise<{ items: AdminScheduleView[]; next: string | null }> {
+    const rows = await this.repository.adminList(this.floor(now), after, SCHEDULE_MINE_PAGE + 1);
+    const shown = rows.slice(0, SCHEDULE_MINE_PAGE);
+    const last = shown[shown.length - 1];
     return {
-      items: rows.map((row) => ({
+      next: rows.length > SCHEDULE_MINE_PAGE && last ? cursorOf(last) : null,
+      items: shown.map((row) => ({
         id: row.id,
         title: row.title,
         startsAt: row.startsAt.toISOString(),

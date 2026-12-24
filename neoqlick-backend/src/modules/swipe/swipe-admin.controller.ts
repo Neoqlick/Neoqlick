@@ -33,6 +33,7 @@ import { SwipeHeldCasesService } from './swipe-held-cases.service.js';
 import { endLiveAdminSchema, type EndLiveAdminInput } from './swipe-live.schemas.js';
 import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeLiveScheduleService } from './swipe-live-schedule.service.js';
+import { scheduleQuerySchema, type ScheduleQuery } from './swipe-live-schedule.schemas.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { endNowAdminSchema, type EndNowAdminInput } from './swipe-now.schemas.js';
 import { SwipeNowService } from './swipe-now.service.js';
@@ -473,8 +474,8 @@ export class SwipeAdminController {
   // ---- Scheduled Lives ------------------------------------------------
 
   @Get('live-schedules')
-  liveSchedules() {
-    return this.schedules.adminList();
+  liveSchedules(@Query({ schema: scheduleQuerySchema }) query: ScheduleQuery) {
+    return this.schedules.adminList(query.after);
   }
 
   @Delete('live-schedules/:id')

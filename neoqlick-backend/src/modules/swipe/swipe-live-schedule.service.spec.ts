@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { SwipeFlashRepository } from './swipe-flash.repository.js';
+import type { SwipeLiveStartService } from './swipe-live-start.service.js';
 import type { SwipeLiveRepository } from './swipe-live.repository.js';
 import type {
   ScheduleCandidate,
@@ -109,7 +110,7 @@ function setup(options: { candidates?: ScheduleCandidate[] } = {}) {
     addReminder: vi.fn(async (..._args: unknown[]) => true),
     removeReminder: vi.fn(async () => undefined),
     sweep: vi.fn(async (_before: Date) => 0),
-    adminList: vi.fn(async (_floor: Date) => [] as unknown[]),
+    adminList: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
     adminRemove: vi.fn(async (_id: string) => ({ id: ID, hostId: 'h1' }) as unknown),
   };
   const live = {
@@ -120,14 +121,16 @@ function setup(options: { candidates?: ScheduleCandidate[] } = {}) {
   };
   const flash = { authorState: vi.fn(async () => stateOk() as unknown) };
   const activity = { record: vi.fn(async () => undefined) };
+  const starts = { retryCleanup: vi.fn(async () => undefined) };
   const service = new SwipeLiveScheduleService(
     repository as unknown as SwipeLiveScheduleRepository,
     live as unknown as SwipeLiveRepository,
     flash as unknown as SwipeFlashRepository,
     { isTest: true } as unknown as AppConfigService,
     activity as unknown as ActivityService,
+    starts as unknown as SwipeLiveStartService,
   );
-  return { service, repository, live, flash, activity, state };
+  return { service, repository, live, flash, activity, starts, state };
 }
 
 describe('making a scheduled Live', () => {
@@ -463,6 +466,41 @@ describe('the sweep', () => {
     t.repository.sweep.mockRejectedValue(new Error('database down'));
     await expect(t.service.sweep(NOW)).resolves.toBeUndefined();
   });
+
+  it("tries the boot's clean-up again, also when its own delete failed", async () => {
+    const t = setup();
+    await t.service.sweep(NOW);
+    expect(t.starts.retryCleanup).toHaveBeenCalledTimes(1);
+    t.repository.sweep.mockRejectedValue(new Error('database down'));
+    await t.service.sweep(NOW);
+    expect(t.starts.retryCleanup).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs on a timer only outside the tests', () => {
+    vi.useFakeTimers();
+    try {
+      const test = setup();
+      test.service.onApplicationBootstrap();
+      vi.advanceTimersByTime(180_000);
+      expect(test.repository.sweep).not.toHaveBeenCalled();
+      const real = new SwipeLiveScheduleService(
+        test.repository as unknown as SwipeLiveScheduleRepository,
+        test.live as unknown as SwipeLiveRepository,
+        test.flash as unknown as SwipeFlashRepository,
+        { isTest: false } as unknown as AppConfigService,
+        test.activity as unknown as ActivityService,
+        test.starts as unknown as SwipeLiveStartService,
+      );
+      real.onApplicationBootstrap();
+      vi.advanceTimersByTime(180_000);
+      expect(test.repository.sweep).toHaveBeenCalledTimes(3);
+      real.onModuleDestroy();
+      vi.advanceTimersByTime(180_000);
+      expect(test.repository.sweep).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('the team', () => {
@@ -476,7 +514,7 @@ describe('the team', () => {
         host: { id: 'h1', email: 'a@neoqlick.test', swipeProfile: { nickname: 'Ana' } },
       },
     ]);
-    expect(await t.service.adminList(NOW)).toEqual({
+    expect(await t.service.adminList(undefined, NOW)).toEqual({
       items: [
         {
           id: ID,
@@ -485,7 +523,28 @@ describe('the team', () => {
           host: { id: 'h1', nickname: 'Ana', email: 'a@neoqlick.test' },
         },
       ],
+      next: null,
     });
+  });
+
+  it("pages the list like the host's own: 50 a page and a cursor only while there are more", async () => {
+    const t = setup();
+    const rows = Array.from({ length: 51 }, (_, n) => ({
+      id: candidate(n + 1).id,
+      title: `t${n}`,
+      startsAt: new Date(SOON.getTime() + n * 60_000),
+      host: { id: 'h1', email: 'a@neoqlick.test', swipeProfile: { nickname: 'Ana' } },
+    }));
+    t.repository.adminList.mockResolvedValueOnce(rows);
+    const page = await t.service.adminList(undefined, NOW);
+    expect(page.items).toHaveLength(SCHEDULE_MINE_PAGE);
+    expect(page.next).toBe(formatCursor({ startsAt: rows[49]!.startsAt, id: rows[49]!.id }));
+    expect(t.repository.adminList.mock.calls[0]![2]).toBe(SCHEDULE_MINE_PAGE + 1);
+    t.repository.adminList.mockResolvedValueOnce(rows.slice(0, 2));
+    expect((await t.service.adminList(undefined, NOW)).next).toBeNull();
+    const after = { startsAt: SOON, id: ID };
+    await t.service.adminList(after, NOW);
+    expect(t.repository.adminList.mock.calls[2]![1]).toBe(after);
   });
 
   it('removes a card and records it; 404 and no record when it is gone or linked', async () => {

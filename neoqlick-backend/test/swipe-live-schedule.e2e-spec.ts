@@ -522,6 +522,8 @@ describe('Scheduled Lives (e2e)', () => {
       );
     });
 
+    // The minute sweep never runs in the tests (its timer starts only outside them: see the unit
+    // spec), so the card an hour overdue is still there to be seen.
     it('links nothing more than an hour away: the card stays for the sweep and nobody is told', async () => {
       const host = await makeMember();
       const viewer = await makeMember();
@@ -885,6 +887,7 @@ describe('Scheduled Lives (e2e)', () => {
         host: { id: host.id, nickname: host.nickname, email: host.email },
       });
       expect(listed.body.items.some((item: { id: string }) => item.id === linked.id)).toBe(false);
+      expect(listed.body).toHaveProperty('next');
 
       await request(server())
         .delete(`/v1/admin/swipe/live-schedules/${made.id}`)

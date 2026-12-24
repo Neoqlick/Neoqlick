@@ -279,12 +279,33 @@ describe('what changes a card demands that it is not linked', () => {
     const repository = new SwipeLiveScheduleRepository(t.prisma as never);
     await repository.removeOwn(SCHEDULE, HOST);
     await repository.deleteLinked(SCHEDULE);
-    await repository.deleteAllLinked();
     expect(t.calls.map((call) => call.args)).toEqual([
       { where: { id: SCHEDULE, hostId: HOST, liveId: null } },
       { where: { id: SCHEDULE, liveId: { not: null } } },
-      { where: { liveId: { not: null } } },
     ]);
+  });
+
+  it('the clean-up of a restart takes only cards whose Live was claimed before the process started', async () => {
+    const t = script();
+    const cut = new Date(NOW.getTime() - HOUR);
+    await new SwipeLiveScheduleRepository(t.prisma as never).deleteLinkedBefore(cut);
+    const { text, values } = t.statements[0]!;
+    expect(text).toContain('USING swipe_live_streams l WHERE l.id = s.live_id');
+    expect(text).toContain('l.start_notified_at IS NULL OR l.start_notified_at < ?::timestamptz');
+    expect(values).toEqual([cut]);
+  });
+
+  it("the team's list applies its cursor and takes the page it is told", async () => {
+    const t = script();
+    const repository = new SwipeLiveScheduleRepository(t.prisma as never);
+    await repository.adminList(NOW, { startsAt: NOW, id: SCHEDULE }, 51);
+    expect(t.calls[0]!.args).toMatchObject({
+      take: 51,
+      where: {
+        liveId: null,
+        OR: [{ startsAt: { gt: NOW } }, { startsAt: NOW, id: { gt: SCHEDULE } }],
+      },
+    });
   });
 
   it("the team's removal never takes a linked card either (its round finishes it)", async () => {

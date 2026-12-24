@@ -62,7 +62,7 @@ function setup(
     ),
   };
   const schedules = {
-    deleteAllLinked: vi.fn(async () => 0),
+    deleteLinkedBefore: vi.fn(async (_cut: Date) => 0),
     deleteLinked: vi.fn(async () => undefined),
     remindersPage: vi.fn(async (_id: string, after: string | null, take: number) =>
       [...state.reminders]
@@ -414,7 +414,7 @@ describe('SwipeLiveStartService: a restart in the middle of a round', () => {
   it('deletes the schedules a dead round had linked, once, before the first claim of the process', async () => {
     const t = setup({ matches: 1 });
     const order: string[] = [];
-    t.schedules.deleteAllLinked.mockImplementation(async () => {
+    t.schedules.deleteLinkedBefore.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 1));
       order.push('boot');
       return 2;
@@ -426,20 +426,20 @@ describe('SwipeLiveStartService: a restart in the middle of a round', () => {
     await Promise.all([t.service.onAir(LIVE, NOW), t.service.onAir(LIVE, NOW)]);
     await t.service.onAir(LIVE, NOW);
     expect(order).toEqual(['boot', 'claim', 'claim', 'claim']);
-    expect(t.schedules.deleteAllLinked).toHaveBeenCalledTimes(1);
+    expect(t.schedules.deleteLinkedBefore).toHaveBeenCalledTimes(1);
   });
 
   it('does it when the API starts, before any Live is announced', async () => {
     const t = setup();
     t.service.onApplicationBootstrap();
     await t.service.boot();
-    expect(t.schedules.deleteAllLinked).toHaveBeenCalledTimes(1);
+    expect(t.schedules.deleteLinkedBefore).toHaveBeenCalledTimes(1);
     expect(t.repository.claimStartNotified).not.toHaveBeenCalled();
   });
 
   it('goes on with the round when the clean-up fails: a Live is still announced', async () => {
     const t = setup({ matches: 1 });
-    t.schedules.deleteAllLinked.mockRejectedValue(new Error('database down'));
+    t.schedules.deleteLinkedBefore.mockRejectedValue(new Error('database down'));
     await t.service.onAir(LIVE, NOW);
     expect(t.told).toEqual(['p0001']);
   });
@@ -450,5 +450,57 @@ describe('SwipeLiveStartService: a restart in the middle of a round', () => {
     await t.service.onAir(LIVE, NOW);
     expect(t.push.notify).not.toHaveBeenCalled();
     expect(t.schedules.remindersPage).not.toHaveBeenCalled();
+  });
+});
+
+describe('SwipeLiveStartService: a failing round of reminders', () => {
+  it('leaves the matches their notice and the schedule deleted, and the ones who asked out of the second round', async () => {
+    const t = setup({ matches: 3, schedule: true, reminders: ['p0002'] });
+    t.schedules.remindersPage.mockRejectedValue(new Error('database down'));
+    await t.service.onAir(LIVE, NOW);
+    // p0002 asked, so the matches' round leaves them out; p0001 and p0003 are told.
+    expect(kindsOf(t)).toEqual(['p0001:LIVE_STARTED', 'p0003:LIVE_STARTED']);
+    expect(t.schedules.deleteLinked).toHaveBeenCalledWith(SCHEDULE);
+  });
+});
+
+describe('SwipeLiveStartService: the clean-up of the cut rounds is tried again', () => {
+  it('on each sweep until it has worked once, and never after', async () => {
+    const t = setup();
+    t.schedules.deleteLinkedBefore.mockRejectedValueOnce(new Error('database down'));
+    t.schedules.deleteLinkedBefore.mockRejectedValueOnce(new Error('database down'));
+    await t.service.boot();
+    expect(t.schedules.deleteLinkedBefore).toHaveBeenCalledTimes(1);
+    await t.service.retryCleanup();
+    expect(t.schedules.deleteLinkedBefore).toHaveBeenCalledTimes(2);
+    await t.service.retryCleanup();
+    expect(t.schedules.deleteLinkedBefore).toHaveBeenCalledTimes(3);
+    await t.service.retryCleanup();
+    await t.service.retryCleanup();
+    expect(t.schedules.deleteLinkedBefore).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not repeat a clean-up that worked at boot', async () => {
+    const t = setup();
+    await t.service.boot();
+    await t.service.retryCleanup();
+    expect(t.schedules.deleteLinkedBefore).toHaveBeenCalledTimes(1);
+  });
+
+  it('only ever takes what was claimed before this process started, however late it is tried again', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-25T10:00:00Z'));
+      const t = setup();
+      t.schedules.deleteLinkedBefore.mockRejectedValueOnce(new Error('database down'));
+      await t.service.boot();
+      // A round of this process claimed an hour later: its Live is after the cut.
+      vi.setSystemTime(new Date('2026-12-25T11:00:00Z'));
+      await t.service.retryCleanup();
+      const cuts = t.schedules.deleteLinkedBefore.mock.calls.map((call) => call[0].toISOString());
+      expect(cuts).toEqual(['2026-12-25T10:00:00.000Z', '2026-12-25T10:00:00.000Z']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
