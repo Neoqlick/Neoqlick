@@ -32,6 +32,10 @@ function setup(people: StagePerson[], guests: OpenGuest[] = [], onSfu = true) {
     current: vi.fn(async () => state.guests),
     go: vi.fn(),
     endTurn: vi.fn(async () => true),
+    endTurnById: vi.fn(async () => true),
+    isOnCamera: vi.fn(async (_s: string, userId: string) =>
+      state.guests.some((g) => g.userId === userId),
+    ),
   };
   const stage = new SwipeLiveStageService(guestService as unknown as SwipeLiveGuestService);
   const view: StageRoomView = {
@@ -46,7 +50,7 @@ function setup(people: StagePerson[], guests: OpenGuest[] = [], onSfu = true) {
   const remove = vi.fn();
   stage.attach({ room: () => view, remove });
   stage.hostJoined(view, true);
-  for (const p of people) stage.bind(STREAM, p.userId, p.socketId);
+  for (const p of people) stage.bind(view, p.userId, p.socketId);
   const to = (userId: string, type: string) =>
     sent.filter((s) => s.to === userId && s.message.type === type).map((s) => s.message);
   return {
@@ -163,5 +167,70 @@ describe('SwipeLiveStageService', () => {
     await t.stage.handle(t.view, person('ana'), { type: 'guest-invite', viewerId: 'sock-ana' });
     expect(t.guestService.endTurn).not.toHaveBeenCalled();
     expect(t.to('ana', 'guest-you')).toEqual([]);
+  });
+
+  it('a second "go live" from somebody on camera answers that they are, and asks the service nothing', async () => {
+    const t = setup([HOST, person('ana')], [guestRow('ana')]);
+    await t.stage.handle(t.view, person('ana'), { type: 'guest-go' });
+    expect(t.to('ana', 'guest-you').at(-1)).toMatchObject({ state: 'guest' });
+    expect(t.guestService.go).not.toHaveBeenCalled();
+  });
+
+  it('"back" ends the turn where it is closed; with no turn it only drops an offer', async () => {
+    const t = setup([HOST, person('ana')]);
+    t.guestService.endTurn.mockResolvedValue(false);
+    await t.stage.handle(t.view, person('ana'), { type: 'guest-back' });
+    expect(t.guestService.endTurn).toHaveBeenCalledWith(STREAM, 'ana', 'left');
+    expect(t.to('ana', 'guest-you')).toEqual([]);
+  });
+
+  it('a guest whose chat drops or comes back: the host gets the list again, with viewerId null meanwhile', async () => {
+    const people = [HOST, person('ana')];
+    const t = setup(people, [guestRow('ana')]);
+    people.splice(1, 1);
+    t.stage.personLeft(t.view, 'ana');
+    await new Promise((r) => setImmediate(r));
+    const dropped = t.to('host', 'guests').at(-1)!.on as { viewerId: string | null }[];
+    expect(dropped[0]!.viewerId).toBeNull();
+    people.push(person('ana'));
+    t.stage.bind(t.view, 'ana', 'sock-new');
+    await new Promise((r) => setImmediate(r));
+    const back = t.to('host', 'guests').at(-1)!.on as { viewerId: string | null }[];
+    expect(back[0]!.viewerId).toBe('sock-new');
+  });
+
+  it('a person who is no guest leaving sends the host nothing', async () => {
+    const t = setup([HOST, person('ana')]);
+    await new Promise((r) => setImmediate(r));
+    const before = t.to('host', 'guests').length;
+    t.stage.personLeft(t.view, 'ana');
+    await new Promise((r) => setImmediate(r));
+    expect(t.to('host', 'guests')).toHaveLength(before);
+  });
+
+  it('watching another Live ends the turn here, as "left"', () => {
+    const t = setup([HOST, person('ana')], [guestRow('ana')]);
+    t.stage.movedAway(STREAM, 'ana');
+    expect(t.guestService.endTurn).toHaveBeenCalledWith(STREAM, 'ana', 'left');
+  });
+
+  it('a page that joined while the list was the same one gets nothing again; a changed list is read and sent', async () => {
+    const t = setup([HOST, person('ana')]);
+    await new Promise((r) => setImmediate(r));
+    const seen = await t.stage.preload(STREAM);
+    const before = t.to('ana', 'guests').length;
+    await t.stage.refreshIfStale(t.view, person('ana'), seen);
+    expect(t.to('ana', 'guests')).toHaveLength(before);
+    t.state.guests = [guestRow('g1')];
+    await t.stage.refreshIfStale(t.view, person('ana'), seen);
+    expect(t.to('ana', 'guests')).toHaveLength(before + 1);
+  });
+
+  it('a room that is over makes no memory again for a late message', async () => {
+    const t = setup([HOST, person('ana')]);
+    t.stage.roomClosed(STREAM);
+    t.stage.bind(t.view, 'ana', 'sock-late');
+    await t.stage.handle(t.view, person('ana'), { type: 'guest-ask' }).catch(() => undefined);
+    expect((t.stage as unknown as { rooms: Map<string, unknown> }).rooms.size).toBe(0);
   });
 });

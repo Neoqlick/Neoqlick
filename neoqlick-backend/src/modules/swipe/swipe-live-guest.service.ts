@@ -55,6 +55,10 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
   private listener: ((event: GuestEvent) => void) | null = null;
   /** The people on camera, by Live: dropped at every change (one process writes them all). */
   private readonly cache = new Map<string, OpenGuest[]>();
+  /** Counts the changes of each Live: a read that began before one is never kept. */
+  private readonly versions = new Map<string, number>();
+  /** Lives that are over (for a minute): nothing is kept for them again by a late read. */
+  private readonly over = new Map<string, number>();
   /** The 30 seconds a guest whose media is gone keeps the place, by Live and person. */
   private readonly absent = new Map<string, NodeJS.Timeout>();
   private readonly checks = new Set<NodeJS.Timeout>();
@@ -100,13 +104,39 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
     return this.repository.open(streamId);
   }
 
-  /** The same for the room: kept until the next change. */
+  /**
+   * The same for the room: kept until the next change. A read is kept only if nothing changed while
+   * it ran (a list read before a change would be the old one for good), and never for a Live that is
+   * over.
+   */
   async current(streamId: string): Promise<OpenGuest[]> {
     const cached = this.cache.get(streamId);
     if (cached) return cached;
+    const version = this.versions.get(streamId) ?? 0;
     const fresh = await this.repository.open(streamId);
-    this.cache.set(streamId, fresh);
+    if (
+      (this.over.get(streamId) ?? 0) <= Date.now() &&
+      (this.versions.get(streamId) ?? 0) === version
+    ) {
+      this.cache.set(streamId, fresh);
+    }
     return fresh;
+  }
+
+  /** The people on camera changed: the kept list goes and older reads are not kept. */
+  private changed(streamId: string): void {
+    this.versions.set(streamId, (this.versions.get(streamId) ?? 0) + 1);
+    this.cache.delete(streamId);
+  }
+
+  /** Whether this person is on camera now, read from the database (the cache may be a moment old). */
+  async isOnCamera(streamId: string, userId: string): Promise<boolean> {
+    return (await this.repository.openOf(streamId, userId)) !== null;
+  }
+
+  /** The hook of the SFU service: whether the person has an open turn now. */
+  hasOpenTurn(streamId: string, userId: string): Promise<boolean> {
+    return this.isOnCamera(streamId, userId);
   }
 
   /** Whether somebody has a block with a person on camera (a ticket, or a token made before the block). */
@@ -120,11 +150,6 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
       guests.map((guest) => guest.userId),
     );
     return blocked.size > 0;
-  }
-
-  /** The person's own turns, for the export. */
-  turnsOf(userId: string) {
-    return this.repository.turnsOf(userId);
   }
 
   // ---- Going on ------------------------------------------------------------------------------------
@@ -162,10 +187,31 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
         })) !== 'full',
     );
     if (!('ok' in promoted)) return promoted;
-    this.cache.delete(streamId);
+    this.changed(streamId);
+    // From here the row is committed: whatever fails closes the turn, as refused, and the person is
+    // answered (a thrown error would leave them on camera for nobody).
+    try {
+      return await this.afterPromotion(input, promoted, identity, now);
+    } catch (error) {
+      this.logger.error(`A turn could not be finished in Live ${streamId}: ${String(error)}`);
+      await this.endTurn(streamId, userId, 'refused', now).catch(() => false);
+      return { refused: 'refused' };
+    }
+  }
 
-    // A block made while the transaction ran is not in what it read, and its event may have found no
-    // row yet: read the blocks once more now that the row is there.
+  private async afterPromotion(
+    input: { streamId: string; userId: string; roomUserIds: readonly string[] },
+    promoted: Extract<Awaited<ReturnType<SwipeLiveGuestRepository['promote']>>, { ok: true }>,
+    identity: string,
+    now: Date,
+  ): Promise<GoResult> {
+    const { streamId, userId } = input;
+    // A block made, or a kick, while the transaction ran is not in what it read, and its event may
+    // have found no row yet: read both once more now that the row is there.
+    if (await this.repository.isKicked(streamId, userId)) {
+      await this.endTurn(streamId, userId, 'removed', now);
+      return { refused: 'refused' };
+    }
     const others = new Set<string>([
       ...input.roomUserIds,
       ...(await this.repository.connectedUserIds(streamId)),
@@ -188,19 +234,51 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
       await this.endTurn(streamId, userId, 'refused', now);
       return { refused: 'refused' };
     }
-    // The host hears the guests from the first one on, and keeps doing so. A host who is away is not
-    // in the room to update: their next token has the permission (`hostAccess`), and the reconcile
-    // sets it for one who is there without it.
-    const hostIdentity =
-      promoted.hostIdentity ?? this.sfu.hostIdentityOf(streamId, promoted.hostId);
-    await this.rooms.updateParticipant(streamId, hostIdentity, {
-      permission: sfuPermissions.liveHostWithGuests(),
-      name: promoted.hostNickname,
-      metadata: '',
+    // The turn may have been closed while the SFU was told (the person said "back", the host "off"):
+    // the closer demoted before our grant, so the grant must be taken back. Read by the row's id.
+    if (!(await this.repository.isOpen(promoted.turnId))) {
+      await this.rooms.updateParticipant(streamId, identity, {
+        permission: sfuPermissions.liveViewer(),
+        name: '',
+        metadata: '',
+      });
+      return { refused: 'refused' };
+    }
+    await this.grantHost(streamId, {
+      identity: promoted.hostIdentity,
+      nickname: promoted.hostNickname,
+      hostId: promoted.hostId,
     });
     this.emit({ kind: 'went-on', streamId, userId, nickname: promoted.nickname });
     this.emit({ kind: 'changed', streamId });
     return { ok: true, slot: promoted.slot };
+  }
+
+  /**
+   * The host hears the guests from the first one on, and keeps doing so. A host who is away is not
+   * in the room to update: their next token has the permission (`hostAccess`), and their join and
+   * the minute reconcile set it for one who is there without it. Never throws.
+   */
+  private async grantHost(
+    streamId: string,
+    known?: { identity: string | null; nickname: string; hostId: string },
+  ): Promise<void> {
+    try {
+      const host = known ?? (await this.repository.hostOf(streamId));
+      if (!host) return;
+      await this.rooms.updateParticipant(
+        streamId,
+        host.identity ?? this.sfu.hostIdentityOf(streamId, host.hostId),
+        { permission: sfuPermissions.liveHostWithGuests(), name: host.nickname, metadata: '' },
+      );
+    } catch (error) {
+      this.logger.warn(`The host of Live ${streamId} was not given the guests: ${String(error)}`);
+    }
+  }
+
+  /** The host's session joined: with guests on camera it must be able to hear them. */
+  async hostJoined(streamId: string): Promise<void> {
+    if ((await this.repository.open(streamId)).length > 0) await this.grantHost(streamId);
   }
 
   // ---- Ending a turn -------------------------------------------------------------------------------
@@ -226,7 +304,8 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
     cause: GuestCause,
     now = new Date(),
   ): Promise<boolean> {
-    const guest = (await this.current(streamId)).find((open) => open.id === turnId);
+    // From the database: a list kept a moment ago may not have this turn, or have a closed one.
+    const guest = (await this.repository.open(streamId)).find((open) => open.id === turnId);
     if (!guest) return false;
     return this.close(streamId, guest.userId, cause, now, false, turnId);
   }
@@ -257,7 +336,7 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
     );
     if (!closed.closed) return false;
     this.clearAbsent(streamId, userId);
-    this.cache.delete(streamId);
+    this.changed(streamId);
 
     if (plan.sfu === 'demote') {
       await this.rooms.updateParticipant(streamId, identity, {
@@ -358,7 +437,13 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
         this.absent.delete(key);
       }
     }
+    this.changed(streamId);
     this.cache.delete(streamId);
+    this.versions.delete(streamId);
+    // A read that was under way when the Live ended must not keep a list for it.
+    const at = Date.now();
+    for (const [id, until] of this.over) if (until <= at) this.over.delete(id);
+    this.over.set(streamId, at + 60_000);
   }
 
   // ---- Tickets -------------------------------------------------------------------------------------
@@ -376,7 +461,10 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
     const mine = await this.repository.openOf(streamId, userId);
     if (!mine) return null;
     if (stage) return { name: mine.nickname, slot: mine.slot };
-    await this.endTurn(streamId, userId, 'gone');
+    // The old session may still be publishing: if the new page never joins nobody would take it out.
+    if (await this.endTurn(streamId, userId, 'gone')) {
+      await this.rooms.removeParticipant(streamId, this.identityOf(streamId, userId));
+    }
     return null;
   }
 
@@ -426,6 +514,8 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
   async reconcile(input: Parameters<SfuGuestHooks['reconcile']>[0]): Promise<void> {
     const { streamId, now } = input;
     const open = await this.repository.open(streamId);
+    // A host who rejoined with a token from before the first guest cannot hear them.
+    if (open.length > 0 && input.host && !input.host.canSubscribe) await this.grantHost(streamId);
     const byIdentity = new Map<string, OpenGuest>();
     for (const guest of open) {
       const identity = input.identityOf(guest.userId);
@@ -440,6 +530,10 @@ export class SwipeLiveGuestService implements SfuGuestHooks, OnModuleDestroy {
         guest: guest !== undefined,
       });
       if (repair === 'demote') {
+        // The list was read a moment ago: a turn that began since has its row now. Read again before
+        // taking a permission that was just given.
+        const fresh = await this.repository.open(streamId);
+        if (fresh.some((turn) => input.identityOf(turn.userId) === participant.identity)) continue;
         await this.rooms.updateParticipant(streamId, participant.identity, {
           permission: sfuPermissions.liveViewer(),
           name: '',

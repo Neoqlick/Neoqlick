@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { roomCreatedAt, type SfuEvent } from '../../common/sfu/sfu-event.js';
+import { sfuPermissions } from '../../common/sfu/sfu-grants.js';
 import { SfuCapacityService } from '../../common/sfu/sfu-capacity.service.js';
 import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
 import { SfuTokenService, type SfuAccess } from '../../common/sfu/sfu-token.service.js';
@@ -51,10 +52,16 @@ export interface SfuGuestHooks {
   blockedWithGuest(streamId: string, userId: string): Promise<boolean>;
   /** Ends a turn (see the one function in the stage); false when there was none. */
   endTurn(streamId: string, userId: string, cause: GuestCause, now?: Date): Promise<boolean>;
+  /** Whether the person has an open turn now (read from the database). */
+  hasOpenTurn(streamId: string, userId: string): Promise<boolean>;
+  /** The host's session joined: with guests on camera it must be able to subscribe (a token from before). */
+  hostJoined(streamId: string): Promise<void>;
   /** The minute reconcile: permissions, seats and the wait of 30 seconds, from what the SFU lists. */
   reconcile(input: {
     streamId: string;
     hostIdentity: string | null;
+    /** The host in the room, and whether it can subscribe. */
+    host: { identity: string; canSubscribe: boolean } | null;
     participants: { identity: string; canPublish: boolean; tracks: number }[];
     identityOf: (userId: string) => string | undefined;
     now: Date;
@@ -366,6 +373,7 @@ export class SwipeLiveSfuService {
     const { decision } = result;
     if (!decision.ignored) await this.syncSeat(event, decision, owner, now);
     if (!decision.ignored) await this.tellGuests(event, decision, owner?.userId ?? null, now);
+    if (!decision.ignored && decision.stray) await this.removeStray(event, owner, now);
     // Only a published track of the host is on air; a repeat of the event is a duplicate above, and
     // a return from `HOST_AWAY` finds the claim taken.
     if (!decision.ignored && decision.hostTrack) this.announce(event.room, now);
@@ -412,6 +420,33 @@ export class SwipeLiveSfuService {
     }
   }
 
+  /**
+   * Nobody publishes without an open turn: whoever publishes, or joins able to, and is no guest has
+   * their turn read again (the row, not the event's view), and with none they are demoted and taken
+   * out. This covers a guest token used after "Off camera", also one that LiveKit renews for the
+   * client, and a turn that closed between the ticket's check and its token.
+   */
+  private async removeStray(
+    event: SfuEvent,
+    owner: { userId: string } | null,
+    now: Date,
+  ): Promise<void> {
+    const identity = event.identity;
+    if (!identity) return;
+    try {
+      const person = owner ?? (await this.repository.identityOwner(event.room, identity));
+      if (person && (await this.guests?.hasOpenTurn(event.room, person.userId))) return;
+      await this.rooms.updateParticipant(event.room, identity, {
+        permission: sfuPermissions.liveViewer(),
+        name: '',
+        metadata: '',
+      });
+      await this.rooms.removeParticipant(event.room, identity, now);
+    } catch (error) {
+      this.logger.warn(`A stray publisher in Live ${event.room} was not removed: ${String(error)}`);
+    }
+  }
+
   /** A guest's media joined or left, or the room finished: the stage's clock of 30 seconds. */
   private async tellGuests(
     event: SfuEvent,
@@ -421,7 +456,8 @@ export class SwipeLiveSfuService {
   ): Promise<void> {
     if (!this.guests) return;
     try {
-      if (decision.disconnectAll) await this.guests.roomLost(event.room, now);
+      if (decision.hostJoined) await this.guests.hostJoined(event.room);
+      else if (decision.disconnectAll) await this.guests.roomLost(event.room, now);
       else if (userId && decision.guestMedia === 'joined')
         this.guests.mediaJoined(event.room, userId);
       else if (userId && decision.guestMedia === 'left')
@@ -552,6 +588,15 @@ export class SwipeLiveSfuService {
       }
     }
 
+    // A person on camera is judged by the publishing rule (an open report of a minor, a suspension),
+    // not only by the viewing one: the sweep takes them off camera too.
+    const publishers =
+      guestUserIds.size > 0
+        ? await this.live.allowedHosts([...guestUserIds], now)
+        : new Set<string>();
+    const mayPublish = (userId: string): boolean =>
+      !guestUserIds.has(userId) || publishers.has(userId);
+
     const stay = new Set<string>();
     for (const participant of participants) {
       const identity = participant.identity;
@@ -561,6 +606,7 @@ export class SwipeLiveSfuService {
         mine !== undefined &&
         mine.kickedAt === null &&
         people.has(mine.userId) &&
+        mayPublish(mine.userId) &&
         !blocked.has(mine.userId) &&
         !blockedWithGuest.has(mine.userId)
       ) {
@@ -569,7 +615,11 @@ export class SwipeLiveSfuService {
         // A guest who cannot stay ends the turn first: the row, the seat and the lines go with it.
         if (mine !== undefined && guestUserIds.has(mine.userId)) {
           const cause =
-            mine.kickedAt !== null ? 'removed' : !people.has(mine.userId) ? 'standing' : 'blocked';
+            mine.kickedAt !== null
+              ? 'removed'
+              : !people.has(mine.userId) || !mayPublish(mine.userId)
+                ? 'standing'
+                : 'blocked';
           await this.guests?.endTurn(row.id, mine.userId, cause, now);
         }
         // Unknown (overwritten by a second token, or an old host identity), kicked or out of standing.
@@ -596,6 +646,9 @@ export class SwipeLiveSfuService {
     await this.guests?.reconcile({
       streamId: row.id,
       hostIdentity: row.hostIdentity,
+      host: host
+        ? { identity: host.identity, canSubscribe: host.permission?.canSubscribe === true }
+        : null,
       participants: participants
         .filter((p) => p.identity !== row.hostIdentity && stay.has(p.identity))
         .map((p) => ({

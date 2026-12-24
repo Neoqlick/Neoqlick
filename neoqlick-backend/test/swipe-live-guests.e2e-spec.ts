@@ -13,7 +13,6 @@ import { Role } from '../src/generated/prisma/client.js';
 import { AdultEvents } from '../src/modules/adult/adult-events.js';
 import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
-import { newRef } from '../src/modules/swipe/swipe.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
@@ -118,7 +117,7 @@ describe('Guests of a Swipe Live (e2e)', () => {
   };
   const server = () => app.getHttpServer();
 
-  async function makeMember(role: Role = Role.CLIENT, withPhoto = true): Promise<Member> {
+  async function makeMember(role: Role = Role.CLIENT): Promise<Member> {
     seq += 1;
     const nickname = `gu_${tag}_${seq}`;
     const user = await prisma.user.create({
@@ -150,22 +149,6 @@ describe('Guests of a Swipe Live (e2e)', () => {
         adultConfirmedAt: new Date(),
       },
     });
-    // A person needs a live public photo to go on camera.
-    if (withPhoto) {
-      await prisma.swipePhoto.create({
-        data: {
-          ref: newRef(),
-          ownerId: user.id,
-          storageKey: `e2e-guests/${randomUUID()}`,
-          width: 10,
-          height: 10,
-          hash: '0000000000000000',
-          status: 'LIVE',
-          reviewedAt: new Date(),
-          inAlbum: false,
-        },
-      });
-    }
     const token = jwt.sign({ sub: user.id, email: user.email, role: user.role });
     return { id: user.id, nickname, auth: { Authorization: `Bearer ${token}` } };
   }
@@ -195,15 +178,15 @@ describe('Guests of a Swipe Live (e2e)', () => {
         .set('Content-Type', 'application/webhook+json')
         .set('Authorization', await at.toJwt())
         .send(body);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(204);
     })();
   }
-  const evt = (kind: string, room: string, identity: string) => ({
+  const evt = (kind: string, room: string, identity: string, canPublish = false) => ({
     event: kind,
     id: `EV_${tag}_${(eventSeq += 1)}`,
     createdAt: String((clock += 1)),
     room: { sid: 'RM_1', name: room, creationTime: '1000' },
-    participant: { identity },
+    participant: { identity, permission: { canPublish } },
   });
 
   /** Takes a ticket (`stage` when recovering a turn) and joins the room as a page of protocol 3. */
@@ -413,6 +396,10 @@ describe('Guests of a Swipe Live (e2e)', () => {
     const { id, host, hostMember } = await onAir();
     const ana = await watcher(id);
     await goLive(host, ana);
+    // The block exists, as it does when its event is sent.
+    await prisma.swipeBlock.create({
+      data: { blockerId: hostMember.id, blockedId: ana.member.id },
+    });
     app.get(AdultEvents).blocked.next({ a: hostMember.id, b: ana.member.id, sourceApp: 'SWIPE' });
     await vi.waitFor(async () => {
       expect((await rowOf(id, ana.member.id)).endCause).toBe('BLOCKED');
@@ -429,6 +416,9 @@ describe('Guests of a Swipe Live (e2e)', () => {
     const ana = await watcher(id);
     const bob = await watcher(id);
     await goLive(host, ana);
+    await prisma.swipeBlock.create({
+      data: { blockerId: bob.member.id, blockedId: ana.member.id },
+    });
     app.get(AdultEvents).blocked.next({ a: bob.member.id, b: ana.member.id, sourceApp: 'SWIPE' });
     await vi.waitFor(() => expect(removed()).toContain(`${id}:${bob.identity}`));
     expect((await rowOf(id, ana.member.id)).endedAt).toBeNull();
@@ -463,7 +453,7 @@ describe('Guests of a Swipe Live (e2e)', () => {
       expect((await rowOf(id, ana.member.id)).endCause).toBe('REMOVED');
     });
     expect(await seat(id, ana.identity)).toBeNull();
-    expect(removed()).toContain(`${id}:${ana.identity}`);
+    await vi.waitFor(() => expect(removed()).toContain(`${id}:${ana.identity}`));
   });
 
   it('the host takes a guest off camera by the row, also when their chat socket is gone', async () => {
@@ -480,6 +470,59 @@ describe('Guests of a Swipe Live (e2e)', () => {
     // The same row again changes nothing and is refused.
     host.send({ type: 'guest-off', id: row.id });
     await host.next((m) => m.type === 'error' && m.code === 'GUEST_REFUSED');
+  });
+
+  it('recovering with stage:true keeps the turn and the permission; any other ticket ends it and takes the old session out', async () => {
+    const { id, host } = await onAir();
+    const ana = await watcher(id);
+    await goLive(host, ana);
+
+    const recovered = await request(server())
+      .post(`/v1/swipe/live/${id}/ticket`)
+      .set(ana.member.auth)
+      .send({ stage: true })
+      .expect(200);
+    expect(claims(recovered.body.livekit.token).video).toMatchObject({ canPublish: true });
+    expect((await rowOf(id, ana.member.id)).endedAt).toBeNull();
+    rooms.removeParticipant.mockClear();
+
+    const plain = await request(server())
+      .post(`/v1/swipe/live/${id}/ticket`)
+      .set(ana.member.auth)
+      .send({})
+      .expect(200);
+    expect(claims(plain.body.livekit.token).video).toMatchObject({ canPublish: false });
+    expect((await rowOf(id, ana.member.id)).endCause).toBe('GONE');
+    expect(removed()).toContain(`${id}:${ana.identity}`);
+    expect(await role(id, ana.member.id)).toBe('VIEWER');
+  });
+
+  it('nobody publishes without an open turn: a guest token used after "back" is demoted and removed', async () => {
+    const { id, host } = await onAir();
+    const ana = await watcher(id);
+    await goLive(host, ana);
+    ana.send({ type: 'guest-back' });
+    await ana.next((m) => m.type === 'guest-you' && m.state === 'viewer' && m.why === 'left');
+    rooms.removeParticipant.mockClear();
+    rooms.updateParticipant.mockClear();
+
+    // The old guest token joins again, able to publish.
+    await webhook(evt('participant_joined', id, ana.identity, true));
+    await vi.waitFor(() => expect(removed()).toContain(`${id}:${ana.identity}`));
+    expect(rooms.updateParticipant).toHaveBeenCalledWith(
+      id,
+      ana.identity,
+      expect.objectContaining({ permission: expect.objectContaining({ canPublish: false }) }),
+    );
+
+    // And a track published by somebody with no turn.
+    rooms.removeParticipant.mockClear();
+    await webhook(evt('track_published', id, ana.identity));
+    await vi.waitFor(() => expect(removed()).toContain(`${id}:${ana.identity}`));
+    // The host's own phase was not touched by any of it.
+    expect((await prisma.swipeLiveStream.findUniqueOrThrow({ where: { id } })).sfuPhase).toBe(
+      'ON_AIR',
+    );
   });
 
   it('the end of the Live closes every open row with the cause "ended"', async () => {

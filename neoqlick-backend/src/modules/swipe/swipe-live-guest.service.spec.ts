@@ -30,6 +30,9 @@ function setup(open: OpenGuest[] = []) {
     openOf: vi.fn(
       async (_s: string, userId: string) => state.open.find((g) => g.userId === userId) ?? null,
     ),
+    isOpen: vi.fn(async (turnId: string) => state.open.some((g) => g.id === turnId)),
+    isKicked: vi.fn(async () => false),
+    hostOf: vi.fn(async () => ({ hostId: HOST, nickname: 'Host', identity: 'h_host' })),
     connectedUserIds: vi.fn(async () => [] as string[]),
     streamsWhereOnCamera: vi.fn(
       async () => [] as { streamId: string; hostId: string; guestIds: string[] }[],
@@ -85,6 +88,7 @@ function setup(open: OpenGuest[] = []) {
 
 const promoted = {
   ok: true as const,
+  turnId: 'row-ana',
   slot: 1,
   nickname: 'ana',
   hostId: HOST,
@@ -393,6 +397,7 @@ describe('SwipeLiveGuestService: the 30 seconds', () => {
     await t.service.reconcile({
       streamId: STREAM,
       hostIdentity: 'h_host',
+      host: null,
       participants: [],
       identityOf: idOf,
       now: NOW,
@@ -457,6 +462,15 @@ describe('SwipeLiveGuestService.reconcile: both directions', () => {
     );
   });
 
+  it('a turn that began after the list was read is not demoted by the sweep', async () => {
+    const t = setup([]);
+    // The list read first is empty; the turn is there when it is read again before the demotion.
+    t.repository.open.mockResolvedValueOnce([]).mockResolvedValue([guest('ana')]);
+    await reconcile(t, [{ identity: idOf('ana'), canPublish: true, tracks: 1 }]);
+    expect(t.rooms.updateParticipant).not.toHaveBeenCalled();
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+  });
+
   it('agreement changes nothing', async () => {
     const t = setup([guest('ana')]);
     await reconcile(t, [{ identity: idOf('ana'), canPublish: true, tracks: 1 }]);
@@ -501,5 +515,135 @@ describe('SwipeLiveGuestService: tickets, standing, kicks', () => {
     t.live.blockedAmong.mockResolvedValue(new Set(['ana']));
     expect(await t.service.blockedWithGuest(STREAM, 'vic')).toBe(true);
     expect(await t.service.blockedWithGuest(STREAM, 'ana')).toBe(false);
+  });
+});
+
+describe('SwipeLiveGuestService: nobody on camera without an open turn', () => {
+  const GRANT = expect.objectContaining({
+    permission: expect.objectContaining({ canPublish: true }),
+  });
+  const REVOKE = expect.objectContaining({
+    permission: expect.objectContaining({ canPublish: false }),
+  });
+
+  it('"back" while go() tells the SFU: the grant is taken back, the answer is refused and no line is said', async () => {
+    const t = setup();
+    t.repository.promote.mockResolvedValue(promoted);
+    // The turn is closed by the time the SFU has answered (the row is not open any more).
+    t.state.open = [];
+    expect(await t.service.go(goInput, NOW)).toEqual({ refused: 'refused' });
+    const calls = t.rooms.updateParticipant.mock.calls.filter((c) => c[1] === idOf('ana'));
+    expect(calls).toHaveLength(2);
+    expect(calls[0]![2]).toEqual(GRANT);
+    expect(calls[1]![2]).toEqual(REVOKE);
+    expect(t.events.map((e) => e.kind)).not.toContain('went-on');
+  });
+
+  it('a failure after the row is committed closes the turn "refused" and answers the person', async () => {
+    const t = setup();
+    t.repository.promote.mockResolvedValue(promoted);
+    t.state.open = [guest('ana')];
+    t.live.blockedAmong.mockRejectedValue(new Error('database down'));
+    expect(await t.service.go(goInput, NOW)).toEqual({ refused: 'refused' });
+    expect(t.state.open).toEqual([]);
+    expect(t.repository.closeTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ cause: 'refused' }),
+      expect.any(Function),
+    );
+  });
+
+  it('a kick that came while the transaction ran: the turn is closed "removed" and nothing is granted', async () => {
+    const t = setup();
+    t.repository.promote.mockResolvedValue(promoted);
+    t.state.open = [guest('ana')];
+    t.repository.isKicked.mockResolvedValue(true);
+    expect(await t.service.go(goInput, NOW)).toEqual({ refused: 'refused' });
+    expect(t.repository.closeTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ cause: 'removed' }),
+      expect.any(Function),
+    );
+    expect(t.rooms.updateParticipant).not.toHaveBeenCalled();
+  });
+
+  it('a ticket without stage ends the turn and takes the old session out of the SFU; with stage it keeps both', async () => {
+    const t = setup([guest('ana')]);
+    expect(await t.service.beforeTicket(STREAM, 'ana', true)).toEqual({ name: 'ana', slot: 1 });
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+    expect(await t.service.beforeTicket(STREAM, 'ana', false)).toBeNull();
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(STREAM, idOf('ana'));
+    // Nobody on camera: nothing to remove (the ticket may be anybody's).
+    t.rooms.removeParticipant.mockClear();
+    await t.service.beforeTicket(STREAM, 'ana', false);
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+  });
+});
+
+describe('SwipeLiveGuestService: the list kept for the room', () => {
+  it("a read that began before a change is not kept; the next read is the database's", async () => {
+    const t = setup([guest('ana')]);
+    const gate: { release: (list: OpenGuest[]) => void } = { release: () => undefined };
+    t.repository.open.mockImplementationOnce(
+      () => new Promise<OpenGuest[]>((resolve) => (gate.release = resolve)),
+    );
+    const slow = t.service.current(STREAM);
+    // A turn ends while the slow read is under way.
+    await t.service.endTurn(STREAM, 'ana', 'left', NOW);
+    gate.release([guest('ana')]);
+    expect(await slow).toEqual([guest('ana')]);
+    // The old list was not kept: this one asks again.
+    expect(await t.service.current(STREAM)).toEqual([]);
+  });
+
+  it('a Live that is over keeps nothing for a late read', async () => {
+    const t = setup([guest('ana')]);
+    t.service.forget(STREAM);
+    await t.service.current(STREAM);
+    await t.service.current(STREAM);
+    expect(t.repository.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('"off" reads the database: a list kept before does not decide it', async () => {
+    const t = setup([guest('ana')]);
+    await t.service.current(STREAM);
+    t.state.open = [];
+    expect(await t.service.endTurnById(STREAM, 'row-ana', 'off', NOW)).toBe(false);
+  });
+});
+
+describe('SwipeLiveGuestService: the host and the guests', () => {
+  it('a host who joins (or is found by the reconcile) without the permission gets it, when there are guests', async () => {
+    const t = setup([guest('ana')]);
+    await t.service.hostJoined(STREAM);
+    expect(t.rooms.updateParticipant).toHaveBeenCalledWith(
+      STREAM,
+      'h_host',
+      expect.objectContaining({ permission: expect.objectContaining({ canSubscribe: true }) }),
+    );
+    t.rooms.updateParticipant.mockClear();
+    await t.service.reconcile({
+      streamId: STREAM,
+      hostIdentity: 'h_host',
+      host: { identity: 'h_host', canSubscribe: false },
+      participants: [{ identity: idOf('ana'), canPublish: true, tracks: 1 }],
+      identityOf: idOf,
+      now: NOW,
+    });
+    expect(t.rooms.updateParticipant).toHaveBeenCalledWith(STREAM, 'h_host', expect.anything());
+    t.rooms.updateParticipant.mockClear();
+    await t.service.reconcile({
+      streamId: STREAM,
+      hostIdentity: 'h_host',
+      host: { identity: 'h_host', canSubscribe: true },
+      participants: [{ identity: idOf('ana'), canPublish: true, tracks: 1 }],
+      identityOf: idOf,
+      now: NOW,
+    });
+    expect(t.rooms.updateParticipant).not.toHaveBeenCalled();
+  });
+
+  it('with no guest the host is left alone', async () => {
+    const t = setup([]);
+    await t.service.hostJoined(STREAM);
+    expect(t.rooms.updateParticipant).not.toHaveBeenCalled();
   });
 });

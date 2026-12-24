@@ -547,6 +547,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         }
         if (left && other !== room) {
           this.stage.personLeft(this.stageView(other), payload.userId);
+          // Watching another Live: a turn on camera in this one ends at once.
+          this.stage.movedAway(other.streamId, payload.userId);
           this.broadcastViewerCount(other);
         }
       }
@@ -590,7 +592,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       }
       conn.admitted = true;
       const view = this.stageView(room);
-      this.stage.bind(room.streamId, payload.userId, conn.id);
+      this.stage.bind(view, payload.userId, conn.id);
       this.send(conn, {
         type: 'ready',
         role: 'viewer',
@@ -1209,19 +1211,23 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     for (const other of blocked) this.addBlock(room, userId, other);
   }
 
-  /** The blocks of every viewer in the room with these people, read now (a guest went on camera). */
+  /**
+   * The blocks between these people (who just went on camera) and everyone in the room, read now: one
+   * query per guest against the room's people, not one per viewer.
+   */
   private async learnBlocks(room: LiveRoom, userIds: readonly string[]): Promise<void> {
     if (userIds.length === 0) return;
     const viewers = new Set<string>();
     for (const viewer of room.viewers.values()) {
       if (viewer.session) viewers.add(viewer.session.userId);
     }
+    if (viewers.size === 0) return;
     await Promise.all(
-      [...viewers].map(async (viewerId) => {
-        const others = userIds.filter((other) => other !== viewerId);
+      userIds.map(async (guestId) => {
+        const others = [...viewers].filter((viewerId) => viewerId !== guestId);
         if (others.length === 0) return;
-        for (const other of await this.live.blockedAmong(viewerId, others)) {
-          this.addBlock(room, viewerId, other);
+        for (const other of await this.live.blockedAmong(guestId, others)) {
+          this.addBlock(room, guestId, other);
         }
       }),
     );

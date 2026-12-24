@@ -22,17 +22,6 @@ export interface OpenGuest {
   verified: boolean;
 }
 
-/** A turn, as a report and the export read it. */
-export interface GuestTurn {
-  userId: string;
-  nickname: string;
-  from: Date;
-  to: Date | null;
-  cause: GuestCause | null;
-}
-
-const toCause = (cause: SwipeLiveGuestCause): GuestCause =>
-  cause.toLowerCase() as Lowercase<SwipeLiveGuestCause>;
 const fromCause = (cause: GuestCause): SwipeLiveGuestCause =>
   cause.toUpperCase() as SwipeLiveGuestCause;
 
@@ -73,6 +62,8 @@ class BudgetFull extends Error {}
 export type PromoteResult =
   | {
       ok: true;
+      /** The row of the turn, to read it again after the SFU was told. */
+      turnId: string;
       slot: number;
       nickname: string;
       hostId: string;
@@ -169,6 +160,45 @@ export class SwipeLiveGuestRepository {
     return row ? toOpen(row) : null;
   }
 
+  /** Whether this very turn is still open (its row, not the person's). */
+  async isOpen(turnId: string): Promise<boolean> {
+    const row = await this.prisma.swipeLiveGuest.findUnique({
+      where: { id: turnId },
+      select: { endedAt: true },
+    });
+    return row !== null && row.endedAt === null;
+  }
+
+  /** Whether the host removed the person from the Live (the attendance row's kick). */
+  async isKicked(streamId: string, userId: string): Promise<boolean> {
+    const row = await this.prisma.swipeLiveAttendance.findUnique({
+      where: { streamId_userId: { streamId, userId } },
+      select: { kickedAt: true },
+    });
+    return row?.kickedAt != null;
+  }
+
+  /** The host of a Live as the SFU knows them: who, how they are named and their identity. */
+  async hostOf(
+    streamId: string,
+  ): Promise<{ hostId: string; nickname: string; identity: string | null } | null> {
+    const row = await this.prisma.swipeLiveStream.findUnique({
+      where: { id: streamId },
+      select: {
+        hostId: true,
+        hostIdentity: true,
+        host: { select: { swipeProfile: { select: { nickname: true } } } },
+      },
+    });
+    return row
+      ? {
+          hostId: row.hostId,
+          nickname: row.host.swipeProfile?.nickname ?? '—',
+          identity: row.hostIdentity,
+        }
+      : null;
+  }
+
   /** The Lives where either person is on camera now, with each Live's host and every guest of it. */
   async streamsWhereOnCamera(
     userIds: string[],
@@ -188,15 +218,6 @@ export class SwipeLiveGuestRepository {
       hostId,
       guestIds: all.filter((row) => row.streamId === streamId).map((row) => row.userId),
     }));
-  }
-
-  /** Whether the person's attendance row says their media is in the room. */
-  async mediaConnected(streamId: string, userId: string): Promise<boolean> {
-    const row = await this.prisma.swipeLiveAttendance.findUnique({
-      where: { streamId_userId: { streamId, userId } },
-      select: { connected: true },
-    });
-    return row?.connected === true;
   }
 
   /** People whose media is in the room now (their attendance row says so): for the check of blocks. */
@@ -303,8 +324,9 @@ export class SwipeLiveGuestRepository {
             where: { streamId_userId: { streamId: input.streamId, userId: input.userId } },
             data: { role: 'GUEST' satisfies SwipeLiveRole },
           });
-          await tx.swipeLiveGuest.create({
+          const turn = await tx.swipeLiveGuest.create({
             data: { streamId: input.streamId, userId: input.userId, slot, startedAt: input.now },
+            select: { id: true },
           });
           // The capacity lock, last.
           if (!(await seat(tx))) throw new BudgetFull();
@@ -314,6 +336,7 @@ export class SwipeLiveGuestRepository {
           });
           return {
             ok: true,
+            turnId: turn.id,
             slot,
             nickname: nickname?.nickname ?? '—',
             hostId: stream.hostId,
@@ -390,22 +413,5 @@ export class SwipeLiveGuestRepository {
         };
       }),
     );
-  }
-
-  /** The person's own turns, for the export: no turn that was refused (it was never shown). */
-  async turnsOf(
-    userId: string,
-  ): Promise<{ liveId: string; from: Date; to: Date | null; cause: GuestCause | null }[]> {
-    const rows = await this.prisma.swipeLiveGuest.findMany({
-      where: { userId, NOT: { endCause: 'REFUSED' } },
-      orderBy: { startedAt: 'asc' },
-      select: { streamId: true, startedAt: true, endedAt: true, endCause: true },
-    });
-    return rows.map((row) => ({
-      liveId: row.streamId,
-      from: row.startedAt,
-      to: row.endedAt,
-      cause: row.endCause ? toCause(row.endCause) : null,
-    }));
   }
 }

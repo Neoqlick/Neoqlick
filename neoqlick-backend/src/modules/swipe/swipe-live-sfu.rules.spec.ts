@@ -271,15 +271,40 @@ describe('decideSfuEvent (case table W1 to W25)', () => {
     }
   });
 
-  it('W21: a track of a non-host identity is a no-op', () => {
-    expect(
-      decideSfuEvent(
+  it('W21: a track of a non-host who is no guest is a stray; the phase does not change', () => {
+    for (const attendance of [viewer(), null]) {
+      const d = decideSfuEvent(
         stream({ phase: 'STARTING' }),
-        viewer(),
+        attendance,
         true,
         event({ kind: 'track_published' }),
-      ),
-    ).toEqual({ ignored: 'noop' });
+      );
+      expect(d).toEqual({ stray: true });
+    }
+  });
+
+  it('W29: a viewer who joins able to publish is a stray; a viewer who cannot is not', () => {
+    const joined = (canPublish: boolean) =>
+      decideSfuEvent(stream(), viewer(), true, event({ kind: 'participant_joined', canPublish }));
+    expect(joined(true)).toMatchObject({ attendance: { connected: true }, stray: true });
+    expect(joined(false)).not.toHaveProperty('stray');
+    const guest = decideSfuEvent(
+      stream(),
+      viewer({ role: 'GUEST' }),
+      true,
+      event({ kind: 'participant_joined', canPublish: true }),
+    );
+    expect(guest).not.toHaveProperty('stray');
+  });
+
+  it('W30: the host joining says so, for the permission on the host to be repaired', () => {
+    const d = decideSfuEvent(
+      stream(),
+      null,
+      true,
+      event({ kind: 'participant_joined', identity: 'h_host' }),
+    );
+    expect(d).toMatchObject({ hostJoined: true });
   });
 
   it('W22: room_finished while LIVE sends the host away and disconnects everyone', () => {

@@ -97,8 +97,15 @@ export class SwipeLiveStageService {
     this.sink = sink;
   }
 
+  /** Rooms that are over (for a minute): a late message does not make their memory again. */
+  private readonly over = new Map<string, number>();
+
   private stage(streamId: string): RoomStage {
     let room = this.rooms.get(streamId);
+    if (!room && (this.over.get(streamId) ?? 0) > Date.now()) {
+      // A throwaway: nothing is kept, no timer is left running.
+      return { memory: new LiveStageMemory(() => undefined), hostV3: false };
+    }
     if (!room) {
       room = {
         memory: new LiveStageMemory((userId) => this.expired(streamId, userId)),
@@ -113,6 +120,9 @@ export class SwipeLiveStageService {
   roomClosed(streamId: string): void {
     this.rooms.get(streamId)?.memory.clear();
     this.rooms.delete(streamId);
+    const now = Date.now();
+    for (const [id, until] of this.over) if (until <= now) this.over.delete(id);
+    this.over.set(streamId, now + 60_000);
   }
 
   // ---- What the gateway asks ---------------------------------------------------------------------------
@@ -124,8 +134,23 @@ export class SwipeLiveStageService {
   }
 
   /** A viewer's page joined: the id the host names them by. */
-  bind(streamId: string, userId: string, socketId: string): void {
-    this.stage(streamId).memory.bind(userId, socketId);
+  bind(view: StageRoomView, userId: string, socketId: string): void {
+    this.stage(view.streamId).memory.bind(userId, socketId);
+    // A guest whose chat came back: the host's list has their socket again.
+    this.background(this.tellHostIfGuest(view, userId));
+  }
+
+  /** The person went to watch another Live: their turn here ends at once. */
+  movedAway(streamId: string, userId: string): void {
+    this.background(this.guests.endTurn(streamId, userId, 'left').then(() => undefined));
+  }
+
+  /** The host's `guests` again when the person is on camera (`viewerId` follows their chat). */
+  private async tellHostIfGuest(view: StageRoomView, userId: string): Promise<void> {
+    const guests = await this.guests.current(view.streamId);
+    if (!guests.some((guest) => guest.userId === userId)) return;
+    const host = view.people().find((person) => person.isHost && person.v3);
+    if (host) view.send(host.userId, { type: 'guests', ...this.guestsFor(view, host, guests) });
   }
 
   /** The people on camera, read before a page joins (nothing awaits while it is being let in). */
@@ -155,14 +180,17 @@ export class SwipeLiveStageService {
   /** The people on camera changed while a page was joining: it gets the new list after its `ready`. */
   async refreshIfStale(view: StageRoomView, to: StagePerson, seen: OpenGuest[]): Promise<void> {
     const now = await this.guests.current(view.streamId);
+    // Nothing changed while the page was joining: nothing to read again, nothing to send.
+    if (now === seen) return;
     await view.learn(now.map((guest) => guest.userId));
-    if (now !== seen) view.send(to.userId, { type: 'guests', ...this.guestsFor(view, to, now) });
+    view.send(to.userId, { type: 'guests', ...this.guestsFor(view, to, now) });
   }
 
   /** Someone's last socket left the room: what they asked for goes. */
   personLeft(view: StageRoomView, userId: string): void {
     const room = this.rooms.get(view.streamId);
     if (!room) return;
+    this.background(this.tellHostIfGuest(view, userId));
     const before = room.memory.asks();
     room.memory.leave(userId);
     const after = room.memory.asks();
@@ -229,6 +257,11 @@ export class SwipeLiveStageService {
   }
 
   private async go(view: StageRoomView, from: StagePerson): Promise<void> {
+    // Already on camera (a second tap): they are told they are, and nothing is asked of the offer.
+    if (await this.guests.isOnCamera(view.streamId, from.userId)) {
+      await this.sendYou(view, from.userId);
+      return;
+    }
     const room = this.stage(view.streamId);
     const offer = room.memory.offerOf(from.userId, Date.now());
     // The offer is used whatever comes of it: a second "Go live" is a new offer's.
@@ -249,12 +282,9 @@ export class SwipeLiveStageService {
   }
 
   private async back(view: StageRoomView, from: StagePerson): Promise<void> {
-    const guests = await this.guests.current(view.streamId);
-    if (guests.some((guest) => guest.userId === from.userId)) {
-      // The room hears of it from the turn's end (`turn-ended`), whoever ends it.
-      await this.guests.endTurn(view.streamId, from.userId, 'left');
-      return;
-    }
+    // The turn is read where it is closed (one transaction), not from a list kept a moment ago.
+    // The room hears of it from the turn's end (`turn-ended`), whoever ends it.
+    if (await this.guests.endTurn(view.streamId, from.userId, 'left')) return;
     if (this.stage(view.streamId).memory.takeOffer(from.userId)) {
       await this.sendYou(view, from.userId);
       this.sendAsks(view);

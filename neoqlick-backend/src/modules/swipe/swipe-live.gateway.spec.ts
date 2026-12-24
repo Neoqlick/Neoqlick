@@ -153,10 +153,11 @@ function setup() {
 }
 
 const blocked = (t: ReturnType<typeof setup>, userId: string, others: string[]) =>
-  // As the database: only the people it is asked about.
-  t.live.blockedAmong.mockImplementation(async (id: string, ids: string[]) =>
-    id === userId ? new Set(others.filter((other) => ids.includes(other))) : new Set<string>(),
-  );
+  // As the database: only the people it is asked about, and a block holds both ways.
+  t.live.blockedAmong.mockImplementation(async (id: string, ids: string[]) => {
+    if (id === userId) return new Set(others.filter((other) => ids.includes(other)));
+    return new Set(others.includes(id) && ids.includes(userId) ? [userId] : []);
+  });
 
 describe('SwipeLiveGateway', () => {
   beforeEach(() => {
@@ -1230,5 +1231,65 @@ describe('SwipeLiveGateway: the stage (protocol 3)', () => {
     expect(guest.of('ended')).toContainEqual(expect.objectContaining({ reason: 'blocked' }));
     expect(guest.closedWith).toBe(4003);
     expect(host.of('viewer-left')).toContainEqual(expect.objectContaining({ viewerId }));
+  });
+
+  it('the blocks of a new guest are read with one query per guest, not one per viewer', async () => {
+    const t = setup();
+    await hostOf(t, 3);
+    for (const id of ['a', 'b', 'c', 'd']) await personOf(t, id, 3);
+    t.live.blockedAmong.mockClear();
+    t.stageState.guests = [guestRow('a')];
+    t.stageState.emit({ kind: 'changed', streamId: STREAM });
+    await flush();
+    const asked = t.live.blockedAmong.mock.calls.filter(([id]) => id === 'a');
+    expect(asked).toHaveLength(1);
+    expect(t.live.blockedAmong).toHaveBeenCalledTimes(1);
+  });
+
+  it('a guest who goes to watch another Live has the turn here ended at once', async () => {
+    const t = setup();
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    await hostOf(t, 3);
+    await t.connect(
+      {
+        userId: 'host-b',
+        hostId: 'host-b',
+        role: 'host',
+        nickname: 'b',
+        streamId: OTHER,
+        sfu: true,
+      },
+      3,
+    );
+    await personOf(t, 'g1', 3);
+    await t.connect(
+      {
+        userId: 'g1',
+        hostId: 'host-b',
+        role: 'viewer',
+        nickname: 'g1',
+        streamId: OTHER,
+        sfu: true,
+      },
+      3,
+    );
+    expect(t.guests.endTurn).toHaveBeenCalledWith(STREAM, 'g1', 'left');
+  });
+
+  it("the host reads a guest's socket go and come back in the list", async () => {
+    const t = setup();
+    const host = await hostOf(t, 3);
+    t.stageState.guests = [guestRow('g1')];
+    const chat = await personOf(t, 'g1', 3);
+    await flush();
+    const lastIds = () =>
+      (host.of('guests').at(-1)!.on as { viewerId: string | null }[])[0]!.viewerId;
+    expect(lastIds()).toEqual(expect.any(String));
+    chat.close();
+    await flush();
+    expect(lastIds()).toBeNull();
+    await personOf(t, 'g1', 3);
+    await flush();
+    expect(lastIds()).toEqual(expect.any(String));
   });
 });

@@ -468,3 +468,39 @@ describe('SwipeLiveService.issueTicket and the relay budget', () => {
     expect(t.service.redeemTicket(second.ticket)).not.toHaveProperty('firstJoin');
   });
 });
+
+function kicking() {
+  const t = setup();
+  const order: string[] = [];
+  const sfu = t.sfu as unknown as { kick: ReturnType<typeof vi.fn> };
+  sfu.kick = vi.fn(async () => {
+    order.push('kick');
+  });
+  const guests = (t.service as unknown as { guests: { onKick: ReturnType<typeof vi.fn> } }).guests;
+  guests.onKick = vi.fn(async () => {
+    order.push('turn');
+  });
+  return { t, sfu, guests, order };
+}
+
+describe('SwipeLiveService.kickFromSfu: the kick first, the turn after, each on its own', () => {
+  it('removes the person first and then ends their turn', async () => {
+    const k = kicking();
+    await k.t.service.kickFromSfu(ID, 'v1');
+    expect(k.order).toEqual(['kick', 'turn']);
+  });
+
+  it('a stage that fails does not undo the kick', async () => {
+    const k = kicking();
+    k.guests.onKick.mockRejectedValue(new Error('database down'));
+    await expect(k.t.service.kickFromSfu(ID, 'v1')).resolves.toBeUndefined();
+    expect(k.sfu.kick).toHaveBeenCalledWith(ID, 'v1');
+  });
+
+  it('a kick that fails still ends the turn, and the failure is not hidden', async () => {
+    const k = kicking();
+    k.sfu.kick.mockRejectedValue(new Error('livekit down'));
+    await expect(k.t.service.kickFromSfu(ID, 'v1')).rejects.toThrow('livekit down');
+    expect(k.guests.onKick).toHaveBeenCalledWith(ID, 'v1');
+  });
+});

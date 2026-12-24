@@ -4,8 +4,6 @@ import {
   freeSlot,
   goHasPlace,
   goRefusal,
-  guestGone,
-  LIVE_GUEST_GONE_MS,
   LIVE_GUESTS_MAX,
   permissionRepair,
   seatKindOf,
@@ -91,21 +89,20 @@ describe('the going-on checks (G1 to G9)', () => {
 describe('the end of a turn (E1 to E8)', () => {
   const table: Record<
     GuestCause,
-    { stays: boolean; seat: 'viewer' | 'release'; sfu: 'demote' | 'remove' | 'none' }
+    { seat: 'viewer' | 'release'; sfu: 'demote' | 'remove' | 'none' }
   > = {
-    left: { stays: true, seat: 'viewer', sfu: 'demote' },
-    off: { stays: true, seat: 'viewer', sfu: 'demote' },
-    refused: { stays: true, seat: 'viewer', sfu: 'demote' },
-    blocked: { stays: false, seat: 'release', sfu: 'remove' },
-    standing: { stays: false, seat: 'release', sfu: 'remove' },
-    removed: { stays: false, seat: 'release', sfu: 'remove' },
-    gone: { stays: false, seat: 'release', sfu: 'none' },
-    ended: { stays: false, seat: 'release', sfu: 'none' },
+    left: { seat: 'viewer', sfu: 'demote' },
+    off: { seat: 'viewer', sfu: 'demote' },
+    refused: { seat: 'viewer', sfu: 'demote' },
+    blocked: { seat: 'release', sfu: 'remove' },
+    standing: { seat: 'release', sfu: 'remove' },
+    removed: { seat: 'release', sfu: 'remove' },
+    gone: { seat: 'release', sfu: 'none' },
+    ended: { seat: 'release', sfu: 'none' },
   };
 
   it.each(Object.entries(table))('%s', (cause, expected) => {
     const end = turnEnd(cause as GuestCause);
-    expect(end.staysAsViewer).toBe(expected.stays);
     expect(end.seat).toBe(expected.seat);
     expect(end.sfu).toBe(expected.sfu);
   });
@@ -130,16 +127,6 @@ describe('the end of a turn (E1 to E8)', () => {
   it("the seat of a guest is a publisher's and a viewer's otherwise", () => {
     expect(seatKindOf(true)).toBe('LIVE_PUBLISHER');
     expect(seatKindOf(false)).toBe('LIVE_VIEWER');
-  });
-});
-
-describe('time (T3, T4)', () => {
-  const since = new Date('2026-12-24T10:00:00Z');
-
-  it('is gone after 30 seconds and not before', () => {
-    expect(guestGone(since, new Date(since.getTime() + LIVE_GUEST_GONE_MS - 1))).toBe(false);
-    expect(guestGone(since, new Date(since.getTime() + LIVE_GUEST_GONE_MS))).toBe(true);
-    expect(guestGone(null, new Date(since.getTime() + 1e9))).toBe(false);
   });
 });
 

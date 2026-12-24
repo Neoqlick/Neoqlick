@@ -152,8 +152,6 @@ export function goHasPlace(onCamera: number): boolean {
 }
 
 export interface TurnEnd {
-  /** The person goes on in the Live as a viewer (else they are out of it, or it is over). */
-  staysAsViewer: boolean;
   /** What the seat does: back to a viewer's, or free. */
   seat: 'viewer' | 'release';
   /** What the SFU is told: the viewer's permission, the person removed, or nothing. */
@@ -168,19 +166,19 @@ export interface TurnEnd {
 export function turnEnd(cause: GuestCause): TurnEnd {
   switch (cause) {
     case 'left':
-      return { staysAsViewer: true, seat: 'viewer', sfu: 'demote', why: 'left', line: true };
+      return { seat: 'viewer', sfu: 'demote', why: 'left', line: true };
     case 'off':
-      return { staysAsViewer: true, seat: 'viewer', sfu: 'demote', why: 'off', line: true };
+      return { seat: 'viewer', sfu: 'demote', why: 'off', line: true };
     case 'refused':
-      return { staysAsViewer: true, seat: 'viewer', sfu: 'demote', why: 'refused', line: false };
+      return { seat: 'viewer', sfu: 'demote', why: 'refused', line: false };
     case 'blocked':
     case 'standing':
     case 'removed':
-      return { staysAsViewer: false, seat: 'release', sfu: 'remove', why: null, line: true };
+      return { seat: 'release', sfu: 'remove', why: null, line: true };
     case 'gone':
-      return { staysAsViewer: false, seat: 'release', sfu: 'none', why: 'gone', line: true };
+      return { seat: 'release', sfu: 'none', why: 'gone', line: true };
     case 'ended':
-      return { staysAsViewer: false, seat: 'release', sfu: 'none', why: null, line: false };
+      return { seat: 'release', sfu: 'none', why: null, line: false };
   }
 }
 
@@ -217,19 +215,3 @@ export function permissionRepair(input: {
   if (!input.canPublish && input.guest) return 'repair';
   return null;
 }
-
-/** T3 and T4: a guest absent since `since` is gone when the wait is over. */
-export const guestGone = (since: Date | null, now: Date): boolean =>
-  since !== null && now.getTime() - since.getTime() >= LIVE_GUEST_GONE_MS;
-
-/** What a guest's turn is named in a report and in the export. */
-export const GUEST_CAUSES: readonly GuestCause[] = [
-  'left',
-  'off',
-  'blocked',
-  'standing',
-  'removed',
-  'gone',
-  'refused',
-  'ended',
-];

@@ -859,9 +859,23 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
   /** K9: the host removed a viewer of an SFU Live: no new token, out of the room. */
   async kickFromSfu(streamId: string, userId: string): Promise<void> {
-    // A guest who is removed is off camera for good, in the same step.
-    await this.guests.onKick(streamId, userId);
-    await this.sfu.kick(streamId, userId);
+    // The kick first: it is what removes the person today, and a failure of the stage must not stop
+    // it. Then a guest who is removed is off camera for good (a `guest-go` still under way sees the
+    // kick when it commits and closes its own turn).
+    let kickFailure: unknown = null;
+    try {
+      await this.sfu.kick(streamId, userId);
+    } catch (error) {
+      kickFailure = error;
+    }
+    try {
+      await this.guests.onKick(streamId, userId);
+    } catch (error) {
+      this.logger.error(
+        `A guest's turn did not end with the kick in Live ${streamId}: ${String(error)}`,
+      );
+    }
+    if (kickFailure !== null) throw kickFailure;
   }
 
   /** Shared 3-app block invoked when a host kicks and blocks a viewer from the Live room. */
