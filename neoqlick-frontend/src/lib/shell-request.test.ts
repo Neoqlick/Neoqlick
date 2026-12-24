@@ -9,7 +9,13 @@ vi.mock('@/lib/webapp-seo', () => ({
     `https://${app}.neoqlick.com/${locale}${path}`,
 }));
 
-import { appPageUrl, chatsUnreadOnce, onShellHost } from './shell-request';
+import {
+  appPageUrl,
+  chatsUnreadOnce,
+  chatsUnreadPoll,
+  installName,
+  onShellHost,
+} from './shell-request';
 
 beforeEach(() => vi.stubEnv('SITE_URL', 'https://neoqlick.com'));
 
@@ -34,6 +40,35 @@ describe('the count of the bar', () => {
   it('asks for the unread conversations of every app, at most one page', async () => {
     inbox.mockResolvedValue({ items: [{}, {}], nextCursor: null });
     expect(await chatsUnreadOnce()).toBe(2);
-    expect(inbox).toHaveBeenCalledWith({ app: null, unread: true, cursor: null }, 50);
+    expect(inbox).toHaveBeenCalledWith(
+      { app: null, unread: true, cursor: null },
+      { limit: 50, signal: expect.any(AbortSignal) },
+    );
+  });
+
+  it('gives a page up after a second and the poll after five', async () => {
+    const waits: number[] = [];
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      waits.push(ms);
+      return new AbortController().signal;
+    });
+    await chatsUnreadOnce();
+    await chatsUnreadPoll();
+    timeout.mockRestore();
+    expect(waits).toEqual([1_000, 5_000]);
+  });
+});
+
+describe('what the home screen calls the installed app', () => {
+  it('is Neoqlick from the app host, and the app’s name from its own', async () => {
+    host.value = 'app.neoqlick.com';
+    expect(await installName('Swipe')).toEqual({
+      applicationName: 'Neoqlick',
+      appleWebApp: { capable: true, title: 'Neoqlick', statusBarStyle: 'default' },
+    });
+    host.value = 'swipe.neoqlick.com';
+    expect(await installName('Swipe')).toEqual({
+      appleWebApp: { capable: true, title: 'Swipe', statusBarStyle: 'default' },
+    });
   });
 });

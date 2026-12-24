@@ -153,6 +153,21 @@ const alt = () => container.querySelector<HTMLTextAreaElement>('textarea')!;
 const strokesCount = () => container.querySelector('[data-testid="strokes"]')!.textContent;
 const note = () => container.querySelector('[data-testid="note"]')!.textContent;
 const submit = () => button('FlashComposer.share.submit');
+/** The description is in the Options sheet: opens it (it stays open until `closeSheet`). */
+const openOptions = () =>
+  act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="FlashComposer.share.options"]')!
+      .click(),
+  );
+const closeSheet = () =>
+  act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        'dialog dialog[open] button[aria-label="FlashComposer.close"]',
+      )!
+      .click(),
+  );
 
 async function toEditor() {
   await act(async () =>
@@ -229,7 +244,9 @@ describe('what goes to the API with a drawing', () => {
     await press('add stroke');
     await press('add text');
     await press('next');
+    await openOptions();
     expect(alt().value).toBe('Hello world');
+    await closeSheet();
     await act(async () => submit().click());
     expect(spy.rendered).toBe(1);
     expect(spy.strokes).toHaveLength(1);

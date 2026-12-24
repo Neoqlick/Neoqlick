@@ -36,8 +36,13 @@
   justify-content: space-between;
   gap: var(--space-3);
   /* The bar spans the page; its logo and buttons line up with the content (--wrap, like .main). */
-  padding: var(--space-2) max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
-  min-height: 3.75rem;
+  --side: max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
+
+  /* The screen's edges (the clock, the camera, a phone on its side) are the header's to fill. */
+  padding: calc(var(--space-2) + env(safe-area-inset-top, 0px))
+    calc(var(--side) + env(safe-area-inset-right, 0px)) var(--space-2)
+    calc(var(--side) + env(safe-area-inset-left, 0px));
+  min-height: calc(3.75rem + env(safe-area-inset-top, 0px));
   background: var(--surface-raised);
   border-bottom: 1px solid var(--line);
 }
@@ -62,7 +67,9 @@
   width: 100%;
   max-width: var(--wrap);
   margin: 0 auto;
-  padding: var(--space-6) var(--gutter) var(--space-12);
+  padding: var(--space-6) calc(var(--gutter) + env(safe-area-inset-right, 0px))
+    calc(var(--space-12) + max(0px, env(safe-area-inset-bottom, 0px) - var(--bottom-bar, 0px)))
+    calc(var(--gutter) + env(safe-area-inset-left, 0px));
 }
 
 /* The bar */
@@ -185,6 +192,7 @@
     position: static;
     order: 1;
     flex-basis: 100%;
+    padding: 0;
   }
 }
 

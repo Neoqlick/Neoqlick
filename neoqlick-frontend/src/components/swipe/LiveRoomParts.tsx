@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -13,7 +14,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Page } from '@/components/ui/Page';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { useFullScreenLayer } from '@/lib/full-screen-layer';
-import { liveFit, visibleArea } from '@/lib/live-layer';
+import { heldUpright, liveFit, visibleArea } from '@/lib/live-layer';
 import { LIVE_COMMENT_MAX } from '@/lib/swipe-live';
 import pageStyles from './Live.module.css';
 import styles from './LiveRoom.module.css';
@@ -96,25 +97,48 @@ export function LiveLayer({ labelledBy, step, frame, children, sheet }: LiveLaye
 export function LiveVideo({
   videoRef,
   muted,
+  own = false,
+  mirrored = false,
+  onSize,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   muted: boolean;
+  /** The host's own camera: on a phone held upright it always fills the screen. */
+  own?: boolean;
+  /** Seen as in a mirror (the front camera, for its host only; viewers get it as it is). */
+  mirrored?: boolean;
+  /** The picture's size is known or has changed (never because of the window alone). */
+  onSize?: () => void;
 }) {
   const [fit, setFit] = useState<'cover' | 'contain'>('cover');
-  function measure(event: React.SyntheticEvent<HTMLVideoElement>) {
-    setFit(liveFit(event.currentTarget.videoWidth, event.currentTarget.videoHeight));
+  function fitTo(video: HTMLVideoElement) {
+    const fills = own && heldUpright(window.innerWidth, window.innerHeight);
+    setFit(fills ? 'cover' : liveFit(video.videoWidth, video.videoHeight));
   }
+  function measure(video: HTMLVideoElement) {
+    fitTo(video);
+    onSize?.();
+  }
+  // The host's fit also depends on how the phone is held, which may change with no new picture.
+  const refit = useEffectEvent(() => {
+    if (videoRef.current) fitTo(videoRef.current);
+  });
+  useEffect(() => {
+    if (!own) return;
+    window.addEventListener('resize', refit);
+    return () => window.removeEventListener('resize', refit);
+  }, [own]);
   return (
     // oxlint-disable-next-line jsx-a11y/media-has-caption -- live real-time WebRTC broadcast
     <video
       ref={videoRef}
-      className={styles.video}
+      className={mirrored ? `${styles.video} ${styles.mirrored}` : styles.video}
       data-fit={fit}
       autoPlay
       playsInline
       muted={muted}
-      onLoadedMetadata={measure}
-      onResize={measure}
+      onLoadedMetadata={(event) => measure(event.currentTarget)}
+      onResize={(event) => measure(event.currentTarget)}
     />
   );
 }

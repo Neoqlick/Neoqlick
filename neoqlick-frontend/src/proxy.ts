@@ -332,7 +332,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
           : kind === 'portal'
             ? routePortal(pathname, host, protocol, navigation)
             : kind === 'shell'
-              ? routeShell(pathname, host, protocol)
+              ? routeShell(pathname, host, protocol, navigation)
               : routeWebapp(pathname, host, protocol, navigation);
   if (webapp.action === 'notFound') return new NextResponse('Not found', { status: 404 });
   if (webapp.action === 'redirect') {

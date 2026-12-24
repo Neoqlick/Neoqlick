@@ -237,6 +237,12 @@
       "errorTitle": "Não conseguimos carregar os teus chats"
     }
   },
+  "Install": {
+    "title": "Instala o Neoqlick",
+    "ios": "Toca em Partilhar e depois em «Adicionar ao ecrã principal».",
+    "button": "Instalar",
+    "old": "O Neoqlick agora é uma só app. Instala-a e remove esta."
+  },
   "Notifications": {
     "bell": "Notificações",
     "bellUnread": "Notificações, {count, plural, one {# por ler} other {# por ler}}",
@@ -302,7 +308,11 @@
     },
     "push": {
       "offHere": "O push está ativo na tua conta, mas desativado neste dispositivo.",
-      "enableHere": "Ativar neste dispositivo"
+      "enableHere": "Ativar neste dispositivo",
+      "iosShared": "No iPhone, instala primeiro o Neoqlick: toca em Partilhar e depois em «Adicionar ao ecrã principal».",
+      "turnOff": "Desativar as notificações",
+      "older": "As tuas apps antigas também te podem enviar notificações. Para-as aqui:",
+      "olderStop": "Parar as notificações"
     },
     "settings": {
       "appTitle": "{app}: notificações",
@@ -310,7 +320,7 @@
       "pushOff": "As notificações push estão desativadas para esta app.",
       "pushTurnOff": "Desativar o push de {app}",
       "pushTurnOnIn": "Ativar o push de um dispositivo em {app}",
-      "pushOffDone": "O push está desativado e os dispositivos desta app foram removidos.",
+      "pushOffDone": "O push está desativado nesta app.",
       "centre": "Mostrar no centro de notificações",
       "push": "Enviar um push para os meus dispositivos",
       "mandatory": "Mostrada sempre: são decisões da equipa sobre o teu conteúdo, por isso só se pode desativar o push.",
@@ -734,6 +744,10 @@
       "micOption": "Microfone {number}",
       "micLevel": "Nível do microfone",
       "fullScreen": "Ecrã inteiro",
+      "leaveRoom": "Sair",
+      "moreActions": "Mais",
+      "closePanel": "Fechar",
+      "chatUnread": "Chat, {count, plural, one {# por ler} other {# por ler}}",
       "exitFullScreen": "Sair do ecrã inteiro",
       "typing": "A escrever…",
       "reactions": "Reações rápidas",
@@ -1832,8 +1846,6 @@
         "terms": "Para publicares Flashes novos, tens de <link>aceitar as regras do Swipe</link>. Entretanto, aqui ainda podes ver e eliminar os que já publicaste."
       },
       "form": {
-        "title": "Publicar um Flash",
-        "explainTitle": "Como funciona",
         "facts": {
           "ends": "Termina 24 horas depois de o publicares e não pode ser prolongado.",
           "audience": "Escolhes quem o pode abrir, e se cada pessoa o pode abrir uma só vez ou as vezes que quiser.",
@@ -1842,24 +1854,15 @@
           "names": "Enquanto durar, vês em direto todas as pessoas que o abrem, pelo nome (o seu @nome de utilizador)."
         },
         "audience": {
-          "legend": "Quem o pode abrir",
           "DECK": {
-            "label": "Membros do Swipe cujos filtros te correspondem",
             "hint": "Pessoas no Swipe cujos filtros de pesquisa (idade, género, país) correspondem ao teu perfil, incluindo os teus matches quando também correspondem."
           },
           "MATCHES": {
-            "label": "Só os meus matches",
             "hint": "Só as pessoas com quem fizeste match."
           }
         },
         "mode": {
-          "legend": "Como se abre",
-          "WINDOW": {
-            "label": "As vezes que quiserem",
-            "hint": "Cada pessoa pode abri-lo de novo até terminar."
-          },
           "ONCE": {
-            "label": "Uma vez por pessoa",
             "hint": "Cada pessoa pode abri-lo uma só vez. Não pode ser aberto de novo, mesmo que a ligação caia a meio."
           }
         },
@@ -2163,19 +2166,15 @@
       "send": "Enviar",
       "studio": {
         "title": "Emitir em direto",
-        "lead": "Verifica a tua câmara e escolhe quem pode entrar na tua transmissão.",
+        "lead": "Verifica a tua câmara e escreve um título. As pessoas no Swipe vão poder ver-te.",
         "cameraWait": "A pedir acesso à câmara e ao microfone…",
         "titleLabel": "Título da transmissão",
         "titlePlaceholder": "p. ex. Conversa de madrugada",
         "titleHint": "Não incluas números de telefone, e-mails nem ligações.",
-        "audience": "Quem pode ver?",
-        "audienceDeck": "As cartas do Swipe (todos os elegíveis)",
-        "audienceMatches": "Só os meus matches",
-        "consent": "Tenho 18 anos ou mais, todas as pessoas em câmara consentem e cumpro as regras do Swipe.",
-        "ackScreenshots": "Sei que quem vê pode capturar ou gravar o seu ecrã.",
+        "declaration": "Ao começar, confirmas que tens 18 anos ou mais, que todas as pessoas em câmara consentem e que cumpres as regras do Swipe. Quem te vê pode capturar ou gravar o ecrã.",
         "start": "Começar a transmissão em direto",
         "starting": "A entrar em direto…",
-        "startHint": "Para começar, permite a câmara, escreve um título e marca as duas caixas.",
+        "startHint": "Para começar, permite a câmara e escreve um título.",
         "muteMic": "Silenciar o microfone",
         "unmuteMic": "Ativar o microfone",
         "camOff": "Câmara desligada",
@@ -2217,7 +2216,6 @@
         "cameraDenied": "Permite o acesso à câmara e ao microfone para emitires em direto.",
         "titleRequired": "Escreve um título com até {max} caracteres.",
         "titleForbidden": "Não escrevas dados de contacto nem ligações no título.",
-        "consentRequired": "Confirma as duas caixas antes de emitires em direto.",
         "cannotStart": "Neste momento não podes emitir em direto.",
         "alreadyLive": "Já tens uma transmissão em direto ativa.",
         "tooMany": "Demasiadas tentativas seguidas. Espera um minuto e tenta de novo.",
@@ -4131,10 +4129,16 @@
       "title": "Partilhar",
       "back": "Voltar a editar",
       "altLabel": "Descreve o teu Flash para quem não o consegue ver",
-      "altHint": "Até {max} carateres. Os leitores de ecrã leem-no em voz alta.",
+      "altHint": "Opcional. Até {max} carateres. Os leitores de ecrã leem-no em voz alta.",
       "altCount": "{count} de {max}",
       "altTooLong": "A descrição é demasiado longa: o limite é de {max} caracteres.",
       "submit": "Partilhar",
+      "matches": "Só matches",
+      "options": "Opções",
+      "once": "Visualização única",
+      "onceOn": "Visualização única ativada.",
+      "onceOff": "Visualização única desativada.",
+      "notice": "Dura 24 horas e quem o abrir pode capturá-lo. Ao partilhares, confirmas a declaração das <link>condições</link>.",
       "uploading": "A enviar… {percent} %",
       "processing": "A processar…",
       "cancel": "Cancelar",
@@ -4142,6 +4146,7 @@
       "notPublished": "Não foi publicado. Tenta de novo.",
       "published": "O teu Flash está no ar.",
       "retry": "Tentar de novo",
+      "retryMatches": "Tentar de novo, só matches",
       "retryIn": "Tenta de novo em {seconds} s",
       "acceptRules": "Abrir as regras",
       "signIn": "Iniciar sessão",

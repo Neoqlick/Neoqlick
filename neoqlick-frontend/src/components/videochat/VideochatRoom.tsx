@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,6 +15,8 @@ import { Icon } from '@/components/ui/Icon';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import { Link } from '@/i18n/navigation';
 import { AdZone } from './AdZone';
+import { useKeyboardInset, usePhone } from './call-screen';
+import { CallControls, CallMenu, CallTop } from './CallScreen';
 import {
   GroupCall,
   type GroupContact,
@@ -29,6 +32,7 @@ import {
 import { roomView, type RoomPhase } from './room-view';
 import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
+import { useFullScreenLayer } from '@/lib/full-screen-layer';
 import { switchTrack } from '@/lib/media-switch';
 import {
   applySenderCaps,
@@ -489,6 +493,13 @@ export function VideochatRoom({
   const previewVideo = useRef<HTMLVideoElement>(null);
   /** The call fills the screen. */
   const [immersive, setImmersive] = useState(false);
+  const phone = usePhone();
+  /** With the call filling the screen the chat is a panel, and what came while it was shut counts. */
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatSeen, setChatSeen] = useState(0);
+  const chatButton = useRef<HTMLButtonElement>(null);
+  const chatClose = useRef<HTMLButtonElement>(null);
+  const menuDialog = useRef<HTMLDialogElement>(null);
   /** The call's connection is poor (see QUALITY_EVERY_MS). */
   const [weak, setWeak] = useState(false);
   const roomRef = useRef<HTMLDivElement>(null);
@@ -682,6 +693,7 @@ export function VideochatRoom({
     camOnRef.current = true;
     setFacing('user');
     setImmersive(false);
+    setChatOpen(false);
     setLiked(false);
     setHadPartner(false);
     setChat([]);
@@ -813,17 +825,21 @@ export function VideochatRoom({
     [enterSaving, send],
   );
 
-  /** The connection is over for good (replaced, suspended, a ticket refused, retries used up). */
+  /**
+   * The connection is over for good (`closed`: replaced, suspended, a ticket refused, retries used
+   * up) or the person left the room (`idle`).
+   */
   const shutdown = useCallback(
     (finalPhase: Phase) => {
       closingOnPurpose.current = true;
       // A report waiting for its answer is lost with the room: say so.
-      const reportWasWaiting = reportPending.current && finalPhase === 'closed';
+      const over = finalPhase === 'closed' || finalPhase === 'idle';
+      const reportWasWaiting = reportPending.current && over;
       if (reportWasWaiting) {
         reportPending.current = false;
         setReportBusy(false);
       }
-      if (finalPhase === 'closed') {
+      if (over) {
         const open = [...presses.current.values()];
         presses.current.clear();
         leaveSaving();
@@ -833,7 +849,9 @@ export function VideochatRoom({
       closePeer();
       socket.current?.close();
       socket.current = null;
-      if (finalPhase === 'closed') releaseMedia();
+      if (over) releaseMedia();
+      // Left on purpose: the next start looks for someone, it does not come back paused.
+      if (finalPhase === 'idle') paused.current = false;
       setPhase(finalPhase);
     },
     [closePeer, leaveSaving, releaseMedia],
@@ -1886,12 +1904,22 @@ export function VideochatRoom({
     }
   }, [phase]);
 
-  // Esc is "next" (unless the report dialog is open: there it closes the dialog).
+  const closeChat = useCallback(() => {
+    setChatOpen(false);
+    chatButton.current?.focus();
+  }, []);
+
+  // Esc is "next" (unless a dialog or the chat's panel is open: there it closes it).
   const online =
     phase === 'connecting' || phase === 'connected' || phase === 'searching' || phase === 'calling';
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || reportDialog.current?.open) return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (reportDialog.current?.open || menuDialog.current?.open) return;
+      if (chatOpen) {
+        closeChat();
+        return;
+      }
       // In the in-page full screen, Esc leaves it (the browser's own full screen does that itself).
       if (immersive) {
         setImmersive(false);
@@ -1903,7 +1931,7 @@ export function VideochatRoom({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [immersive, next, online]);
+  }, [chatOpen, closeChat, immersive, next, online]);
 
   // Leaving the browser's full screen (its own gesture or Esc) leaves ours too.
   useEffect(() => {
@@ -2345,6 +2373,26 @@ export function VideochatRoom({
    */
   const waitingOnCall = held || partnerAway;
   const { live } = roomView(phase, hasCamera);
+  /** The call has the whole screen: always on a phone, by choice elsewhere. */
+  const wide = live && phase !== 'group' && (phone || immersive);
+  useFullScreenLayer(roomRef, wide);
+  useKeyboardInset(roomRef, wide && chatOpen);
+  // The panel is of the full screen only: out of it, it does not wait open for the next time.
+  if (!wide && chatOpen) setChatOpen(false);
+  // Into it with the focus in the chat, which is behind its button now: the focus goes to the button.
+  const chatSection = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (wide && chatSection.current?.contains(document.activeElement)) chatButton.current?.focus();
+  }, [wide]);
+  // What is on screen has been read.
+  const lastLine = chat.at(-1)?.id ?? 0;
+  if ((chatOpen || !wide) && lastLine > chatSeen) setChatSeen(lastLine);
+  const unread = chat.filter((line) => line.from === 'them' && line.id > chatSeen).length;
+  useEffect(() => {
+    if (!chatOpen) return;
+    chatClose.current?.focus();
+    chatEnd.current?.scrollIntoView({ block: 'nearest' });
+  }, [chatOpen]);
   // The controls and the chat appear with the camera: focus goes to the stage, so the next Tab
   // reaches them (the start button it came from is gone).
   const wasLive = useRef(false);
@@ -2465,11 +2513,7 @@ export function VideochatRoom({
   return (
     <div
       ref={roomRef}
-      className={[
-        styles.room,
-        immersive && live ? styles.immersive : '',
-        live ? '' : styles.roomStart,
-      ]
+      className={[styles.room, wide ? styles.immersive : '', live ? '' : styles.roomStart]
         .filter(Boolean)
         .join(' ')}
     >
@@ -2625,7 +2669,7 @@ export function VideochatRoom({
                 </p>
               )}
               {phase === 'calling' ? (
-                <Button variant="secondary" onClick={stop}>
+                <Button variant="secondary" onDark={wide} onClick={stop}>
                   {t('cancelCall')}
                 </Button>
               ) : null}
@@ -2641,23 +2685,12 @@ export function VideochatRoom({
               {offerWiden && canWiden ? (
                 <div className={styles.widen}>
                   <p className={styles.statusHint}>{t('widenHint')}</p>
-                  <Button variant="secondary" onClick={() => send({ type: 'widen' })}>
+                  <Button variant="secondary" onDark={wide} onClick={() => send({ type: 'widen' })}>
                     {t('widen')}
                   </Button>
                 </div>
               ) : null}
             </div>
-          ) : null}
-          {live ? (
-            <span className={styles.tag}>
-              {partner?.nickname ?? t('stranger')}
-              {partner?.verified ? <VerifiedBadge label={tv('verified')} /> : null}
-              {partner?.gender ? ` · ${tg(partner.gender)}` : ''}
-              {partner?.connectedCountry
-                ? ` · ${countryFlag(partner.connectedCountry)} ${countryName(partner.connectedCountry, locale)}`
-                : ''}
-              {partner?.language ? ` · ${languageName(partner.language, locale)}` : ''}
-            </span>
           ) : null}
           {live && partner?.interests?.length ? (
             <ul className={styles.interests} aria-label={t('partnerInterests')}>
@@ -2678,6 +2711,32 @@ export function VideochatRoom({
             </ul>
           ) : null}
         </div>
+        {live ? (
+          <CallTop
+            stopped={phase === 'stopped'}
+            onStop={stop}
+            onLeave={() => shutdown('idle')}
+            wide={wide}
+            chatOpen={chatOpen}
+            unread={unread}
+            onChat={() => (chatOpen ? closeChat() : setChatOpen(true))}
+            chatButton={chatButton}
+            fullScreen={phone ? null : { on: immersive, toggle: toggleImmersive }}
+            onMore={() => menuDialog.current?.showModal()}
+          >
+            {partner ? (
+              <span className={styles.tag}>
+                {partner.nickname ?? t('stranger')}
+                {partner.verified ? <VerifiedBadge label={tv('verified')} /> : null}
+                {partner.gender ? ` · ${tg(partner.gender)}` : ''}
+                {partner.connectedCountry
+                  ? ` · ${countryFlag(partner.connectedCountry)} ${countryName(partner.connectedCountry, locale)}`
+                  : ''}
+                {partner.language ? ` · ${languageName(partner.language, locale)}` : ''}
+              </span>
+            ) : null}
+          </CallTop>
+        ) : null}
         {/* Always mounted (it holds the camera stream), shown once the room is in use. */}
         <div className={styles.local} hidden={!live}>
           <video
@@ -2719,168 +2778,48 @@ export function VideochatRoom({
       {/* Controls, reactions and chat come with the camera: before it, only the start panel. */}
       {live ? (
         <>
-          <div className={styles.controls}>
-            {phase === 'stopped' ? (
-              <Button size="sm" onDark={immersive} onClick={resume}>
-                {t('resume')}
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                onDark={immersive}
-                onClick={() => {
-                  setNotice(null);
-                  next();
-                }}
-                disabled={!inRoom}
-                aria-keyshortcuts="Escape"
-              >
-                {t('next')} <kbd className={styles.kbd}>Esc</kbd>
-              </Button>
-            )}
-            <Button
-              size="sm"
-              onDark={immersive}
-              variant="danger"
-              onClick={stop}
-              disabled={!inRoom || phase === 'stopped'}
-            >
-              {t('stop')}
-            </Button>
-            <Button
-              variant="secondary"
-              iconOnly
-              onDark={immersive}
-              onClick={toggleMic}
-              disabled={!hasCamera}
-              aria-pressed={!micOn}
-              aria-label={t('mute')}
-              title={micOn ? t('mute') : t('unmute')}
-            >
-              <Icon name={micOn ? 'mic' : 'micOff'} size="lg" />
-            </Button>
-            <Button
-              variant="secondary"
-              iconOnly
-              onDark={immersive}
-              onClick={toggleCam}
-              disabled={!hasCamera}
-              aria-pressed={!camOn}
-              aria-label={t('cameraOff')}
-              title={camOn ? t('cameraOff') : t('cameraOn')}
-            >
-              <Icon name={camOn ? 'video' : 'videoOff'} size="lg" />
-            </Button>
-            {canSwitch ? (
-              <Button
-                variant="secondary"
-                iconOnly
-                onDark={immersive}
-                onClick={() => void switchCamera()}
-                disabled={!hasCamera || switching}
-                aria-label={t('switchCamera')}
-                title={t('switchCamera')}
-              >
-                <Icon name="flip" size="lg" />
-              </Button>
-            ) : null}
-            <Button
-              variant="secondary"
-              iconOnly
-              onDark={immersive}
-              className={styles.fullToggle}
-              onClick={toggleImmersive}
-              disabled={!hasCamera}
-              aria-pressed={immersive}
-              aria-label={t('fullScreen')}
-              title={immersive ? t('exitFullScreen') : t('fullScreen')}
-            >
-              <Icon name={immersive ? 'shrink' : 'expand'} size="lg" />
-            </Button>
-            <span className={styles.rowBreak} />
-            <Button
-              size="sm"
-              onDark={immersive}
-              variant="secondary"
-              onClick={likePressed}
-              disabled={!hadPartner || !inRoom || liked || waitingOnCall}
-              aria-pressed={liked}
-            >
-              <Icon name="heartFilled" size="sm" /> {t('like')}
-            </Button>
-            <Button
-              size="sm"
-              onDark={immersive}
-              variant="ghost"
-              onClick={() => {
-                reportRef.current = callRef.current;
-                setReportElsewhere(false);
-                setReportError(null);
-                setReportBusy(false);
-                reportPending.current = false;
-                reportDialog.current?.showModal();
-              }}
-              disabled={!hadPartner || !inRoom || held}
-            >
-              {t('report')}
-            </Button>
-            <Button
-              size="sm"
-              onDark={immersive}
-              variant="danger"
-              onClick={blockPressed}
-              disabled={!hadPartner || !inRoom || held}
-            >
-              {t('block')}
-            </Button>
-          </div>
-
-          {videoDevices.length > 1 || audioDevices.length > 1 ? (
-            <div className={styles.deviceBar}>
-              {videoDevices.length > 1 ? (
-                <div className={styles.deviceField}>
-                  <label htmlFor="videochat-live-camera">{t('cameraSelect')}</label>
-                  <select
-                    id="videochat-live-camera"
-                    className={styles.select}
-                    value={selectedVideoId}
-                    onChange={(event) => void selectDevice('video', event.target.value)}
-                    disabled={!hasCamera || switching}
-                  >
-                    {videoDevices.map((device, index) => (
-                      <option key={device.deviceId || index} value={device.deviceId}>
-                        {device.label || t('cameraOption', { number: index + 1 })}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              {audioDevices.length > 1 ? (
-                <div className={styles.deviceField}>
-                  <label htmlFor="videochat-live-mic">{t('micSelect')}</label>
-                  <select
-                    id="videochat-live-mic"
-                    className={styles.select}
-                    value={selectedAudioId}
-                    onChange={(event) => void selectDevice('audio', event.target.value)}
-                    disabled={!hasCamera || switching}
-                  >
-                    {audioDevices.map((device, index) => (
-                      <option key={device.deviceId || index} value={device.deviceId}>
-                        {device.label || t('micOption', { number: index + 1 })}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
+          <CallControls
+            wide={wide}
+            hasCamera={hasCamera}
+            micOn={micOn}
+            camOn={camOn}
+            onMic={toggleMic}
+            onCam={toggleCam}
+            liked={liked}
+            canLike={hadPartner && inRoom && !liked && !waitingOnCall}
+            onLike={likePressed}
+            stopped={phase === 'stopped'}
+            canNext={inRoom}
+            onNext={() => {
+              setNotice(null);
+              next();
+            }}
+            onResume={resume}
+          />
 
           {/* Ads only while no partner is on screen: never over or beside a call. */}
           {phase === 'searching' ? <AdZone zone="waiting" className={styles.ad} /> : null}
           {phase === 'stopped' ? <AdZone zone="between" className={styles.ad} /> : null}
 
-          <section className={styles.chat} aria-label={t('chatLabel')}>
+          <section
+            ref={chatSection}
+            className={`${styles.chat} ${chatOpen ? styles.chatOpen : ''}`}
+            aria-label={t('chatLabel')}
+          >
+            {wide ? (
+              <div className={styles.chatHead}>
+                <span className={styles.menuTitle}>{t('chatLabel')}</span>
+                <Button
+                  ref={chatClose}
+                  variant="ghost"
+                  iconOnly
+                  onClick={closeChat}
+                  aria-label={t('closePanel')}
+                >
+                  <Icon name="close" size="lg" />
+                </Button>
+              </div>
+            ) : null}
             <div className={styles.chatLog} aria-live="polite">
               {chat.every((line) => line.from === 'system') ? (
                 <p className={styles.chatEmpty}>{t('chatEmpty')}</p>
@@ -2977,6 +2916,32 @@ export function VideochatRoom({
               </Button>
             </form>
           </section>
+
+          <CallMenu
+            dialog={menuDialog}
+            canReport={hadPartner && inRoom && !held}
+            onReport={() => {
+              reportRef.current = callRef.current;
+              setReportElsewhere(false);
+              setReportError(null);
+              setReportBusy(false);
+              reportPending.current = false;
+              reportDialog.current?.showModal();
+            }}
+            onBlock={blockPressed}
+            onSwitchCamera={canSwitch ? () => void switchCamera() : null}
+            busy={!hasCamera || switching}
+            cameras={{
+              items: videoDevices,
+              selected: selectedVideoId,
+              onSelect: (id) => void selectDevice('video', id),
+            }}
+            microphones={{
+              items: audioDevices,
+              selected: selectedAudioId,
+              onSelect: (id) => void selectDevice('audio', id),
+            }}
+          />
 
           <dialog
             ref={reportDialog}

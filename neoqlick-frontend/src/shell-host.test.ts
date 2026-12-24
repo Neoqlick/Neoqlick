@@ -5,7 +5,7 @@ import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import nextConfig from '../next.config';
-import { HANDLER_SEGMENTS, SHELL_PAGES } from './lib/shell-host';
+import { HANDLER_SEGMENTS, OWN_SEGMENTS, SHELL_PAGES } from './lib/shell-host';
 import { WEBAPPS, type Webapp } from './lib/webapps';
 import proxy from './proxy';
 
@@ -78,9 +78,47 @@ describe('the app host: address x signed in or out', () => {
     ['/es/cruising/members/ana_88', login('/es/cruising/members/ana_88'), 'served'],
     ['/ana_88', `307 https://${SHELL}/en/ana_88`, `307 https://${SHELL}/en/ana_88`],
     ['/es/ana_88', 'served', 'served'],
-    // The short addresses of the apps' hosts are not invented here: the routes' 404 too.
-    ['/es/deck', 'served', 'served'],
-    ['/es/map', 'served', 'served'],
+    // A short address goes to its app when only one has it, with its query (an older push).
+    ['/es/deck', `307 https://${SHELL}/es/swipe/deck`, `307 https://${SHELL}/es/swipe/deck`],
+    [
+      '/es/map?x=1',
+      `307 https://${SHELL}/es/cruising/map?x=1`,
+      `307 https://${SHELL}/es/cruising/map?x=1`,
+    ],
+    [
+      '/es/matches/m1/call',
+      `307 https://${SHELL}/es/swipe/matches/m1/call`,
+      `307 https://${SHELL}/es/swipe/matches/m1/call`,
+    ],
+    [
+      '/pt-br/messages/c1',
+      `307 https://${SHELL}/pt-br/cruising/messages/c1`,
+      `307 https://${SHELL}/pt-br/cruising/messages/c1`,
+    ],
+    [
+      '/es/favorites',
+      `307 https://${SHELL}/es/cruising/favorites`,
+      `307 https://${SHELL}/es/cruising/favorites`,
+    ],
+    [
+      '/es/meetups',
+      `307 https://${SHELL}/es/cruising/meetups`,
+      `307 https://${SHELL}/es/cruising/meetups`,
+    ],
+    [
+      '/es/room',
+      `307 https://${SHELL}/es/videochat/room`,
+      `307 https://${SHELL}/es/videochat/room`,
+    ],
+    [
+      '/es/contacts',
+      `307 https://${SHELL}/es/videochat/contacts`,
+      `307 https://${SHELL}/es/videochat/contacts`,
+    ],
+    // One that two apps share says no app: the routes' 404.
+    ['/es/notifications?view=winks', 'served', 'served'],
+    ['/es/me/safety', 'served', 'served'],
+    ['/es/rules', 'served', 'served'],
     // The other hosts' pages.
     ['/es/account', '307 https://account.neoqlick.com/es', '307 https://account.neoqlick.com/es'],
     [
@@ -145,6 +183,20 @@ describe('the app host: address x signed in or out', () => {
     }
   });
 
+  it('knows the page folders that only one app has, from the routes, and no other', () => {
+    const pages = (app: Webapp) =>
+      readdirSync(join(process.cwd(), 'src/app/[locale]', app), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && !HANDLER_SEGMENTS[app].includes(entry.name))
+        .map((entry) => entry.name);
+    for (const app of WEBAPPS) {
+      const others = WEBAPPS.filter((other) => other !== app).flatMap(pages);
+      const own = pages(app).filter(
+        (name) => !others.includes(name) && !SHELL_PAGES.includes(name),
+      );
+      expect([...OWN_SEGMENTS[app]].toSorted(), app).toEqual(own.toSorted());
+    }
+  });
+
   it('takes the addresses of the two WebSockets, which are Nginx’s, for no page', async () => {
     for (const path of ['/swipe/ws', '/videochat/ws']) {
       expect(outcome(await visit(SHELL, path)), path).toBe('404');
@@ -156,6 +208,7 @@ describe('the app host: address x signed in or out', () => {
     const post = { method: 'POST', signedIn: true };
     expect(outcome(await visit(SHELL, '/es/swipe/deck', post))).toBe('served');
     expect(outcome(await visit(SHELL, '/es/admin/users', post))).toBe('404');
+    expect(outcome(await visit(SHELL, '/es/matches', post))).toBe('served');
     expect(outcome(await visit(SHELL, '/es/account/security', post))).toBe(
       '307 https://account.neoqlick.com/es/security',
     );
@@ -358,8 +411,13 @@ describe('the other hosts beside the app host', () => {
     ['account.neoqlick.com', '/es/swipe', '308 https://neoqlick.com/es/swipe'],
     ['cruising.neoqlick.com', '/es/app', 'rewrite /es/cruising/app'],
     // Chats and Create are the app host's: elsewhere those addresses are each host's own.
-    // (a member may be called `chats` there).
-    ['swipe.neoqlick.com', '/es/chats', '307 https://swipe.neoqlick.com/chats'],
+    // `chats` is no new member's name: an account that has it keeps its profile at the long route.
+    ['swipe.neoqlick.com', '/es/chats', 'rewrite /es/swipe/chats'],
+    [
+      'swipe.neoqlick.com',
+      '/es/people/chats',
+      '307 https://swipe.neoqlick.com/es/login?next=%2Fes%2Fswipe%2Fpeople%2Fchats',
+    ],
     ['swipe.neoqlick.com', '/es/chats/api/counts', 'rewrite /es/swipe/chats/api/counts'],
     ['neoqlick.com', '/es/chats', 'rewrite /es/neoqlick/chats'],
   ])('leaves %s%s as it was', async (host, path, expected) => {

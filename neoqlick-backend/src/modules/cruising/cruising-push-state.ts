@@ -1,12 +1,13 @@
 import { effectiveChoice, kindSpec } from '../notifications/notification-catalogue.js';
+import { devicesReceiving } from '../notifications/notification.rules.js';
 
 /**
- * What Cruising reads to decide how to tell a member: whether its push is on and has a device of
- * its own host, and the member's choice per kind (`NotificationPreference`). Selected next to the
+ * What Cruising reads to decide how to tell a member: whether its push is on and has a device
+ * that receives it (its own host's or the app host's), and the member's choice per kind (`NotificationPreference`). Selected next to the
  * member, so a producer needs no query of its own.
  */
 export const pushStateSelect = {
-  _count: { select: { pushSubscriptions: { where: { originApp: 'CRUISING' } } } },
+  _count: { select: { pushSubscriptions: { where: devicesReceiving('CRUISING') } } },
   notificationAppSettings: {
     where: { app: 'CRUISING', pushOn: true },
     select: { pushOn: true },
@@ -23,7 +24,7 @@ export interface PushState {
   notificationPreferences: { kind: string; centre: boolean; push: boolean }[];
 }
 
-/** Cruising's push is on and the member has a device registered on Cruising's own host. */
+/** Cruising's push is on and the member has a device that receives it. */
 export function hasCruisingPush(state: PushState): boolean {
   return state._count.pushSubscriptions > 0 && state.notificationAppSettings.length > 0;
 }

@@ -21,9 +21,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** What a Server Action is sent can be anything: the shape is checked before it is used. */
 const startInputSchema = z.object({
   title: z.string(),
-  audience: z.string(),
-  consent: z.boolean(),
-  ackScreenshots: z.boolean(),
 });
 const reportInputSchema = z.object({
   liveId: z.string(),
@@ -58,18 +55,15 @@ export async function startLiveAction(
   const input = parsed.data;
 
   const cleanTitle = input.title.replace(/[\r\n]+/g, ' ').trim();
-  const audience = input.audience === 'MATCHES' ? 'MATCHES' : 'DECK';
   if (!cleanTitle || cleanTitle.length > LIVE_TITLE_MAX) {
     return { ok: false, message: t('titleRequired', { max: LIVE_TITLE_MAX }) };
-  }
-  if (!input.consent || !input.ackScreenshots) {
-    return { ok: false, message: t('consentRequired') };
   }
 
   try {
     const stream = await startLiveStream({
       title: cleanTitle,
-      audience,
+      audience: 'DECK',
+      // Declared by pressing start, under the sentence that says so.
       consent: true,
       ackScreenshots: true,
     });

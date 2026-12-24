@@ -28,6 +28,7 @@ export const ICONS = {
   mic: `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>`,
   micOff: `<path d="M9 9v2a3 3 0 0 0 5 2.2M15 10V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11 5.7M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16"/>`,
   more: `<circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="2" fill="currentColor" stroke="none"/>`,
+  next: `<path fill="currentColor" d="M6 6v12l8.5-6Z"/><path d="M18 6v12"/>`,
   pause: `<path fill="currentColor" stroke="none" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>`,
   pen: `<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5Z"/><path d="m14.5 6 3.5 3.5"/>`,
   play: `<path fill="currentColor" stroke="none" d="M8 5v14l11-7z"/>`,

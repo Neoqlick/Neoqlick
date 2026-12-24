@@ -145,7 +145,7 @@ test('one sign-in opens the three apps on the app host, each with its own entry'
   }
 });
 
-test('the app host has no sitemap, manifest or panel, and blocks no crawler', async ({
+test('the app host has no sitemap, panel or app’s worker, and blocks no crawler', async ({
   request,
 }) => {
   const robots = await request.get(`${app}/robots.txt`);
@@ -153,10 +153,9 @@ test('the app host has no sitemap, manifest or panel, and blocks no crawler', as
   expect(robots.headers()['x-robots-tag']).toBe('noindex');
   for (const path of [
     '/sitemap.xml',
-    '/manifest.webmanifest',
     '/swipe-sw.js',
     '/es/admin',
-    '/es/deck',
+    '/es/notifications',
     '/es/shell_nobody',
     '/swipe/ws',
   ]) {
@@ -164,6 +163,12 @@ test('the app host has no sitemap, manifest or panel, and blocks no crawler', as
     expect(response.status(), path).toBe(404);
     expect(response.headers()['x-robots-tag'], path).toBe('noindex');
   }
+  for (const path of ['/manifest.webmanifest', '/app-sw.js', '/app-offline.html']) {
+    const response = await request.get(`${app}${path}`);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()['x-robots-tag'], path).toBe('noindex');
+  }
+  expect((await request.get(`${neoqlickUrl('swipe')}/app-sw.js`)).status()).toBe(404);
   // A name that is none of ours, though it starts the same, is still nothing.
   expect((await request.get(`${neoqlickUrl('apps')}/es`)).status()).toBe(404);
 });

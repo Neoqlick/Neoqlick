@@ -6,11 +6,14 @@ import card from '@/components/cruising/CruisingCard.module.css';
 import styles from '@/components/cruising/CruisingProfile.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { InstallApp } from '@/components/videochat/InstallApp';
+import { OlderDevices } from '@/components/notifications/OlderDevices';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { getCruisingVisits } from '@/lib/api/cruising-notifications';
 import { getPushState } from '@/lib/api/notifications';
+import { onShellHost } from '@/lib/shell-request';
 import { emailAlertsAction, favoriteSettingsAction } from '../../actions';
 import {
+  cruisingPushOffAction,
   cruisingPushStatusAction,
   cruisingPushSubscribeAction,
   cruisingPushUnsubscribeAction,
@@ -61,6 +64,9 @@ export default async function CruisingMeNotificationsPage({
             namespace="Cruising.push"
             subscribeAction={cruisingPushSubscribeAction}
             unsubscribeAction={cruisingPushUnsubscribeAction}
+            offAction={cruisingPushOffAction}
+            shared={push.shared}
+            older={<OlderDevices locale={locale} devices={push.older} />}
           />
         ) : (
           <p>{tp('unavailable')}</p>
@@ -133,7 +139,8 @@ export default async function CruisingMeNotificationsPage({
         </section>
       ) : null}
 
-      <InstallApp className={panel} namespace="Cruising.install" />
+      {/* The app host has its own invitation, to install Neoqlick. */}
+      {(await onShellHost()) ? null : <InstallApp className={panel} namespace="Cruising.install" />}
     </MeFrame>
   );
 }

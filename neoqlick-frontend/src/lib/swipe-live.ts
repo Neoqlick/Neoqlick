@@ -11,6 +11,12 @@ export const LIVE_CAMERA = {
   // A hint, not a limit: a camera that only offers 30 fps must still open (the sender caps the encode).
   frameRate: { ideal: 24 },
 } as const;
+/** The same picture for a phone that reads the sides the other way round (see `needsSwap`). */
+export const LIVE_CAMERA_SWAPPED = {
+  width: LIVE_CAMERA.height,
+  height: LIVE_CAMERA.width,
+  frameRate: LIVE_CAMERA.frameRate,
+} as const;
 /**
  * The waits between tries when a Live's connection is lost: just under the 60 seconds that a Live
  * waits for its host. A deploy of the API has its own schedule (`ws-restart`).

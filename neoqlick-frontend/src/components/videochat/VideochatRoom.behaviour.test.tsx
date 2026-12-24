@@ -426,6 +426,23 @@ describe('a block or a report that could not be saved', () => {
     expect(text()).toContain('reported');
   });
 
+  it('the X pauses, then leaves with the camera off, and a new start searches at once', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await click('stop');
+    await click('leaveRoom');
+    expect(controlsShown()).toBe(false);
+    expect(allStopped(streams[0]!)).toBe(true);
+    expect(FakeSocket.instances[0]!.readyState).toBe(3);
+    await click('start');
+    const again = FakeSocket.instances.at(-1)!;
+    expect(again).not.toBe(FakeSocket.instances[0]);
+    await act(async () => again.serverSays({ type: 'ready' }));
+    expect(again.sent.map((line) => JSON.parse(line).type)).toContain('join');
+    expect(button('resume')).toBeUndefined();
+    expect(text()).toContain('searching');
+  });
+
   it('blocked while searching still searches again', async () => {
     await startRoom();
     await says({ type: 'ready' });
@@ -475,10 +492,32 @@ describe('a report, block or like names the call it is about', () => {
   const submitReport = async () => {
     await act(async () => {
       host
-        .querySelector('dialog form')!
+        .querySelector('dialog[aria-labelledby="videochat-report-title"] form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
   };
+
+  it('on a phone the chat button counts what is unread, for the person on screen only', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const chat = () => host.querySelector('button[aria-expanded]')!;
+    const line = (words: string) => says({ type: 'chat', text: words });
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    expect(chat().textContent).toBe('');
+    await line('one');
+    await line('two');
+    expect(chat().textContent).toBe('2');
+    // Someone else: the chat is another one, and so is its count.
+    await says({ type: 'partner-left' });
+    await says(matched(R2));
+    expect(chat().textContent).toBe('');
+    await line('three');
+    expect(chat().textContent).toBe('1');
+    await act(async () => (chat() as HTMLButtonElement).click());
+    expect(chat().getAttribute('aria-expanded')).toBe('true');
+    expect(chat().textContent).toBe('');
+  });
 
   it('the report sent after the person changed still names the one it was opened for', async () => {
     await startRoom();
@@ -567,7 +606,8 @@ describe('a report is never lost without a word', () => {
     FakeSocket.instances[0]!.sent.map(
       (line) => JSON.parse(line) as { type: string; ref?: string },
     ).filter((message) => message.type === 'report');
-  const dialog = () => host.querySelector('dialog')!;
+  const dialog = () =>
+    host.querySelector<HTMLDialogElement>('dialog[aria-labelledby="videochat-report-title"]')!;
   const submit = () =>
     act(async () => {
       dialog()
@@ -747,7 +787,8 @@ describe('the answer to another report does not close this one', () => {
     },
     ref,
   });
-  const dialog = () => host.querySelector('dialog')!;
+  const dialog = () =>
+    host.querySelector<HTMLDialogElement>('dialog[aria-labelledby="videochat-report-title"]')!;
   const submit = () =>
     act(async () => {
       dialog()
@@ -855,7 +896,7 @@ describe('the table: a press, where the person is, and the answer', () => {
   const submitReport = () =>
     act(async () => {
       host
-        .querySelector('dialog form')!
+        .querySelector('dialog[aria-labelledby="videochat-report-title"] form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
 
@@ -1043,8 +1084,14 @@ describe('the table: a press, where the person is, and the answer', () => {
   it('the connection drops while it is saved: after ready the room is stopped, says so, offers no retry, keeps the reason', async () => {
     await enter('call');
     await click('report');
-    host.querySelector('dialog textarea')!.setAttribute('data-x', '1');
-    (host.querySelector('dialog textarea') as HTMLTextAreaElement).value = 'why';
+    host
+      .querySelector('dialog[aria-labelledby="videochat-report-title"] textarea')!
+      .setAttribute('data-x', '1');
+    (
+      host.querySelector(
+        'dialog[aria-labelledby="videochat-report-title"] textarea',
+      ) as HTMLTextAreaElement
+    ).value = 'why';
     await submitReport();
     const joins = count('join');
     await says({ type: 'ready' });
@@ -1218,14 +1265,22 @@ describe('answers that are not about the press in wait, and the late timer', () 
     await click('report');
     await act(async () => {
       host
-        .querySelector('dialog form')!
+        .querySelector('dialog[aria-labelledby="videochat-report-title"] form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await says({ type: 'error', code: 'rate-limited' });
-    expect(host.querySelector('dialog button[type=submit]')?.hasAttribute('disabled')).toBe(true);
-    expect(host.querySelector('dialog')?.textContent).not.toContain('rateLimited');
+    expect(
+      host
+        .querySelector('dialog[aria-labelledby="videochat-report-title"] button[type=submit]')
+        ?.hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      host.querySelector('dialog[aria-labelledby="videochat-report-title"]')?.textContent,
+    ).not.toContain('rateLimited');
     await says({ type: 'error', code: 'rate-limited', ref: R1 });
-    expect(host.querySelector('dialog')?.textContent).toContain('rateLimited');
+    expect(
+      host.querySelector('dialog[aria-labelledby="videochat-report-title"]')?.textContent,
+    ).toContain('rateLimited');
   });
 
   it('a report that failed without its reason known is said not to be saved and offers no retry', async () => {
@@ -1313,7 +1368,7 @@ describe('what the room may start by itself, and what a retry keeps until it is 
     );
   const count = (type: string) => sentAll().filter((message) => message.type === type).length;
   const peers: Array<{ closed: boolean }> = [];
-  const dialog = () => host.querySelector('dialog')!;
+  const dialog = () => host.querySelector('dialog[aria-labelledby="videochat-report-title"]')!;
   const submit = () =>
     act(async () => {
       dialog()

@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { NEOQLICK_EXOCLICK_VERIFICATION } from '@/lib/neoqlick-exoclick';
 import type { ReactNode } from 'react';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
+import { SHELL_BASE_NAMESPACES } from '@/i18n/client-namespaces';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { BellSlot } from '@/components/notifications/BellSlot';
 import { PushSignOut } from '@/components/notifications/PushSignOut';
@@ -17,8 +18,9 @@ import { appLocales } from '@/lib/locales';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getCurrentUser } from '@/lib/auth/session';
 import { swipePushUnsubscribeAction } from './push-actions';
+import { OldAppSlot } from '@/components/install/OldAppSlot';
 import { ShellFrame } from '@/components/shell/ShellFrame';
-import { onShellHost } from '@/lib/shell-request';
+import { installName, onShellHost } from '@/lib/shell-request';
 import { requestWebapp } from '@/lib/webapp-request';
 import { BRAND } from '@/lib/brand';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
@@ -47,7 +49,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
       ...NEOQLICK_EXOCLICK_VERIFICATION,
     },
     icons: BRAND.icons,
-    appleWebApp: { capable: true, title: 'Swipe', statusBarStyle: 'default' },
+    ...(await installName('Swipe')),
   };
 }
 
@@ -71,7 +73,7 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
 
   if (await onShellHost()) {
     return (
-      <ClientMessages extra={APP_NAMESPACES.swipe}>
+      <ClientMessages base={SHELL_BASE_NAMESPACES} extra={APP_NAMESPACES.swipe}>
         <WebappProvider app={null}>
           <ShellFrame app="swipe" locale={locale} user={user} entered={entered} verified={verified}>
             {children}
@@ -107,6 +109,7 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
               }
             />
           }
+          notice={webapp ? <OldAppSlot locale={locale} /> : null}
           footer={<AppFooter app="swipe" locale={locale} />}
           tabbar={config.tabs?.length ? <SwipeTabBar items={config.tabs} /> : undefined}
         >

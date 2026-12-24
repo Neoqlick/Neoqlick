@@ -307,8 +307,16 @@ test('the camera opens in the video chat room after coming from the map', async 
       await expect(page.getByText('Buscando a alguien…')).toBeVisible();
       await expect(page.locator('video:visible').first()).toBeVisible();
 
-      // In a call there is no bar, and the header's links ask before they end it.
       await expect(bar(page)).toBeHidden();
+      if (size.width < 640) {
+        // On a phone the call has the whole screen: the way out is its X, twice (end, then leave).
+        await page.getByRole('button', { name: 'Parar', exact: true }).click();
+        await page.getByRole('button', { name: 'Salir', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Activar cámara y empezar' })).toBeVisible();
+        await expect(bar(page)).toBeVisible();
+        continue;
+      }
+      // Elsewhere the header is there, and its links ask before they end the call.
       const asked: string[] = [];
       page.once('dialog', (dialog) => {
         asked.push(dialog.message());
@@ -381,8 +389,6 @@ test('the bar is hidden in a broadcast, the Flash viewer and composer and an ope
     await page.goto(`${app}/es/swipe/live/go`);
     await expect(bar(page)).toBeHidden();
     await page.getByLabel('Título del directo').fill('Un rato de charla');
-    await page.getByLabel(/Soy mayor de 18 años/).check();
-    await page.getByLabel(/Entiendo que los espectadores/).check();
     await page.getByRole('button', { name: 'Empezar directo' }).click();
     const end = page.getByRole('button', { name: 'Finalizar directo' });
     await expect(end.first()).toBeVisible();
@@ -801,6 +807,62 @@ test('the first visit’s tour of the map sits above the bar', async ({ browser,
     }
   } finally {
     await context.close();
+  }
+});
+
+test('on an iPhone the bar, the header, the menu and a conversation keep clear of the screen’s edges', async ({
+  browser,
+  w,
+}) => {
+  test.setTimeout(120_000);
+  const EDGE = { top: 59, bottom: 34, left: 0, right: 0 };
+  const size = { width: 402, height: 874 };
+  const page = await as(browser, w.ana, { viewport: size });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: EDGE });
+  const shot = async (name: string) => {
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/edges-${name}.png` });
+  };
+  try {
+    for (const { name, path } of ENTRIES) {
+      await page.goto(`${app}${path}`);
+      await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+        'content',
+        /viewport-fit=cover/,
+      );
+      await expect(entry(page, name)).toBeVisible();
+      await shot(name);
+      // The background goes down to the edge; what is touched stops above the home indicator.
+      const nav = (await bar(page).boundingBox())!;
+      expect(Math.round(nav.y + nav.height), path).toBe(size.height);
+      for (const link of await bar(page).getByRole('link').all()) {
+        const box = (await link.boundingBox())!;
+        expect(box.y + box.height, path).toBeLessThanOrEqual(size.height - EDGE.bottom);
+      }
+      const logo = (await page.locator('[data-shell-header] > a').boundingBox())!;
+      expect(logo.y, path).toBeGreaterThanOrEqual(EDGE.top);
+      expect(await underTheBar(page), path).toEqual([]);
+    }
+
+    await page.goto(`${app}/es/chats`);
+    await page.locator('[data-shell-header] button[aria-haspopup="dialog"]').click();
+    const close = page.getByRole('dialog').getByRole('button').first();
+    await expect(close).toBeVisible();
+    await shot('menu');
+    expect((await close.boundingBox())!.y).toBeGreaterThanOrEqual(EDGE.top);
+
+    for (const path of [`swipe/matches/${w.match}`, `cruising/messages/${w.conversation}`]) {
+      await page.goto(`${app}/es/${path}`);
+      const field = page.locator('main form').getByRole('textbox').last();
+      await expect(field).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await shot(path.split('/')[0]!);
+      const box = (await field.boundingBox())!;
+      expect(box.y + box.height, path).toBeLessThanOrEqual(size.height - EDGE.bottom);
+    }
+  } finally {
+    await page.context().close();
   }
 });
 

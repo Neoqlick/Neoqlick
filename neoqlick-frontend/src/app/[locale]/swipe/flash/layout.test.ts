@@ -8,9 +8,8 @@ describe('the viewer segment', () => {
   });
 
   it('never sets it in the shared layouts, which would change every page of every host', () => {
-    for (const file of ['../../layout.tsx', '../layout.tsx']) {
-      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-      expect(source, file).not.toMatch(/viewportFit/);
-    }
+    // The root layout sets it for the app host only, which its own test checks.
+    const source = readFileSync(new URL('../layout.tsx', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/viewportFit/);
   });
 });

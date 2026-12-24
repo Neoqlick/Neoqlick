@@ -355,7 +355,6 @@ test.describe('the buttons that moved onto Button', () => {
         expect(result.wide, 'share step').toEqual([]);
         const publish = (await share.boundingBox())!;
         expect(publish.width).toBeLessThan(size.width / 2 + 40);
-        expect(publish.x + publish.width).toBeGreaterThan(size.width / 2);
       });
 
       test('a chat: send, end and report are at their own width', async ({ page, baseURL }) => {

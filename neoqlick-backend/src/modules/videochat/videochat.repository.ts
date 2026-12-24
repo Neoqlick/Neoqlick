@@ -18,6 +18,7 @@ import type {
   Db,
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
+import { devicesReceiving } from '../notifications/notification.rules.js';
 
 const personSelect = { id: true, name: true, email: true } as const;
 
@@ -507,7 +508,7 @@ export class VideochatRepository implements AdultAppStore {
   // --- Web Push ("someone is waiting" notifications) ---
 
   /**
-   * Devices of Videochat's host of accounts that may be told someone is waiting: onboarded with the
+   * Devices that receive Videochat, of accounts that may be told someone is waiting: onboarded with the
    * current rules, not suspended, not notified since `notifiedBefore`, not in `excludeUserIds`, with
    * Videochat's push on and `WAITING` turned on (it is off by default). Newest devices first.
    */
@@ -520,7 +521,7 @@ export class VideochatRepository implements AdultAppStore {
   }) {
     return this.prisma.pushSubscription.findMany({
       where: {
-        originApp: 'VIDEOCHAT',
+        ...devicesReceiving('VIDEOCHAT'),
         userId: { notIn: input.excludeUserIds },
         user: {
           notificationAppSettings: { some: { app: 'VIDEOCHAT', pushOn: true } },
@@ -571,7 +572,7 @@ export class VideochatRepository implements AdultAppStore {
   // --- Peak time alerts ---
 
   /**
-   * Devices of accounts that turned peak time alerts on and may get one: onboarded with the current
+   * Devices that receive Videochat, of accounts that turned peak time alerts on and may get one: onboarded with the current
    * rules, not suspended, not alerted since `notifiedBefore`, not in `excludeUserIds`, with
    * Videochat's push on.
    */
@@ -584,7 +585,7 @@ export class VideochatRepository implements AdultAppStore {
   }) {
     return this.prisma.pushSubscription.findMany({
       where: {
-        originApp: 'VIDEOCHAT',
+        ...devicesReceiving('VIDEOCHAT'),
         userId: { notIn: input.excludeUserIds },
         user: {
           notificationAppSettings: { some: { app: 'VIDEOCHAT', pushOn: true } },

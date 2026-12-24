@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
 import type { LiveMediaEvents, LiveSource } from '@/lib/live-media';
 import { LiveStudio } from './LiveStudio';
 import { LiveViewer } from './LiveViewer';
@@ -275,15 +276,12 @@ describe('a Live: its chat, its media and its camera', () => {
     });
 
     const input = container.querySelector<HTMLInputElement>('#live-title')!;
-    const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     const form = container.querySelector<HTMLFormElement>('form')!;
 
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       setter.call(input, 'Directo de prueba');
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      checkboxes[0]!.click();
-      checkboxes[1]!.click();
     });
 
     await act(async () => {
@@ -329,15 +327,12 @@ describe('a Live: its chat, its media and its camera', () => {
     });
 
     const input = container.querySelector<HTMLInputElement>('#live-title')!;
-    const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     const form = container.querySelector<HTMLFormElement>('form')!;
 
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       setter.call(input, 'Directo de prueba');
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      checkboxes[0]!.click();
-      checkboxes[1]!.click();
     });
 
     await act(async () => {
@@ -456,7 +451,7 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(off(1)).toEqual([true, true]);
   });
 
-  it('the camera button also turns off the new camera of a flip that is under way', async () => {
+  it('the camera button turns off both cameras of a flip that is under way', async () => {
     await hostWithViewers([]);
     const next = track('video', 'rear');
     gum.mockResolvedValueOnce(stream(next));
@@ -468,13 +463,14 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(next.enabled).toBe(true);
     await act(async () => buttonWith('Swipe.live.studio.camOff')!.click());
     expect(next.enabled).toBe(false);
+    expect(videoTrack.enabled).toBe(false);
     // LiveKit writes it from a mute that is behind.
     next.enabled = true;
     await act(async () => taken());
     expect(next.enabled).toBe(false);
   });
 
-  it('leaving in the middle of a flip stops the new camera too', async () => {
+  it('leaving in the middle of a flip stops both cameras', async () => {
     await hostWithViewers([]);
     const next = track('video', 'rear');
     gum.mockResolvedValueOnce(stream(next));
@@ -484,6 +480,26 @@ describe('a Live: its chat, its media and its camera', () => {
     expect(next.stop).not.toHaveBeenCalled();
     await unmount();
     expect(next.stop).toHaveBeenCalled();
+    expect(videoTrack.stop).toHaveBeenCalled();
+  });
+
+  it('a room opened again in the middle of a flip sends the new camera', async () => {
+    const ticketAction = vi.fn().mockResolvedValue({
+      ok: true,
+      ticket: { ticket: 'again', livekit: { url: 'wss://rtc.test', token: 'second' } },
+    });
+    const ws = await startHost(ticketAction);
+    await say(ws, { type: 'ready', viewers: [] });
+    await act(async () => rooms[0]!.events.onState('live'));
+    const next = track('video', 'rear');
+    gum.mockResolvedValueOnce(stream(next));
+    rooms[0]!.replaceVideo.mockImplementationOnce(() => new Promise<void>(() => {}));
+    await act(async () => buttonWith('Swipe.live.studio.flipCam')!.click());
+    await act(async () => rooms[0]!.events.onLost('dropped'));
+    await advance(1_300);
+    const sent = (rooms[1]!.source as LiveSource).tracks();
+    expect(sent).toContain(next);
+    expect(sent).not.toContain(videoTrack);
   });
 
   it('the same person live in another tab ends this one and frees its camera', async () => {
@@ -522,6 +538,37 @@ describe('a Live: its chat, its media and its camera', () => {
     ]);
     expect(rooms[0]!.replaceVideo).toHaveBeenCalledExactlyOnceWith(next);
     expect(text()).not.toContain('Swipe.live.errors.flipFailed');
+  });
+
+  it('a camera opened again upright reaches the viewers already there', async () => {
+    await hostWithViewers(['v1']);
+    const upright = track('video', 'upright');
+    gum.mockImplementationOnce(async () => stream(upright));
+    vi.stubGlobal('innerWidth', 393);
+    vi.stubGlobal('innerHeight', 852);
+    const video = container.querySelector('video')!;
+    Object.defineProperty(video, 'videoWidth', { configurable: true, value: 640 });
+    Object.defineProperty(video, 'videoHeight', { configurable: true, value: 360 });
+    await act(async () => {
+      video.dispatchEvent(new Event('resize'));
+    });
+    await advance(UPRIGHT_SETTLE_MS);
+    expect(rooms[0]!.replaceVideo).toHaveBeenCalledExactlyOnceWith(upright);
+    expect(videoTrack.stop).toHaveBeenCalled();
+    expect(audioTrack.stop).not.toHaveBeenCalled();
+  });
+
+  it('turning a computer’s only webcam leaves the mirror on', async () => {
+    await hostWithViewers([]);
+    const same = Object.assign(track('video', 'same'), {
+      getSettings: () => ({ deviceId: 'webcam' }),
+    });
+    Object.assign(videoTrack, { getSettings: () => ({ deviceId: 'webcam' }) });
+    gum.mockImplementationOnce(async () => stream(same));
+    await act(async () => {
+      flipButton().click();
+    });
+    expect(container.querySelector('video')!.className).toContain('mirrored');
   });
 
   it('when the other camera cannot start at all, the previous camera is restored and a notice shows', async () => {

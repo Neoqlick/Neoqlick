@@ -23,6 +23,8 @@ export const TRANSLATED_NAMESPACES = [
   'AppMenu',
   // The app host's bar, Create and Chats.
   'Shell',
+  // The invitation to install Neoqlick, and the notice in the older installed apps.
+  'Install',
   // The notification centre: the bell, the page of every app and the account host's settings.
   'Notifications',
   'LocaleSwitcher',
@@ -41,7 +43,7 @@ export const TRANSLATED_NAMESPACES = [
   'Sessions',
   'ConfirmEmail',
   // The video chat: its pages, rules, profile and push text.
-  // The Flash composer: the camera, the editor and the share sheet.
+  // The Flash composer: the camera, the editor and the share step.
   'FlashComposer',
   'Videochat',
   // Swipe: its pages, the tab bar, the rules, the profile and the push text (Swipe's legal texts live in src/content/legal/swipe-texts).

@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The three service workers' push and click handling, run as the browser runs them: the file is
+ * The service workers' push and click handling, run as the browser runs them: the file is
  * evaluated with a `self` of our own, and its listeners are called with made-up events.
  */
 const PUBLIC = fileURLToPath(new URL('../../public', import.meta.url));
@@ -13,6 +13,7 @@ const WORKERS = [
   ['Cruising', 'cruising-sw-source.js'],
   ['Swipe', 'swipe-sw-source.js'],
   ['Videochat', 'videochat-sw-source.js'],
+  ['app host', 'app-sw-source.js'],
 ] as const;
 
 type Shown = { title: string; options: Record<string, unknown> };
@@ -22,6 +23,8 @@ function load(file: string, origin: string) {
   const shown: Shown[] = [];
   const opened: string[] = [];
   const navigated: string[] = [];
+  const focused: string[] = [];
+  let uncontrolled = false;
   let windows: { url: string }[] = [];
   const self = {
     location: { origin },
@@ -37,8 +40,12 @@ function load(file: string, origin: string) {
         windows.map((client) => ({
           ...client,
           navigate: async (url: string) => {
+            if (uncontrolled) throw new TypeError('not controlled by this worker');
             navigated.push(url);
             return { focus: async () => {} };
+          },
+          focus: async () => {
+            focused.push(client.url);
           },
         })),
       openWindow: async (url: string) => {
@@ -78,7 +85,10 @@ function load(file: string, origin: string) {
     await waiting;
     return closed;
   }
-  return { shown, opened, navigated, push, click };
+  const loseControl = () => {
+    uncontrolled = true;
+  };
+  return { shown, opened, navigated, focused, push, click, loseControl };
 }
 
 const ORIGINS = ['https://swipe.neoqlick.com', 'http://swipe.neoqlick.localhost:3000'];
@@ -167,5 +177,58 @@ describe.each(WORKERS)('the %s worker', (_name, file) => {
     ]);
     expect(worker.navigated).toEqual([`${ORIGINS[0]}/notifications`]);
     expect(worker.opened).toEqual([]);
+  });
+});
+
+describe('the app host’s worker, which the three apps share', () => {
+  const origin = 'https://app.neoqlick.com';
+  const call = `${origin}/es/swipe/matches/3f2b8c1e-9d4a-4b7e-8a61-5c0d2e9f7a10/call`;
+
+  it.each([
+    ['the video chat', '/es/videochat/room'],
+    ['a Live', '/es/swipe/live/abc'],
+    ['going live', '/pt-br/swipe/live/go'],
+    ['a call of a match', '/es/swipe/matches/m1/call'],
+    ['a call of a conversation', '/es/cruising/messages/c1/call?x=1'],
+    ['the Flash composer', '/pt-br/swipe/create'],
+    ['the photos of Swipe', '/es/swipe/photos'],
+    ['a place being proposed', '/es/cruising/new'],
+    ['a place being edited', '/es/cruising/my-spots/s1'],
+    ['the photos and videos of Cruising', '/es/cruising/me/media'],
+    ['the verification', '/es/videochat/me/verification'],
+  ])('leaves a window in %s alone and opens another', async (_name, path) => {
+    const worker = load('app-sw-source.js', origin);
+    await worker.click('/es/swipe/matches', [{ url: `${origin}${path}` }]);
+    expect(worker.navigated).toEqual([]);
+    expect(worker.opened).toEqual([`${origin}/es/swipe/matches`]);
+    // Another window of the host that is in no call takes it.
+    await worker.click('/es/swipe/matches', [
+      { url: `${origin}${path}` },
+      { url: `${origin}/es/chats` },
+    ]);
+    expect(worker.navigated).toEqual([`${origin}/es/swipe/matches`]);
+  });
+
+  it.each(['/es/swipe/deck', '/es/swipe/matches/m1', '/es/cruising/my-spots', '/es/create'])(
+    'uses the window at %s',
+    async (path) => {
+      const worker = load('app-sw-source.js', origin);
+      await worker.click('/es/chats', [{ url: `${origin}${path}` }]);
+      expect(worker.navigated).toEqual([`${origin}/es/chats`]);
+    },
+  );
+
+  it('only shows the window of the call the push is about', async () => {
+    const worker = load('app-sw-source.js', origin);
+    await worker.click(new URL(call).pathname, [{ url: `${origin}/es/chats` }, { url: call }]);
+    expect(worker.focused).toEqual([call]);
+    expect([...worker.navigated, ...worker.opened]).toEqual([]);
+  });
+
+  it('opens a window when the one there is not its own yet', async () => {
+    const worker = load('app-sw-source.js', origin);
+    worker.loseControl();
+    await worker.click('/es/chats', [{ url: `${origin}/es/swipe/deck` }]);
+    expect(worker.opened).toEqual([`${origin}/es/chats`]);
   });
 });

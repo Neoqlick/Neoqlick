@@ -1,0 +1,60 @@
+/* One line under the header, part of the page: it never covers the bar nor the page's controls. */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  --side: max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
+
+  padding: var(--space-2) calc(var(--side) + env(safe-area-inset-right, 0px)) var(--space-2)
+    calc(var(--side) + env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.words {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.words p {
+  margin: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.strip a,
+.strip button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--surface-raised);
+  color: var(--link-strong);
+}
+
+/* A call, a broadcast, the Flash viewer and composer and an open conversation have the screen to
+   themselves. */
+:global(html[data-nq-realtime]) .strip,
+:global(body):has([data-tabbar-hidden]) .strip {
+  display: none;
+}

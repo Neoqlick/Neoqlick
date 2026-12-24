@@ -25,19 +25,23 @@ import {
   appParamSchema,
   checkDeviceSchema,
   deviceIdParamSchema,
+  devicesQuerySchema,
   listQuerySchema,
   preferencesPatchSchema,
   readAllSchema,
   readSchema,
+  releaseDeviceSchema,
   subscribeSchema,
   unsubscribeSchema,
   type AppParam,
   type CheckDeviceInput,
   type DeviceIdParam,
+  type DevicesQuery,
   type ListQuery,
   type PreferencesPatch,
   type ReadAllInput,
   type ReadInput,
+  type ReleaseDeviceInput,
   type SubscribeInput,
   type UnsubscribeInput,
 } from './notifications.schemas.js';
@@ -106,13 +110,16 @@ export class NotificationsController {
   /** The VAPID public key and the caller's devices (never their endpoints). */
   @Get('push')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  devices(@CurrentUser() user: AuthUser) {
-    return this.centre.devicesOf(user.id);
+  devices(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: devicesQuerySchema }) query: DevicesQuery,
+  ) {
+    return this.centre.devicesOf(user.id, query.appHost);
   }
 
   /**
-   * This browser's device for `:app`, which the website's Server Action fills from the host it runs
-   * on. `409` while push is off on the server or the app's rules are old.
+   * This browser's device for `:app`, which the website's Server Action fills from its own route
+   * folder (and `appHost` from the host it runs on). `409` while push is off on the server or the app's rules are old.
    */
   @Put('push/:app')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -137,7 +144,22 @@ export class NotificationsController {
     @Param({ schema: appParamSchema }) params: AppParam,
     @Body({ schema: checkDeviceSchema }) body: CheckDeviceInput,
   ): Promise<{ stored: boolean }> {
-    return this.centre.deviceStored(user.id, params.app, body.endpoint);
+    return this.centre.deviceStored(user.id, params.app, body.endpoint, body.appHost);
+  }
+
+  /**
+   * This browser's subscription was another account's (someone who did not sign out): their device
+   * goes, and the browser drops it. Whoever holds the endpoint is that browser: it is a capability
+   * URL, and subscribing moves a device in the same way.
+   */
+  @Post('push/release')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  releaseDevice(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: releaseDeviceSchema }) body: ReleaseDeviceInput,
+  ): Promise<{ released: boolean }> {
+    return this.centre.releaseDevice(user.id, body.endpoint);
   }
 
   @Delete('push')

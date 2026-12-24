@@ -28,7 +28,7 @@ export async function generateMetadata({
 }
 
 /**
- * The Flash composer: the camera, the editor and the share sheet in one screen. A person who cannot
+ * The Flash composer: the camera, the editor and the share step in one screen. A person who cannot
  * publish (suspended, or rules to accept again) gets the restriction and the way to My Flashes, never
  * a camera; one with no Swipe profile gets the entry step.
  */

@@ -8,6 +8,7 @@ import {
 } from '@playwright/test';
 import { bridgeLiveSocket, closeBridges, onboardSwipe, signInWithToken } from '../e2e-rt/rt';
 import { API_URL, createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag } from './helpers';
+import { behindTheLayer, ONLY_NIGHT } from './night-layer';
 
 /*
  * A Live on screen ("The Live room on screen" in "Swipe Live (Directos)" of the architecture): a
@@ -87,8 +88,20 @@ const settle = (page: Page) =>
 
 const layer = (page: Page) => page.locator('[data-live-layer]');
 
+/** Pressing start is the declaration: its whole sentence is in sight with the button. */
+async function declarationInSight(page: Page, bottom: number, at: string) {
+  const [sentence, start, sheet] = await Promise.all([
+    page.getByText('Al empezar confirmas que tienes 18 años o más').boundingBox(),
+    page.getByRole('button', { name: 'Empezar directo' }).boundingBox(),
+    page.locator('[data-live-layer] form').boundingBox(),
+  ]);
+  expect(sentence!.y, at).toBeGreaterThanOrEqual(sheet!.y);
+  expect(sentence!.y + sentence!.height, at).toBeLessThanOrEqual(start!.y);
+  expect(start!.y + start!.height, at).toBeLessThanOrEqual(bottom + 0.5);
+}
+
 /** What must hold at every size: nothing of the site, no scroll, the frame's shape, no overlap. */
-async function checkLayout(page: Page, size: Size, what: string) {
+async function checkLayout(page: Page, size: Size, what: string, atLeast = 5) {
   const at = `${what} at ${size.width}x${size.height}`;
   await expect(layer(page)).toBeVisible();
   // The header, the tab bar and the footer are behind the layer, and out of the reading order.
@@ -167,7 +180,7 @@ async function checkLayout(page: Page, size: Size, what: string) {
     Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left) > 0.5 &&
     Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top) > 0.5;
   const { controls } = found;
-  expect(controls.length, at).toBeGreaterThan(4);
+  expect(controls.length, at).toBeGreaterThanOrEqual(atLeast);
   for (const [index, one] of controls.entries()) {
     expect(one.full.height, `${at}: "${one.name}" is 44 px high`).toBeGreaterThanOrEqual(43.5);
     expect(one.full.width, `${at}: "${one.name}" is 44 px wide`).toBeGreaterThanOrEqual(43.5);
@@ -220,8 +233,11 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await playing(hostPage);
       for (const size of SIZES) {
         await resize(hostPage, size);
-        await checkLayout(hostPage, size, 'the setup');
+        // Turn the camera, close, the title and start: nothing else is asked.
+        await checkLayout(hostPage, size, 'the setup', 4);
+        await declarationInSight(hostPage, size.height, `${size.width}x${size.height}`);
         await shot(hostPage, 'setup', size);
+        expect(await behindTheLayer(hostPage), 'behind the setup').toEqual(ONLY_NIGHT);
       }
       // With the keyboard open on the smallest phone (Chromium has none: the visible viewport is
       // told it is shorter, as the browser does), every field and the button are still reached.
@@ -229,11 +245,10 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await setKeyboard(hostPage, 260);
       const start = hostPage.getByRole('button', { name: 'Empezar directo' });
       await expect(start).toBeDisabled();
+      await declarationInSight(hostPage, 640 - 260, 'with the keyboard open');
       for (const control of [
         hostPage.getByLabel('Título del directo'),
-        hostPage.getByLabel('Solo mis matches'),
-        hostPage.getByLabel(/Soy mayor de 18 años, quien aparece consiente/),
-        hostPage.getByLabel(/Entiendo que los espectadores podrían capturar/),
+        hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
         start,
       ]) {
         await control.scrollIntoViewIfNeeded();
@@ -245,8 +260,8 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await setKeyboard(hostPage, 0);
     });
 
-    await test.step('a horizontal camera is shown whole, and above the sheet', async () => {
-      await resize(hostPage, PHONES[1]!);
+    await test.step('a horizontal camera is shown whole on a wide screen', async () => {
+      await resize(hostPage, WIDE[1]!);
       await hostPage.evaluate(async () => {
         const canvas = document.createElement('canvas');
         canvas.width = 640;
@@ -271,21 +286,22 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       const video = hostPage.locator('video');
       await expect(video).toHaveAttribute('data-fit', 'contain');
       await expect(video).toHaveCSS('object-fit', 'contain');
-      await expect(video).toHaveCSS('object-position', '50% 104px');
-      await shot(hostPage, 'setup-horizontal', PHONES[1]!);
-      await resize(hostPage, WIDE[1]!);
-      await expect(video).toHaveCSS('object-position', '50% 50%');
+      await shot(hostPage, 'setup-horizontal', WIDE[1]!);
       await hostPage.evaluate(() =>
         (window as unknown as { backToCamera: () => Promise<void> }).backToCamera(),
       );
       await expect(video).toHaveAttribute('data-fit', 'cover');
+      // The host sees the front camera as in a mirror.
+      await expect(video).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
       await resize(hostPage, PHONES[0]!);
     });
 
     await test.step('the host goes live', async () => {
       await hostPage.getByLabel('Título del directo').fill('Charla de noche con un título largo');
-      await hostPage.getByLabel(/Soy mayor de 18 años, quien aparece consiente/).check();
-      await hostPage.getByLabel(/Entiendo que los espectadores podrían capturar/).check();
+      await expect(
+        hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
+      ).toBeVisible();
+      await expect(hostPage.locator('input[type="checkbox"], input[type="radio"]')).toHaveCount(0);
       await hostPage.getByRole('button', { name: 'Empezar directo' }).click();
       await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
       await expect(hostPage.getByText('ni el vídeo ni el audio se graban')).toBeVisible();

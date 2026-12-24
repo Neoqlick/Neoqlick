@@ -233,6 +233,11 @@ jobs:
           mkdir -p "$MAIL_OUTBOX_DIR"
           # The media server, on the runner's own address.
           export LIVEKIT_URL=http://localhost:7885 LIVEKIT_PUBLIC_URL="ws://${LIVEKIT_IP}:7885"
+          # Web Push keys of this run alone, so the push switches are on the pages.
+          VAPID_KEYS="$(npx web-push generate-vapid-keys --json)"
+          VAPID_PUBLIC_KEY="$(jq -r .publicKey <<< "$VAPID_KEYS")"
+          VAPID_PRIVATE_KEY="$(jq -r .privateKey <<< "$VAPID_KEYS")"
+          export VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
           # Kept to start the API again with a different switch (the two-step verification run).
           export -p > /tmp/nq-e2e/api-env.sh
           nohup npm start > /tmp/nq-e2e/api.log 2>&1 &

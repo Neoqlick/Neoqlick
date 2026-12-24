@@ -636,7 +636,13 @@ export class AccountRepository {
       p.pushSubscription.findMany({
         where: { userId },
         orderBy: { createdAt: 'asc' },
-        select: { originApp: true, locale: true, createdAt: true, lastAcceptedAt: true },
+        select: {
+          originApp: true,
+          appHost: true,
+          locale: true,
+          createdAt: true,
+          lastAcceptedAt: true,
+        },
       }),
     ]);
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).

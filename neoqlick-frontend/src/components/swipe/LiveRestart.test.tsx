@@ -242,9 +242,6 @@ describe('a host when the API restarts (1012)', () => {
     });
     await advance(0);
     const form = host.querySelector('form')!;
-    for (const box of host.querySelectorAll('input[type="checkbox"]')) {
-      await act(async () => (box as HTMLInputElement).click());
-    }
     await act(async () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });

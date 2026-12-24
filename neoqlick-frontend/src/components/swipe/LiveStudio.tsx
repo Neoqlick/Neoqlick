@@ -14,11 +14,13 @@ import { connectLive, type LiveConnection } from '@/lib/live-connection';
 import { broadcastLive, type LiveBroadcast, type LiveMediaState } from '@/lib/live-media';
 import {
   LIVE_CAMERA,
+  LIVE_CAMERA_SWAPPED,
   LIVE_REACTION_EMOJI,
   LIVE_TITLE_MAX,
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
+import { needsSwap, UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
 import {
@@ -44,10 +46,7 @@ type LiveStudioProps = {
   /** The person's photo-blur switch: their own photo is blurred as everywhere else. */
   blur: boolean;
   existingStream?: LiveCard | null;
-  startAction: (
-    locale: string,
-    input: { title: string; audience: string; consent: boolean; ackScreenshots: boolean },
-  ) => Promise<StartLiveResult>;
+  startAction: (locale: string, input: { title: string }) => Promise<StartLiveResult>;
   endAction: (locale: string, streamId: string) => Promise<{ ok: boolean }>;
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
 };
@@ -70,9 +69,6 @@ export function LiveStudio({
 
   const [existing, setExisting] = useState<LiveCard | null>(existingStream);
   const [title, setTitle] = useState('');
-  const [audience, setAudience] = useState<'DECK' | 'MATCHES'>('DECK');
-  const [consent, setConsent] = useState(false);
-  const [ackScreenshots, setAckScreenshots] = useState(false);
 
   const [stream, setStream] = useState<LiveCard | null>(null);
   const [ended, setEnded] = useState(false);
@@ -100,9 +96,15 @@ export function LiveStudio({
   const mediaRef = useRef<MediaStream | null>(null);
   const liveRef = useRef<LiveConnection | null>(null);
   const castRef = useRef<LiveBroadcast | null>(null);
+  /** This phone reads the sides of the picture the other way round: every camera opens so. */
+  const sidesSwappedRef = useRef(false);
+  /** Asked once per visit: a camera that stays horizontal is not opened again and again. */
+  const uprightAskedRef = useRef(false);
+  const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const askUprightRef = useRef<() => void>(() => undefined);
   const camOffRef = useRef(false);
-  /** The new camera of a flip, until the preview has it: the camera button acts on it too. */
-  const incomingRef = useRef<MediaStreamTrack | null>(null);
+  /** The camera a flip replaces, until the broadcast lets it go: the camera button acts on it too. */
+  const outgoingRef = useRef<MediaStreamTrack[]>([]);
   const micOffRef = useRef(false);
   const unmountedRef = useRef(false);
   const tRef = useRef(t);
@@ -117,9 +119,9 @@ export function LiveStudio({
     liveRef.current = null;
     castRef.current = null;
     live?.close();
-    // Leaving in the middle of a flip: its new camera is not in the stream yet.
-    incomingRef.current?.stop();
-    incomingRef.current = null;
+    // Leaving in the middle of a flip: the old camera is not in the stream any more.
+    for (const track of outgoingRef.current) track.stop();
+    outgoingRef.current = [];
     if (mediaRef.current) {
       for (const track of mediaRef.current.getTracks()) track.stop();
       mediaRef.current = null;
@@ -131,6 +133,7 @@ export function LiveStudio({
     unmountedRef.current = false;
     return () => {
       unmountedRef.current = true;
+      clearTimeout(settleRef.current);
       stopMediaAndRoom();
     };
   }, []);
@@ -236,7 +239,7 @@ export function LiveStudio({
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await startAction(locale, { title, audience, consent, ackScreenshots });
+      const result = await startAction(locale, { title });
       if (!result.ok) {
         setError(result.message);
         return;
@@ -246,6 +249,20 @@ export function LiveStudio({
       setStream(result.stream);
       goLive(result.stream.id, result.ticket);
     });
+  }
+
+  async function openCamera(facing: 'user' | 'environment'): Promise<MediaStreamTrack> {
+    const size = sidesSwappedRef.current ? LIVE_CAMERA_SWAPPED : LIVE_CAMERA;
+    const fresh = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, ...size },
+      audio: false,
+    });
+    const track = fresh.getVideoTracks()[0];
+    if (!track) {
+      for (const item of fresh.getTracks()) item.stop();
+      throw new Error('The camera gave no video track');
+    }
+    return track;
   }
 
   async function flipCamera() {
@@ -260,20 +277,12 @@ export function LiveStudio({
     }
     const previousFacing = facingMode;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    const before = current.getVideoTracks()[0];
+    // A camera that was lost, not turned off by the person: the new one starts on.
+    const lost = !before || before.readyState === 'ended';
+    const shownDevice = before?.getSettings?.().deviceId;
     setSwitchingCam(true);
     setError(null);
-    const openCamera = async (facing: 'user' | 'environment') => {
-      const fresh = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facing }, ...LIVE_CAMERA },
-        audio: false,
-      });
-      const track = fresh.getVideoTracks()[0];
-      if (!track) {
-        for (const item of fresh.getTracks()) item.stop();
-        throw new Error('The camera gave no video track');
-      }
-      return track;
-    };
     try {
       // Many phones open one camera at a time: if the second cannot start, free the first.
       const result = await switchTrack({
@@ -294,10 +303,14 @@ export function LiveStudio({
         setError(tRef.current('errors.flipFailed'));
         return;
       }
+      if (lost) setCameraOff(false);
       const installed = await installVideoTrack(current, result.track);
       if (!installed) return;
       if (result.restored) setError(tRef.current('errors.flipFailed'));
-      else setFacingMode(nextFacing);
+      // A computer with one webcam answers with the same one: it is still the front camera.
+      else if (!shownDevice || result.track.getSettings?.().deviceId !== shownDevice) {
+        setFacingMode(nextFacing);
+      }
     } catch (error) {
       reportBrowserError(error);
       setError(tRef.current('errors.flipFailed'));
@@ -311,35 +324,99 @@ export function LiveStudio({
     current: MediaStream,
     newTrack: MediaStreamTrack,
   ): Promise<boolean> {
-    incomingRef.current = newTrack;
+    if (unmountedRef.current || mediaRef.current !== current) {
+      newTrack.stop();
+      return false;
+    }
     newTrack.enabled = !camOffRef.current;
+
+    // In the stream first: a room opened meanwhile (a lost connection) publishes the new one.
+    const replaced = current.getVideoTracks();
+    for (const old of replaced) current.removeTrack(old);
+    current.addTrack(newTrack);
+    outgoingRef.current = replaced;
+
     await castRef.current?.replaceVideo(newTrack).catch(reportBrowserError);
     // LiveKit wrote it from its own mute, which is behind while the room is being restarted.
     newTrack.enabled = !camOffRef.current;
-    incomingRef.current = null;
+    outgoingRef.current = [];
 
+    for (const old of replaced) old.stop();
     if (unmountedRef.current || mediaRef.current !== current) {
       newTrack.stop();
       return false;
     }
 
-    for (const old of current.getVideoTracks()) {
-      current.removeTrack(old);
-      old.stop();
-    }
-    current.addTrack(newTrack);
-
     if (videoRef.current) {
+      // Let go first: the same stream set again would keep the size of the old picture.
+      videoRef.current.srcObject = null;
       videoRef.current.srcObject = current;
+      void videoRef.current.play?.()?.catch(() => undefined);
     }
     return true;
   }
 
+  /**
+   * Some phones read the size asked for in the sensor's terms: held upright, they answer a
+   * vertical request with a horizontal picture. The camera is opened again with the sides
+   * swapped, once; changing the open track instead leaves the picture small, in its old shape.
+   *
+   * Decided on what is there after a moment: while a phone is being turned, its window and its
+   * picture change one after the other, and in between any camera looks horizontal.
+   */
+  function keepUpright() {
+    clearTimeout(settleRef.current);
+    if (uprightAskedRef.current) return;
+    settleRef.current = setTimeout(() => askUprightRef.current(), UPRIGHT_SETTLE_MS);
+  }
+
+  function askUpright() {
+    const video = videoRef.current;
+    if (!video || uprightAskedRef.current || switchingCam || unmountedRef.current) return;
+    const { videoWidth, videoHeight } = video;
+    if (needsSwap(videoWidth, videoHeight, window.innerWidth, window.innerHeight)) {
+      void openUpright();
+    }
+  }
+
+  async function openUpright() {
+    const current = mediaRef.current;
+    if (!current || !navigator.mediaDevices?.getUserMedia) return;
+    uprightAskedRef.current = true;
+    sidesSwappedRef.current = true;
+    setSwitchingCam(true);
+    // One phone, one camera: the first is let go before it is asked again.
+    for (const old of current.getVideoTracks()) old.stop();
+    try {
+      // Refused with the sides swapped: as it was, which fills the screen all the same.
+      const track = await openCamera(facingMode).catch(() => {
+        sidesSwappedRef.current = false;
+        return openCamera(facingMode);
+      });
+      if (unmountedRef.current || mediaRef.current !== current) {
+        track.stop();
+        return;
+      }
+      await installVideoTrack(current, track);
+    } catch (error) {
+      reportBrowserError(error);
+      setCameraOff(true);
+      setError(tRef.current('errors.cameraDenied'));
+    } finally {
+      if (!unmountedRef.current) setSwitchingCam(false);
+    }
+  }
+
+  // The wait ends in a later render than it began in: it reads that one's state.
+  useEffect(() => {
+    askUprightRef.current = askUpright;
+  });
+
   function setCameraOff(off: boolean) {
     camOffRef.current = off;
     setCamOff(off);
-    for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !off;
-    if (incomingRef.current) incomingRef.current.enabled = !off;
+    const cameras = [...(mediaRef.current?.getVideoTracks() ?? []), ...outgoingRef.current];
+    for (const track of cameras) track.enabled = !off;
     void castRef.current?.applyOff().catch(reportBrowserError);
   }
 
@@ -350,15 +427,7 @@ export function LiveStudio({
     setSwitchingCam(true);
     setError(null);
     try {
-      const fresh = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facingMode }, ...LIVE_CAMERA },
-        audio: false,
-      });
-      const track = fresh.getVideoTracks()[0];
-      if (!track) {
-        for (const item of fresh.getTracks()) item.stop();
-        throw new Error('The camera gave no video track');
-      }
+      const track = await openCamera(facingMode);
       if (unmountedRef.current || mediaRef.current !== current) {
         track.stop();
         return;
@@ -368,7 +437,7 @@ export function LiveStudio({
     } catch (error) {
       reportBrowserError(error);
       setCameraOff(true);
-      setError(tRef.current('errors.flipFailed'));
+      setError(tRef.current('errors.cameraDenied'));
     } finally {
       if (!unmountedRef.current) setSwitchingCam(false);
     }
@@ -464,14 +533,21 @@ export function LiveStudio({
   // The preview and the broadcast are the same video element in the same layer: going live changes
   // what is drawn over it, and nothing else.
   if (!stream) {
-    const missing = !cameraReady || !title.trim() || !consent || !ackScreenshots;
+    // Off here is only a camera that was lost: nobody goes live in the dark without knowing.
+    const missing = !cameraReady || camOff || !title.trim();
     return (
       <LiveLayer
         labelledBy="live-setup-title"
         step="setup"
         frame={
           <>
-            <LiveVideo videoRef={videoRef} muted />
+            <LiveVideo
+              videoRef={videoRef}
+              muted
+              own
+              mirrored={facingMode === 'user'}
+              onSize={keepUpright}
+            />
             {!cameraReady && !error ? <LiveStatus>{t('studio.cameraWait')}</LiveStatus> : null}
           </>
         }
@@ -480,6 +556,19 @@ export function LiveStudio({
           <h1 id="live-setup-title" className={room.setupTitle}>
             {t('studio.title')}
           </h1>
+          {camOff ? (
+            <Button
+              variant="secondary"
+              iconOnly
+              onDark
+              disabled={switchingCam}
+              onClick={() => void reopenCamera()}
+              aria-label={t('studio.camOn')}
+              title={t('studio.camOn')}
+            >
+              <Icon name="videoOff" size="lg" />
+            </Button>
+          ) : null}
           {cameraReady ? (
             <Button
               variant="secondary"
@@ -526,65 +615,25 @@ export function LiveStudio({
             </p>
           </div>
 
-          <fieldset className={room.field}>
-            <legend className={room.label}>{t('studio.audience')}</legend>
-            <div className={room.choices}>
-              <label className={room.choice}>
-                <input
-                  type="radio"
-                  name="audience"
-                  value="DECK"
-                  checked={audience === 'DECK'}
-                  onChange={() => setAudience('DECK')}
-                />
-                <span>{t('studio.audienceDeck')}</span>
-              </label>
-              <label className={room.choice}>
-                <input
-                  type="radio"
-                  name="audience"
-                  value="MATCHES"
-                  checked={audience === 'MATCHES'}
-                  onChange={() => setAudience('MATCHES')}
-                />
-                <span>{t('studio.audienceMatches')}</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <label className={room.tick}>
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(event) => setConsent(event.target.checked)}
-            />
-            <span>{t('studio.consent')}</span>
-          </label>
-
-          <label className={room.tick}>
-            <input
-              type="checkbox"
-              checked={ackScreenshots}
-              onChange={(event) => setAckScreenshots(event.target.checked)}
-            />
-            <span>{t('studio.ackScreenshots')}</span>
-          </label>
-
+          {missing ? (
+            <p id="live-start-hint" className={room.hint}>
+              {t('studio.startHint')}
+            </p>
+          ) : null}
+          {/* Pressing start is the declaration: the two are pinned together, always in sight. */}
           <div className={room.start}>
+            <p id="live-declaration" className={room.hint}>
+              {t('studio.declaration')}
+            </p>
             <Button
               type="submit"
               variant="publish"
-              disabled={pending || missing}
+              disabled={pending || missing || switchingCam}
               aria-busy={pending}
-              aria-describedby={missing ? 'live-start-hint' : undefined}
+              aria-describedby={missing ? 'live-declaration live-start-hint' : 'live-declaration'}
             >
               {pending ? t('studio.starting') : t('studio.start')}
             </Button>
-            {missing ? (
-              <p id="live-start-hint" className={room.hint}>
-                {t('studio.startHint')}
-              </p>
-            ) : null}
           </div>
         </form>
       </LiveLayer>
@@ -598,7 +647,13 @@ export function LiveStudio({
       step="room"
       frame={
         <>
-          <LiveVideo videoRef={videoRef} muted />
+          <LiveVideo
+            videoRef={videoRef}
+            muted
+            own
+            mirrored={facingMode === 'user'}
+            onSize={keepUpright}
+          />
           {media === 'connecting' ? (
             <LiveStatus>{t('studio.starting')}</LiveStatus>
           ) : media === 'reconnecting' || !chatUp ? (

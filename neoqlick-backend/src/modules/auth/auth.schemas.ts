@@ -185,6 +185,7 @@ export const RESERVED_USERNAMES = new Set([
   'archive',
   'auth',
   'avatar',
+  'chats',
   'contacts',
   'create',
   'deck',

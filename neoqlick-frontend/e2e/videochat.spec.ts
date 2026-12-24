@@ -19,7 +19,14 @@ test.use({
   launchOptions: {
     // Another Chromium than Playwright's own, when given (e.g. a sandbox with one preinstalled).
     executablePath: process.env.E2E_CHROMIUM_PATH || undefined,
-    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    args: [
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      // A drawing of a person in place of the browser's green test card, to look at the design.
+      ...(process.env.E2E_FAKE_VIDEO
+        ? [`--use-file-for-fake-video-capture=${process.env.E2E_FAKE_VIDEO}`]
+        : []),
+    ],
   },
 });
 
@@ -211,6 +218,25 @@ test('two people meet in the video chat, talk and move on', async ({
   }
 });
 
+/** The screens a call is checked on: phones upright and on their side, tablets, a computer. */
+const CALL_SCREENS = [
+  [320, 568],
+  [360, 640],
+  [360, 800],
+  [375, 667],
+  [390, 844],
+  [402, 874],
+  [412, 915],
+  [440, 956],
+  [568, 320],
+  [667, 375],
+  [874, 402],
+  [956, 440],
+  [768, 1024],
+  [1024, 768],
+  [1440, 900],
+] as const;
+
 test('two people who like each other become contacts and call each other', async ({
   browser,
   request,
@@ -279,12 +305,115 @@ test('two people who like each other become contacts and call each other', async
     await inCall(cai);
     await inCall(dan);
 
-    // Full screen and back.
     const full = cai.getByRole('button', { name: 'Pantalla completa' });
+    // On every screen: each button whole, inside the screen's edges, and in the call's own full
+    // screen none over the picture. A phone has it from the start, with no button for it.
+    const before = cai.viewportSize()!;
+    const cdp = await cai.context().newCDPSession(cai);
+    for (const [width, height] of CALL_SCREENS) {
+      const at = `${width}x${height}`;
+      const sideways = width > height && height <= 480;
+      const phone = width <= 640 || sideways;
+      const none = { top: 0, bottom: 0, left: 0, right: 0 };
+      const edge = !phone
+        ? none
+        : sideways
+          ? { top: 0, bottom: 21, left: 59, right: 59 }
+          : { top: 59, bottom: 34, left: 0, right: 0 };
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: edge });
+      await cai.setViewportSize({ width, height });
+      await expect(full, at).toHaveCount(phone ? 0 : 1);
+      await expect(cai.locator('[class*="_immersive"]'), at).toHaveCount(phone ? 1 : 0);
+      if (process.env.SHOTS) {
+        await cai.waitForTimeout(400);
+        await cai.screenshot({ path: `${process.env.SHOTS}/call-${at}.png` });
+      }
+      const problems = await cai.evaluate(
+        ({ phone, edge }) => {
+          const found: string[] = [];
+          const name = (el: Element) => el.getAttribute('aria-label') ?? el.textContent!.trim();
+          const rect = (el: Element) => el.getBoundingClientRect();
+          const over = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right - 0.5 &&
+            b.left < a.right - 0.5 &&
+            a.top < b.bottom - 0.5 &&
+            b.top < a.bottom - 0.5;
+          const own = [...document.querySelectorAll('[class*="_controls"] > button')];
+          const top = [...document.querySelectorAll('[class*="_top"] button')];
+          if (own.length !== 4) found.push(`${own.length} buttons under the picture`);
+          if (top.length < 2) found.push(`${top.length} buttons at the top`);
+          const self = rect(document.querySelector('[class*="_local"]')!);
+          const picture = rect(document.querySelector('[class*="_stage"]')!);
+          const tag = rect(document.querySelector('[class*="_top"] > [class*="_tag"]')!);
+          const buttons = [...own, ...top];
+          for (const [i, button] of buttons.entries()) {
+            const box = rect(button);
+            const say = (what: string) => found.push(`${name(button)}: ${what}`);
+            if (box.width < 43.5 || box.height < 43.5) say('under 44 px');
+            if (box.left < edge.left || box.right > innerWidth - edge.right) say('cut at the side');
+            if (phone && (box.top < edge.top || box.bottom > innerHeight - edge.bottom))
+              say('cut at the top or bottom');
+            if (own.includes(button) && over(box, picture)) say('over the picture');
+            if (over(box, self)) say('over the self view');
+            if (over(box, tag)) say('over the name');
+            for (const other of buttons.slice(i + 1))
+              if (over(box, rect(other))) say(`over ${name(other)}`);
+          }
+          if (over(self, tag)) found.push('the self view is over the name');
+          if (self.right > innerWidth - edge.right || self.bottom > picture.bottom + 0.5)
+            found.push('the self view is cut');
+          if (phone && picture.width * picture.height < innerWidth * innerHeight * 0.68)
+            found.push('the picture is small');
+          return found;
+        },
+        { phone, edge },
+      );
+      expect(problems.join('; '), at).toBe('');
+    }
+
+    // On a phone the chat is behind its button, which counts what came while it was shut.
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+    await cai.setViewportSize({ width: 390, height: 844 });
+    const field = cai.getByPlaceholder('Escribe un mensaje…');
+    await expect(field).toBeHidden();
+    await dan.setViewportSize({ width: 1280, height: 720 });
+    await dan.getByPlaceholder('Escribe un mensaje…').fill('¿Me ves?');
+    await dan.getByRole('button', { name: 'Enviar' }).click();
+    await cai.getByRole('button', { name: 'Chat, 1 sin leer' }).click();
+    await expect(field).toBeVisible();
+    await expect(cai.getByText('¿Me ves?')).toBeVisible();
+    if (process.env.SHOTS) await cai.screenshot({ path: `${process.env.SHOTS}/call-chat.png` });
+    // Escape shuts the panel and nothing else: the call goes on.
+    await cai.keyboard.press('Escape');
+    await expect(field).toBeHidden();
+    await expect(cai.getByRole('button', { name: 'Chat', exact: true })).toBeFocused();
+    await inCall(dan);
+    // "More" has the report and the block; Escape shuts it too.
+    await cai.getByRole('button', { name: 'Más', exact: true }).click();
+    const menu = cai.getByRole('dialog', { name: 'Más' });
+    await expect(menu.getByRole('button', { name: 'Reportar' })).toBeEnabled();
+    await expect(menu.getByRole('button', { name: 'Bloquear' })).toBeEnabled();
+    if (process.env.SHOTS) await cai.screenshot({ path: `${process.env.SHOTS}/call-menu.png` });
+    await cai.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await inCall(dan);
+    await cai.setViewportSize(before);
+
+    // Full screen and back.
     await full.click();
     await expect(full).toHaveAttribute('aria-pressed', 'true');
     await full.click();
     await expect(full).toHaveAttribute('aria-pressed', 'false');
+
+    // The X ends the call and pauses; paused, it leaves the room and turns the camera off.
+    await cai.getByRole('button', { name: 'Parar' }).click();
+    await expect(cai.getByRole('button', { name: 'Empezar', exact: true })).toBeVisible();
+    await cai.getByRole('button', { name: 'Salir', exact: true }).click();
+    await expect(cai.getByRole('button', { name: 'Activar cámara y empezar' })).toBeFocused();
+    await expect(cai.locator('video:visible')).toHaveCount(0);
+    // And starting again looks for someone at once.
+    await cai.getByRole('button', { name: 'Activar cámara y empezar' }).click();
+    await expect(cai.getByText('Buscando a alguien…')).toBeVisible();
   } finally {
     await leave();
     for (const user of users) await deleteNeoqlickUser(request, user);
@@ -418,6 +547,9 @@ for (const [width, height] of SIZES) {
       expect(startBox && startBox.x >= 0 && startBox.x + startBox.width <= width).toBe(true);
       await start.click();
       await expect(page.getByText('Buscando a alguien…')).toBeVisible();
+      if (process.env.SHOTS) {
+        await page.screenshot({ path: `${process.env.SHOTS}/search-${width}x${height}.png` });
+      }
       // The status line is inside the stage too: it stays clear of the self view.
       const overlaps = await page.evaluate(() => {
         const self = [...document.querySelectorAll('video')].find((video) => video.muted);

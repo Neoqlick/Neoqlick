@@ -1,5 +1,7 @@
 import 'server-only';
 import type { ApiApp, NotificationList, UnreadCounts } from '@/lib/notifications';
+import { isShellHost } from '@/lib/hosts';
+import { requestHost } from '@/lib/request-host';
 import { apiFetch } from './client';
 
 /**
@@ -40,7 +42,14 @@ export type PreferencesPatch = {
   apps?: Partial<Record<ApiApp, { pushOn: false }>>;
 };
 
-export type PushDevice = { id: string; originApp: ApiApp; createdAt: string };
+export type PushDevice = {
+  id: string;
+  /** The app whose host made it; on the app host's device it says nothing of who receives. */
+  originApp: ApiApp;
+  /** The app host's: one device for the three apps. Absent while the API does not say it. */
+  appHost?: boolean;
+  createdAt: string;
+};
 
 export type PushSubscribeBody = {
   endpoint: string;
@@ -48,6 +57,8 @@ export type PushSubscribeBody = {
   locale: string;
   timeZone?: string;
   enableKinds?: string[];
+  /** The device is the app host's, read from the request's host. */
+  appHost?: true;
 };
 
 /** `GET /notifications`: newest first, by cursor (the head of the list moves while it is read). */
@@ -97,9 +108,13 @@ export function patchNotificationPreferences(
   return apiFetch('/notifications/preferences', { method: 'PATCH', body, auth: 'required' });
 }
 
-/** The server's public key and this account's devices (never their endpoints). */
+/** The server's public key and this account's devices (never their endpoints), each with its `appHost`. */
 export function getPushDevices(): Promise<{ publicKey: string | null; devices: PushDevice[] }> {
-  return apiFetch('/notifications/push', { auth: 'required', cache: 'no-store' });
+  return apiFetch('/notifications/push', {
+    query: { appHost: 'true' },
+    auth: 'required',
+    cache: 'no-store',
+  });
 }
 
 /**
@@ -120,10 +135,14 @@ export function subscribePush(app: ApiApp, body: PushSubscribeBody): Promise<voi
  * Whether this exact endpoint is stored for the caller's account and `app` (`POST
  * /notifications/push/:app/check`). `app` is filled by the Server Action from its own route folder.
  */
-export async function checkPushDevice(app: ApiApp, endpoint: string): Promise<boolean> {
+export async function checkPushDevice(
+  app: ApiApp,
+  endpoint: string,
+  appHost = false,
+): Promise<boolean> {
   const result = await apiFetch<{ stored: boolean }>(`/notifications/push/${app}/check`, {
     method: 'POST',
-    body: { endpoint },
+    body: { endpoint, ...(appHost ? { appHost } : {}) },
     auth: 'required',
     cache: 'no-store',
   });
@@ -139,6 +158,20 @@ export function unsubscribePush(endpoint: string): Promise<void> {
   });
 }
 
+/**
+ * Whether this browser's endpoint is not the caller's; another account's device with it is deleted
+ * (`POST /notifications/push/release`).
+ */
+export async function releasePushDevice(endpoint: string): Promise<boolean> {
+  const result = await apiFetch<{ released: boolean }>('/notifications/push/release', {
+    method: 'POST',
+    body: { endpoint },
+    auth: 'required',
+    cache: 'no-store',
+  });
+  return result.released === true;
+}
+
 export function removePushDevice(id: string): Promise<void> {
   return apiFetch(`/notifications/push/${encodeURIComponent(id)}`, {
     method: 'DELETE',
@@ -152,16 +185,23 @@ export function removePushDevice(id: string): Promise<void> {
  * list carries none). No key means no push (null). `pushOn` is null when the switch could not be
  * read (throttled, down): it is not "off", and the screen must not act on it.
  */
-export async function getPushState(
-  app: ApiApp,
-): Promise<{ publicKey: string; pushOn: boolean | null } | null> {
+export async function getPushState(app: ApiApp): Promise<{
+  publicKey: string;
+  pushOn: boolean | null;
+  /** The page is on the app host: the browser's device is one for the three apps. */
+  shared: boolean;
+  /** On the app host, the person's devices from the apps' own hosts. */
+  older: PushDevice[];
+} | null> {
   try {
     const push = await getPushDevices();
     if (!push.publicKey) return null;
     const pushOn = await getNotificationPreferences()
       .then((preferences) => preferences.apps[app].pushOn)
       .catch(() => null);
-    return { publicKey: push.publicKey, pushOn };
+    const shared = isShellHost(await requestHost());
+    const older = shared ? push.devices.filter((device) => device.appHost === false) : [];
+    return { publicKey: push.publicKey, pushOn, shared, older };
   } catch {
     return null;
   }

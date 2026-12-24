@@ -12,6 +12,7 @@ const device = (userId: string, originApp: 'CRUISING' | 'SWIPE' | 'VIDEOCHAT', n
   p256dh: 'p',
   auth: 'a',
   originApp,
+  appHost: false,
   locale: 'EN' as const,
 });
 

@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { NEOQLICK_EXOCLICK_VERIFICATION } from '@/lib/neoqlick-exoclick';
 import type { ReactNode } from 'react';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
+import { SHELL_BASE_NAMESPACES } from '@/i18n/client-namespaces';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { AppFooter } from '@/components/layout/AppFooter';
@@ -18,8 +19,9 @@ import { getCruisingStatus } from '@/lib/api/cruising';
 import { getCurrentUser } from '@/lib/auth/session';
 import { cruisingPushUnsubscribeAction } from './push-actions';
 import { BRAND } from '@/lib/brand';
+import { OldAppSlot } from '@/components/install/OldAppSlot';
 import { ShellFrame } from '@/components/shell/ShellFrame';
-import { onShellHost } from '@/lib/shell-request';
+import { installName, onShellHost } from '@/lib/shell-request';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 
@@ -47,7 +49,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     // Neoqlick's favicons and home screen icon.
     icons: BRAND.icons,
     applicationName: 'Cruising',
-    appleWebApp: { capable: true, title: 'Cruising', statusBarStyle: 'default' },
+    ...(await installName('Cruising')),
   };
 }
 
@@ -72,7 +74,7 @@ export default async function CruisingLayout({ children, params }: LayoutProps) 
 
   if (await onShellHost()) {
     return (
-      <ClientMessages extra={APP_NAMESPACES.cruising}>
+      <ClientMessages base={SHELL_BASE_NAMESPACES} extra={APP_NAMESPACES.cruising}>
         <WebappProvider app={null}>
           <ShellFrame
             app="cruising"
@@ -117,6 +119,7 @@ export default async function CruisingLayout({ children, params }: LayoutProps) 
               }
             />
           }
+          notice={webapp ? <OldAppSlot locale={locale} /> : null}
           footer={<AppFooter app="cruising" locale={locale} />}
         >
           {children}

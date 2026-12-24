@@ -249,8 +249,13 @@
 
 .editor {
   width: min(32rem, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100vh - 2 * var(--space-4));
-  max-height: calc(100dvh - 2 * var(--space-4));
+  max-height: calc(
+    100vh - 2 * max(var(--space-4), env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px))
+  );
+  max-height: calc(
+    100dvh - 2 *
+      max(var(--space-4), env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px))
+  );
   padding: var(--space-5);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);

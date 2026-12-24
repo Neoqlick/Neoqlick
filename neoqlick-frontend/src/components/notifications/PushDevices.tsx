@@ -6,6 +6,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import type { AppLocale } from '@/i18n/routing';
 import type { NotificationPreferences, PushDevice } from '@/lib/api/notifications';
 import { appPushOffAction, removeDeviceAction } from '@/app/[locale]/account/actions';
+import { BRAND } from '@/lib/brand';
 import { formatDateTime } from '@/lib/format';
 import { webApp, type ApiApp } from '@/lib/notifications';
 import { webappUrl } from '@/lib/webapp-seo';
@@ -88,7 +89,7 @@ export async function PushDevices({
                 <ActionForm action={removeDeviceAction.bind(null, locale, device.id)}>
                   <span>
                     {t('device', {
-                      app: appName(device.originApp),
+                      app: device.appHost ? BRAND.name : appName(device.originApp),
                       date: formatDateTime(device.createdAt, locale),
                     })}
                   </span>{' '}

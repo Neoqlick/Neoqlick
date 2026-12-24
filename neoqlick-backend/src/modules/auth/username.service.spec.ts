@@ -62,7 +62,17 @@ describe('UsernameService', () => {
     });
 
     it('refuses the address of a page at the root of an app host: a profile is <app host>/<name>', async () => {
-      for (const word of ['map', 'login', 'spots', 'notifications', 'robots', '_next', 'sp_ots']) {
+      for (const word of [
+        'chats',
+        'create',
+        'map',
+        'login',
+        'spots',
+        'notifications',
+        'robots',
+        '_next',
+        'sp_ots',
+      ]) {
         expect(await service.problem(null, word, NOW)).toBe('reserved');
       }
     });
