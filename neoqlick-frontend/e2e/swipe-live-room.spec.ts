@@ -641,7 +641,7 @@ test('guests go on camera next to the host, are drawn in tiles at every size, an
   request,
   baseURL,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const base = neoqlickUrl('swipe', baseURL);
   const host = await account(request, 'lgh');
   const first = await account(request, 'lga');
@@ -775,15 +775,20 @@ test('guests go on camera next to the host, are drawn in tiles at every size, an
     await test.step('a comment, ten comments and a request do not move a picture', async () => {
       const asker = await account(request, 'lgq');
       try {
-        for (const size of PHONES) {
+        let sentAt = 0;
+        for (const [index, size] of PHONES.entries()) {
           for (const page of [hostPage, watcherPage, onePage]) await resize(page, size);
           const before = await tileBoxes([hostPage, watcherPage, onePage]);
-          const box = watcherPage.getByLabel('Escribe un comentario…');
+          // Two people write five each: more than five in ten seconds from one is refused as spam.
+          await hostPage.waitForTimeout(Math.max(0, sentAt + 11_000 - Date.now()));
           for (let n = 1; n <= 10; n += 1) {
-            await box.fill(`Comentario número ${n} con unas cuantas palabras para llenar la tira`);
-            await watcherPage.getByRole('button', { name: 'Enviar', exact: true }).click();
+            const writer = n <= 5 ? watcherPage : twoPage;
+            const text = `Comentario ${'abc'[index]}${n} con unas cuantas palabras para llenar la tira`;
+            await writer.getByLabel('Escribe un comentario…').fill(text);
+            await writer.getByRole('button', { name: 'Enviar', exact: true }).click();
+            await expect(hostPage.getByText(text)).toBeAttached();
           }
-          await expect(hostPage.getByText('Comentario número 10')).toBeAttached();
+          sentAt = Date.now();
           // A request: the host's line is over the strip and the pictures stay.
           const askerPage = await swipePage(browser, base, asker, size);
           await askerPage.goto(`/es/live/${id}`);
