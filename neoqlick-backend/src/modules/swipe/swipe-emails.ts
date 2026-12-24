@@ -149,6 +149,57 @@ const LIVE_STATE_COPY: Record<LiveAfterReport, { now: string; todo: string }> = 
   },
 };
 
+const LIVE_COMMENT_ALERT_COPY: Record<LiveAlertReason, { title: string; what: string }> = {
+  MINOR: {
+    title: 'Swipe: possible minor in the comments of a Live',
+    what: 'A comment in a Live of Swipe was reported as involving someone who may be under 18.',
+  },
+  NON_CONSENSUAL: {
+    title: 'Swipe: comment in a Live reported as non-consensual',
+    what: 'A comment in a Live of Swipe was reported as involving someone without their consent.',
+  },
+  STOLEN: {
+    title: "Swipe: comment in a Live reported as using someone else's images",
+    what: "A comment in a Live of Swipe was reported as using someone else's images.",
+  },
+  ILLEGAL: {
+    title: 'Swipe: comment in a Live reported for illegal content',
+    what: 'A comment in a Live of Swipe was reported for illegal content.',
+  },
+};
+
+/**
+ * Alert for the team about a comment a moderator of a Live reported. The person reported is the
+ * comment's author, so nothing here asks to end the Live. No personal data.
+ */
+export function swipeLiveCommentAlertEmail(
+  to: string,
+  reason: LiveAlertReason,
+  id: string,
+  urls: { site: string; admin: string },
+): MailMessage {
+  const copy = LIVE_COMMENT_ALERT_COPY[reason];
+  return {
+    to,
+    subject: copy.title,
+    ...renderEmail(
+      {
+        locale: 'en',
+        preheader: 'Review it first. The report is about the comment, not about the Live.',
+        title: copy.title,
+        intro: [
+          `${copy.what} The report is about the person who wrote it, not about the Live or its host.`,
+          'Review the report and suspend the account if it is confirmed.',
+        ],
+        details: [['Report id', id]],
+        button: { label: 'Open the reports', url: `${urls.admin}/es/swipe?tab=reports` },
+        signoff: [],
+      },
+      urls.site,
+    ),
+  };
+}
+
 /** Alert for the team about a reported Live, with links to the admin host. No personal data. */
 export function swipeLiveAlertEmail(
   to: string,

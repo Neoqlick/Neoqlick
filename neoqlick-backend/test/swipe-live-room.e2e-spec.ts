@@ -9,8 +9,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { WebSocket } from 'ws';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -410,7 +412,15 @@ describe('The room of a Swipe Live: questions and moderators (e2e)', () => {
     ).toBe(0);
 
     // A serious reason for a report of the Live would end it: a comment's never does.
+    const send = vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
     await post(ana.member, { commentId, reason: 'MINOR' }).expect(204);
+    // The team reads that it is about a comment, and nothing that leads it to end the Live.
+    const team = app.get(AppConfigService).teamNotifyTo;
+    const alerts = send.mock.calls.map(([mail]) => mail).filter((mail) => mail.to === team);
+    send.mockRestore();
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.text).toContain('A comment in a Live');
+    expect(alerts[0]!.text).not.toMatch(/tab=lives|end it/);
     const report = await prisma.swipeReport.findFirstOrThrow({
       where: { reporterId: ana.member.id, about: 'LIVE' },
     });
