@@ -162,6 +162,7 @@ export class AccountRepository {
       swipeLiveStreams,
       swipeLiveGuestTurns,
       swipeLiveHiddenWords,
+      swipeLiveModerator,
       swipeArchive,
       swipeHighlights,
       centreEntries,
@@ -592,6 +593,12 @@ export class AccountRepository {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: { word: true, createdAt: true },
       }),
+      // The Lives where a host named the person a moderator: which Live and when, never who named them.
+      p.swipeLiveAttendance.findMany({
+        where: { userId, moderatorAt: { not: null } },
+        orderBy: [{ moderatorAt: 'asc' }, { streamId: 'asc' }],
+        select: { streamId: true, moderatorAt: true },
+      }),
       // The archive: the person's own ended Flashes they keep, never a file or another
       // person's id, with the names of the Destacados each is in.
       p.swipeFlash.findMany({
@@ -746,6 +753,7 @@ export class AccountRepository {
         swipeLiveStreams.length > 0 ||
         swipeLiveGuestTurns.length > 0 ||
         swipeLiveHiddenWords.length > 0 ||
+        swipeLiveModerator.length > 0 ||
         swipeArchive.length > 0 ||
         swipeHighlights.length > 0
           ? {
@@ -773,6 +781,10 @@ export class AccountRepository {
               liveHiddenWords: swipeLiveHiddenWords.map((entry) => ({
                 word: entry.word,
                 date: entry.createdAt,
+              })),
+              liveModerator: swipeLiveModerator.map((row) => ({
+                liveId: row.streamId,
+                date: row.moderatorAt,
               })),
               archive: swipeArchive.map(
                 ({

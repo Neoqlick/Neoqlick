@@ -136,6 +136,10 @@ export interface ClosedRoomInfo {
   attendees: ReadonlySet<string>;
   kicked: ReadonlySet<string>;
   transcript: LiveTranscriptLine[];
+  /** Who wrote each comment line of `transcript`, by comment id. */
+  authors: ReadonlyMap<string, string>;
+  /** The moderators when the room closed (a report of a comment is theirs for 30 minutes). */
+  moderators: ReadonlySet<string>;
 }
 
 /** A room in memory, as the sweep sees it. */
@@ -154,6 +158,10 @@ export interface LiveRoomHooks {
   handleBlock: (a: string, b: string) => void;
   transcriptOf: (streamId: string) => LiveTranscriptLine[];
   isKicked: (streamId: string, userId: string) => boolean;
+  /** Whether the person is a moderator of the room now; null when there is no room. */
+  isModerator: (streamId: string, userId: string) => boolean | null;
+  /** The author of one of the room's last comment lines (never a question); null when it is not there. */
+  commentAuthorOf: (streamId: string, commentId: string) => string | null;
   attendedBy: (streamId: string, userId: string) => boolean;
   /** Viewer sockets connected now, across every room. */
   viewerCount: () => number;
@@ -179,10 +187,16 @@ interface ClosedStream {
   attendees: ReadonlySet<string>;
   kicked: ReadonlySet<string>;
   transcript: LiveTranscriptLine[];
+  authors: ReadonlyMap<string, string>;
+  moderators: ReadonlySet<string>;
 }
 
 const isEmptyClosed = (entry: ClosedStream): boolean =>
-  entry.attendees.size === 0 && entry.kicked.size === 0 && entry.transcript.length === 0;
+  entry.attendees.size === 0 &&
+  entry.kicked.size === 0 &&
+  entry.transcript.length === 0 &&
+  entry.authors.size === 0 &&
+  entry.moderators.size === 0;
 
 const toCard = (row: LiveRowWithHost, viewerId: string, fromMatch: boolean): LiveCardView => ({
   id: row.id,
@@ -343,6 +357,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       attendees: info?.attendees ?? previous?.attendees ?? new Set(),
       kicked: info?.kicked ?? previous?.kicked ?? new Set(),
       transcript: info?.transcript ?? previous?.transcript ?? [],
+      authors: info?.authors ?? previous?.authors ?? new Map(),
+      moderators: info?.moderators ?? previous?.moderators ?? new Set(),
     });
   }
 
@@ -351,7 +367,14 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     for (const [id, entry] of this.closed) {
       if (nowMs - entry.closedAt > LIVE_MAX_DURATION_MS) this.closed.delete(id);
       else if (nowMs - entry.closedAt > LIVE_REPORT_WINDOW_MS && !isEmptyClosed(entry)) {
-        this.closed.set(id, { ...entry, attendees: new Set(), kicked: new Set(), transcript: [] });
+        this.closed.set(id, {
+          ...entry,
+          attendees: new Set(),
+          kicked: new Set(),
+          transcript: [],
+          authors: new Map(),
+          moderators: new Set(),
+        });
       }
     }
   }
@@ -442,6 +465,22 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     } catch (error) {
       this.logger.warn(`Could not store Live comments switch: ${String(error)}`);
     }
+  }
+
+  // ---- Moderators (the room's memory is the gateway's; these are the rows) -----------------------
+
+  /** The moderators named for a Live on the SFU, read when its room is made (the mesh has none). */
+  moderatorsOf(streamId: string, sfu: boolean): Promise<string[]> {
+    return sfu ? this.sfu.moderatorsOf(streamId) : Promise.resolve([]);
+  }
+
+  /** The naming: true when the row changed (the person was not removed and the Live is on air). */
+  nameModerator(streamId: string, userId: string): Promise<boolean> {
+    return this.sfu.nameModerator(streamId, userId);
+  }
+
+  unnameModerator(streamId: string, userId: string): Promise<void> {
+    return this.sfu.unnameModerator(streamId, userId);
   }
 
   blockedAmong(userId: string, ids: string[]): Promise<Set<string>> {
@@ -996,7 +1035,13 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
    */
   async reportStream(
     reporterId: string,
-    input: { liveId: string; reason: SwipeReportReason; details: string | null },
+    input: {
+      liveId: string;
+      reason: SwipeReportReason;
+      details: string | null;
+      /** A moderator's report of this comment of the Live. */
+      commentId?: string;
+    },
     now = new Date(),
   ): Promise<{
     reportId: string;
@@ -1023,7 +1068,21 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       return null;
     }
 
+    // A report of a comment is a moderator's, for review only: it never ends the Live. Anybody else
+    // who sends a `commentId`, and a comment that is not there, get the 404 of a Live that is not
+    // there, and it never becomes a report of the Live.
+    let comment: { id: string; authorId: string } | undefined;
+    if (input.commentId) {
+      const authorId = await this.commentReportable(stream, reporterId, input.commentId, {
+        attendance,
+        kicked,
+      });
+      if (!authorId) return null;
+      comment = { id: input.commentId, authorId };
+    }
+
     const mayEnd =
+      !comment &&
       attendance === 'yes' &&
       stream.status === 'LIVE' &&
       LIVE_IMMEDIATE_END_REASONS.has(input.reason) &&
@@ -1040,6 +1099,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         details: input.details,
         transcript,
         mayEnd,
+        ...(comment ? { comment } : {}),
       },
       now,
     );
@@ -1064,10 +1124,38 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
     return {
       reportId: result.report.id,
-      reportedId: result.hostId,
-      nickname: result.hostNickname,
+      reportedId: result.reportedId,
+      nickname: result.reportedNickname,
       live: result.ended ? 'ended' : result.onAir ? 'on-air' : 'over',
     };
+  }
+
+  /**
+   * The author of the comment a moderator reports, or null (a 404): the reporter is a moderator of
+   * that Live now (the room's memory, or the closed room's for 30 minutes), attended and was not
+   * removed, the comment is one of the last 30 lines with its author (never a question, never the
+   * reporter's own) and its author has no block with the reporter.
+   */
+  private async commentReportable(
+    stream: LiveRowAny,
+    reporterId: string,
+    commentId: string,
+    facts: { attendance: LiveAttendance; kicked: boolean },
+  ): Promise<string | null> {
+    if (!stream.sfuRoom || facts.attendance !== 'yes' || facts.kicked) return null;
+    const closed = this.closed.get(stream.id);
+    const moderator =
+      this.hooks?.isModerator(stream.id, reporterId) ?? closed?.moderators.has(reporterId) ?? false;
+    if (!moderator) return null;
+    const inRoom = this.hooks?.commentAuthorOf(stream.id, commentId) ?? null;
+    const authorId =
+      inRoom ??
+      (closed?.transcript.some((line) => line.id === commentId && !line.question)
+        ? (closed.authors.get(commentId) ?? null)
+        : null);
+    if (!authorId || authorId === reporterId) return null;
+    if (await this.repository.isBlockedBetween(reporterId, authorId)) return null;
+    return authorId;
   }
 
   // ---- Admin moderation --------------------------------------------------------------------------

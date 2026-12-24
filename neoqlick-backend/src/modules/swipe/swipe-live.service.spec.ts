@@ -19,6 +19,8 @@ const fakeSfu = () =>
   ({
     registerEnder: vi.fn(),
     isSfu: vi.fn(async () => false),
+    attended: vi.fn(async () => true),
+    wasKicked: vi.fn(async () => false),
     closeRoom: vi.fn(async () => undefined),
     reconcile: vi.fn(async () => undefined),
     silentFor: vi.fn(() => 0),
@@ -69,6 +71,8 @@ function setup() {
     handleBlock: vi.fn(),
     transcriptOf: vi.fn(() => []),
     isKicked: vi.fn(() => false),
+    isModerator: vi.fn((): boolean | null => null),
+    commentAuthorOf: vi.fn((): string | null => null),
     attendedBy: vi.fn(() => false),
     viewerCount: vi.fn(() => 0),
     rooms: vi.fn(() => [] as ReturnType<LiveRoomHooks['rooms']>),
@@ -370,6 +374,148 @@ describe('SwipeLiveService.reportStream attendance', () => {
     t.hooks.attendedBy.mockReturnValue(true);
     await t.service.reportStream('x', { liveId: ID, reason: 'OTHER', details: null });
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: false });
+  });
+});
+
+describe('SwipeLiveService.reportStream: a moderator reports a comment', () => {
+  const COMMENT = 'comment-1';
+  const AUTHOR = 'author';
+  const MOD = 'mod';
+  const result = {
+    report: { id: 'r1' },
+    hostId: HOST,
+    hostNickname: 'h',
+    reportedId: AUTHOR,
+    reportedNickname: 'Ana',
+    ended: false,
+    onAir: true,
+  };
+  const report = (
+    t: ReturnType<typeof setup>,
+    input: { reason?: 'MINOR' | 'OTHER'; reporter?: string } = {},
+  ) =>
+    t.service.reportStream(input.reporter ?? MOD, {
+      liveId: ID,
+      reason: input.reason ?? 'OTHER',
+      details: null,
+      commentId: COMMENT,
+    });
+  const ready = () => {
+    const t = setup();
+    t.repository.findAnyById.mockResolvedValue(stream({ sfuRoom: 'room-1' }));
+    t.repository.reportLiveStream.mockResolvedValue(result);
+    t.hooks.isModerator.mockReturnValue(true);
+    t.hooks.commentAuthorOf.mockReturnValue(AUTHOR);
+    return t;
+  };
+
+  it('C1 a moderator of the room, a comment of the room: a report about its author, for review only', async () => {
+    const t = ready();
+    const done = await report(t, { reason: 'MINOR' });
+    expect(done).toMatchObject({
+      reportId: 'r1',
+      reportedId: AUTHOR,
+      nickname: 'Ana',
+      live: 'on-air',
+    });
+    expect(t.repository.reportLiveStream.mock.calls[0]![0]).toMatchObject({
+      reporterId: MOD,
+      streamId: ID,
+      reason: 'MINOR',
+      mayEnd: false,
+      comment: { id: COMMENT, authorId: AUTHOR },
+    });
+  });
+
+  it('C2 a plain report of the Live is unchanged: no comment, and it may end the Live', async () => {
+    const t = ready();
+    t.hooks.attendedBy.mockReturnValue(true);
+    t.repository.findAnyById.mockResolvedValue(stream());
+    await t.service.reportStream(MOD, { liveId: ID, reason: 'MINOR', details: null });
+    const call = t.repository.reportLiveStream.mock.calls[0]![0] as Record<string, unknown>;
+    expect(call).not.toHaveProperty('comment');
+    expect(call).toMatchObject({ mayEnd: true });
+  });
+
+  it('C3 somebody who is not a moderator now gets the 404, and it never becomes a report of the Live', async () => {
+    const t = ready();
+    t.hooks.isModerator.mockReturnValue(false);
+    expect(await report(t)).toBeNull();
+    expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
+  });
+
+  it("C4 a comment that is not there, or the reporter's own, is the same 404", async () => {
+    const t = ready();
+    t.hooks.commentAuthorOf.mockReturnValue(null);
+    expect(await report(t)).toBeNull();
+    t.hooks.commentAuthorOf.mockReturnValue(MOD);
+    expect(await report(t)).toBeNull();
+    expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
+  });
+
+  it('C5 an author with a block with the moderator is the same 404', async () => {
+    const t = ready();
+    t.repository.isBlockedBetween.mockResolvedValue(true);
+    expect(await report(t)).toBeNull();
+    expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
+  });
+
+  it('C6 a moderator who was removed, or never attended, or a Live of the mesh: the same 404', async () => {
+    const t = ready();
+    (t.sfu.wasKicked as ReturnType<typeof vi.fn>).mockResolvedValueOnce(true);
+    expect(await report(t)).toBeNull();
+    (t.sfu.attended as ReturnType<typeof vi.fn>).mockResolvedValueOnce(false);
+    expect(await report(t)).toBeNull();
+    t.repository.findAnyById.mockResolvedValue(stream());
+    t.hooks.attendedBy.mockReturnValue(true);
+    expect(await report(t)).toBeNull();
+    expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
+  });
+
+  it('C7 the host cannot report a comment, and nobody can after 30 minutes from the end', async () => {
+    const t = ready();
+    expect(await report(t, { reporter: HOST })).toBeNull();
+    t.repository.findAnyById.mockResolvedValue(
+      stream({ sfuRoom: 'room-1', status: 'ENDED', endedAt: new Date(Date.now() - 31 * 60_000) }),
+    );
+    expect(await report(t)).toBeNull();
+    expect(t.repository.reportLiveStream).not.toHaveBeenCalled();
+  });
+
+  it('C8 after the end, the closed room answers for 30 minutes: its moderators and its authors, never a question', async () => {
+    const t = ready();
+    t.repository.findAnyById.mockResolvedValue(
+      stream({ sfuRoom: 'room-1', status: 'ENDED', endedAt: new Date(Date.now() - 60_000) }),
+    );
+    t.hooks.forceEnd.mockReturnValueOnce({
+      attendees: new Set([MOD]),
+      kicked: new Set<string>(),
+      transcript: [
+        { id: COMMENT, from: 'Ana', text: 'hi', at: 'x' },
+        { id: 'question-1', from: 'Ana', text: 'q', at: 'x', question: true },
+      ],
+      authors: new Map([
+        [COMMENT, AUTHOR],
+        ['question-1', AUTHOR],
+      ]),
+      moderators: new Set([MOD]),
+    } as never);
+    await t.service.endStream(ID, 'host-ended');
+    t.hooks.isModerator.mockReturnValue(null);
+    t.hooks.commentAuthorOf.mockReturnValue(null);
+    expect(await report(t)).toMatchObject({ reportedId: AUTHOR });
+    expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({
+      comment: { id: COMMENT, authorId: AUTHOR },
+    });
+    expect(
+      await t.service.reportStream(MOD, {
+        liveId: ID,
+        reason: 'OTHER',
+        details: null,
+        commentId: 'question-1',
+      }),
+    ).toBeNull();
+    expect(await report(t, { reporter: 'someone-else' })).toBeNull();
   });
 });
 

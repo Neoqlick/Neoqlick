@@ -85,11 +85,16 @@ export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('react'),
     kind: z.enum(LIVE_REACTIONS),
   }),
-  z.object({
-    type: z.literal('kick'),
-    viewerId: z.string().uuid(),
-    block: z.boolean().optional(),
-  }),
+  // Exactly one of the two: the person by the id the host's page has, or (protocol 4) the author of
+  // a comment. A page of an older protocol never sends the second.
+  z
+    .object({
+      type: z.literal('kick'),
+      viewerId: z.string().uuid().optional(),
+      commentId: z.string().uuid().optional(),
+      block: z.boolean().optional(),
+    })
+    .refine((message) => (message.viewerId === undefined) !== (message.commentId === undefined)),
   z.object({
     type: z.literal('hearts'),
     n: z.number().int().min(1).max(LIVE_HEARTS_PER_MESSAGE_MAX),
@@ -108,6 +113,14 @@ export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('end'),
   }),
+  // Questions and moderators (protocol 4).
+  z.object({
+    type: z.literal('question'),
+    text: z.string().trim().min(1).max(LIVE_COMMENT_MAX),
+  }),
+  z.object({ type: z.literal('question-show'), id: z.string().uuid() }),
+  z.object({ type: z.literal('question-done'), id: z.string().uuid() }),
+  z.object({ type: z.literal('moderator'), viewerId: z.string().uuid(), on: z.boolean() }),
   // Guests (protocol 3): the stage of the room.
   z.object({ type: z.literal('guest-ask') }),
   z.object({ type: z.literal('guest-unask') }),

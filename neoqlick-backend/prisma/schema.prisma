@@ -1355,16 +1355,19 @@ enum SwipeLiveRole {
 
 /// Who is in a Live on the SFU, by opaque identity: replaces the room's memory for reports, kicks and capacity. Deleted 30 minutes after the Live ends.
 model SwipeLiveAttendance {
-  streamId  String        @map("stream_id") @db.Uuid
-  userId    String        @map("user_id") @db.Uuid
-  role      SwipeLiveRole @default(VIEWER)
-  identity  String        @db.VarChar(64)
+  streamId    String        @map("stream_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        SwipeLiveRole @default(VIEWER)
+  identity    String        @db.VarChar(64)
   /// When the person's current token was issued; the epoch once they left or moved to another Live.
-  joinedAt  DateTime      @default(now()) @map("joined_at") @db.Timestamptz(3)
-  connected Boolean       @default(false)
-  kickedAt  DateTime?     @map("kicked_at") @db.Timestamptz(3)
+  joinedAt    DateTime      @default(now()) @map("joined_at") @db.Timestamptz(3)
+  connected   Boolean       @default(false)
+  kickedAt    DateTime?     @map("kicked_at") @db.Timestamptz(3)
   /// `createdAt` of the last participant webhook event applied for this identity.
-  eventAt   DateTime?     @map("event_at") @db.Timestamptz(3)
+  eventAt     DateTime?     @map("event_at") @db.Timestamptz(3)
+  /// When the host named the person a moderator of this Live; null when not named. A column of its own
+  /// because a guest's turn writes `role`. It goes with the row, 30 minutes after the Live ends.
+  moderatorAt DateTime?     @map("moderator_at") @db.Timestamptz(3)
 
   stream SwipeLiveStream @relation(fields: [streamId], references: [id], onDelete: Cascade)
   user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)

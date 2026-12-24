@@ -10,6 +10,7 @@ import type { LiveRoomHooks, LiveTicketPayload, SwipeLiveService } from './swipe
 import type { OpenGuest } from './swipe-live-guest.repository.js';
 import type { GuestEvent, SwipeLiveGuestService } from './swipe-live-guest.service.js';
 import type { SwipeLiveHiddenWordsService } from './swipe-live-hidden-words.service.js';
+import { SwipeLiveRoomService } from './swipe-live-room.service.js';
 import { SwipeLiveStageService } from './swipe-live-stage.service.js';
 
 const OPEN = 1;
@@ -82,6 +83,9 @@ function setup() {
     kickFromSfu: vi.fn(async () => undefined),
     commentsOn: vi.fn<(streamId: string) => Promise<boolean | null>>(async () => true),
     storeCommentsOn: vi.fn(async () => undefined),
+    moderatorsOf: vi.fn<(streamId: string, sfu: boolean) => Promise<string[]>>(async () => []),
+    nameModerator: vi.fn<(streamId: string, userId: string) => Promise<boolean>>(async () => true),
+    unnameModerator: vi.fn(async () => undefined),
     blockedAmong: vi.fn<(userId: string, ids: string[]) => Promise<Set<string>>>(
       async () => new Set<string>(),
     ),
@@ -109,12 +113,18 @@ function setup() {
     hasAny: vi.fn<(userId: string) => Promise<boolean>>(async () => false),
     matches: vi.fn<(hostId: string, text: string) => Promise<boolean>>(async () => false),
   };
+  const stage = new SwipeLiveStageService(guests as unknown as SwipeLiveGuestService);
   const gateway = new SwipeLiveGateway(
     { httpAdapter: undefined } as unknown as HttpAdapterHost,
     { swipeOrigins: [], isProduction: false } as unknown as AppConfigService,
     live as unknown as SwipeLiveService,
-    new SwipeLiveStageService(guests as unknown as SwipeLiveGuestService),
+    stage,
     hiddenWords as unknown as SwipeLiveHiddenWordsService,
+    new SwipeLiveRoomService(
+      live as unknown as SwipeLiveService,
+      hiddenWords as unknown as SwipeLiveHiddenWordsService,
+      stage,
+    ),
   );
   gateway.onApplicationBootstrap();
 
@@ -1604,5 +1614,1081 @@ describe('SwipeLiveGateway: hidden words', () => {
     expect(texts(host)).toEqual([]);
     expect(texts(a)).toEqual([]);
     expect((t.gateway as unknown as { rooms: Map<string, unknown> }).rooms.size).toBe(0);
+  });
+});
+
+type Setup = ReturnType<typeof setup>;
+const host4 = (t: Setup, v = 4) =>
+  t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true }, v);
+const viewer4 = (t: Setup, userId: string, v = 4) =>
+  t.connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, sfu: true }, v);
+const selfId = (socket: FakeSocket): string => String(socket.of('ready')[0]?.selfId);
+const errors = (socket: FakeSocket): unknown[] => socket.of('error').map((m) => m.code);
+const lastQuestions = (socket: FakeSocket) =>
+  socket.of('questions').at(-1) as { items: { id: string; text: string }[]; more: number };
+const shownOf = (socket: FakeSocket) =>
+  socket.of('question-shown').map((m) => m.question as { id: string } | null);
+const onCamera = (t: Setup, userId: string): void => {
+  t.stageState.guests = [
+    { id: 'turn-1', userId, slot: 0, startedAt: new Date(), nickname: userId, verified: false },
+  ];
+};
+const ask = async (socket: FakeSocket, text: string): Promise<void> => {
+  say(socket, { type: 'question', text });
+  await flush();
+};
+const questionId = (host: FakeSocket, text: string): string =>
+  lastQuestions(host).items.find((item) => item.text === text)?.id ?? 'missing';
+const NOBODY = '11111111-1111-4111-8111-111111111112';
+
+const name = async (host: FakeSocket, viewer: FakeSocket, on = true): Promise<void> => {
+  say(host, { type: 'moderator', viewerId: selfId(viewer), on });
+  await flush();
+};
+
+async function modRoom(t: Setup) {
+  t.live.moderatorsOf.mockResolvedValue(['mod']);
+  const host = await host4(t);
+  const mod = await viewer4(t, 'mod');
+  const a = await viewer4(t, 'a');
+  return { host, mod, a };
+}
+
+const namesOf = (message: Record<string, unknown> | undefined): unknown[] =>
+  ((message?.list ?? []) as { nickname: string }[]).map((row) => row.nickname);
+
+describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('P1 a page of protocol 4 is answered with v 4 and the room of this delivery; 5 is 4', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const viewer = await viewer4(t, 'a');
+    const newer = await viewer4(t, 'b', 5);
+    expect(host.of('ready')[0]).toMatchObject({
+      v: 4,
+      asking: true,
+      questions: { items: [], more: 0 },
+    });
+    expect(viewer.of('ready')[0]).toMatchObject({
+      v: 4,
+      asking: true,
+      shown: null,
+      moderator: false,
+    });
+    expect(newer.of('ready')[0]).toMatchObject({ v: 4 });
+  });
+
+  it('P2 a mixed room of version 1 to 4: nothing new reaches a socket of 1, 2 or 3', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const v1 = await t.viewer('v1', STREAM, 1);
+    const v2 = await t.viewer('v2', STREAM, 2);
+    const v3 = await t.viewer('v3', STREAM, 3);
+    const v4 = await viewer4(t, 'v4');
+    await ask(v4, 'Hello there');
+    say(host, { type: 'question-show', id: questionId(host, 'Hello there') });
+    await name(host, v4);
+    await name(host, v4, false);
+    const newTypes = ['asking', 'question-shown', 'questions', 'moderator', 'moderator-you'];
+    for (const socket of [v1, v2, v3]) {
+      expect(socket.sent.filter((m) => newTypes.includes(String(m.type)))).toEqual([]);
+      for (const key of ['asking', 'shown', 'moderator', 'questions']) {
+        expect(socket.of('ready')[0]).not.toHaveProperty(key);
+      }
+    }
+    expect(v3.of('ready')[0]).toMatchObject({ v: 3 });
+    expect(v2.of('ready')[0]).toMatchObject({ v: 2 });
+    expect(v1.of('ready')[0]).not.toHaveProperty('v');
+  });
+
+  it('P3 a socket below 4 that sends a message of protocol 4 is ignored and told nothing', async () => {
+    const t = setup();
+    await host4(t);
+    const v3 = await t.viewer('v3', STREAM, 3);
+    say(v3, { type: 'question', text: 'Hello there' });
+    say(v3, { type: 'moderator', viewerId: NOBODY, on: true });
+    say(v3, { type: 'question-show', id: NOBODY });
+    await flush();
+    expect(v3.of('error')).toEqual([]);
+  });
+
+  it('Q1 a question reaches the host only, in its list; the author and the others read nothing', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const b = await viewer4(t, 'b');
+    const before = [a.sent.length, b.sent.length];
+    await ask(a, 'What is your name');
+    expect(lastQuestions(host).more).toBe(0);
+    expect(lastQuestions(host).items).toEqual([
+      expect.objectContaining({ nickname: 'a', text: 'What is your name', verified: false }),
+    ]);
+    expect(Object.keys(lastQuestions(host).items[0] ?? {}).toSorted()).toEqual([
+      'at',
+      'id',
+      'nickname',
+      'text',
+      'verified',
+    ]);
+    expect(a.sent.length).toBe(before[0]);
+    expect(b.sent.length).toBe(before[1]);
+  });
+
+  it('Q2 a question from the host or from a guest is ignored', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const g = await viewer4(t, 'g');
+    onCamera(t, 'g');
+    await ask(host, 'From the host');
+    await ask(g, 'From a guest');
+    expect(host.of('questions')).toEqual([]);
+    expect(errors(g)).toEqual([]);
+    expect(errors(host)).toEqual([]);
+  });
+
+  it('Q3 a host whose page is below 4 means no question: UNAVAILABLE, and asking is false', async () => {
+    const t = setup();
+    const host = await host4(t, 3);
+    const a = await viewer4(t, 'a');
+    expect(a.of('ready')[0]).toMatchObject({ asking: false });
+    await ask(a, 'Anybody there');
+    expect(errors(a)).toEqual(['UNAVAILABLE']);
+    expect(host.of('questions')).toEqual([]);
+  });
+
+  it('Q4 asking turns true for every page of protocol 4 when the host comes on a page of 4', async () => {
+    const t = setup();
+    const old = await host4(t, 3);
+    const a = await viewer4(t, 'a');
+    const v3 = await t.viewer('v3', STREAM, 3);
+    old.close();
+    await host4(t);
+    expect(a.of('asking')).toEqual([{ type: 'asking', on: true }]);
+    expect(v3.of('asking')).toEqual([]);
+  });
+
+  it('Q5 a host who comes back on an older page: asking false and the shown question ends', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await ask(a, 'Show me');
+    say(host, { type: 'question-show', id: questionId(host, 'Show me') });
+    await flush();
+    expect(shownOf(a)).toEqual([expect.objectContaining({ id: expect.any(String) })]);
+    host.close();
+    await host4(t, 3);
+    expect(a.of('asking').at(-1)).toEqual({ type: 'asking', on: false });
+    expect(shownOf(a).at(-1)).toBeNull();
+  });
+
+  it('Q6 asking stays true while the host reconnects: questions wait in memory', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    host.close();
+    await ask(a, 'Still there');
+    expect(errors(a)).toEqual([]);
+    const back = await host4(t);
+    expect(back.of('ready')[0]).toMatchObject({
+      questions: { items: [expect.objectContaining({ text: 'Still there' })], more: 0 },
+    });
+  });
+
+  it('Q7 comments off refuses a question with COMMENTS_OFF', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    say(host, { type: 'comments', on: false });
+    await ask(a, 'Too late');
+    expect(errors(a)).toEqual(['COMMENTS_OFF']);
+    expect(host.of('questions')).toEqual([]);
+  });
+
+  it('Q8 the contact guard, and one brake of 5 in 10 seconds shared by comments and questions', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await ask(a, 'Call me on whatsapp');
+    say(a, { type: 'comment', text: 'one' });
+    say(a, { type: 'comment', text: 'two' });
+    say(a, { type: 'question', text: 'three here' });
+    say(a, { type: 'question', text: 'four here' });
+    say(a, { type: 'comment', text: 'five' });
+    say(a, { type: 'question', text: 'six here' });
+    await flush();
+    expect(errors(a)).toEqual(['CONTACT_BLOCKED', 'RATE_LIMIT', 'RATE_LIMIT']);
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual(['three here', 'four here']);
+    await vi.advanceTimersByTimeAsync(10_001);
+    await ask(a, 'later one');
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(errors(a)).toEqual(['CONTACT_BLOCKED', 'RATE_LIMIT', 'RATE_LIMIT']);
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual([
+      'three here',
+      'four here',
+      'later one',
+    ]);
+  });
+
+  it('Q9 a hidden word: nothing for the host and the author is told nothing; a failed read is the same', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    t.hiddenWords.matches.mockImplementation(async (_host, text) => {
+      if (text.includes('broken')) throw new Error('database down: secret text');
+      return text.includes('secret');
+    });
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const warned = vi.spyOn(Logger.prototype, 'warn');
+    const before = a.sent.length;
+    await ask(a, 'A secret question');
+    await ask(a, 'A broken one');
+    await ask(a, 'A fine one');
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual(['A fine one']);
+    expect(a.sent.length).toBe(before);
+    expect(JSON.stringify(warned.mock.calls)).not.toContain('secret');
+    expect(JSON.stringify(warned.mock.calls)).not.toContain('broken');
+  });
+
+  it('Q10 one author keeps their order across a comment and a question that wait for the lookup', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const wait = deferred<boolean>();
+    t.hiddenWords.matches.mockImplementationOnce(() => wait.promise);
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    say(a, { type: 'comment', text: 'first comment' });
+    say(a, { type: 'question', text: 'then a question' });
+    await flush();
+    expect(texts(host)).toEqual([]);
+    expect(host.of('questions')).toEqual([]);
+    wait.resolve(false);
+    await flush();
+    expect(texts(host)).toEqual(['first comment']);
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual(['then a question']);
+    const order = host.sent.map((m) => m.type).filter((x) => x === 'comment' || x === 'questions');
+    expect(order).toEqual(['comment', 'questions']);
+  });
+
+  it('Q11 after the wait: removed, gone, comments off or on camera now, the question is not kept', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    const releases: ((hidden: boolean) => void)[] = [];
+    t.hiddenWords.matches.mockImplementation(
+      () => new Promise<boolean>((resolve) => releases.push(resolve)),
+    );
+    const host = await host4(t);
+    const removed = await viewer4(t, 'removed');
+    const gone = await viewer4(t, 'gone');
+    const late = await viewer4(t, 'late');
+    const guest = await viewer4(t, 'guest');
+    for (const [socket, text] of [
+      [removed, 'Removed one'],
+      [gone, 'Gone one'],
+      [late, 'Late one'],
+      [guest, 'Guest one'],
+    ] as const) {
+      say(socket, { type: 'question', text });
+    }
+    await flush();
+    say(host, { type: 'kick', viewerId: selfId(removed) });
+    gone.close();
+    onCamera(t, 'guest');
+    say(host, { type: 'comments', on: false });
+    for (const release of releases) release(false);
+    await flush();
+    expect(host.of('questions')).toEqual([]);
+    expect(errors(late)).toEqual(['COMMENTS_OFF']);
+    expect(errors(guest)).toEqual([]);
+    expect(errors(removed)).toEqual([]);
+  });
+
+  it('Q12 the host shows a question to every page of protocol 4; the line has no id of the author', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const b = await viewer4(t, 'b');
+    const v3 = await t.viewer('v3', STREAM, 3);
+    await ask(a, 'On screen');
+    const id = questionId(host, 'On screen');
+    say(host, { type: 'question-show', id });
+    await flush();
+    for (const socket of [host, a, b]) {
+      expect(socket.of('question-shown')).toEqual([
+        {
+          type: 'question-shown',
+          question: {
+            id,
+            from: { nickname: 'a', verified: false },
+            text: 'On screen',
+            at: expect.any(String),
+          },
+        },
+      ]);
+    }
+    expect(v3.of('question-shown')).toEqual([]);
+    // Still open in the list, and one more line of the transcript kept for reports.
+    expect(lastQuestions(host).items.map((q) => q.id)).toEqual([id]);
+    expect(t.hooks().transcriptOf(STREAM)).toEqual([
+      expect.objectContaining({ id, from: 'a', text: 'On screen', question: true }),
+    ]);
+  });
+
+  it('Q13 a block with the author makes the shown question null, also when the block comes later', async () => {
+    const t = setup();
+    blocked(t, 'b', ['a']);
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const b = await viewer4(t, 'b');
+    const c = await viewer4(t, 'c');
+    await ask(a, 'Blocked pair');
+    say(host, { type: 'question-show', id: questionId(host, 'Blocked pair') });
+    await flush();
+    expect(shownOf(b)).toEqual([null]);
+    expect(shownOf(c)).toEqual([expect.objectContaining({ text: 'Blocked pair' })]);
+    t.hooks().handleBlock('a', 'c');
+    await flush();
+    expect(shownOf(c).at(-1)).toBeNull();
+    // A newcomer who has a block with the author reads null in ready.
+    blocked(t, 'd', ['a']);
+    const d = await viewer4(t, 'd');
+    expect(d.of('ready')[0]).toMatchObject({ shown: null });
+    const e = await viewer4(t, 'e');
+    expect(e.of('ready')[0]).toMatchObject({
+      shown: expect.objectContaining({ text: 'Blocked pair' }),
+    });
+  });
+
+  it('Q14 showing another replaces it and the first stays open; done ends the line and the list entry', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await ask(a, 'First one');
+    await ask(a, 'Second one');
+    await vi.advanceTimersByTimeAsync(1_100);
+    const first = questionId(host, 'First one');
+    const second = questionId(host, 'Second one');
+    say(host, { type: 'question-show', id: first });
+    say(host, { type: 'question-show', id: second });
+    await flush();
+    expect(shownOf(a).map((q) => q?.id)).toEqual([first, second]);
+    say(host, { type: 'question-done', id: second });
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(shownOf(a).at(-1)).toBeNull();
+    expect(lastQuestions(host).items.map((q) => q.id)).toEqual([first]);
+  });
+
+  it('Q14 one shown again and again is kept once for the reports: it pushes no comment out', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await ask(a, 'First one');
+    await vi.advanceTimersByTimeAsync(1_100);
+    const id = questionId(host, 'First one');
+    for (let i = 0; i < 3; i += 1) say(host, { type: 'question-show', id });
+    await flush();
+    expect(shownOf(a)).toHaveLength(3);
+    expect(t.hooks().transcriptOf(STREAM)).toEqual([
+      expect.objectContaining({ id, text: 'First one', question: true }),
+    ]);
+  });
+
+  it('Q15 an id that is not open is QUESTION_GONE, for show and for done', async () => {
+    const t = setup();
+    const host = await host4(t);
+    say(host, { type: 'question-show', id: NOBODY });
+    say(host, { type: 'question-done', id: NOBODY });
+    await flush();
+    expect(errors(host)).toEqual(['QUESTION_GONE', 'QUESTION_GONE']);
+  });
+
+  it('Q16 a shown question is not a comment: it cannot be pinned, nor can its author be removed by it', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await ask(a, 'Not a comment');
+    const id = questionId(host, 'Not a comment');
+    say(host, { type: 'question-show', id });
+    say(host, { type: 'pin', commentId: id });
+    say(host, { type: 'kick', commentId: id });
+    await flush();
+    expect(errors(host)).toEqual(['COMMENT_GONE', 'COMMENT_GONE']);
+    expect(a.closedWith).toBeNull();
+    expect(t.hooks().commentAuthorOf(STREAM, id)).toBeNull();
+  });
+
+  it('Q17 an author who is removed loses their questions and the line; one who leaves keeps them', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const b = await viewer4(t, 'b');
+    const c = await viewer4(t, 'c');
+    await ask(a, 'From a');
+    await ask(b, 'From b');
+    await ask(c, 'From c');
+    say(host, { type: 'question-show', id: questionId(host, 'From a') });
+    await flush();
+    b.close();
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual(['From a', 'From b', 'From c']);
+    say(host, { type: 'kick', viewerId: selfId(a) });
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual(['From b', 'From c']);
+    expect(shownOf(c).at(-1)).toBeNull();
+  });
+
+  it('Q18 an author blocked by the host, or out of standing, loses theirs', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const b = await viewer4(t, 'b');
+    await ask(a, 'From a');
+    await ask(b, 'From b');
+    t.hooks().handleBlock(HOST, 'a');
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual(['From b']);
+    t.hooks().dropViewers(new Set(['b']), 'standing');
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(lastQuestions(host).items).toEqual([]);
+  });
+
+  it('Q19 the list is the oldest 20 with the count of the others, and goes out once a second', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const viewers: FakeSocket[] = [];
+    for (let i = 0; i < 6; i += 1) viewers.push(await viewer4(t, `v${String(i)}`));
+    for (let round = 0; round < 5; round += 1) {
+      for (const [i, socket] of viewers.entries()) {
+        say(socket, { type: 'question', text: `Round ${String(round)} from ${String(i)}` });
+      }
+      await vi.advanceTimersByTimeAsync(10_001);
+    }
+    await vi.advanceTimersByTimeAsync(1_100);
+    const last = lastQuestions(host);
+    expect(last.items).toHaveLength(20);
+    expect(last.more).toBe(10);
+    expect(last.items[0]?.text).toBe('Round 0 from 0');
+    expect(host.of('questions').length).toBeLessThan(30);
+  });
+
+  it('Q20 an idle room has no timer for questions: one is set on a change and it ends', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await vi.advanceTimersByTimeAsync(2_000);
+    const idle = vi.getTimerCount();
+    await ask(a, 'One');
+    await ask(a, 'Two');
+    expect(vi.getTimerCount()).toBeGreaterThan(idle);
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(vi.getTimerCount()).toBe(idle);
+    expect(lastQuestions(host).items).toHaveLength(2);
+  });
+
+  it('Q21 the room that ends takes its question timer with it', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await vi.advanceTimersByTimeAsync(2_000);
+    const idle = vi.getTimerCount();
+    await ask(a, 'One');
+    await ask(a, 'Two');
+    t.hooks().forceEnd(STREAM, 'ended');
+    await flush();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(idle);
+    expect(host.closedWith).toBe(1000);
+  });
+
+  // ---- Moderators ----------------------------------------------------------------------------------
+
+  it('M1 naming: written once, the person is told, the host sees the row, nobody else', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const other = await viewer4(t, 'other');
+    await name(host, mod);
+    expect(t.live.nameModerator).toHaveBeenCalledWith(STREAM, 'mod');
+    expect(mod.of('moderator-you')).toEqual([{ type: 'moderator-you', on: true }]);
+    expect(host.of('moderator')).toEqual([{ type: 'moderator', viewerId: selfId(mod), on: true }]);
+    expect(other.of('moderator-you')).toEqual([]);
+    expect(other.of('moderator')).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_100);
+    const rows = (host.of('viewers').at(-1)?.list ?? []) as Record<string, unknown>[];
+    expect(rows.find((row) => row.nickname === 'mod')).toMatchObject({
+      moderator: true,
+      canMod: true,
+    });
+    expect(rows.find((row) => row.nickname === 'other')).toMatchObject({
+      moderator: false,
+      canMod: true,
+    });
+  });
+
+  it('M2 a naming of a page below 4, of an absent person or of the host is VIEWER_GONE', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const old = await viewer4(t, 'old', 3);
+    say(host, { type: 'moderator', viewerId: selfId(old), on: true });
+    say(host, { type: 'moderator', viewerId: NOBODY, on: true });
+    say(host, { type: 'moderator', viewerId: selfId(host), on: true });
+    await flush();
+    expect(errors(host)).toEqual(['VIEWER_GONE', 'VIEWER_GONE', 'VIEWER_GONE']);
+    expect(t.live.nameModerator).not.toHaveBeenCalled();
+  });
+
+  it('M3 a failed naming, or a refused write, is UNAVAILABLE and nothing changes', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    t.live.nameModerator.mockRejectedValueOnce(new Error('down'));
+    await name(host, a);
+    t.live.nameModerator.mockResolvedValueOnce(false);
+    await name(host, a);
+    expect(errors(host)).toEqual(['UNAVAILABLE', 'UNAVAILABLE']);
+    expect(a.of('moderator-you')).toEqual([]);
+    expect(host.of('moderator')).toEqual([]);
+    expect(t.hooks().isModerator(STREAM, 'a')).toBe(false);
+  });
+
+  it('M4 the person leaves during the write: the naming is undone and the host is told UNAVAILABLE', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const write = deferred<boolean>();
+    t.live.nameModerator.mockImplementationOnce(() => write.promise);
+    say(host, { type: 'moderator', viewerId: selfId(a), on: true });
+    await flush();
+    a.close();
+    write.resolve(true);
+    await flush();
+    expect(t.live.unnameModerator).toHaveBeenCalledWith(STREAM, 'a');
+    expect(errors(host)).toEqual(['UNAVAILABLE']);
+    expect(host.of('moderator')).toEqual([]);
+    expect(t.hooks().isModerator(STREAM, 'a')).toBe(false);
+  });
+
+  it('M5 the person is removed during the write: the removal wins and the row is cleared', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const write = deferred<boolean>();
+    t.live.nameModerator.mockImplementationOnce(() => write.promise);
+    say(host, { type: 'moderator', viewerId: selfId(a), on: true });
+    await flush();
+    say(host, { type: 'kick', viewerId: selfId(a) });
+    write.resolve(true);
+    await flush();
+    expect(t.live.unnameModerator).toHaveBeenCalledWith(STREAM, 'a');
+    expect(a.of('moderator-you')).toEqual([]);
+    expect(host.of('moderator')).toEqual([]);
+    expect(t.hooks().isModerator(STREAM, 'a')).toBe(false);
+  });
+
+  it('M6 a block with the host, or a lost standing, during the write: the same', async () => {
+    for (const lose of [
+      (t: Setup) => t.hooks().handleBlock(HOST, 'a'),
+      (t: Setup) => t.hooks().dropViewers(new Set(['a']), 'standing'),
+    ]) {
+      const t = setup();
+      const host = await host4(t);
+      const a = await viewer4(t, 'a');
+      const write = deferred<boolean>();
+      t.live.nameModerator.mockImplementationOnce(() => write.promise);
+      say(host, { type: 'moderator', viewerId: selfId(a), on: true });
+      await flush();
+      lose(t);
+      write.resolve(true);
+      await flush();
+      expect(t.live.unnameModerator).toHaveBeenCalledWith(STREAM, 'a');
+      expect(a.of('moderator-you')).toEqual([]);
+      expect(t.hooks().isModerator(STREAM, 'a')).toBe(false);
+    }
+  });
+
+  it('M7 an unnaming under a naming that is being written wins; the writes run in order', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    const write = deferred<boolean>();
+    const calls: string[] = [];
+    t.live.nameModerator.mockImplementationOnce(() => {
+      calls.push('name');
+      return write.promise;
+    });
+    t.live.unnameModerator.mockImplementation(async () => {
+      calls.push('unname');
+    });
+    say(host, { type: 'moderator', viewerId: selfId(a), on: true });
+    await flush();
+    say(host, { type: 'moderator', viewerId: selfId(a), on: false });
+    await flush();
+    write.resolve(true);
+    await flush();
+    expect(calls).toEqual(['name', 'unname']);
+    expect(t.hooks().isModerator(STREAM, 'a')).toBe(false);
+    expect(a.of('moderator-you')).toEqual([]);
+    expect(errors(host)).toEqual([]);
+  });
+
+  it('M8 an unnaming takes effect at once and never fails for the host; its write is retried', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await name(host, a);
+    t.live.unnameModerator
+      .mockRejectedValueOnce(new Error('down'))
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue(undefined);
+    await name(host, a, false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(a.of('moderator-you').at(-1)).toEqual({ type: 'moderator-you', on: false });
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(3);
+    expect(errors(host)).toEqual([]);
+    expect(t.hooks().isModerator(STREAM, 'a')).toBe(false);
+  });
+
+  it('M9 the role is in the room: a return keeps it, and a room made again reads it from the rows', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await name(host, a);
+    a.close();
+    const back = await viewer4(t, 'a');
+    expect(back.of('ready')[0]).toMatchObject({ moderator: true });
+    // A second tab replaces the first.
+    const again = await viewer4(t, 'a');
+    expect(back.closedWith).toBe(4009);
+    expect(again.of('ready')[0]).toMatchObject({ moderator: true });
+
+    const fresh = setup();
+    fresh.live.moderatorsOf.mockResolvedValue(['m']);
+    await host4(fresh);
+    const m = await viewer4(fresh, 'm');
+    const plain = await viewer4(fresh, 'p');
+    expect(fresh.live.moderatorsOf).toHaveBeenCalledWith(STREAM, true);
+    expect(m.of('ready')[0]).toMatchObject({ moderator: true });
+    expect(plain.of('ready')[0]).toMatchObject({ moderator: false });
+    expect(fresh.live.moderatorsOf).toHaveBeenCalledTimes(1);
+  });
+
+  it('M10 a mesh Live asks for no moderators', async () => {
+    const t = setup();
+    await t.host(4);
+    expect(t.live.moderatorsOf).toHaveBeenCalledWith(STREAM, false);
+  });
+
+  it('M11 a moderator on a page below 4 is a viewer: its removals and switches are ignored', async () => {
+    const t = setup();
+    t.live.moderatorsOf.mockResolvedValue(['m']);
+    const host = await host4(t);
+    const m = await viewer4(t, 'm', 3);
+    const a = await viewer4(t, 'a');
+    say(m, { type: 'kick', viewerId: selfId(a) });
+    say(m, { type: 'comments', on: false });
+    await flush();
+    expect(a.closedWith).toBeNull();
+    expect(m.of('error')).toEqual([]);
+    expect(host.of('comments')).toEqual([]);
+  });
+
+  it('M12 a moderator removes a plain viewer, without the block, and the removal is stored', async () => {
+    const t = setup();
+    const { mod, a } = await modRoom(t);
+    say(mod, { type: 'kick', viewerId: selfId(a) });
+    await flush();
+    expect(a.of('kicked')).toEqual([{ type: 'kicked' }]);
+    expect(a.closedWith).toBe(4003);
+    expect(t.live.kickFromSfu).toHaveBeenCalledWith(STREAM, 'a');
+    expect(t.live.blockViewerFromLive).not.toHaveBeenCalled();
+    expect(mod.of('error')).toEqual([]);
+  });
+
+  it('M13 the block flag of a moderator is FORBIDDEN and removes nobody', async () => {
+    const t = setup();
+    const { mod, a } = await modRoom(t);
+    say(mod, { type: 'kick', viewerId: selfId(a), block: true });
+    await flush();
+    expect(errors(mod)).toEqual(['FORBIDDEN']);
+    expect(a.closedWith).toBeNull();
+    expect(t.live.blockViewerFromLive).not.toHaveBeenCalled();
+  });
+
+  it('M14 the host, a guest and another moderator are FORBIDDEN to a moderator', async () => {
+    const t = setup();
+    t.live.moderatorsOf.mockResolvedValue(['mod', 'mod2']);
+    const host = await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const mod2 = await viewer4(t, 'mod2');
+    const g = await viewer4(t, 'g');
+    onCamera(t, 'g');
+    for (const target of [host, mod2, g]) say(mod, { type: 'kick', viewerId: selfId(target) });
+    await flush();
+    expect(errors(mod)).toEqual(['FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN']);
+    expect(mod2.closedWith).toBeNull();
+    expect(g.closedWith).toBeNull();
+    expect(t.live.kickFromSfu).not.toHaveBeenCalled();
+  });
+
+  it('M15 a person with a block with the moderator is VIEWER_GONE, the same as nobody', async () => {
+    const t = setup();
+    blocked(t, 'mod', ['a']);
+    const { mod, a } = await modRoom(t);
+    say(mod, { type: 'kick', viewerId: selfId(a) });
+    say(mod, { type: 'kick', viewerId: NOBODY });
+    await flush();
+    expect(errors(mod)).toEqual(['VIEWER_GONE', 'VIEWER_GONE']);
+    expect(a.closedWith).toBeNull();
+  });
+
+  it('M16 by commentId: the author is removed, one who left is stored, a block or nothing is COMMENT_GONE', async () => {
+    const t = setup();
+    blocked(t, 'mod', ['blocked']);
+    t.live.moderatorsOf.mockResolvedValue(['mod']);
+    const host = await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const a = await viewer4(t, 'a');
+    const left = await viewer4(t, 'left');
+    const bl = await viewer4(t, 'blocked');
+    for (const [socket, text] of [
+      [a, 'from a'],
+      [left, 'from left'],
+      [bl, 'from blocked'],
+      [host, 'from host'],
+    ] as const) {
+      say(socket, { type: 'comment', text });
+    }
+    await flush();
+    const id = (text: string): string =>
+      String(host.of('comment').find((m) => m.text === text)?.id ?? 'missing');
+    left.close();
+    say(mod, { type: 'kick', commentId: id('from a') });
+    say(mod, { type: 'kick', commentId: id('from left') });
+    say(mod, { type: 'kick', commentId: id('from blocked') });
+    say(mod, { type: 'kick', commentId: id('from host') });
+    say(mod, { type: 'kick', commentId: NOBODY });
+    await flush();
+    expect(a.closedWith).toBe(4003);
+    expect(t.live.kickFromSfu).toHaveBeenCalledWith(STREAM, 'a');
+    expect(t.live.kickFromSfu).toHaveBeenCalledWith(STREAM, 'left');
+    expect(errors(mod)).toEqual(['COMMENT_GONE', 'FORBIDDEN', 'COMMENT_GONE']);
+    expect(bl.closedWith).toBeNull();
+    // The one who left cannot come back.
+    const comeBack = await viewer4(t, 'left');
+    expect(comeBack.of('error')).toEqual([{ type: 'error', code: 'KICKED' }]);
+  });
+
+  it('M17 a moderator on camera is FORBIDDEN to kick and to switch comments; back, they may', async () => {
+    const t = setup();
+    const { host, mod, a } = await modRoom(t);
+    onCamera(t, 'mod');
+    say(mod, { type: 'kick', viewerId: selfId(a) });
+    say(mod, { type: 'comments', on: false });
+    await flush();
+    expect(errors(mod)).toEqual(['FORBIDDEN', 'FORBIDDEN']);
+    expect(a.closedWith).toBeNull();
+    expect(host.of('comments')).toEqual([]);
+    t.stageState.guests = [];
+    say(mod, { type: 'comments', on: false });
+    await flush();
+    expect(host.of('comments')).toEqual([{ type: 'comments', on: false }]);
+  });
+
+  it('M18 a moderator switches comments: stored with the host id, shown to every page of protocol 2', async () => {
+    const t = setup();
+    const { host, mod, a } = await modRoom(t);
+    say(mod, { type: 'comments', on: false });
+    await flush();
+    expect(host.of('comments')).toEqual([{ type: 'comments', on: false }]);
+    expect(a.of('comments')).toEqual([{ type: 'comments', on: false }]);
+    expect(t.live.storeCommentsOn).toHaveBeenCalledWith(STREAM, HOST, false);
+  });
+
+  it('M19 a moderator gets FORBIDDEN for what only the host does; a plain viewer is ignored', async () => {
+    const t = setup();
+    const { mod, a } = await modRoom(t);
+    for (const message of [
+      { type: 'pin', commentId: NOBODY },
+      { type: 'unpin' },
+      { type: 'end' },
+      { type: 'question-show', id: NOBODY },
+      { type: 'question-done', id: NOBODY },
+      { type: 'moderator', viewerId: selfId(a), on: true },
+      { type: 'guest-invite', viewerId: selfId(a) },
+      { type: 'guest-accept', viewerId: selfId(a) },
+      { type: 'guest-decline', viewerId: selfId(a) },
+      { type: 'guest-off', id: NOBODY },
+    ]) {
+      say(mod, message);
+      say(a, message);
+    }
+    await flush();
+    expect(errors(mod)).toEqual(Array.from({ length: 10 }, () => 'FORBIDDEN'));
+    expect(errors(a)).toEqual([]);
+    expect(t.live.endFromGateway).not.toHaveBeenCalled();
+    expect(t.live.nameModerator).not.toHaveBeenCalled();
+  });
+
+  it('M20 a moderator asks and comments as anybody', async () => {
+    const t = setup();
+    const { host, mod } = await modRoom(t);
+    say(mod, { type: 'question', text: 'From the moderator' });
+    say(mod, { type: 'comment', text: 'A comment' });
+    await flush();
+    expect(lastQuestions(host).items.map((q) => q.text)).toEqual(['From the moderator']);
+    expect(texts(host)).toEqual(['A comment']);
+  });
+
+  it('M21 the moderator reads the viewers without the people they have a block with, and their count', async () => {
+    const t = setup();
+    blocked(t, 'mod', ['hidden']);
+    t.live.moderatorsOf.mockResolvedValue(['mod']);
+    const host = await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const hidden = await viewer4(t, 'hidden');
+    const shown = await viewer4(t, 'shown');
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(namesOf(mod.of('viewers').at(-1))).toEqual(['mod', 'shown']);
+    expect(mod.of('viewers').at(-1)).toMatchObject({ count: 2 });
+    expect(namesOf(host.of('viewers').at(-1))).toEqual(['mod', 'hidden', 'shown']);
+    expect(shown.of('viewers').at(-1)).toMatchObject({ count: 3 });
+    expect(JSON.stringify(mod.sent)).not.toContain(selfId(hidden));
+    // Leaving: the host hears, the moderator does not hear of a person it has a block with.
+    hidden.close();
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(host.of('viewer-left')).toEqual([{ type: 'viewer-left', viewerId: selfId(hidden) }]);
+    expect(mod.of('viewer-left')).toEqual([]);
+    shown.close();
+    expect(mod.of('viewer-left')).toEqual([{ type: 'viewer-left', viewerId: selfId(shown) }]);
+  });
+
+  it('M22 the moderator reads the list in ready with who is on camera; a plain viewer reads none', async () => {
+    const t = setup();
+    onCamera(t, 'a');
+    t.live.moderatorsOf.mockResolvedValue(['mod']);
+    await host4(t);
+    const a = await viewer4(t, 'a');
+    const mod = await viewer4(t, 'mod');
+    const plain = await viewer4(t, 'plain');
+    const ready = mod.of('ready')[0] as { viewers: Record<string, unknown>[] };
+    expect(ready.viewers.find((row) => row.nickname === 'a')).toMatchObject({
+      onCamera: true,
+      moderator: false,
+    });
+    expect(ready.viewers.find((row) => row.nickname === 'mod')).toMatchObject({ moderator: true });
+    expect(plain.of('ready')[0]).not.toHaveProperty('viewers');
+    expect(a.of('ready')[0]).not.toHaveProperty('viewers');
+  });
+
+  it('M23 a moderator the host removes is no moderator, and a room that is gone has no answer', async () => {
+    const t = setup();
+    const { host, mod } = await modRoom(t);
+    expect(t.hooks().isModerator(STREAM, 'mod')).toBe(true);
+    say(host, { type: 'kick', viewerId: selfId(mod) });
+    await flush();
+    expect(t.hooks().isModerator(STREAM, 'mod')).toBe(false);
+    expect(t.hooks().isModerator('no-room', 'mod')).toBeNull();
+  });
+
+  it('M24 a block between a viewer and a moderator is a block of two viewers: nobody is removed', async () => {
+    const t = setup();
+    const { host, mod, a } = await modRoom(t);
+    t.hooks().handleBlock('mod', 'a');
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(mod.closedWith).toBeNull();
+    expect(a.closedWith).toBeNull();
+    expect(t.hooks().isModerator(STREAM, 'mod')).toBe(true);
+    const rows = (mod.of('viewers').at(-1)?.list ?? []) as { nickname: string }[];
+    expect(rows.map((row) => row.nickname)).toEqual(['mod']);
+    expect(host.of('viewers').at(-1)?.list).toHaveLength(2);
+  });
+
+  it('M26 a moderator who is unnamed, removed or gone while the stage is read is not obeyed', async () => {
+    const lose = [
+      async (_t: Setup, host: FakeSocket, mod: FakeSocket) => {
+        say(host, { type: 'moderator', viewerId: selfId(mod), on: false });
+        await flush();
+      },
+      async (_t: Setup, host: FakeSocket, mod: FakeSocket) => {
+        say(host, { type: 'kick', viewerId: selfId(mod) });
+        await flush();
+      },
+      async (_t: Setup, _host: FakeSocket, mod: FakeSocket) => {
+        mod.close();
+        await flush();
+      },
+    ];
+    for (const change of lose) {
+      for (const message of [{ type: 'kick' }, { type: 'comments', on: false }]) {
+        const t = setup();
+        const { host, mod, a } = await modRoom(t);
+        const wait = deferred<OpenGuest[]>();
+        t.guests.current.mockImplementationOnce(() => wait.promise);
+        say(mod, { ...message, ...(message.type === 'kick' ? { viewerId: selfId(a) } : {}) });
+        await flush();
+        await change(t, host, mod);
+        wait.resolve([]);
+        await flush();
+        expect(a.closedWith).toBeNull();
+        expect(host.of('comments')).toEqual([]);
+        expect(errors(mod)).toEqual([]);
+      }
+    }
+  });
+
+  it('M27 a naming that is being unwritten stops waiting when the room closes, tries once more, and leaves no timer', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await name(host, a);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const idle = vi.getTimerCount();
+    t.live.unnameModerator.mockRejectedValue(new Error('down'));
+    await name(host, a, false);
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBeGreaterThan(idle);
+    t.hooks().forceEnd(STREAM, 'ended');
+    await flush();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(idle);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(2);
+  });
+
+  it('M27 a write that fails after the room closed waits for nothing: one last try and no timer', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    await name(host, a);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const idle = vi.getTimerCount();
+    const slow: { fail?: (error: Error) => void } = {};
+    t.live.unnameModerator.mockReturnValueOnce(
+      new Promise<undefined>((_, reject) => {
+        slow.fail = reject;
+      }),
+    );
+    t.live.unnameModerator.mockRejectedValue(new Error('down'));
+    await name(host, a, false);
+    t.hooks().forceEnd(STREAM, 'ended');
+    await flush();
+    slow.fail?.(new Error('down'));
+    await flush();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(idle);
+    expect(t.live.unnameModerator).toHaveBeenCalledTimes(2);
+  });
+
+  it('M28 when the stage cannot be read, a moderator is told UNAVAILABLE for a removal and for the switch', async () => {
+    const t = setup();
+    const { mod, a } = await modRoom(t);
+    t.guests.current.mockRejectedValue(new Error('down'));
+    say(mod, { type: 'kick', viewerId: selfId(a) });
+    say(mod, { type: 'comments', on: false });
+    await flush();
+    expect(errors(mod)).toEqual(['UNAVAILABLE', 'UNAVAILABLE']);
+    expect(a.closedWith).toBeNull();
+  });
+
+  it('Q22 a question stays when its author leaves: whoever comes in with a block with them reads null', async () => {
+    const t = setup();
+    blocked(t, 'bob', ['ana']);
+    const host = await host4(t);
+    const ana = await viewer4(t, 'ana');
+    await ask(ana, 'Asked and gone');
+    ana.close();
+    const bob = await viewer4(t, 'bob');
+    const cleo = await viewer4(t, 'cleo');
+    say(host, { type: 'question-show', id: questionId(host, 'Asked and gone') });
+    await flush();
+    expect(shownOf(bob)).toEqual([null]);
+    expect(shownOf(cleo)).toEqual([expect.objectContaining({ text: 'Asked and gone' })]);
+  });
+
+  it('M29 a person whose blocks are still loading is not in a moderator list or count, nor missed when they leave', async () => {
+    const t = setup();
+    const wait = deferred<Set<string>>();
+    t.live.blockedAmong.mockImplementation(async (id: string, ids: string[]) => {
+      if (id === 'c') return wait.promise;
+      // As the database: c and the moderator have a block.
+      return id === 'mod' && ids.includes('c') ? new Set(['c']) : new Set<string>();
+    });
+    t.live.moderatorsOf.mockResolvedValue(['mod']);
+    const host = await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const joining = viewer4(t, 'c');
+    await flush();
+    // Somebody else comes in meanwhile: the list and the count go out again.
+    const d = await viewer4(t, 'd');
+    await vi.advanceTimersByTimeAsync(1_100);
+    const last = mod.of('viewers').at(-1) as { count: number; list: { nickname: string }[] };
+    expect(last.list.map((row) => row.nickname)).toEqual(['mod', 'd']);
+    expect(last.count).toBe(2);
+    expect(mod.of('viewers').every((m) => m.count !== 3)).toBe(true);
+    wait.resolve(new Set(['mod']));
+    const c = await joining;
+    await vi.advanceTimersByTimeAsync(1_100);
+    // After admission the person with a block stays out of the list, the count and the leaving.
+    const after = mod.of('viewers').at(-1) as { count: number; list: { nickname: string }[] };
+    expect(after.list.map((row) => row.nickname)).toEqual(['mod', 'd']);
+    c.close();
+    d.close();
+    expect(mod.of('viewer-left')).toEqual([{ type: 'viewer-left', viewerId: selfId(d) }]);
+    expect(host.of('viewer-left')).toHaveLength(2);
+  });
+
+  it('M30 somebody who leaves before they were admitted is no viewer-left for a moderator', async () => {
+    const t = setup();
+    const wait = deferred<Set<string>>();
+    t.live.blockedAmong.mockImplementation(async (id: string) =>
+      id === 'c' ? wait.promise : new Set<string>(),
+    );
+    t.live.moderatorsOf.mockResolvedValue(['mod']);
+    await host4(t);
+    const mod = await viewer4(t, 'mod');
+    const joining = viewer4(t, 'c');
+    await flush();
+    const sockets = (t.gateway as unknown as { connections: Set<{ socket: FakeSocket }> })
+      .connections;
+    [...sockets].at(-1)!.socket.close();
+    wait.resolve(new Set());
+    await joining;
+    await flush();
+    expect(mod.of('viewer-left')).toEqual([]);
+  });
+
+  it('M25 the closed room carries the moderators and who wrote each line, for the report of a comment', async () => {
+    const t = setup();
+    const { mod, a } = await modRoom(t);
+    say(a, { type: 'comment', text: 'Report me' });
+    await flush();
+    const id = String(mod.of('comment')[0]?.id);
+    expect(t.hooks().commentAuthorOf(STREAM, id)).toBe('a');
+    const closed = t.hooks().forceEnd(STREAM, 'ended');
+    expect(closed?.moderators.has('mod')).toBe(true);
+    expect(closed?.authors.get(id)).toBe('a');
+    expect(t.hooks().commentAuthorOf(STREAM, id)).toBeNull();
+  });
+
+  it('H1 a host of protocol 4 removes by commentId; a host below 4 cannot send it', async () => {
+    const t = setup();
+    const host = await host4(t);
+    const a = await viewer4(t, 'a');
+    say(a, { type: 'comment', text: 'Remove me' });
+    await flush();
+    const id = String(host.of('comment')[0]?.id);
+    const old = await t.host(3);
+    say(old, { type: 'kick', commentId: id });
+    await flush();
+    expect(a.closedWith).toBeNull();
+    const modern = await host4(t);
+    say(modern, { type: 'kick', commentId: id, block: true });
+    await flush();
+    expect(a.closedWith).toBe(4003);
+    expect(t.live.blockViewerFromLive).toHaveBeenCalledWith(HOST, 'a', 'a');
   });
 });
