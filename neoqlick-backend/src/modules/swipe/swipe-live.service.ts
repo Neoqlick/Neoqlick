@@ -979,7 +979,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if (!row?.endedAt) throw notFound();
     return {
       duration: Math.max(0, Math.floor((row.endedAt.getTime() - row.startedAt.getTime()) / 1000)),
-      watchers: row.watchers,
+      // The two are counted apart (who connected, and the sockets of the room): never fewer people
+      // than were there at once, also for a Live from before the count or one that failed to count.
+      watchers: Math.max(row.watchers, row.peakViewers),
       peakViewers: row.peakViewers,
       hearts: row.hearts,
       comments: row.comments,

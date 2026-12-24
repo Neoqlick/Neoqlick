@@ -808,6 +808,23 @@ describe('SwipeLiveService: the summary of an ended Live', () => {
     await expect(t.service.summary(HOST, ID)).rejects.toMatchObject({ status: 404 });
   });
 
+  it('never says fewer people than were there at once (a Live from before the count)', async () => {
+    const t = setup();
+    t.repository.summaryOf.mockResolvedValue({
+      startedAt: new Date(0),
+      endedAt: new Date(60_000),
+      watchers: 0,
+      peakViewers: 5,
+      hearts: 0,
+      comments: 0,
+      newMatches: 0,
+    } as never);
+    await expect(t.service.summary(HOST, ID)).resolves.toMatchObject({
+      watchers: 5,
+      peakViewers: 5,
+    });
+  });
+
   it('asks for no standing: a suspended host reads it', async () => {
     const t = setup();
     t.repository.summaryOf.mockResolvedValue({

@@ -7,7 +7,7 @@ import { LiveStudio } from './LiveStudio';
 
 /*
  * What the host reads when their Live ends ("After the Live"): the ordinary ended page at once,
- * the lines under it when they come. The words are the keys, as in the other screen tests.
+ * the lines before its button when they come. The words are the keys, as in the other screen tests.
  */
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, values?: { count?: number }) =>
@@ -195,7 +195,7 @@ describe('every way a Live ends for its host', () => {
       'the team, the connection or another device end it (the room says so)',
       () => say({ type: 'ended' }),
     ],
-  ])('%s: the ordinary page first, then the lines under it', async (_name, end) => {
+  ])('%s: the ordinary page first, then its lines', async (_name, end) => {
     await render();
     await goLive();
     const cameraTrack = (await getUserMedia.mock.results[0]!.value).getTracks()[0];
@@ -214,7 +214,7 @@ describe('every way a Live ends for its host', () => {
     expect(document.activeElement).toBe(title);
 
     await act(async () => release({ ok: true, summary: SUMMARY }));
-    // The lines come in under the button: it is the same element, in the same place.
+    // The button is the same element: the lines come in before it.
     expect(home()).toBe(button);
     expect(host.querySelector('h1')).toBe(title);
     expect(button.textContent).toBe('Swipe.live.summary.done');

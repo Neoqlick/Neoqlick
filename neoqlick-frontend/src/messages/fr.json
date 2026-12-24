@@ -2363,7 +2363,7 @@
         "done": "Terminé",
         "length": "Durée",
         "people": "{count, plural, one {Personne} other {Personnes}}",
-        "nobody": "Personne n'est venu cette fois",
+        "nobody": "Personne n’est venu cette fois",
         "peak": "Maximum en même temps",
         "hearts": "{count, plural, one {Cœur} other {Cœurs}}",
         "comments": "{count, plural, one {Commentaire} other {Commentaires}}",

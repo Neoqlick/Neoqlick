@@ -1516,9 +1516,9 @@ Owner, 2026-12-24: Lives work as in the model app, with no limits of use. This d
 | Number | Source | A restart of the API | Kept |
 |---|---|---|---|
 | How long | `endedAt - startedAt` of the row | Nothing lost | With the Live's row |
-| People who came | The count of `SwipeLiveAttendance` rows of the Live that **really connected**: `eventAt` is not null (a join or a leave event of the SFU was applied to that identity) or `connected` is true (the minute reconcile saw them in the room without a webhook). The host is left out. It is read once, when the Live ends, and written to `watchers` | Attendance is in the database: nothing lost | The number only; the rows go 30 minutes after the end and no list is made of them |
+| People who came | The count of `SwipeLiveAttendance` rows of the Live that **really connected**: `eventAt` is not null (a join or a leave event of the SFU was applied to that identity) or `connected` is true (the minute reconcile saw them in the room without a webhook). The host is left out. It is read once, when the Live ends, and written to `watchers`. What is shown is never below the most at once (a different count, of the room's sockets), which also covers a Live from before the column | Attendance is in the database: nothing lost | The number only; the rows go 30 minutes after the end and no list is made of them |
 | Most at once | `peakViewers`, written while the Live runs | The viewer count is read again from the room at boot; the peak never goes down | With the row |
-| Hearts | Counted in the room's memory: the hearts that reach the host (what each one-second window already adds up) | Never lowered: see "Counters across a restart" | With the row |
+| Hearts | Counted in the room's memory: the hearts that reach the host (what each 300 ms window already adds up) | Never lowered: see "Counters across a restart" | With the row |
 | Comments | Counted in the room's memory: the comments delivered to the room (a comment hidden by a hidden word, a question and a "joined" line are not counted) | The same | With the row |
 | New matches | `SwipeMatch` rows with the host on either side and `createdAt` between `startedAt` and `endedAt`, counted once when the Live ends and written to `newMatches` | Nothing lost | With the row |
 

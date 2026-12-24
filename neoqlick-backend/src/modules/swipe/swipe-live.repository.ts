@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   Prisma,
   SwipeFlashAudience,
@@ -117,12 +117,15 @@ export interface LiveCounts {
 
 export const NO_COUNTS: LiveCounts = { hearts: 0, comments: 0 };
 
+const summaryLogger = new Logger('SwipeLiveSummary');
+
 /**
  * Runs one write of the summary under a savepoint of the ending transaction: if it fails the
  * transaction goes on and the Live still ends (the summary is never worth a Live that cannot end).
  */
 async function guarded(
   tx: Prisma.TransactionClient,
+  what: 'people and matches' | 'hearts and comments',
   write: () => Promise<unknown>,
 ): Promise<boolean> {
   await tx.$executeRaw`SAVEPOINT live_summary`;
@@ -130,8 +133,11 @@ async function guarded(
     await write();
     await tx.$executeRaw`RELEASE SAVEPOINT live_summary`;
     return true;
-  } catch {
+  } catch (error) {
     await tx.$executeRaw`ROLLBACK TO SAVEPOINT live_summary`;
+    // The name only: a database error can carry the values of its query.
+    const name = error instanceof Error ? error.name : 'unknown error';
+    summaryLogger.warn(`A Live ended without its ${what}: ${name}`);
     return false;
   }
 }
@@ -153,6 +159,7 @@ export async function writeEndTally(
 ): Promise<boolean> {
   await guarded(
     tx,
+    'people and matches',
     () => tx.$executeRaw`
       UPDATE swipe_live_streams s SET
         watchers = (
@@ -170,6 +177,7 @@ export async function writeEndTally(
   if (counts.hearts === 0 && counts.comments === 0) return true;
   return guarded(
     tx,
+    'hearts and comments',
     () => tx.$executeRaw`
       UPDATE swipe_live_streams
       SET hearts = hearts + ${counts.hearts}::int, comments = comments + ${counts.comments}::int
