@@ -262,7 +262,7 @@ services:
       - --external-ip=${SITES_SERVER_IP:?set SITES_SERVER_IP in .env}
       - --listening-ip=${SITES_SERVER_IP}
       - --relay-ip=${SITES_SERVER_IP}
-      # The server's own address as a peer: relay-to-relay media (Videochat and Live are relay-only)
+      # The server's own address as a peer: relay-to-relay media (Videochat is relay-only)
       # needs it; allowed-peer-ip wins over the denied ranges. The OUTPUT firewall rule limits what
       # a relay can reach there. No TCP relay to peers (turnserver.conf).
       - --allowed-peer-ip=${SITES_SERVER_IP}
