@@ -185,7 +185,7 @@ test('a camera turned off is off for the viewers, also after a flip, and a remov
 
     await hostPage.getByRole('button', { name: 'Espectadores (1)' }).click();
     await hostPage.getByRole('button', { name: /^Opciones de / }).click();
-    await hostPage.getByRole('button', { name: 'Expulsar', exact: true }).click();
+    await hostPage.getByRole('button', { name: /^Expulsar a / }).click();
     const out = page.getByRole('heading', { name: 'Te han expulsado de este directo.' });
     await expect(out).toBeVisible();
     await page.goto(`/es/live/${id}`);

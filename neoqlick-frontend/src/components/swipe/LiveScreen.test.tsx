@@ -589,9 +589,9 @@ describe('who is watching', () => {
     expect(rows.map((row) => row.querySelector('span')!.textContent)).toEqual(['ana', 'leo']);
 
     // One "…" button opens what else can be done with a person, under their row.
-    expect(byName('studio.kickBlock', rows[1]!)).toBeUndefined();
+    expect(byName('moderator.removeBlockNamed', rows[1]!)).toBeUndefined();
     await press(byName('moderator.optionsFor', rows[1]!));
-    await press(byName('studio.kickBlock', rows[1]!));
+    await press(byName('moderator.removeBlockNamed', rows[1]!));
     expect(FakeSocket.last.sent).toContainEqual({ type: 'kick', viewerId: 'leo', block: true });
     await say({ type: 'viewers', list: [person('ana')] });
     expect(dialog()!.querySelectorAll('li')).toHaveLength(1);

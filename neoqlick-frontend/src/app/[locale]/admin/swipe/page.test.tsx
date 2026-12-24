@@ -15,8 +15,8 @@ vi.mock('@/i18n/locale', () => ({ resolveLocale: (locale: string) => locale }));
 vi.mock('next-intl/server', () => ({
   getTranslations:
     async ({ namespace }: { namespace: string }) =>
-    (key: string) =>
-      `${namespace}.${key}`,
+    (key: string, values?: { host?: string }) =>
+      `${namespace}.${key}${values?.host ? `<${values.host}>` : ''}`,
 }));
 vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
@@ -272,7 +272,8 @@ describe('the report of a Live', () => {
   it('says it is about a comment and marks that line, and says a question was one', async () => {
     api.reports = [live('c2')];
     const out = await render('reports');
-    expect(out).toContain('AdminSwipe.snapshotLiveComment');
+    // It says whose Live it was.
+    expect(out).toContain('AdminSwipe.snapshotLiveComment&lt;host&gt;');
     expect(out.match(/aria-current="true"/g)).toHaveLength(1);
     expect(out).toMatch(/aria-current="true"[^>]*><strong>leo:<\/strong>/);
     expect(out.match(/AdminSwipe\.snapshotQuestion/g)).toHaveLength(1);

@@ -447,6 +447,10 @@ export function LiveStudio({
     setSheet('none');
   };
   /** Escape closes the options of a row before it closes the sheet, and the focus goes back to "…". */
+  // The options go with their row, and do not come back with a person who returns.
+  if (optionsOf !== null && !viewers.some((row) => row.viewerId === optionsOf)) {
+    setOptionsOf(null);
+  }
   const escapeViewers = () => {
     if (optionsOf === null) {
       closeSheet();
@@ -581,7 +585,6 @@ export function LiveStudio({
                           variant="secondary"
                           size="sm"
                           iconOnly
-                          aria-haspopup="true"
                           aria-expanded={open}
                           aria-controls={`live-options-list-${viewer.viewerId}`}
                           aria-label={t('moderator.optionsFor', { name: viewer.nickname })}
@@ -615,6 +618,7 @@ export function LiveStudio({
                           <Button
                             variant="secondary"
                             size="sm"
+                            aria-label={t('moderator.removeNamed', { name: viewer.nickname })}
                             onClick={() => {
                               handleKick(viewer.viewerId, false);
                               setOptionsOf(null);
@@ -625,6 +629,7 @@ export function LiveStudio({
                           <Button
                             variant="danger"
                             size="sm"
+                            aria-label={t('moderator.removeBlockNamed', { name: viewer.nickname })}
                             onClick={() => {
                               handleKick(viewer.viewerId, true);
                               setOptionsOf(null);

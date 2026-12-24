@@ -600,12 +600,19 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       const sheet = hostPage.getByRole('dialog', { name: 'Espectadores (1)' });
       await expect(sheet.getByText(viewer.username)).toBeVisible();
       // One "…" button per person: the removals are under it.
-      await expect(sheet.getByRole('button', { name: 'Expulsar y bloquear' })).toHaveCount(0);
+      const blockButton = sheet.getByRole('button', {
+        name: new RegExp(`^Expulsar y bloquear a ${viewer.username}`),
+      });
+      await expect(blockButton).toHaveCount(0);
       await sheet
         .getByRole('button', { name: new RegExp(`^Opciones de ${viewer.username}`) })
         .click();
-      await expect(sheet.getByRole('button', { name: 'Expulsar y bloquear' })).toBeVisible();
+      await expect(blockButton).toBeVisible();
       await shot(hostPage, 'host-viewers', PHONES[1]!);
+      // The first Escape closes the options and leaves the sheet; the second closes the sheet.
+      await hostPage.keyboard.press('Escape');
+      await expect(blockButton).toHaveCount(0);
+      await expect(sheet).toBeVisible();
       await hostPage.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
       await expect(button).toBeFocused();
@@ -712,6 +719,11 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(
         sheet.getByRole('button', { name: `Quitar a ${mate.username} como moderador` }),
       ).toBeVisible();
+      await hostPage.keyboard.press('Escape');
+      await expect(
+        sheet.getByRole('button', { name: `Quitar a ${mate.username} como moderador` }),
+      ).toHaveCount(0);
+      await expect(sheet).toBeVisible();
       await hostPage.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
       // At most five buttons for a moderator, and the viewers sheet is one of them.

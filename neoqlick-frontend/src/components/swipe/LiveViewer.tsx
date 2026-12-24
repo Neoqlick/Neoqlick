@@ -123,7 +123,24 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   const liveRef = useRef<LiveConnection | null>(null);
   const watchRef = useRef<LiveWatch | null>(null);
-  const chat = useLiveRoom(liveRef, chatUp);
+  /** Tells the question that another action went out, so an error is told apart from its own. */
+  const sentOtherRef = useRef<() => void>(() => undefined);
+  /**
+   * Everything the room's hooks send goes through here: the answer to any of it can be an error,
+   * and an error is the question's only when nothing else was sent after the question. A heart is
+   * never answered with one.
+   */
+  const sender = useRef<LiveConnection | null>({
+    send: (message) => {
+      const sent = liveRef.current?.send(message) ?? false;
+      if (sent && !['question', 'hearts', 'react'].includes(String(message.type))) {
+        sentOtherRef.current();
+      }
+      return sent;
+    },
+    close: () => undefined,
+  });
+  const chat = useLiveRoom(sender, chatUp);
   const { handle: handleRoom, note } = chat;
   const asking = useLiveQuestion({
     ask: chat.ask,
@@ -133,8 +150,11 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       setPanel((now) => (now === 'ask' ? null : now));
     }, [note]),
   });
-  const { handleError: handleQuestionError } = asking;
-  const guestStage = useLiveStage(liveRef);
+  const { handleError: handleQuestionError, cancel: cancelQuestion } = asking;
+  useEffect(() => {
+    sentOtherRef.current = asking.otherSent;
+  }, [asking.otherSent]);
+  const guestStage = useLiveStage(sender);
   const { stage, stageRef, wantRef, leave } = guestStage;
   const { handle: handleStage } = guestStage;
   const tiles = useLiveTiles(() => watchRef.current?.sync());
@@ -152,6 +172,12 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
   const tools = chat.moderator && !guest;
   /** The viewers sheet goes with the tools; every other sheet stays as it was. */
   const panelNow = panel === 'viewers' && !tools ? null : panel;
+  // It goes for good, so that a person named again does not find it open.
+  if (panel === 'viewers' && !tools) setPanel(null);
+  const askOpenRef = useRef(false);
+  useEffect(() => {
+    askOpenRef.current = panelNow === 'ask';
+  });
   const offerShown = stage.you === 'offered' && !sheetOpen && panelNow === null;
   const panelTitle =
     panelNow === 'share'
@@ -229,6 +255,8 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
 
   useEffect(() => {
     function handleMessage(msg: Record<string, unknown>) {
+      // A new room: what was asked of the one before is not answered by this one.
+      if (msg.type === 'ready') cancelQuestion();
       handleRoom(msg);
       const next = handleStage(msg);
       if (msg.type === 'ready' || msg.type === 'guests') onGuests(next.on);
@@ -261,15 +289,22 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         // draft stays. One after the line "Question sent" is said where the room's errors go.
         const mine = handleQuestionError(msg.code);
         if (mine.question) {
-          if (mine.late) setError(tRef.current(questionRefusalKey(String(msg.code))));
+          // Also when its sheet was closed meanwhile: the refusal is said where the room's errors go.
+          if (mine.late || !askOpenRef.current) {
+            setError(tRef.current(questionRefusalKey(String(msg.code))));
+          }
         } else if (msg.code === 'CONTACT_BLOCKED') {
           setError(tRef.current('errors.contactBlocked'));
         } else if (msg.code === 'RATE_LIMIT') {
           setError(tRef.current('errors.rateLimit'));
         } else if (msg.code === 'FORBIDDEN') {
           showGuestError(tRef.current('moderator.refused'));
-        } else if (msg.code === 'VIEWER_GONE' || msg.code === 'COMMENT_GONE') {
+        } else if (msg.code === 'VIEWER_GONE') {
           showGuestError(tRef.current('moderator.gone'));
+        } else if (msg.code === 'COMMENT_GONE') {
+          showGuestError(tRef.current('moderator.commentGone'));
+        } else if (msg.code === 'UNAVAILABLE') {
+          showGuestError(tRef.current('guest.refused'));
         }
       }
       // A moderator's list of who is watching (the host's page keeps its own in the studio).
@@ -340,7 +375,11 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         return at !== null && Date.now() - at < LIVE_OFF_AIR_MS;
       },
       onMessage: handleMessage,
-      onChat: setChatUp,
+      onChat: (up) => {
+        // A question that waits for a refusal cannot get one from a chat that is gone.
+        if (!up) cancelQuestion();
+        setChatUp(up);
+      },
       onMedia: setMedia,
       onEnd: (why) => {
         if (why === 'ended' || why === 'kicked') setEndedAt(Date.now());
@@ -369,14 +408,14 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     tiles.video,
     leaveStage,
     handleQuestionError,
+    cancelQuestion,
   ]);
 
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     const clean = commentText.trim();
-    if (clean && liveRef.current?.send({ type: 'comment', text: clean })) {
-      asking.commentSent();
+    if (clean && sender.current?.send({ type: 'comment', text: clean })) {
       setCommentText('');
     }
   }

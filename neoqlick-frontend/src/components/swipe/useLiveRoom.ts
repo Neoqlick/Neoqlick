@@ -38,6 +38,8 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
   const [lines, setLines] = useState<RoomLine[]>([]);
   const [pinned, setPinned] = useState<PinnedComment | null>(null);
   const [commentsOn, setCommentsOn] = useState(true);
+  /** What the switch was before it was pressed, until the API answers it. */
+  const switching = useRef<boolean | null>(null);
   const [hearts, setHearts] = useState<Heart[]>([]);
   /** The API speaks protocol 4: questions and moderators show only then. */
   const [v4, setV4] = useState(false);
@@ -114,6 +116,7 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
           v2Ref.current = two;
           setV2(two);
           setPinned(two ? parseComment(message.pinned, () => `pin-${++sequence.current}`) : null);
+          switching.current = null;
           setCommentsOn(two ? message.commentsOn !== false : true);
           // Everything of protocol 4 comes back with each `ready`; an older API leaves it all off.
           const four = typeof message.v === 'number' && message.v >= 4;
@@ -148,9 +151,18 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
           break;
         case 'comments':
           if (typeof message.on === 'boolean') setCommentsOn(message.on);
+          switching.current = null;
           break;
         case 'error':
           if (message.code === 'COMMENTS_OFF') setCommentsOn(false);
+          // The API refused the switch: it goes back to how it was.
+          if (
+            (message.code === 'UNAVAILABLE' || message.code === 'FORBIDDEN') &&
+            switching.current !== null
+          ) {
+            setCommentsOn(switching.current);
+          }
+          switching.current = null;
           break;
         // Protocol 4: only an API that said `v: 4` is listened to for these.
         case 'asking':
@@ -228,7 +240,10 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
 
   function toggleComments() {
     const on = !commentsOn;
-    if (send({ type: 'comments', on })) setCommentsOn(on);
+    if (send({ type: 'comments', on })) {
+      switching.current = commentsOn;
+      setCommentsOn(on);
+    }
   }
 
   return {

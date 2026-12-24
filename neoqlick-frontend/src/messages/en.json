@@ -2888,7 +2888,9 @@
         "reportComment": "Report comment",
         "gone": "They are not there any more.",
         "refused": "You can’t do that.",
-        "optionsFor": "Options for {name}"
+        "optionsFor": "Options for {name}",
+        "removeBlockNamed": "Remove and block {name}",
+        "commentGone": "This comment is no longer available."
       }
     },
     "highlights": {
@@ -3017,7 +3019,7 @@
     },
     "snapshotNow": "Now",
     "snapshotLive": "Live",
-    "snapshotLiveComment": "The report is about one comment of this Live, marked below.",
+    "snapshotLiveComment": "The report is about one comment of the Live of {host}, marked below.",
     "snapshotQuestion": "It was a question",
     "snapshotReportedLine": "this comment",
     "ruleTitle": "When in doubt, hide it.",

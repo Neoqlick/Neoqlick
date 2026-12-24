@@ -252,7 +252,9 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                       {report.liveSnapshot.title || t('noTitle')}
                     </p>
                     {report.liveSnapshot.commentId ? (
-                      <p className={styles.muted}>{t('snapshotLiveComment')}</p>
+                      <p className={styles.muted}>
+                        {t('snapshotLiveComment', { host: report.liveSnapshot.hostNickname })}
+                      </p>
                     ) : null}
                     {report.liveSnapshot.transcript.length > 0 ? (
                       <ol className={swipe.transcript}>

@@ -2324,7 +2324,9 @@
         "reportComment": "Signaler le commentaire",
         "gone": "Cette personne n’est plus là.",
         "refused": "Tu ne peux pas faire ça.",
-        "optionsFor": "Options pour {name}"
+        "optionsFor": "Options pour {name}",
+        "removeBlockNamed": "Expulser et bloquer {name}",
+        "commentGone": "Ce commentaire n’est plus disponible."
       }
     },
     "highlights": {

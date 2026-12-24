@@ -1749,6 +1749,46 @@ describe('a Live: its chat, its media and its camera', () => {
       });
     });
 
+    describe('a question that waits for a refusal', () => {
+      async function waiting() {
+        const { ws } = await asViewer();
+        await click(askButton());
+        await typeInto(askField(), 'Mi pregunta');
+        await submit(askField());
+        return ws;
+      }
+
+      it('is not said to be sent when the chat drops meanwhile, and the draft stays', async () => {
+        const ws = await waiting();
+        await act(async () => ws.close(1006));
+        await advance(LIVE_QUESTION_SETTLE_MS * 2);
+        expect(text()).not.toContain('Swipe.live.notes.questionSent');
+        expect(askField().value).toBe('Mi pregunta');
+        expect(askField().readOnly).toBe(false);
+        expect(container.querySelector('dialog [role="alert"]')!.textContent).toBe(
+          'Swipe.live.errors.generic',
+        );
+      });
+
+      it('is not said to be sent when a new room answers meanwhile, and the draft stays', async () => {
+        const ws = await waiting();
+        await say(ws, { type: 'ready', role: 'viewer', selfId: 'v-1', viewerCount: 1, ...V4 });
+        await advance(LIVE_QUESTION_SETTLE_MS * 2);
+        expect(text()).not.toContain('Swipe.live.notes.questionSent');
+        expect(askField().value).toBe('Mi pregunta');
+        expect(askField().readOnly).toBe(false);
+      });
+
+      it('is refused where the room’s errors go when its sheet was closed', async () => {
+        const ws = await waiting();
+        await click(buttonWith('Swipe.live.closeSheet'));
+        expect(text()).not.toContain('Swipe.live.errors.rateLimit');
+        await say(ws, { type: 'error', code: 'RATE_LIMIT' });
+        expect(container.querySelector('dialog')).toBeNull();
+        expect(text()).toContain('Swipe.live.errors.rateLimit');
+      });
+    });
+
     describe('a moderator', () => {
       const MODERATOR = {
         ...V4,
@@ -1762,6 +1802,53 @@ describe('a Live: its chat, its media and its camera', () => {
       };
       const viewersButton = () => buttonWith('Swipe.live.studio.viewersHeading');
       const lastLine = () => container.querySelector('ul[aria-live] li:last-child')!.textContent;
+
+      it('does not take the error of a removal for the question’s', async () => {
+        const { ws } = await asViewer(MODERATOR);
+        await click(askButton());
+        await typeInto(askField(), 'Mi pregunta');
+        await submit(askField());
+        await advance(LIVE_QUESTION_SETTLE_MS);
+        await click(viewersButton());
+        await click(container.querySelector('dialog li button'));
+        expect(sentOf(ws, 'kick')).toHaveLength(1);
+        await say(ws, { type: 'error', code: 'UNAVAILABLE' });
+        // The moderator is told it did not happen; the question is not given back.
+        expect(text()).toContain('Swipe.live.guest.refused');
+        await click(buttonWith('Swipe.live.closeSheet'));
+        await click(askButton());
+        expect(askField().value).toBe('');
+        expect(container.querySelector('dialog [role="alert"]')).toBeNull();
+      });
+
+      it('puts the comments switch back when the API refuses it', async () => {
+        const { ws } = await asViewer(MODERATOR);
+        await click(viewersButton());
+        await click(buttonWith('Swipe.live.studio.commentsOff'));
+        expect(sentOf(ws, 'comments')).toEqual([{ type: 'comments', on: false }]);
+        expect(buttonWith('Swipe.live.studio.commentsOn')).toBeDefined();
+        await say(ws, { type: 'error', code: 'UNAVAILABLE' });
+        expect(buttonWith('Swipe.live.studio.commentsOff')).toBeDefined();
+        expect(buttonWith('Swipe.live.studio.commentsOn')).toBeUndefined();
+        expect(text()).toContain('Swipe.live.guest.refused');
+      });
+
+      it('says a comment that is gone in its own words, not "gone from here"', async () => {
+        const { ws } = await asViewer(MODERATOR);
+        await say(ws, { type: 'error', code: 'COMMENT_GONE' });
+        expect(text()).toContain('Swipe.live.moderator.commentGone');
+        expect(text()).not.toContain('Swipe.live.moderator.gone');
+        await say(ws, { type: 'error', code: 'VIEWER_GONE' });
+        expect(text()).toContain('Swipe.live.moderator.gone');
+      });
+
+      it('does not open the viewers sheet by itself when named again', async () => {
+        const { ws } = await asViewer(MODERATOR);
+        await click(viewersButton());
+        await say(ws, { type: 'moderator-you', on: false });
+        await say(ws, { type: 'moderator-you', on: true });
+        expect(dialog()).toBeNull();
+      });
 
       it('has the viewers button only with the tools, and a plain viewer never has it', async () => {
         await asViewer();
@@ -2108,9 +2195,9 @@ describe('a Live: its chat, its media and its camera', () => {
         await click(viewersButton());
         const rows = [...container.querySelectorAll('dialog li')];
         const naming = (row: Element) =>
-          row.querySelector<HTMLButtonElement>('button[aria-label*="Named"]');
+          row.querySelector<HTMLButtonElement>('button[aria-label$="akeNamed"]');
         const options = (row: Element) =>
-          row.querySelector<HTMLButtonElement>('button[aria-haspopup]');
+          row.querySelector<HTMLButtonElement>('button[aria-expanded]');
         // Closed: the name and one "…" button, nothing else.
         expect(naming(rows[0]!)).toBeNull();
         expect(options(rows[0]!)!.getAttribute('aria-label')).toBe(
@@ -2160,7 +2247,7 @@ describe('a Live: its chat, its media and its camera', () => {
         );
         await click(viewersButton());
         const more = () =>
-          container.querySelector<HTMLButtonElement>('dialog button[aria-haspopup]')!;
+          container.querySelector<HTMLButtonElement>('dialog button[aria-expanded]')!;
         await click(more());
         expect(container.querySelector('dialog [id^="live-options-list"]')).not.toBeNull();
         await act(async () => {
@@ -2179,14 +2266,42 @@ describe('a Live: its chat, its media and its camera', () => {
         expect(dialog()).toBeNull();
       });
 
+      it('names the person in each removal, has no popup claim, and closes the options with their row', async () => {
+        const ws = await hosting(
+          HOST({
+            viewers: [
+              { viewerId: 'p-1', nickname: 'Ana', verified: false, canMod: true, moderator: false },
+            ],
+          }),
+        );
+        await click(viewersButton());
+        const more = () => container.querySelector<HTMLButtonElement>('dialog li [aria-expanded]')!;
+        expect(more().hasAttribute('aria-haspopup')).toBe(false);
+        await click(more());
+        expect(
+          container.querySelector('dialog button[aria-label="Swipe.live.moderator.removeNamed"]'),
+        ).not.toBeNull();
+        expect(
+          container.querySelector(
+            'dialog button[aria-label="Swipe.live.moderator.removeBlockNamed"]',
+          ),
+        ).not.toBeNull();
+        await say(ws, { type: 'viewers', list: [] });
+        await say(ws, {
+          type: 'viewers',
+          list: [{ viewerId: 'p-1', nickname: 'Ana', verified: false, canMod: true }],
+        });
+        expect(more().getAttribute('aria-expanded')).toBe('false');
+      });
+
       it('has no naming with an API of protocol 3, even if the rows carry the flags', async () => {
         await hosting({
           v: 3,
           viewers: [{ viewerId: 'p-1', nickname: 'Ana', verified: false, canMod: true }],
         });
         await click(viewersButton());
-        await click(container.querySelector('dialog button[aria-haspopup]'));
-        expect(container.querySelector('button[aria-label*="Named"]')).toBeNull();
+        await click(container.querySelector('dialog button[aria-expanded]'));
+        expect(container.querySelector('button[aria-label$="akeNamed"]')).toBeNull();
       });
 
       it('says a short word when a naming does not happen', async () => {

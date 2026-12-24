@@ -30,7 +30,7 @@ export function useLiveQuestion({ ask, onSent }: Options) {
   const waiting = useRef<string | null>(null);
   const sentAt = useRef<{ text: string; at: number } | null>(null);
   /** What the page sent last: an error belongs to that. */
-  const last = useRef<'question' | 'comment' | null>(null);
+  const last = useRef<'question' | 'other' | null>(null);
   const onSentRef = useRef(onSent);
   useEffect(() => {
     onSentRef.current = onSent;
@@ -57,9 +57,22 @@ export function useLiveQuestion({ ask, onSent }: Options) {
     }, LIVE_QUESTION_SETTLE_MS);
   }, [ask, draft]);
 
-  /** A comment went out: an error after it is the comment's. */
-  const commentSent = useCallback(() => {
-    last.current = 'comment';
+  /** Any other message that can be answered with an error went out: an error after it is its. */
+  const otherSent = useCallback(() => {
+    last.current = 'other';
+  }, []);
+
+  /**
+   * The chat dropped, or a new `ready` came, while the question waited: the room that was asked is
+   * gone, so nothing is said to be sent. The draft stays, and the sheet says the question did not go.
+   */
+  const cancel = useCallback(() => {
+    if (waiting.current === null) return;
+    clearTimeout(timer.current);
+    waiting.current = null;
+    last.current = null;
+    setSending(false);
+    setRefused('UNREACHABLE');
   }, []);
 
   /**
@@ -96,7 +109,8 @@ export function useLiveQuestion({ ask, onSent }: Options) {
     refused,
     clearRefusal: () => setRefused(null),
     send,
-    commentSent,
+    otherSent,
+    cancel,
     handleError,
   };
 }

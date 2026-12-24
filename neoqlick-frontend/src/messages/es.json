@@ -2888,7 +2888,9 @@
         "reportComment": "Denunciar comentario",
         "gone": "Ya no está aquí.",
         "refused": "No puedes hacer eso.",
-        "optionsFor": "Opciones de {name}"
+        "optionsFor": "Opciones de {name}",
+        "removeBlockNamed": "Expulsar y bloquear a {name}",
+        "commentGone": "Este comentario ya no está disponible."
       }
     },
     "highlights": {
@@ -3017,7 +3019,7 @@
     },
     "snapshotNow": "Ahora",
     "snapshotLive": "Directo",
-    "snapshotLiveComment": "La denuncia es sobre un comentario de este directo, marcado abajo.",
+    "snapshotLiveComment": "La denuncia es sobre un comentario del directo de {host}, marcado abajo.",
     "snapshotQuestion": "Era una pregunta",
     "snapshotReportedLine": "este comentario",
     "ruleTitle": "Ante la duda, oculta.",

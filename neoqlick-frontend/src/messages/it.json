@@ -2324,7 +2324,9 @@
         "reportComment": "Segnala il commento",
         "gone": "Non è più qui.",
         "refused": "Non puoi farlo.",
-        "optionsFor": "Opzioni per {name}"
+        "optionsFor": "Opzioni per {name}",
+        "removeBlockNamed": "Rimuovi e blocca {name}",
+        "commentGone": "Questo commento non è più disponibile."
       }
     },
     "highlights": {

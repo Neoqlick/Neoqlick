@@ -2324,7 +2324,9 @@
         "reportComment": "Kommentar melden",
         "gone": "Diese Person ist nicht mehr da.",
         "refused": "Das geht nicht.",
-        "optionsFor": "Optionen für {name}"
+        "optionsFor": "Optionen für {name}",
+        "removeBlockNamed": "{name} entfernen und blockieren",
+        "commentGone": "Dieser Kommentar ist nicht mehr verfügbar."
       }
     },
     "highlights": {
