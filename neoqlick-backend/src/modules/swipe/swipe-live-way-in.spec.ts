@@ -7,6 +7,7 @@ import type { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { liveVisibility } from './swipe-live.rules.js';
 import type { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
+import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
@@ -124,6 +125,14 @@ function setup(world: World) {
     {} as AdultSafetyService,
     new AdultEvents(),
     { registerEnder: vi.fn() } as unknown as SwipeLiveSfuService,
+    {
+      onBlock: vi.fn(async () => undefined),
+      onStanding: vi.fn(async () => undefined),
+      onKick: vi.fn(async () => undefined),
+      forget: vi.fn(),
+      blockedWithGuest: vi.fn(async () => false),
+      beforeTicket: vi.fn(async () => null),
+    } as unknown as SwipeLiveGuestService,
   );
   return { service, repository };
 }

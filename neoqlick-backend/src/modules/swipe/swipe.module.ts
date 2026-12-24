@@ -28,6 +28,9 @@ import { SwipeFlashAnswerService } from './swipe-flash-answer.service.js';
 import { SfuModule } from '../../common/sfu/sfu.module.js';
 import { SwipeLiveController } from './swipe-live.controller.js';
 import { SwipeLiveGateway } from './swipe-live.gateway.js';
+import { SwipeLiveGuestRepository } from './swipe-live-guest.repository.js';
+import { SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import { SwipeLiveStageService } from './swipe-live-stage.service.js';
 import { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
@@ -86,6 +89,9 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeLiveService,
     SwipeLiveRepository,
     SwipeLiveGateway,
+    SwipeLiveGuestService,
+    SwipeLiveGuestRepository,
+    SwipeLiveStageService,
     SwipeLiveSfuService,
     SwipeLiveSfuRepository,
     SwipeLiveStartService,

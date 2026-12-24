@@ -29,6 +29,7 @@ import {
   LIVE_REPORT_WINDOW_MS,
   LIVE_TICKET_TTL_MS,
   LIVE_IMMEDIATE_END_REASONS,
+  LIVE_PUBLISHING,
   liveVisibility,
   type LiveAttendance,
 } from './swipe-live.rules.js';
@@ -42,6 +43,7 @@ import {
 import type { StartLiveInput } from './swipe-live.schemas.js';
 import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
 import { SFU_SILENCE_MS } from './swipe-live-sfu.rules.js';
+import { SwipeLiveGuestService } from './swipe-live-guest.service.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { LiveAfterReport } from './swipe-emails.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
@@ -50,13 +52,6 @@ import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 const EXPIRE_EVERY_MS = 60_000;
 const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 const OLD_ENDED_MS = 30 * 24 * 60 * 60 * 1000;
-
-/** Live publishing rules: entered with current terms, active, nickname, not suspended, no open MINOR report. */
-const LIVE_PUBLISHING = {
-  what: 'start a Live',
-  needsPhoto: false,
-  noNickname: 'ACCOUNT_INCOMPLETE',
-} as const;
 
 export interface LiveCardView {
   id: string;
@@ -95,6 +90,8 @@ export interface AdminLiveView {
   peakViewers: number;
   startedAt: string;
   reviewedAt: string | null;
+  /** The nicknames of the people on camera now, by slot. */
+  guests: string[];
   host: {
     id: string;
     nickname: string;
@@ -211,6 +208,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly safety: AdultSafetyService,
     private readonly events: AdultEvents,
     private readonly sfu: SwipeLiveSfuService,
+    private readonly guests: SwipeLiveGuestService,
   ) {}
 
   registerRoomHooks(hooks: LiveRoomHooks): void {
@@ -224,9 +222,17 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       }),
       this.events.blocked.subscribe(({ a, b }) => {
         this.hooks?.handleBlock(a, b);
-        this.sfu.onBlock(a, b).catch((error: unknown) => {
-          this.logger.error(`Removing a blocked person from the SFU failed: ${String(error)}`);
-        });
+        // The turns of guests first: a block with a guest takes somebody off camera or out of the room.
+        this.guests
+          .onBlock(a, b)
+          .catch((error: unknown) => {
+            this.logger.error(`Guests after a block failed: ${String(error)}`);
+          })
+          .finally(() => {
+            this.sfu.onBlock(a, b).catch((error: unknown) => {
+              this.logger.error(`Removing a blocked person from the SFU failed: ${String(error)}`);
+            });
+          });
       }),
     );
     // The SFU asks for an end (the host never came, or did not come back) through here.
@@ -308,6 +314,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   /** Closes the room (whatever the database says) and remembers what it held for the reports. */
   private closeStreamRoom(streamId: string, reason: string): void {
     this.revokeTicketsForStream(streamId);
+    this.guests.forget(streamId);
     // K11: an SFU Live's room goes with it (a no-op for the mesh); a lost call is repeated by the sweep.
     this.sfu.closeRoom(streamId).catch((error: unknown) => {
       this.logger.error(`Closing the SFU room of Live ${streamId} failed: ${String(error)}`);
@@ -431,6 +438,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if (event.scope === 'CRUISING') return;
     try {
       this.revokeTicketsOfUser(event.userId);
+      // Off camera first (the turn closes, the line goes out), then out of every SFU room.
+      await this.guests.onStanding(event.userId).catch((error: unknown) => {
+        this.logger.error(`Ending the turns of a person out of standing failed: ${String(error)}`);
+      });
       // K10: out of every SFU room, in whatever role.
       await this.sfu.removeUser(event.userId).catch((error: unknown) => {
         this.logger.error(
@@ -729,7 +740,13 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /** Issues a single-use 30 s WebSocket ticket + TURN credentials for a live room. */
-  async issueTicket(user: AuthUser, id: string, now = new Date()): Promise<LiveTicketView> {
+  async issueTicket(
+    user: AuthUser,
+    id: string,
+    now = new Date(),
+    /** A page that is a guest and is recovering its media or its chat: the turn goes on. */
+    stage = false,
+  ): Promise<LiveTicketView> {
     // A Live on the SFU does not use our TURN or the mesh's relay budget; its rows are asked first.
     const onSfu = await this.sfu.isSfu(id);
     const ice = onSfu ? null : this.iceConfig(user.id, now);
@@ -759,6 +776,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         throw new ForbiddenException('You were removed from this Live stream');
       }
       if (!(await this.visibleTo(user.id, stream, now)).visible) throw notFound();
+      // A block with somebody on camera holds for whoever arrives later, as one with the host does.
+      if (onSfu && (await this.guests.blockedWithGuest(stream.id, user.id))) throw notFound();
     }
 
     // K4 to K8: the SFU token first, so a refusal (capacity, kick, 503) leaves no ticket behind.
@@ -768,7 +787,14 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       if (isHost) {
         livekit = await this.sfu.hostAccess(stream.id, user.id, nickname, now);
       } else {
-        const admitted = await this.sfu.viewerAdmission(stream.id, user.id, now);
+        // Only a person on camera who asks with `stage` keeps the guest's grant and seat.
+        const onStage = await this.guests.beforeTicket(stream.id, user.id, stage);
+        const admitted = await this.sfu.viewerAdmission(
+          stream.id,
+          user.id,
+          now,
+          onStage ?? undefined,
+        );
         livekit = admitted.access;
         firstJoin = admitted.firstJoin;
       }
@@ -832,8 +858,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /** K9: the host removed a viewer of an SFU Live: no new token, out of the room. */
-  kickFromSfu(streamId: string, userId: string): Promise<void> {
-    return this.sfu.kick(streamId, userId);
+  async kickFromSfu(streamId: string, userId: string): Promise<void> {
+    // A guest who is removed is off camera for good, in the same step.
+    await this.guests.onKick(streamId, userId);
+    await this.sfu.kick(streamId, userId);
   }
 
   /** Shared 3-app block invoked when a host kicks and blocks a viewer from the Live room. */
@@ -961,6 +989,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         peakViewers: row.peakViewers,
         startedAt: row.startedAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
+        guests: (row.guests ?? []).map((guest) => guest.user.swipeProfile?.nickname ?? '—'),
         host: {
           id: row.host.id,
           nickname: row.host.swipeProfile?.nickname ?? '—',

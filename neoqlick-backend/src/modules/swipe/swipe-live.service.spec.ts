@@ -11,6 +11,7 @@ import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
+import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 
 /** The SFU is not involved in the mesh rules these specs cover. */
@@ -54,6 +55,14 @@ function setup() {
     {} as AdultSafetyService,
     events,
     sfu,
+    {
+      onBlock: vi.fn(async () => undefined),
+      onStanding: vi.fn(async () => undefined),
+      onKick: vi.fn(async () => undefined),
+      forget: vi.fn(),
+      blockedWithGuest: vi.fn(async () => false),
+      beforeTicket: vi.fn(async () => null),
+    } as unknown as SwipeLiveGuestService,
   );
   const hooks = {
     forceEnd: vi.fn(() => null),
@@ -405,6 +414,14 @@ function budgetSetup(budget: number) {
     {} as AdultSafetyService,
     new AdultEvents(),
     sfu,
+    {
+      onBlock: vi.fn(async () => undefined),
+      onStanding: vi.fn(async () => undefined),
+      onKick: vi.fn(async () => undefined),
+      forget: vi.fn(),
+      blockedWithGuest: vi.fn(async () => false),
+      beforeTicket: vi.fn(async () => null),
+    } as unknown as SwipeLiveGuestService,
   );
   service.registerRoomHooks(t.hooks as LiveRoomHooks);
   return { service, hooks: t.hooks, sfu };

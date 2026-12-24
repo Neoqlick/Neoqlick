@@ -67,6 +67,33 @@ export class SfuCapacityService {
     return decisions !== 'full';
   }
 
+  /**
+   * A live seat changes kind (a viewer goes on camera, a guest goes back to watching): 'full' only
+   * when the new kind takes more and the budget has no room; the seat is untouched then. With
+   * `createIfMissing` a seat that is not live is taken new, else left alone. `db`: the caller's
+   * transaction, see `SfuSeatRepository.changeKind`.
+   */
+  async changeKind(
+    room: string,
+    identity: string,
+    kind: SfuSeatKind,
+    options: { createIfMissing: boolean; db?: Prisma.TransactionClient; now?: Date },
+  ): Promise<'same' | 'change' | 'full' | 'missing'> {
+    const now = options.now ?? new Date();
+    return this.seats.changeKind(
+      {
+        room,
+        identity,
+        kind,
+        now,
+        budget: this.config.sfuBudgetUnits,
+        expiresAt: new Date(now.getTime() + SFU_TOKEN_TTL_SECONDS * 1000 + SFU_SEAT_MARGIN_MS),
+      },
+      { createIfMissing: options.createIfMissing },
+      options.db,
+    );
+  }
+
   joinedCount(room: string) {
     return this.seats.joinedCount(room);
   }

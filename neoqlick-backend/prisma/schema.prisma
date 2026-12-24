@@ -117,6 +117,7 @@ model User {
   swipeAvailability          SwipeAvailability?
   swipeLiveStreams           SwipeLiveStream[]
   swipeLiveAttendance        SwipeLiveAttendance[]
+  swipeLiveGuests            SwipeLiveGuest[]
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -1324,6 +1325,7 @@ model SwipeLiveStream {
 
   host       User                  @relation(fields: [hostId], references: [id], onDelete: Cascade)
   attendance SwipeLiveAttendance[]
+  guests     SwipeLiveGuest[]
 
   @@index([status, startedAt])
   @@index([hostId, status])
@@ -1363,6 +1365,44 @@ model SwipeLiveAttendance {
   @@index([userId])
   @@index([streamId, connected])
   @@map("swipe_live_attendance")
+}
+
+/// Why a guest's turn on camera ended.
+enum SwipeLiveGuestCause {
+  /// The guest pressed "Back to watching".
+  LEFT
+  /// The host put the guest off camera.
+  OFF
+  BLOCKED
+  /// The guest lost their standing.
+  STANDING
+  /// The host removed the guest from the Live.
+  REMOVED
+  /// The guest's media did not come back within 30 seconds.
+  GONE
+  /// The turn could not start (the SFU refused the permission) or could not be kept.
+  REFUSED
+  /// The Live ended.
+  ENDED
+}
+
+/// A turn of a viewer on camera next to the host: who and when, no name, picture or sound. Kept with the Live (30 days after it ends, by cascade) and with the account. At most one open row per person and per slot of a Live: two partial unique indexes on `ended_at IS NULL` are made in the migration (Prisma cannot express them).
+model SwipeLiveGuest {
+  id        String               @id @default(uuid()) @db.Uuid
+  streamId  String               @map("stream_id") @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  /// The lowest free number from 1: the order of the tiles.
+  slot      Int
+  startedAt DateTime             @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt   DateTime?            @map("ended_at") @db.Timestamptz(3)
+  endCause  SwipeLiveGuestCause? @map("end_cause")
+
+  stream SwipeLiveStream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([streamId, endedAt])
+  @@index([userId])
+  @@map("swipe_live_guests")
 }
 
 /// LiveKit webhook events already applied (idempotent by event id); pruned after a day.

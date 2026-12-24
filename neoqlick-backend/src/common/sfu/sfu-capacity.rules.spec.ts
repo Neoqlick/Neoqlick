@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   decideAdmission,
+  decideKindChange,
   SFU_SEAT_SHARE,
   SFU_SEAT_UNITS,
   shareLimit,
@@ -100,5 +101,32 @@ describe('decideAdmission (C1 to C8)', () => {
     const s = state({ vc: 318 });
     expect(decideAdmission(s, 'VIDEOCHAT', BUDGET, NOW)).toBe('full');
     expect(decideAdmission(s, 'LIVE_PUBLISHER', BUDGET, NOW)).toBe('admit');
+  });
+});
+const stateOf = (kind: 'LIVE_VIEWER' | 'LIVE_PUBLISHER', live: number, total = live) => ({
+  current: { kind },
+  usage: { LIVE: live, VIDEOCHAT: total - live },
+  total,
+});
+
+describe('decideKindChange (K1 to K4)', () => {
+  it('K1: the same kind writes nothing', () => {
+    expect(decideKindChange(stateOf('LIVE_VIEWER', 240), 'LIVE_VIEWER', BUDGET)).toBe('same');
+  });
+
+  it('K2: going back to watching is always allowed, even with the budget passed', () => {
+    expect(decideKindChange(stateOf('LIVE_PUBLISHER', 400), 'LIVE_VIEWER', BUDGET)).toBe('change');
+  });
+
+  it('K3: going on camera counts only the difference (4 units for 1)', () => {
+    // 237 used of 240: the viewer's own unit is counted out, 3 more fit.
+    expect(decideKindChange(stateOf('LIVE_VIEWER', 237), 'LIVE_PUBLISHER', BUDGET)).toBe('change');
+  });
+
+  it('K4: going on camera past the share of Live, or past the whole budget, is full', () => {
+    expect(decideKindChange(stateOf('LIVE_VIEWER', 238), 'LIVE_PUBLISHER', BUDGET)).toBe('full');
+    expect(decideKindChange(stateOf('LIVE_VIEWER', 100, 398), 'LIVE_PUBLISHER', BUDGET)).toBe(
+      'full',
+    );
   });
 });

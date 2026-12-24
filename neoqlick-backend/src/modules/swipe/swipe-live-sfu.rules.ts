@@ -34,6 +34,12 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | W18| unknown identity left                               | no-op                                            |
  * | W25| the replaced session of an identity left (host or    | no-op: the newer session is in the room           |
  * |    | viewer: second tab, reconnect)                      |                                                  |
+ * | W26| a guest's identity joined (allowed)                 | attendance connected; the guest's clock of 30 s  |
+ * |    |                                                     | stops                                            |
+ * | W27| a guest's identity left (not replaced)              | attendance not connected; the seat is KEPT and   |
+ * |    |                                                     | the clock of 30 s starts (the turn goes on)      |
+ * | W28| a guest published a track                           | no-op: it is never the host's track (no phase,   |
+ * |    |                                                     | no `hostTrack`, no start notification)           |
  * | W19| host track published, STARTING or HOST_AWAY         | ON_AIR (recording will start here once built)    |
  * | W20| host track published, ON_AIR                        | no-op                                            |
  * | W21| a non-host identity published                       | no-op                                            |
@@ -112,6 +118,8 @@ export interface SfuStreamState {
 export interface SfuAttendanceState {
   kickedAt: Date | null;
   eventAt: Date | null;
+  /** `GUEST` while the person is on camera next to the host. */
+  role?: 'VIEWER' | 'GUEST' | 'MODERATOR';
 }
 
 export interface SfuDecision {
@@ -133,6 +141,8 @@ export interface SfuDecision {
   disconnectAll?: boolean;
   /** The host's own track was published: the Live is on air with a picture (it may be announced). */
   hostTrack?: true;
+  /** A guest's media session joined or left: the turn's clock of 30 seconds stops or starts. */
+  guestMedia?: 'joined' | 'left';
 }
 
 const ignore = (ignored: NonNullable<SfuDecision['ignored']>): SfuDecision => ({ ignored });
@@ -206,7 +216,12 @@ export function decideSfuEvent(
       }
       if (!attendance) return { ...decision, removeIdentity: true };
       if (attendance.kickedAt || !allowed) return { ...decision, removeIdentity: true };
-      return { ...decision, attendance: { connected: true }, stampIdentity: true };
+      return {
+        ...decision,
+        attendance: { connected: true },
+        stampIdentity: true,
+        ...(attendance.role === 'GUEST' ? { guestMedia: 'joined' as const } : {}),
+      };
     }
     case 'participant_left': {
       if (!event.identity) return ignore('noop');
@@ -220,7 +235,12 @@ export function decideSfuEvent(
         };
       }
       if (!attendance) return decision.adopt ? decision : ignore('noop');
-      return { ...decision, attendance: { connected: false }, stampIdentity: true };
+      return {
+        ...decision,
+        attendance: { connected: false },
+        stampIdentity: true,
+        ...(attendance.role === 'GUEST' ? { guestMedia: 'left' as const } : {}),
+      };
     }
     case 'track_published': {
       if (!isHost) return decision.adopt ? decision : ignore('noop');

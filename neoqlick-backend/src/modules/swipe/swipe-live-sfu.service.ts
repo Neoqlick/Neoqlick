@@ -11,7 +11,8 @@ import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
 import { SfuTokenService, type SfuAccess } from '../../common/sfu/sfu-token.service.js';
 import { SfuWebhookService } from '../../common/sfu/sfu-webhook.service.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
+import type { SfuSeatKind, SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
+import { seatKindOf, type GuestCause } from './swipe-live-guest.rules.js';
 import { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveSfuRepository, type ActiveSfuStream } from './swipe-live-sfu.repository.js';
 import {
@@ -31,6 +32,34 @@ type Ender = (
   reason: 'host-never-connected' | 'host-left',
   guard: { phase: SwipeLiveSfuPhase; before: Date },
 ) => Promise<unknown>;
+
+/**
+ * What the stage of a Live (`SwipeLiveGuestService`) lends to the SFU's own work: the webhook and the
+ * minute reconcile ask it, so the guests are never taken for viewers there. Registered once at boot,
+ * as the ender is; without it every person who is not the host is a viewer.
+ */
+export interface SfuGuestHooks {
+  /** The people on camera now: the database's truth. */
+  open(streamId: string): Promise<{ userId: string }[]>;
+  /** A guest's media session joined: the turn's wait of 30 seconds stops. */
+  mediaJoined(streamId: string, userId: string): void;
+  /** A guest's media session left, and no newer one replaced it: the wait of 30 seconds starts. */
+  mediaLeft(streamId: string, userId: string, now: Date): void;
+  /** The room finished or was lost: no guest's media is there; the wait starts for each. */
+  roomLost(streamId: string, now: Date): Promise<void>;
+  /** A person with a block with a guest on camera does not stay in the room. */
+  blockedWithGuest(streamId: string, userId: string): Promise<boolean>;
+  /** Ends a turn (see the one function in the stage); false when there was none. */
+  endTurn(streamId: string, userId: string, cause: GuestCause, now?: Date): Promise<boolean>;
+  /** The minute reconcile: permissions, seats and the wait of 30 seconds, from what the SFU lists. */
+  reconcile(input: {
+    streamId: string;
+    hostIdentity: string | null;
+    participants: { identity: string; canPublish: boolean; tracks: number }[];
+    identityOf: (userId: string) => string | undefined;
+    now: Date;
+  }): Promise<void>;
+}
 
 const unavailable = () =>
   new ServiceUnavailableException({
@@ -58,6 +87,7 @@ export class SwipeLiveSfuService {
   private readonly logger = new Logger(SwipeLiveSfuService.name);
   private ender: Ender | null = null;
   private onAir: ((streamId: string, now: Date) => Promise<void>) | null = null;
+  private guests: SfuGuestHooks | null = null;
   /** The first reconcile, of those in a row until now, that the SFU did not answer. */
   private silentSince: Date | null = null;
 
@@ -76,6 +106,10 @@ export class SwipeLiveSfuService {
 
   registerEnder(ender: Ender): void {
     this.ender = ender;
+  }
+
+  registerGuests(guests: SfuGuestHooks): void {
+    this.guests = guests;
   }
 
   /** Who is told that a Live's host is on air (the start notification); it never rejects. */
@@ -163,11 +197,18 @@ export class SwipeLiveSfuService {
   private token(
     identity: string,
     room: string,
-    grant: 'liveHost' | 'liveViewer',
+    grant: 'liveHost' | 'liveHostWithGuests' | 'liveViewer' | 'liveGuest',
     name?: string,
+    metadata?: string,
   ): Promise<SfuAccess> {
     this.requireSfu();
-    return this.tokens.mint({ identity, room, grant, ...(name ? { name } : {}) });
+    return this.tokens.mint({
+      identity,
+      room,
+      grant,
+      ...(name ? { name } : {}),
+      ...(metadata ? { metadata } : {}),
+    });
   }
 
   /**
@@ -195,12 +236,19 @@ export class SwipeLiveSfuService {
       throw new NotFoundException('Live stream not found');
     }
     if (previous) await this.rooms.removeParticipant(streamId, previous, now);
-    return this.token(identity, streamId, 'liveHost', nickname);
+    // The host hears the guests, and a host who comes back to a Live with guests still does.
+    const withGuests = ((await this.guests?.open(streamId)) ?? []).length > 0;
+    return this.token(identity, streamId, withGuests ? 'liveHostWithGuests' : 'liveHost', nickname);
   }
 
   /** K5 to K8: a viewer's token. Visibility is the caller's; kicks and capacity are decided here. */
   async viewerAccess(streamId: string, userId: string, now = new Date()): Promise<SfuAccess> {
     return (await this.viewerAdmission(streamId, userId, now)).access;
+  }
+
+  /** Whether the person's identity is the Live's host's own (the stage never takes the host's seat). */
+  hostIdentityOf(streamId: string, hostId: string): string {
+    return this.tokens.identity('h', streamId, hostId);
   }
 
   /**
@@ -211,14 +259,17 @@ export class SwipeLiveSfuService {
     streamId: string,
     userId: string,
     now = new Date(),
+    /** A guest recovering its place on camera: the guest's grant and seat, with its tile's name and slot. */
+    stage?: { name: string; slot: number },
   ): Promise<{ access: SfuAccess; firstJoin: boolean }> {
     this.requireSfu();
     const identity = this.tokens.identity('v', streamId, userId);
+    const kind: SfuSeatKind = seatKindOf(stage !== undefined);
     const admitted = await this.repository.admitViewer(
       { streamId, userId, identity, now },
       {
         release: (room, old, db) => this.capacity.release(room, old, now, db),
-        reserve: (db) => this.capacity.reserveAll(streamId, [identity], 'LIVE_VIEWER', now, { db }),
+        reserve: (db) => this.capacity.reserveAll(streamId, [identity], kind, now, { db }),
       },
     );
     if ('gone' in admitted) throw new NotFoundException('Live stream not found');
@@ -228,7 +279,9 @@ export class SwipeLiveSfuService {
     for (const old of admitted.previous)
       await this.rooms.removeParticipant(old.streamId, old.identity, now);
     return {
-      access: await this.token(identity, streamId, 'liveViewer'),
+      access: stage
+        ? await this.token(identity, streamId, 'liveGuest', stage.name, String(stage.slot))
+        : await this.token(identity, streamId, 'liveViewer'),
       firstJoin: admitted.firstJoin === true,
     };
   }
@@ -277,6 +330,13 @@ export class SwipeLiveSfuService {
     }
   }
 
+  /** A person leaves one Live's room (a block with someone on camera): participant removed, seat free. */
+  async expelFromStream(streamId: string, userId: string): Promise<void> {
+    for (const row of await this.repository.attendanceOfUser(userId)) {
+      if (row.streamId === streamId) await this.expel(row);
+    }
+  }
+
   private async expel(row: { streamId: string; identity: string }): Promise<void> {
     await this.rooms.removeParticipant(row.streamId, row.identity);
     await this.capacity.release(row.streamId, row.identity);
@@ -290,17 +350,22 @@ export class SwipeLiveSfuService {
    */
   async handleEvent(event: SfuEvent, now = new Date()): Promise<void> {
     const owner =
-      event.identity && event.kind === 'participant_joined'
+      event.identity && (event.kind === 'participant_joined' || event.kind === 'participant_left')
         ? await this.repository.identityOwner(event.room, event.identity)
         : null;
-    const allowed = owner ? await this.mayStay(owner.userId, owner.hostId, now) : false;
+    // Only a join is judged; a leave needs the owner for a guest's wait (the stage is told).
+    const allowed =
+      owner && event.kind === 'participant_joined'
+        ? await this.mayStay(owner.userId, owner.hostId, event.room, now)
+        : false;
 
     const result = await this.repository.applyEvent(event, now, (stream, attendance) =>
       decideSfuEvent(stream, attendance, allowed, event),
     );
     if (result.duplicate) return;
     const { decision } = result;
-    if (!decision.ignored) await this.syncSeat(event, decision, owner?.userId ?? null, now);
+    if (!decision.ignored) await this.syncSeat(event, decision, owner, now);
+    if (!decision.ignored) await this.tellGuests(event, decision, owner?.userId ?? null, now);
     // Only a published track of the host is on air; a repeat of the event is a duplicate above, and
     // a return from `HOST_AWAY` finds the claim taken.
     if (!decision.ignored && decision.hostTrack) this.announce(event.room, now);
@@ -319,32 +384,65 @@ export class SwipeLiveSfuService {
   private async syncSeat(
     event: SfuEvent,
     decision: SfuDecision,
-    viewerId: string | null,
+    owner: { userId: string; role: string } | null,
     now: Date,
   ): Promise<void> {
     if (decision.disconnectAll) {
+      // A guest's turn goes on for its wait of 30 seconds, but nobody is in a finished room: the
+      // seats are free, and a guest who comes back asks for one again (the ticket's `stage`).
       await this.capacity.releaseRoom(event.room, now);
       return;
     }
     const { identity } = event;
     if (!identity || decision.removeIdentity) return;
     if (event.kind === 'participant_joined') {
-      const kind = viewerId ? 'LIVE_VIEWER' : 'LIVE_PUBLISHER';
+      const guest = owner?.role === 'GUEST';
+      const kind = owner ? seatKindOf(guest) : 'LIVE_PUBLISHER';
       if (await this.capacity.reserve(event.room, identity, kind, now)) {
         await this.capacity.confirmJoined(event.room, identity, seatHeldUntil(now), now);
-      } else if (viewerId) {
+      } else if (guest) {
+        // The turn cannot be kept: the person goes back to watching, in the room they are in.
+        await this.guests?.endTurn(event.room, owner!.userId, 'refused', now);
+      } else if (owner) {
         await this.rooms.removeParticipant(event.room, identity, now);
       }
-    } else if (decision.attendance?.connected === false) {
+    } else if (decision.attendance?.connected === false && decision.guestMedia !== 'left') {
+      // A guest's place is held for the wait of 30 seconds; whoever else leaves frees theirs.
       await this.capacity.release(event.room, identity, now);
     }
   }
 
+  /** A guest's media joined or left, or the room finished: the stage's clock of 30 seconds. */
+  private async tellGuests(
+    event: SfuEvent,
+    decision: SfuDecision,
+    userId: string | null,
+    now: Date,
+  ): Promise<void> {
+    if (!this.guests) return;
+    try {
+      if (decision.disconnectAll) await this.guests.roomLost(event.room, now);
+      else if (userId && decision.guestMedia === 'joined')
+        this.guests.mediaJoined(event.room, userId);
+      else if (userId && decision.guestMedia === 'left')
+        this.guests.mediaLeft(event.room, userId, now);
+    } catch (error) {
+      this.logger.warn(`Guests of Live ${event.room} not told of an event: ${String(error)}`);
+    }
+  }
+
   /** Standing and blocks: whether this person may be in this host's Live now. */
-  private async mayStay(userId: string, hostId: string, now: Date): Promise<boolean> {
+  private async mayStay(
+    userId: string,
+    hostId: string,
+    streamId: string,
+    now: Date,
+  ): Promise<boolean> {
     const people = await this.live.allowedViewers([userId], now);
     if (!people.has(userId)) return false;
-    return !(await this.live.isBlockedBetween(userId, hostId));
+    if (await this.live.isBlockedBetween(userId, hostId)) return false;
+    // A block with somebody on camera: the viewer does not come in (a token made before it).
+    return !(await this.guests?.blockedWithGuest(streamId, userId));
   }
 
   // ---- Sweep and reconcile -----------------------------------------------------------------------
@@ -417,6 +515,7 @@ export class SwipeLiveSfuService {
   private async markAway(row: ActiveSfuStream, now: Date): Promise<boolean> {
     await this.repository.markHostAway(row.id, now);
     await this.capacity.releaseRoom(row.id, now);
+    await this.guests?.roomLost(row.id, now);
     return row.phase !== 'HOST_AWAY';
   }
 
@@ -439,6 +538,19 @@ export class SwipeLiveSfuService {
     const userIds = attendance.filter((a) => identities.has(a.identity)).map((a) => a.userId);
     const people = await this.live.allowedViewers(userIds, now);
     const blocked = await this.live.blockedAmong(row.hostId, userIds);
+    // The people on camera (the database's truth) and who in the room has a block with one of them.
+    const onCamera = (await this.guests?.open(row.id)) ?? [];
+    const guestUserIds = new Set(onCamera.map((guest) => guest.userId));
+    const identityOfUser = new Map(attendance.map((a) => [a.userId, a.identity]));
+    const guestIdentities = new Set(
+      onCamera.flatMap((guest) => identityOfUser.get(guest.userId) ?? []),
+    );
+    const blockedWithGuest = new Set<string>();
+    for (const guest of onCamera) {
+      for (const other of await this.live.blockedAmong(guest.userId, userIds)) {
+        blockedWithGuest.add(other);
+      }
+    }
 
     const stay = new Set<string>();
     for (const participant of participants) {
@@ -449,10 +561,17 @@ export class SwipeLiveSfuService {
         mine !== undefined &&
         mine.kickedAt === null &&
         people.has(mine.userId) &&
-        !blocked.has(mine.userId)
+        !blocked.has(mine.userId) &&
+        !blockedWithGuest.has(mine.userId)
       ) {
         stay.add(identity);
       } else {
+        // A guest who cannot stay ends the turn first: the row, the seat and the lines go with it.
+        if (mine !== undefined && guestUserIds.has(mine.userId)) {
+          const cause =
+            mine.kickedAt !== null ? 'removed' : !people.has(mine.userId) ? 'standing' : 'blocked';
+          await this.guests?.endTurn(row.id, mine.userId, cause, now);
+        }
         // Unknown (overwritten by a second token, or an old host identity), kicked or out of standing.
         await this.rooms.removeParticipant(row.id, identity, now);
       }
@@ -473,6 +592,20 @@ export class SwipeLiveSfuService {
     // The host's track is in the room and nobody was told (a lost webhook is caught here, also when
     // the Live was already on air with a host who had come back with no track).
     if (host && host.tracks.length > 0 && !row.startNotifiedAt) this.announce(row.id, now);
+    // The guests: permissions both ways, the seat's kind and the wait of 30 seconds.
+    await this.guests?.reconcile({
+      streamId: row.id,
+      hostIdentity: row.hostIdentity,
+      participants: participants
+        .filter((p) => p.identity !== row.hostIdentity && stay.has(p.identity))
+        .map((p) => ({
+          identity: p.identity,
+          canPublish: p.permission?.canPublish === true,
+          tracks: p.tracks.length,
+        })),
+      identityOf: (userId) => identityOfUser.get(userId),
+      now,
+    });
     // K15. The host's seat is left alone while they are away: they have the grace to be back.
     const until = seatHeldUntil(now);
     const seats = { room: row.id, listedAt, roomEndsAt: until, now };
@@ -482,7 +615,8 @@ export class SwipeLiveSfuService {
     const without = await this.capacity.renew(row.id, here, until);
     for (const identity of without) {
       // They are in already: with the budget full they stay, and the next round asks again.
-      const kind = identity === host?.identity ? 'LIVE_PUBLISHER' : 'LIVE_VIEWER';
+      const kind =
+        identity === host?.identity ? 'LIVE_PUBLISHER' : seatKindOf(guestIdentities.has(identity));
       if (await this.capacity.reserve(row.id, identity, kind, now)) {
         await this.capacity.confirmJoined(row.id, identity, until, now);
       }

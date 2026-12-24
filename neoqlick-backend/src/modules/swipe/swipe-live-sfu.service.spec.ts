@@ -73,7 +73,7 @@ function setup(over: { configured?: boolean } = {}) {
   const live = {
     allowedViewers: vi.fn(async (ids: string[]) => new Set(ids)),
     isBlockedBetween: vi.fn(async () => false),
-    blockedAmong: vi.fn(async () => new Set<string>()),
+    blockedAmong: vi.fn(async (_id?: string, _ids?: string[]) => new Set<string>()),
   };
   const capacity = {
     reserve: vi.fn(async () => true),
@@ -914,5 +914,182 @@ describe('roomCreatedAt', () => {
     expect(roomCreatedAt({ creationTime: 1_000n, creationTimeMs: 0n }).getTime()).toBe(1_000_000);
     expect(roomCreatedAt({ creationTime: 1_000n }).getTime()).toBe(1_000_000);
     expect(roomCreatedAt(undefined).getTime()).toBe(0);
+  });
+});
+
+function withGuests() {
+  const t = setup();
+  const hooks = {
+    open: vi.fn(async () => [] as { userId: string }[]),
+    mediaJoined: vi.fn(),
+    mediaLeft: vi.fn(),
+    roomLost: vi.fn(async () => undefined),
+    blockedWithGuest: vi.fn(async () => false),
+    endTurn: vi.fn(async () => true),
+    reconcile: vi.fn(async () => undefined),
+  };
+  t.service.registerGuests(hooks);
+  return { ...t, hooks };
+}
+
+const reconcileWith = async (
+  t: ReturnType<typeof withGuests>,
+  participants: { identity: string; tracks: unknown[]; permission?: { canPublish: boolean } }[],
+  onCamera: string[],
+  attendance = [rowOf(VIEWER, 'v_a')],
+) => {
+  const row = stream();
+  t.repository.activeSfuStreams.mockResolvedValue([row]);
+  t.repository.activeSfuStream.mockResolvedValue(row);
+  t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+  t.rooms.listParticipants.mockResolvedValue(participants as never);
+  t.repository.attendanceOfStream.mockResolvedValue(attendance);
+  t.hooks.open.mockResolvedValue(onCamera.map((userId) => ({ userId })));
+  await t.service.reconcile(NOW);
+};
+
+describe('a guest on camera (the webhook and the reconcile)', () => {
+  const guest = { userId: VIEWER, hostId: HOST, role: 'GUEST' };
+
+  it("a guest's media joining takes a publisher's seat and starts nothing but the guest's clock", async () => {
+    const t = withGuests();
+    await deliver(t, {}, { attendance: { connected: true }, guestMedia: 'joined' }, guest);
+    expect(t.capacity.reserve).toHaveBeenCalledWith(ROOM, 'v_a', 'LIVE_PUBLISHER', NOW);
+    expect(t.hooks.mediaJoined).toHaveBeenCalledWith(ROOM, VIEWER);
+  });
+
+  it("a guest's media leaving keeps the seat for the wait and tells the stage", async () => {
+    const t = withGuests();
+    await deliver(
+      t,
+      { event: 'participant_left' },
+      { attendance: { connected: false }, guestMedia: 'left' },
+      guest,
+    );
+    expect(t.capacity.release).not.toHaveBeenCalled();
+    expect(t.hooks.mediaLeft).toHaveBeenCalledWith(ROOM, VIEWER, NOW);
+  });
+
+  it('a guest whose seat cannot be kept ends the turn "refused" and is not removed from the room', async () => {
+    const t = withGuests();
+    t.capacity.reserve.mockResolvedValue(false);
+    await deliver(t, {}, { attendance: { connected: true }, guestMedia: 'joined' }, guest);
+    expect(t.hooks.endTurn).toHaveBeenCalledWith(ROOM, VIEWER, 'refused', NOW);
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+  });
+
+  it("a finished room frees the seats and the stage starts each guest's wait", async () => {
+    const t = withGuests();
+    await deliver(
+      t,
+      { event: 'room_finished', participant: undefined },
+      { disconnectAll: true, phase: 'HOST_AWAY' },
+      null,
+    );
+    expect(t.capacity.releaseRoom).toHaveBeenCalledWith(ROOM, NOW);
+    expect(t.hooks.roomLost).toHaveBeenCalledWith(ROOM, NOW);
+  });
+
+  it("a guest publishing a track is never the host's: no phase change, no start announced (with the real decision)", async () => {
+    const t = withGuests();
+    const onAir = vi.fn(async () => undefined);
+    t.service.registerOnAir(onAir);
+    t.receiver.receive.mockResolvedValue(parsed({ event: 'track_published' }));
+    t.repository.identityOwner.mockResolvedValue(guest);
+    let decided: unknown = null;
+    t.repository.applyEvent.mockImplementation(
+      async (_e: unknown, _n: Date, decide: (...args: unknown[]) => unknown) => {
+        decided = decide(
+          {
+            status: 'LIVE',
+            sfuRoom: ROOM,
+            sfuSid: 'RM_1',
+            sfuSidAt: new Date(900_000),
+            hostIdentity: 'h_host',
+            phase: 'HOST_AWAY',
+            phaseAt: null,
+            eventAt: null,
+          },
+          { kickedAt: null, eventAt: null, role: 'GUEST' },
+        );
+        return { duplicate: false, decision: decided };
+      },
+    );
+    await t.webhook.handle('{}', 'x', NOW);
+    expect(decided).toEqual({ ignored: 'noop' });
+    expect(onAir).not.toHaveBeenCalled();
+    expect(t.hooks.mediaJoined).not.toHaveBeenCalled();
+  });
+
+  it('a person who joins with a block with somebody on camera is removed (a token made before the block)', async () => {
+    const t = withGuests();
+    t.receiver.receive.mockResolvedValue(parsed());
+    t.repository.identityOwner.mockResolvedValue({ userId: 'vic', hostId: HOST });
+    t.hooks.blockedWithGuest.mockResolvedValue(true);
+    let seenAllowed: boolean | null = null;
+    t.repository.applyEvent.mockImplementation(
+      async (_e: unknown, _n: Date, decide: (...args: unknown[]) => unknown) => {
+        const decision = decide(
+          {
+            status: 'LIVE',
+            sfuRoom: ROOM,
+            sfuSid: 'RM_1',
+            sfuSidAt: new Date(900_000),
+            hostIdentity: 'h_host',
+            phase: 'ON_AIR',
+            phaseAt: null,
+            eventAt: null,
+          },
+          { kickedAt: null, eventAt: null, role: 'VIEWER' },
+        ) as { removeIdentity?: boolean };
+        seenAllowed = !decision.removeIdentity;
+        return { duplicate: false, decision };
+      },
+    );
+    await t.webhook.handle('{}', 'x', NOW);
+    expect(seenAllowed).toBe(false);
+    expect(t.hooks.blockedWithGuest).toHaveBeenCalledWith(ROOM, 'vic');
+  });
+
+  it("hands the guest service who is in the room (not the host, not who must leave) and a guest's seat is a publisher's", async () => {
+    const t = withGuests();
+    t.capacity.renew.mockResolvedValue(['h_host', 'v_a']);
+    await reconcileWith(
+      t,
+      [
+        { identity: 'h_host', tracks: [{}] },
+        { identity: 'v_a', tracks: [{}], permission: { canPublish: true } },
+      ],
+      [VIEWER],
+    );
+    expect(t.hooks.reconcile).toHaveBeenCalledTimes(1);
+    const input = (
+      t.hooks.reconcile.mock.calls as unknown as { participants: { identity: string }[] }[][]
+    )[0]![0]!;
+    expect(input.participants.map((p) => p.identity)).toEqual(['v_a']);
+    expect(t.capacity.reserve).toHaveBeenCalledWith(ROOM, 'v_a', 'LIVE_PUBLISHER', NOW);
+  });
+
+  it("a guest with a block with somebody in the room: the one with the block goes, and the guest's turn is not ended for it", async () => {
+    const t = withGuests();
+    t.live.blockedAmong.mockImplementation(async (id?: string) =>
+      id === VIEWER ? new Set(['u-other']) : new Set<string>(),
+    );
+    t.live.allowedViewers.mockResolvedValue(new Set([VIEWER, 'u-other']));
+    await reconcileWith(
+      t,
+      [
+        { identity: 'h_host', tracks: [{}] },
+        { identity: 'v_a', tracks: [{}] },
+        { identity: 'v_other', tracks: [] },
+      ],
+      [VIEWER],
+      [rowOf(VIEWER, 'v_a'), rowOf('u-other', 'v_other')],
+    );
+    const removed = (t.rooms.removeParticipant.mock.calls as unknown as string[][]).map(
+      (c) => c[1],
+    );
+    expect(removed).toContain('v_other');
+    expect(removed).not.toContain('v_a');
   });
 });

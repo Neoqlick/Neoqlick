@@ -116,6 +116,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
     createRoom: vi.fn(),
     deleteRoom: vi.fn(),
     removeParticipant: vi.fn(),
+    updateParticipant: vi.fn(),
     listRooms: vi.fn(),
     listParticipants: vi.fn(),
   };
@@ -304,6 +305,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
     rooms.createRoom.mockResolvedValue({ sid: 'RM_1', creationTime: 1_000n });
     rooms.deleteRoom.mockResolvedValue(undefined);
     rooms.removeParticipant.mockResolvedValue(undefined);
+    rooms.updateParticipant.mockResolvedValue(undefined);
     rooms.listRooms.mockResolvedValue([]);
     rooms.listParticipants.mockResolvedValue([]);
   });

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
+import type { Prisma, SwipeLiveRole, SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 import type { SfuEvent } from '../../common/sfu/sfu-event.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { withDeadlockRetry } from '../adult/pair-lock.js';
@@ -80,13 +80,13 @@ export class SwipeLiveSfuRepository {
   async identityOwner(
     room: string,
     identity: string,
-  ): Promise<{ userId: string; hostId: string } | null> {
+  ): Promise<{ userId: string; hostId: string; role: SwipeLiveRole } | null> {
     if (!isSfuRoomName(room)) return null;
     const row = await this.prisma.swipeLiveAttendance.findUnique({
       where: { streamId_identity: { streamId: room, identity } },
-      select: { userId: true, stream: { select: { hostId: true } } },
+      select: { userId: true, role: true, stream: { select: { hostId: true } } },
     });
-    return row ? { userId: row.userId, hostId: row.stream.hostId } : null;
+    return row ? { userId: row.userId, hostId: row.stream.hostId, role: row.role } : null;
   }
 
   /**
@@ -120,7 +120,7 @@ export class SwipeLiveSfuRepository {
           row && event.identity
             ? await tx.swipeLiveAttendance.findUnique({
                 where: { streamId_identity: { streamId: event.room, identity: event.identity } },
-                select: { kickedAt: true, eventAt: true },
+                select: { kickedAt: true, eventAt: true, role: true },
               })
             : null;
         const decision = decide(row ? toState(row) : null, attendance);

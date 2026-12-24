@@ -100,3 +100,34 @@ describe('SfuTokenService.identity', () => {
     expect(() => service({ key: null }).identity('p', 'ac_1', 'u1')).toThrow(/SFU_IDENTITY_KEY/);
   });
 });
+
+describe('SfuTokenService.mint: guests of a Live', () => {
+  it('a guest publishes camera and microphone, subscribes, is seen, and carries its name and slot', async () => {
+    const { token } = await service().mint({
+      identity: 'v_a',
+      room: 'live',
+      grant: 'liveGuest',
+      name: 'Ana',
+      metadata: '{"slot":2}',
+    });
+    const c = claims(token) as ReturnType<typeof claims> & { metadata?: string };
+    expect(c.name).toBe('Ana');
+    expect(c.metadata).toBe('{"slot":2}');
+    expect(c.video).toMatchObject({
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: false,
+      canPublishSources: ['camera', 'microphone'],
+    });
+    expect(c.video.hidden).toBeFalsy();
+  });
+
+  it('a host with guests on camera subscribes, which a host alone does not', async () => {
+    const { token } = await service().mint({
+      identity: 'h_x',
+      room: 'live',
+      grant: 'liveHostWithGuests',
+    });
+    expect(claims(token).video).toMatchObject({ canPublish: true, canSubscribe: true });
+  });
+});

@@ -85,3 +85,31 @@ describe('SfuCapacityService.reserveAll', () => {
     ).toBe(true);
   });
 });
+
+describe('SfuCapacityService.changeKind', () => {
+  it('asks the repository with the budget and the seat expiry, and passes its answer on', async () => {
+    const seats = { changeKind: vi.fn(async () => 'full' as const) };
+    const service = new SfuCapacityService(
+      { sfuBudgetUnits: 200 } as unknown as AppConfigService,
+      seats as unknown as SfuSeatRepository,
+    );
+    expect(
+      await service.changeKind('room', 'v_a', 'LIVE_PUBLISHER', {
+        createIfMissing: true,
+        now: NOW,
+      }),
+    ).toBe('full');
+    expect(seats.changeKind).toHaveBeenCalledWith(
+      {
+        room: 'room',
+        identity: 'v_a',
+        kind: 'LIVE_PUBLISHER',
+        now: NOW,
+        budget: 200,
+        expiresAt: new Date(NOW.getTime() + 150_000),
+      },
+      { createIfMissing: true },
+      undefined,
+    );
+  });
+});
