@@ -119,6 +119,8 @@ model User {
   swipeLiveAttendance        SwipeLiveAttendance[]
   swipeLiveGuests            SwipeLiveGuest[]
   swipeLiveHiddenWords       SwipeLiveHiddenWord[]
+  swipeLiveSchedules         SwipeLiveSchedule[]
+  swipeLiveReminders         SwipeLiveReminder[]
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -1337,6 +1339,8 @@ model SwipeLiveStream {
   guests     SwipeLiveGuest[]
   /// The chat messages that share this Live.
   shares     SwipeMessage[]
+  /// The schedule this Live announced (linked when it went on air, deleted when its round ends).
+  schedules  SwipeLiveSchedule[]
 
   @@index([status, startedAt])
   @@index([hostId, status])
@@ -1431,6 +1435,39 @@ model SwipeLiveHiddenWord {
 
   @@unique([userId, key])
   @@map("swipe_live_hidden_words")
+}
+
+/// A card for a Live to come: a title and an instant. No Live exists until the host starts; a start
+/// links the host's nearest one (`liveId`) and its round deletes it. Upcoming means `liveId IS NULL`.
+model SwipeLiveSchedule {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  hostId    String   @map("host_id") @db.Uuid
+  title     String   @default("") @db.VarChar(80)
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
+  liveId    String?  @map("live_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  host      User                 @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  live      SwipeLiveStream?     @relation(fields: [liveId], references: [id], onDelete: SetNull)
+  reminders SwipeLiveReminder[]
+
+  @@index([startsAt, id])
+  @@index([liveId])
+  @@map("swipe_live_schedules")
+}
+
+/// A person who asked to be told when a schedule's Live goes on air. The host never sees these rows.
+model SwipeLiveReminder {
+  scheduleId String   @map("schedule_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  schedule SwipeLiveSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, userId])
+  @@index([userId])
+  @@map("swipe_live_reminders")
 }
 
 /// LiveKit webhook events already applied (idempotent by event id); pruned after a day.

@@ -2337,6 +2337,27 @@
         "ended": "Ensaio encerrado",
         "end": "Encerrar o ensaio",
         "goLive": "Entrar ao vivo"
+      },
+      "schedule": {
+        "title": "Agendar uma Live",
+        "schedule": "Agendar",
+        "save": "Salvar",
+        "change": "Alterar",
+        "comingUp": "Em breve",
+        "startingSoon": "Começando em breve",
+        "remindMe": "Me lembrar",
+        "reminderOn": "Lembrete ativado",
+        "remindNamed": "Me lembrar: {name}, {time}",
+        "optionsNamed": "Opções de {time}",
+        "changeNamed": "Alterar {time}",
+        "cancelNamed": "Cancelar a Live de {time}",
+        "when": "Data e hora",
+        "storedAs": "Será salvo como {time}",
+        "timeRange": "Escolha um horário entre 5 minutos e um ano à frente",
+        "gone": "Esta Live já começou ou não existe mais.",
+        "cancelLive": "Cancelar a Live",
+        "back": "Voltar",
+        "changeTitle": "Alterar a Live"
       }
     },
     "highlights": {

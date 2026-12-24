@@ -21,6 +21,7 @@ describe('where an entry of the notification centre leads', () => {
   it.each([
     [entry('SWIPE', 'MESSAGE', { matchId: ID }), `/matches/${ID}`],
     [entry('SWIPE', 'LIVE_STARTED', { liveId: ID }), `/live/${ID}`],
+    [entry('SWIPE', 'LIVE_REMINDER', { liveId: ID }), `/live/${ID}`],
     [entry('CRUISING', 'MESSAGE', { conversationId: ID }), `/messages/${ID}`],
     [entry('CRUISING', 'WINK'), '/notifications?view=winks'],
     [entry('VIDEOCHAT', 'WAITING'), '/room'],

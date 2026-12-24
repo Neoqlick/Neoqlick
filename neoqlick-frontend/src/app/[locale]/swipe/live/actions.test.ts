@@ -11,6 +11,12 @@ const api = vi.hoisted(() => ({
   reportSwipe: vi.fn(),
   listSwipeMatches: vi.fn(),
   shareLiveInChat: vi.fn(),
+  createLiveSchedule: vi.fn(),
+  listMyLiveSchedules: vi.fn(),
+  updateLiveSchedule: vi.fn(),
+  deleteLiveSchedule: vi.fn(),
+  listLiveScheduleCards: vi.fn(),
+  setLiveReminder: vi.fn(),
 }));
 vi.mock('@/lib/api/swipe-social', () => api);
 vi.mock('@/lib/api/swipe', async (original) => ({
@@ -28,14 +34,20 @@ vi.mock('next-intl/server', () => ({
 }));
 
 import {
+  createScheduleAction,
+  deleteScheduleAction,
   endLiveAction,
   goLiveAction,
   liveCardAction,
   liveTicketAction,
+  mySchedulesAction,
+  reminderAction,
   reportLiveAction,
+  scheduleCardsAction,
   shareLiveAction,
   shareTargetsAction,
   startLiveAction,
+  updateScheduleAction,
 } from './actions';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -381,5 +393,134 @@ describe('a practice', () => {
     api.getLiveStream.mockRejectedValueOnce(new ApiError(500));
     expect(await liveCardAction(ID)).toEqual({ ok: false, gone: false });
     expect(await liveCardAction('x')).toEqual({ ok: false, gone: true });
+  });
+});
+
+describe('Scheduled Live Server Actions', () => {
+  const at = '2027-01-10T20:00:00.000Z';
+
+  it('create sends the title trimmed and the instant, and answers the saved one', async () => {
+    api.createLiveSchedule.mockResolvedValue({ id: ID, title: 'Hola', startsAt: at });
+    expect(await createScheduleAction('en', { title: '  Hola ', startsAt: at })).toEqual({
+      ok: true,
+      item: { id: ID, title: 'Hola', startsAt: at },
+    });
+    expect(api.createLiveSchedule).toHaveBeenCalledWith({ title: 'Hola', startsAt: at });
+  });
+
+  it('create leaves the title out when it is empty', async () => {
+    api.createLiveSchedule.mockResolvedValue({ id: ID, title: '', startsAt: at });
+    await createScheduleAction('en', { title: '   ', startsAt: at });
+    expect(api.createLiveSchedule).toHaveBeenCalledWith({ startsAt: at });
+  });
+
+  it.each([null, 'x', 5, {}, { startsAt: 'not a time' }, { startsAt: at, title: 5 }])(
+    'create(%j) answers on the time or the title and calls nothing',
+    async (bad) => {
+      const result = await createScheduleAction('en', bad);
+      expect(result.ok).toBe(false);
+      expect(api.createLiveSchedule).not.toHaveBeenCalled();
+    },
+  );
+
+  it('create tells the field that the API refused, and the start’s own refusals', async () => {
+    api.createLiveSchedule.mockRejectedValueOnce(
+      new ApiError(400, { errors: [{ path: 'startsAt', message: 'x' }] }),
+    );
+    expect(await createScheduleAction('en', { startsAt: at })).toEqual({
+      ok: false,
+      field: 'startsAt',
+      message: 'Swipe.live.schedule.timeRange',
+    });
+    api.createLiveSchedule.mockRejectedValueOnce(
+      new ApiError(400, { errors: [{ path: 'title', message: 'x' }] }),
+    );
+    expect(await createScheduleAction('en', { startsAt: at })).toMatchObject({
+      field: 'title',
+      message: 'Swipe.live.errors.titleForbidden',
+    });
+    api.createLiveSchedule.mockRejectedValueOnce(new ApiError(403));
+    expect(await createScheduleAction('en', { startsAt: at })).toMatchObject({
+      message: 'Swipe.live.errors.cannotStart',
+    });
+    api.createLiveSchedule.mockRejectedValueOnce(new ApiError(500));
+    expect(await createScheduleAction('en', { startsAt: at })).toMatchObject({
+      message: 'Swipe.live.errors.generic',
+    });
+  });
+
+  it('create answers a message, never a rejection, when the network drops', async () => {
+    api.createLiveSchedule.mockRejectedValue(new TypeError('fetch failed'));
+    expect(await createScheduleAction('en', { startsAt: at })).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.generic',
+    });
+  });
+
+  it('update says the schedule is gone on a 404 (already started)', async () => {
+    api.updateLiveSchedule.mockRejectedValue(new ApiError(404));
+    expect(await updateScheduleAction('en', ID, { title: 'x', startsAt: at })).toEqual({
+      ok: false,
+      gone: true,
+      message: 'Swipe.live.schedule.gone',
+    });
+    expect(await updateScheduleAction('en', 'not-an-id', { startsAt: at })).toMatchObject({
+      gone: true,
+    });
+  });
+
+  it('update sends the time only when it is given, so a title alone can be saved at any moment', async () => {
+    api.updateLiveSchedule.mockResolvedValue({ id: ID, title: 'x', startsAt: at });
+    await updateScheduleAction('en', ID, { title: 'x' });
+    expect(api.updateLiveSchedule).toHaveBeenCalledWith(ID, { title: 'x' });
+    expect(await updateScheduleAction('en', ID, { startsAt: 'nope' })).toMatchObject({
+      ok: false,
+      field: 'startsAt',
+    });
+  });
+
+  it('update sends an empty title so that it can be cleared', async () => {
+    api.updateLiveSchedule.mockResolvedValue({ id: ID, title: '', startsAt: at });
+    await updateScheduleAction('en', ID, { title: '', startsAt: at });
+    expect(api.updateLiveSchedule).toHaveBeenCalledWith(ID, { title: '', startsAt: at });
+  });
+
+  it('delete and the lists answer ok false, not a rejection, when the network drops', async () => {
+    api.deleteLiveSchedule.mockRejectedValue(new TypeError('fetch failed'));
+    api.listMyLiveSchedules.mockRejectedValue(new TypeError('fetch failed'));
+    api.listLiveScheduleCards.mockRejectedValue(new TypeError('fetch failed'));
+    expect(await deleteScheduleAction(ID)).toEqual({ ok: false });
+    expect(await mySchedulesAction()).toEqual({ ok: false });
+    expect(await scheduleCardsAction('c1')).toEqual({ ok: false });
+  });
+
+  it('delete asks for nothing when the id is not one', async () => {
+    expect(await deleteScheduleAction('x')).toEqual({ ok: false });
+    expect(api.deleteLiveSchedule).not.toHaveBeenCalled();
+  });
+
+  it('the lists pass a cursor through, and refuse one that is not a cursor', async () => {
+    api.listLiveScheduleCards.mockResolvedValue({ items: [], next: null });
+    expect(await scheduleCardsAction('2027-01-10T20:00:00.000Z_' + ID)).toEqual({
+      ok: true,
+      items: [],
+      next: null,
+    });
+    expect(api.listLiveScheduleCards).toHaveBeenCalledWith('2027-01-10T20:00:00.000Z_' + ID);
+    expect(await scheduleCardsAction('../../x?y')).toEqual({ ok: false });
+    expect(await mySchedulesAction({})).toEqual({ ok: false });
+  });
+
+  it('a reminder is asked and taken back, and a 404 says the card is gone', async () => {
+    api.setLiveReminder.mockResolvedValue(undefined);
+    expect(await reminderAction(ID, true)).toEqual({ ok: true });
+    expect(api.setLiveReminder).toHaveBeenCalledWith(ID, true);
+    expect(await reminderAction(ID, false)).toEqual({ ok: true });
+    expect(api.setLiveReminder).toHaveBeenLastCalledWith(ID, false);
+    api.setLiveReminder.mockRejectedValueOnce(new ApiError(404));
+    expect(await reminderAction(ID, true)).toEqual({ ok: false, gone: true });
+    api.setLiveReminder.mockRejectedValueOnce(new TypeError('fetch failed'));
+    expect(await reminderAction(ID, true)).toEqual({ ok: false, gone: false });
+    expect(await reminderAction('x', true)).toEqual({ ok: false, gone: false });
   });
 });

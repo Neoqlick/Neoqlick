@@ -501,6 +501,9 @@ describe('who reads a practice', () => {
 
   it('the list says that this API has practices, and is otherwise as it was', async () => {
     const t = setup();
-    expect(await t.service.list(user, NOW)).toEqual({ items: [], can: { practice: true } });
+    expect(await t.service.list(user, NOW)).toEqual({
+      items: [],
+      can: { practice: true, schedule: true },
+    });
   });
 });

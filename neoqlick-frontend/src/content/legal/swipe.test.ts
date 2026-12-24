@@ -289,3 +289,41 @@ describe('A practice in Swipe’s texts', () => {
     },
   );
 });
+
+describe('A scheduled Live in Swipe’s texts', () => {
+  const rules = {
+    en: '- A host may schedule a Live and people may ask to be reminded: the title, the time and the people who asked are kept only until the Live starts or, at the latest, an hour after its time, and the host is not told who asked.',
+    es: '- Quien emite puede programar un directo y las personas pueden pedir que se les avise: el título, la hora y quienes lo pidieron se guardan solo hasta que el directo empieza o, como máximo, una hora después de su hora, y a quien emite no se le dice quién lo pidió.',
+    fr: '- Une personne qui diffuse peut programmer un direct et les gens peuvent demander à être prévenus : le titre, l’heure et les personnes qui l’ont demandé ne sont conservés que jusqu’au début du direct ou, au plus tard, une heure après son heure, et la personne qui diffuse ne sait pas qui l’a demandé.',
+    de: '- Wer überträgt, kann ein Live planen, und andere können sich erinnern lassen: Titel, Zeit und die Personen, die es wollten, werden nur bis zum Beginn des Lives oder spätestens eine Stunde nach seiner Zeit gespeichert, und die übertragende Person erfährt nicht, wer es wollte.',
+    it: '- Chi trasmette può programmare una diretta e le persone possono chiedere di essere avvisate: il titolo, l’orario e le persone che lo hanno chiesto vengono conservati solo fino all’inizio della diretta o, al massimo, un’ora dopo il suo orario, e chi trasmette non sa chi lo ha chiesto.',
+    pt: '- Quem emite pode agendar um direto e as pessoas podem pedir para ser avisadas: o título, a hora e as pessoas que o pediram ficam guardados só até o direto começar ou, no máximo, uma hora depois da sua hora, e quem emite não sabe quem o pediu.',
+    'pt-br':
+      '- Quem transmite pode agendar uma Live e as pessoas podem pedir para ser avisadas: o título, o horário e as pessoas que pediram ficam guardados só até a Live começar ou, no máximo, uma hora depois do seu horário, e quem transmite não sabe quem pediu.',
+  } as const;
+  const privacy = {
+    en: '- **Scheduled Lives:** the title, the time and the people who asked to be reminded are kept only until the Live starts or, at the latest, an hour after its time; the host is not told who asked. They are not in your download once gone.',
+    es: '- **Directos programados:** el título, la hora y las personas que pidieron aviso se guardan solo hasta que el directo empieza o, como máximo, una hora después de su hora; a quien emite no se le dice quién lo pidió. Una vez pasado, no está en tu descarga.',
+    fr: '- **Directs programmés :** le titre, l’heure et les personnes qui ont demandé un rappel ne sont conservés que jusqu’au début du direct ou, au plus tard, une heure après son heure ; la personne qui diffuse ne sait pas qui l’a demandé. Une fois passé, il n’est plus dans ton téléchargement.',
+    de: '- **Geplante Lives:** Titel, Zeit und die Personen, die eine Erinnerung wollten, werden nur bis zum Beginn des Lives oder spätestens eine Stunde nach seiner Zeit gespeichert; die übertragende Person erfährt nicht, wer es wollte. Danach sind sie nicht mehr in deinem Datenexport.',
+    it: '- **Dirette programmate:** il titolo, l’orario e le persone che hanno chiesto un promemoria vengono conservati solo fino all’inizio della diretta o, al massimo, un’ora dopo il suo orario; chi trasmette non sa chi lo ha chiesto. Una volta passata, non è più nel tuo download.',
+    pt: '- **Diretos agendados:** o título, a hora e as pessoas que pediram lembrete ficam guardados só até o direto começar ou, no máximo, uma hora depois da sua hora; quem emite não sabe quem o pediu. Depois disso, já não constam dos dados que descarregas.',
+    'pt-br':
+      '- **Lives agendadas:** o título, o horário e as pessoas que pediram lembrete ficam guardados só até a Live começar ou, no máximo, uma hora depois do seu horário; quem transmite não sabe quem pediu. Depois disso, não estão mais no seu download.',
+  } as const;
+
+  it.each(Object.keys(rules) as (keyof typeof rules)[])(
+    'says in %s, once in the rules (under Lives) and once in the privacy text, that a scheduled Live and its reminders are kept only until it starts, and the host is not told who asked',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      expect(terms.split(rules[locale])).toHaveLength(2);
+      expect(policy.split(privacy[locale])).toHaveLength(2);
+      expect(terms).not.toContain(privacy[locale]);
+      expect(policy).not.toContain(rules[locale]);
+      const before = terms.slice(0, terms.indexOf(rules[locale]));
+      const heading = before.slice(before.lastIndexOf('\n## ') + 1).split('\n')[0];
+      expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);
+    },
+  );
+});

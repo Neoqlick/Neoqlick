@@ -79,8 +79,8 @@ export interface LiveCardView {
 /** The Lives list: the cards, and what this API can do for the page. */
 export interface LiveListView {
   items: LiveCardView[];
-  /** A page that does not read this does not draw "Practice". */
-  can: { practice: true };
+  /** A page that does not read this draws no "Practice" and no card or "Schedule a Live". */
+  can: { practice: true; schedule: true };
 }
 
 /** What a chat's card says of a shared Live to the person who reads it (the states are in `swipe-live-share.rules.ts`). */
@@ -799,7 +799,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       if (a.fromMatch !== b.fromMatch) return a.fromMatch ? -1 : 1;
       return b.viewerCount - a.viewerCount;
     });
-    return { items: cards, can: { practice: true } };
+    return { items: cards, can: { practice: true, schedule: true } };
   }
 
   async getOne(user: AuthUser, id: string, now = new Date()): Promise<LiveCardView> {

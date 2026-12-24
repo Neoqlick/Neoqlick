@@ -163,6 +163,8 @@ export class AccountRepository {
       swipeLiveGuestTurns,
       swipeLiveHiddenWords,
       swipeLiveModerator,
+      swipeLiveSchedules,
+      swipeLiveReminders,
       swipeArchive,
       swipeHighlights,
       centreEntries,
@@ -600,6 +602,18 @@ export class AccountRepository {
         orderBy: [{ moderatorAt: 'asc' }, { streamId: 'asc' }],
         select: { streamId: true, moderatorAt: true },
       }),
+      // The cards of Lives to come that the person made (their own text and time).
+      p.swipeLiveSchedule.findMany({
+        where: { hostId: userId, liveId: null },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        select: { title: true, startsAt: true },
+      }),
+      // The reminders the person asked: when, and the Live's time; never whose Live it is.
+      p.swipeLiveReminder.findMany({
+        where: { userId, schedule: { liveId: null } },
+        orderBy: [{ createdAt: 'asc' }, { scheduleId: 'asc' }],
+        select: { createdAt: true, schedule: { select: { startsAt: true } } },
+      }),
       // The archive: the person's own ended Flashes they keep, never a file or another
       // person's id, with the names of the Destacados each is in.
       p.swipeFlash.findMany({
@@ -755,6 +769,8 @@ export class AccountRepository {
         swipeLiveGuestTurns.length > 0 ||
         swipeLiveHiddenWords.length > 0 ||
         swipeLiveModerator.length > 0 ||
+        swipeLiveSchedules.length > 0 ||
+        swipeLiveReminders.length > 0 ||
         swipeArchive.length > 0 ||
         swipeHighlights.length > 0
           ? {
@@ -786,6 +802,14 @@ export class AccountRepository {
               liveModerator: swipeLiveModerator.map((row) => ({
                 liveId: row.streamId,
                 date: row.moderatorAt,
+              })),
+              liveSchedules: swipeLiveSchedules.map((row) => ({
+                title: row.title,
+                startsAt: row.startsAt,
+              })),
+              liveReminders: swipeLiveReminders.map((row) => ({
+                askedAt: row.createdAt,
+                startsAt: row.schedule.startsAt,
               })),
               archive: swipeArchive.map(
                 ({

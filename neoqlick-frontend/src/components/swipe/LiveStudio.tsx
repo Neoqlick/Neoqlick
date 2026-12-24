@@ -38,6 +38,7 @@ import {
 } from './LiveRoomParts';
 import { parseViewerRows, type ViewerRow } from '@/lib/live-room';
 import { LiveQuestionList } from './LiveQuestionParts';
+import { LiveScheduleSheet, type ScheduleApi } from './LiveScheduleSheet';
 import { LiveShareSheet } from './LiveShareSheet';
 import { LiveRequestLine, LiveTiles } from './LiveStageParts';
 import { useLiveCamera } from './useLiveCamera';
@@ -56,6 +57,8 @@ type LiveStudioProps = {
   existingStream?: LiveCard | null;
   /** The API takes a practice: without it neither "More" nor "Practice" is drawn. */
   canPractice?: boolean;
+  /** The API takes scheduled Lives (and the page gives their routes): "Schedule a Live". */
+  scheduleApi?: ScheduleApi;
   startAction: (
     locale: string,
     input: { title?: string; fallbackTitle?: string; practice?: boolean },
@@ -85,6 +88,7 @@ export function LiveStudio({
   blur,
   existingStream = null,
   canPractice = false,
+  scheduleApi,
   startAction,
   endAction,
   ticketAction,
@@ -110,7 +114,15 @@ export function LiveStudio({
   };
   /** What ended was a practice: its words, not the Live's. */
   const [endedPractice, setEndedPractice] = useState(false);
-  const [setupSheet, setSetupSheet] = useState<'none' | 'more'>('none');
+  const [setupSheet, setSetupSheet] = useState<'none' | 'more' | 'schedule'>('none');
+  // "Schedule a Live" opens from inside "More", which it replaces: when it closes, the focus goes
+  // to the button that opened "More", not to the room.
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const wasScheduling = useRef(false);
+  useEffect(() => {
+    if (setupSheet === 'none' && wasScheduling.current) moreRef.current?.focus();
+    wasScheduling.current = setupSheet === 'schedule';
+  }, [setupSheet]);
   const practising = stream !== null && phase !== 'live';
   const [chatUp, setChatUp] = useState(true);
   const [media, setMedia] = useState<LiveMediaState | 'connecting'>('connecting');
@@ -477,21 +489,36 @@ export function LiveStudio({
   if (!stream) {
     // Off here is only a camera that was lost: nobody goes live in the dark without knowing.
     const missing = !camera.ready || camera.camOff;
+    /** "More" is there only for what the API takes: with nothing in it, it is not drawn. */
+    const hasMore = canPractice || Boolean(scheduleApi);
     return (
       <LiveLayer
         labelledBy="live-setup-title"
         step="setup"
         sheet={
-          setupSheet === 'more' && canPractice ? (
+          setupSheet === 'schedule' && scheduleApi ? (
+            <LiveScheduleSheet
+              locale={locale}
+              api={scheduleApi}
+              onClose={() => setSetupSheet('none')}
+            />
+          ) : setupSheet === 'more' && hasMore ? (
             <LiveSheet title={t('practice.more')} onClose={() => setSetupSheet('none')}>
               <div className={room.sheetActions}>
-                <Button
-                  variant="secondary"
-                  disabled={pending || missing || camera.switching}
-                  onClick={() => begin(true)}
-                >
-                  {t('practice.start')}
-                </Button>
+                {canPractice ? (
+                  <Button
+                    variant="secondary"
+                    disabled={pending || missing || camera.switching}
+                    onClick={() => begin(true)}
+                  >
+                    {t('practice.start')}
+                  </Button>
+                ) : null}
+                {scheduleApi ? (
+                  <Button variant="secondary" onClick={() => setSetupSheet('schedule')}>
+                    {t('schedule.title')}
+                  </Button>
+                ) : null}
               </div>
             </LiveSheet>
           ) : undefined
@@ -540,8 +567,9 @@ export function LiveStudio({
               <Icon name="flip" size="lg" />
             </Button>
           ) : null}
-          {canPractice ? (
+          {hasMore ? (
             <Button
+              ref={moreRef}
               variant="secondary"
               size="sm"
               onDark

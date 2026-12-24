@@ -27,6 +27,9 @@ import { SwipeFlashAnswerRepository } from './swipe-flash-answer.repository.js';
 import { SwipeFlashAnswerService } from './swipe-flash-answer.service.js';
 import { SfuModule } from '../../common/sfu/sfu.module.js';
 import { SwipeLiveController } from './swipe-live.controller.js';
+import { SwipeLiveScheduleController } from './swipe-live-schedule.controller.js';
+import { SwipeLiveScheduleRepository } from './swipe-live-schedule.repository.js';
+import { SwipeLiveScheduleService } from './swipe-live-schedule.service.js';
 import { SwipeLiveHiddenWordsController } from './swipe-live-hidden-words.controller.js';
 import { SwipeLiveHiddenWordsRepository } from './swipe-live-hidden-words.repository.js';
 import { SwipeLiveHiddenWordsService } from './swipe-live-hidden-words.service.js';
@@ -75,6 +78,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeNowController,
     SwipeLiveController,
     SwipeLiveHiddenWordsController,
+    SwipeLiveScheduleController,
     SwipePlacesController,
   ],
   providers: [
@@ -98,6 +102,8 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeLiveGuestRepository,
     SwipeLiveHiddenWordsService,
     SwipeLiveHiddenWordsRepository,
+    SwipeLiveScheduleService,
+    SwipeLiveScheduleRepository,
     SwipeLiveStageService,
     SwipeLiveRoomService,
     SwipeLiveSfuService,

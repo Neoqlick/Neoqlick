@@ -54,7 +54,11 @@ import swipe from './swipe-admin.module.css';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ tab?: string | string[]; bucket?: string | string[] }>;
+  searchParams: Promise<{
+    tab?: string | string[];
+    bucket?: string | string[];
+    after?: string | string[];
+  }>;
 };
 
 const TABS = [
@@ -441,7 +445,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
 
       {tab === 'flashes' ? <AdminFlashesTab locale={locale} bucket={bucket} /> : null}
       {tab === 'now' ? <AdminNowTab locale={locale} /> : null}
-      {tab === 'lives' ? <AdminLivesTab locale={locale} /> : null}
+      {tab === 'lives' ? <AdminLivesTab locale={locale} after={firstParam(query.after)} /> : null}
       {tab === 'appeals' ? <AdminAppealsTab locale={locale} /> : null}
       {tab === 'heldCases' ? <AdminHeldCasesTab locale={locale} /> : null}
       {tab === 'social' ? <AdminSocialStatsTab locale={locale} /> : null}

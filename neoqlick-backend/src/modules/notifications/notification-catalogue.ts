@@ -132,10 +132,13 @@ export const CATALOGUE: readonly KindSpec[] = [
     data: z.strictObject({ liveId: id }),
     group: (data) => (text(data.liveId) ? `live:${text(data.liveId)}` : null),
   }),
+  // Told only to who pressed "Remind me", instead of LIVE_STARTED: the person asked for it, so the
+  // daily limit neither holds nor counts it. One entry per Live.
   spec('SWIPE', 'LIVE_REMINDER', {
-    limited: true,
+    limited: false,
     actor: 'required',
     data: z.strictObject({ liveId: id }),
+    group: (data) => (text(data.liveId) ? `live:${text(data.liveId)}` : null),
   }),
   spec('SWIPE', 'INCOMING_CALL', { urgent: true, actor: 'required', data: callData }),
   spec('SWIPE', 'MISSED_CALL', { actor: 'required', data: callData }),

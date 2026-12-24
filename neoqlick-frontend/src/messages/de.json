@@ -2337,6 +2337,27 @@
         "ended": "Probe beendet",
         "end": "Probe beenden",
         "goLive": "Live gehen"
+      },
+      "schedule": {
+        "title": "Live planen",
+        "schedule": "Planen",
+        "save": "Speichern",
+        "change": "Ändern",
+        "comingUp": "Demnächst",
+        "startingSoon": "Gleich geht’s los",
+        "remindMe": "Erinnere mich",
+        "reminderOn": "Erinnerung an",
+        "remindNamed": "Erinnere mich: {name}, {time}",
+        "optionsNamed": "Optionen für {time}",
+        "changeNamed": "{time} ändern",
+        "cancelNamed": "Live von {time} absagen",
+        "when": "Datum und Uhrzeit",
+        "storedAs": "Wird gespeichert als {time}",
+        "timeRange": "Wähle eine Zeit ab 5 Minuten bis ein Jahr im Voraus",
+        "gone": "Dieses Live hat schon begonnen oder gibt es nicht mehr.",
+        "cancelLive": "Live absagen",
+        "back": "Zurück",
+        "changeTitle": "Live ändern"
       }
     },
     "highlights": {

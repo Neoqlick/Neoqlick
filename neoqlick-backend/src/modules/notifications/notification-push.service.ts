@@ -32,7 +32,7 @@ const TEN_MINUTES = 10 * 60;
 /** How long the push service may hold a push of a kind for a device that is off. */
 function pushTtl(kind: string): number {
   if (SHORT_LIVED.has(kind)) return FIVE_MINUTES;
-  return kind === 'LIVE_STARTED' ? TEN_MINUTES : SIX_HOURS;
+  return kind === 'LIVE_STARTED' || kind === 'LIVE_REMINDER' ? TEN_MINUTES : SIX_HOURS;
 }
 
 /** A device to notify. */

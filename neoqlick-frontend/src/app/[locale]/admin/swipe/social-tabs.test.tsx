@@ -1,11 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 
 const api = vi.hoisted(() => {
   const state = {
     fail: null as unknown,
+    schedules: [] as unknown[],
+    scheduleFail: null as unknown,
+    scheduleNext: null as string | null,
+    scheduleAfter: undefined as string | undefined,
     items: [] as unknown[],
     redirect: vi.fn((to: string) => {
       throw new Error(`REDIRECT ${to}`);
@@ -33,6 +37,11 @@ vi.mock('@/lib/api/swipe-social', () => ({
   listAdminAppeals: api.load,
   listAdminHeldCases: api.load,
   listAdminLives: api.load,
+  listAdminLiveSchedules: async (after?: string) => {
+    api.scheduleAfter = after;
+    if (api.scheduleFail) throw api.scheduleFail;
+    return { items: api.schedules, next: api.scheduleNext };
+  },
   listAdminNow: api.load,
   listAdminNowCities: api.load,
   listAdminSocialStats: api.load,
@@ -46,6 +55,7 @@ vi.mock('./actions', () => {
     highlightModAction: action,
     heldCaseAction: action,
     liveModAction: action,
+    liveScheduleRemoveAction: action,
     nowModAction: action,
   };
 });
@@ -357,5 +367,57 @@ describe('no feature switch', () => {
     const html = await render(AdminNowTab({ locale: 'en' }));
     expect(html).toContain('Madrid (ES)');
     expect(html).not.toMatch(/stage|launch|killed|invite/i);
+  });
+});
+
+describe('the scheduled Lives in the team’s Lives screen', () => {
+  const schedule = {
+    id: 's1',
+    title: 'Late show',
+    startsAt: '2027-01-01T20:00:00.000Z',
+    host: { id: 'h1', nickname: 'Host', email: 'h@x.test' },
+  };
+  afterEach(() => {
+    api.schedules = [];
+    api.scheduleFail = null;
+    api.scheduleNext = null;
+    api.items = [];
+  });
+
+  it('goes on to the next page when there is one, and asks for the page it is given', async () => {
+    api.schedules = [schedule];
+    expect(await render(AdminLivesTab({ locale: 'en' }))).not.toContain('moreSchedules');
+    api.scheduleNext = '2027-01-01T20:00:00.000Z_s1';
+    const html = await render(AdminLivesTab({ locale: 'en', after: 'x_1' }));
+    expect(api.scheduleAfter).toBe('x_1');
+    expect(html).toContain('after=2027-01-01T20%3A00%3A00.000Z_s1');
+  });
+
+  it('has no section without any, and no error panel from an API that does not know them', async () => {
+    expect(await render(AdminLivesTab({ locale: 'en' }))).not.toContain(
+      'AdminSwipe.lives.scheduled',
+    );
+    api.scheduleFail = new ApiError(404);
+    const html = await render(AdminLivesTab({ locale: 'en' }));
+    expect(html).not.toContain('AdminSwipe.lives.scheduled');
+    expect(html).toContain('AdminSwipe.lives.empty');
+    expect(html).not.toContain('tab=lives');
+  });
+
+  it('says any other failure of the schedules as the tab says its own, not as "none"', async () => {
+    for (const fail of [new ApiError(500), new ApiError(503), new TypeError('fetch failed')]) {
+      api.scheduleFail = fail;
+      expect(await render(AdminLivesTab({ locale: 'en' }))).toContain('tab=lives');
+    }
+  });
+
+  it('lists each with its host, title and time, and removes it only after asking', async () => {
+    api.schedules = [schedule, { ...schedule, id: 's2', title: '' }];
+    const html = await render(AdminLivesTab({ locale: 'en' }));
+    expect(html).toContain('AdminSwipe.lives.scheduled');
+    expect(html).toContain('Late show');
+    expect(html).toContain('h@x.test');
+    expect(html).toContain('AdminSwipe.noTitle');
+    expect(html.match(/data-confirm="AdminSwipe\.confirm\.removeSchedule"/g)).toHaveLength(2);
   });
 });

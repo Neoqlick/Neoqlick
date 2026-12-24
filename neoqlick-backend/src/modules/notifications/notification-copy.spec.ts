@@ -41,6 +41,12 @@ describe('the page the start of a Live opens', () => {
     expect(pushUrl('SWIPE', 'LIVE_STARTED', 'en', { liveId: '../../x' })).toBe('/en/live');
     expect(pushUrl('SWIPE', 'MATCH', 'en', { liveId: TIE })).toBe('/en/matches');
   });
+
+  it('is the same for a reminder', () => {
+    expect(pushUrl('SWIPE', 'LIVE_REMINDER', 'es', { liveId: TIE })).toBe(`/es/live/${TIE}`);
+    expect(pushUrl('SWIPE', 'LIVE_REMINDER', 'en', null)).toBe('/en/live');
+    expect(pushUrl('SWIPE', 'LIVE_REMINDER', 'en', { liveId: '../../x' })).toBe('/en/live');
+  });
 });
 
 describe('the page a push opens on the app host', () => {
