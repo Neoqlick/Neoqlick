@@ -7,14 +7,7 @@ import { mayActAtOnce, type ReportHistory } from './swipe-flash-mod.rules.js';
 
 export const LIVE_TITLE_MAX = 80;
 export const LIVE_COMMENT_MAX = 200;
-/**
- * Viewers of one Live. Each viewer is its own encode and upload on the host's phone (one peer
- * connection per viewer), so 8 at 360p/15 fps is what a phone sustains; it grows with the SFU.
- */
-export const LIVE_MAX_VIEWERS = 8;
-export const LIVE_MAX_DURATION_MS = 2 * 60 * 60 * 1000;
 export const LIVE_TICKET_TTL_MS = 30_000;
-export const LIVE_HOST_GRACE_MS = 15_000;
 export const LIVE_TRANSCRIPT_MAX = 30;
 /** The newest protocol of the room: hearts, joins, the pin and the comments toggle. */
 export const LIVE_PROTOCOL_VERSION = 2;
@@ -31,10 +24,10 @@ export const LIVE_JOIN_NAMES_MAX = 3;
 export const LIVE_OLD_HEARTS_PER_WINDOW_MAX = 5;
 export const LIVE_SNAPSHOT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 export const LIVE_LIST_MAX = 40;
-/** A host who never connected gets this long after the Live started before the sweep ends it. */
-export const LIVE_HOST_FIRST_CONNECT_MS = 60_000;
 /** A report on a Live is accepted until this long after it ended (the transcript is kept as long). */
 export const LIVE_REPORT_WINDOW_MS = 30 * 60 * 1000;
+/** The id of a closed Live is remembered this long, so a late socket never makes its room again. */
+export const LIVE_CLOSED_KEEP_MS = 2 * 60 * 60 * 1000;
 
 /**
  * Live publishing rules, the start's and a guest's going on: entered with current terms, active,
@@ -54,6 +47,17 @@ export const LIVE_IMMEDIATE_END_REASONS: ReadonlySet<SwipeReportReason> = new Se
   'MINOR',
   'NON_CONSENSUAL',
 ]);
+
+/**
+ * A review by the team speaks of what was on screen then, and a Live has no limit of duration: it
+ * holds this long, and after it a serious report ends the Live at once again. The team can review
+ * the Live again, for the same time.
+ */
+export const LIVE_REVIEW_HOLDS_MS = 60 * 60 * 1000;
+
+export function liveReviewHoldsUntil(reviewedAt: Date | null): Date | null {
+  return reviewedAt && new Date(reviewedAt.getTime() + LIVE_REVIEW_HOLDS_MS);
+}
 
 /** What is read about a viewer and a host to decide whether the viewer may see the host's Live. */
 export interface LiveVisibilityFacts {
@@ -81,20 +85,20 @@ export function liveVisibility(
   return { visible: true, fromMatch: facts.matched };
 }
 
-/** Whether the reporter was in the Live: `unknown` for one that started before this API boot. */
-export type LiveAttendance = 'yes' | 'no' | 'unknown';
-
 /**
  * Whether a report from an attendee ends the Live at once, aligned with Flash: MINOR always ends it,
- * NON_CONSENSUAL unless the dismissed-history rule says no, and neither once the team reviewed the
- * Live (`reviewedAt`), as Flash's `restoredAt`. Only a Live still running can be ended.
+ * NON_CONSENSUAL unless the dismissed-history rule says no, and neither while a review by the team
+ * holds (`reviewedAt`, `LIVE_REVIEW_HOLDS_MS`). Only a Live still running can be ended.
  */
 export function shouldEndLiveOnReport(
   stream: { status: string; reviewedAt: Date | null },
   reason: SwipeReportReason,
   history: ReportHistory,
+  now: Date,
 ): boolean {
-  if (stream.status !== 'LIVE' || stream.reviewedAt !== null) return false;
+  if (stream.status !== 'LIVE') return false;
+  const holdsUntil = liveReviewHoldsUntil(stream.reviewedAt);
+  if (holdsUntil && now < holdsUntil) return false;
   if (!LIVE_IMMEDIATE_END_REASONS.has(reason)) return false;
   if (reason === 'MINOR') return true;
   // Live only: a dismissed report of this person about any Live of this host also says no.

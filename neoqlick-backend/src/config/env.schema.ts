@@ -166,17 +166,10 @@ export const envSchema = z
     /** Cloudflare Turnstile's secret key: sign-up and sign-in need a valid token; unset: off. */
     TURNSTILE_SECRET_KEY: optionalString,
     /**
-     * Concurrent Live viewer connections across every Live. Live media is relay-only (TURN): each
-     * viewer connection holds about four relay ports of coturn's range (an allocation per TURN URL on
-     * each side), shared with the video chat. Beyond it a viewer
-     * ticket answers 503 LIVE_CAPACITY.
-     */
-    LIVE_RELAY_VIEWER_BUDGET: z.coerce.number().int().min(1).default(40),
-    /**
      * The SFU (LiveKit): where the API reaches it (`http://livekit:7880`), where browsers
      * reach it (`wss://rtc.neoqlick.com`) and the key pair that signs tokens and verifies webhooks.
-     * All four are required in production; elsewhere unset means a Live that asks for the SFU answers
-     * 503 LIVE_UNAVAILABLE. They configure where the SFU is, not whether it is used.
+     * All four are required in production; elsewhere unset means that starting or watching a Live
+     * answers 503 LIVE_UNAVAILABLE. They configure where the SFU is, not whether it is used.
      */
     LIVEKIT_URL: optionalUrl,
     LIVEKIT_PUBLIC_URL: optionalString,

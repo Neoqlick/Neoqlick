@@ -35,11 +35,6 @@ export class AppConfigService {
     return this.isTest ? this.get('MAIL_OUTBOX_DIR') : undefined;
   }
 
-  /** Concurrent Live viewer connections allowed across every Live (`LIVE_RELAY_VIEWER_BUDGET`). */
-  get liveRelayViewerBudget(): number {
-    return this.get('LIVE_RELAY_VIEWER_BUDGET');
-  }
-
   /** The SFU's address and keys, or null when any is unset (only outside production). */
   get livekit(): { url: string; publicUrl: string; apiKey: string; apiSecret: string } | null {
     const url = this.get('LIVEKIT_URL');

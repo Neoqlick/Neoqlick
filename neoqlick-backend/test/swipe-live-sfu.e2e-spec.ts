@@ -43,13 +43,12 @@ const { KEY, SECRET, LIVE_UNITS } = vi.hoisted(() => {
   return values;
 });
 
-const startBody = (sfu?: boolean) => ({
+const startBody = {
   title: 'On the SFU',
   audience: 'DECK',
   consent: true,
   ackScreenshots: true,
-  ...(sfu === undefined ? {} : { sfu }),
-});
+};
 
 type Member = { id: string; nickname: string; auth: { Authorization: string } };
 
@@ -163,9 +162,8 @@ describe('Swipe Live on the SFU (e2e)', () => {
     const res = await request(server())
       .post('/v1/swipe/live')
       .set(host.auth)
-      .send(startBody(true))
+      .send(startBody)
       .expect(201);
-    expect(res.body.sfu).toBe(true);
     return res.body.id as string;
   }
 
@@ -329,33 +327,15 @@ describe('Swipe Live on the SFU (e2e)', () => {
     await app?.close();
   });
 
-  // ---- Start (K1 to K3) ------------------------------------------------------------------------
+  // ---- Start (K1 and K2) ------------------------------------------------------------------------
 
-  it('K3 and K2: a start without the SFU is a mesh row; a failing room ends the row sfu-error with 503', async () => {
-    const mesh = await makeMember();
-    const meshStart = await request(server())
-      .post('/v1/swipe/live')
-      .set(mesh.auth)
-      .send(startBody())
-      .expect(201);
-    expect(meshStart.body.sfu).toBe(false);
-    expect((await row(meshStart.body.id)).sfuRoom).toBeNull();
-    expect(rooms.createRoom).not.toHaveBeenCalled();
-    // A mesh row's ticket carries no SFU token and keeps its ICE servers' shape.
-    const meshTicket = await ticket(mesh, meshStart.body.id).expect(200);
-    expect(meshTicket.body.livekit).toBeUndefined();
-    await request(server())
-      .post(`/v1/swipe/live/${meshStart.body.id}/end`)
-      .set(mesh.auth)
-      .expect(204);
-    expect(rooms.deleteRoom).not.toHaveBeenCalled();
-
+  it('K2: a failing room ends the row sfu-error with 503', async () => {
     const host = await makeMember();
     rooms.createRoom.mockRejectedValue(new Error('livekit down'));
     const failed = await request(server())
       .post('/v1/swipe/live')
       .set(host.auth)
-      .send(startBody(true))
+      .send(startBody)
       .expect(503);
     expect(failed.body.code).toBe('LIVE_UNAVAILABLE');
     const ended = await prisma.swipeLiveStream.findFirstOrThrow({ where: { hostId: host.id } });
@@ -366,7 +346,22 @@ describe('Swipe Live on the SFU (e2e)', () => {
     await startSfu(host);
   });
 
-  it('an SFU start names the room with the Live, is STARTING and keeps the sid it got', async () => {
+  it('the body may still say `sfu`, whatever it says: every Live is on the SFU', async () => {
+    for (const sfu of [undefined, false, true]) {
+      const host = await makeMember();
+      const res = await request(server())
+        .post('/v1/swipe/live')
+        .set(host.auth)
+        .send({ ...startBody, ...(sfu === undefined ? {} : { sfu }) })
+        .expect(201);
+      const id = res.body.id as string;
+      expect(res.body).not.toHaveProperty('sfu');
+      expect((await row(id)).sfuRoom).toBe(id);
+      expect((await ticket(host, id).expect(200)).body.livekit.url).toBe('wss://rtc.test');
+    }
+  });
+
+  it('a start names the room with the Live, is STARTING and keeps the sid it got', async () => {
     const host = await makeMember();
     const id = await startSfu(host);
     expect(rooms.createRoom).toHaveBeenCalledWith(expect.objectContaining({ name: id }));
@@ -457,7 +452,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
   it('K6: a Live has no viewer cap of its own: only the budget says 503 LIVE_CAPACITY', async () => {
     const host = await makeMember();
     const id = await startSfu(host);
-    // More viewers than the mesh ever let in, all in one Live, asking at once.
+    // Many viewers, all in one Live, asking at once.
     const viewers = await Promise.all(Array.from({ length: 15 }, () => makeMember()));
     await leaveUnits(12);
     await ticket(viewers[0]!, id).expect(200);
@@ -506,7 +501,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
   it('K14: no seat for the host ends the row sfu-error with 503 LIVE_CAPACITY, and they can try again', async () => {
     const host = await makeMember();
     await leaveUnits(3);
-    const res = await request(server()).post('/v1/swipe/live').set(host.auth).send(startBody(true));
+    const res = await request(server()).post('/v1/swipe/live').set(host.auth).send(startBody);
     expect(res.status).toBe(503);
     expect(res.body.code).toBe('LIVE_CAPACITY');
     expect(rooms.createRoom).not.toHaveBeenCalled();
@@ -707,16 +702,10 @@ describe('Swipe Live on the SFU (e2e)', () => {
     expect((await row(id)).status).toBe('ENDED');
   });
 
-  it('W1: a room that is not a Live of ours, or a Live without sfuRoom, is ignored', async () => {
-    const mesh = await makeMember();
-    const meshId = (
-      await request(server()).post('/v1/swipe/live').set(mesh.auth).send(startBody()).expect(201)
-    ).body.id as string;
-    await webhook(evt('participant_joined', meshId, { identity: 'v_a' })).expect(204);
+  it('W1: a room that is not a Live of ours is ignored', async () => {
     await webhook(evt('participant_joined', 'someone-elses-room', { identity: 'v_a' })).expect(204);
     await webhook(evt('participant_joined', randomUUID(), { identity: 'v_a' })).expect(204);
     expect(rooms.removeParticipant).not.toHaveBeenCalled();
-    await request(server()).post(`/v1/swipe/live/${meshId}/end`).set(mesh.auth).expect(204);
   });
 
   // ---- The room (protocol 2) -------------------------------------------------------------------
@@ -1048,6 +1037,33 @@ describe('Swipe Live on the SFU (e2e)', () => {
     for (const s of seats) expect(s.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3_600_000);
   });
 
+  it('K16: a seat written after the end is freed by the next round, and one of a Live on air stays', async () => {
+    const [host, gone, viewer] = [await makeMember(), await makeMember(), await makeMember()];
+    const id = await startSfu(host);
+    const over = await startSfu(gone);
+    await ticket(viewer, id).expect(200);
+    await request(server()).post(`/v1/swipe/live/${over}/end`).set(gone.auth).expect(204);
+    const issuedAt = new Date();
+    await prisma.sfuSeat.create({
+      data: {
+        room: over,
+        identity: 'v_late',
+        kind: 'LIVE_VIEWER',
+        units: 1,
+        issuedAt,
+        joinedAt: issuedAt,
+        expiresAt: new Date(issuedAt.getTime() + 4 * 3_600_000),
+      },
+    });
+    const held = () => prisma.sfuSeat.count({ where: { room: id, releasedAt: null } });
+    const before = await held();
+    expect(before).toBeGreaterThan(0);
+    rooms.listRooms.mockRejectedValue(new Error('down'));
+    await live.sweep(new Date());
+    expect(await prisma.sfuSeat.count({ where: { room: over, releasedAt: null } })).toBe(0);
+    expect(await held()).toBe(before);
+  });
+
   it('attendance is kept 30 minutes after the end and then deleted', async () => {
     const host = await makeMember();
     const viewer = await makeMember();
@@ -1197,7 +1213,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
       const first = await request(server())
         .post('/v1/swipe/live')
         .set(host.auth)
-        .send({ ...startBody(true), audience: 'MATCHES' })
+        .send({ ...startBody, audience: 'MATCHES' })
         .expect(201);
       const firstId = first.body.id as string;
       const identity = claims((await ticket(host, firstId).expect(200)).body.livekit.token).sub;
@@ -1219,7 +1235,7 @@ describe('Swipe Live on the SFU (e2e)', () => {
       expect(await entries(friend.id, firstId)).toHaveLength(1);
     });
 
-    it('tells nobody for a Live that never went on air, that ended first, or a mesh row', async () => {
+    it('tells nobody for a Live that never went on air or that ended first', async () => {
       const host = await makeMember();
       const friend = await makeMember();
       await makeMatch(host, friend);
@@ -1240,19 +1256,6 @@ describe('Swipe Live on the SFU (e2e)', () => {
       expect((await row(never)).endReason).toBe('host-never-connected');
       expect((await row(never)).startNotifiedAt).toBeNull();
       expect(await entries(friend.id, never)).toHaveLength(0);
-
-      // A mesh row (an old page) is never announced, whatever arrives for it.
-      const mesh = await request(server())
-        .post('/v1/swipe/live')
-        .set(host.auth)
-        .send(startBody())
-        .expect(201);
-      await webhook(evt('track_published', mesh.body.id, { identity: 'h_x', at: 2_002 })).expect(
-        204,
-      );
-      await app.get(SwipeLiveStartService).onAir(mesh.body.id as string);
-      expect((await row(mesh.body.id)).startNotifiedAt).toBeNull();
-      expect(await entries(friend.id, mesh.body.id)).toHaveLength(0);
     });
 
     it('claims once even when two processes ask at the same time', async () => {
@@ -1298,14 +1301,14 @@ describe('Swipe Live on the SFU (e2e)', () => {
       await request(server())
         .post('/v1/swipe/live')
         .set(matchesHost.auth)
-        .send({ ...startBody(true), audience: 'MATCHES' })
+        .send({ ...startBody, audience: 'MATCHES' })
         .expect(201)
     ).body.id as string;
     const closedLive = (
       await request(server())
         .post('/v1/swipe/live')
         .set(closedHost.auth)
-        .send({ ...startBody(true), audience: 'MATCHES' })
+        .send({ ...startBody, audience: 'MATCHES' })
         .expect(201)
     ).body.id as string;
     const blockedLive = await startSfu(blockedHost);

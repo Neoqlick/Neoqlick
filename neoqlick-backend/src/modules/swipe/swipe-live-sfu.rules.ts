@@ -2,8 +2,7 @@ import type { SfuEvent } from '../../common/sfu/sfu-event.js';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 
 /**
- * Pure rules of Swipe Live on the SFU (LiveKit). Only rows with `sfuRoom`
- * come here; rows without it keep the mesh rules of `swipe-live.rules.ts`.
+ * Pure rules of Swipe Live on the SFU (LiveKit), where every Live runs.
  *
  * CASE TABLE (written before the code; every row has a unit test in swipe-live-sfu.rules.spec.ts
  * or swipe-live-sfu.service.spec.ts, and the webhook rows an e2e test in swipe-live-sfu.e2e-spec.ts)
@@ -14,7 +13,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  *
  * | #  | Row / event                                         | Outcome                                          |
  * |----|-----------------------------------------------------|--------------------------------------------------|
- * | W1 | no row, or a row without `sfuRoom`                  | ignore                                           |
+ * | W1 | no row                                              | ignore                                           |
  * | W2 | event of a room older than the stored `sid`         | ignore                                           |
  * | W3 | event of a newer room (recreated)                   | adopt its `sid`, mark everyone disconnected      |
  * | W4 | ENDED row, participant_joined                       | remove the identity (late join)                  |
@@ -58,12 +57,13 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | T3 | ON_AIR, or a phase younger than 60 s                | nothing                                          |
  * | T4 | any time since the start, the host in the room       | nothing: a Live has no limit of duration         |
  * | T5 | the SFU silent for 5 min and the host's chat too    | end `host-left` (`SwipeLiveService.sweep`)       |
+ * | T6 | the SFU answers but this room cannot be checked,    | the end of T1 or T2                              |
+ * |    | STARTING or HOST_AWAY for 5 min                     |                                                  |
  *
  * Tokens (`SwipeLiveSfuService`; the service spec and the e2e cover each row):
  *
- * | K1 | start asks for the SFU, not configured              | 503 LIVE_UNAVAILABLE, no row                     |
- * | K2 | start asks for the SFU, createRoom fails            | row ended `sfu-error`, 503 LIVE_UNAVAILABLE      |
- * | K3 | start without the SFU                               | a mesh row, nothing here                         |
+ * | K1 | start, the SFU is not configured                    | 503 LIVE_UNAVAILABLE, no row                     |
+ * | K2 | start, createRoom fails                             | row ended `sfu-error`, 503 LIVE_UNAVAILABLE      |
  * | K4 | host ticket                                         | room ensured, seat taken, the same `h_` identity |
  * |    |                                                     | every time, token 120 s                          |
  * | K5 | viewer ticket, not visible / kicked                 | 404 / 403                                        |
@@ -83,6 +83,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | K15| reconcile: seats against the people in the room     | confirmed, or released when the person is gone;  |
  * |    |                                                     | the seats of who is there last longer again, and |
  * |    |                                                     | who is there without one takes it                |
+ * | K16| reconcile: seats of a Live that is not on air       | released, also while the SFU does not answer     |
  */
 
 /** The host has this long to publish, and to come back after leaving. */
@@ -110,7 +111,6 @@ export const isHostIdentity = (identity: string): boolean => identity.startsWith
 
 export interface SfuStreamState {
   status: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM';
-  sfuRoom: string | null;
   sfuSid: string | null;
   sfuSidAt: Date | null;
   hostIdentity: string | null;
@@ -166,7 +166,7 @@ export function decideSfuEvent(
   allowed: boolean,
   event: SfuEvent,
 ): SfuDecision {
-  if (!stream || !stream.sfuRoom) return ignore('no-room');
+  if (!stream) return ignore('no-room');
 
   const decision: SfuDecision = {};
   // Which room: events of an older room than the one stored are ignored, a newer one is adopted.
@@ -273,9 +273,10 @@ export function decideSfuEvent(
 export function sfuTimeout(
   state: { phase: SwipeLiveSfuPhase | null; phaseAt: Date | null },
   now: Date,
+  grace = SFU_PHASE_GRACE_MS,
 ): 'host-never-connected' | 'host-left' | null {
   if (!state.phase || !state.phaseAt) return null;
-  if (now.getTime() - state.phaseAt.getTime() < SFU_PHASE_GRACE_MS) return null;
+  if (now.getTime() - state.phaseAt.getTime() < grace) return null;
   if (state.phase === 'STARTING') return 'host-never-connected';
   if (state.phase === 'HOST_AWAY') return 'host-left';
   return null;
