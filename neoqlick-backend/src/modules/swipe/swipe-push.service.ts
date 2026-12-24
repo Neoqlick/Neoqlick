@@ -5,7 +5,7 @@ import type { NotificationData } from '../notifications/notification.rules.js';
 import { NotificationsRepository } from '../notifications/notifications.repository.js';
 import type { PushSubscriptionInput } from './swipe.schemas.js';
 
-export type SwipePushKind = 'MATCH' | 'MESSAGE' | 'LOVED';
+export type SwipePushKind = 'MATCH' | 'MESSAGE' | 'LOVED' | 'LIVE_STARTED';
 
 /**
  * Swipe's way into the notification centre and Web Push of the three apps: a thin caller of the

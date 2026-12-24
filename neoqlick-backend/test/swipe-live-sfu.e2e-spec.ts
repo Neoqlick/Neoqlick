@@ -17,6 +17,7 @@ import { SfuCapacityService } from '../src/common/sfu/sfu-capacity.service.js';
 import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { SwipeLiveSfuRepository } from '../src/modules/swipe/swipe-live-sfu.repository.js';
 import { SwipeLiveSfuService } from '../src/modules/swipe/swipe-live-sfu.service.js';
+import { SwipeLiveStartService } from '../src/modules/swipe/swipe-live-start.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
@@ -226,6 +227,19 @@ describe('Swipe Live on the SFU (e2e)', () => {
   });
 
   const row = (id: string) => prisma.swipeLiveStream.findUniqueOrThrow({ where: { id } });
+  const makeMatch = async (a: Member, b: Member) => {
+    const [userAId, userBId] = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
+    await prisma.swipeMatch.create({ data: { userAId, userBId } });
+  };
+  const entries = (userId: string, liveId: string) =>
+    prisma.notification.findMany({
+      where: {
+        userId,
+        app: 'SWIPE',
+        kind: 'LIVE_STARTED',
+        data: { path: ['liveId'], equals: liveId },
+      },
+    });
   const attendance = (streamId: string, userId: string) =>
     prisma.swipeLiveAttendance.findUnique({ where: { streamId_userId: { streamId, userId } } });
   const seat = (room: string, identity: string) =>
@@ -246,6 +260,19 @@ describe('Swipe Live on the SFU (e2e)', () => {
   }
   const removed = () =>
     rooms.removeParticipant.mock.calls.map((call) => `${String(call[0])}:${String(call[1])}`);
+  /**
+   * The producer works in the background: wait until `expected` have their entry, then a moment
+   * more for whoever must not get one (they are told in the same rounds).
+   */
+  const settled = async (id: string, expected: Member[]) => {
+    const until = Date.now() + 8_000;
+    for (;;) {
+      const counts = await Promise.all(expected.map((person) => entries(person.id, id)));
+      if (counts.every((found) => found.length > 0) || Date.now() > until) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -1101,5 +1128,203 @@ describe('Swipe Live on the SFU (e2e)', () => {
       where: { room: { in: ids }, kind: 'LIVE_VIEWER', releasedAt: null },
     });
     expect(seats.map((held) => held.room)).toEqual([ids[2]]);
+  });
+
+  // ---- The start notification to the host's matches ---------------------------------------------
+
+  describe("the start of a Live is told to the host's matches", () => {
+    it('tells each match who may see it once, and nobody else, however often the host comes back', async () => {
+      const host = await makeMember();
+      const [friend, blocked, suspended, stranger] = [
+        await makeMember(),
+        await makeMember(),
+        await makeMember(),
+        await makeMember(),
+      ];
+      for (const person of [friend, blocked, suspended]) await makeMatch(host, person);
+      await prisma.swipeBlock.create({ data: { blockerId: blocked.id, blockedId: host.id } });
+      await prisma.swipeProfile.update({
+        where: { userId: suspended.id },
+        data: { suspendedAt: new Date(), suspendedUntil: new Date(Date.now() + 3_600_000) },
+      });
+      const id = await startSfu(host);
+      const hostIdentity = claims((await ticket(host, id).expect(200)).body.livekit.token).sub;
+
+      // Starting is not being on air: nothing is told, and nothing is claimed.
+      await webhook(evt('participant_joined', id, { identity: hostIdentity, at: 2_001 })).expect(
+        204,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect((await row(id)).startNotifiedAt).toBeNull();
+      expect(await entries(friend.id, id)).toHaveLength(0);
+
+      await webhook(evt('track_published', id, { identity: hostIdentity, at: 2_002 })).expect(204);
+      await settled(id, [friend]);
+      const claimed = (await row(id)).startNotifiedAt;
+      expect(claimed).not.toBeNull();
+      const told = await entries(friend.id, id);
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatchObject({
+        actorId: host.id,
+        data: { liveId: id },
+        groupKey: `live:${id}`,
+      });
+      for (const person of [blocked, suspended, stranger, host]) {
+        expect(await entries(person.id, id)).toHaveLength(0);
+      }
+
+      // A second track, a drop and a return, and a repeated event: still one entry, same claim.
+      await webhook(evt('track_published', id, { identity: hostIdentity, at: 2_003 })).expect(204);
+      await webhook(evt('participant_left', id, { identity: hostIdentity, at: 2_004 })).expect(204);
+      await webhook(evt('participant_joined', id, { identity: hostIdentity, at: 2_005 })).expect(
+        204,
+      );
+      await webhook(evt('track_published', id, { identity: hostIdentity, at: 2_006 })).expect(204);
+      const repeated = evt('track_published', id, { identity: hostIdentity, at: 2_007 });
+      await webhook(repeated).expect(204);
+      await webhook(repeated).expect(204);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(await entries(friend.id, id)).toHaveLength(1);
+      expect((await row(id)).startNotifiedAt).toEqual(claimed);
+    });
+
+    it("tells the matches of a MATCHES Live, and a host's second Live is told again", async () => {
+      const host = await makeMember();
+      const friend = await makeMember();
+      await makeMatch(host, friend);
+      const first = await request(server())
+        .post('/v1/swipe/live')
+        .set(host.auth)
+        .send({ ...startBody(true), audience: 'MATCHES' })
+        .expect(201);
+      const firstId = first.body.id as string;
+      const identity = claims((await ticket(host, firstId).expect(200)).body.livekit.token).sub;
+      await webhook(evt('track_published', firstId, { identity, at: 2_002 })).expect(204);
+      await settled(firstId, [friend]);
+      expect(await entries(friend.id, firstId)).toHaveLength(1);
+
+      await request(server()).post(`/v1/swipe/live/${firstId}/end`).set(host.auth).expect(204);
+      const secondId = await startSfu(host);
+      const secondIdentity = claims(
+        (await ticket(host, secondId).expect(200)).body.livekit.token,
+      ).sub;
+      await webhook(
+        evt('track_published', secondId, { identity: secondIdentity, at: 2_002 }),
+      ).expect(204);
+      await settled(secondId, [friend]);
+      expect(await entries(friend.id, secondId)).toHaveLength(1);
+      // The first entry stays (it opens the ended page); each Live has its own.
+      expect(await entries(friend.id, firstId)).toHaveLength(1);
+    });
+
+    it('tells nobody for a Live that never went on air, that ended first, or a mesh row', async () => {
+      const host = await makeMember();
+      const friend = await makeMember();
+      await makeMatch(host, friend);
+
+      // Ended before its track: the late event finds an ended row and does nothing.
+      const early = await startSfu(host);
+      const identity = claims((await ticket(host, early).expect(200)).body.livekit.token).sub;
+      await request(server()).post(`/v1/swipe/live/${early}/end`).set(host.auth).expect(204);
+      await webhook(evt('track_published', early, { identity, at: 2_002 })).expect(204);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect((await row(early)).startNotifiedAt).toBeNull();
+      expect(await entries(friend.id, early)).toHaveLength(0);
+
+      // Never connected: the sweep ends it after the grace, with no claim.
+      const never = await startSfu(host);
+      rooms.listRooms.mockResolvedValue([{ name: never, sid: 'RM_1', creationTime: 1_000n }]);
+      await live.sweep(new Date(Date.now() + 61_000));
+      expect((await row(never)).endReason).toBe('host-never-connected');
+      expect((await row(never)).startNotifiedAt).toBeNull();
+      expect(await entries(friend.id, never)).toHaveLength(0);
+
+      // A mesh row (an old page) is never announced, whatever arrives for it.
+      const mesh = await request(server())
+        .post('/v1/swipe/live')
+        .set(host.auth)
+        .send(startBody())
+        .expect(201);
+      await webhook(evt('track_published', mesh.body.id, { identity: 'h_x', at: 2_002 })).expect(
+        204,
+      );
+      await app.get(SwipeLiveStartService).onAir(mesh.body.id as string);
+      expect((await row(mesh.body.id)).startNotifiedAt).toBeNull();
+      expect(await entries(friend.id, mesh.body.id)).toHaveLength(0);
+    });
+
+    it('claims once even when two processes ask at the same time', async () => {
+      const host = await makeMember();
+      const friend = await makeMember();
+      await makeMatch(host, friend);
+      const id = await startSfu(host);
+      const start = app.get(SwipeLiveStartService);
+      await Promise.all([start.onAir(id), start.onAir(id), start.onAir(id)]);
+      expect(await entries(friend.id, id)).toHaveLength(1);
+    });
+
+    it('is told to a match whose push for the kind is off in the centre, and not when the centre is off', async () => {
+      const host = await makeMember();
+      const quiet = await makeMember();
+      const off = await makeMember();
+      await makeMatch(host, quiet);
+      await makeMatch(host, off);
+      // No push is configured here: the person's own switches decide the entry.
+      await prisma.notificationPreference.create({
+        data: { userId: quiet.id, app: 'SWIPE', kind: 'LIVE_STARTED', centre: true, push: false },
+      });
+      await prisma.notificationPreference.create({
+        data: { userId: off.id, app: 'SWIPE', kind: 'LIVE_STARTED', centre: false, push: false },
+      });
+      const id = await startSfu(host);
+      await app.get(SwipeLiveStartService).onAir(id);
+      expect(await entries(quiet.id, id)).toHaveLength(1);
+      expect(await entries(off.id, id)).toHaveLength(0);
+    });
+  });
+
+  // ---- The ring on avatars ------------------------------------------------------------------------
+
+  it('gives the ring and the list the same Lives, for a match, a stranger and a blocked host', async () => {
+    const viewer = await makeMember();
+    const deckHost = await makeMember();
+    const matchesHost = await makeMember();
+    const closedHost = await makeMember();
+    const blockedHost = await makeMember();
+    const deckLive = await startSfu(deckHost);
+    const matchesLive = (
+      await request(server())
+        .post('/v1/swipe/live')
+        .set(matchesHost.auth)
+        .send({ ...startBody(true), audience: 'MATCHES' })
+        .expect(201)
+    ).body.id as string;
+    const closedLive = (
+      await request(server())
+        .post('/v1/swipe/live')
+        .set(closedHost.auth)
+        .send({ ...startBody(true), audience: 'MATCHES' })
+        .expect(201)
+    ).body.id as string;
+    const blockedLive = await startSfu(blockedHost);
+    const [a, b] =
+      viewer.id < matchesHost.id ? [viewer.id, matchesHost.id] : [matchesHost.id, viewer.id];
+    await prisma.swipeMatch.create({ data: { userAId: a, userBId: b } });
+    await prisma.swipeBlock.create({ data: { blockerId: viewer.id, blockedId: blockedHost.id } });
+
+    const everyone = [deckHost, matchesHost, closedHost, blockedHost].map((host) => host.id);
+    const rings = await live.liveIdsFor(viewer.id, everyone);
+    const list = await request(server()).get('/v1/swipe/live').set(viewer.auth).expect(200);
+    const listed = new Set((list.body.items as { id: string }[]).map((item) => item.id));
+    // The ring is there exactly for the Lives the list shows this person.
+    expect([...rings.values()].toSorted()).toEqual([deckLive, matchesLive].toSorted());
+    expect(listed.has(deckLive)).toBe(true);
+    expect(listed.has(matchesLive)).toBe(true);
+    expect(rings.get(deckHost.id)).toBe(deckLive);
+    expect(rings.get(matchesHost.id)).toBe(matchesLive);
+    expect(rings.has(closedHost.id)).toBe(false);
+    expect(rings.has(blockedHost.id)).toBe(false);
+    expect(listed.has(closedLive)).toBe(false);
+    expect(listed.has(blockedLive)).toBe(false);
   });
 });

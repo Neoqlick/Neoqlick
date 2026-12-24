@@ -245,6 +245,32 @@ describe('decideSfuEvent (case table W1 to W25)', () => {
     expect(d.phase).toBeUndefined();
   });
 
+  it("W19 and W20: only the host's own published track says the Live is on air with a picture", () => {
+    for (const phase of ['STARTING', 'HOST_AWAY', 'ON_AIR'] as const) {
+      const host = decideSfuEvent(
+        stream({ phase }),
+        null,
+        true,
+        event({ kind: 'track_published', identity: 'h_host' }),
+      );
+      expect(host.hostTrack).toBe(true);
+    }
+    // Not the host's track, not a join of the host, not a room event.
+    expect(
+      decideSfuEvent(stream(), viewer(), true, event({ kind: 'track_published' })).hostTrack,
+    ).toBeUndefined();
+    for (const kind of ['participant_joined', 'room_started', 'room_finished'] as const) {
+      expect(
+        decideSfuEvent(
+          stream({ phase: 'HOST_AWAY' }),
+          null,
+          true,
+          event({ kind, identity: 'h_host' }),
+        ).hostTrack,
+      ).toBeUndefined();
+    }
+  });
+
   it('W21: a track of a non-host identity is a no-op', () => {
     expect(
       decideSfuEvent(

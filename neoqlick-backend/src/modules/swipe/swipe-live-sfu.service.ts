@@ -57,6 +57,7 @@ const seatHeldUntil = (now: Date) => new Date(now.getTime() + SFU_SEAT_HOLD_MS);
 export class SwipeLiveSfuService {
   private readonly logger = new Logger(SwipeLiveSfuService.name);
   private ender: Ender | null = null;
+  private onAir: ((streamId: string, now: Date) => Promise<void>) | null = null;
   /** The first reconcile, of those in a row until now, that the SFU did not answer. */
   private silentSince: Date | null = null;
 
@@ -75,6 +76,18 @@ export class SwipeLiveSfuService {
 
   registerEnder(ender: Ender): void {
     this.ender = ender;
+  }
+
+  /** Who is told that a Live's host is on air (the start notification); it never rejects. */
+  registerOnAir(onAir: (streamId: string, now: Date) => Promise<void>): void {
+    this.onAir = onAir;
+  }
+
+  /** In the background, after the write that put the host on air has committed. */
+  private announce(streamId: string, now: Date): void {
+    void this.onAir?.(streamId, now).catch((error) => {
+      this.logger.error(`The start of Live ${streamId} was not announced: ${String(error)}`);
+    });
   }
 
   /** The SFU's address and keys, or the 503 of a Live that cannot be on it (K1). */
@@ -288,6 +301,9 @@ export class SwipeLiveSfuService {
     if (result.duplicate) return;
     const { decision } = result;
     if (!decision.ignored) await this.syncSeat(event, decision, owner?.userId ?? null, now);
+    // Only a published track of the host is on air; a repeat of the event is a duplicate above, and
+    // a return from `HOST_AWAY` finds the claim taken.
+    if (!decision.ignored && decision.hostTrack) this.announce(event.room, now);
     if (decision.removeIdentity && event.identity) {
       await this.rooms.removeParticipant(event.room, event.identity, now);
     }
@@ -454,6 +470,8 @@ export class SwipeLiveSfuService {
       stay,
       to ? { to, now } : null,
     );
+    // The host's track is in the room and the Live just went on air (a lost webhook is caught here).
+    if (to === 'ON_AIR' && host && host.tracks.length > 0) this.announce(row.id, now);
     // K15. The host's seat is left alone while they are away: they have the grace to be back.
     const until = seatHeldUntil(now);
     const seats = { room: row.id, listedAt, roomEndsAt: until, now };

@@ -32,6 +32,7 @@ import { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
+import { SwipeLiveStartService } from './swipe-live-start.service.js';
 import { SwipeNowController } from './swipe-now.controller.js';
 import { SwipeNowRepository } from './swipe-now.repository.js';
 import { SwipeNowService } from './swipe-now.service.js';
@@ -87,6 +88,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeLiveGateway,
     SwipeLiveSfuService,
     SwipeLiveSfuRepository,
+    SwipeLiveStartService,
     SwipeHighlightService,
     SwipeHighlightRepository,
     SwipeArchiveRepository,

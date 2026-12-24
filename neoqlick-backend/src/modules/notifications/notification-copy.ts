@@ -38,6 +38,7 @@ const PATHS: Record<AdultApp, Record<string, string>> = {
     MESSAGE: '/matches',
     MATCH: '/matches',
     LOVED: '/deck',
+    LIVE_STARTED: '/live',
     INCOMING_CALL: '/matches',
     MISSED_CALL: '/matches',
   },
@@ -78,7 +79,8 @@ const CALL_PAGES: Partial<Record<AdultApp, (tieId: string) => string>> = {
 /**
  * The path a push opens: a path, never a full address, so the worker keeps its own host. A ring
  * (`INCOMING_CALL` of Swipe or Cruising) opens the call's own page, which asks whether it still
- * rings; the id is the tie's, never a name or a token.
+ * rings; the id is the tie's, never a name or a token. The start of a Live opens that Live, whose
+ * page checks who may see it, or the list of Lives without an id.
  */
 export function pushUrl(
   app: AdultApp,
@@ -89,10 +91,10 @@ export function pushUrl(
 ): string {
   const tieId = data?.tieId;
   const callPage = kind === 'INCOMING_CALL' ? CALL_PAGES[app] : undefined;
-  const path =
-    callPage && typeof tieId === 'string' && UUID.test(tieId)
-      ? callPage(tieId)
-      : (PATHS[app][kind] ?? '/notifications');
+  const liveId = kind === 'LIVE_STARTED' ? data?.liveId : undefined;
+  let path = PATHS[app][kind] ?? '/notifications';
+  if (callPage && typeof tieId === 'string' && UUID.test(tieId)) path = callPage(tieId);
+  if (typeof liveId === 'string' && UUID.test(liveId)) path = `/live/${liveId}`;
   return pushPath(app, locale, path, appHost);
 }
 

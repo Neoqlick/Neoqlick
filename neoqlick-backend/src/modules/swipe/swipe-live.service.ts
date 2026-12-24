@@ -29,6 +29,7 @@ import {
   LIVE_REPORT_WINDOW_MS,
   LIVE_TICKET_TTL_MS,
   LIVE_IMMEDIATE_END_REASONS,
+  liveVisibility,
   type LiveAttendance,
 } from './swipe-live.rules.js';
 import {
@@ -552,13 +553,50 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     stream: { hostId: string; audience: SwipeFlashAudience },
     now: Date,
   ): Promise<{ visible: boolean; fromMatch: boolean }> {
-    const no = { visible: false, fromMatch: false };
-    if (stream.hostId === viewerId) return { visible: true, fromMatch: false };
-    if (!(await this.repository.hostAllowed(stream.hostId, now))) return no;
-    if (await this.repository.isBlockedBetween(viewerId, stream.hostId)) return no;
-    const fromMatch = await this.repository.isMatchBetween(viewerId, stream.hostId);
-    if (stream.audience === 'MATCHES' && !fromMatch) return no;
-    return { visible: true, fromMatch };
+    // The reads stop where the rule has decided (the host's own Live, a host out of standing, a block).
+    const own = stream.hostId === viewerId;
+    const hostAllowed = own || (await this.repository.hostAllowed(stream.hostId, now));
+    const blocked =
+      hostAllowed && !own && (await this.repository.isBlockedBetween(viewerId, stream.hostId));
+    const matched =
+      hostAllowed &&
+      !own &&
+      !blocked &&
+      (await this.repository.isMatchBetween(viewerId, stream.hostId));
+    return liveVisibility(viewerId, stream, { hostAllowed, blocked, matched });
+  }
+
+  /**
+   * The Live each of these hosts has on air that `viewerId` may see, as host id to Live id, for the
+   * ring on avatars: the very rule of the list and the card (`liveVisibility`), applied to all the
+   * people of one answer with a handful of reads whatever their number (no read per person).
+   * A host with no Live, or one the viewer may not see, is absent.
+   */
+  async liveIdsFor(
+    viewerId: string,
+    hostIds: readonly string[],
+    now = new Date(),
+  ): Promise<Map<string, string>> {
+    const ids = [...new Set(hostIds)];
+    const found = new Map<string, string>();
+    if (ids.length === 0) return found;
+    const streams = await this.repository.activeOfHosts(ids);
+    if (streams.length === 0) return found;
+    const liveHosts = streams.map((stream) => stream.hostId);
+    const [allowed, blocked, matched] = await Promise.all([
+      this.repository.allowedHosts(liveHosts, now),
+      this.repository.blockedAmong(viewerId, liveHosts),
+      this.repository.matchedAmong(viewerId, liveHosts),
+    ]);
+    for (const stream of streams) {
+      const { visible } = liveVisibility(viewerId, stream, {
+        hostAllowed: allowed.has(stream.hostId),
+        blocked: blocked.has(stream.hostId),
+        matched: matched.has(stream.hostId),
+      });
+      if (visible) found.set(stream.hostId, stream.id);
+    }
+    return found;
   }
 
   // ---- Member REST endpoints ---------------------------------------------------------------------

@@ -26,6 +26,14 @@ import {
 const SHORT_LIVED = new Set(['INCOMING_CALL', 'GROUP_INVITE']);
 const FIVE_MINUTES = 5 * 60;
 const SIX_HOURS = 6 * 60 * 60;
+/** A late alert for a Live that is on air is worse than none: the push waits 10 minutes at most. */
+const TEN_MINUTES = 10 * 60;
+
+/** How long the push service may hold a push of a kind for a device that is off. */
+function pushTtl(kind: string): number {
+  if (SHORT_LIVED.has(kind)) return FIVE_MINUTES;
+  return kind === 'LIVE_STARTED' ? TEN_MINUTES : SIX_HOURS;
+}
 
 /** A device to notify. */
 export interface PushTarget {
@@ -132,7 +140,7 @@ export class NotificationPushService {
       // 8. Send.
       const options = {
         vapidDetails: vapid,
-        TTL: SHORT_LIVED.has(entry.kind) ? FIVE_MINUTES : SIX_HOURS,
+        TTL: pushTtl(entry.kind),
         urgency: spec.urgent ? ('high' as const) : ('normal' as const),
       };
       const results = await Promise.all(

@@ -502,6 +502,34 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
     expect(t.ender).not.toHaveBeenCalled();
   });
 
+  it('announces the start when the reconcile finds the host publishing, once, and never for a host with no track', async () => {
+    const t = setup();
+    const onAir = vi.fn(async () => undefined);
+    t.service.registerOnAir(onAir);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    const away = stream({ phase: 'HOST_AWAY', phaseAt: new Date(NOW.getTime() - 10_000) });
+    t.repository.activeSfuStreams.mockResolvedValue([away]);
+    t.repository.activeSfuStream.mockResolvedValue(away);
+    // The host is back in the room with no track yet: ON_AIR, but nothing to announce.
+    t.rooms.listParticipants.mockResolvedValue([{ identity: 'h_host', tracks: [] }]);
+    await t.service.reconcile(NOW);
+    expect(onAir).not.toHaveBeenCalled();
+    // A STARTING Live whose host publishes (a lost webhook).
+    const starting = stream({ phase: 'STARTING', phaseAt: new Date(NOW.getTime() - 10_000) });
+    t.repository.activeSfuStreams.mockResolvedValue([starting]);
+    t.repository.activeSfuStream.mockResolvedValue(starting);
+    t.rooms.listParticipants.mockResolvedValue([{ identity: 'h_host', tracks: [{}] }]);
+    await t.service.reconcile(NOW);
+    expect(onAir).toHaveBeenCalledTimes(1);
+    expect(onAir).toHaveBeenCalledWith(ROOM, NOW);
+    // Already ON_AIR: no transition, nothing said.
+    const onair = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([onair]);
+    t.repository.activeSfuStream.mockResolvedValue(onair);
+    await t.service.reconcile(NOW);
+    expect(onAir).toHaveBeenCalledTimes(1);
+  });
+
   it('lists the participants before it reads the row, so a host token issued meanwhile is not a stranger', async () => {
     const t = setup();
     const row = stream();
@@ -690,6 +718,37 @@ describe('the shared webhook with Swipe Live behind it', () => {
     await t.webhook.handle('{}', 'x', NOW);
     expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
     expect(t.rooms.deleteRoom).not.toHaveBeenCalled();
+  });
+
+  it('announces the start only for the decision of a host track, once per event, in the background', async () => {
+    const t = setup();
+    const onAir = vi.fn(async () => undefined);
+    t.service.registerOnAir(onAir);
+    await deliver(t, { event: 'track_published' }, { stampStream: true }, null);
+    expect(onAir).not.toHaveBeenCalled();
+    await deliver(t, { event: 'track_published' }, { stampStream: true, hostTrack: true }, null);
+    expect(onAir).toHaveBeenCalledTimes(1);
+    expect(onAir).toHaveBeenCalledWith(ROOM, NOW);
+    // A duplicate event and an ignored one announce nothing.
+    t.receiver.receive.mockResolvedValue(parsed({ event: 'track_published' }));
+    t.repository.applyEvent.mockResolvedValue({ duplicate: true });
+    await t.webhook.handle('{}', 'x', NOW);
+    t.repository.applyEvent.mockResolvedValue({
+      duplicate: false,
+      decision: { ignored: 'stale', hostTrack: true },
+    });
+    await t.webhook.handle('{}', 'x', NOW);
+    expect(onAir).toHaveBeenCalledTimes(1);
+  });
+
+  it('never lets a failing announcement fail the webhook', async () => {
+    const t = setup();
+    t.service.registerOnAir(async () => {
+      throw new Error('database down');
+    });
+    await expect(
+      deliver(t, { event: 'track_published' }, { hostTrack: true, phase: 'ON_AIR' }, null),
+    ).resolves.toBeUndefined();
   });
 
   it('removes the identity the decision says (W10 to W13) and deletes the room it says (W5)', async () => {

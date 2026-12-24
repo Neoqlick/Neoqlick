@@ -170,6 +170,15 @@ describe('NotificationPushService.push', () => {
     expect(alert.sent[0]!.options).toMatchObject({ TTL: 6 * 3600, urgency: 'high' });
   });
 
+  it('keeps the push of a Live that started for 10 minutes only, with normal urgency', async () => {
+    const live = setup({
+      entry: entryOf({ app: 'SWIPE', kind: 'LIVE_STARTED' }),
+      terms: TERMS.SWIPE,
+    });
+    expect(await live.service.push('e1', NOW)).toBe(true);
+    expect(live.sent[0]!.options).toMatchObject({ TTL: 600, urgency: 'normal' });
+  });
+
   it("sends only to the devices of the entry's own app, with no fallback", async () => {
     const t = setup({ devices: [] });
     expect(await t.service.push('e1', NOW)).toBe(false);

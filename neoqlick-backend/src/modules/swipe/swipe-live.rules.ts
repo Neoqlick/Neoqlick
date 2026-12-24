@@ -45,6 +45,32 @@ export const LIVE_IMMEDIATE_END_REASONS: ReadonlySet<SwipeReportReason> = new Se
   'NON_CONSENSUAL',
 ]);
 
+/** What is read about a viewer and a host to decide whether the viewer may see the host's Live. */
+export interface LiveVisibilityFacts {
+  /** The host is in good standing (`liveHostWhere`). */
+  hostAllowed: boolean;
+  /** One of the two blocked the other, in any of the three apps. */
+  blocked: boolean;
+  /** The two are matched. */
+  matched: boolean;
+}
+
+/**
+ * The one rule of who may see a Live, for the list, the card, the ticket, the reports, the ring on
+ * avatars and the recipients of the start notification: the host is allowed to be on air, nobody
+ * blocked anybody, and the audience is the deck or a match. The host sees their own.
+ */
+export function liveVisibility(
+  viewerId: string,
+  stream: { hostId: string; audience: 'DECK' | 'MATCHES' },
+  facts: LiveVisibilityFacts,
+): { visible: boolean; fromMatch: boolean } {
+  if (stream.hostId === viewerId) return { visible: true, fromMatch: false };
+  if (!facts.hostAllowed || facts.blocked) return { visible: false, fromMatch: false };
+  if (stream.audience === 'MATCHES' && !facts.matched) return { visible: false, fromMatch: false };
+  return { visible: true, fromMatch: facts.matched };
+}
+
 /** Whether the reporter was in the Live: `unknown` for one that started before this API boot. */
 export type LiveAttendance = 'yes' | 'no' | 'unknown';
 

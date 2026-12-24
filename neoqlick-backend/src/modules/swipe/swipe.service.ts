@@ -270,6 +270,8 @@ export interface CardView {
   age: number | null;
   /** Their country (ISO code). */
   country: Country | null;
+  /** The Live they have on air that I may see (the Lives list's rule), or null: the ring on the card. */
+  liveId: string | null;
 }
 
 /**
@@ -286,6 +288,8 @@ export interface PersonView {
   interests: Interest[];
   bio: string | null;
   lovesYou: boolean;
+  /** The Live they have on air that I may see (the Lives list's rule), or null. */
+  liveId: string | null;
   /** A vote from the page would count: there is a live photo to vote on and no match. */
   canVote: boolean;
   matchId: string | null;
@@ -329,6 +333,8 @@ export interface MatchView {
     photoId: string | null;
     /** Live photos in their private album. */
     albumPhotos: number;
+    /** The Live they have on air that I may see (the Lives list's rule), or null: the ring. */
+    liveId: string | null;
   };
   lastMessage: { text: string; mine: boolean; at: string } | null;
   unread: number;
@@ -731,8 +737,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     const facts = await this.repository.personFacts(userId, { id: userId }, now);
     if (personShown(facts, userId, now) !== 'mine')
       throw new NotFoundException('Profile not found');
+    const lives = await this.liveService.liveIdsFor(userId, [userId], now);
     return {
-      ...this.personView(facts, 'mine', now),
+      ...this.personView(facts, 'mine', now, lives.get(userId) ?? null),
       flashHighlights: await this.flashHighlightsOf(viewer, facts, now),
       // A preview of what others see.
       alsoOn: await this.links.alsoOn(userId, userId, 'SWIPE', now),
@@ -986,12 +993,23 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         : [];
     const lovedIds = new Set(loved);
     const people = [...loved, ...rest.filter((id) => !lovedIds.has(id))].slice(0, DECK_SIZE);
-    return (await this.repository.cardsOf(people)).map((person) =>
-      this.cardView(person, lovedIds.has(person.id), now),
+    const cards = await this.repository.cardsOf(people);
+    const lives = await this.liveService.liveIdsFor(
+      userId,
+      cards.map((person) => person.id),
+      now,
+    );
+    return cards.map((person) =>
+      this.cardView(person, lovedIds.has(person.id), now, lives.get(person.id) ?? null),
     );
   }
 
-  private cardView(person: PersonCard, lovesYou: boolean, now: Date): CardView {
+  private cardView(
+    person: PersonCard,
+    lovesYou: boolean,
+    now: Date,
+    liveId: string | null,
+  ): CardView {
     const first = person.photos[0]!;
     return {
       id: first.id,
@@ -1012,6 +1030,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       country: showsAgeAndCountry(person.swipeProfile?.termsVersion)
         ? ((person.swipeProfile?.country as Country | null | undefined) ?? null)
         : null,
+      liveId,
     };
   }
 
@@ -1038,9 +1057,15 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     // The Linked profiles row is read the same way: whatever the answer, so that a page that is
     // shown and one that is not cost the same reads (a name nobody has reads with an id nobody has).
     const alsoOn = await this.links.alsoOn(userId, facts.owner?.id ?? NO_OWNER, 'SWIPE', now);
+    // And the Live, by the Lives list's rule (read for a name nobody has too, with an id nobody has;
+    // used only for a page that is shown).
+    const liveId =
+      (await this.liveService.liveIdsFor(userId, [facts.owner?.id ?? NO_OWNER], now)).get(
+        facts.owner?.id ?? NO_OWNER,
+      ) ?? null;
     // My own page and a living match's are not a search: they are neither counted nor cut.
     if (shown === 'mine' || shown === 'match') {
-      return { ...this.personView(facts, shown, now), flashHighlights, alsoOn };
+      return { ...this.personView(facts, shown, now, liveId), flashHighlights, alsoOn };
     }
     const spent = missesToday(viewer.profileMisses, viewer.profileMissesSince, now);
     if (spent.count >= PROFILE_MISSES_PER_DAY) throw tooManyMisses();
@@ -1050,7 +1075,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
       throw new NotFoundException('Profile not found');
     }
-    return { ...this.personView(facts, shown, now), flashHighlights, alsoOn };
+    return { ...this.personView(facts, shown, now, liveId), flashHighlights, alsoOn };
   }
 
   /**
@@ -1071,6 +1096,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     facts: PersonFacts,
     shown: PersonShown,
     now: Date,
+    liveId: string | null,
   ): Omit<PersonView, 'alsoOn' | 'flashHighlights'> {
     const profile = facts.owner!.profile!;
     const view: Omit<PersonView, 'alsoOn' | 'flashHighlights'> = {
@@ -1084,6 +1110,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       interests: knownInterests(profile.interests),
       bio: profile.bio,
       lovesYou: lovesYouOn(facts, shown),
+      liveId,
       canVote: canVoteOn(facts, shown, now),
       matchId: shown === 'match' ? facts.matchId : null,
       photos: facts.photos.map(({ id, ref, width, height }) => ({ id, ref, width, height })),
@@ -1255,8 +1282,14 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (result.kind === 'gone') throw new NotFoundException('There is no recent swipe to undo');
       const [card] = await this.repository.cardsOf([vote.ownerId]);
       if (!card) throw new NotFoundException('That person is gone');
+      const lives = await this.liveService.liveIdsFor(userId, [vote.ownerId], now);
       return {
-        card: this.cardView(card, await this.repository.lovesPerson(vote.ownerId, userId), now),
+        card: this.cardView(
+          card,
+          await this.repository.lovesPerson(vote.ownerId, userId),
+          now,
+          lives.get(vote.ownerId) ?? null,
+        ),
       };
     }
     throw new NotFoundException('There is no recent swipe to undo');
@@ -1282,9 +1315,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
     const partners = matches.map((match) => (match.userAId === userId ? match.userB : match.userA));
     const partnerIds = partners.map((partner) => partner.id);
-    const [photos, albums] = await Promise.all([
+    const [photos, albums, lives] = await Promise.all([
       this.repository.firstLivePhotos(partnerIds),
       this.repository.albumCounts(partnerIds),
+      this.liveService.liveIdsFor(userId, partnerIds, now),
     ]);
     return Promise.all(
       matches.map(async (match, index): Promise<MatchView> => {
@@ -1301,6 +1335,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             verified: partner.adultVerification?.status === 'APPROVED',
             photoId: photos.get(partner.id) ?? null,
             albumPhotos: albums.get(partner.id) ?? 0,
+            liveId: lives.get(partner.id) ?? null,
           },
           lastMessage: last
             ? { text: last.text, mine: last.senderId === userId, at: last.createdAt.toISOString() }
