@@ -40,7 +40,7 @@ describe('the messages of a chat and the cards of its shared Lives', () => {
 
   it('has no cards from an API that sends none, and listSwipeMessages stays the items', async () => {
     sent.answer = { items: [{ id: 'm', text: 'hi' }] };
-    expect(await readSwipeMessages(MATCH)).toEqual({ items: [{ id: 'm', text: 'hi' }], cards: [] });
+    expect(await readSwipeMessages(MATCH)).toEqual({ items: [{ id: 'm', text: 'hi' }] });
     expect(await listSwipeMessages(MATCH)).toEqual([{ id: 'm', text: 'hi' }]);
   });
 

@@ -578,14 +578,13 @@ export async function listSwipeMatches(): Promise<SwipeMatch[]> {
 export async function readSwipeMessages(
   matchId: string,
   after?: string,
-): Promise<{ items: SwipeMessage[]; cards: SwipeShareCard[] }> {
+): Promise<{ items: SwipeMessage[]; cards?: SwipeShareCard[] }> {
   const path = `/swipe/matches/${encodeURIComponent(matchId)}/messages`;
-  const answer = await apiFetch<{ items: SwipeMessage[]; cards?: SwipeShareCard[] }>(path, {
+  return apiFetch<{ items: SwipeMessage[]; cards?: SwipeShareCard[] }>(path, {
     auth: 'required',
     forwardClientIp: true,
     query: { after },
   });
-  return { items: answer.items, cards: answer.cards ?? [] };
 }
 
 export async function listSwipeMessages(matchId: string, after?: string): Promise<SwipeMessage[]> {
