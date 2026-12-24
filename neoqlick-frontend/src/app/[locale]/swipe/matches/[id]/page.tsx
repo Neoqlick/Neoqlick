@@ -74,6 +74,9 @@ export default async function SwipeChatPage({ params }: PageProps) {
         nickname={match.partner.nickname}
         bio={match.partner.bio}
         verified={match.partner.verified}
+        liveId={match.partner.liveId ?? null}
+        photoId={match.partner.photoId}
+        blur={status.profile?.blurPhotos ?? false}
         safetyUntil={match.safetyUntil ?? null}
         safetyTimerHref={await appPageUrl('cruising', locale, '/me/safety#timer')}
         initial={messages}

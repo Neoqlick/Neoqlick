@@ -195,6 +195,19 @@
   margin: 0;
 }
 
+/* The name row of a live person: the small ringed face, then the name, which wraps and never overflows. */
+.nameRowLive {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.nameRowLive > .nickname {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .gender {
   font-family: var(--font-family-body);
   font-size: var(--text-ui);
@@ -374,6 +387,8 @@
 
 .matchList {
   display: grid;
+  /* A long name or message is cut inside its row: it never makes the rows wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -419,6 +434,17 @@
   flex: 1;
 }
 
+.matchText strong {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.matchText .matchName {
+  color: inherit;
+  font-size: inherit;
+}
+
 .matchText span {
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -456,10 +482,23 @@
   flex-wrap: wrap;
 }
 
+/* A live partner: their ringed face, then the name; the name may wrap, never overflow. */
+.chatWho {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.chatWho > div {
+  min-width: 0;
+}
+
 .chatTitle {
   font-family: var(--font-family-display);
   font-size: var(--text-title-lg);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .confirm {
@@ -784,11 +823,21 @@
 }
 
 /* The row is one card: the link to the chat inside it has no border of its own. */
-.matchRow > :first-child {
+.matchRow > .matchItem {
   flex: 1;
   min-width: 0;
   border: 0;
   background: transparent;
+}
+
+.matchRow > .matchItem[aria-current='page'] {
+  background: var(--surface-soft);
+}
+
+/* A live person: their ringed face is its own link before the chat's, where the others have theirs. */
+.matchRowLive {
+  gap: 0;
+  padding-inline-start: var(--space-3);
 }
 
 .nameLink {

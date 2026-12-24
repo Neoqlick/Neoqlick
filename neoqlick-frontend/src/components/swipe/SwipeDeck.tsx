@@ -29,6 +29,7 @@ import { ReportForm } from './ReportForm';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { LiveRingLink } from './LiveRingLink';
 import styles from './Swipe.module.css';
 import { Icon } from '@/components/ui/Icon';
 
@@ -78,6 +79,7 @@ export function SwipeDeck({
   const tp = useTranslations('Swipe.profileView');
   const tg = useTranslations('Swipe.genders');
   const ts = useTranslations('Swipe');
+  const tl = useTranslations('Swipe.live');
   const ti = useTranslations('Videochat.interests');
   const [cards, setCards] = useState(initial);
   const [dx, setDx] = useState(0);
@@ -514,13 +516,27 @@ export function SwipeDeck({
             ) : null}
           </div>
           <div className={styles.cardInfo}>
-            <p className={styles.nickname}>
-              {card.nickname}
-              {card.verified ? <VerifiedBadge label={ts('verified')} /> : null}
-              {facts.length > 0 ? (
-                <span className={styles.gender}> · {facts.join(' · ')}</span>
+            <div className={card.liveId ? styles.nameRowLive : undefined}>
+              {card.liveId ? (
+                // Only while they are live, small, beside the name: nothing is put over the photo.
+                <LiveRingLink
+                  locale={locale}
+                  liveId={card.liveId}
+                  photoId={photos[0]?.id ?? null}
+                  name={card.nickname}
+                  blur={blur}
+                  label={tl('ringLabel', { name: card.nickname })}
+                  size="2.25rem"
+                />
               ) : null}
-            </p>
+              <p className={styles.nickname}>
+                {card.nickname}
+                {card.verified ? <VerifiedBadge label={ts('verified')} /> : null}
+                {facts.length > 0 ? (
+                  <span className={styles.gender}> · {facts.join(' · ')}</span>
+                ) : null}
+              </p>
+            </div>
             {card.bio ? <p className={styles.bio}>{card.bio}</p> : null}
             {card.interests.length > 0 ? (
               <ul className={styles.chips}>

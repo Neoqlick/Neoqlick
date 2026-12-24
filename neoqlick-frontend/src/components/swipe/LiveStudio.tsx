@@ -459,7 +459,11 @@ export function LiveStudio({
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
     const clean = commentText.trim();
-    if (clean && liveRef.current?.send({ type: 'comment', text: clean })) setCommentText('');
+    if (!clean) return;
+    // The last warning (a comment that can't be pinned, a contact in a comment) is about what came
+    // before: a new comment starts clean, and the room says again if this one has the same fault.
+    setError(null);
+    if (liveRef.current?.send({ type: 'comment', text: clean })) setCommentText('');
   }
 
   function handleKick(viewerId: string, block: boolean) {
@@ -797,7 +801,15 @@ export function LiveStudio({
         lines={chat.lines}
         hostPin={
           chat.v2
-            ? { pinnedId: chat.pinned?.id ?? null, onPin: chat.pin, onUnpin: chat.unpin }
+            ? {
+                pinnedId: chat.pinned?.id ?? null,
+                // A new try starts clean: the room says again if that comment still can't be pinned.
+                onPin: (commentId: string) => {
+                  setError(null);
+                  chat.pin(commentId);
+                },
+                onUnpin: chat.unpin,
+              }
             : undefined
         }
       />

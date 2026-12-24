@@ -31,6 +31,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'Swipe.matches' });
   const tv = await getTranslations({ locale, namespace: 'Swipe' });
   const tp = await getTranslations({ locale, namespace: 'Swipe.profileView' });
+  const tl = await getTranslations({ locale, namespace: 'Swipe.live' });
   const labels = {
     you: t('you'),
     noMessages: t('noMessages'),
@@ -39,6 +40,8 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
     album: (count: number) => tv('album.matchHint', { count }),
     unread: (count: number) => t('unread', { count }),
     viewProfileOf: (nickname: string) => tp('viewProfileOf', { nickname }),
+    live: tl('liveBadge'),
+    liveOf: (nickname: string) => tl('ringLabel', { name: nickname }),
   };
   const onShell = await onShellHost();
   const [matches, photos] = await Promise.all([

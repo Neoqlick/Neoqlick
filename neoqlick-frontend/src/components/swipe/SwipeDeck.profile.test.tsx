@@ -190,6 +190,39 @@ describe('SwipeDeck: a person’s profile in a dialog, from the card', () => {
     vi.unstubAllGlobals();
   });
 
+  describe('the Live ring', () => {
+    const LIVE = '33333333-3333-4333-8333-333333333333';
+    const ringLinks = () =>
+      Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href*="/live/"]'));
+
+    it('is a small ringed face in the name row of a card whose person is live, a link to the Live', async () => {
+      await render({ initial: [person('Ana', { liveId: LIVE }, 'a1'), person('Bea', {}, 'b1')] });
+      const links = ringLinks();
+      expect(links).toHaveLength(1);
+      expect(links[0]!.getAttribute('href')).toBe(`/en/live/${LIVE}`);
+      expect(links[0]!.getAttribute('aria-label')).toBe('Swipe.live.ringLabel {"name":"Ana"}');
+      // In the info below the photo, beside the name, never over the photo and never inside a link.
+      const name = container.querySelector('p[class*="nickname"]')!;
+      expect(name.parentElement!.contains(links[0]!)).toBe(true);
+      expect(links[0]!.parentElement!.closest('a')).toBeNull();
+      const frame = container.querySelector('img')!.parentElement!;
+      expect(frame.contains(links[0]!)).toBe(false);
+    });
+
+    it('is not drawn for a person who is not live, with no liveId (an older API) or a null one', async () => {
+      await render({ initial: [person('Ana', {}, 'a1')] });
+      expect(ringLinks()).toHaveLength(0);
+      await render({ initial: [person('Ana', { liveId: null }, 'a1')] });
+      expect(ringLinks()).toHaveLength(0);
+    });
+
+    it('goes with the next card: Bea, who is not live, has none', async () => {
+      await render({ initial: [person('Ana', { liveId: LIVE }, 'a1'), person('Bea', {}, 'b1')] });
+      await press('ArrowLeft');
+      expect(ringLinks()).toHaveLength(0);
+    });
+  });
+
   it('has a visible "View profile" link to the short address, and no dialog until it is used', async () => {
     await render();
     expect(link()?.textContent).toBe('Swipe.profileView.viewProfile');

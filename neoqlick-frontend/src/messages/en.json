@@ -2535,6 +2535,7 @@
       "tray": {
         "label": "Flashes",
         "yours": "Your Flash",
+        "yoursLive": "Your Live",
         "live": "Live",
         "add": "Add a Flash",
         "member": "Member",
@@ -2720,6 +2721,7 @@
       "refresh": "Refresh",
       "empty": "No one is broadcasting live right now. Be the first to go live.",
       "liveBadge": "LIVE",
+      "ringLabel": "{name} is live, watch",
       "viewersCount": "{count} watching",
       "backToDirectory": "Back to Live",
       "noRecordingHint": "Live only: video and audio are never recorded or stored.",

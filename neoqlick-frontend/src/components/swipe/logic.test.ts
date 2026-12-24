@@ -181,6 +181,7 @@ describe('the card as a profile', () => {
       interests: [],
       bio: 'Hola',
       lovesYou: false,
+      liveId: null,
       photos: [{ id: 'a1', ref: 'A1', width: 600, height: 800 }],
     });
   });

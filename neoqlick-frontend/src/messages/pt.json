@@ -1971,6 +1971,7 @@
       "tray": {
         "label": "Flashes",
         "yours": "O teu Flash",
+        "yoursLive": "O teu direto",
         "live": "Visível",
         "add": "Adicionar um Flash",
         "member": "Membro",
@@ -2156,6 +2157,7 @@
       "refresh": "Atualizar",
       "empty": "Ninguém está a emitir em direto neste momento. Sê o primeiro.",
       "liveBadge": "DIRETO",
+      "ringLabel": "{name} está em direto, ver",
       "viewersCount": "{count} a ver",
       "backToDirectory": "Voltar ao Direto",
       "noRecordingHint": "Só em direto: o vídeo e o áudio nunca são gravados nem guardados.",

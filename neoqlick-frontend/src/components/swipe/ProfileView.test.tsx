@@ -10,6 +10,14 @@ vi.mock('next-intl', () => ({
     `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
 }));
 
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const photos = [
@@ -169,5 +177,19 @@ describe('ProfileView: what a profile shows, and nothing it asks for', () => {
     await click(container.querySelector('button[aria-label="Swipe.deck.photoNext"]'));
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it('draws a small ringed face beside the name only while the person is live, and nothing over the photo', async () => {
+    await render(profile({ liveId: 'live-1' }));
+    const link = container.querySelector<HTMLAnchorElement>('a[href="/es/live/live-1"]')!;
+    expect(link.getAttribute('aria-label')).toBe('Swipe.live.ringLabel {"name":"ana_88"}');
+    // Beside the heading, which keeps its text (the dialog's name), not inside it.
+    expect(container.querySelector('#name')!.contains(link)).toBe(false);
+    expect(container.querySelector('#name')!.textContent).toContain('ana_88');
+    expect(container.querySelector('[class*="frame"]')!.contains(link)).toBe(false);
+    await render(profile({ liveId: null }));
+    expect(container.querySelector('a')).toBeNull();
+    await render(profile());
+    expect(container.querySelector('a')).toBeNull();
   });
 });

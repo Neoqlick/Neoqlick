@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { FlashTray } from '@/components/swipe/FlashTray';
-import { LiveRings } from '@/components/swipe/LiveRings';
 import styles from '@/components/swipe/Swipe.module.css';
 import { SwipeDeck } from '@/components/swipe/SwipeDeck';
 import { AdZone } from '@/components/videochat/AdZone';
@@ -51,9 +50,17 @@ export default async function SwipeDeckPage({ params }: PageProps) {
     <Page width="narrow">
       <div className={styles.deckColumn}>
         <h1 className={styles.srOnly}>{t('title')}</h1>
-        {lives.length > 0 ? <LiveRings locale={locale} streams={lives} blur={blur} /> : null}
-        {tray ? (
-          <FlashTray locale={locale} tray={tray} ownFlashId={ownFlashId} blur={blur} base={base} />
+        {/* One row: the viewer's circle, the people who are live, then the Flash people. If the
+            Flash tray cannot be read the Lives still show, with an empty tray of Flashes. */}
+        {tray || lives.length > 0 ? (
+          <FlashTray
+            locale={locale}
+            tray={tray ?? { people: [], mine: { photoId: null, nickname: null, live: 0 } }}
+            ownFlashId={ownFlashId}
+            blur={blur}
+            base={base}
+            lives={lives}
+          />
         ) : null}
         <SwipeDeck
           locale={locale}

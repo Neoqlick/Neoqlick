@@ -133,6 +133,8 @@ export type ProfileData = {
   interests: SwipeCard['interests'];
   bio: string | null;
   lovesYou: boolean;
+  /** Their Live while they are live: a small ringed face in the name row, nothing over the photo. */
+  liveId?: string | null;
   photos: SwipeCardPhoto[];
 };
 
@@ -147,6 +149,7 @@ export function cardProfile(card: SwipeCard): ProfileData {
     interests: card.interests,
     bio: card.bio,
     lovesYou: card.lovesYou,
+    liveId: card.liveId ?? null,
     photos: cardPhotos(card),
   };
 }

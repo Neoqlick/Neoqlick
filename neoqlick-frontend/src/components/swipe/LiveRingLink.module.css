@@ -1,0 +1,53 @@
+/* The Live ring around a face, as its own link (matches, chat header, name rows). Brand tokens only. */
+
+.link {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ring {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--danger), var(--color-accent), var(--color-brand));
+}
+
+/* The gap between the ring and the face, in the surface the row sits on. */
+.face {
+  display: grid;
+  border: 2px solid var(--surface-raised);
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+/* On the ring's lower edge, so a live face takes the room of any other face. */
+.tag {
+  position: absolute;
+  inset-block-end: -0.4rem;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--color-white);
+  font-size: var(--text-2xs);
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
