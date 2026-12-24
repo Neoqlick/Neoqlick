@@ -161,18 +161,22 @@ function makeCanvas(gl: unknown, output: Fake['output']) {
   };
 }
 
-function makeVideo(withCallback: boolean) {
-  const state = {
-    videoWidth: 720,
-    videoHeight: 1280,
-    readyState: 4,
-    srcObject: null as unknown,
+function makeVideo(withCallback: boolean, make: () => HTMLVideoElement) {
+  // A real element, as the pipeline puts it in the page; its picture is what the test says.
+  const element = make();
+  const state = Object.assign(element, {
     frame: undefined as FakeFrame | undefined,
     cancelled: [] as number[],
     play: vi.fn().mockResolvedValue(undefined),
-    muted: false,
-    playsInline: false,
-  };
+  });
+  for (const [key, value] of Object.entries({
+    videoWidth: 720,
+    videoHeight: 1280,
+    readyState: 4,
+  })) {
+    Object.defineProperty(element, key, { value, writable: true, configurable: true });
+  }
+  Object.defineProperty(element, 'srcObject', { value: null, writable: true, configurable: true });
   if (withCallback) {
     Object.assign(state, {
       requestVideoFrameCallback: vi.fn((cb: FakeFrame) => {
@@ -182,20 +186,32 @@ function makeVideo(withCallback: boolean) {
       cancelVideoFrameCallback: vi.fn((handle: number) => state.cancelled.push(handle)),
     });
   }
-  return state;
+  return state as typeof state & {
+    videoWidth: number;
+    videoHeight: number;
+    readyState: number;
+    srcObject: unknown;
+  };
 }
 
 let fake: Fake;
 let failures: string[];
-const track = (kind = 'video') => ({ kind, stop: vi.fn() }) as unknown as MediaStreamTrack;
+const track = (kind = 'video') =>
+  ({
+    kind,
+    stop: vi.fn(),
+    readyState: 'live',
+    enabled: true,
+    muted: false,
+  }) as unknown as MediaStreamTrack;
 
 function install(withCallback = true) {
   const { gl, calls } = makeGl();
   const output = { stop: vi.fn(), kind: 'video' };
   const canvas = makeCanvas(gl, output);
-  const video = makeVideo(withCallback);
-  fake = { gl: calls, canvas, video, output };
   const real = document.createElement.bind(document);
+  const video = makeVideo(withCallback, () => real('video'));
+  fake = { gl: calls, canvas, video, output };
   vi.spyOn(document, 'createElement').mockImplementation(((name: string) => {
     if (name === 'canvas') return canvas;
     if (name === 'video') return video;
@@ -267,10 +283,117 @@ describe('the pipeline', () => {
     const pipeline = await start();
     const before = draws();
     await run(2, 60);
-    expect(draws() - before).toBeLessThanOrEqual(2 * LOOK_FPS);
+    expect(draws() - before).toBeLessThanOrEqual(2 * LOOK_FPS + 1);
     expect(draws() - before).toBeGreaterThan(2 * 18);
     expect(failures).toEqual([]);
     pipeline.dispose();
+  });
+
+  it.each([15, 20, 24, 25, 30, 60])(
+    'draws a camera of %i a second at its own pace, up to 24, with jitter, and never falls back',
+    async (fps) => {
+      install();
+      const pipeline = await start();
+      const before = draws();
+      const step = 1000 / fps;
+      let presented = 0;
+      let seed = 7;
+      const jitter = () => {
+        seed = (seed * 16807) % 2147483647;
+        return ((seed / 2147483647) * 2 - 1) * Math.min(5, step / 4);
+      };
+      for (let at = 0; at < 10_000; at += step) {
+        presented += 1;
+        fake.video.frame?.(at + jitter(), { presentedFrames: presented });
+        await vi.advanceTimersByTimeAsync(step);
+      }
+      const perSecond = (draws() - before) / 10;
+      expect(perSecond).toBeGreaterThanOrEqual(Math.min(fps, LOOK_FPS) - 2);
+      expect(perSecond).toBeLessThanOrEqual(Math.min(fps, LOOK_FPS) + 1);
+      expect(failures).toEqual([]);
+      pipeline.dispose();
+    },
+  );
+
+  it('measures a slow phone by the time that really passed, not by the ticks of a busy thread', async () => {
+    install();
+    // A busy thread: the second of the timer is two seconds of the clock, with 48 frames due.
+    const real = performance.now.bind(performance);
+    vi.spyOn(performance, 'now').mockImplementation(() => real() * 2);
+    const pipeline = await start();
+    let presented = 0;
+    for (let round = 0; round < 4; round += 1) {
+      for (let i = 0; i < 48; i += 1) {
+        presented += 1;
+        fake.video.readyState = i % 5 < 3 ? 4 : 1;
+        fake.video.frame?.(round * 2000 + i * (1000 / 24), { presentedFrames: presented });
+      }
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(failures).toEqual(['slow']);
+    pipeline.dispose();
+  });
+
+  it('plays the camera in the page, one pixel and out of the accessibility tree, and removes it at the end', async () => {
+    install();
+    const pipeline = await start();
+    expect(document.body.contains(fake.video)).toBe(true);
+    expect(fake.video.getAttribute('aria-hidden')).toBe('true');
+    expect(fake.video.style.width).toBe('1px');
+    expect(fake.video.style.height).toBe('1px');
+    expect(fake.video.style.pointerEvents).toBe('none');
+    pipeline.dispose();
+    expect(document.body.contains(fake.video)).toBe(false);
+  });
+
+  it('plays again and asks for the next frame again when the page comes back and when the camera changes', async () => {
+    install();
+    const pipeline = await start();
+    const plays = fake.video.play.mock.calls.length;
+    const requests = (fake.video.requestVideoFrameCallback as ReturnType<typeof vi.fn>).mock.calls
+      .length;
+    pipeline.setPaused(true);
+    pipeline.setPaused(false);
+    expect(fake.video.play.mock.calls.length).toBe(plays + 1);
+    expect(
+      (fake.video.requestVideoFrameCallback as ReturnType<typeof vi.fn>).mock.calls.length,
+    ).toBe(requests + 1);
+    // The request that may be lost is cancelled, so two never run side by side.
+    expect(fake.video.cancelled).toEqual([7]);
+    pipeline.setSource(track());
+    expect(fake.video.play.mock.calls.length).toBe(plays + 2);
+    expect(fake.video.cancelled).toEqual([7, 7]);
+    pipeline.dispose();
+  });
+
+  it('falls back when a live camera gives no frame for 3 seconds with the page showing, and not before', async () => {
+    install();
+    const pipeline = await start();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(failures).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(failures).toEqual(['stalled']);
+    pipeline.dispose();
+  });
+
+  it('does not call a camera stalled when it ended, is off, is muted or the page is hidden', async () => {
+    for (const change of ['ended', 'off', 'muted', 'hidden'] as const) {
+      install();
+      const source = track() as unknown as Record<string, unknown>;
+      const pipeline = await createLookPipeline(
+        source as unknown as MediaStreamTrack,
+        'WARM',
+        (why) => failures.push(why),
+      );
+      if (change === 'ended') source.readyState = 'ended';
+      if (change === 'off') source.enabled = false;
+      if (change === 'muted') source.muted = true;
+      if (change === 'hidden') pipeline.setPaused(true);
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(failures, change).toEqual([]);
+      pipeline.dispose();
+      vi.restoreAllMocks();
+    }
   });
 
   it('uses a timer where the page has no frame callback', async () => {
@@ -293,7 +416,7 @@ describe('the pipeline', () => {
     expect(fake.gl.uniform1i!.mock.calls.at(-1)).toEqual([{ name: 'u_grey' }, 1]);
     const flipped = track();
     pipeline.setSource(flipped);
-    expect((fake.video.srcObject as { tracks: unknown[] }).tracks).toEqual([flipped]);
+    expect((fake.video.srcObject as unknown as { tracks: unknown[] }).tracks).toEqual([flipped]);
     pipeline.dispose();
   });
 
@@ -348,6 +471,32 @@ describe('the pipeline', () => {
     const before = draws();
     fake.video.frame?.(5000, { presentedFrames: 99 });
     expect(draws()).toBe(before);
+  });
+
+  it('frees the context, the timer and the video when the shader does not compile', async () => {
+    install();
+    const real = fake.canvas.getContext();
+    fake.canvas.getContext.mockReturnValue(
+      new Proxy(real as object, {
+        get: (target, key: string) =>
+          key === 'getShaderParameter' ? () => false : (target as Record<string, unknown>)[key],
+      }) as never,
+    );
+    await expect(start()).rejects.toThrow('The look shader did not compile');
+    expect(document.body.contains(fake.video)).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('frees the context, the timer and the video when the canvas gives no stream', async () => {
+    install();
+    fake.canvas.captureStream.mockImplementation(() => {
+      throw new Error('captureStream refused');
+    });
+    await expect(start()).rejects.toThrow('captureStream refused');
+    expect(fake.gl.loseContext).toHaveBeenCalled();
+    expect(document.body.contains(fake.video)).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(fake.video.cancelled).toEqual([7]);
   });
 
   it('is not started for a camera that gives no picture', async () => {

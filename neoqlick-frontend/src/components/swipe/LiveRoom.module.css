@@ -1473,17 +1473,30 @@ button.heartButton[data-pulse] {
   font-size: var(--text-xs);
 }
 
-/* The looks: one short row of names, each a 44 px target, the chosen one filled. It scrolls
-   sideways by itself on a narrow screen, so the sheet stays one line high. */
+/* The looks sheet: nothing dark behind it and always at the bottom, also on a computer where the
+   other sheets are in the middle, so the picture is seen as it will be. After the wide rules. */
+.sheetSeeThrough {
+  inset: auto 0 var(--kb);
+  height: auto;
+  margin: 0 auto;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.sheetSeeThrough::backdrop {
+  background: transparent;
+}
+
+/* The looks: seven short names, each a 44 px target, the chosen one filled. They wrap, so on a
+   narrow screen they are two short rows and at 1280 all of them are seen; the padding is room for
+   the focus outline, which nothing may cut. */
 .looks {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--space-2);
   border: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
 }
 
 .look {

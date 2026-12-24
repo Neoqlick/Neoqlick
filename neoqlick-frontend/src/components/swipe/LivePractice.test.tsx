@@ -210,6 +210,7 @@ describe('the setup', () => {
       'Swipe.live.backToDirectory',
     ]);
     await press(byName('practice.more'));
+    expect(dialog()!.className).not.toContain('sheetSeeThrough');
     // The sheet's own close, and the one choice.
     expect(
       [...dialog()!.querySelectorAll('button')].map((b) => b.textContent).filter(Boolean),
@@ -231,8 +232,18 @@ describe('the setup', () => {
         'Swipe.live.practice.more',
         'Swipe.live.backToDirectory',
       ]);
-      await press(byName('looks.title'));
+      // The same round icon button as the practice's column: no word in the row, which at 360 px
+      // is already full, and the name is the accessible one.
+      const looksButton = byName('looks.title') as HTMLElement;
+      expect(looksButton.textContent).toBe('');
+      expect(looksButton.querySelector('svg')).not.toBeNull();
+      expect(looksButton.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(looksButton.getAttribute('title')).toBe('Swipe.live.looks.title');
+      expect(looksButton.className).not.toContain('more');
+      await press(looksButton);
       expect(dialog()!.querySelector('h2')!.textContent).toBe('Swipe.live.looks.title');
+      // Nothing dark behind it: the picture is seen as it will be.
+      expect(dialog()!.className).toContain('sheetSeeThrough');
       expect([...dialog()!.querySelectorAll('label')].map((label) => label.textContent)).toEqual(
         ['None', 'Warm', 'Cool', 'Mono', 'Fade', 'Vivid', 'Noir'].map(
           (n) => `Swipe.live.looks.names.${n.toUpperCase()}`,

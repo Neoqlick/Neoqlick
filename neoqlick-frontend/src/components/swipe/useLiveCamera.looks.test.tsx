@@ -14,6 +14,7 @@ vi.mock('@/components/layout/ErrorReporter', () => ({ reportBrowserError: vi.fn(
 
 const looks = vi.hoisted(() => ({
   supported: true,
+  asked: 0,
   stored: 'NONE' as string,
   fail: null as ((why: LookFailure) => void) | null,
   made: [] as unknown[],
@@ -21,7 +22,10 @@ const looks = vi.hoisted(() => ({
   store: vi.fn(),
 }));
 vi.mock('@/lib/live-looks', () => ({
-  looksSupported: () => looks.supported,
+  looksSupported: () => {
+    looks.asked += 1;
+    return looks.supported;
+  },
   readStoredLook: () => looks.stored,
   storeLook: (look: string) => looks.store(look),
   createLookPipeline: (raw: MediaStreamTrack, look: Look, onFail: (why: LookFailure) => void) =>
@@ -96,9 +100,9 @@ const errors: (string | null)[] = [];
 let root: Root;
 let host: HTMLElement;
 
-function Harness() {
+function Harness({ enabled = true }: { enabled?: boolean }) {
   const cam = useLiveCamera({
-    enabled: true,
+    enabled,
     cast: () => cast as never,
     onError: (message) => errors.push(message),
   });
@@ -139,6 +143,7 @@ beforeEach(() => {
     value: vi.fn().mockResolvedValue(undefined),
   });
   looks.supported = true;
+  looks.asked = 0;
   looks.stored = 'NONE';
   looks.store.mockReset();
   pipelines = [];
@@ -292,6 +297,30 @@ describe('a look', () => {
     expect(stoppedBeforeRetry).toBe(true);
     expect(raw.stop).toHaveBeenCalledTimes(1);
     expect(pipelines[0]!.setSource).toHaveBeenCalledWith(rear);
+    // The output is the pipeline's and never comes back: it was not stopped, and it is what is live.
+    expect(pipelines[0]!.output.stop).not.toHaveBeenCalled();
+    expect(pipelines[0]!.output.readyState).toBe('live');
+    expect(published().getVideoTracks()).toEqual([pipelines[0]!.output]);
+  });
+
+  it('the camera opened again upright (before going live, with a remembered look) lets go of the real camera only', async () => {
+    looks.stored = 'VIVID';
+    await open();
+    const picture = video() as unknown as Record<string, unknown>;
+    Object.defineProperty(picture, 'videoWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(picture, 'videoHeight', { configurable: true, value: 720 });
+    Object.assign(window, { innerWidth: 400, innerHeight: 800 });
+    const upright = new FakeTrack('video', 'upright');
+    gum.mockResolvedValueOnce(new FakeStream([upright]));
+    await act(async () => {
+      camera.keepUpright();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    });
+    await flush();
+    expect(raw.stop).toHaveBeenCalled();
+    expect(pipelines[0]!.output.stop).not.toHaveBeenCalled();
+    expect(pipelines[0]!.setSource).toHaveBeenCalledWith(upright);
+    expect(published().getVideoTracks()).toEqual([pipelines[0]!.output]);
   });
 
   it('a camera that ends turns the camera off on the page, and a reopen goes into the pipeline', async () => {
@@ -336,6 +365,135 @@ describe('a look', () => {
     expect(looks.create).toHaveBeenCalledExactlyOnceWith(raw, 'VIVID', expect.any(Function));
     expect(published().getVideoTracks()).toEqual([pipelines[0]!.output]);
     expect(camera.look).toBe('VIVID');
+  });
+});
+
+describe('a camera that waits its turn, and a broadcast that does not answer', () => {
+  it('a flip’s new camera that waits behind another change is stopped when the screen goes', async () => {
+    await open();
+    slowReplace = true;
+    await act(async () => camera.setLook('WARM'));
+    const rear = new FakeTrack('video', 'rear', 'rear');
+    gum.mockResolvedValueOnce(new FakeStream([rear]));
+    await act(async () => {
+      void camera.flip();
+    });
+    await flush();
+    // The look's change still waits for the broadcast: the new camera is queued behind it.
+    expect(rear.readyState).toBe('live');
+    await act(async () => root.unmount());
+    expect(rear.stop).toHaveBeenCalled();
+    root = createRoot(host);
+  });
+
+  it('a change the broadcast never answers lets the next one go after about 5 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      await open();
+      cast.replaceVideo.mockImplementationOnce(() => new Promise<void>(() => undefined));
+      await act(async () => camera.setLook('WARM'));
+      await act(async () => camera.setLook('NONE'));
+      expect(published().getVideoTracks()).toEqual([pipelines[0]!.output]);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5100);
+      });
+      expect(cast.replaceVideo).toHaveBeenLastCalledWith(raw);
+      expect(published().getVideoTracks()).toEqual([raw]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a screen that went while the broadcast answered is left alone', async () => {
+    await open();
+    slowReplace = true;
+    await act(async () => camera.setLook('WARM'));
+    await act(async () => camera.stop());
+    expect(video().srcObject).toBeNull();
+    await act(async () => {
+      gates.splice(0).forEach((openGate) => openGate());
+    });
+    await flush();
+    expect(video().srcObject).toBeNull();
+  });
+});
+
+describe('what a failed or interrupted look leaves', () => {
+  it('a look that could not be made while the page was hidden stays asked for', async () => {
+    await open();
+    let reject!: (error: Error) => void;
+    looks.create.mockImplementationOnce(
+      () => new Promise((_resolve, no: (error: Error) => void) => void (reject = no)),
+    );
+    await choose('WARM');
+    await hidden(true);
+    await act(async () => reject(new Error('no graphics')));
+    await flush();
+    expect(camera.look).toBe('WARM');
+    expect(looks.store).not.toHaveBeenCalledWith('NONE');
+    await hidden(false);
+    expect(looks.create).toHaveBeenCalledTimes(2);
+    expect(published().getVideoTracks()).toEqual([pipelines[0]!.output]);
+  });
+
+  it('a look that could not be made because the camera went is not forgotten', async () => {
+    looks.stored = 'NOIR';
+    let reject!: (error: Error) => void;
+    looks.create.mockImplementationOnce(
+      () => new Promise((_resolve, no: (error: Error) => void) => void (reject = no)),
+    );
+    await open();
+    raw.readyState = 'ended';
+    await act(async () => reject(new Error('The camera gave no picture')));
+    await flush();
+    expect(looks.store).not.toHaveBeenCalledWith('NONE');
+    expect(camera.look).toBe('NOIR');
+  });
+
+  it('the old camera that ends while a flip changes it does not turn the camera off', async () => {
+    await open();
+    await choose('WARM');
+    let open2!: (stream: FakeStream) => void;
+    gum.mockImplementationOnce(() => new Promise<FakeStream>((resolve) => void (open2 = resolve)));
+    await act(async () => {
+      void camera.flip();
+    });
+    await act(async () => raw.end());
+    expect(camera.camOff).toBe(false);
+    const rear = new FakeTrack('video', 'rear', 'rear');
+    await act(async () => open2(new FakeStream([rear])));
+    await flush();
+    expect(camera.camOff).toBe(false);
+    expect(pipelines[0]!.setSource).toHaveBeenCalledWith(rear);
+  });
+
+  it('a new camera that was already gone when the flip ends turns the camera off', async () => {
+    await open();
+    await choose('WARM');
+    const rear = new FakeTrack('video', 'rear', 'rear');
+    let open2!: (stream: FakeStream) => void;
+    gum.mockImplementationOnce(() => new Promise<FakeStream>((resolve) => void (open2 = resolve)));
+    await act(async () => {
+      void camera.flip();
+    });
+    // It ended before the page listened to it: the end of the flip looks, and says it.
+    rear.readyState = 'ended';
+    await act(async () => open2(new FakeStream([rear])));
+    await flush();
+    expect(camera.camOff).toBe(true);
+  });
+});
+
+describe('asking the browser', () => {
+  it('is done when the camera opens, not on a page that never opens one', async () => {
+    await act(async () => root.render(<Harness enabled={false} />));
+    await flush();
+    expect(looks.asked).toBe(0);
+    expect(camera.looksAvailable).toBe(false);
+    await act(async () => root.render(<Harness enabled />));
+    await flush();
+    expect(looks.asked).toBeGreaterThan(0);
+    expect(camera.looksAvailable).toBe(true);
   });
 });
 

@@ -498,7 +498,7 @@ export function LiveStudio({
         step="setup"
         sheet={
           setupSheet === 'looks' && camera.looksAvailable ? (
-            <LiveSheet title={t('looks.title')} onClose={() => setSetupSheet('none')}>
+            <LiveSheet title={t('looks.title')} onClose={() => setSetupSheet('none')} seeThrough>
               <LiveLooksStrip look={camera.look} onPick={camera.setLook} />
             </LiveSheet>
           ) : setupSheet === 'schedule' && scheduleApi ? (
@@ -575,13 +575,14 @@ export function LiveStudio({
           {camera.ready && camera.looksAvailable ? (
             <Button
               variant="secondary"
-              size="sm"
+              iconOnly
               onDark
-              className={room.more}
-              aria-haspopup="dialog"
               onClick={() => setSetupSheet('looks')}
+              aria-haspopup="dialog"
+              aria-label={t('looks.title')}
+              title={t('looks.title')}
             >
-              {t('looks.title')}
+              <Icon name="adjust" size="lg" />
             </Button>
           ) : null}
           {hasMore ? (
@@ -720,7 +721,7 @@ export function LiveStudio({
             </div>
           </LiveSheet>
         ) : sheet === 'looks' && camera.looksAvailable ? (
-          <LiveSheet title={t('looks.title')} onClose={closeSheet}>
+          <LiveSheet title={t('looks.title')} onClose={closeSheet} seeThrough>
             <LiveLooksStrip look={camera.look} onPick={camera.setLook} />
           </LiveSheet>
         ) : sheet === 'viewers' ? (

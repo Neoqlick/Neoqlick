@@ -696,6 +696,8 @@ type LiveSheetProps = {
   action?: ReactNode;
   /** What Escape does, when it is not to close the sheet (it closes something inside it first). */
   onEscape?: () => void;
+  /** No dark layer behind it and always at the bottom: the picture is seen as it will be. */
+  seeThrough?: boolean;
   children: ReactNode;
 };
 
@@ -710,6 +712,7 @@ export function LiveSheet({
   focusRef,
   action,
   onEscape,
+  seeThrough = false,
   children,
 }: LiveSheetProps) {
   const t = useTranslations('Swipe.live');
@@ -739,7 +742,7 @@ export function LiveSheet({
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a press outside closes it; Escape and the button do the same
     <dialog
       ref={dialogRef}
-      className={styles.sheet}
+      className={seeThrough ? `${styles.sheet} ${styles.sheetSeeThrough}` : styles.sheet}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

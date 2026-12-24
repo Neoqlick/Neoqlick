@@ -20,6 +20,8 @@ export const LOOK_SLOW_SECONDS = 5;
 const LOOK_MIN_DUE = 20;
 /** How long a camera may take to give its first picture before the look is not tried. */
 const FIRST_FRAME_MS = 3_000;
+/** A live, enabled camera on a showing page that gives no frame for this long is not drawn. */
+const STALL_MS = 3_000;
 
 const LUMA = [0.2126729, 0.7151522, 0.072175] as const;
 
@@ -179,7 +181,7 @@ export function resetLooksProbe() {
   supported = undefined;
 }
 
-export type LookFailure = 'slow' | 'lost';
+export type LookFailure = 'slow' | 'lost' | 'stalled';
 
 export type LookPipeline = {
   /** The track to publish: the camera with the look on, at the camera's own shape. */
@@ -212,8 +214,11 @@ export function outputSize(width: number, height: number): { width: number; heig
 /**
  * Draws the camera through a look into a canvas and gives its stream's track. Rejects when the
  * graphics cannot start or the camera gives no picture in time; the caller then keeps the raw
- * camera and says nothing. `onFail` is called once if the look costs too much or the graphics
- * context is lost: the caller goes back to the raw camera.
+ * camera and says nothing. `onFail` is called once if the look costs too much, the graphics
+ * context is lost or the camera stops giving frames: the caller goes back to the raw camera.
+ *
+ * The camera is played in a `<video>` that is in the page, one pixel, out of the accessibility
+ * tree and removed at the end: a video that is not in the document may get no frames in Safari.
  */
 export async function createLookPipeline(
   source: MediaStreamTrack,
@@ -221,185 +226,259 @@ export async function createLookPipeline(
   onFail: (why: LookFailure) => void,
 ): Promise<LookPipeline> {
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: 'low-power',
-  });
-  if (!context) throw new Error('No WebGL2');
-  const gl: Gl = context;
-  const program = link(gl);
-  if (!program) throw new Error('The look shader did not compile');
-  gl.useProgram(program);
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const matrixAt = gl.getUniformLocation(program, 'u_m');
-  const greyAt = gl.getUniformLocation(program, 'u_grey');
-  gl.uniform1i(gl.getUniformLocation(program, 'u_tex'), 0);
-
   const video: FrameVideo = document.createElement('video');
-  video.muted = true;
-  video.playsInline = true;
-  const attach = (track: MediaStreamTrack) => {
-    video.srcObject = new MediaStream([track]);
-    void video.play?.()?.catch(() => undefined);
-  };
-  attach(source);
+  let gl: Gl | undefined;
+  let stream: MediaStream | undefined;
+  let current = source;
 
   let disposed = false;
   let paused = false;
   let failed = false;
   let handle: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let lastDraw = -Infinity;
+  let windowTimer: ReturnType<typeof setInterval> | undefined;
+  // The pace: the time the next picture is due. It moves by one period, so a camera of 30 a second
+  // is drawn at 24 and one of 15 at 15; a late frame never makes a queue of due ones.
+  let nextDue: number | undefined;
   let lastPresented: number | undefined;
-  // One bucket a second: frames due (the video's own, never more than 24) and frames drawn.
+  let lastFrameAt = performance.now();
+  // The window: real milliseconds, frames due (the camera's own, at the pace's rate at most) and
+  // frames drawn since the last tick of the timer.
+  let windowStart = performance.now();
   let due = 0;
   let drawn = 0;
-  const buckets: { due: number; drawn: number }[] = [];
+  const buckets: { ms: number; due: number; drawn: number }[] = [];
 
-  const setUniforms = (next: Look) => {
-    const { grey, matrix } = lookUniforms(next);
-    gl.uniformMatrix4fv(matrixAt, false, matrix);
-    gl.uniform1i(greyAt, grey ? 1 : 0);
-  };
-  setUniforms(look);
+  function disposeNow() {
+    if (disposed) return;
+    disposed = true;
+    clearInterval(windowTimer);
+    clearTimeout(timer);
+    if (handle !== undefined) video.cancelVideoFrameCallback?.(handle);
+    canvas.removeEventListener('webglcontextlost', onLost);
+    video.srcObject = null;
+    video.remove();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
 
   const fail = (why: LookFailure) => {
     if (failed || disposed) return;
     failed = true;
     onFail(why);
   };
-  const onLost = (event: Event) => {
+  function onLost(event: Event) {
     event.preventDefault();
     fail('lost');
-  };
-  canvas.addEventListener('webglcontextlost', onLost);
-
-  function draw() {
-    const width = video.videoWidth;
-    const height = video.videoHeight;
-    if (!width || !height || video.readyState < 2) return;
-    const size = outputSize(width, height);
-    if (canvas.width !== size.width || canvas.height !== size.height) {
-      canvas.width = size.width;
-      canvas.height = size.height;
-      gl.viewport(0, 0, size.width, size.height);
-    }
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    drawn += 1;
   }
 
-  function onFrame(now: number, meta?: { presentedFrames?: number }) {
-    handle = undefined;
-    timer = undefined;
-    if (disposed) return;
-    if (!paused) {
-      if (meta?.presentedFrames !== undefined) {
-        if (lastPresented !== undefined) due += Math.max(0, meta.presentedFrames - lastPresented);
-        lastPresented = meta.presentedFrames;
+  try {
+    const context = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power',
+    });
+    if (!context) throw new Error('No WebGL2');
+    const g: Gl = context;
+    gl = g;
+    const program = link(g);
+    if (!program) throw new Error('The look shader did not compile');
+    g.useProgram(program);
+    const texture = g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, texture);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    const matrixAt = g.getUniformLocation(program, 'u_m');
+    const greyAt = g.getUniformLocation(program, 'u_grey');
+    g.uniform1i(g.getUniformLocation(program, 'u_tex'), 0);
+    canvas.addEventListener('webglcontextlost', onLost);
+
+    const setUniforms = (next: Look) => {
+      const { grey, matrix } = lookUniforms(next);
+      g.uniformMatrix4fv(matrixAt, false, matrix);
+      g.uniform1i(greyAt, grey ? 1 : 0);
+    };
+    setUniforms(look);
+
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('aria-hidden', 'true');
+    video.setAttribute('tabindex', '-1');
+    // In the page, but nothing to see or to reach: one pixel, no events, behind everything.
+    Object.assign(video.style, {
+      position: 'fixed',
+      left: '0',
+      bottom: '0',
+      width: '1px',
+      height: '1px',
+      opacity: '0.01',
+      pointerEvents: 'none',
+      zIndex: '-1',
+    });
+    document.body.appendChild(video);
+
+    const play = () => {
+      void video.play?.()?.catch(() => undefined);
+    };
+    /** Asks for the next frame, dropping a request that may be lost (a video that was stalled). */
+    const request = () => {
+      if (disposed) return;
+      clearTimeout(timer);
+      if (handle !== undefined) video.cancelVideoFrameCallback?.(handle);
+      handle = undefined;
+      timer = undefined;
+      if (video.requestVideoFrameCallback) {
+        handle = video.requestVideoFrameCallback(onFrame);
       } else {
-        due += 1;
+        timer = setTimeout(() => onFrame(performance.now()), 1000 / LOOK_FPS);
       }
-      if (now - lastDraw >= 1000 / LOOK_FPS - 2) {
-        lastDraw = now;
-        draw();
-      }
-    }
-    next();
-  }
-  function next() {
-    if (disposed) return;
-    if (video.requestVideoFrameCallback) {
-      handle = video.requestVideoFrameCallback(onFrame);
-    } else {
-      timer = setTimeout(() => onFrame(performance.now()), 1000 / LOOK_FPS);
-    }
-  }
+    };
+    const attach = (track: MediaStreamTrack) => {
+      current = track;
+      lastFrameAt = performance.now();
+      lastPresented = undefined;
+      video.srcObject = new MediaStream([track]);
+      play();
+      request();
+    };
 
-  // The window of a second closes: a phone that draws fewer than 3 of every 4 frames that were due,
-  // for five of them in a row with the page showing, goes back to the raw camera.
-  const window_ = setInterval(() => {
-    if (disposed || paused) {
-      buckets.length = 0;
+    const draw = () => {
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      if (!width || !height || video.readyState < 2) return;
+      const size = outputSize(width, height);
+      if (canvas.width !== size.width || canvas.height !== size.height) {
+        canvas.width = size.width;
+        canvas.height = size.height;
+        g.viewport(0, 0, size.width, size.height);
+      }
+      g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, texture);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, video);
+      g.drawArrays(g.TRIANGLES, 0, 3);
+      drawn += 1;
+    };
+
+    function onFrame(now: number, meta?: { presentedFrames?: number }) {
+      handle = undefined;
+      timer = undefined;
+      if (disposed) return;
+      lastFrameAt = performance.now();
+      if (!paused) {
+        if (meta?.presentedFrames !== undefined) {
+          if (lastPresented !== undefined) due += Math.max(0, meta.presentedFrames - lastPresented);
+          lastPresented = meta.presentedFrames;
+        } else {
+          due += 1;
+        }
+        const period = 1000 / LOOK_FPS;
+        if (nextDue === undefined || now - nextDue > period) nextDue = now;
+        // Half a period of slack: a frame that comes a little early (jitter) is not skipped for it.
+        if (now + period / 2 >= nextDue) {
+          nextDue += period;
+          draw();
+        }
+      }
+      request();
+    }
+
+    // The window of real time closes every second: a phone that draws fewer than 3 of every 4
+    // frames that were due, over five seconds with the page showing, goes back to the raw camera.
+    // A camera that stops giving frames (a phone back from the background) goes back too.
+    windowTimer = setInterval(() => {
+      const now = performance.now();
+      const ms = now - windowStart;
+      windowStart = now;
+      if (disposed || paused) {
+        buckets.length = 0;
+        due = 0;
+        drawn = 0;
+        return;
+      }
+      if (
+        current.readyState === 'live' &&
+        current.enabled &&
+        !current.muted &&
+        now - lastFrameAt >= STALL_MS
+      ) {
+        fail('stalled');
+        return;
+      }
+      // The camera's frames at the pace's rate at most, for the time that really passed: a busy
+      // thread that stretches the timer asks for more, not for less.
+      buckets.push({ ms, due: Math.min(due, Math.ceil((LOOK_FPS * ms) / 1000)), drawn });
       due = 0;
       drawn = 0;
-      return;
-    }
-    buckets.push({ due: Math.min(due, LOOK_FPS), drawn });
-    due = 0;
-    drawn = 0;
-    if (buckets.length > LOOK_SLOW_SECONDS) buckets.shift();
-    if (buckets.length === LOOK_SLOW_SECONDS) {
-      const totalDue = buckets.reduce((sum, b) => sum + b.due, 0);
-      const totalDrawn = buckets.reduce((sum, b) => sum + b.drawn, 0);
-      if (totalDue >= LOOK_MIN_DUE && totalDrawn < LOOK_MIN_SHARE * totalDue) fail('slow');
-    }
-  }, 1000);
+      let total = buckets.reduce((sum, bucket) => sum + bucket.ms, 0);
+      while (buckets.length > 1 && total - buckets[0]!.ms >= LOOK_SLOW_SECONDS * 1000 - 100) {
+        total -= buckets.shift()!.ms;
+      }
+      if (total >= LOOK_SLOW_SECONDS * 1000 - 100) {
+        const totalDue = buckets.reduce((sum, bucket) => sum + bucket.due, 0);
+        const totalDrawn = buckets.reduce((sum, bucket) => sum + bucket.drawn, 0);
+        if (totalDue >= LOOK_MIN_DUE && totalDrawn < LOOK_MIN_SHARE * totalDue) fail('slow');
+      }
+    }, 1000);
 
-  // The first picture: the output's size is the camera's from its first frame, so the simulcast
-  // layers keep their shapes. A camera that gives none in time is not given a look.
-  await new Promise<void>((resolve, reject) => {
-    const started = Date.now();
-    const check = () => {
-      if (video.videoWidth > 0 && video.readyState >= 2) resolve();
-      else if (Date.now() - started > FIRST_FRAME_MS)
-        reject(new Error('The camera gave no picture'));
-      else setTimeout(check, 50);
+    attach(source);
+
+    // The first picture: the output's size is the camera's from its first frame, so the simulcast
+    // layers keep their shapes. A camera that gives none in time is not given a look.
+    await new Promise<void>((resolve, reject) => {
+      const started = Date.now();
+      const check = () => {
+        if (disposed) reject(new Error('The look was let go'));
+        else if (video.videoWidth > 0 && video.readyState >= 2) resolve();
+        else if (Date.now() - started > FIRST_FRAME_MS)
+          reject(new Error('The camera gave no picture'));
+        else setTimeout(check, 50);
+      };
+      check();
+    });
+    windowStart = performance.now();
+    draw();
+
+    stream = canvas.captureStream(LOOK_FPS);
+    const output = stream.getVideoTracks()[0];
+    if (!output) throw new Error('The canvas gave no track');
+    const captured = stream;
+
+    return {
+      output,
+      setLook: (value) => {
+        if (!disposed) setUniforms(value);
+      },
+      setSource: (track) => {
+        if (!disposed) attach(track);
+      },
+      setPaused: (value) => {
+        if (disposed) return;
+        paused = value;
+        lastPresented = undefined;
+        nextDue = undefined;
+        if (!value) {
+          // Back from the background: the video may have been stopped and its callback lost.
+          lastFrameAt = performance.now();
+          windowStart = performance.now();
+          play();
+          request();
+        }
+      },
+      stats: () => ({ drawn, due }),
+      dispose: () => {
+        for (const track of captured.getTracks()) track.stop();
+        disposeNow();
+      },
     };
-    check();
-  }).catch((error: unknown) => {
+  } catch (error) {
+    // Whatever was made is let go: the context, the timer, the loop and the video in the page.
+    for (const track of stream?.getTracks() ?? []) track.stop();
     disposeNow();
     throw error;
-  });
-  draw();
-  next();
-
-  const stream = canvas.captureStream(LOOK_FPS);
-  const output = stream.getVideoTracks()[0];
-  if (!output) {
-    disposeNow();
-    throw new Error('The canvas gave no track');
   }
-
-  function disposeNow() {
-    if (disposed) return;
-    disposed = true;
-    clearInterval(window_);
-    clearTimeout(timer);
-    if (handle !== undefined) video.cancelVideoFrameCallback?.(handle);
-    canvas.removeEventListener('webglcontextlost', onLost);
-    video.srcObject = null;
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-  }
-
-  return {
-    output,
-    setLook: (value) => {
-      if (!disposed) setUniforms(value);
-    },
-    setSource: (track) => {
-      if (!disposed) attach(track);
-    },
-    setPaused: (value) => {
-      paused = value;
-      lastPresented = undefined;
-    },
-    stats: () => ({ drawn, due }),
-    dispose: () => {
-      for (const track of stream.getTracks()) track.stop();
-      disposeNow();
-    },
-  };
 }
 
 const STORAGE_KEY = 'neoqlick.live.look';

@@ -72,6 +72,33 @@ const chroma = (video: Locator) =>
     return sum / (data.length / 4);
   });
 
+/**
+ * Chooses a look by its radio, in the sheet of the setup or, in the room, the one the viewers' sheet
+ * opens. The radio is checked, not clicked on its name: the real input covers the name.
+ */
+async function pickLook(page: Page, name: string, inRoom: boolean) {
+  if (inRoom) await page.getByRole('button', { name: /espectador/i }).click();
+  await page.getByRole('button', { name: 'Filtros', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filtros' });
+  await sheet.getByRole('radio', { name }).check();
+  await expect(sheet.getByRole('radio', { name })).toBeChecked();
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * A runner with no graphics card draws with software and may be too slow for the look: the page then
+ * goes back to the raw camera on its own and forgets the look (as it must for a slow phone). The
+ * test does not need a switch in the product for that: it sees the look gone in the browser's
+ * storage and chooses it again, a few times at most, before it measures the picture.
+ */
+async function keepLook(page: Page, name: string, inRoom: boolean, tries = 3) {
+  for (let i = 0; i < tries; i += 1) {
+    const kept = await page.evaluate(() => window.localStorage.getItem('neoqlick.live.look'));
+    if (kept) return;
+    await pickLook(page, name, inRoom);
+  }
+}
+
 test('a look changes the picture that a second page receives and survives a flip', async ({
   browser,
   request,
@@ -95,12 +122,20 @@ test('a look changes the picture that a second page receives and survives a flip
 
     // The row of names, in a sheet over the preview; Noir greys it.
     await hostPage.getByRole('button', { name: 'Filtros', exact: true }).click();
-    const sheet = hostPage.getByRole('dialog', { name: 'Filtros' });
-    await expect(sheet.getByRole('radio', { name: 'Ninguno' })).toBeChecked();
-    await sheet.getByText('Noir', { exact: true }).click();
-    await expect(sheet.getByRole('radio', { name: 'Noir' })).toBeChecked();
+    await expect(
+      hostPage.getByRole('dialog', { name: 'Filtros' }).getByRole('radio', { name: 'Ninguno' }),
+    ).toBeChecked();
     await hostPage.keyboard.press('Escape');
-    await expect.poll(() => chroma(preview), { timeout: 20_000 }).toBeLessThan(3);
+    await pickLook(hostPage, 'Noir', false);
+    await expect
+      .poll(
+        async () => {
+          await keepLook(hostPage, 'Noir', false);
+          return chroma(preview);
+        },
+        { timeout: 40_000 },
+      )
+      .toBeLessThan(3);
 
     await hostPage.getByRole('button', { name: 'Empezar directo' }).click();
     await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
@@ -115,6 +150,7 @@ test('a look changes the picture that a second page receives and survives a flip
       .poll(() => received.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 40_000 })
       .toBeGreaterThan(0);
     await expect.poll(() => chroma(received), { timeout: 30_000 }).toBeLessThan(3);
+    await keepLook(hostPage, 'Noir', true);
 
     // A flip with the look on: the picture stays grey, here and there.
     await hostPage.getByRole('button', { name: 'Cambiar cámara' }).click();
@@ -123,12 +159,7 @@ test('a look changes the picture that a second page receives and survives a flip
     await expect.poll(() => chroma(received), { timeout: 30_000 }).toBeLessThan(3);
 
     // None: the colours come back to both. In the room, "Looks" is in the viewers sheet.
-    await hostPage.getByRole('button', { name: /espectador/i }).click();
-    await hostPage.getByRole('button', { name: 'Filtros', exact: true }).click();
-    await hostPage
-      .getByRole('dialog', { name: 'Filtros' })
-      .getByText('Ninguno', { exact: true })
-      .click();
+    await pickLook(hostPage, 'Ninguno', true);
     await expect.poll(() => chroma(preview), { timeout: 20_000 }).toBeGreaterThan(8);
     await expect.poll(() => chroma(received), { timeout: 30_000 }).toBeGreaterThan(8);
   } finally {
