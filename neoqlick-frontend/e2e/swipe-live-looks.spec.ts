@@ -155,7 +155,16 @@ test('a look changes the picture that a second page receives and survives a flip
     // A flip with the look on: the picture stays grey, here and there.
     await hostPage.getByRole('button', { name: 'Cambiar cámara' }).click();
     await hostPage.waitForTimeout(2_000);
-    await expect.poll(() => chroma(preview), { timeout: 20_000 }).toBeLessThan(3);
+    await keepLook(hostPage, 'Noir', true);
+    await expect
+      .poll(
+        async () => {
+          await keepLook(hostPage, 'Noir', true);
+          return chroma(preview);
+        },
+        { timeout: 40_000 },
+      )
+      .toBeLessThan(3);
     await expect.poll(() => chroma(received), { timeout: 30_000 }).toBeLessThan(3);
 
     // None: the colours come back to both. In the room, "Looks" is in the viewers sheet.

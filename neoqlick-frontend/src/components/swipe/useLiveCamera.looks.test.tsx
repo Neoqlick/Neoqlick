@@ -484,6 +484,55 @@ describe('what a failed or interrupted look leaves', () => {
   });
 });
 
+describe('work of a screen that went', () => {
+  it('a creation of the old screen that fails late touches nothing of the new one', async () => {
+    await open();
+    let failOld!: (error: Error) => void;
+    looks.create.mockImplementationOnce(
+      () => new Promise((_resolve, no: (error: Error) => void) => void (failOld = no)),
+    );
+    await choose('WARM');
+    // The screen goes with the creation pending, and opens again.
+    await act(async () => root.render(<Harness enabled={false} />));
+    const raw2 = new FakeTrack('video', 'raw2');
+    gum.mockImplementationOnce(async () => new FakeStream([raw2, new FakeTrack('audio', 'mic2')]));
+    cast.replaceVideo.mockClear();
+    await act(async () => root.render(<Harness enabled />));
+    await flush();
+    await act(async () => failOld(new Error('late')));
+    await flush();
+    // The old one's failure published nothing into the new broadcast.
+    expect(cast.replaceVideo).not.toHaveBeenCalled();
+    expect(published().getVideoTracks()).toEqual([raw2]);
+    // The new screen asks for a look: one pipeline, its output published.
+    await choose('NOIR');
+    expect(pipelines).toHaveLength(1);
+    expect(published().getVideoTracks()).toEqual([pipelines[0]!.output]);
+    expect(pipelines[0]!.dispose).not.toHaveBeenCalled();
+    expect(cast.replaceVideo.mock.calls.every(([sent]) => sent === pipelines[0]!.output)).toBe(
+      true,
+    );
+    expect(camera.look).toBe('NOIR');
+  });
+
+  it('a failure notice of a pipeline of the old screen does nothing to the new one', async () => {
+    await open();
+    await choose('WARM');
+    const oldNotice = pipelines[0]!.onFail;
+    await act(async () => root.render(<Harness enabled={false} />));
+    gum.mockImplementationOnce(
+      async () => new FakeStream([new FakeTrack('video', 'raw2'), new FakeTrack('audio', 'mic2')]),
+    );
+    looks.stored = 'NOIR';
+    await act(async () => root.render(<Harness enabled />));
+    await flush();
+    await act(async () => oldNotice('slow'));
+    await flush();
+    expect(camera.look).toBe('NOIR');
+    expect(published().getVideoTracks()).toEqual([pipelines[1]!.output]);
+  });
+});
+
 describe('asking the browser', () => {
   it('is done when the camera opens, not on a page that never opens one', async () => {
     await act(async () => root.render(<Harness enabled={false} />));

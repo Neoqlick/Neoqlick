@@ -396,6 +396,28 @@ describe('the pipeline', () => {
     }
   });
 
+  it('does not call a camera stalled for the time it was off: the wait starts when it is back on', async () => {
+    install();
+    const source = track() as unknown as { enabled: boolean };
+    const pipeline = await createLookPipeline(
+      source as unknown as MediaStreamTrack,
+      'WARM',
+      (why) => failures.push(why),
+    );
+    source.enabled = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+    source.enabled = true;
+    // A turn of the watch passes before the first picture arrives.
+    await vi.advanceTimersByTimeAsync(1100);
+    fake.video.frame?.(11_100, { presentedFrames: 1 });
+    await vi.advanceTimersByTimeAsync(900);
+    expect(failures).toEqual([]);
+    // And a camera that stays on without a frame is still given up.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(failures).toEqual(['stalled']);
+    pipeline.dispose();
+  });
+
   it('uses a timer where the page has no frame callback', async () => {
     install(false);
     const pipeline = await start();

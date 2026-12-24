@@ -183,7 +183,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
           if (saved !== 'NONE') {
             wantRef.current = saved;
             setLookState(saved);
-            void exclusive(reconcile);
+            void exclusive(() => reconcile(epoch));
           }
         }
       } catch {
@@ -314,6 +314,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
    */
   function installVideoTrack(current: MediaStream, newTrack: MediaStreamTrack): Promise<boolean> {
     waitingRef.current.add(newTrack);
+    const queuedIn = epochRef.current;
     return exclusive(async () => {
       // `stop` already stopped it if it ran meanwhile; if not, the track is the camera's now.
       if (
@@ -361,7 +362,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
         void videoRef.current.play?.()?.catch(() => undefined);
       }
       // A look asked for while the camera was being changed is made now that there is one.
-      await reconcile();
+      await reconcile(queuedIn);
       return true;
     });
   }
@@ -369,17 +370,19 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
   /** A change that never answers must not block the ones after it. */
   async function limited(work: Promise<void> | undefined) {
     if (!work) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     const late = new Promise<void>((resolve) => {
-      timer = setTimeout(() => {
-        reportBrowserError(new Error('The broadcast did not answer a change of camera'));
-        resolve();
-      }, REPLACE_LIMIT_MS);
+      timers.push(
+        setTimeout(() => {
+          reportBrowserError(new Error('The broadcast did not answer a change of camera'));
+          resolve();
+        }, REPLACE_LIMIT_MS),
+      );
     });
     try {
       await Promise.race([work.catch(reportBrowserError), late]);
     } finally {
-      clearTimeout(timer);
+      for (const timer of timers) clearTimeout(timer);
     }
   }
 
@@ -431,7 +434,9 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
    * is hidden, the output otherwise. Always run in `exclusive`, and reads the wish when it runs, so
    * two quick changes end in the second.
    */
-  async function reconcile() {
+  async function reconcile(queuedIn: number) {
+    // Queued before a `stop`: what is there now belongs to another screen.
+    if (queuedIn !== epochRef.current) return;
     const current = mediaRef.current;
     const raw = rawRef.current;
     if (!current || !raw || unmountedRef.current) return;
@@ -441,11 +446,11 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     const showing = want !== 'NONE' && visibleRef.current;
 
     if (want !== 'NONE' && !pipelineRef.current && showing) {
-      const epoch = epochRef.current;
+      const epoch = queuedIn;
       try {
-        const made = await createLookPipeline(raw, want, (why) => {
-          void why;
-          dropLook();
+        const made = await createLookPipeline(raw, want, () => {
+          // A notice of a pipeline of an older screen says nothing about this one.
+          if (epoch === epochRef.current) dropLook();
         });
         if (epoch !== epochRef.current || unmountedRef.current || rawRef.current !== raw) {
           made.dispose();
@@ -471,6 +476,10 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
         }
       }
     }
+    // The screen went, or opened again, while the creation was pending: nothing here is its own.
+    const stale = () =>
+      queuedIn !== epochRef.current || unmountedRef.current || mediaRef.current !== current;
+    if (stale()) return;
     const pipeline = pipelineRef.current;
     if (pipeline && wantRef.current !== 'NONE') {
       pipeline.setLook(wantRef.current);
@@ -481,6 +490,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     } else {
       await publish(current, rawRef.current ?? raw, 'raw');
     }
+    if (stale()) return;
     if (wantRef.current === 'NONE' && pipelineRef.current) {
       endedOffRef.current();
       pipelineRef.current.dispose();
@@ -488,12 +498,18 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     }
   }
 
+  /** Reconciles after what is queued, for the screen that asks now. */
+  function queueReconcile() {
+    const queuedIn = epochRef.current;
+    return exclusive(() => reconcile(queuedIn));
+  }
+
   /** The look costs too much or its graphics were lost: back to the raw camera, no message. */
   function dropLook() {
     wantRef.current = 'NONE';
     if (!unmountedRef.current) setLookState('NONE');
     storeLook('NONE');
-    void exclusive(reconcile);
+    void queueReconcile();
   }
 
   function chooseLook(next: Look) {
@@ -501,7 +517,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     wantRef.current = next;
     setLookState(next);
     storeLook(next);
-    void exclusive(reconcile);
+    void queueReconcile();
   }
 
   // A hidden page publishes the raw camera (a computer keeps sending from a hidden tab, and a
@@ -511,7 +527,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     const change = () => {
       visibleRef.current = document.visibilityState !== 'hidden';
       pipelineRef.current?.setPaused(!visibleRef.current);
-      void exclusive(reconcile);
+      void queueReconcile();
     };
     change();
     document.addEventListener('visibilitychange', change);

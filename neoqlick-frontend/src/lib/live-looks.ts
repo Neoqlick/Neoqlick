@@ -398,12 +398,10 @@ export async function createLookPipeline(
         drawn = 0;
         return;
       }
-      if (
-        current.readyState === 'live' &&
-        current.enabled &&
-        !current.muted &&
-        now - lastFrameAt >= STALL_MS
-      ) {
+      if (current.readyState !== 'live' || !current.enabled || current.muted) {
+        // Off, muted (a call) or ended: no frames are due. The wait starts when it is back on.
+        lastFrameAt = now;
+      } else if (now - lastFrameAt >= STALL_MS) {
         fail('stalled');
         return;
       }
