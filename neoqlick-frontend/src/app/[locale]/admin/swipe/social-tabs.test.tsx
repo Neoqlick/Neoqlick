@@ -8,6 +8,8 @@ const api = vi.hoisted(() => {
     fail: null as unknown,
     schedules: [] as unknown[],
     scheduleFail: null as unknown,
+    scheduleNext: null as string | null,
+    scheduleAfter: undefined as string | undefined,
     items: [] as unknown[],
     redirect: vi.fn((to: string) => {
       throw new Error(`REDIRECT ${to}`);
@@ -35,9 +37,10 @@ vi.mock('@/lib/api/swipe-social', () => ({
   listAdminAppeals: api.load,
   listAdminHeldCases: api.load,
   listAdminLives: api.load,
-  listAdminLiveSchedules: async () => {
+  listAdminLiveSchedules: async (after?: string) => {
+    api.scheduleAfter = after;
     if (api.scheduleFail) throw api.scheduleFail;
-    return api.schedules;
+    return { items: api.schedules, next: api.scheduleNext };
   },
   listAdminNow: api.load,
   listAdminNowCities: api.load,
@@ -377,7 +380,17 @@ describe('the scheduled Lives in the team’s Lives screen', () => {
   afterEach(() => {
     api.schedules = [];
     api.scheduleFail = null;
+    api.scheduleNext = null;
     api.items = [];
+  });
+
+  it('goes on to the next page when there is one, and asks for the page it is given', async () => {
+    api.schedules = [schedule];
+    expect(await render(AdminLivesTab({ locale: 'en' }))).not.toContain('moreSchedules');
+    api.scheduleNext = '2027-01-01T20:00:00.000Z_s1';
+    const html = await render(AdminLivesTab({ locale: 'en', after: 'x_1' }));
+    expect(api.scheduleAfter).toBe('x_1');
+    expect(html).toContain('after=2027-01-01T20%3A00%3A00.000Z_s1');
   });
 
   it('has no section without any, and no error panel from an API that does not know them', async () => {

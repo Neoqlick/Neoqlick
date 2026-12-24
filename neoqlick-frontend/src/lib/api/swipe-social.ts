@@ -955,12 +955,12 @@ export type AdminLiveSchedule = {
   host: { id: string; nickname: string; email: string };
 };
 
-export async function listAdminLiveSchedules(): Promise<AdminLiveSchedule[]> {
-  return (
-    await apiFetch<{ items: AdminLiveSchedule[] }>('/admin/swipe/live-schedules', {
-      auth: 'required',
-    })
-  ).items;
+/** A page of them, soonest first; `next` is the cursor of the page after it, or null. */
+export function listAdminLiveSchedules(after?: string): Promise<SchedulePage<AdminLiveSchedule>> {
+  const query = after ? `?after=${encodeURIComponent(after)}` : '';
+  return apiFetch<SchedulePage<AdminLiveSchedule>>(`/admin/swipe/live-schedules${query}`, {
+    auth: 'required',
+  });
 }
 
 export function deleteAdminLiveSchedule(id: string) {

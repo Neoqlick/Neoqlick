@@ -49,7 +49,7 @@ describe('scheduled Lives, in every language of the site', () => {
 
   it('has the team’s texts in English and Spanish', () => {
     for (const catalogue of [en, es]) {
-      for (const key of ['scheduled', 'startsAt', 'removeSchedule']) {
+      for (const key of ['scheduled', 'startsAt', 'removeSchedule', 'moreSchedules']) {
         expect((catalogue.AdminSwipe.lives as Record<string, string>)[key], key).toBeTruthy();
       }
       expect(catalogue.AdminSwipe.confirm.removeSchedule).toBeTruthy();

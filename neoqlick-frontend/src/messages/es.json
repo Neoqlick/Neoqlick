@@ -3235,7 +3235,8 @@
       "end": "Finalizar directo",
       "scheduled": "Directos programados",
       "startsAt": "Empieza",
-      "removeSchedule": "Quitar"
+      "removeSchedule": "Quitar",
+      "moreSchedules": "Ver los siguientes"
     },
     "stickers": {
       "title": "Pegatinas",

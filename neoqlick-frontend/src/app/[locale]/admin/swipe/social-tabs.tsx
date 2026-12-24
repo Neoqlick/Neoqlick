@@ -472,7 +472,7 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
   );
 }
 
-export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
+export async function AdminLivesTab({ locale, after }: { locale: SiteLocale; after?: string }) {
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const nothing = (await getTranslations({ locale, namespace: 'Admin' }))('nothingHere');
   const tl = await getTranslations({ locale, namespace: 'AdminSwipe.lives' });
@@ -482,12 +482,13 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
   // "it does not know them"; any other failure is said as the tab says its own.
   const scheduled = await loadAdmin(
     locale,
-    listAdminLiveSchedules().catch((error: unknown) => {
-      if (isApiError(error) && error.status === 404) return [];
+    listAdminLiveSchedules(after).catch((error: unknown) => {
+      if (isApiError(error) && error.status === 404) return { items: [], next: null };
       throw error;
     }),
   );
-  const schedules = scheduled.ok ? scheduled.data : [];
+  const schedules = scheduled.ok ? scheduled.data.items : [];
+  const next = scheduled.ok ? scheduled.data.next : null;
 
   return (
     <section className={styles.panel}>
@@ -556,6 +557,11 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
               </div>
             </article>
           ))}
+          {next ? (
+            <Link href={`/admin/swipe?tab=lives&after=${encodeURIComponent(next)}`}>
+              {tl('moreSchedules')}
+            </Link>
+          ) : null}
         </>
       ) : null}
     </section>

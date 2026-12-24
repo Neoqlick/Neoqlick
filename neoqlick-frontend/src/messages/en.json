@@ -3235,7 +3235,8 @@
       "end": "End live broadcast",
       "scheduled": "Scheduled Lives",
       "startsAt": "Starts",
-      "removeSchedule": "Remove"
+      "removeSchedule": "Remove",
+      "moreSchedules": "Later ones"
     },
     "stickers": {
       "title": "Stickers",
