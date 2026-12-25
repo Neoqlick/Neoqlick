@@ -21,6 +21,7 @@ import type {
 import {
   heartsShownTo,
   joinedLineFor,
+  LIVE_COUNTS_WRITE_MS,
   LIVE_HEART_WINDOW_MS,
   LIVE_HEARTS_MESSAGES_PER_SECOND,
   LIVE_HOST_GRACE_MS,
@@ -44,7 +45,7 @@ import {
   type StageRoomView,
 } from './swipe-live-stage.service.js';
 import type { OpenGuest } from './swipe-live-guest.repository.js';
-import type { LiveTranscriptLine } from './swipe-live.repository.js';
+import { NO_COUNTS, type LiveCounts, type LiveTranscriptLine } from './swipe-live.repository.js';
 import { SwipeLiveService, type ClosedRoomInfo, type RoomSummary } from './swipe-live.service.js';
 
 export const SWIPE_WS_PATH = WS_PATHS.swipe;
@@ -114,6 +115,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   onApplicationBootstrap(): void {
     this.live.registerRoomHooks({
       forceEnd: (streamId, reason) => this.forceEndRoom(streamId, reason),
+      takeCounts: (streamId) => this.takeCounts(this.rooms.get(streamId)),
+      returnCounts: (streamId, counts) => this.returnCounts(this.rooms.get(streamId), counts),
       handleBlock: (a, b) => this.handleBlock(a, b),
       transcriptOf: (streamId) => [...(this.rooms.get(streamId)?.transcript ?? [])],
       isKicked: (streamId, userId) => this.rooms.get(streamId)?.kickedUsers.has(userId) ?? false,
@@ -466,6 +469,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           commentsStoring: false,
           hearts: new Map(),
           joinsWaiting: [],
+          pendingHearts: 0,
+          pendingComments: 0,
         };
         this.rooms.set(payload.streamId, room);
         this.readHostWords(room);
@@ -743,6 +748,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     const entry: LiveTranscriptLine = { id, from: from.nickname, text, at };
     room.transcript.push(entry);
     room.authors.set(id, { userId: conn.session.userId, from });
+    this.countUp(room, 0, 1);
     if (room.transcript.length > LIVE_TRANSCRIPT_MAX) {
       const dropped = room.transcript.shift();
       if (dropped?.id) room.authors.delete(dropped.id);
@@ -858,6 +864,53 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.addHearts(room, conn.session.userId, n);
   }
 
+  // ---- The summary's counters ---------------------------------------------------------------------
+
+  /** Adds to what the room has not written; the first addition opens the 30-second write. */
+  private countUp(room: LiveRoom, hearts: number, comments: number): void {
+    room.pendingHearts += hearts;
+    room.pendingComments += comments;
+    if (room.countsTimer || (room.pendingHearts === 0 && room.pendingComments === 0)) return;
+    room.countsTimer = setTimeout(() => {
+      room.countsTimer = undefined;
+      if (this.rooms.get(room.streamId) === room) this.writeCounts(room);
+    }, LIVE_COUNTS_WRITE_MS);
+    room.countsTimer.unref();
+  }
+
+  /** What the room has not written, taken (the room's counters go back to zero). */
+  private takeCounts(room: LiveRoom | undefined): LiveCounts {
+    if (!room) return NO_COUNTS;
+    const counts = { hearts: room.pendingHearts, comments: room.pendingComments };
+    room.pendingHearts = 0;
+    room.pendingComments = 0;
+    return counts;
+  }
+
+  /** A write that did not happen gives its counts back: false when there is no room to keep them. */
+  private returnCounts(room: LiveRoom | undefined, counts: LiveCounts): boolean {
+    if (!room) return false;
+    this.countUp(room, counts.hearts, counts.comments);
+    return true;
+  }
+
+  /** The 30-second write: an increment, and a failed one keeps its counts for the next. */
+  private writeCounts(room: LiveRoom): void {
+    const counts = this.takeCounts(room);
+    if (counts.hearts === 0 && counts.comments === 0) return;
+    this.background('summary counts', async () => {
+      try {
+        await this.live.writeCounts(room.streamId, counts);
+      } catch (error) {
+        this.logger.warn(`Swipe Live summary counts could not be written: ${errorKind(error)}`);
+        // A room that closed meanwhile has no counters left: its end already wrote what it held.
+        if (!this.returnCounts(this.rooms.get(room.streamId) === room ? room : undefined, counts)) {
+          await this.live.writeCounts(room.streamId, counts).catch(() => undefined);
+        }
+      }
+    });
+  }
+
   /** One heart or many from this account into the open window; the first one opens it. */
   private addHearts(room: LiveRoom, userId: string, n: number): void {
     room.hearts.set(userId, (room.hearts.get(userId) ?? 0) + n);
@@ -876,6 +929,12 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     let total = 0;
     for (const hearts of byUser.values()) total += hearts;
     if (total === 0) return;
+    // What the host is shown is what the summary counts.
+    this.countUp(
+      room,
+      heartsShownTo(byUser, total, room.hostUserId, room.blocks.get(room.hostUserId)),
+      0,
+    );
     const built = new Map<number, Record<string, unknown>>();
     for (const to of this.recipients(room)) {
       const shown = heartsShownTo(
@@ -940,6 +999,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (room.heartTimer) clearTimeout(room.heartTimer);
     if (room.joinTimer) clearTimeout(room.joinTimer);
     if (room.questionsTimer) clearTimeout(room.questionsTimer);
+    if (room.countsTimer) clearTimeout(room.countsTimer);
+    room.countsTimer = undefined;
     room.heartTimer = undefined;
     room.joinTimer = undefined;
     room.questionsTimer = undefined;
@@ -1050,6 +1111,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       viewer.socket.close(1000, 'Ended');
     }
     return {
+      counts: this.takeCounts(room),
       attendees: room.attendees,
       kicked: room.kickedUsers,
       transcript: [...room.transcript],

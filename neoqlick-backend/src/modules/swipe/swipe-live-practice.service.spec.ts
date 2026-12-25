@@ -116,6 +116,8 @@ function setup() {
   const metrics = { record: vi.fn(async (..._args: unknown[]) => undefined) };
   const hooks = {
     forceEnd: vi.fn((..._args: unknown[]) => null),
+    takeCounts: vi.fn(() => ({ hearts: 0, comments: 0 })),
+    returnCounts: vi.fn(() => true),
     handleBlock: vi.fn(),
     transcriptOf: vi.fn(() => []),
     isKicked: vi.fn(() => false),
@@ -163,7 +165,13 @@ function setup() {
   };
 }
 
-const ended = (practice: boolean): EndedLive => ({ id: ID, hostId: HOST, title: '', practice });
+const ended = (practice: boolean): EndedLive => ({
+  id: ID,
+  hostId: HOST,
+  title: '',
+  practice,
+  counted: true,
+});
 
 type T = ReturnType<typeof setup>;
 const recorded = (t: T) => t.metrics.record.mock.calls.map((call) => call[0]);

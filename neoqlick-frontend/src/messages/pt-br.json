@@ -2358,6 +2358,16 @@
         "cancelLive": "Cancelar a Live",
         "back": "Voltar",
         "changeTitle": "Alterar a Live"
+      },
+      "summary": {
+        "done": "Pronto",
+        "length": "Duração",
+        "people": "{count, plural, one {Pessoa} other {Pessoas}}",
+        "nobody": "Desta vez ninguém apareceu",
+        "peak": "Máximo ao mesmo tempo",
+        "hearts": "{count, plural, one {Coração} other {Corações}}",
+        "comments": "{count, plural, one {Comentário} other {Comentários}}",
+        "matches": "{count, plural, one {Novo match} other {Novos matches}}"
       }
     },
     "highlights": {

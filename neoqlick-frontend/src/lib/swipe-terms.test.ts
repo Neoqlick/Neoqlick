@@ -90,9 +90,9 @@ describe('Swipe terms version', () => {
     expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe(
       `${day} de ${months.es[month! - 1]} de ${year}`,
     );
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('24 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('25 December 2026');
     expect(swipeLegalDocument('swipe-privacy', OWNER, 'es').updated).toBe(
-      '24 de diciembre de 2026',
+      '25 de diciembre de 2026',
     );
   });
 });
