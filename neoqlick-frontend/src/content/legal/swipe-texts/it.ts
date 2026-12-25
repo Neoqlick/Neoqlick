@@ -108,6 +108,7 @@ Le foto intime e ciò che indichi su chi vuoi vedere rivelano aspetti della tua 
 - **Parole nascoste:** le parole che scegli per nascondere i commenti nelle tue Dirette sono private: nessun altro le vede. Restano salvate finché non le rimuovi o non elimini il tuo account, e sono incluse quando scarichi i tuoi dati.
 - **Prova:** una prova la vede solo chi trasmette e non viene conservata: non è nel tuo download.
 - **Dirette programmate:** il titolo, l’orario e le persone che hanno chiesto un promemoria vengono conservati solo fino all’inizio della diretta o, al massimo, un’ora dopo il suo orario; chi trasmette non sa chi lo ha chiesto. Una volta passata, non è più nel tuo download.
+- **Filtri:** un filtro viene applicato sul tuo dispositivo e quello che scegli resta nel tuo browser: non lo riceviamo né lo conserviamo.
 - **Notifiche:** il centro notifiche conserva, per ognuna, il tipo, l’app, un riferimento interno e, quando l’ha causata una persona, chi, quando è arrivata e quando è stata letta, **per 30 giorni, letta o no, e poi la elimina**. Se attivi le notifiche push, l’iscrizione del tuo dispositivo viene conservata finché non la rimuovi o il servizio push segnala che non esiste più; il fuso orario del tuo browser viene conservato solo per applicare le ore di silenzio e il limite giornaliero.
 - **Sicurezza:** l’indirizzo IP e il browser di ogni sessione (legittimo interesse, articolo 6.1.f).
 

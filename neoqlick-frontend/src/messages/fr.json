@@ -2359,6 +2359,18 @@
         "back": "Retour",
         "changeTitle": "Modifier le direct"
       },
+      "looks": {
+        "title": "Filtres",
+        "names": {
+          "NONE": "Aucun",
+          "WARM": "Chaud",
+          "COOL": "Froid",
+          "MONO": "Mono",
+          "FADE": "Délavé",
+          "VIVID": "Vif",
+          "NOIR": "Noir"
+        }
+      },
       "summary": {
         "done": "Terminé",
         "length": "Durée",

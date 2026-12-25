@@ -109,6 +109,7 @@ Intime Fotos und das, was du darüber angibst, wen du sehen möchtest, offenbare
 - **Ausgeblendete Wörter:** Die Wörter, mit denen du Kommentare in deinen Live-Übertragungen ausblendest, sind privat: Niemand sonst sieht sie. Sie werden gespeichert, bis du sie entfernst oder dein Konto löschst, und sind in deinem Datenexport enthalten.
 - **Probe:** Eine Probe sieht nur die übertragende Person, und sie wird nicht gespeichert: Sie ist nicht in deinem Datenexport enthalten.
 - **Geplante Lives:** Titel, Zeit und die Personen, die eine Erinnerung wollten, werden nur bis zum Beginn des Lives oder spätestens eine Stunde nach seiner Zeit gespeichert; die übertragende Person erfährt nicht, wer es wollte. Danach sind sie nicht mehr in deinem Datenexport.
+- **Filter:** Ein Filter wird auf deinem eigenen Gerät angewendet, und der gewählte bleibt in deinem Browser: Wir erhalten oder speichern ihn nicht.
 - **Benachrichtigungen:** Das Benachrichtigungscenter speichert zu jeder Benachrichtigung ihre Art, die App, eine interne Referenz und, wenn eine Person sie ausgelöst hat, wer, wann sie eintraf und wann sie gelesen wurde, **30 Tage lang, gelesen oder nicht, und löscht sie dann**. Wenn du Push-Benachrichtigungen einschaltest, wird das Abonnement deines Geräts gespeichert, bis du es entfernst oder der Push-Dienst meldet, dass es nicht mehr existiert; die Zeitzone deines Browsers wird nur gespeichert, um Ruhezeiten und das Tageslimit anzuwenden.
 - **Sicherheit:** die IP-Adresse und der Browser jeder Sitzung (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).
 

@@ -2923,6 +2923,18 @@
         "back": "Volver",
         "changeTitle": "Cambiar el directo"
       },
+      "looks": {
+        "title": "Filtros",
+        "names": {
+          "NONE": "Ninguno",
+          "WARM": "Cálido",
+          "COOL": "Frío",
+          "MONO": "Mono",
+          "FADE": "Desvaído",
+          "VIVID": "Vivo",
+          "NOIR": "Noir"
+        }
+      },
       "summary": {
         "done": "Hecho",
         "length": "Duración",

@@ -653,6 +653,9 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
             onSize={camera.keepUpright}
             onGo={handleGo}
             onCancel={handleBack}
+            looks={
+              camera.looksAvailable ? { look: camera.look, onPick: camera.setLook } : undefined
+            }
           />
         ) : panelNow !== null ? (
           <LiveSheet

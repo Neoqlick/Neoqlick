@@ -2359,6 +2359,18 @@
         "back": "Voltar",
         "changeTitle": "Alterar a Live"
       },
+      "looks": {
+        "title": "Filtros",
+        "names": {
+          "NONE": "Nenhum",
+          "WARM": "Quente",
+          "COOL": "Frio",
+          "MONO": "Mono",
+          "FADE": "Esmaecido",
+          "VIVID": "Vívido",
+          "NOIR": "Noir"
+        }
+      },
       "summary": {
         "done": "Pronto",
         "length": "Duração",

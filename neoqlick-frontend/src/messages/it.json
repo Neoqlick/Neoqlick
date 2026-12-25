@@ -2359,6 +2359,18 @@
         "back": "Indietro",
         "changeTitle": "Modifica la diretta"
       },
+      "looks": {
+        "title": "Filtri",
+        "names": {
+          "NONE": "Nessuno",
+          "WARM": "Caldo",
+          "COOL": "Freddo",
+          "MONO": "Mono",
+          "FADE": "Sbiadito",
+          "VIVID": "Vivace",
+          "NOIR": "Noir"
+        }
+      },
       "summary": {
         "done": "Fatto",
         "length": "Durata",

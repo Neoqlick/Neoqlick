@@ -19,6 +19,13 @@ import { LiveViewer } from './LiveViewer';
 
 vi.mock('@/components/layout/ErrorReporter', () => ({ reportBrowserError: vi.fn() }));
 
+// Looks need WebGL, which this environment has not: a test that wants them turns them on.
+const looksOn = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/live-looks', async (original) => ({
+  ...(await original<object>()),
+  looksSupported: () => looksOn.on,
+}));
+
 // The share sheet's own tests have the matches; here only that it is the sheet that opens.
 vi.mock('@/app/[locale]/swipe/live/actions', () => ({
   shareTargetsAction: async () => ({ ok: true, items: [] }),
@@ -1420,6 +1427,32 @@ describe('a Live: its chat, its media and its camera', () => {
       // No button was added to the room for it.
       await click(buttonWith('Swipe.live.closeSheet'));
       expect(container.querySelectorAll('[data-live-controls] button')).toHaveLength(buttons);
+    });
+
+    it('has "Looks" beside "Share" when the browser can make them, and no button more in the room', async () => {
+      sharing = true;
+      looksOn.on = true;
+      try {
+        await hosting();
+        const buttons = [...container.querySelectorAll('[data-live-controls] button')].length;
+        await click(viewersButton());
+        const head = container.querySelector('dialog h2')!.parentElement!;
+        expect(
+          [...head.querySelectorAll('button')].map(
+            (b) => b.textContent || b.getAttribute('aria-label'),
+          ),
+        ).toEqual(['Swipe.live.looks.title', 'Swipe.live.share.share', 'Swipe.live.closeSheet']);
+        await click(buttonWith('Swipe.live.looks.title'));
+        expect(dialogTitles()).toEqual(['Swipe.live.looks.title']);
+        expect(container.querySelectorAll('dialog input[type="radio"]')).toHaveLength(7);
+        expect(
+          container.querySelector<HTMLInputElement>('dialog input[type="radio"]:checked')!.value,
+        ).toBe('NONE');
+        await click(buttonWith('Swipe.live.closeSheet'));
+        expect(container.querySelectorAll('[data-live-controls] button')).toHaveLength(buttons);
+      } finally {
+        looksOn.on = false;
+      }
     });
 
     it('opens the same share sheet, one sheet at a time, and closes it', async () => {

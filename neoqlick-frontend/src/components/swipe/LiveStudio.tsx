@@ -38,6 +38,7 @@ import {
 } from './LiveRoomParts';
 import { parseViewerRows, type ViewerRow } from '@/lib/live-room';
 import { LiveQuestionList } from './LiveQuestionParts';
+import { LiveLooksStrip } from './LiveLooks';
 import { LiveEndedPage } from './LiveEndedPage';
 import { LiveScheduleSheet, type ScheduleApi } from './LiveScheduleSheet';
 import { LiveShareSheet } from './LiveShareSheet';
@@ -121,6 +122,7 @@ export function LiveStudio({
   };
   /** What ended was a practice: its words, not the Live's. */
   const [endedPractice, setEndedPractice] = useState(false);
+  const [setupSheet, setSetupSheet] = useState<'none' | 'more' | 'schedule' | 'looks'>('none');
   /** What the host reads once their Live has ended; null until it comes, and for good if it never does. */
   const [summary, setSummary] = useState<LiveSummary | null>(null);
   const endedStreamId = ended && !endedPractice ? (stream?.id ?? null) : null;
@@ -142,7 +144,6 @@ export function LiveStudio({
       for (const retry of retries) clearTimeout(retry);
     };
   }, [endedStreamId, summaryAction]);
-  const [setupSheet, setSetupSheet] = useState<'none' | 'more' | 'schedule'>('none');
   // "Schedule a Live" opens from inside "More", which it replaces: when it closes, the focus goes
   // to the button that opened "More", not to the room.
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -170,7 +171,7 @@ export function LiveStudio({
   const [commentText, setCommentText] = useState('');
   const [ending, setEnding] = useState(false);
   /** The open sheet of the room: who is watching, or the question before ending. */
-  const [sheet, setSheet] = useState<'none' | 'viewers' | 'share' | 'end'>('none');
+  const [sheet, setSheet] = useState<'none' | 'viewers' | 'share' | 'looks' | 'end'>('none');
   const [pending, startTransition] = useTransition();
   /** The person whose options are open under their row: one at a time. */
   const [optionsOf, setOptionsOf] = useState<string | null>(null);
@@ -516,7 +517,11 @@ export function LiveStudio({
         labelledBy="live-setup-title"
         step="setup"
         sheet={
-          setupSheet === 'schedule' && scheduleApi ? (
+          setupSheet === 'looks' && camera.looksAvailable ? (
+            <LiveSheet title={t('looks.title')} onClose={() => setSetupSheet('none')} seeThrough>
+              <LiveLooksStrip look={camera.look} onPick={camera.setLook} />
+            </LiveSheet>
+          ) : setupSheet === 'schedule' && scheduleApi ? (
             <LiveScheduleSheet
               locale={locale}
               api={scheduleApi}
@@ -585,6 +590,19 @@ export function LiveStudio({
               title={t('studio.flipCam')}
             >
               <Icon name="flip" size="lg" />
+            </Button>
+          ) : null}
+          {camera.ready && camera.looksAvailable ? (
+            <Button
+              variant="secondary"
+              iconOnly
+              onDark
+              onClick={() => setSetupSheet('looks')}
+              aria-haspopup="dialog"
+              aria-label={t('looks.title')}
+              title={t('looks.title')}
+            >
+              <Icon name="adjust" size="lg" />
             </Button>
           ) : null}
           {hasMore ? (
@@ -722,16 +740,29 @@ export function LiveStudio({
               </Button>
             </div>
           </LiveSheet>
+        ) : sheet === 'looks' && camera.looksAvailable ? (
+          <LiveSheet title={t('looks.title')} onClose={closeSheet} seeThrough>
+            <LiveLooksStrip look={camera.look} onPick={camera.setLook} />
+          </LiveSheet>
         ) : sheet === 'viewers' ? (
           <LiveSheet
             title={t('studio.viewersHeading', { count: viewers.length })}
             onClose={closeSheet}
             onEscape={escapeViewers}
             action={
-              stream.share ? (
-                <Button variant="secondary" size="sm" onClick={() => setSheet('share')}>
-                  {t('share.share')}
-                </Button>
+              stream.share || camera.looksAvailable ? (
+                <>
+                  {camera.looksAvailable ? (
+                    <Button variant="secondary" size="sm" onClick={() => setSheet('looks')}>
+                      {t('looks.title')}
+                    </Button>
+                  ) : null}
+                  {stream.share ? (
+                    <Button variant="secondary" size="sm" onClick={() => setSheet('share')}>
+                      {t('share.share')}
+                    </Button>
+                  ) : null}
+                </>
               ) : undefined
             }
           >
@@ -934,7 +965,22 @@ export function LiveStudio({
         >
           <Icon name="flip" size="lg" />
         </Button>
-        {practising ? null : (
+        {practising ? (
+          // The practice has no viewers: the fourth button of the column is the looks.
+          camera.looksAvailable ? (
+            <Button
+              variant="secondary"
+              iconOnly
+              onDark
+              onClick={() => setSheet('looks')}
+              aria-haspopup="dialog"
+              aria-label={t('looks.title')}
+              title={t('looks.title')}
+            >
+              <Icon name="adjust" size="lg" />
+            </Button>
+          ) : null
+        ) : (
           <Button
             variant="secondary"
             iconOnly

@@ -2,6 +2,8 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { LIVE_OFF_BUTTON_MS, type LiveTileInfo, type StageAsk } from '@/lib/live-stage';
+import type { Look } from '@/lib/live-looks';
+import { LiveLooksStrip } from './LiveLooks';
 import { LiveSheet, LiveVideo, type VideoRef } from './LiveRoomParts';
 import styles from './LiveRoom.module.css';
 
@@ -243,6 +245,7 @@ export function LiveGuestSheet({
   onSize,
   onGo,
   onCancel,
+  looks,
 }: {
   /** The camera is open: "Go live" waits for it. */
   ready: boolean;
@@ -254,8 +257,11 @@ export function LiveGuestSheet({
   onSize: () => void;
   onGo: () => void;
   onCancel: () => void;
+  /** Looks for the camera, where the browser can make them: a button and its row. */
+  looks?: { look: Look; onPick: (look: Look) => void };
 }) {
   const t = useTranslations('Swipe.live');
+  const [looksOpen, setLooksOpen] = useState(false);
   const missing = !ready;
   return (
     <LiveSheet title={t('guest.goLive')} onClose={onCancel}>
@@ -280,6 +286,7 @@ export function LiveGuestSheet({
               {t('studio.startHint')}
             </p>
           ) : null}
+          {looks && looksOpen ? <LiveLooksStrip look={looks.look} onPick={looks.onPick} /> : null}
           <div className={styles.sheetActions}>
             <Button
               variant="publish"
@@ -290,6 +297,16 @@ export function LiveGuestSheet({
             >
               {t('guest.goLive')}
             </Button>
+            {looks ? (
+              <Button
+                variant="secondary"
+                aria-expanded={looksOpen}
+                disabled={missing}
+                onClick={() => setLooksOpen((open) => !open)}
+              >
+                {t('looks.title')}
+              </Button>
+            ) : null}
             <Button variant="secondary" onClick={onCancel}>
               {t('guest.cancel')}
             </Button>

@@ -22,6 +22,16 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 
+// Looks need WebGL, which this environment has not: a test that wants them turns them on.
+const looksOn = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/live-looks', async (original) => ({
+  ...(await original<object>()),
+  looksSupported: () => looksOn.on,
+  createLookPipeline: async () => {
+    throw new Error('Not in this environment');
+  },
+}));
+
 const room = vi.hoisted(() => ({
   events: null as null | LiveMediaEvents,
   opened: 0,
@@ -200,10 +210,53 @@ describe('the setup', () => {
       'Swipe.live.backToDirectory',
     ]);
     await press(byName('practice.more'));
+    expect(dialog()!.className).not.toContain('sheetSeeThrough');
     // The sheet's own close, and the one choice.
     expect(
       [...dialog()!.querySelectorAll('button')].map((b) => b.textContent).filter(Boolean),
     ).toEqual(['Swipe.live.practice.start']);
+  });
+
+  it('has "Looks" between turn camera and "More" where the browser can, and its row of names', async () => {
+    looksOn.on = true;
+    try {
+      await render();
+      const row = host.querySelector('h1')!.parentElement!;
+      expect(
+        [...row.querySelectorAll('button, a')].map(
+          (b) => b.getAttribute('aria-label') ?? b.textContent,
+        ),
+      ).toEqual([
+        'Swipe.live.studio.flipCam',
+        'Swipe.live.looks.title',
+        'Swipe.live.practice.more',
+        'Swipe.live.backToDirectory',
+      ]);
+      // The same round icon button as the practice's column: no word in the row, which at 360 px
+      // is already full, and the name is the accessible one.
+      const looksButton = byName('looks.title') as HTMLElement;
+      expect(looksButton.textContent).toBe('');
+      expect(looksButton.querySelector('svg')).not.toBeNull();
+      expect(looksButton.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(looksButton.getAttribute('title')).toBe('Swipe.live.looks.title');
+      expect(looksButton.className).not.toContain('more');
+      await press(looksButton);
+      expect(dialog()!.querySelector('h2')!.textContent).toBe('Swipe.live.looks.title');
+      // Nothing dark behind it: the picture is seen as it will be.
+      expect(dialog()!.className).toContain('sheetSeeThrough');
+      expect([...dialog()!.querySelectorAll('label')].map((label) => label.textContent)).toEqual(
+        ['None', 'Warm', 'Cool', 'Mono', 'Fade', 'Vivid', 'Noir'].map(
+          (n) => `Swipe.live.looks.names.${n.toUpperCase()}`,
+        ),
+      );
+    } finally {
+      looksOn.on = false;
+    }
+  });
+
+  it('has no "Looks" for a browser that cannot make them, and says nothing', async () => {
+    await render();
+    expect(byName('looks.title')).toBeUndefined();
   });
 
   it('draws neither "More" nor "Practice" for an API that does not say it can', async () => {
@@ -252,6 +305,23 @@ describe('the practice', () => {
     // The foot has the declaration and "Go live".
     expect(text()).toContain('Swipe.live.studio.declaration');
     expect(byName('practice.goLive')).toBeDefined();
+  });
+
+  it('has "Looks" as the fourth button of the column where the browser can, and still no viewers', async () => {
+    looksOn.on = true;
+    try {
+      await practise();
+      expect(controls().map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Swipe.live.studio.muteMic',
+        'Swipe.live.studio.camOff',
+        'Swipe.live.studio.flipCam',
+        'Swipe.live.looks.title',
+      ]);
+      await press(controls()[3] as HTMLElement);
+      expect(dialog()!.querySelectorAll('input[type="radio"]')).toHaveLength(7);
+    } finally {
+      looksOn.on = false;
+    }
   });
 
   it('ends at once, with nothing to confirm, and says "Practice ended"', async () => {

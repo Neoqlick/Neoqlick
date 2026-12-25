@@ -2,8 +2,22 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { needsSwap, UPRIGHT_SETTLE_MS } from '@/lib/live-layer';
+import {
+  createLookPipeline,
+  looksSupported,
+  readStoredLook,
+  storeLook,
+  type Look,
+  type LookPipeline,
+} from '@/lib/live-looks';
 import { switchTrack } from '@/lib/media-switch';
 import { LIVE_CAMERA, LIVE_CAMERA_SWAPPED } from '@/lib/swipe-live';
+
+/** Read again each time it is asked: a camera can end while an await is pending. */
+const hasEnded = (track: MediaStreamTrack) => track.readyState === 'ended';
+
+/** The longest a change of camera waits for the broadcast to answer before the next one goes on. */
+const REPLACE_LIMIT_MS = 5_000;
 
 /** What the camera tells the broadcast it feeds: another camera, and what is turned off. */
 type Cast = {
@@ -26,6 +40,11 @@ type LiveCameraOptions = {
  * camera, one camera at a time (a flip lets go of the first when the phone cannot open two), the
  * same messages when it is refused or missing, and the buttons that turn each off.
  *
+ * With a look on, the camera is drawn through it and what is published is the output. The raw
+ * camera is kept apart (`rawRef`) and everything about the camera itself (the flip, the upright
+ * swap, a reopening, a lost camera, `stop`) acts on it; `mediaRef` is the stream that is shown and
+ * published (the raw video, or the output with a look). Without a look nothing of this exists.
+ *
  * Everything the page opened is stopped in `stop`, which also runs when `enabled` turns false and
  * when the page goes: the light of a camera never stays on for a screen that has none.
  */
@@ -47,7 +66,24 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
   const [camOff, setCamOff] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  /** What is shown and published: the microphone, and the camera or, with a look, its output. */
   const mediaRef = useRef<MediaStream | null>(null);
+  /** The real camera, always: the one the light belongs to. */
+  const rawRef = useRef<MediaStreamTrack | null>(null);
+  const pipelineRef = useRef<LookPipeline | null>(null);
+  /** Which of the two the stream and the broadcast hold now. */
+  const publishedRef = useRef<'raw' | 'output'>('raw');
+  /** The look that was asked for last: what the broadcast must end up with. */
+  const wantRef = useRef<Look>('NONE');
+  const visibleRef = useRef(true);
+  const endedOffRef = useRef<() => void>(() => undefined);
+  /** Every change of what is published goes one after the other: the last asked is the last done. */
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  /** New cameras that wait in the queue: in no other reference yet, so `stop` must find them. */
+  const waitingRef = useRef<Set<MediaStreamTrack>>(new Set());
+  const [look, setLookState] = useState<Look>('NONE');
+  /** Asked when the camera opens, not on every page that has the hook: a viewer never needs it. */
+  const [looksAvailable, setLooksAvailable] = useState(false);
   /** This phone reads the sides of the picture the other way round: every camera opens so. */
   const sidesSwappedRef = useRef(false);
   /** Asked once per visit: a camera that stays horizontal is not opened again and again. */
@@ -76,9 +112,22 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     // Leaving in the middle of a flip: the old camera is not in the stream any more.
     for (const track of outgoingRef.current) track.stop();
     outgoingRef.current = [];
+    // A camera a flip opened that is still waiting its turn: its light goes with the rest.
+    for (const track of waitingRef.current) track.stop();
+    waitingRef.current.clear();
+    // What was queued belongs to the screen that went: a job that never answers blocks no other.
+    queueRef.current = Promise.resolve();
     const stream = mediaRef.current;
     mediaRef.current = null;
     if (stream) for (const track of stream.getTracks()) track.stop();
+    // The real camera, also when what was published is the output.
+    if (rawRef.current && !stream?.getTracks().includes(rawRef.current)) rawRef.current.stop();
+    rawRef.current = null;
+    endedOffRef.current();
+    pipelineRef.current?.dispose();
+    pipelineRef.current = null;
+    publishedRef.current = 'raw';
+    wantRef.current = 'NONE';
     if (videoRef.current) videoRef.current.srcObject = null;
     uprightAskedRef.current = false;
     sidesSwappedRef.current = false;
@@ -90,6 +139,8 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
       setCamOff(false);
       setMicMuted(false);
       setFacingMode('user');
+      setLookState('NONE');
+      setLooksAvailable(false);
     }
   }, []);
 
@@ -121,8 +172,20 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
           return;
         }
         mediaRef.current = local;
+        rawRef.current = local.getVideoTracks()[0] ?? null;
         if (videoRef.current) videoRef.current.srcObject = local;
         setReady(true);
+        // The look of last time, if this browser can: the preview shows it before anybody goes live.
+        const canLook = looksSupported();
+        setLooksAvailable(canLook);
+        if (canLook) {
+          const saved = readStoredLook();
+          if (saved !== 'NONE') {
+            wantRef.current = saved;
+            setLookState(saved);
+            void exclusive(() => reconcile(epoch));
+          }
+        }
       } catch {
         if (!abort.signal.aborted && !unmountedRef.current) {
           errorRef.current(tRef.current('errors.cameraDenied'));
@@ -163,9 +226,32 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     return track;
   }
 
+  /** Lets go of the camera: what is published, and the real one when that is the output. */
+  function stopCameras(current: MediaStream) {
+    // With a look the published track is the pipeline's output, which does not come back: only the
+    // real camera is let go, and the output goes on until the new camera is in the pipeline.
+    if (publishedRef.current === 'output') {
+      rawRef.current?.stop();
+      return;
+    }
+    const published = current.getVideoTracks();
+    for (const old of published) old.stop();
+    if (rawRef.current && !published.includes(rawRef.current)) rawRef.current.stop();
+  }
+
   function setBusy(busy: boolean) {
     switchingRef.current = busy;
     if (!unmountedRef.current) setSwitching(busy);
+    // The old camera ended while it was being changed: say so now, if it is still the one.
+    if (
+      !busy &&
+      !unmountedRef.current &&
+      pipelineRef.current &&
+      rawRef.current?.readyState === 'ended'
+    ) {
+      hostOffRef.current = false;
+      setCameraOff(true);
+    }
   }
 
   async function flip() {
@@ -180,7 +266,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     }
     const previousFacing = facingRef.current;
     const nextFacing = previousFacing === 'user' ? 'environment' : 'user';
-    const before = current.getVideoTracks()[0];
+    const before = rawRef.current ?? current.getVideoTracks()[0];
     // A camera that was lost: the new one starts on, unless the person had turned it off.
     const lost = !before || before.readyState === 'ended';
     const shownDevice = before?.getSettings?.().deviceId;
@@ -191,7 +277,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
       const result = await switchTrack({
         open: () => openCamera(nextFacing),
         release: () => {
-          for (const old of current.getVideoTracks()) old.stop();
+          stopCameras(current);
         },
         restore: () => openCamera(previousFacing),
       });
@@ -222,42 +308,231 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     }
   }
 
-  /** Puts a new camera track in the broadcast and in the preview; false when the room went away. */
-  async function installVideoTrack(
-    current: MediaStream,
-    newTrack: MediaStreamTrack,
-  ): Promise<boolean> {
-    if (unmountedRef.current || mediaRef.current !== current) {
-      newTrack.stop();
-      return false;
-    }
-    newTrack.enabled = !camOffRef.current;
+  /**
+   * Puts a new camera track in the broadcast and in the preview; false when the room went away.
+   * With a look on the new camera goes into the pipeline and the broadcast is not touched.
+   */
+  function installVideoTrack(current: MediaStream, newTrack: MediaStreamTrack): Promise<boolean> {
+    waitingRef.current.add(newTrack);
+    const queuedIn = epochRef.current;
+    return exclusive(async () => {
+      // `stop` already stopped it if it ran meanwhile; if not, the track is the camera's now.
+      if (
+        !waitingRef.current.delete(newTrack) ||
+        unmountedRef.current ||
+        mediaRef.current !== current
+      ) {
+        newTrack.stop();
+        return false;
+      }
+      newTrack.enabled = !camOffRef.current;
+      const oldRaw = rawRef.current;
+      rawRef.current = newTrack;
+      const pipeline = pipelineRef.current;
+      if (pipeline) {
+        pipeline.setSource(newTrack);
+        watchRaw(newTrack);
+      }
 
-    // In the stream first: a room opened meanwhile (a lost connection) publishes the new one.
+      let replaced: MediaStreamTrack[] = [];
+      if (publishedRef.current === 'raw') {
+        // In the stream first: a room opened meanwhile (a lost connection) publishes the new one.
+        replaced = current.getVideoTracks();
+        for (const old of replaced) current.removeTrack(old);
+        current.addTrack(newTrack);
+        outgoingRef.current = replaced;
+
+        await limited(castRef.current()?.replaceVideo(newTrack));
+        // LiveKit wrote it from its own mute, which is behind while the room is being restarted.
+        newTrack.enabled = !camOffRef.current;
+        outgoingRef.current = [];
+      }
+
+      for (const old of replaced) old.stop();
+      if (oldRaw && oldRaw.readyState !== 'ended' && !replaced.includes(oldRaw)) oldRaw.stop();
+      if (unmountedRef.current || mediaRef.current !== current) {
+        newTrack.stop();
+        return false;
+      }
+
+      if (publishedRef.current === 'raw' && videoRef.current) {
+        // Let go first: the same stream set again would keep the size of the old picture.
+        videoRef.current.srcObject = null;
+        videoRef.current.srcObject = current;
+        void videoRef.current.play?.()?.catch(() => undefined);
+      }
+      // A look asked for while the camera was being changed is made now that there is one.
+      await reconcile(queuedIn);
+      return true;
+    });
+  }
+
+  /** A change that never answers must not block the ones after it. */
+  async function limited(work: Promise<void> | undefined) {
+    if (!work) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const late = new Promise<void>((resolve) => {
+      timers.push(
+        setTimeout(() => {
+          reportBrowserError(new Error('The broadcast did not answer a change of camera'));
+          resolve();
+        }, REPLACE_LIMIT_MS),
+      );
+    });
+    try {
+      await Promise.race([work.catch(reportBrowserError), late]);
+    } finally {
+      for (const timer of timers) clearTimeout(timer);
+    }
+  }
+
+  /** Runs one change of what is published after the one before it. */
+  function exclusive<T>(job: () => Promise<T>): Promise<T> {
+    const run = queueRef.current.then(job, job);
+    queueRef.current = run.catch(() => undefined);
+    return run;
+  }
+
+  /** The real camera ended (unplugged, taken by another app): the camera is off on the page. */
+  function watchRaw(track: MediaStreamTrack) {
+    endedOffRef.current();
+    const onEnded = () => {
+      // While a camera is being changed the old one ends on purpose: `setBusy` checks at the end.
+      if (rawRef.current !== track || unmountedRef.current || switchingRef.current) return;
+      hostOffRef.current = false;
+      setCameraOff(true);
+    };
+    track.addEventListener?.('ended', onEnded);
+    endedOffRef.current = () => {
+      track.removeEventListener?.('ended', onEnded);
+      endedOffRef.current = () => undefined;
+    };
+  }
+
+  /** Shows and publishes one of the two video tracks, if it is not what is there already. */
+  async function publish(current: MediaStream, track: MediaStreamTrack, which: 'raw' | 'output') {
+    if (publishedRef.current === which && current.getVideoTracks()[0] === track) return;
+    track.enabled = !camOffRef.current;
     const replaced = current.getVideoTracks();
     for (const old of replaced) current.removeTrack(old);
-    current.addTrack(newTrack);
-    outgoingRef.current = replaced;
-
-    await castRef.current()?.replaceVideo(newTrack).catch(reportBrowserError);
-    // LiveKit wrote it from its own mute, which is behind while the room is being restarted.
-    newTrack.enabled = !camOffRef.current;
-    outgoingRef.current = [];
-
-    for (const old of replaced) old.stop();
-    if (unmountedRef.current || mediaRef.current !== current) {
-      newTrack.stop();
-      return false;
-    }
-
+    current.addTrack(track);
+    publishedRef.current = which;
+    // Neither is stopped: the raw one is the camera's, the output is the pipeline's.
+    await limited(castRef.current()?.replaceVideo(track));
+    // The screen went, or a new camera is open, while the broadcast answered: touch nothing.
+    if (unmountedRef.current || mediaRef.current !== current) return;
+    track.enabled = !camOffRef.current;
     if (videoRef.current) {
-      // Let go first: the same stream set again would keep the size of the old picture.
       videoRef.current.srcObject = null;
       videoRef.current.srcObject = current;
       void videoRef.current.play?.()?.catch(() => undefined);
     }
-    return true;
   }
+
+  /**
+   * Makes what is published what was asked for last: the raw camera for "None" and while the page
+   * is hidden, the output otherwise. Always run in `exclusive`, and reads the wish when it runs, so
+   * two quick changes end in the second.
+   */
+  async function reconcile(queuedIn: number) {
+    // Queued before a `stop`: what is there now belongs to another screen.
+    if (queuedIn !== epochRef.current) return;
+    const current = mediaRef.current;
+    const raw = rawRef.current;
+    if (!current || !raw || unmountedRef.current) return;
+    const want = wantRef.current;
+    // A camera that went away (a flip is opening another): the install reconciles again after it.
+    if (raw.readyState === 'ended') return;
+    const showing = want !== 'NONE' && visibleRef.current;
+
+    if (want !== 'NONE' && !pipelineRef.current && showing) {
+      const epoch = queuedIn;
+      try {
+        const made = await createLookPipeline(raw, want, () => {
+          // A notice of a pipeline of an older screen says nothing about this one.
+          if (epoch === epochRef.current) dropLook();
+        });
+        if (epoch !== epochRef.current || unmountedRef.current || rawRef.current !== raw) {
+          made.dispose();
+          return;
+        }
+        made.output.enabled = !camOffRef.current;
+        pipelineRef.current = made;
+        watchRaw(raw);
+      } catch {
+        // Not supported after all, or the camera was slow: quietly the raw camera. If the page was
+        // closed, flipped or hidden meanwhile, the failure says nothing about the look: it stays
+        // asked for and the next reconcile tries again.
+        const same =
+          epoch === epochRef.current &&
+          !unmountedRef.current &&
+          rawRef.current === raw &&
+          !hasEnded(raw) &&
+          visibleRef.current;
+        if (same) {
+          wantRef.current = 'NONE';
+          setLookState('NONE');
+          storeLook('NONE');
+        }
+      }
+    }
+    // The screen went, or opened again, while the creation was pending: nothing here is its own.
+    const stale = () =>
+      queuedIn !== epochRef.current || unmountedRef.current || mediaRef.current !== current;
+    if (stale()) return;
+    const pipeline = pipelineRef.current;
+    if (pipeline && wantRef.current !== 'NONE') {
+      pipeline.setLook(wantRef.current);
+      pipeline.setPaused(!visibleRef.current);
+    }
+    if (pipeline && wantRef.current !== 'NONE' && visibleRef.current) {
+      await publish(current, pipeline.output, 'output');
+    } else {
+      await publish(current, rawRef.current ?? raw, 'raw');
+    }
+    if (stale()) return;
+    if (wantRef.current === 'NONE' && pipelineRef.current) {
+      endedOffRef.current();
+      pipelineRef.current.dispose();
+      pipelineRef.current = null;
+    }
+  }
+
+  /** Reconciles after what is queued, for the screen that asks now. */
+  function queueReconcile() {
+    const queuedIn = epochRef.current;
+    return exclusive(() => reconcile(queuedIn));
+  }
+
+  /** The look costs too much or its graphics were lost: back to the raw camera, no message. */
+  function dropLook() {
+    wantRef.current = 'NONE';
+    if (!unmountedRef.current) setLookState('NONE');
+    storeLook('NONE');
+    void queueReconcile();
+  }
+
+  function chooseLook(next: Look) {
+    if (!mediaRef.current || (next !== 'NONE' && !looksSupported())) return;
+    wantRef.current = next;
+    setLookState(next);
+    storeLook(next);
+    void queueReconcile();
+  }
+
+  // A hidden page publishes the raw camera (a computer keeps sending from a hidden tab, and a
+  // frozen filtered picture would be seen by everybody); the output comes back with the page.
+  useEffect(() => {
+    if (look === 'NONE') return undefined;
+    const change = () => {
+      visibleRef.current = document.visibilityState !== 'hidden';
+      pipelineRef.current?.setPaused(!visibleRef.current);
+      void queueReconcile();
+    };
+    change();
+    document.addEventListener('visibilitychange', change);
+    return () => document.removeEventListener('visibilitychange', change);
+  }, [look]);
 
   /**
    * Some phones read the size asked for in the sensor's terms: held upright, they answer a
@@ -289,7 +564,7 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     sidesSwappedRef.current = true;
     setBusy(true);
     // One phone, one camera: the first is let go before it is asked again.
-    for (const old of current.getVideoTracks()) old.stop();
+    stopCameras(current);
     try {
       // Refused with the sides swapped: as it was, which fills the screen all the same.
       const track = await openCamera(facingRef.current).catch(() => {
@@ -318,7 +593,12 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
   function setCameraOff(off: boolean) {
     camOffRef.current = off;
     setCamOff(off);
-    const cameras = [...(mediaRef.current?.getVideoTracks() ?? []), ...outgoingRef.current];
+    const cameras = [
+      ...(mediaRef.current?.getVideoTracks() ?? []),
+      ...outgoingRef.current,
+      ...(rawRef.current ? [rawRef.current] : []),
+      ...(pipelineRef.current ? [pipelineRef.current.output] : []),
+    ];
     for (const track of cameras) track.enabled = !off;
     void castRef.current()?.applyOff().catch(reportBrowserError);
   }
@@ -357,8 +637,8 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
 
   function toggleCam() {
     const next = !camOff;
-    const tracks = mediaRef.current?.getVideoTracks() ?? [];
-    const dead = tracks.every((track) => track.readyState === 'ended');
+    const raw = rawRef.current;
+    const dead = !raw || raw.readyState === 'ended';
     if (!next && dead) {
       void reopen();
       return;
@@ -373,6 +653,9 @@ export function useLiveCamera({ enabled, cast, onError }: LiveCameraOptions) {
     switching,
     micMuted,
     camOff,
+    look,
+    looksAvailable,
+    setLook: chooseLook,
     videoRef,
     mediaRef,
     camOffRef,

@@ -108,6 +108,7 @@ As fotos íntimas e o que indicas sobre quem queres ver revelam aspetos da tua *
 - **Palavras ocultas:** as palavras que escolhes para ocultar comentários nas tuas transmissões são privadas: mais ninguém as vê. Ficam guardadas até as removeres ou eliminares a tua conta, e são incluídas quando descarregas os teus dados.
 - **Ensaio:** um ensaio só o anfitrião o vê e não fica guardado: não consta dos dados que descarregas.
 - **Diretos agendados:** o título, a hora e as pessoas que pediram lembrete ficam guardados só até o direto começar ou, no máximo, uma hora depois da sua hora; quem emite não sabe quem o pediu. Depois disso, já não constam dos dados que descarregas.
+- **Filtros:** um filtro é aplicado no teu próprio dispositivo e o que escolhes fica no teu navegador: não o recebemos nem o guardamos.
 - **Notificações:** o centro de notificações guarda, de cada uma, o tipo, a app, uma referência interna e, quando foi causada por uma pessoa, quem, quando chegou e quando foi lida, **durante 30 dias, lida ou não, e depois apaga-a**. Se ativares as notificações push, a subscrição do teu dispositivo é guardada até a removeres ou o serviço push indicar que já não existe; o fuso horário do teu navegador só é guardado para aplicar as horas de silêncio e o limite diário.
 - **Segurança:** o endereço IP e o navegador de cada sessão (interesse legítimo, artigo 6.º, n.º 1, alínea f)).
 

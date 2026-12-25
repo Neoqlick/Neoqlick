@@ -884,9 +884,10 @@ test('a practice is seen by nobody, and "Go live" puts the same picture on air f
     await hostPage.goto('/es/live/go');
     await playing(hostPage);
 
-    await test.step('the setup has turn camera, "More" and close, and "More" holds the practice', async () => {
+    await test.step('the setup has turn camera, "Looks", "More" and close, and "More" holds the practice', async () => {
       const row = hostPage.locator('[data-live-layer] h1').locator('..');
-      await expect(row.getByRole('button')).toHaveCount(2);
+      await expect(row.getByRole('button')).toHaveCount(3);
+      await expect(row.getByRole('button', { name: 'Filtros', exact: true })).toBeVisible();
       await expect(row.getByRole('button', { name: 'Más' })).toBeVisible();
       await hostPage.getByRole('button', { name: 'Más' }).click();
       const sheet = hostPage.getByRole('dialog', { name: 'Más' });
@@ -912,7 +913,7 @@ test('a practice is seen by nobody, and "Go live" puts the same picture on air f
       await expect(hostPage.locator('[data-live-top] output')).toHaveText(
         /^(Nadie puede verte|Conexión débil|Sin sonido)$/,
       );
-      await expect(hostPage.locator('[data-live-controls] button')).toHaveCount(3);
+      await expect(hostPage.locator('[data-live-controls] button')).toHaveCount(4);
       // The close button on top is the one way out, and the red one is not there.
       await expect(hostPage.getByRole('button', { name: 'Terminar el ensayo' })).toBeVisible();
       await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toHaveCount(0);
