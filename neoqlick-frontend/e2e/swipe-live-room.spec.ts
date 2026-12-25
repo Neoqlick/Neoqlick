@@ -789,6 +789,15 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(
         viewerPage.getByRole('heading', { name: 'Este directo ha terminado.' }),
       ).toBeFocused();
+      // The summary comes in under the ordinary page: the length, and "Hecho" in place of the way back.
+      await expect(hostPage.getByRole('link', { name: 'Hecho' })).toBeVisible({ timeout: 20_000 });
+      await expect(hostPage.getByRole('status').getByText('Duración')).toBeVisible();
+      // Opened later by its host, the same page; the heading is the title of the page.
+      const later = await hostPage.context().newPage();
+      await later.goto(`/es/live/${id}`);
+      await expect(later.getByRole('heading', { name: 'Tu directo ha terminado' })).toBeVisible();
+      await expect(later.getByRole('status').getByText('Duración')).toBeVisible();
+      await later.close();
       // The page that takes its place has the site around it again, and scrolls.
       await expect(hostPage.getByRole('banner')).toBeVisible();
       await expect(viewerPage.getByRole('banner')).toBeVisible();

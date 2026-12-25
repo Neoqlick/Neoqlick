@@ -2934,6 +2934,16 @@
           "VIVID": "Vivo",
           "NOIR": "Noir"
         }
+      },
+      "summary": {
+        "done": "Hecho",
+        "length": "Duración",
+        "people": "{count, plural, one {Persona} other {Personas}}",
+        "nobody": "Nadie vino esta vez",
+        "peak": "Máximo a la vez",
+        "hearts": "{count, plural, one {Corazón} other {Corazones}}",
+        "comments": "{count, plural, one {Comentario} other {Comentarios}}",
+        "matches": "{count, plural, one {Match nuevo} other {Matches nuevos}}"
       }
     },
     "highlights": {

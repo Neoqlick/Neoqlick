@@ -1312,6 +1312,13 @@ model SwipeLiveStream {
   status          SwipeLiveStatus    @default(LIVE)
   viewerCount     Int                @default(0) @map("viewer_count")
   peakViewers     Int                @default(0) @map("peak_viewers")
+  /// The summary the host reads when the Live ends. People who really connected and new matches are
+  /// counted once, in the transaction that ends the Live; hearts and comments are increments written by
+  /// the room (every 30 seconds and at the end), so a restart never lowers them. No person is in any.
+  watchers        Int                @default(0)
+  hearts          Int                @default(0)
+  comments        Int                @default(0)
+  newMatches      Int                @default(0) @map("new_matches")
   startedAt       DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
   endedAt         DateTime?          @map("ended_at") @db.Timestamptz(3)
   endReason       String?            @map("end_reason") @db.VarChar(300)

@@ -2370,6 +2370,16 @@
           "VIVID": "Vivace",
           "NOIR": "Noir"
         }
+      },
+      "summary": {
+        "done": "Fatto",
+        "length": "Durata",
+        "people": "{count, plural, one {Persona} other {Persone}}",
+        "nobody": "Questa volta non è venuto nessuno",
+        "peak": "Massimo insieme",
+        "hearts": "{count, plural, one {Cuore} other {Cuori}}",
+        "comments": "{count, plural, one {Commento} other {Commenti}}",
+        "matches": "{count, plural, one {Nuovo match} other {Nuovi match}}"
       }
     },
     "highlights": {

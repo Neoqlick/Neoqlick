@@ -16,6 +16,7 @@ import {
   deleteLiveSchedule,
   endLiveStream,
   getLiveStream,
+  getLiveSummary,
   goLiveStream,
   issueLiveTicket,
   listLiveScheduleCards,
@@ -27,10 +28,12 @@ import {
   type LiveCard,
   type LiveSchedule,
   type LiveScheduleCard,
+  type LiveSummary,
   type LiveTicket,
   type SchedulePage,
 } from '@/lib/api/swipe-social';
 import { z } from 'zod';
+import { parseLiveSummary } from '@/lib/live-summary';
 import { LIVE_TITLE_MAX } from '@/lib/swipe-live';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -358,6 +361,23 @@ export async function endLiveAction(
   }
   revalidatePath(`/${locale}/swipe/live`);
   return { ok: true };
+}
+
+/**
+ * The summary of the host's own Live that has just ended. Anything but a well-formed answer (a 404
+ * because the API has not finished ending, an API from before, a failure) is `ok: false`: the
+ * page keeps the ordinary ended page.
+ */
+export async function liveSummaryAction(
+  streamId: unknown,
+): Promise<{ ok: true; summary: LiveSummary } | { ok: false }> {
+  if (typeof streamId !== 'string' || !UUID.test(streamId)) return { ok: false };
+  try {
+    const summary = parseLiveSummary(await getLiveSummary(streamId));
+    return summary ? { ok: true, summary } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export async function reportLiveAction(

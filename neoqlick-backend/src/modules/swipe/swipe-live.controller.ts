@@ -16,6 +16,7 @@ import {
   SwipeLiveService,
   type LiveCardView,
   type LiveListView,
+  type LiveSummaryView,
   type LiveTicketView,
 } from './swipe-live.service.js';
 
@@ -64,6 +65,16 @@ export class SwipeLiveController {
     @Param({ schema: idParamSchema }) params: IdParam,
   ): Promise<LiveCardView> {
     return this.live.getOne(user, params.id);
+  }
+
+  /** What the host reads when their Live has ended; 404 for anyone else, a Live still on and a practice. */
+  @Get('live/:id/summary')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  summary(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<LiveSummaryView> {
+    return this.live.summary(user.id, params.id);
   }
 
   /** Issues a single-use 30 s WebSocket ticket + ICE servers for joining or hosting a Live room. */

@@ -13,7 +13,7 @@ import type {
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { Icon } from '@/components/ui/Icon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
-import type { LiveCard, LiveTicket } from '@/lib/api/swipe-social';
+import type { LiveCard, LiveSummary, LiveTicket } from '@/lib/api/swipe-social';
 import { connectLive, type LiveConnection } from '@/lib/live-connection';
 import {
   broadcastLive,
@@ -39,6 +39,7 @@ import {
 import { parseViewerRows, type ViewerRow } from '@/lib/live-room';
 import { LiveQuestionList } from './LiveQuestionParts';
 import { LiveLooksStrip } from './LiveLooks';
+import { LiveEndedPage } from './LiveEndedPage';
 import { LiveScheduleSheet, type ScheduleApi } from './LiveScheduleSheet';
 import { LiveShareSheet } from './LiveShareSheet';
 import { LiveRequestLine, LiveTiles } from './LiveStageParts';
@@ -68,11 +69,16 @@ type LiveStudioProps = {
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
   /** "Go live" in a practice. */
   goAction?: (locale: string, streamId: string) => Promise<GoLiveResult>;
+  /** The summary of the Live that just ended: absent, or an answer that is not one, is no summary. */
+  summaryAction?: (streamId: string) => Promise<{ ok: true; summary: LiveSummary } | { ok: false }>;
   /** The card of the host's own room, for a "Go live" that got no answer. */
   cardAction?: (
     streamId: string,
   ) => Promise<{ ok: true; stream: LiveCard } | { ok: false; gone: boolean }>;
 };
+
+/** How long the page waits before it asks for the summary again. */
+const SUMMARY_RETRY_MS = 1500;
 
 /**
  * Where a room is between the practice and the Live. `practice`: the room is the host's alone, and
@@ -95,6 +101,7 @@ export function LiveStudio({
   ticketAction,
   goAction,
   cardAction,
+  summaryAction,
 }: LiveStudioProps) {
   const ownHost = useOwnHost();
   const t = useTranslations('Swipe.live');
@@ -116,6 +123,27 @@ export function LiveStudio({
   /** What ended was a practice: its words, not the Live's. */
   const [endedPractice, setEndedPractice] = useState(false);
   const [setupSheet, setSetupSheet] = useState<'none' | 'more' | 'schedule' | 'looks'>('none');
+  /** What the host reads once their Live has ended; null until it comes, and for good if it never does. */
+  const [summary, setSummary] = useState<LiveSummary | null>(null);
+  const endedStreamId = ended && !endedPractice ? (stream?.id ?? null) : null;
+  useEffect(() => {
+    if (!endedStreamId || !summaryAction) return undefined;
+    let over = false;
+    const retries: ReturnType<typeof setTimeout>[] = [];
+    // The API may not have finished ending when the page asks: one more try is enough. A failure,
+    // a rejected action (no network) and a 404 all leave the ordinary ended page.
+    const ask = async (more: boolean) => {
+      const answer = await summaryAction(endedStreamId).catch(() => ({ ok: false as const }));
+      if (over) return;
+      if (answer.ok) setSummary(answer.summary);
+      else if (more) retries.push(setTimeout(() => void ask(false), SUMMARY_RETRY_MS));
+    };
+    void ask(true);
+    return () => {
+      over = true;
+      for (const retry of retries) clearTimeout(retry);
+    };
+  }, [endedStreamId, summaryAction]);
   // "Schedule a Live" opens from inside "More", which it replaces: when it closes, the focus goes
   // to the button that opened "More", not to the room.
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -473,15 +501,7 @@ export function LiveStudio({
 
   if (ended) {
     return (
-      <LiveNotice
-        title={endedPractice ? t('practice.ended') : t('studio.endedTitle')}
-        replacesLayer
-      >
-        {endedPractice ? null : <p>{t('studio.endedBody')}</p>}
-        <Button href="/swipe/live" prefetch={false}>
-          {t('backToDirectory')}
-        </Button>
-      </LiveNotice>
+      <LiveEndedPage locale={locale} summary={summary} practice={endedPractice} replacesLayer />
     );
   }
 

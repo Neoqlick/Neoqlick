@@ -185,8 +185,26 @@ describe('Hidden words in Swipe’s texts', () => {
 
   it('moves no terms version: the rules keep their date, the policy keeps the one of its last change', () => {
     expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('19 December 2026');
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('24 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('25 December 2026');
     expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('19 de diciembre de 2026');
+  });
+});
+
+describe('The totals of a Live’s summary, in Swipe’s privacy text', () => {
+  const totals = {
+    en: 'the totals of people, hearts, comments and new matches that the host sees at the end, without saying whose',
+    es: 'los totales de personas, corazones, comentarios y matches nuevos que ve el anfitrión al terminar, sin decir de quién',
+    fr: 'les totaux de personnes, de cœurs, de commentaires et de nouveaux matchs que l’hôte voit à la fin, sans dire de qui',
+    de: 'die Summen der Personen, Herzen, Kommentare und neuen Matches, die der Host am Ende sieht, ohne zu sagen, von wem',
+    it: 'i totali di persone, cuori, commenti e nuovi match che l’host vede alla fine, senza dire di chi',
+    pt: 'os totais de pessoas, corações, comentários e novos matches que o anfitrião vê no fim, sem dizer de quem',
+    'pt-br':
+      'os totais de pessoas, corações, comentários e novos matches que o anfitrião vê no final, sem dizer de quem',
+  } as const;
+
+  it.each(Object.keys(totals) as (keyof typeof totals)[])('names them once in %s', (locale) => {
+    const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+    expect(policy.split(totals[locale])).toHaveLength(2);
   });
 });
 

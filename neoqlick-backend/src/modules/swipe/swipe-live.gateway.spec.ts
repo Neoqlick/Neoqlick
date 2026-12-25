@@ -79,6 +79,7 @@ function setup() {
     wasClosed: vi.fn(() => false),
     endFromGateway: vi.fn(async () => undefined),
     syncViewerCount: vi.fn(async () => undefined),
+    writeCounts: vi.fn<(streamId: string, counts: unknown) => Promise<void>>(async () => undefined),
     blockViewerFromLive: vi.fn(async () => undefined),
     kickFromSfu: vi.fn(async () => undefined),
     commentsOn: vi.fn<(streamId: string) => Promise<boolean | null>>(async () => true),
@@ -666,10 +667,16 @@ describe('SwipeLiveGateway', () => {
       t.say(a, { type: 'hearts', n: 1 });
       expect(vi.getTimerCount()).toBe(idle + 1);
       await vi.advanceTimersByTimeAsync(400);
-      expect(vi.getTimerCount()).toBe(idle);
+      // The window closed; the summary's write waits for its own 30 seconds.
+      const waiting = vi.getTimerCount();
+      expect(waiting).toBe(idle + 1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      // The write fired and left no timer; the others that were open then have gone too.
+      expect(vi.getTimerCount()).toBeLessThan(waiting);
+      const open = vi.getTimerCount();
       t.say(a, { type: 'hearts', n: 1 });
       t.hooks().forceEnd(STREAM, 'ended');
-      expect(vi.getTimerCount()).toBeLessThan(idle);
+      expect(vi.getTimerCount()).toBe(open);
     });
 
     it('counts a reaction of an old page as one heart and shows an old page up to 5 nameless hearts', async () => {
@@ -2768,5 +2775,114 @@ describe('SwipeLiveGateway: a practice', () => {
     await flush();
     expect(host.of('ready')).toEqual([]);
     expect(host.of('ended')).toHaveLength(1);
+  });
+});
+
+describe('SwipeLiveGateway: the counters of the summary', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const none = { hearts: 0, comments: 0 };
+
+  it('writes the hearts the host was shown and the comments delivered as one increment every 30 seconds', async () => {
+    const t = setup();
+    await t.host(2);
+    const a = await t.viewer('a', STREAM, 2);
+    const c = await t.viewer('c', STREAM, 2);
+    t.say(a, { type: 'hearts', n: 3 });
+    t.say(c, { type: 'hearts', n: 2 });
+    t.say(a, { type: 'comment', text: 'hello' });
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(t.live.writeCounts).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(t.live.writeCounts).toHaveBeenCalledTimes(1);
+    expect(t.live.writeCounts).toHaveBeenCalledWith(STREAM, { hearts: 5, comments: 1 });
+    // Written once: the counters are back to zero and no timer waits.
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(t.live.writeCounts).toHaveBeenCalledTimes(1);
+    expect(t.hooks().takeCounts(STREAM)).toEqual(none);
+  });
+
+  it('counts the hearts of the window that reach the host, and a person the host blocks never gets one in', async () => {
+    const t = setup();
+    await t.host(2);
+    blocked(t, 'a', [HOST]);
+    const a = await t.viewer('a', STREAM, 2);
+    const c = await t.viewer('c', STREAM, 2);
+    t.say(a, { type: 'hearts', n: 3 });
+    t.say(c, { type: 'hearts', n: 2 });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(t.hooks().takeCounts(STREAM)).toEqual({ hearts: 2, comments: 0 });
+  });
+
+  it('leaves out a comment hidden by a hidden word, one the room refused and a joined line', async () => {
+    const t = setup();
+    t.hiddenWords.hasAny.mockResolvedValue(true);
+    t.hiddenWords.matches.mockImplementation(async (_host, text) => text.includes('secret'));
+    await t.host(2);
+    const a = await t.viewer2('a', true);
+    await vi.advanceTimersByTimeAsync(400);
+    t.say(a, { type: 'comment', text: 'a secret word' });
+    t.say(a, { type: 'comment', text: 'call me on 612345678' });
+    await flush();
+    expect(t.hooks().takeCounts(STREAM)).toEqual(none);
+    t.say(a, { type: 'comment', text: 'a fine one' });
+    await flush();
+    expect(t.hooks().takeCounts(STREAM)).toEqual({ hearts: 0, comments: 1 });
+  });
+
+  it('opens no timer for nothing to write', async () => {
+    const t = setup();
+    await t.host(2);
+    const before = vi.getTimerCount();
+    expect(t.hooks().returnCounts(STREAM, none)).toBe(true);
+    expect(vi.getTimerCount()).toBe(before);
+  });
+
+  it('keeps the counters of a write that failed and adds them to the next one', async () => {
+    const t = setup();
+    await t.host(2);
+    const a = await t.viewer('a', STREAM, 2);
+    t.live.writeCounts.mockRejectedValueOnce(new Error('database down'));
+    t.say(a, { type: 'hearts', n: 2 });
+    await vi.advanceTimersByTimeAsync(30_500);
+    expect(t.live.writeCounts).toHaveBeenCalledTimes(1);
+    t.say(a, { type: 'hearts', n: 1 });
+    await vi.advanceTimersByTimeAsync(30_500);
+    expect(t.live.writeCounts).toHaveBeenCalledTimes(2);
+    expect(t.live.writeCounts).toHaveBeenLastCalledWith(STREAM, { hearts: 3, comments: 0 });
+  });
+
+  it('gives the last counters to whoever ends the Live once, and the closed room holds none', async () => {
+    const t = setup();
+    await t.host(2);
+    const a = await t.viewer('a', STREAM, 2);
+    t.say(a, { type: 'hearts', n: 4 });
+    t.say(a, { type: 'comment', text: 'bye' });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(t.hooks().takeCounts(STREAM)).toEqual({ hearts: 4, comments: 1 });
+    // A second end finds nothing left, and the 30-second timer has nothing to write.
+    expect(t.hooks().takeCounts(STREAM)).toEqual(none);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(t.live.writeCounts).not.toHaveBeenCalled();
+  });
+
+  it('hands back what a closing room still holds, and returns counts only to a room that exists', async () => {
+    const t = setup();
+    await t.host(2);
+    const a = await t.viewer('a', STREAM, 2);
+    t.say(a, { type: 'hearts', n: 4 });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(t.hooks().returnCounts(STREAM, { hearts: 1, comments: 2 })).toBe(true);
+    const info = t.hooks().forceEnd(STREAM, 'ended');
+    expect(info?.counts).toEqual({ hearts: 5, comments: 2 });
+    expect(t.hooks().returnCounts(STREAM, { hearts: 1, comments: 0 })).toBe(false);
+    expect(t.hooks().takeCounts(STREAM)).toEqual(none);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(t.live.writeCounts).not.toHaveBeenCalled();
   });
 });

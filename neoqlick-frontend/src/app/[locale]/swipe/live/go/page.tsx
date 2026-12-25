@@ -9,6 +9,7 @@ import {
   endLiveAction,
   goLiveAction,
   liveCardAction,
+  liveSummaryAction,
   liveTicketAction,
   startLiveAction,
   createScheduleAction,
@@ -58,6 +59,7 @@ export default async function SwipeGoLivePage({ params }: PageProps) {
       ticketAction={liveTicketAction}
       goAction={goLiveAction}
       cardAction={liveCardAction}
+      summaryAction={liveSummaryAction}
     />
   );
 }

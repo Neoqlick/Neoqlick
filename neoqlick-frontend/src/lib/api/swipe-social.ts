@@ -855,6 +855,23 @@ export function endLiveStream(id: string): Promise<void> {
   });
 }
 
+/** What a host reads when their Live has ended: the length in seconds and five counts. */
+export type LiveSummary = {
+  duration: number;
+  watchers: number;
+  peakViewers: number;
+  hearts: number;
+  comments: number;
+  newMatches: number;
+};
+
+/** The summary of the host's own ended Live. 404 for anybody else and for one that has none. */
+export function getLiveSummary(id: string): Promise<LiveSummary> {
+  return apiFetch<LiveSummary>(`/swipe/live/${encodeURIComponent(id)}/summary`, {
+    auth: 'required',
+  });
+}
+
 // ---- Scheduled Lives --------------------------------------------------------------------------
 
 /** A host's own scheduled Live: a title (maybe empty) and an instant. */

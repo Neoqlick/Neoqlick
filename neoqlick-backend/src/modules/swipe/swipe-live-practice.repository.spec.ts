@@ -28,12 +28,30 @@ function database(
     row?: Row | null;
     deletedPractice?: string | null;
     updated?: number;
+    /** The statements of the summary that fail, by what they write. */
+    failing?: ReadonlySet<string>;
   } = {},
 ) {
   const log: string[] = [];
   const written: Record<string, unknown>[] = [];
   const conditions: Record<string, unknown>[] = [];
   const tx = {
+    // The summary's own statements, each under a savepoint: what they do is logged, and one can fail.
+    $executeRaw: async (strings: TemplateStringsArray) => {
+      const sql = strings.join('?').replace(/\s+/g, ' ').trim();
+      const name = sql.startsWith('SAVEPOINT')
+        ? 'savepoint'
+        : sql.startsWith('RELEASE')
+          ? 'release'
+          : sql.startsWith('ROLLBACK')
+            ? 'rollback'
+            : sql.includes('watchers')
+              ? 'tally'
+              : 'counts';
+      log.push(name);
+      if (options.failing?.has(name)) throw new Error('summary write failed');
+      return 1;
+    },
     $queryRaw: async (strings: TemplateStringsArray) => {
       const sql = strings.join('?').replace(/\s+/g, ' ').trim();
       if (sql.startsWith('SELECT 1 FROM users')) log.push('lock user');
@@ -248,6 +266,7 @@ describe("endLive: decided under the row's lock, never read again", () => {
       hostId: HOST,
       title: 'hello',
       practice: true,
+      counted: true,
     });
     expect(t.log).toEqual(['lock stream', 'read row', 'delete row']);
   });
@@ -259,8 +278,17 @@ describe("endLive: decided under the row's lock, never read again", () => {
       hostId: HOST,
       title: 'hello',
       practice: false,
+      counted: true,
     });
-    expect(t.log).toEqual(['lock stream', 'read row', 'update', 'close guests']);
+    expect(t.log).toEqual([
+      'lock stream',
+      'read row',
+      'update',
+      'close guests',
+      'savepoint',
+      'tally',
+      'release',
+    ]);
     expect(t.written[0]).toMatchObject({ status: 'ENDED', endedAt: NOW, viewerCount: 0 });
   });
 
@@ -272,6 +300,50 @@ describe("endLive: decided under the row's lock, never read again", () => {
     await practice.repository.endLive(ID, { status: 'ENDED_BY_TEAM', now: NOW });
     expect(practice.log).toContain('delete row');
     expect(practice.written).toEqual([]);
+  });
+
+  it('writes the tally and the counters after the status, in the same transaction, and only the counters that exist', async () => {
+    const t = database({ row: row({}) });
+    await t.repository.endLive(ID, { ...write, counts: { hearts: 4, comments: 0 } });
+    expect(t.log.slice(2)).toEqual([
+      'update',
+      'close guests',
+      'savepoint',
+      'tally',
+      'release',
+      'savepoint',
+      'counts',
+      'release',
+    ]);
+  });
+
+  it('a tally that fails leaves the Live ended and says the counters were not kept', async () => {
+    for (const failing of [new Set(['tally']), new Set(['counts'])]) {
+      const t = database({ row: row({}), failing });
+      const ended = await t.repository.endLive(ID, {
+        ...write,
+        counts: { hearts: 4, comments: 1 },
+      });
+      expect(ended).toMatchObject({ id: ID, practice: false });
+      expect(t.log).toContain('update');
+      expect(t.log).toContain('rollback');
+      // The tally's own failure does not stop the counters from being tried, and the other way round.
+      expect(t.log.filter((entry) => entry === 'savepoint')).toHaveLength(2);
+    }
+    const lost = database({ row: row({}), failing: new Set(['counts']) });
+    expect(
+      await lost.repository.endLive(ID, { ...write, counts: { hearts: 4, comments: 1 } }),
+    ).toMatchObject({ counted: false });
+    const kept = database({ row: row({}), failing: new Set(['tally']) });
+    expect(
+      await kept.repository.endLive(ID, { ...write, counts: { hearts: 4, comments: 1 } }),
+    ).toMatchObject({ counted: true });
+  });
+
+  it('a practice writes no tally: its row is gone', async () => {
+    const t = database({ row: row({ status: 'PRACTICE' }) });
+    await t.repository.endLive(ID, { ...write, counts: { hearts: 4, comments: 1 } });
+    expect(t.log).not.toContain('savepoint');
   });
 
   it("only the host's own: another account's end touches nothing, practice or not", async () => {

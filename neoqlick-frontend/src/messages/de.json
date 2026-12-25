@@ -2370,6 +2370,16 @@
           "VIVID": "Lebhaft",
           "NOIR": "Noir"
         }
+      },
+      "summary": {
+        "done": "Fertig",
+        "length": "Dauer",
+        "people": "{count, plural, one {Person} other {Personen}}",
+        "nobody": "Diesmal war niemand dabei",
+        "peak": "Am meisten gleichzeitig",
+        "hearts": "{count, plural, one {Herz} other {Herzen}}",
+        "comments": "{count, plural, one {Kommentar} other {Kommentare}}",
+        "matches": "{count, plural, one {Neues Match} other {Neue Matches}}"
       }
     },
     "highlights": {
