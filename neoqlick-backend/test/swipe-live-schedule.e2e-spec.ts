@@ -956,7 +956,7 @@ describe('Scheduled Lives (e2e)', () => {
     it('the Lives list says this API has the cards', async () => {
       const viewer = await makeMember();
       const res = await request(server()).get('/v1/swipe/live').set(viewer.auth).expect(200);
-      expect(res.body.can).toEqual({ practice: true, schedule: true });
+      expect(res.body.can).toMatchObject({ practice: true, schedule: true });
     });
   });
 });

@@ -2979,7 +2979,7 @@ describe('SwipeLiveGateway: protocol 5 (the recording)', () => {
     expect(viewer.of('ready')[0]).toMatchObject({ record: true, recording: false });
   });
 
-  it('nothing is awaited between the last check and ready: a viewer who closes, or a host who goes, is not announced', async () => {
+  it('each socket reads the recording once, before the checks', async () => {
     const t = setup();
     t.live.recordingOf.mockResolvedValue({ record: true, recording: true });
     await host4(t, 5);
