@@ -116,7 +116,7 @@ test('a Live is recorded by the real recorder, and its file has picture, sound a
     const { items } = (await list.json()) as { items: { id: string; mine: boolean }[] };
     const id = items.find((item) => item.mine)!.id;
 
-    // The recorder joins the room: "Grabado" beside LIVE, for the host and for a viewer.
+    // The recorder joins the room: "Grabado" under the top row, for the host and for a viewer.
     const viewerPage = await page(viewer.token);
     await viewerPage.goto(`/es/live/${id}`);
     await waitForFrames(viewerPage, 0);

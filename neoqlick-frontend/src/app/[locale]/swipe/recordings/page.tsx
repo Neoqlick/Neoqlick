@@ -25,7 +25,7 @@ export async function generateMetadata({
 
 /**
  * The host's recorded Lives: private, each with its date, title, length and the days left, or
- * "Preparing your recording". One button on each row opens it. Nobody else sees this page.
+ * "Preparing your recording". One button on each ready row opens it. Nobody else sees this page.
  */
 export default async function SwipeRecordingsPage({
   params,
@@ -77,13 +77,16 @@ export default async function SwipeRecordingsPage({
                           : ''}
                     </p>
                   </div>
-                  <Button
-                    href={`/swipe/recordings/${item.id}`}
-                    prefetch={false}
-                    variant="secondary"
-                  >
-                    {t('open')}
-                  </Button>
+                  {item.ready ? (
+                    <Button
+                      href={`/swipe/recordings/${item.id}`}
+                      prefetch={false}
+                      variant="secondary"
+                      size="sm"
+                    >
+                      {t('open')}
+                    </Button>
+                  ) : null}
                 </li>
               );
             })}

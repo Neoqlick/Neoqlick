@@ -728,7 +728,6 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         profileHref={swipeProfileHref(locale, stream.host.nickname, ownHost)}
         blur={blur}
         viewerCount={viewerCount}
-        recorded={chat.recording}
         close={
           <Button
             href="/swipe/live"
@@ -744,6 +743,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       />
       <LiveInfo
         title={{ id: 'live-room-title', text: stream.title }}
+        recorded={chat.recording}
         pinned={chat.pinned}
         question={chat.v4 ? chat.shown : null}
         error={error ?? (guest ? cameraError : null)}

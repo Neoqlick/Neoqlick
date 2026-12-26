@@ -694,7 +694,7 @@ describe('the room', () => {
 
   describe('a Live that is recorded', () => {
     const lines = () => [...host.querySelectorAll('ul > li')].map((item) => item.textContent);
-    const word = () => host.querySelector('[data-live-top]')!.textContent;
+    const word = () => host.querySelector('[data-live-info]')!.textContent;
 
     it('tells the viewers once, in the first line of the comments, that only the host is recorded', async () => {
       await watch();

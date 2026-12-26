@@ -187,7 +187,7 @@ async function open(props: Partial<React.ComponentProps<typeof LiveStudio>> = {}
 }
 
 const sentence = () => host.querySelector('#live-declaration')?.textContent;
-const top = () => host.querySelector('[data-live-top]')?.textContent ?? '';
+const info = () => host.querySelector('[data-live-info]')?.textContent ?? '';
 const more = () => byName('practice.more');
 
 beforeEach(() => window.localStorage.clear());
@@ -296,16 +296,16 @@ describe('on air', () => {
   it('shows "Recorded" beside LIVE only while the recorder runs', async () => {
     await open();
     await goLive();
-    expect(top()).not.toContain('Swipe.live.recordedWord');
+    expect(info()).not.toContain('Swipe.live.recordedWord');
     await say({ type: 'recording', on: true });
     // Nothing of protocol 5 is believed from a `ready` that did not say `v: 5`.
-    expect(top()).not.toContain('Swipe.live.recordedWord');
+    expect(info()).not.toContain('Swipe.live.recordedWord');
     await say({ type: 'ready', v: 5, record: true, recording: true, viewers: [] });
-    expect(top()).toContain('Swipe.live.recordedWord');
+    expect(info()).toContain('Swipe.live.recordedWord');
     await say({ type: 'recording', on: false });
-    expect(top()).not.toContain('Swipe.live.recordedWord');
+    expect(info()).not.toContain('Swipe.live.recordedWord');
     await say({ type: 'recording', on: true });
-    expect(top()).toContain('Swipe.live.recordedWord');
+    expect(info()).toContain('Swipe.live.recordedWord');
     // The word is no button: the top row has none for it.
     expect(
       [...host.querySelectorAll('[data-live-top] button, [data-live-top] a')].map(
@@ -356,7 +356,7 @@ describe('on air', () => {
     await goLive();
     await wait(60_000);
     expect(text()).not.toContain('Swipe.live.recording.notNow');
-    expect(top()).not.toContain('Swipe.live.recordedWord');
+    expect(info()).not.toContain('Swipe.live.recordedWord');
   });
 });
 

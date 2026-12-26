@@ -472,7 +472,7 @@ a.who:hover {
   white-space: nowrap;
 }
 
-/* "Recorded" beside LIVE: a word on the same scrim as the viewers, not a button. */
+/* "Recorded" under the top row: a word on the same scrim as the viewers, not a button. */
 .recordedWord {
   flex: none;
   padding: 0.2rem 0.55rem;

@@ -919,7 +919,6 @@ export function LiveStudio({
         host={{ ...stream.host, nickname: nickname || stream.host.nickname }}
         blur={blur}
         viewerCount={viewerCount}
-        recorded={!practising && chat.recording}
         practiceLine={
           practising
             ? phase === 'practice'
@@ -945,6 +944,7 @@ export function LiveStudio({
       />
       <LiveInfo
         title={{ id: 'live-room-title', text: stream.title }}
+        recorded={!practising && chat.recording}
         pinned={chat.pinned}
         onUnpin={chat.v2 ? chat.unpin : undefined}
         question={chat.v4 ? chat.shown : null}

@@ -88,8 +88,9 @@ describe('the host’s recordings', () => {
     });
     const html = await render();
     expect(html).toContain(`href="/swipe/recordings/${A}"`);
-    expect(html).toContain(`href="/swipe/recordings/${B}"`);
-    expect(html.match(/T\.open/g)).toHaveLength(2);
+    // Nothing to open yet while it is being prepared.
+    expect(html).not.toContain(`href="/swipe/recordings/${B}"`);
+    expect(html.match(/T\.open/g)).toHaveLength(1);
     // The first has its length and its days left; the second is being prepared and has none yet.
     expect(html).toContain('Night Live');
     expect(html).toContain('1:02:03');
