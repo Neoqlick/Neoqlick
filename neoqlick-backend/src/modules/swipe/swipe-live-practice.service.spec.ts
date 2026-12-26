@@ -9,6 +9,7 @@ import { LIVE_PRACTICE_MAX_MS } from './swipe-live.rules.js';
 import type { EndedLive, SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService, type LiveRoomHooks } from './swipe-live.service.js';
 import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import type { SwipeLiveRecordingService } from './swipe-live-recording.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
@@ -128,6 +129,7 @@ function setup() {
     rooms: vi.fn(() => [] as ReturnType<LiveRoomHooks['rooms']>),
     dropViewers: vi.fn(),
     hostLive: vi.fn(),
+    recordingChanged: vi.fn(),
   };
   const events = new AdultEvents();
   const service = new SwipeLiveService(
@@ -148,6 +150,13 @@ function setup() {
       blockedWithGuest: vi.fn(async () => false),
       beforeTicket: vi.fn(async () => null),
     } as unknown as SwipeLiveGuestService,
+    {
+      onChange: vi.fn(),
+      plan: vi.fn(async () => false),
+      canRecord: vi.fn(async () => false),
+      flags: vi.fn(async () => null),
+      syncRecording: vi.fn(),
+    } as unknown as SwipeLiveRecordingService,
   );
   service.registerRoomHooks(hooks as LiveRoomHooks);
   service.onApplicationBootstrap();
@@ -386,7 +395,11 @@ describe('every way of deleting a practice deletes its room (the row is gone: th
   });
 
   it('the sweep: a host who left (the SFU silent) and a host out of standing', async () => {
+    // The service counts the silence from when this process started: that is the test's clock, not the machine's.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW.getTime() - 3_600_000));
     const t = setup();
+    vi.useRealTimers();
     t.repository.activeStreams.mockResolvedValue([
       { id: ID, hostId: HOST, startedAt: new Date(NOW.getTime() - 3_600_000), sfuRoom: ID },
     ]);
@@ -511,7 +524,7 @@ describe('who reads a practice', () => {
     const t = setup();
     expect(await t.service.list(user, NOW)).toEqual({
       items: [],
-      can: { practice: true, schedule: true },
+      can: { practice: true, schedule: true, record: false },
     });
   });
 });

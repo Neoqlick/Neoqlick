@@ -52,9 +52,9 @@ export class SwipeLiveController {
   go(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
-    @Body({ schema: goLiveSchema }) _body: GoLiveInput,
+    @Body({ schema: goLiveSchema }) body: GoLiveInput,
   ): Promise<LiveCardView> {
-    return this.live.goLive(user, params.id);
+    return this.live.goLive(user, params.id, new Date(), body.record);
   }
 
   /** Details of one active live stream. */

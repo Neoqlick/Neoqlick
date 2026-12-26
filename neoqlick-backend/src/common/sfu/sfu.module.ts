@@ -7,7 +7,7 @@ import { SfuSeatRepository } from './sfu-seat.repository.js';
 import { SfuTokenService } from './sfu-token.service.js';
 import { SfuWebhookController } from './sfu-webhook.controller.js';
 import { SfuWebhookService } from './sfu-webhook.service.js';
-import { livekitProviders } from './sfu.providers.js';
+import { LIVEKIT_EGRESS, livekitProviders } from './sfu.providers.js';
 
 /**
  * What every feature that puts people in an SFU room shares: the LiveKit clients, rooms, tokens,
@@ -27,6 +27,7 @@ import { livekitProviders } from './sfu.providers.js';
     SfuRevocationRepository,
   ],
   exports: [
+    LIVEKIT_EGRESS,
     SfuRoomsService,
     SfuTokenService,
     SfuWebhookService,

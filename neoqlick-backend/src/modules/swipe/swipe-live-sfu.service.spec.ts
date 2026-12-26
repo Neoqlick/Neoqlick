@@ -1260,3 +1260,52 @@ describe('nobody publishes without an open turn (the webhook and the sweep)', ()
     expect(input.host).toEqual({ identity: 'h_host', canSubscribe: false });
   });
 });
+
+describe('the recorder in the room', () => {
+  it('the reconcile never removes, counts or seats a participant of kind EGRESS', async () => {
+    const t = setup();
+    const row = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    t.rooms.listParticipants.mockResolvedValue([
+      { identity: 'h_host', tracks: [{}] },
+      { identity: 'EG_recorder', kind: 2, tracks: [] },
+    ] as never);
+    await t.service.reconcile(NOW);
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+    const seen = JSON.stringify(t.repository.syncRoom.mock.calls);
+    expect(seen).not.toContain('EG_recorder');
+  });
+
+  it('an event of the recorder takes no seat, and syncs the recording', async () => {
+    const t = setup();
+    const sync = vi.fn(async () => undefined);
+    t.service.registerRecordingSync(sync);
+    await deliver(
+      t,
+      { event: 'participant_joined', participant: { identity: 'EG_recorder', kind: 2 } },
+      { recorder: true, syncRecording: true },
+      null,
+    );
+    expect(t.capacity.confirmJoined).not.toHaveBeenCalled();
+    expect(t.capacity.reserve).not.toHaveBeenCalled();
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+    expect(sync).toHaveBeenCalledWith(ROOM);
+  });
+
+  it('syncs the recording only for decisions that ask for it', async () => {
+    const t = setup();
+    const sync = vi.fn(async () => undefined);
+    t.service.registerRecordingSync(sync);
+    await deliver(t, { event: 'track_published' }, { stampStream: true }, null);
+    expect(sync).not.toHaveBeenCalled();
+    await deliver(
+      t,
+      { event: 'egress_ended', participant: undefined },
+      { syncRecording: true },
+      null,
+    );
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+});

@@ -27,6 +27,8 @@ export interface LiveConnection {
   v3: boolean;
   /** The page speaks protocol 4: questions, moderators, and the removal of a comment's author. */
   v4: boolean;
+  /** The page speaks protocol 5: it learns that the Live is recorded, and when the recorder works. */
+  v5: boolean;
   /** Joined a room and (for a viewer) its block list is loaded: comments and reactions reach it. */
   admitted: boolean;
 }

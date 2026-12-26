@@ -28,6 +28,7 @@ import { isSeriousCategory } from '../adult/adult.rules.js';
 import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { isSuspended } from './swipe-allowed.js';
 import { detachAccountCases } from './swipe-held-cases.repository.js';
+import { detachRecordings } from './swipe-live-recording.repository.js';
 import type { PersonFacts } from './swipe-people.rules.js';
 import {
   countsAsVote,
@@ -1172,8 +1173,10 @@ export class SwipeRepository implements AdultAppStore {
     await applyFlashSuspension(db, userId, suspension.category, suspension.at);
   }
 
-  beforeAccountDeletion(db: Db, userId: string, now: Date): Promise<void> {
-    return detachAccountCases(db, userId, now);
+  async beforeAccountDeletion(db: Db, userId: string, now: Date): Promise<void> {
+    await detachAccountCases(db, userId, now);
+    // Their recordings are hidden at once and removed with the files by the minute sweep.
+    await detachRecordings(db, userId, now);
   }
 
   async clearSuspensionAt(db: Db, userId: string, at: Date): Promise<void> {
