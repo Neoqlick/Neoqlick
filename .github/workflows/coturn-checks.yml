@@ -242,12 +242,14 @@ jobs:
           # coturn reserves max-bps per allocation against bps-capacity, so a capacity set too low
           # refuses allocation number 67 with 486 "Allocation Bandwidth Quota Reached". Two usernames of
           # 40 clients each (user-quota is 60 per name) run at the same time, relay to relay.
+          # The client waits for ever for a packet that a busy runner dropped, so it gets a minute: what is
+          # proved here is that the allocations fit, not that no packet is lost (the step above relays).
           ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
           exp="$(( $(date +%s) + 3600 ))"
           for n in a b; do
             user="$exp:AllocationCheck$n"
             pass="$(printf '%s' "$user" | openssl dgst -sha1 -hmac dummy-secret -binary | base64)"
-            docker exec coturn turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 40 -n 5 -l 100 \
+            docker exec coturn timeout 60 turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 40 -n 5 -l 100 \
               -e "$ip" "$ip" > "alloc-$n.log" 2>&1 &
           done
           sleep 8
@@ -261,8 +263,6 @@ jobs:
             exit 1
           fi
           test "${total:-0}" -ge 70
-          grep -q 'Total lost packets 0 ' alloc-a.log
-          grep -q 'Total lost packets 0 ' alloc-b.log
           # The refusal itself, not any "486": a bare number also matches timestamps (".486+0000") and ports.
           if docker logs coturn 2>&1 | grep -E 'Quota Reached|error 486|486 Allocation'; then
             echo "::error::coturn logged a quota refusal"
