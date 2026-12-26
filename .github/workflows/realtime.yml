@@ -3,8 +3,9 @@ name: Realtime
 # Real WebRTC in a real browser. This job starts coturn with the SAME deploy/coturn/turnserver.conf
 # as production, LiveKit in the version of production, the API and the website, and drives two or
 # more Chromium instances with a fake camera: a 1:1 video chat relayed by coturn, a Swipe Live with
-# its viewers through LiveKit (more than eight of them), and a call and a Live that survive the loss
-# of their WebSocket.
+# its viewers through LiveKit (more than eight of them), a call and a Live that survive the loss
+# of their WebSocket, and a Live that is recorded by the real recorder (LiveKit's egress, the image and
+# settings of production, with LiveKit's Redis) until its file is ready and has picture and sound.
 #
 # Differences with production, on purpose: Swipe Live's page connects to `wss://<host>/ws`, which
 # Nginx forwards to the API, and the test process bridges it the same way (Origin, X-Real-IP,
@@ -20,6 +21,7 @@ on:
       - "deploy/coturn/**"
       - "docker-compose*.yml"
       - ".github/scripts/start-livekit.sh"
+      - ".github/scripts/start-egress.sh"
       - ".github/workflows/realtime.yml"
   pull_request:
     paths:
@@ -28,6 +30,7 @@ on:
       - "deploy/coturn/**"
       - "docker-compose*.yml"
       - ".github/scripts/start-livekit.sh"
+      - ".github/scripts/start-egress.sh"
       - ".github/workflows/realtime.yml"
   workflow_dispatch:
 
@@ -73,6 +76,9 @@ jobs:
       LIVEKIT_API_KEY: ci-livekit-key
       LIVEKIT_API_SECRET: ci-livekit-secret-0123456789abcdef0123456789
       SFU_IDENTITY_KEY: ci-sfu-identity-key-0123456789abcdef
+      # LiveKit's Redis (the recorder needs it) and the folder where the recorder writes and the API joins.
+      LIVEKIT_REDIS_PASSWORD: ci-livekit-redis-0123456789abcdef0123456789
+      RECORDINGS_DIR: /tmp/nq-rt/live-recordings
 
     steps:
       - uses: actions/checkout@v7
@@ -127,6 +133,13 @@ jobs:
       - name: Start LiveKit
         run: .github/scripts/start-livekit.sh
 
+      # The API joins the pieces with ffmpeg and checks the file with ffprobe: both must be there.
+      - name: Start the recorder
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
+          ffprobe -version | head -n 1
+          .github/scripts/start-egress.sh
+
       - name: Install the API's dependencies
         working-directory: neoqlick-backend
         run: npm ci
@@ -157,6 +170,7 @@ jobs:
           MAIL_OUTBOX_DIR: /tmp/nq-rt/mail-outbox
           UPLOADS_DIR: /tmp/nq-rt/uploads
           SWIPE_UPLOADS_DIR: /tmp/nq-rt/swipe-uploads
+          LIVE_RECORDINGS_DIR: /tmp/nq-rt/live-recordings
           SAFETY_UPLOADS_DIR: /tmp/nq-rt/safety-uploads
           CRUISING_UPLOADS_DIR: /tmp/nq-rt/cruising-uploads
           DISK_LOW_GB: "0"
@@ -211,6 +225,7 @@ jobs:
         run: |
           docker logs coturn > /tmp/nq-rt/coturn.log 2>&1 || true
           docker logs livekit > /tmp/nq-rt/livekit.log 2>&1 || true
+          docker logs egress > /tmp/nq-rt/egress.log 2>&1 || true
 
       - name: Keep the reports and the servers' logs
         if: failure()
@@ -225,7 +240,8 @@ jobs:
             /tmp/nq-rt/web.log
             /tmp/nq-rt/coturn.log
             /tmp/nq-rt/livekit.log
+            /tmp/nq-rt/egress.log
 
-      - name: Stop coturn and LiveKit
+      - name: Stop coturn, LiveKit and the recorder
         if: always()
-        run: docker rm -f coturn livekit || true
+        run: docker rm -f coturn livekit livekit-redis egress || true
