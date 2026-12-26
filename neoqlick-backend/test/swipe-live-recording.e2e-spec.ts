@@ -26,7 +26,8 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
  * get a row (and which never do), the end that makes the row wait to be joined, the host's archive
  * (list, one, delete, the file with Range), a recording that is held by a report (hidden from the host,
  * opened by the team only through a route that logs first), and the export. The folder is a temporary
- * one. The join of real pieces is in the unit tests; here the file of a READY row is a plain file.
+ * one. The join of real pieces (made with ffmpeg) is the last test here and also in the unit tests, with a
+ * mocked `run`; the file of a READY row elsewhere is a plain file.
  */
 
 const hoisted = vi.hoisted(() => {
@@ -588,6 +589,14 @@ describe('Recorded Lives (e2e)', () => {
     await mkdir(join(dir, 'final'), { recursive: true });
     await writeFile(strayFile, BYTES);
     await utimes(strayFile, stale, stale);
+    // Everything is old: only its row saves a folder or a file from the sweep.
+    for (const path of [
+      join(dir, recording.streamId),
+      join(dir, joining.streamId),
+      join(dir, 'final', `${keptRow.id}.mp4`),
+    ]) {
+      await utimes(path, stale, stale);
+    }
     await sweepAt(new Date());
     expect(exists(oldOrphan)).toBe(false);
     expect(exists(youngOrphan)).toBe(true);
@@ -683,24 +692,44 @@ describe('Recorded Lives (e2e)', () => {
       expect((await rowOf(held.streamId))?.heldAt).toBeInstanceOf(Date);
     });
 
-    it('never undoes a hold that came while it counted: the count and the release are one lock', async () => {
+    it('never undoes a hold that comes while it counts: the count and the release wait for the lock', async () => {
       const host = await makeMember();
       const held = await makeRow(host, { heldAt: new Date() });
       await report(host, held.streamId, 'DISMISSED');
-      // The same instant: a new serious report holds the recording and another is dismissed.
-      await Promise.all([
-        prisma.$transaction(async (tx) => {
-          await report(host, held.streamId, 'OPEN');
-          await holdRecordingForReport(tx, held.streamId, new Date());
-        }),
-        dismissed(held.streamId),
-      ]);
-      const open = await prisma.swipeReport.count({
-        where: { reportedId: host.id, status: 'OPEN', reason: 'ILLEGAL' },
+      let commit!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        commit = resolve;
       });
-      const after = await rowOf(held.streamId);
-      // Either the dismissal ran first (released, then held again) or after (kept): never "open and free".
-      expect(open > 0 && after?.heldAt === null).toBe(false);
+      let holding!: () => void;
+      const holds = new Promise<void>((resolve) => {
+        holding = resolve;
+      });
+      // A transaction that makes a serious report and holds the recording, and stays open.
+      const writing = prisma.$transaction(async (tx) => {
+        await tx.swipeReport.create({
+          data: {
+            reportedId: host.id,
+            reason: 'ILLEGAL',
+            about: 'LIVE',
+            liveSnapshot: snapshot(held.streamId),
+          },
+        });
+        await holdRecordingForReport(tx, held.streamId, new Date());
+        holding();
+        await gate;
+      });
+      await holds;
+      let finished = false;
+      const dismissing = dismissed(held.streamId).then(() => {
+        finished = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      // Still waiting for the lock: it has neither counted nor released.
+      expect(finished).toBe(false);
+      commit();
+      await writing;
+      await dismissing;
+      expect((await rowOf(held.streamId))?.heldAt).toBeInstanceOf(Date);
     });
   });
 

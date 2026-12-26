@@ -2951,4 +2951,58 @@ describe('SwipeLiveGateway: protocol 5 (the recording)', () => {
     expect(v4.of('recording')).toEqual([]);
     expect(() => t.hooks().recordingChanged('no-such-live', true)).not.toThrow();
   });
+
+  it('a change that comes while the blocks are being read is in the ready, and nothing is read again', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: false });
+    await host4(t, 5);
+    const pending: ((value: Set<string>) => void)[] = [];
+    t.live.blockedAmong.mockImplementation(
+      () => new Promise<Set<string>>((resolve) => pending.push(resolve)),
+    );
+    const viewer = await viewer4(t, 'late', 5);
+    expect(viewer.of('ready')).toHaveLength(0);
+    t.hooks().recordingChanged(STREAM, true);
+    pending.forEach((resolve) => resolve(new Set()));
+    await flush();
+    expect(viewer.of('ready')[0]).toMatchObject({ record: true, recording: true });
+    // One read for the socket, made before the room's checks: nothing awaits after the last of them.
+    expect(t.live.recordingOf).toHaveBeenCalledTimes(2);
+  });
+
+  it('a room that was told recording false says so even if the read said true', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: true });
+    await host4(t, 5);
+    t.hooks().recordingChanged(STREAM, false);
+    const viewer = await viewer4(t, 'a', 5);
+    expect(viewer.of('ready')[0]).toMatchObject({ record: true, recording: false });
+  });
+
+  it('nothing is awaited between the last check and ready: a viewer who closes, or a host who goes, is not announced', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: true });
+    await host4(t, 5);
+    const calls: number[] = [];
+    t.live.recordingOf.mockImplementation(async () => {
+      calls.push(1);
+      return { record: true, recording: true };
+    });
+    await viewer4(t, 'a', 5);
+    // The one read of each socket is the first thing after the ticket: no second one follows the checks.
+    expect(calls).toHaveLength(1);
+    const host2 = await t.connect(
+      {
+        userId: 'other-host',
+        hostId: 'other-host',
+        role: 'host',
+        nickname: 'h2',
+        sfu: true,
+        streamId: 'other-stream',
+      },
+      5,
+    );
+    expect(calls).toHaveLength(2);
+    expect(host2.of('ready')).toHaveLength(1);
+  });
 });

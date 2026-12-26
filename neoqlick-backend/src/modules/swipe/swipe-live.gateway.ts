@@ -534,11 +534,6 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         this.stage.hostJoined(view, v3);
         this.room.hostJoined(room, conn);
         const viewersList = this.room.hostRows(room, conn);
-        // Read again with the socket in the room: a change before this point is in the answer, one after it
-        // reaches the socket as `recording`.
-        const hostFlags = v5
-          ? this.recordedState(await this.live.recordingOf(payload.streamId))
-          : {};
         this.send(conn, {
           type: 'ready',
           role: 'host',
@@ -547,7 +542,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           ...(v2 ? this.roomState(room, conn) : {}),
           ...(v3 ? this.stage.readyFor(view, this.personOf(room, conn), onCamera) : {}),
           ...(v4 ? { ...this.room.readyFor(room, conn, onCamera), practice } : {}),
-          ...hostFlags,
+          ...(v5 ? this.recordedState(recorded, room) : {}),
         });
         if (v3) this.refreshStage(view, this.personOf(room, conn), onCamera);
         // After a restart of the API the stored count is the one from before.
@@ -632,9 +627,6 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       conn.admitted = true;
       const view = this.stageView(room);
       this.stage.bind(view, payload.userId, conn.id);
-      const viewerFlags = v5
-        ? this.recordedState(await this.live.recordingOf(payload.streamId))
-        : {};
       this.send(conn, {
         type: 'ready',
         role: 'viewer',
@@ -644,7 +636,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         ...(v2 ? this.roomState(room, conn) : {}),
         ...(v3 ? this.stage.readyFor(view, this.personOf(room, conn), onCamera) : {}),
         ...(v4 ? this.room.readyFor(room, conn, onCamera) : {}),
-        ...viewerFlags,
+        ...(v5 ? this.recordedState(recorded, room) : {}),
       });
       if (v3) this.refreshStage(view, this.personOf(room, conn), onCamera);
       if (firstJoin)
@@ -816,14 +808,20 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** `record` and `recording` of `ready` (protocol 5): false and false for a Live that is not recorded. */
   private recordedState(
     recorded: { record: boolean; recording: boolean } | null,
+    room: LiveRoom,
   ): Record<string, unknown> {
-    return { record: recorded?.record ?? false, recording: recorded?.recording ?? false };
+    // A change that came while the room's checks awaited is newer than the read made before them.
+    return {
+      record: (recorded?.record ?? false) || room.recording !== undefined,
+      recording: room.recording ?? recorded?.recording ?? false,
+    };
   }
 
   /** The recorder came or went: every socket of protocol 5 or more hears it, in both directions. */
   private recordingChanged(streamId: string, on: boolean): void {
     const room = this.rooms.get(streamId);
     if (!room) return;
+    room.recording = on;
     for (const to of this.recipients(room)) {
       if (to.v5) this.send(to, { type: 'recording', on });
     }

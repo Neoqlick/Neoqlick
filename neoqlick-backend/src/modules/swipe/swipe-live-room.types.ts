@@ -61,6 +61,8 @@ export interface LiveRoom {
   sfu: boolean;
   host: LiveConnection | null;
   hostGraceTimer?: NodeJS.Timeout;
+  /** What the last `recording { on }` said: newer than what `ready` read before the room's checks. */
+  recording?: boolean;
   /** A viewer count of a big room waiting to go out. */
   countTimer?: NodeJS.Timeout;
   countSentAt: number;

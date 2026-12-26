@@ -636,18 +636,21 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
       const info = await stat(path).catch(() => null);
       return !!info && now.getTime() - info.mtime.getTime() > LIVE_REC_ORPHAN_AGE_MS;
     };
+    const drop = async (path: string, folder: boolean) => {
+      try {
+        if (await old(path)) await rm(path, { recursive: folder, force: true });
+      } catch (error) {
+        this.logger.warn(`An orphan could not be removed: ${String(error)}`);
+      }
+    };
     for (const name of await readdir(this.dir()).catch(() => [] as string[])) {
       if (!UUID.test(name) || streams.has(name)) continue;
-      if (await old(join(this.dir(), name))) {
-        await rm(join(this.dir(), name), { recursive: true, force: true });
-      }
+      await drop(join(this.dir(), name), true);
     }
     for (const name of await readdir(join(this.dir(), FINAL)).catch(() => [] as string[])) {
       const id = name.split('.')[0] ?? '';
-      const finished = name === `${id}.mp4` && ids.has(id);
-      if (!finished && (await old(join(this.dir(), FINAL, name)))) {
-        await rm(join(this.dir(), FINAL, name), { force: true });
-      }
+      if (name === `${id}.mp4` && ids.has(id)) continue;
+      await drop(join(this.dir(), FINAL, name), false);
     }
   }
 
