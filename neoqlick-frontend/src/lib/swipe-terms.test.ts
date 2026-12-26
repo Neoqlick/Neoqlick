@@ -50,7 +50,7 @@ describe('Swipe terms version', () => {
     expect(es).not.toContain('casilla de consentimiento al subir');
   });
 
-  it('is dated the same day the legal texts show as their last update', () => {
+  it('is older than the texts, which changed with the recording of Lives and moved no version', () => {
     const [year, month, day] = SWIPE_TERMS_VERSION.split('.')[0]!.split('-').map(Number);
     const months = {
       en: [
@@ -82,17 +82,17 @@ describe('Swipe terms version', () => {
         'diciembre',
       ],
     } as const;
-    // Only the terms follow the version: the privacy policy has its own date (it changed with
-    // linked profiles, which moves no terms version).
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe(
-      `${day} ${months.en[month! - 1]} ${year}`,
-    );
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe(
-      `${day} de ${months.es[month! - 1]} de ${year}`,
-    );
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('25 December 2026');
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'es').updated).toBe(
-      '25 de diciembre de 2026',
-    );
+    // The version is the day of the terms a person accepted; the texts were changed later, on the
+    // day the recording of Lives began, and the date on the page says so without a new version.
+    expect(`${day} ${months.en[month! - 1]} ${year}`).toBe('19 December 2026');
+    expect(`${day} de ${months.es[month! - 1]} de ${year}`).toBe('19 de diciembre de 2026');
+    for (const locale of ['en', 'es'] as const) {
+      expect(swipeLegalDocument('swipe-terms', OWNER, locale).updated).toBe(
+        locale === 'en' ? '26 December 2026' : '26 de diciembre de 2026',
+      );
+      expect(swipeLegalDocument('swipe-privacy', OWNER, locale).updated).toBe(
+        locale === 'en' ? '26 December 2026' : '26 de diciembre de 2026',
+      );
+    }
   });
 });

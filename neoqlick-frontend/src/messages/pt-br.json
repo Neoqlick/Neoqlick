@@ -2175,7 +2175,7 @@
     },
     "live": {
       "title": "Live",
-      "lead": "Assista a transmissões ao vivo de membros do Swipe ou comece a sua com um toque. Nada é gravado.",
+      "lead": "Assista a transmissões ao vivo de membros do Swipe ou comece a sua com um toque. As Lives são gravadas no arquivo privado de quem transmite, a menos que essa pessoa desative.",
       "goLive": "Entrar ao vivo",
       "refresh": "Atualizar",
       "empty": "Ninguém está transmitindo ao vivo agora. Seja o primeiro a entrar ao vivo.",
@@ -2183,7 +2183,6 @@
       "ringLabel": "{name} está ao vivo, assistir",
       "viewersCount": "{count} assistindo",
       "backToDirectory": "Voltar para as Lives",
-      "noRecordingHint": "Só ao vivo: o vídeo e o áudio nunca são gravados nem armazenados.",
       "commentsLabel": "Comentários",
       "closeSheet": "Fechar",
       "commentsEmpty": "Nenhum comentário ainda. Diga oi.",
@@ -2201,7 +2200,7 @@
         "lead": "Confira sua câmera. As pessoas no Swipe vão poder ver você.",
         "cameraWait": "Pedindo acesso à câmera e ao microfone…",
         "titleOptional": "Título (opcional)",
-        "declaration": "Ao iniciar, você confirma que tem 18 anos ou mais, que todas as pessoas na câmera consentem e que segue as regras do Swipe. Quem assiste pode capturar ou gravar a tela.",
+        "declaration": "Ao iniciar, você confirma que tem 18 anos ou mais, que todas as pessoas na câmera consentem e que segue as regras do Swipe. Sua câmera e seu microfone são gravados no seu arquivo privado por 30 dias. Quem assiste pode capturar ou gravar a tela.",
         "start": "Iniciar transmissão ao vivo",
         "starting": "Entrando ao vivo…",
         "startHint": "Para começar, permita a câmera.",
@@ -2223,7 +2222,9 @@
         "viewersEmpty": "Ninguém está assistindo ainda.",
         "endQuestion": "Encerrar sua Live?",
         "endBody": "Ela termina para todas as pessoas que estão assistindo.",
-        "endCancel": "Continuar ao vivo"
+        "endCancel": "Continuar ao vivo",
+        "declarationOff": "Ao iniciar, você confirma que tem 18 anos ou mais, que todas as pessoas na câmera consentem e que segue as regras do Swipe. Esta Live não será gravada. Quem assiste pode capturar ou gravar a tela.",
+        "declarationCannot": "Ao iniciar, você confirma que tem 18 anos ou mais, que todas as pessoas na câmera consentem e que segue as regras do Swipe. Esta Live não pode ser gravada agora. Quem assiste pode capturar ou gravar a tela."
       },
       "share": {
         "more": "Mais",
@@ -2256,7 +2257,8 @@
         "unavailable": "As Lives não estão disponíveis agora.",
         "retry": "Tentar de novo",
         "reportGone": "Esta Live não pode mais ser denunciada daqui.",
-        "reportCommentGone": "Este comentário não pode mais ser denunciado."
+        "reportCommentGone": "Este comentário não pode mais ser denunciado.",
+        "reload": "Atualize a página"
       },
       "errors": {
         "noCamera": "Seu navegador não permite o acesso à câmera.",
@@ -2290,7 +2292,8 @@
         "invitedYou": "{name} convidou você",
         "notice": "Quem está assistindo vê e ouve você e pode capturar a tela.",
         "full": "Não há lugar para mais uma pessoa.",
-        "refused": "Não foi possível."
+        "refused": "Não foi possível.",
+        "recordedNote": "A câmera e o microfone de quem transmite são gravados. Se a sua voz sair do alto-falante de quem transmite, ela pode ser ouvida na gravação."
       },
       "ask": {
         "title": "Fazer uma pergunta",
@@ -2312,7 +2315,8 @@
       "notes": {
         "questionSent": "Pergunta enviada",
         "moderatorOn": "Você agora é moderador",
-        "moderatorOff": "Você não é mais moderador"
+        "moderatorOff": "Você não é mais moderador",
+        "recorded": "Esta Live está sendo gravada: só a câmera e o microfone de quem transmite. Os comentários não."
       },
       "moderator": {
         "label": "Moderador",
@@ -2368,6 +2372,13 @@
         "hearts": "{count, plural, one {Coração} other {Corações}}",
         "comments": "{count, plural, one {Comentário} other {Comentários}}",
         "matches": "{count, plural, one {Novo match} other {Novos matches}}"
+      },
+      "recordedWord": "Gravada",
+      "recording": {
+        "turnOff": "Não gravar esta Live",
+        "turnOn": "Gravar esta Live",
+        "notNow": "Sem gravação agora",
+        "link": "Gravações"
       }
     },
     "highlights": {
@@ -2478,6 +2489,27 @@
       "deleteAllMore": "{count, plural, one {# Flash excluído.} other {# Flashes excluídos.}} Há mais: toque em Excluir o arquivo inteiro de novo.",
       "emptyTitle": "Seu arquivo está vazio",
       "emptyAction": "Publicar um Flash"
+    },
+    "recordings": {
+      "title": "Gravações",
+      "lead": "Uma gravação é apagada após 30 dias.",
+      "empty": "Você ainda não tem gravações.",
+      "untitled": "Live",
+      "preparing": "Preparando sua gravação",
+      "daysLeft": "{count, plural, one {Falta # dia} other {Faltam # dias}}",
+      "open": "Abrir",
+      "more": "Ver mais",
+      "loadError": "Não foi possível carregar suas gravações.",
+      "playerLabel": "Gravação",
+      "back": "Gravações",
+      "download": "Baixar",
+      "delete": "Apagar",
+      "deleteQuestion": "Apagar esta gravação?",
+      "deleteBody": "Você não poderá recuperá-la.",
+      "deleteConfirm": "Apagar",
+      "deleteCancel": "Manter",
+      "deleting": "Apagando…",
+      "deleteError": "Não foi possível apagar a gravação. Tente novamente."
     }
   },
   "Cruising": {

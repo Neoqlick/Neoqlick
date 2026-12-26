@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
-import { liveScheduleRemoveAction, photoAction, takedownAction } from './actions';
+import {
+  liveScheduleRemoveAction,
+  photoAction,
+  recordingModAction,
+  takedownAction,
+} from './actions';
 
 const api = vi.hoisted(() => {
   const state = { fail: null as unknown };
@@ -14,11 +19,17 @@ const api = vi.hoisted(() => {
     rejectSwipePhoto: call,
     decideSwipeTakedown: call,
     deleteAdminLiveSchedule: vi.fn(call),
+    releaseRecording: vi.fn(call),
+    deleteRecording: vi.fn(call),
   };
 });
 vi.mock('@/lib/api/swipe-social', async (original) => ({
   ...(await original<object>()),
   deleteAdminLiveSchedule: api.deleteAdminLiveSchedule,
+}));
+vi.mock('@/lib/api/swipe-recordings', () => ({
+  releaseAdminLiveRecording: api.releaseRecording,
+  deleteAdminLiveRecording: api.deleteRecording,
 }));
 vi.mock('@/lib/api/swipe', async (original) => ({ ...(await original<object>()), ...api }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -100,6 +111,38 @@ describe('removing a scheduled Live from the team’s screen', () => {
     expect(await liveScheduleRemoveAction('en', 'sched-1', init, new FormData())).toMatchObject({
       status: 'error',
       message: 'Forbidden thing',
+    });
+  });
+});
+
+describe('a held recording of a Live', () => {
+  beforeEach(() => {
+    api.releaseRecording.mockClear();
+    api.deleteRecording.mockClear();
+  });
+
+  it('is released by the one decision and deleted by the other, never both', async () => {
+    expect(await recordingModAction('en', PHOTO, init, form('release'))).toMatchObject({
+      status: 'success',
+    });
+    expect(api.releaseRecording).toHaveBeenCalledExactlyOnceWith(PHOTO);
+    expect(api.deleteRecording).not.toHaveBeenCalled();
+    await recordingModAction('en', PHOTO, init, form('delete'));
+    expect(api.deleteRecording).toHaveBeenCalledExactlyOnceWith(PHOTO);
+    expect(api.releaseRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing for a decision it does not know', async () => {
+    const answer = await recordingModAction('en', PHOTO, init, form('keep'));
+    expect(answer).toMatchObject({ status: 'error' });
+    expect(api.releaseRecording).not.toHaveBeenCalled();
+    expect(api.deleteRecording).not.toHaveBeenCalled();
+  });
+
+  it('says it when the API refuses', async () => {
+    api.state.fail = new ApiError(404, { detail: 'gone' });
+    expect(await recordingModAction('en', PHOTO, init, form('delete'))).toMatchObject({
+      status: 'error',
     });
   });
 });

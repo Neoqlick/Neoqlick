@@ -10,6 +10,7 @@ import {
   type LiveScheduleCard,
   type SchedulePage,
 } from '@/lib/api/swipe-social';
+import { listLiveRecordings } from '@/lib/api/swipe-recordings';
 import { requireUser } from '@/lib/auth/session';
 import { SwipeGate } from '../Gate';
 import { refreshLivesAction, reminderAction, scheduleCardsAction } from './actions';
@@ -53,6 +54,10 @@ export default async function SwipeLivePage({ params }: PageProps) {
   }
   // No `can.schedule`: an API from before it, and its routes are not asked.
   const cards = listing.can.schedule ? await firstCards() : null;
+  // The link to the recordings is for a person who has some; a failure leaves the page as it was.
+  const hasRecordings = await listLiveRecordings()
+    .then((page) => page.items.length > 0)
+    .catch(() => false);
 
   return (
     <LiveDirectory
@@ -60,6 +65,7 @@ export default async function SwipeLivePage({ params }: PageProps) {
       initial={listing.items}
       blur={status.profile?.blurPhotos ?? false}
       refreshAction={refreshLivesAction}
+      hasRecordings={hasRecordings}
       {...(cards
         ? { schedule: { locale, initial: cards, moreAction: scheduleCardsAction, reminderAction } }
         : {})}

@@ -53,6 +53,7 @@ export default async function SwipeGoLivePage({ params }: PageProps) {
       blur={status.profile?.blurPhotos ?? false}
       existingStream={existingStream}
       canPractice={listing.can.practice === true}
+      canRecord={listing.can.record === true}
       {...(listing.can.schedule === true ? { scheduleApi } : {})}
       startAction={startLiveAction}
       endAction={endLiveAction}

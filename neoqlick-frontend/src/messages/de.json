@@ -2175,7 +2175,7 @@
     },
     "live": {
       "title": "Live",
-      "lead": "Sieh dir Live-Übertragungen von Swipe-Mitgliedern an oder starte mit einem Tippen deine eigene. Nichts wird aufgezeichnet.",
+      "lead": "Sieh dir Live-Übertragungen von Swipe-Mitgliedern an oder starte mit einem Tippen deine eigene. Lives werden im privaten Archiv der sendenden Person aufgezeichnet, außer sie schaltet es aus.",
       "goLive": "Live gehen",
       "refresh": "Aktualisieren",
       "empty": "Gerade überträgt niemand live. Sei die erste Person, die live geht.",
@@ -2183,7 +2183,6 @@
       "ringLabel": "{name} ist live, ansehen",
       "viewersCount": "{count} sehen zu",
       "backToDirectory": "Zurück zu Live",
-      "noRecordingHint": "Nur live: Video und Ton werden nie aufgezeichnet oder gespeichert.",
       "commentsLabel": "Kommentare",
       "closeSheet": "Schließen",
       "commentsEmpty": "Noch keine Kommentare. Sag Hallo.",
@@ -2201,7 +2200,7 @@
         "lead": "Prüfe deine Kamera. Die Leute auf Swipe können dich sehen.",
         "cameraWait": "Zugriff auf Kamera und Mikrofon wird angefragt…",
         "titleOptional": "Titel (optional)",
-        "declaration": "Mit dem Start bestätigst du, dass du mindestens 18 Jahre alt bist, dass alle vor der Kamera einwilligen und dass du dich an die Regeln von Swipe hältst. Zuschauende könnten ihren Bildschirm festhalten oder aufzeichnen.",
+        "declaration": "Mit dem Start bestätigst du, dass du mindestens 18 Jahre alt bist, dass alle vor der Kamera einwilligen und dass du dich an die Regeln von Swipe hältst. Deine Kamera und dein Mikrofon werden 30 Tage lang in deinem privaten Archiv aufgezeichnet. Zuschauende könnten ihren Bildschirm festhalten oder aufzeichnen.",
         "start": "Live-Übertragung starten",
         "starting": "Du gehst live…",
         "startHint": "Erlaube zum Starten die Kamera.",
@@ -2223,7 +2222,9 @@
         "viewersEmpty": "Noch sieht niemand zu.",
         "endQuestion": "Dein Live beenden?",
         "endBody": "Es endet für alle, die gerade zusehen.",
-        "endCancel": "Weiter übertragen"
+        "endCancel": "Weiter übertragen",
+        "declarationOff": "Mit dem Start bestätigst du, dass du mindestens 18 Jahre alt bist, dass alle vor der Kamera einwilligen und dass du dich an die Regeln von Swipe hältst. Dieses Live wird nicht aufgezeichnet. Zuschauende könnten ihren Bildschirm festhalten oder aufzeichnen.",
+        "declarationCannot": "Mit dem Start bestätigst du, dass du mindestens 18 Jahre alt bist, dass alle vor der Kamera einwilligen und dass du dich an die Regeln von Swipe hältst. Dieses Live kann gerade nicht aufgezeichnet werden. Zuschauende könnten ihren Bildschirm festhalten oder aufzeichnen."
       },
       "share": {
         "more": "Mehr",
@@ -2256,7 +2257,8 @@
         "unavailable": "Live ist gerade nicht verfügbar.",
         "retry": "Erneut versuchen",
         "reportGone": "Dieses Live kann von hier aus nicht mehr gemeldet werden.",
-        "reportCommentGone": "Dieser Kommentar kann nicht mehr gemeldet werden."
+        "reportCommentGone": "Dieser Kommentar kann nicht mehr gemeldet werden.",
+        "reload": "Aktualisiere die Seite"
       },
       "errors": {
         "noCamera": "Dein Browser unterstützt keinen Kamerazugriff.",
@@ -2290,7 +2292,8 @@
         "invitedYou": "{name} hat dich eingeladen",
         "notice": "Alle, die zuschauen, sehen und hören dich und könnten ihren Bildschirm aufnehmen.",
         "full": "Kein Platz für eine weitere Person.",
-        "refused": "Das hat nicht geklappt."
+        "refused": "Das hat nicht geklappt.",
+        "recordedNote": "Kamera und Mikrofon der sendenden Person werden aufgezeichnet. Kommt deine Stimme aus dem Lautsprecher der sendenden Person, ist sie in der Aufzeichnung zu hören."
       },
       "ask": {
         "title": "Eine Frage stellen",
@@ -2312,7 +2315,8 @@
       "notes": {
         "questionSent": "Frage gesendet",
         "moderatorOn": "Du bist jetzt Moderator",
-        "moderatorOff": "Du bist kein Moderator mehr"
+        "moderatorOff": "Du bist kein Moderator mehr",
+        "recorded": "Dieses Live wird aufgezeichnet: nur Kamera und Mikrofon der sendenden Person. Kommentare nicht."
       },
       "moderator": {
         "label": "Moderator",
@@ -2368,6 +2372,13 @@
         "hearts": "{count, plural, one {Herz} other {Herzen}}",
         "comments": "{count, plural, one {Kommentar} other {Kommentare}}",
         "matches": "{count, plural, one {Neues Match} other {Neue Matches}}"
+      },
+      "recordedWord": "Aufgezeichnet",
+      "recording": {
+        "turnOff": "Dieses Live nicht aufzeichnen",
+        "turnOn": "Dieses Live aufzeichnen",
+        "notNow": "Gerade keine Aufzeichnung",
+        "link": "Aufzeichnungen"
       }
     },
     "highlights": {
@@ -2478,6 +2489,27 @@
       "deleteAllMore": "{count, plural, one {# Flash gelöscht.} other {# Flashes gelöscht.}} Es gibt noch mehr: Drücke noch einmal Ganzes Archiv löschen.",
       "emptyTitle": "Dein Archiv ist leer",
       "emptyAction": "Flash veröffentlichen"
+    },
+    "recordings": {
+      "title": "Aufzeichnungen",
+      "lead": "Eine Aufzeichnung wird nach 30 Tagen gelöscht.",
+      "empty": "Noch keine Aufzeichnungen.",
+      "untitled": "Live",
+      "preparing": "Deine Aufzeichnung wird vorbereitet",
+      "daysLeft": "{count, plural, one {Noch # Tag} other {Noch # Tage}}",
+      "open": "Öffnen",
+      "more": "Mehr anzeigen",
+      "loadError": "Deine Aufzeichnungen konnten nicht geladen werden.",
+      "playerLabel": "Aufzeichnung",
+      "back": "Aufzeichnungen",
+      "download": "Herunterladen",
+      "delete": "Löschen",
+      "deleteQuestion": "Diese Aufzeichnung löschen?",
+      "deleteBody": "Du kannst sie nicht wiederherstellen.",
+      "deleteConfirm": "Löschen",
+      "deleteCancel": "Behalten",
+      "deleting": "Wird gelöscht…",
+      "deleteError": "Die Aufzeichnung konnte nicht gelöscht werden. Versuche es erneut."
     }
   },
   "Cruising": {

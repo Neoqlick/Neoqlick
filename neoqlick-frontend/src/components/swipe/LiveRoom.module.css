@@ -472,6 +472,18 @@ a.who:hover {
   white-space: nowrap;
 }
 
+/* "Recorded" beside LIVE: a word on the same scrim as the viewers, not a button. */
+.recordedWord {
+  flex: none;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* The icon buttons: a column at the side, from under the title to over the foot. */
 .controls {
   position: relative;

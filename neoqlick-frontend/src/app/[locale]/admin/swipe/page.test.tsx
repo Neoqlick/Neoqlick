@@ -5,6 +5,7 @@ const api = vi.hoisted(() => ({
   photos: vi.fn(async (_status: string): Promise<unknown[]> => []),
   reports: [] as unknown[],
   archive: undefined as unknown,
+  held: undefined as number | undefined,
 }));
 
 vi.mock('next-intl', () => ({
@@ -30,6 +31,7 @@ vi.mock('@/lib/api/swipe', async (original) => ({
     openTakedowns: 5,
     matches: 6,
     suspended: 0,
+    heldRecordings: api.held,
   }),
   listAdminSwipePhotos: api.photos,
   listAdminSwipeReports: async () => api.reports,
@@ -80,6 +82,10 @@ vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
   ),
+}));
+
+vi.mock('./recordings-tab', () => ({
+  AdminRecordingsTab: () => <div data-tab="recordings" />,
 }));
 
 import AdminSwipePage from './page';
@@ -171,6 +177,22 @@ describe('the Swipe panel: photos are not approved before they are published', (
     expect(out).not.toContain('pendingPhotos');
     expect(out).toContain('AdminSwipe.stats.pendingVerifications');
     expect(out).toContain('AdminSwipe.tabs.queue');
+  });
+
+  it('counts the recordings the team holds, only for an API that says so, and has their tab', async () => {
+    api.held = undefined;
+    expect(await render()).not.toContain('AdminSwipe.stats.heldRecordings');
+    api.held = 0;
+    expect(await render()).toContain('AdminSwipe.stats.heldRecordings');
+    api.held = 3;
+    const html = await render();
+    expect(html).toMatch(
+      />3<[^]*?AdminSwipe\.stats\.heldRecordings|AdminSwipe\.stats\.heldRecordings[^]*?>3</,
+    );
+    expect(html).toContain('href="/admin/swipe?tab=recordings"');
+    expect(html).not.toContain('data-tab="recordings"');
+    expect(await render('recordings')).toContain('data-tab="recordings"');
+    api.held = undefined;
   });
 
   it('has the tabs live, hidden and rejected', async () => {

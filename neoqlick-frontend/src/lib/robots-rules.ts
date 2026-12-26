@@ -56,6 +56,9 @@ export const APP_PRIVATE_SEGMENTS: Record<Webapp, readonly string[]> = {
     'my-flashes',
     'now',
     'live',
+    // The host's recorded Lives: their pages and the file's route.
+    'recordings',
+    'recording',
     'notices',
     'people',
     'notifications',

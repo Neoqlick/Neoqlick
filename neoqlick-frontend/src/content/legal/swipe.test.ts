@@ -4,18 +4,18 @@ import { swipeLegalDocument } from './swipe';
 const OWNER = { name: 'Test Owner' };
 
 describe('Swipe privacy text about Live broadcasts', () => {
-  it('says the video goes through the relay, nothing is recorded, the transcript is kept only on a report and the export has the metadata', () => {
+  it('says the video goes through the relay, what is recorded is told apart, the transcript is kept only on a report and the export has the metadata', () => {
     const en = swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown;
     expect(en).toContain("pass through Neoqlick's relay server");
     expect(en).toMatch(/never sees a viewer's IP address and a viewer never sees the host's/);
-    expect(en).toContain('nothing is recorded');
+    expect(en).toContain('What is recorded of a Live is described in the next item.');
     expect(en).toContain('transcript of the last comments is kept only if someone reports it');
     expect(en).toContain('(including the metadata of your Live broadcasts, ');
 
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
     expect(es).toContain('pasan por el servidor de retransmisión de Neoqlick');
     expect(es).toContain('no ve la dirección IP de quien mira ni al revés');
-    expect(es).toContain('no se graba nada');
+    expect(es).toContain('Lo que se graba de un Directo está en el punto siguiente.');
     expect(es).toContain(
       'la transcripción de los últimos comentarios solo se conserva si alguien lo denuncia',
     );
@@ -84,7 +84,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
       'while the stream is active), matches, messages, moderation notices, appeals, reports and removal requests. The video and audio of a Live',
     );
     expect(en).toContain(
-      "and a viewer never sees the host's, and nothing is recorded. People in a Live see the nicknames of those who join. If you go on camera next to the host, your picture and voice are shown live to everyone in the Live, and we keep who was on camera and when for 30 days with the Live (never the picture or the voice). When",
+      "and a viewer never sees the host's. What is recorded of a Live is described in the next item. People in a Live see the nicknames of those who join. If you go on camera next to the host, your picture and voice are shown live to everyone in the Live, and we keep who was on camera and when for 30 days with the Live (never the picture or the voice). When",
     );
 
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
@@ -92,7 +92,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
       'mientras dura el directo), los matches, los mensajes, los avisos de moderación, las apelaciones, las denuncias y las solicitudes de retirada. El vídeo y el audio de un Directo',
     );
     expect(es).toContain(
-      'ni al revés, y no se graba nada. Quien está en un Directo ve los nombres de usuario de las personas que entran. Si te pones en cámara junto a quien emite, tu imagen y tu voz se muestran en directo a todas las personas del Directo, y guardamos 30 días, con el Directo, quién estuvo en cámara y cuándo (nunca la imagen ni la voz). Si alguien',
+      'ni al revés. Lo que se graba de un Directo está en el punto siguiente. Quien está en un Directo ve los nombres de usuario de las personas que entran. Si te pones en cámara junto a quien emite, tu imagen y tu voz se muestran en directo a todas las personas del Directo, y guardamos 30 días, con el Directo, quién estuvo en cámara y cuándo (nunca la imagen ni la voz). Si alguien',
     );
   });
 
@@ -184,9 +184,9 @@ describe('Hidden words in Swipe’s texts', () => {
   );
 
   it('moves no terms version: the rules keep their date, the policy keeps the one of its last change', () => {
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('19 December 2026');
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('25 December 2026');
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('19 de diciembre de 2026');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('26 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('26 December 2026');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('26 de diciembre de 2026');
   });
 });
 

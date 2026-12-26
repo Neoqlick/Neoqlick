@@ -2739,7 +2739,7 @@
     },
     "live": {
       "title": "Live",
-      "lead": "Watch live broadcasts from Swipe members or start your own in one tap. Nothing is recorded.",
+      "lead": "Watch live broadcasts from Swipe members or start your own in one tap. Lives are recorded to the host's private archive unless the host turns it off.",
       "goLive": "Go live",
       "refresh": "Refresh",
       "empty": "No one is broadcasting live right now. Be the first to go live.",
@@ -2747,7 +2747,6 @@
       "ringLabel": "{name} is live, watch",
       "viewersCount": "{count} watching",
       "backToDirectory": "Back to Live",
-      "noRecordingHint": "Live only: video and audio are never recorded or stored.",
       "commentsLabel": "Comments",
       "closeSheet": "Close",
       "commentsEmpty": "No comments yet. Say hi.",
@@ -2765,7 +2764,7 @@
         "lead": "Check your camera. People on Swipe will be able to see you.",
         "cameraWait": "Requesting camera and microphone access…",
         "titleOptional": "Title (optional)",
-        "declaration": "By starting you confirm that you are 18 or older, that everyone on camera consents and that you follow Swipe's rules. Viewers could capture or record their screen.",
+        "declaration": "By starting you confirm that you are 18 or older, that everyone on camera consents and that you follow Swipe's rules. Your camera and microphone are recorded to your private archive for 30 days. Viewers could capture or record their screen.",
         "start": "Start live broadcast",
         "starting": "Going live…",
         "startHint": "To start, allow the camera.",
@@ -2787,7 +2786,9 @@
         "viewersEmpty": "No one is watching yet.",
         "endQuestion": "End your live?",
         "endBody": "It ends for everyone who is watching.",
-        "endCancel": "Keep broadcasting"
+        "endCancel": "Keep broadcasting",
+        "declarationOff": "By starting you confirm that you are 18 or older, that everyone on camera consents and that you follow Swipe's rules. This Live will not be recorded. Viewers could capture or record their screen.",
+        "declarationCannot": "By starting you confirm that you are 18 or older, that everyone on camera consents and that you follow Swipe's rules. This Live can't be recorded right now. Viewers could capture or record their screen."
       },
       "share": {
         "more": "More",
@@ -2820,7 +2821,8 @@
         "unavailable": "Live is not available right now.",
         "retry": "Try again",
         "reportGone": "This Live can no longer be reported from here.",
-        "reportCommentGone": "This comment can no longer be reported."
+        "reportCommentGone": "This comment can no longer be reported.",
+        "reload": "Update the page"
       },
       "errors": {
         "noCamera": "Your browser does not support camera access.",
@@ -2854,7 +2856,8 @@
         "invitedYou": "{name} invited you",
         "notice": "Everyone watching sees and hears you, and could capture their screen.",
         "full": "No room for another guest.",
-        "refused": "That did not work."
+        "refused": "That did not work.",
+        "recordedNote": "The host's camera and microphone are recorded. If your voice comes out of the host's speaker, it can be heard in the recording."
       },
       "ask": {
         "title": "Ask a question",
@@ -2876,7 +2879,8 @@
       "notes": {
         "questionSent": "Question sent",
         "moderatorOn": "You are now a moderator",
-        "moderatorOff": "You are no longer a moderator"
+        "moderatorOff": "You are no longer a moderator",
+        "recorded": "This Live is recorded: only the host's camera and microphone. Comments are not."
       },
       "moderator": {
         "label": "Moderator",
@@ -2932,6 +2936,13 @@
         "hearts": "{count, plural, one {Heart} other {Hearts}}",
         "comments": "{count, plural, one {Comment} other {Comments}}",
         "matches": "{count, plural, one {New match} other {New matches}}"
+      },
+      "recordedWord": "Recorded",
+      "recording": {
+        "turnOff": "Don't record this Live",
+        "turnOn": "Record this Live",
+        "notNow": "Not recorded right now",
+        "link": "Recordings"
       }
     },
     "highlights": {
@@ -3042,6 +3053,27 @@
       "deleteAllMore": "{count, plural, one {# Flash deleted.} other {# Flashes deleted.}} There are more: press Delete whole archive again.",
       "emptyTitle": "Your archive is empty",
       "emptyAction": "Publish a Flash"
+    },
+    "recordings": {
+      "title": "Recordings",
+      "lead": "A recording is deleted after 30 days.",
+      "empty": "No recordings yet.",
+      "untitled": "Live",
+      "preparing": "Preparing your recording",
+      "daysLeft": "{count, plural, one {# day left} other {# days left}}",
+      "open": "Open",
+      "more": "Show more",
+      "loadError": "Your recordings could not be loaded.",
+      "playerLabel": "Recording",
+      "back": "Recordings",
+      "download": "Download",
+      "delete": "Delete",
+      "deleteQuestion": "Delete this recording?",
+      "deleteBody": "You won't be able to get it back.",
+      "deleteConfirm": "Delete",
+      "deleteCancel": "Keep",
+      "deleting": "Deleting…",
+      "deleteError": "The recording could not be deleted. Try again."
     }
   },
   "AdminSwipe": {
@@ -3057,7 +3089,9 @@
       "removePhoto": "Remove this photo for good? This cannot be undone.",
       "removeTakedown": "Remove the content for good and close this request? This cannot be undone.",
       "act": "Apply the chosen actions? A removed photo or Flash cannot be brought back.",
-      "removeSchedule": "Remove this scheduled Live and its reminders?"
+      "removeSchedule": "Remove this scheduled Live and its reminders?",
+      "releaseRecording": "Let this recording go? It is deleted when its days are up.",
+      "deleteRecording": "Delete this recording now?"
     },
     "snapshotNow": "Now",
     "snapshotLive": "Live",
@@ -3073,7 +3107,8 @@
       "livePhotos": "Live photos",
       "members": "Members",
       "uploaders": "Verified",
-      "matches": "Matches"
+      "matches": "Matches",
+      "heldRecordings": "Held Live recordings"
     },
     "highlights": {
       "mark": "In a Destacado ({count})",
@@ -3115,7 +3150,8 @@
       "heldCases": "Held cases",
       "social": "Metrics",
       "now": "Now",
-      "lives": "Lives"
+      "lives": "Lives",
+      "recordings": "Recordings"
     },
     "verifications": {
       "alt": "Verification photo"
@@ -3258,7 +3294,17 @@
       "place": "Place",
       "altText": "Alt text"
     },
-    "noTitle": "No title"
+    "noTitle": "No title",
+    "recordings": {
+      "lead": "Recordings of Lives held for a report or an order. Each opening is logged before the first byte.",
+      "empty": "No held recordings.",
+      "open": "Open",
+      "release": "Release",
+      "delete": "Delete",
+      "heldSince": "Held since",
+      "ended": "Ended",
+      "deleted": "Deleted"
+    }
   },
   "Cruising": {
     "metaTitle": "Gay cruising spots: map by city (18+)",

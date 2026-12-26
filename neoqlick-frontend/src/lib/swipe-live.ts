@@ -26,10 +26,13 @@ export const LIVE_RETRY_WAITS_MS = [1_200, 2_400, 5_000, 10_000, 15_000, 20_000]
 
 /**
  * The protocol this page speaks: 2 asks for hearts, joins, the pin and the comments switch, 3
- * adds the guests (the stage) and 4 the questions and the moderators. An API that answers with
- * less leaves the page as it was.
+ * adds the guests (the stage), 4 the questions and the moderators and 5 the recording (`record` and
+ * `recording` in `ready`, and the `recording` message). An API that answers with less leaves the
+ * page as it was; one that records a Live closes a page below 5 with `RELOAD`.
  */
-export const LIVE_PROTOCOL = 4;
+export const LIVE_PROTOCOL = 5;
+/** What the API closes a page that is too old for the Live it joins with (after `RELOAD`). */
+export const LIVE_RELOAD_CLOSE = 4010;
 /**
  * How long a question waits for a refusal before the page says it was sent: the API sends no
  * confirmation, only an error, and sends it as soon as it has read the question.
@@ -53,7 +56,9 @@ export const LIVE_LINES_KEPT = 100;
 
 /** Whether a WebSocket close code represents a transient network drop worth a brief reconnect. */
 export function isRecoverableLiveClose(code: number): boolean {
-  return code !== 1000 && code !== 4003 && code !== 4008 && code !== 4009;
+  return (
+    code !== 1000 && code !== 4003 && code !== 4008 && code !== 4009 && code !== LIVE_RELOAD_CLOSE
+  );
 }
 
 /** A Live can be reported this long after it ended or the viewer was removed. */

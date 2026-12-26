@@ -2175,7 +2175,7 @@
     },
     "live": {
       "title": "Direct",
-      "lead": "Regarde les diffusions en direct des membres de Swipe ou lance la tienne d’une seule touche. Rien n’est enregistré.",
+      "lead": "Regarde les diffusions en direct des membres de Swipe ou lance la tienne d’une seule touche. Les directs sont enregistrés dans l’archive privée de la personne qui diffuse, sauf si elle le désactive.",
       "goLive": "Passer en direct",
       "refresh": "Actualiser",
       "empty": "Personne ne diffuse en direct pour le moment. Sois le premier à passer en direct.",
@@ -2183,7 +2183,6 @@
       "ringLabel": "{name} est en direct, regarder",
       "viewersCount": "{count} spectateurs",
       "backToDirectory": "Retour aux Directs",
-      "noRecordingHint": "En direct uniquement : la vidéo et le son ne sont jamais enregistrés ni conservés.",
       "commentsLabel": "Commentaires",
       "closeSheet": "Fermer",
       "commentsEmpty": "Pas encore de commentaires. Dis bonjour.",
@@ -2201,7 +2200,7 @@
         "lead": "Vérifie ta caméra. Les personnes sur Swipe pourront te voir.",
         "cameraWait": "Demande d’accès à la caméra et au micro…",
         "titleOptional": "Titre (facultatif)",
-        "declaration": "En commençant, tu confirmes que tu as 18 ans ou plus, que toutes les personnes à l’image consentent et que tu respectes les règles de Swipe. Les spectateurs pourraient capturer ou enregistrer leur écran.",
+        "declaration": "En commençant, tu confirmes que tu as 18 ans ou plus, que toutes les personnes à l’image consentent et que tu respectes les règles de Swipe. Ta caméra et ton micro sont enregistrés dans ton archive privée pendant 30 jours. Les spectateurs pourraient capturer ou enregistrer leur écran.",
         "start": "Démarrer la diffusion en direct",
         "starting": "Passage en direct…",
         "startHint": "Pour commencer, autorise la caméra.",
@@ -2223,7 +2222,9 @@
         "viewersEmpty": "Personne ne regarde pour le moment.",
         "endQuestion": "Terminer ton direct ?",
         "endBody": "Il s’arrêtera pour toutes les personnes qui le regardent.",
-        "endCancel": "Continuer le direct"
+        "endCancel": "Continuer le direct",
+        "declarationOff": "En commençant, tu confirmes que tu as 18 ans ou plus, que toutes les personnes à l’image consentent et que tu respectes les règles de Swipe. Ce direct ne sera pas enregistré. Les spectateurs pourraient capturer ou enregistrer leur écran.",
+        "declarationCannot": "En commençant, tu confirmes que tu as 18 ans ou plus, que toutes les personnes à l’image consentent et que tu respectes les règles de Swipe. Ce direct ne peut pas être enregistré pour le moment. Les spectateurs pourraient capturer ou enregistrer leur écran."
       },
       "share": {
         "more": "Plus",
@@ -2256,7 +2257,8 @@
         "unavailable": "Direct n’est pas disponible pour le moment.",
         "retry": "Réessayer",
         "reportGone": "Ce direct ne peut plus être signalé d’ici.",
-        "reportCommentGone": "Ce commentaire ne peut plus être signalé."
+        "reportCommentGone": "Ce commentaire ne peut plus être signalé.",
+        "reload": "Mets la page à jour"
       },
       "errors": {
         "noCamera": "Ton navigateur ne prend pas en charge l’accès à la caméra.",
@@ -2290,7 +2292,8 @@
         "invitedYou": "{name} t’invite",
         "notice": "Toutes les personnes qui regardent te voient et t’entendent, et pourraient capturer leur écran.",
         "full": "Plus de place pour une autre personne.",
-        "refused": "Ça n’a pas marché."
+        "refused": "Ça n’a pas marché.",
+        "recordedNote": "La caméra et le micro de la personne qui diffuse sont enregistrés. Si ta voix sort du haut-parleur de cette personne, elle peut s’entendre dans l’enregistrement."
       },
       "ask": {
         "title": "Poser une question",
@@ -2312,7 +2315,8 @@
       "notes": {
         "questionSent": "Question envoyée",
         "moderatorOn": "Tu es maintenant modérateur",
-        "moderatorOff": "Tu n’es plus modérateur"
+        "moderatorOff": "Tu n’es plus modérateur",
+        "recorded": "Ce direct est enregistré : seulement la caméra et le micro de la personne qui diffuse. Les commentaires ne le sont pas."
       },
       "moderator": {
         "label": "Modérateur",
@@ -2368,6 +2372,13 @@
         "hearts": "{count, plural, one {Cœur} other {Cœurs}}",
         "comments": "{count, plural, one {Commentaire} other {Commentaires}}",
         "matches": "{count, plural, one {Nouveau match} other {Nouveaux matchs}}"
+      },
+      "recordedWord": "Enregistré",
+      "recording": {
+        "turnOff": "Ne pas enregistrer ce direct",
+        "turnOn": "Enregistrer ce direct",
+        "notNow": "Pas d’enregistrement pour le moment",
+        "link": "Enregistrements"
       }
     },
     "highlights": {
@@ -2478,6 +2489,27 @@
       "deleteAllMore": "{count, plural, one {# Flash supprimé.} other {# Flashes supprimés.}} Il en reste : appuie à nouveau sur Supprimer toute l’archive.",
       "emptyTitle": "Ton archive est vide",
       "emptyAction": "Publier un Flash"
+    },
+    "recordings": {
+      "title": "Enregistrements",
+      "lead": "Un enregistrement est supprimé au bout de 30 jours.",
+      "empty": "Aucun enregistrement pour l’instant.",
+      "untitled": "Direct",
+      "preparing": "Préparation de ton enregistrement",
+      "daysLeft": "{count, plural, one {# jour restant} other {# jours restants}}",
+      "open": "Ouvrir",
+      "more": "Voir plus",
+      "loadError": "Tes enregistrements n’ont pas pu être chargés.",
+      "playerLabel": "Enregistrement",
+      "back": "Enregistrements",
+      "download": "Télécharger",
+      "delete": "Supprimer",
+      "deleteQuestion": "Supprimer cet enregistrement ?",
+      "deleteBody": "Tu ne pourras pas le récupérer.",
+      "deleteConfirm": "Supprimer",
+      "deleteCancel": "Garder",
+      "deleting": "Suppression…",
+      "deleteError": "L’enregistrement n’a pas pu être supprimé. Réessaie."
     }
   },
   "Cruising": {

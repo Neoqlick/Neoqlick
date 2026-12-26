@@ -157,6 +157,7 @@ async function setup() {
         locale="en"
         nickname="Host_1"
         blur={false}
+        canRecord
         startAction={vi
           .fn()
           .mockResolvedValue({ ok: true, stream: { ...STREAM, mine: true }, ticket: TICKET })}
@@ -673,7 +674,7 @@ describe('the room', () => {
     expect(host.querySelector('a')).toBeNull();
   });
 
-  it('lists the no-recording sentence first and the newest comment last', async () => {
+  it('lists the comments in order, the newest last, with no sentence before them', async () => {
     await watch();
     for (const words of ['first', 'second']) {
       await say({
@@ -686,10 +687,68 @@ describe('the room', () => {
     const list = host.querySelector('ul')!;
     expect(list.getAttribute('aria-live')).toBe('polite');
     expect([...list.children].map((item) => item.textContent)).toEqual([
-      'Swipe.live.noRecordingHint',
       'ana: first',
       'ana: second',
     ]);
+  });
+
+  describe('a Live that is recorded', () => {
+    const lines = () => [...host.querySelectorAll('ul > li')].map((item) => item.textContent);
+    const word = () => host.querySelector('[data-live-top]')!.textContent;
+
+    it('tells the viewers once, in the first line of the comments, that only the host is recorded', async () => {
+      await watch();
+      await say({ type: 'ready', v: 5, record: true, recording: true });
+      expect(lines().filter((line) => line === 'Swipe.live.notes.recorded')).toHaveLength(1);
+      expect(lines()[0]).toBe('Swipe.live.notes.recorded');
+      // The chat reconnects and the Live is still being recorded: the line is not said again.
+      await say({ type: 'ready', v: 5, record: true, recording: true });
+      expect(lines().filter((line) => line === 'Swipe.live.notes.recorded')).toHaveLength(1);
+    });
+
+    it('shows the word beside LIVE while the recorder runs, and takes it away when it stops', async () => {
+      await watch();
+      expect(word()).not.toContain('Swipe.live.recordedWord');
+      await say({ type: 'ready', v: 5, record: true, recording: true });
+      expect(word()).toContain('Swipe.live.recordedWord');
+      await say({ type: 'recording', on: false });
+      expect(word()).not.toContain('Swipe.live.recordedWord');
+    });
+
+    it('says it again when the recording turns on later, and not before: a Live asked to be recorded is not yet one', async () => {
+      await watch();
+      await say({ type: 'ready', v: 5, record: true, recording: false });
+      expect(lines()).not.toContain('Swipe.live.notes.recorded');
+      expect(word()).not.toContain('Swipe.live.recordedWord');
+      await say({ type: 'recording', on: true });
+      expect(lines()).toContain('Swipe.live.notes.recorded');
+      expect(word()).toContain('Swipe.live.recordedWord');
+      await say({ type: 'recording', on: false });
+      await say({ type: 'recording', on: true });
+      expect(lines().filter((line) => line === 'Swipe.live.notes.recorded')).toHaveLength(2);
+    });
+
+    it('is told nothing by an API that does not speak the recording, whatever a message says', async () => {
+      await watch();
+      await say({ type: 'ready', v: 4, record: true, recording: true });
+      await say({ type: 'recording', on: true });
+      expect(lines()).not.toContain('Swipe.live.notes.recorded');
+      expect(word()).not.toContain('Swipe.live.recordedWord');
+    });
+
+    it('asks a page that is too old to be loaded again, by the message and by the close', async () => {
+      await watch();
+      await say({ type: 'error', code: 'RELOAD' });
+      expect(host.querySelector('h1')!.textContent).toBe('Swipe.live.viewer.reload');
+      expect(text()).not.toContain('Swipe.live.viewer.unavailable');
+      expect(text()).not.toContain('Swipe.live.viewer.ended');
+    });
+
+    it('does the same when only the close comes (code 4010), and a plain close is not that', async () => {
+      await watch();
+      await act(async () => FakeSocket.last.onclose?.({ code: 4010 }));
+      expect(host.querySelector('h1')!.textContent).toBe('Swipe.live.viewer.reload');
+    });
   });
 
   it('follows the newest comment, unless the person scrolled up, also while the keyboard opens', async () => {

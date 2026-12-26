@@ -46,6 +46,8 @@ const startInputSchema = z.object({
   fallbackTitle: z.string().optional(),
   /** A practice: the room is the host's alone and nobody sees it. */
   practice: z.boolean().optional(),
+  /** Only when the page was showing the sentence that says the Live is recorded; missing is no. */
+  record: z.boolean().optional(),
 });
 
 const cleanTitle = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
@@ -95,6 +97,7 @@ export async function startLiveAction(
         // Declared by pressing start, under the sentence that says so.
         consent: true,
         ackScreenshots: true,
+        record: input.record === true,
       } as const);
   try {
     let stream: LiveCard;
@@ -133,14 +136,18 @@ export type GoLiveResult =
  * "Go live" in a practice. The API answers 404 to everything that is not the host's own practice or
  * Live, and with the start's own codes to what the start refuses.
  */
-export async function goLiveAction(rawLocale: string, streamId: unknown): Promise<GoLiveResult> {
+export async function goLiveAction(
+  rawLocale: string,
+  streamId: unknown,
+  record?: unknown,
+): Promise<GoLiveResult> {
   const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Swipe.live.errors' });
   if (typeof streamId !== 'string' || !UUID.test(streamId)) {
     return { ok: false, message: t('generic'), gone: true };
   }
   try {
-    const stream = await goLiveStream(streamId);
+    const stream = await goLiveStream(streamId, record === true);
     revalidatePath(`/${locale}/swipe/live`);
     return { ok: true, stream };
   } catch (error) {

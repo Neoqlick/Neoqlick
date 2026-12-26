@@ -49,6 +49,17 @@
   font-size: var(--text-ui);
 }
 
+/* A quiet link under the lead, 44 px high to touch, as wide as its word. */
+.recordingsLink {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+  text-decoration: underline;
+}
+
 .notice {
   display: grid;
   gap: var(--space-4);

@@ -140,7 +140,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     },
     close: () => undefined,
   });
-  const chat = useLiveRoom(sender, chatUp);
+  const chat = useLiveRoom(sender, chatUp, true);
   const { handle: handleRoom, note } = chat;
   const asking = useLiveQuestion({
     ask: chat.ask,
@@ -653,6 +653,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
             onSize={camera.keepUpright}
             onGo={handleGo}
             onCancel={handleBack}
+            recorded={chat.record}
           />
         ) : panelNow !== null ? (
           <LiveSheet
@@ -727,6 +728,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
         profileHref={swipeProfileHref(locale, stream.host.nickname, ownHost)}
         blur={blur}
         viewerCount={viewerCount}
+        recorded={chat.recording}
         close={
           <Button
             href="/swipe/live"

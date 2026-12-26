@@ -233,6 +233,8 @@ type LiveTopProps = {
   viewerCount: number;
   /** A practice: this one line takes the place of LIVE and the viewers. */
   practiceLine?: string | null;
+  /** The recorder is running: the word "Recorded" follows LIVE (it is not a button). */
+  recorded?: boolean;
   /** The close button. */
   close: ReactNode;
 };
@@ -244,6 +246,7 @@ export function LiveTop({
   blur,
   viewerCount,
   practiceLine,
+  recorded,
   close,
 }: LiveTopProps) {
   const t = useTranslations('Swipe.live');
@@ -277,6 +280,7 @@ export function LiveTop({
             <span className={pageStyles.liveDot} aria-hidden="true" />
             {t('liveBadge')}
           </span>
+          {recorded ? <span className={styles.recordedWord}>{t('recordedWord')}</span> : null}
           <span className={styles.viewerPill}>
             <Icon name="eye" size="sm" />
             <span aria-hidden="true">{viewerCount}</span>
@@ -471,7 +475,6 @@ export function LiveComments({
         else if (list.clientHeight === settledHeight.current) follows.current = false;
       }}
     >
-      <li className={styles.note}>{t('noRecordingHint')}</li>
       {lines.length === 0 ? <li className={styles.note}>{t('commentsEmpty')}</li> : null}
       {lines.map((item) => {
         if (isNoteLine(item)) {
