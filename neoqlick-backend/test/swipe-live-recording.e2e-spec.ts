@@ -1,7 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readdir, rm, stat, truncate, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -11,8 +14,11 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { LIVEKIT_EGRESS, LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { ActivityService } from '../src/modules/activity/activity.service.js';
+import { holdRecordingForReport } from '../src/modules/swipe/swipe-live-recording.repository.js';
 import { SwipeLiveRecordingService } from '../src/modules/swipe/swipe-live-recording.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
+import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
@@ -23,7 +29,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
  * one. The join of real pieces is in the unit tests; here the file of a READY row is a plain file.
  */
 
-const folder = vi.hoisted(() => {
+const hoisted = vi.hoisted(() => {
   process.env.LIVEKIT_URL = 'http://livekit.test:7880';
   process.env.LIVEKIT_PUBLIC_URL = 'wss://rtc.test';
   process.env.LIVEKIT_API_KEY = 'e2e-room-key';
@@ -36,6 +42,17 @@ const folder = vi.hoisted(() => {
 type Member = { id: string; nickname: string; email: string; auth: { Authorization: string } };
 
 const GB = 1024 ** 3;
+const long = (ago: number) => new Date(Date.now() - ago);
+const snapshot = (streamId: string, extra: Record<string, unknown> = {}) => ({
+  streamId,
+  ...extra,
+});
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+const hasFfmpeg =
+  spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
+// In CI ffmpeg is installed by the workflow: a missing one must fail there, not skip.
+const needsFfmpeg = hasFfmpeg || process.env.CI === 'true';
 const BYTES = Buffer.from('0123456789abcdefghij');
 
 describe('Recorded Lives (e2e)', () => {
@@ -106,6 +123,9 @@ describe('Recorded Lives (e2e)', () => {
         ...body,
       });
   const rowOf = (streamId: string) => prisma.swipeLiveRecording.findUnique({ where: { streamId } });
+  const left = async (id: string) =>
+    (await prisma.swipeLiveRecording.findUnique({ where: { id } })) !== null;
+  const read = (id: string) => prisma.swipeLiveRecording.findUniqueOrThrow({ where: { id } });
   const mineIds = async () =>
     (
       await prisma.user.findMany({
@@ -144,7 +164,7 @@ describe('Recorded Lives (e2e)', () => {
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'neoqlick-rec-e2e-'));
-    folder.dir = dir;
+    hoisted.dir = dir;
     process.env.LIVE_RECORDINGS_DIR = dir;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(LIVEKIT_ROOMS)
@@ -435,4 +455,424 @@ describe('Recorded Lives (e2e)', () => {
     expect(after.hostId).toBeNull();
     expect(after.deletedAt).toBeInstanceOf(Date);
   });
+
+  // ---- What deletes files and evidence ------------------------------------------------------------
+
+  const service = () => app.get(SwipeLiveRecordingService);
+  const exists = (...parts: string[]) => existsSync(join(dir, ...parts));
+
+  /** A row of any state, its Live and (when asked) its folder with one piece in it. */
+  async function makeRow(
+    host: Member | null,
+    data: {
+      status?: 'RECORDING' | 'JOINING' | 'READY';
+      live?: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM' | null;
+      endedAgo?: number;
+      deletedAt?: Date;
+      heldAt?: Date;
+      expiresAt?: Date;
+      folder?: boolean;
+      file?: boolean;
+    },
+  ) {
+    const stream =
+      data.live === null
+        ? { id: randomUUID() }
+        : await prisma.swipeLiveStream.create({
+            data: {
+              hostId: host!.id,
+              title: 'Row',
+              audience: 'DECK',
+              status: data.live ?? 'ENDED',
+              ...(data.live === 'LIVE' ? {} : { endedAt: long(data.endedAgo ?? 0) }),
+            },
+          });
+    const created = await prisma.swipeLiveRecording.create({
+      data: {
+        streamId: stream.id,
+        hostId: host?.id ?? null,
+        status: data.status ?? 'READY',
+        endedAt: data.status === 'RECORDING' ? null : long(data.endedAgo ?? 0),
+        deletedAt: data.deletedAt ?? null,
+        heldAt: data.heldAt ?? null,
+        expiresAt: data.expiresAt ?? null,
+      },
+    });
+    if (data.folder) {
+      await mkdir(join(dir, stream.id), { recursive: true });
+      await writeFile(join(dir, stream.id, '1766750400000_00000.ts'), BYTES);
+    }
+    if (data.file) {
+      await mkdir(join(dir, 'final'), { recursive: true });
+      await writeFile(join(dir, 'final', `${created.id}.mp4`), BYTES);
+    }
+    return created;
+  }
+
+  /** The sweep, from a clean slate of its once-a-day and once-in-ten-minutes rounds. */
+  async function sweepAt(now: Date, skipJoin: string[] = []) {
+    const svc = service();
+    svc['lastDailyAt'] = 0;
+    svc['lastOrphansAt'] = 0;
+    for (const id of skipJoin) svc['joinFailed'].set(id, now.getTime());
+    await svc.sweep(now);
+    await svc['joinRunning'];
+  }
+
+  it('the sweep deletes a deleted recording only 30 minutes after its Live ended, and never a held one', async () => {
+    const host = await makeMember();
+    const early = await makeRow(host, { deletedAt: new Date(), endedAgo: 10 * MIN, file: true });
+    const late = await makeRow(host, { deletedAt: new Date(), endedAgo: 31 * MIN, file: true });
+    const held = await makeRow(host, {
+      deletedAt: new Date(),
+      endedAgo: 31 * MIN,
+      heldAt: new Date(),
+      file: true,
+    });
+    await sweepAt(new Date());
+    expect(await prisma.swipeLiveRecording.findUnique({ where: { id: early.id } })).not.toBeNull();
+    expect(exists('final', `${early.id}.mp4`)).toBe(true);
+    expect(await prisma.swipeLiveRecording.findUnique({ where: { id: late.id } })).toBeNull();
+    expect(exists('final', `${late.id}.mp4`)).toBe(false);
+    expect(await prisma.swipeLiveRecording.findUnique({ where: { id: held.id } })).not.toBeNull();
+    expect(exists('final', `${held.id}.mp4`)).toBe(true);
+  });
+
+  it('the sweep deletes what expired and the joins older than 7 days, and keeps what is held or current', async () => {
+    const host = await makeMember();
+    const expired = await makeRow(host, { expiresAt: long(MIN), endedAgo: 31 * DAY, file: true });
+    const heldExpired = await makeRow(host, {
+      expiresAt: long(MIN),
+      endedAgo: 31 * DAY,
+      heldAt: new Date(),
+      file: true,
+    });
+    const fresh = await makeRow(host, { expiresAt: new Date(Date.now() + DAY), file: true });
+    const stuck = await makeRow(host, { status: 'JOINING', endedAgo: 8 * DAY, folder: true });
+    const stuckHeld = await makeRow(host, {
+      status: 'JOINING',
+      endedAgo: 8 * DAY,
+      heldAt: new Date(),
+      folder: true,
+    });
+    const recent = await makeRow(host, { status: 'JOINING', endedAgo: 0, folder: true });
+    // The join of the old ones is not what is tested here.
+    await sweepAt(new Date(), [stuck.id, stuckHeld.id]);
+    expect(await left(expired.id)).toBe(false);
+    expect(exists('final', `${expired.id}.mp4`)).toBe(false);
+    expect(await left(heldExpired.id)).toBe(true);
+    expect(exists('final', `${heldExpired.id}.mp4`)).toBe(true);
+    expect(await left(fresh.id)).toBe(true);
+    expect(await left(stuck.id)).toBe(false);
+    expect(exists(stuck.streamId)).toBe(false);
+    expect(await left(stuckHeld.id)).toBe(true);
+    expect(exists(stuckHeld.streamId)).toBe(true);
+    expect(await left(recent.id)).toBe(true);
+    expect(exists(recent.streamId)).toBe(true);
+  });
+
+  it('the sweep removes an old orphan and leaves a young one, a RECORDING folder and a JOINING one', async () => {
+    const host = await makeMember();
+    const recording = await makeRow(host, { status: 'RECORDING', live: 'LIVE', folder: true });
+    const joining = await makeRow(host, { status: 'JOINING', endedAgo: 0, folder: true });
+    const keptRow = await makeRow(host, { file: true, expiresAt: new Date(Date.now() + DAY) });
+    const oldOrphan = randomUUID();
+    const youngOrphan = randomUUID();
+    for (const id of [oldOrphan, youngOrphan]) {
+      await mkdir(join(dir, id), { recursive: true });
+      await writeFile(join(dir, id, '1766750400000_00000.ts'), BYTES);
+    }
+    const stale = new Date(Date.now() - 2 * 60 * MIN);
+    await utimes(join(dir, oldOrphan), stale, stale);
+    const strayFile = join(dir, 'final', `${randomUUID()}.abc.part`);
+    await mkdir(join(dir, 'final'), { recursive: true });
+    await writeFile(strayFile, BYTES);
+    await utimes(strayFile, stale, stale);
+    await sweepAt(new Date());
+    expect(exists(oldOrphan)).toBe(false);
+    expect(exists(youngOrphan)).toBe(true);
+    expect(existsSync(strayFile)).toBe(false);
+    expect(exists(recording.streamId, '1766750400000_00000.ts')).toBe(true);
+    expect(exists(joining.streamId, '1766750400000_00000.ts')).toBe(true);
+    expect(exists('final', `${keptRow.id}.mp4`)).toBe(true);
+    await rm(join(dir, youngOrphan), { recursive: true, force: true });
+  });
+
+  it('the backstop: a RECORDING row whose Live is over or gone waits to be joined, held when the team ended it', async () => {
+    const host = await makeMember();
+    const ended = await makeRow(host, { status: 'RECORDING', live: 'ENDED', endedAgo: MIN });
+    const byTeam = await makeRow(host, {
+      status: 'RECORDING',
+      live: 'ENDED_BY_TEAM',
+      endedAgo: MIN,
+    });
+    const gone = await makeRow(host, { status: 'RECORDING', live: null });
+    const on = await makeRow(host, { status: 'RECORDING', live: 'LIVE' });
+    await sweepAt(new Date(), [ended.id, byTeam.id, gone.id]);
+    expect(await read(ended.id)).toMatchObject({ status: 'JOINING', heldAt: null });
+    expect((await read(ended.id)).expiresAt).toBeInstanceOf(Date);
+    const team = await read(byTeam.id);
+    expect(team.status).toBe('JOINING');
+    expect(team.heldAt).toBeInstanceOf(Date);
+    expect(await read(gone.id)).toMatchObject({ status: 'JOINING' });
+    expect(await read(on.id)).toMatchObject({ status: 'RECORDING' });
+  });
+
+  it('a report that holds the recording holds it in every state of the row', async () => {
+    const host = await makeMember();
+    for (const status of ['RECORDING', 'JOINING', 'READY'] as const) {
+      const created = await makeRow(host, {
+        status,
+        live: status === 'RECORDING' ? 'LIVE' : 'ENDED',
+      });
+      await prisma.$transaction((tx) => holdRecordingForReport(tx, created.streamId, new Date()));
+      expect((await rowOf(created.streamId))?.heldAt).toBeInstanceOf(Date);
+    }
+  });
+
+  const report = (
+    host: Member,
+    streamId: string,
+    status: 'OPEN' | 'DISMISSED' | 'ACTIONED',
+    reason: 'ILLEGAL' | 'SPAM' = 'ILLEGAL',
+    extra: Record<string, unknown> = {},
+  ) =>
+    prisma.swipeReport.create({
+      data: {
+        reportedId: host.id,
+        reason,
+        status,
+        about: 'LIVE',
+        liveSnapshot: snapshot(streamId, extra),
+      },
+    });
+  const dismissed = (streamId: string) => service().afterDismissal(snapshot(streamId), new Date());
+
+  describe('dismissing a report', () => {
+    it('releases the hold when no serious report of the Live stands, and gives the host 7 days', async () => {
+      const host = await makeMember();
+      const held = await makeRow(host, {
+        heldAt: new Date(),
+        expiresAt: new Date(Date.now() + DAY),
+      });
+      await report(host, held.streamId, 'DISMISSED');
+      await report(host, held.streamId, 'OPEN', 'SPAM');
+      await report(host, held.streamId, 'OPEN', 'ILLEGAL', { commentId: randomUUID() });
+      await dismissed(held.streamId);
+      const after = await rowOf(held.streamId);
+      expect(after?.heldAt).toBeNull();
+      expect((after?.expiresAt?.getTime() ?? 0) - Date.now()).toBeGreaterThan(6.9 * DAY);
+    });
+
+    it('keeps it while another serious report is open, or was already confirmed', async () => {
+      const host = await makeMember();
+      for (const status of ['OPEN', 'ACTIONED'] as const) {
+        const held = await makeRow(host, { heldAt: new Date() });
+        await report(host, held.streamId, 'DISMISSED');
+        await report(host, held.streamId, status);
+        await dismissed(held.streamId);
+        expect((await rowOf(held.streamId))?.heldAt).toBeInstanceOf(Date);
+      }
+    });
+
+    it('keeps the recording of a Live the team ended', async () => {
+      const host = await makeMember();
+      const held = await makeRow(host, { heldAt: new Date(), live: 'ENDED_BY_TEAM' });
+      await report(host, held.streamId, 'DISMISSED');
+      await dismissed(held.streamId);
+      expect((await rowOf(held.streamId))?.heldAt).toBeInstanceOf(Date);
+    });
+
+    it('never undoes a hold that came while it counted: the count and the release are one lock', async () => {
+      const host = await makeMember();
+      const held = await makeRow(host, { heldAt: new Date() });
+      await report(host, held.streamId, 'DISMISSED');
+      // The same instant: a new serious report holds the recording and another is dismissed.
+      await Promise.all([
+        prisma.$transaction(async (tx) => {
+          await report(host, held.streamId, 'OPEN');
+          await holdRecordingForReport(tx, held.streamId, new Date());
+        }),
+        dismissed(held.streamId),
+      ]);
+      const open = await prisma.swipeReport.count({
+        where: { reportedId: host.id, status: 'OPEN', reason: 'ILLEGAL' },
+      });
+      const after = await rowOf(held.streamId);
+      // Either the dismissal ran first (released, then held again) or after (kept): never "open and free".
+      expect(open > 0 && after?.heldAt === null).toBe(false);
+    });
+  });
+
+  it('answers 503 and sends no byte when the log of an admin opening cannot be written', async () => {
+    const host = await makeMember();
+    const admin = await makeMember(Role.ADMIN);
+    const held = await makeRow(host, { heldAt: new Date(), file: true });
+    const log = vi
+      .spyOn(app.get(ActivityService), 'recordRequired')
+      .mockRejectedValue(new ServiceUnavailableException('Audit log unavailable'));
+    try {
+      const res = await request(server())
+        .get(`/v1/admin/swipe/live-recordings/${held.id}/video`)
+        .set(admin.auth);
+      expect(res.status).toBe(503);
+      expect(res.headers['content-type']).not.toBe('video/mp4');
+      await request(server())
+        .delete(`/v1/admin/swipe/live-recordings/${held.id}`)
+        .set(admin.auth)
+        .expect(503);
+      expect(await rowOf(held.streamId)).not.toBeNull();
+      expect(exists('final', `${held.id}.mp4`)).toBe(true);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('only a held recording is the team to delete', async () => {
+    const host = await makeMember();
+    const admin = await makeMember(Role.ADMIN);
+    const plain = await makeRow(host, { file: true });
+    await request(server())
+      .delete(`/v1/admin/swipe/live-recordings/${plain.id}`)
+      .set(admin.auth)
+      .expect(404);
+    expect(await rowOf(plain.streamId)).not.toBeNull();
+  });
+
+  it('five starts at the same time give exactly five recordings', async () => {
+    const hosts = await Promise.all(Array.from({ length: 8 }, () => makeMember()));
+    const results = await Promise.all(hosts.map((host) => start(host, { record: true })));
+    expect(results.map((res) => res.status)).toEqual(Array(8).fill(201));
+    expect(results.filter((res) => res.body.record === true)).toHaveLength(5);
+    expect(
+      await prisma.swipeLiveRecording.count({
+        where: { hostId: { in: hosts.map((h) => h.id) }, status: 'RECORDING' },
+      }),
+    ).toBe(5);
+  });
+
+  it('digest and overview count the held recordings as pending', async () => {
+    const host = await makeMember();
+    const before = await app.get(SwipeRepository).overview(new Date());
+    await makeRow(host, { heldAt: new Date() });
+    const after = await app.get(SwipeRepository).overview(new Date());
+    expect(after.heldRecordings).toBe(before.heldRecordings + 1);
+    const digest = await app.get(SwipeRepository).digestCounts();
+    expect(digest.find(([label]) => label === 'Held Live recordings')?.[1]).toBe(
+      after.heldRecordings,
+    );
+    expect((await app.get(SwipeRepository).newestPendingAt())?.getTime()).toBeGreaterThan(
+      Date.now() - MIN,
+    );
+  });
+
+  it('lists two recordings by id, newest first, and pages with after', async () => {
+    const host = await makeMember();
+    const first = await makeRow(host, { expiresAt: new Date(Date.now() + DAY) });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await makeRow(host, { expiresAt: new Date(Date.now() + DAY) });
+    expect(second.id > first.id).toBe(true);
+    const page = await request(server())
+      .get('/v1/swipe/live-recordings')
+      .set(host.auth)
+      .expect(200);
+    expect(page.body.items.map((item: { id: string }) => item.id)).toEqual([second.id, first.id]);
+    const next = await request(server())
+      .get('/v1/swipe/live-recordings')
+      .query({ after: second.id })
+      .set(host.auth)
+      .expect(200);
+    expect(next.body.items.map((item: { id: string }) => item.id)).toEqual([first.id]);
+  });
+
+  it.skipIf(!needsFfmpeg)(
+    'joins the pieces of two recorders into one file, and leaves out the last piece that cannot be read',
+    async () => {
+      const host = await makeMember();
+      const created = await makeRow(host, { status: 'JOINING', endedAgo: MIN });
+      const piecesDir = join(dir, created.streamId);
+      await mkdir(piecesDir, { recursive: true });
+      const make = (prefix: number, seconds: number) => {
+        const made = spawnSync(
+          'ffmpeg',
+          [
+            '-v',
+            'error',
+            '-y',
+            '-f',
+            'lavfi',
+            '-i',
+            'testsrc=size=160x284:rate=24',
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=frequency=440:sample_rate=48000',
+            '-t',
+            String(seconds),
+            '-c:v',
+            'libx264',
+            '-profile:v',
+            'baseline',
+            '-pix_fmt',
+            'yuv420p',
+            '-force_key_frames',
+            'expr:gte(t,n_forced*2)',
+            '-c:a',
+            'aac',
+            '-ar',
+            '48000',
+            '-b:a',
+            '96k',
+            '-f',
+            'segment',
+            '-segment_time',
+            '2',
+            '-segment_format',
+            'mpegts',
+            join(piecesDir, `${prefix}_%05d.ts`),
+          ],
+          { encoding: 'utf8' },
+        );
+        if (made.status !== 0) throw new Error(made.stderr);
+      };
+      make(1766750400000, 6);
+      make(1766750500000, 6);
+      const first = (await readdir(piecesDir))
+        .filter((n) => n.startsWith('1766750400000_'))
+        .toSorted();
+      expect(first.length).toBeGreaterThanOrEqual(3);
+      // The recorder was killed: its last piece is cut.
+      await truncate(join(piecesDir, first.at(-1)!), 100);
+      await writeFile(join(piecesDir, 'notes.txt'), 'not a piece');
+
+      expect(await service().join(created)).toBe('ready');
+
+      const file = join(dir, 'final', `${created.id}.mp4`);
+      const probe = spawnSync(
+        'ffprobe',
+        ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', file],
+        { encoding: 'utf8' },
+      );
+      const info = JSON.parse(probe.stdout) as {
+        format: { duration: string };
+        streams: { codec_type: string }[];
+      };
+      expect(info.streams.map((st) => st.codec_type).toSorted()).toEqual(['audio', 'video']);
+      // 6 s of the second recorder and the readable part of the first (the cut piece is out).
+      const seconds = Number(info.format.duration);
+      expect(seconds).toBeGreaterThan(7);
+      expect(seconds).toBeLessThan(11.5);
+      const after = await rowOf(created.streamId);
+      expect(after?.status).toBe('READY');
+      expect(Number(after?.sizeBytes)).toBe((await stat(file)).size);
+      expect(exists(created.streamId)).toBe(false);
+      // The file is served with Range through the host's route.
+      await request(server())
+        .get(`/v1/swipe/live-recordings/${created.id}/video`)
+        .set(host.auth)
+        .set('Range', 'bytes=0-9')
+        .expect(206);
+    },
+    60_000,
+  );
 });

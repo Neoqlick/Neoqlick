@@ -1307,7 +1307,7 @@ enum SwipeLiveRecordingStatus {
 /// The recording of a Live (only the host's camera and microphone). No foreign keys: the row outlives the
 /// stream's and the host's, so an account's deletion hides it and the sweep removes it with its files.
 model SwipeLiveRecording {
-  id            String                   @id @default(uuid()) @db.Uuid
+  id            String                   @id @default(uuid(7)) @db.Uuid
   streamId      String                   @unique @map("stream_id") @db.Uuid
   /// Null once the account is deleted.
   hostId        String?                  @map("host_id") @db.Uuid

@@ -183,9 +183,9 @@ export class SwipeLiveRecordingRepository {
   }
 
   /** The next recording to join: the oldest `JOINING` row whose end is old enough. */
-  async nextToJoin(endedBefore: Date): Promise<SwipeLiveRecording | null> {
+  async nextToJoin(endedBefore: Date, skip: string[] = []): Promise<SwipeLiveRecording | null> {
     return this.prisma.swipeLiveRecording.findFirst({
-      where: { status: 'JOINING', endedAt: { lte: endedBefore } },
+      where: { status: 'JOINING', endedAt: { lte: endedBefore }, id: { notIn: skip } },
       orderBy: { endedAt: 'asc' },
     });
   }
@@ -267,8 +267,12 @@ export class SwipeLiveRecordingRepository {
     });
   }
 
-  async deleteRow(id: string): Promise<void> {
-    await this.prisma.swipeLiveRecording.deleteMany({ where: { id } });
+  /** Deletes the row, unless it is held (the team's own deletion deletes it held too); whether it went. */
+  async deleteRow(id: string, teamDeletes = false): Promise<boolean> {
+    const { count } = await this.prisma.swipeLiveRecording.deleteMany({
+      where: { id, ...(teamDeletes ? {} : { heldAt: null }) },
+    });
+    return count > 0;
   }
 
   // ---- The host's archive ------------------------------------------------------------------------
@@ -308,25 +312,9 @@ export class SwipeLiveRecordingRepository {
     return count > 0;
   }
 
-  exportFor(hostId: string) {
-    return this.prisma.swipeLiveRecording.findMany({
-      where: { hostId },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        streamId: true,
-        createdAt: true,
-        endedAt: true,
-        durationS: true,
-        sizeBytes: true,
-        expiresAt: true,
-      },
-    });
-  }
-
   // ---- The team ----------------------------------------------------------------------------------
 
-  /** Held recordings, the oldest first, with the host's nickname. */
+  /** Held recordings, the oldest hold first. */
   async held(): Promise<SwipeLiveRecording[]> {
     return this.prisma.swipeLiveRecording.findMany({
       where: { heldAt: { not: null } },
@@ -338,40 +326,59 @@ export class SwipeLiveRecordingRepository {
     return this.prisma.swipeLiveRecording.count({ where: { heldAt: { not: null } } });
   }
 
-  /** Releases a held recording: the host gets at least seven days, and a deleted one is deleted. */
-  async release(id: string, now: Date): Promise<SwipeLiveRecording | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const row = await tx.swipeLiveRecording.findUnique({ where: { id } });
-      if (!row?.heldAt) return null;
-      const least = new Date(now.getTime() + LIVE_REC_RELEASE_KEEP_MS);
-      const expiresAt = row.expiresAt && row.expiresAt > least ? row.expiresAt : least;
-      return tx.swipeLiveRecording.update({
-        where: { id },
-        data: { heldAt: null, expiresAt },
-      });
-    });
+  /** Releases a held recording: the host gets at least seven days (a deleted one is then deleted by the sweep). */
+  release(id: string, now: Date): Promise<SwipeLiveRecording | null> {
+    return this.prisma.$transaction((tx) => releaseLocked(tx, 'id', id, now, false));
   }
 
   /**
-   * A report of a Live was dismissed: if no other serious report of that Live (comments left out) is
-   * open and the Live was not ended by the team, the hold goes. Returns whether it was released.
+   * A report of a Live was dismissed: the hold goes only when no other serious report of that Live
+   * (comments left out) is still standing, whether open or already confirmed, and the Live was not
+   * ended by the team. The count and the release are one transaction under the row's lock, so a
+   * report that holds it meanwhile is never undone.
    */
-  async releaseAfterDismissal(streamId: string, now: Date): Promise<boolean> {
-    const row = await this.prisma.swipeLiveRecording.findUnique({ where: { streamId } });
-    if (!row?.heldAt) return false;
-    const stream = await this.prisma.swipeLiveStream.findUnique({
-      where: { id: streamId },
+  releaseAfterDismissal(streamId: string, now: Date): Promise<boolean> {
+    return this.prisma
+      .$transaction((tx) => releaseLocked(tx, 'stream_id', streamId, now, true))
+      .then((row) => row !== null);
+  }
+}
+
+async function releaseLocked(
+  tx: Db,
+  by: 'id' | 'stream_id',
+  key: string,
+  now: Date,
+  afterDismissal: boolean,
+): Promise<SwipeLiveRecording | null> {
+  const rows =
+    by === 'id'
+      ? await tx.$queryRaw<{ id: string; stream_id: string }[]>`
+          SELECT id, stream_id FROM swipe_live_recordings WHERE id = ${key}::uuid FOR UPDATE
+        `
+      : await tx.$queryRaw<{ id: string; stream_id: string }[]>`
+          SELECT id, stream_id FROM swipe_live_recordings WHERE stream_id = ${key}::uuid FOR UPDATE
+        `;
+  const locked = rows[0];
+  if (!locked) return null;
+  const row = await tx.swipeLiveRecording.findUnique({ where: { id: locked.id } });
+  if (!row?.heldAt) return null;
+  if (afterDismissal) {
+    const stream = await tx.swipeLiveStream.findUnique({
+      where: { id: row.streamId },
       select: { status: true },
     });
-    if (stream?.status === 'ENDED_BY_TEAM') return false;
-    const open = await this.prisma.$queryRaw<{ n: number }[]>`
+    if (stream?.status === 'ENDED_BY_TEAM') return null;
+    const standing = await tx.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM swipe_reports
-      WHERE about = 'LIVE' AND status = 'OPEN'
+      WHERE about = 'LIVE' AND status <> 'DISMISSED'
         AND reason = ANY(${HOLDING_REASON_LIST}::"SwipeReportReason"[])
-        AND live_snapshot ->> 'streamId' = ${streamId}
+        AND live_snapshot ->> 'streamId' = ${row.streamId}
         AND NOT (live_snapshot ? 'commentId')
     `;
-    if ((open[0]?.n ?? 0) > 0) return false;
-    return (await this.release(row.id, now)) !== null;
+    if ((standing[0]?.n ?? 0) > 0) return null;
   }
+  const least = new Date(now.getTime() + LIVE_REC_RELEASE_KEEP_MS);
+  const expiresAt = row.expiresAt && row.expiresAt > least ? row.expiresAt : least;
+  return tx.swipeLiveRecording.update({ where: { id: row.id }, data: { heldAt: null, expiresAt } });
 }

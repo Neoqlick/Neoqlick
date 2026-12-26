@@ -621,7 +621,8 @@ export class AccountRepository {
       }),
       // The recordings of their own Lives that they keep: dates, length, size and expiry; never the file.
       p.swipeLiveRecording.findMany({
-        where: { hostId: userId, deletedAt: null },
+        // A held one is left out, as a held Flash is: the person is not shown what the team holds.
+        where: { hostId: userId, deletedAt: null, heldAt: null },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true,

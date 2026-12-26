@@ -1299,6 +1299,7 @@ export class SwipeRepository implements AdultAppStore {
       ['Now lines', overview.unreviewedNowLines],
       ['Appeals', overview.openAppeals],
       ['Held cases', overview.openHeldCases],
+      ['Held Live recordings', overview.heldRecordings],
     ];
   }
 
@@ -1478,7 +1479,7 @@ export class SwipeRepository implements AdultAppStore {
   /** When the newest thing waiting for the team arrived (null: nothing waiting). */
   async newestPendingAt(): Promise<Date | null> {
     const now = new Date();
-    const [report, takedown, flash, appeal, heldCase, nowLine] = await Promise.all([
+    const [report, takedown, flash, appeal, heldCase, nowLine, recording] = await Promise.all([
       this.prisma.swipeReport.findFirst({
         where: { status: 'OPEN' },
         orderBy: { createdAt: 'desc' },
@@ -1514,6 +1515,12 @@ export class SwipeRepository implements AdultAppStore {
         orderBy: { startedAt: 'desc' },
         select: { startedAt: true },
       }),
+      // A held recording waits for the team like a held Flash.
+      this.prisma.swipeLiveRecording.findFirst({
+        where: { heldAt: { not: null } },
+        orderBy: { heldAt: 'desc' },
+        select: { heldAt: true },
+      }),
     ]);
     const times = [
       report?.createdAt,
@@ -1522,6 +1529,7 @@ export class SwipeRepository implements AdultAppStore {
       appeal?.createdAt,
       heldCase?.openedAt,
       nowLine?.startedAt,
+      recording?.heldAt,
     ].filter((time): time is Date => !!time);
     return times.length ? new Date(Math.max(...times.map((time) => time.getTime()))) : null;
   }
@@ -1540,6 +1548,7 @@ export class SwipeRepository implements AdultAppStore {
       openAppeals,
       openHeldCases,
       unreviewedNowLines,
+      heldRecordings,
     ] = await Promise.all([
       this.prisma.swipeProfile.count(),
       // The account's verification: Swipe members who may upload…
@@ -1564,6 +1573,7 @@ export class SwipeRepository implements AdultAppStore {
           line: { not: null },
         },
       }),
+      this.prisma.swipeLiveRecording.count({ where: { heldAt: { not: null } } }),
     ]);
     const suspended = await this.prisma.swipeProfile.count({
       where: {
@@ -1587,6 +1597,7 @@ export class SwipeRepository implements AdultAppStore {
       openAppeals,
       openHeldCases,
       unreviewedNowLines,
+      heldRecordings,
     };
   }
 }

@@ -122,17 +122,32 @@ describe('roomFactsOf', () => {
     });
   });
 
-  it('ignores muted tracks and the screen share', () => {
+  it('counts a muted track as published (the page mutes, it does not unpublish) and ignores the screen share', () => {
     const facts = roomFactsOf(
       [
         person('h_host', OLD, [
           { ...VIDEO, muted: true },
+          { ...AUDIO, muted: true },
+        ]),
+      ] as never,
+      'h_host',
+    );
+    expect(facts.host).toMatchObject({
+      camera: true,
+      microphone: true,
+      cameraSid: 'TR_video',
+      microphoneSid: 'TR_audio',
+    });
+    const shared = roomFactsOf(
+      [
+        person('h_host', OLD, [
+          { ...VIDEO, source: 3 },
           { ...AUDIO, source: 4 },
         ]),
       ] as never,
       'h_host',
     );
-    expect(facts.host).toMatchObject({ camera: false, microphone: false });
+    expect(shared.host).toMatchObject({ camera: false, microphone: false });
   });
 
   it('says no host when the identity is not in the room', () => {
@@ -153,6 +168,27 @@ describe('syncRecording', () => {
     expect(JSON.stringify(output)).toContain(`/out/${STREAM}/${NOW.getTime()}`);
     expect(options).toMatchObject({ videoTrackId: 'TR_video', audioTrackId: 'TR_audio' });
     expect((await stat(join(dir, STREAM))).isDirectory()).toBe(true);
+  });
+
+  it('keeps recording true when the host turns the camera off while the recorder works', async () => {
+    world.participants = [
+      person('h_host', OLD, [{ ...VIDEO, muted: true }, AUDIO]),
+      person('EG_1', NOW.getTime(), [], 2),
+    ];
+    world.flagChanges = true;
+    const { service, repository } = build();
+    await sync(service);
+    expect(repository.setFlag).toHaveBeenCalledWith(STREAM, true);
+  });
+
+  it('asks with the audio track of a microphone muted at the start', async () => {
+    world.participants = [person('h_host', OLD, [VIDEO, { ...AUDIO, muted: true }])];
+    const { service, egress } = build();
+    await sync(service);
+    expect(egress.startTrackCompositeEgress.mock.calls[0]?.[2]).toMatchObject({
+      videoTrackId: 'TR_video',
+      audioTrackId: 'TR_audio',
+    });
   });
 
   it('does not ask with the camera alone between events', async () => {
@@ -424,6 +460,26 @@ describe('the join', () => {
     expect((await readdir(join(dir, STREAM))).length).toBe(1);
   });
 
+  it('throws, and deletes nothing, when the folder cannot be read for any reason but being absent', async () => {
+    const { service, repository } = build();
+    // A file where the folder should be: readdir fails with ENOTDIR, not ENOENT.
+    await rm(join(dir, STREAM), { recursive: true, force: true });
+    await writeFile(join(dir, STREAM), 'x');
+    await expect(service.join(ROW)).rejects.toThrow(/ENOTDIR|not a directory/i);
+    expect(repository.deleteIfJoining).not.toHaveBeenCalled();
+  });
+
+  it('throws, and deletes nothing, when ffprobe does not start or is killed by its timeout', async () => {
+    await piece('1766750400000_00000.ts');
+    const { service, repository } = build();
+    vi.mocked(run).mockRejectedValueOnce(new Error('spawn ffprobe ENOENT'));
+    await expect(service.join(ROW)).rejects.toThrow(/ENOENT/);
+    vi.mocked(run).mockResolvedValueOnce({ code: null, stdout: Buffer.alloc(0), stderr: '' });
+    await expect(service.join(ROW)).rejects.toThrow(/did not finish/);
+    expect(repository.deleteIfJoining).not.toHaveBeenCalled();
+    expect((await readdir(join(dir, STREAM))).length).toBe(1);
+  });
+
   it('a failed join leaves the pieces and no part or list, to be redone', async () => {
     await piece('1766750400000_00000.ts');
     vi.mocked(run).mockImplementation(async (program, args) => {
@@ -435,5 +491,46 @@ describe('the join', () => {
     await expect(service.join(ROW)).rejects.toThrow(/ffmpeg/);
     expect(await readdir(join(dir, 'final'))).toEqual([]);
     expect(await readdir(join(dir, STREAM))).toEqual(['1766750400000_00000.ts']);
+  });
+});
+
+describe('the queue of joins', () => {
+  const NEXT = { id: '22222222-2222-4222-8222-222222222222', streamId: STREAM };
+
+  it('leaves a recording whose join failed out of the queue for an hour, and puts it back after', async () => {
+    const { service, repository } = build();
+    const nextToJoin = vi.fn(async (_before: Date, skip: string[]) =>
+      skip.includes(NEXT.id) ? null : NEXT,
+    );
+    (repository as unknown as { nextToJoin: typeof nextToJoin }).nextToJoin = nextToJoin;
+    vi.spyOn(service, 'join').mockRejectedValue(new Error('boom'));
+    await service['joinRound'](NOW);
+    await service['joinRunning'];
+    expect(nextToJoin.mock.calls[0]?.[1]).toEqual([]);
+    await service['joinRound'](new Date(NOW.getTime() + 59 * 60_000));
+    await service['joinRunning'];
+    expect(nextToJoin.mock.calls[1]?.[1]).toEqual([NEXT.id]);
+    await service['joinRound'](new Date(NOW.getTime() + 61 * 60_000));
+    expect(nextToJoin.mock.calls[2]?.[1]).toEqual([]);
+  });
+
+  it('does the same for one with no room on the disk, and forgets one that was joined', async () => {
+    const { service, repository } = build();
+    const nextToJoin = vi.fn(async (_before: Date, skip: string[]) =>
+      skip.includes(NEXT.id) ? null : NEXT,
+    );
+    (repository as unknown as { nextToJoin: typeof nextToJoin }).nextToJoin = nextToJoin;
+    const joined = vi.spyOn(service, 'join').mockResolvedValue('skipped');
+    await service['joinRound'](NOW);
+    await service['joinRunning'];
+    await service['joinRound'](new Date(NOW.getTime() + 60_000));
+    await service['joinRunning'];
+    expect(nextToJoin.mock.calls[1]?.[1]).toEqual([NEXT.id]);
+    joined.mockResolvedValue('ready');
+    await service['joinRound'](new Date(NOW.getTime() + 61 * 60_000));
+    await service['joinRunning'];
+    await service['joinRound'](new Date(NOW.getTime() + 62 * 60_000));
+    await service['joinRunning'];
+    expect(nextToJoin.mock.calls[3]?.[1]).toEqual([]);
   });
 });

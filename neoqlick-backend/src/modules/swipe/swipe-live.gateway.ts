@@ -534,6 +534,11 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         this.stage.hostJoined(view, v3);
         this.room.hostJoined(room, conn);
         const viewersList = this.room.hostRows(room, conn);
+        // Read again with the socket in the room: a change before this point is in the answer, one after it
+        // reaches the socket as `recording`.
+        const hostFlags = v5
+          ? this.recordedState(await this.live.recordingOf(payload.streamId))
+          : {};
         this.send(conn, {
           type: 'ready',
           role: 'host',
@@ -542,7 +547,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           ...(v2 ? this.roomState(room, conn) : {}),
           ...(v3 ? this.stage.readyFor(view, this.personOf(room, conn), onCamera) : {}),
           ...(v4 ? { ...this.room.readyFor(room, conn, onCamera), practice } : {}),
-          ...(v5 ? this.recordedState(recorded) : {}),
+          ...hostFlags,
         });
         if (v3) this.refreshStage(view, this.personOf(room, conn), onCamera);
         // After a restart of the API the stored count is the one from before.
@@ -627,6 +632,9 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       conn.admitted = true;
       const view = this.stageView(room);
       this.stage.bind(view, payload.userId, conn.id);
+      const viewerFlags = v5
+        ? this.recordedState(await this.live.recordingOf(payload.streamId))
+        : {};
       this.send(conn, {
         type: 'ready',
         role: 'viewer',
@@ -636,7 +644,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         ...(v2 ? this.roomState(room, conn) : {}),
         ...(v3 ? this.stage.readyFor(view, this.personOf(room, conn), onCamera) : {}),
         ...(v4 ? this.room.readyFor(room, conn, onCamera) : {}),
-        ...(v5 ? this.recordedState(recorded) : {}),
+        ...viewerFlags,
       });
       if (v3) this.refreshStage(view, this.personOf(room, conn), onCamera);
       if (firstJoin)

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createReadStream, type ReadStream } from 'node:fs';
 import { chmod, mkdir, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   Inject,
   Injectable,
@@ -21,7 +21,11 @@ import {
 } from 'livekit-server-sdk';
 import { PARTICIPANT_KIND_EGRESS } from '../../common/sfu/sfu-event.js';
 import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
-import { LIVEKIT_EGRESS, type LiveKitEgress } from '../../common/sfu/sfu.providers.js';
+import {
+  EGRESS_REQUEST_TIMEOUT_S,
+  LIVEKIT_EGRESS,
+  type LiveKitEgress,
+} from '../../common/sfu/sfu.providers.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { SwipeLiveRecording } from '../../generated/prisma/client.js';
@@ -35,8 +39,8 @@ import {
   concatList,
   diskLevel,
   joinTimeoutMs,
-  LIVE_REC_ASK_TIMEOUT_S,
   LIVE_REC_JOIN_DELAY_MS,
+  LIVE_REC_JOIN_RETRY_MS,
   LIVE_REC_ORPHAN_AGE_MS,
   LIVE_REC_PAGE,
   LIVE_RECORDINGS_MAX,
@@ -58,7 +62,11 @@ const PROBE_TIMEOUT_MS = 30_000;
 
 const notFound = () => new NotFoundException('Recording not found');
 
-/** What a participant list says of the host's session and of the recorder. */
+/**
+ * What a participant list says of the host's session and of the recorder. A muted track is still a
+ * published one (the page mutes with `mute()`, it does not unpublish): it counts, and the recorder
+ * is asked for it all the same.
+ */
 export function roomFactsOf(
   participants: readonly ParticipantInfo[],
   hostIdentity: string | null,
@@ -67,7 +75,7 @@ export function roomFactsOf(
   const host = hostIdentity ? participants.find((p) => p.identity === hostIdentity) : undefined;
   if (!host) return { host: null, recorder };
   const track = (type: TrackType, ignore: TrackSource[]) =>
-    host.tracks.find((t) => t.type === type && !ignore.includes(t.source) && !t.muted && t.sid);
+    host.tracks.find((t) => t.type === type && !ignore.includes(t.source) && t.sid);
   const video = track(TrackType.VIDEO, [TrackSource.SCREEN_SHARE]);
   const audio = track(TrackType.AUDIO, [TrackSource.SCREEN_SHARE_AUDIO]);
   const ms = Number(host.joinedAtMs) > 0 ? Number(host.joinedAtMs) : Number(host.joinedAt) * 1000;
@@ -118,7 +126,9 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
   private listeners: ((streamId: string, on: boolean) => void)[] = [];
   /** One `syncRecording` runs at a time for each Live; a call that comes meanwhile runs once more after it. */
   private readonly syncing = new Map<string, { again: boolean; sweep: boolean }>();
-  private joining = false;
+  private joinRunning: Promise<void> | null = null;
+  /** Recordings whose join failed or was skipped, and when: they leave the queue for an hour. */
+  private readonly joinFailed = new Map<string, number>();
   private lastAlertAt = 0;
   private lastDailyAt = 0;
   private lastOrphansAt = 0;
@@ -171,7 +181,8 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
   }
 
   private dir(): string {
-    return this.config.liveRecordingsDir;
+    // Absolute: a relative path would break the list that ffmpeg reads.
+    return resolve(this.config.liveRecordingsDir);
   }
   private folder(streamId: string): string {
     return join(this.dir(), streamId);
@@ -233,9 +244,11 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
     try {
       let rounds = 0;
       do {
+        // Copied and cleared before the work: a sweep asked for meanwhile is not lost.
+        const sweep = state.sweep;
         state.again = false;
-        await this.syncOnce(streamId, state.sweep);
         state.sweep = false;
+        await this.syncOnce(streamId, sweep);
         rounds += 1;
       } while (state.again && rounds < 3);
     } catch (error) {
@@ -323,7 +336,7 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
     } catch (error) {
       // A full recorder hangs to the timeout of 4 s: the asks are counted, the next try waits.
       this.logger.warn(
-        `The recorder was not asked for Live ${streamId} (${LIVE_REC_ASK_TIMEOUT_S} s): ${String(error)}`,
+        `The recorder was not asked for Live ${streamId} (${EGRESS_REQUEST_TIMEOUT_S} s): ${String(error)}`,
       );
     }
   }
@@ -431,25 +444,41 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
 
   // ---- The join ------------------------------------------------------------------------------------
 
-  /** Starts the join of one recording in the background and returns at once. */
+  /**
+   * Starts the join of one recording in the background and returns at once. One that fails, or that
+   * has no room on the disk, is left out of the queue for an hour so it never blocks the others.
+   */
   private async joinRound(now: Date): Promise<void> {
-    if (this.joining) return;
-    const row = await this.repository.nextToJoin(new Date(now.getTime() - LIVE_REC_JOIN_DELAY_MS));
+    if (this.joinRunning) return;
+    for (const [id, at] of this.joinFailed) {
+      if (now.getTime() - at >= LIVE_REC_JOIN_RETRY_MS) this.joinFailed.delete(id);
+    }
+    const row = await this.repository.nextToJoin(new Date(now.getTime() - LIVE_REC_JOIN_DELAY_MS), [
+      ...this.joinFailed.keys(),
+    ]);
     if (!row) return;
-    this.joining = true;
-    void this.join(row)
+    this.joinRunning = this.join(row)
+      .then((outcome) => {
+        if (outcome === 'skipped') this.joinFailed.set(row.id, now.getTime());
+        else this.joinFailed.delete(row.id);
+      })
       .catch((error: unknown) => {
+        this.joinFailed.set(row.id, now.getTime());
         this.logger.warn(`The recording ${row.id} could not be joined: ${String(error)}`);
       })
       .finally(() => {
-        this.joining = false;
+        this.joinRunning = null;
       });
   }
 
   /** Joins the pieces of one recording into one file with a copy; one at a time, at low priority. */
   async join(row: SwipeLiveRecording): Promise<'ready' | 'none' | 'skipped' | 'lost'> {
     const folder = this.folder(row.streamId);
-    const names = await readdir(folder).catch(() => [] as string[]);
+    // A folder that is not there has nothing to join; any other error is not "nothing": it throws.
+    const names = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [] as string[];
+      throw error;
+    });
     const pieces = orderPieces(names);
     const sizes = await Promise.all(
       pieces.map(
@@ -527,17 +556,18 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
     }
   }
 
+  /**
+   * Whether ffprobe reads a piece. A probe that does not start or is killed by its timeout says nothing
+   * about the piece: it throws, and the join is tried again later (it must never delete a recording).
+   */
   private async readable(path: string): Promise<boolean> {
-    try {
-      const result = await run(
-        'ffprobe',
-        ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', path],
-        PROBE_TIMEOUT_MS,
-      );
-      return result.code === 0 && result.stdout.toString().trim() !== '';
-    } catch {
-      return false;
-    }
+    const result = await run(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', path],
+      PROBE_TIMEOUT_MS,
+    );
+    if (result.code === null) throw new Error('ffprobe did not finish');
+    return result.code === 0 && result.stdout.toString().trim() !== '';
   }
 
   private async durationOf(path: string): Promise<number> {
@@ -552,19 +582,39 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
 
   // ---- Deletion ------------------------------------------------------------------------------------
 
-  /** The files of a recording and then its row (the row goes last: it is what the sweep looks for). */
-  private async remove(row: Pick<SwipeLiveRecording, 'id' | 'streamId'>): Promise<void> {
+  /**
+   * The row first, and only if nobody holds it (the team's own deletion is the exception), then the
+   * files: a hold that came meanwhile keeps everything, and files left behind by a crash are an orphan
+   * the sweep removes.
+   */
+  private async remove(
+    row: Pick<SwipeLiveRecording, 'id' | 'streamId'>,
+    teamDeletes = false,
+  ): Promise<void> {
+    if (!(await this.repository.deleteRow(row.id, teamDeletes))) return;
     await rm(this.folder(row.streamId), { recursive: true, force: true });
     await rm(this.finalPath(row.id), { force: true });
-    await this.repository.deleteRow(row.id);
+  }
+
+  private async removeEach(rows: Pick<SwipeLiveRecording, 'id' | 'streamId'>[]): Promise<void> {
+    for (const row of rows) {
+      try {
+        await this.remove(row);
+      } catch (error) {
+        this.logger.warn(`The recording ${row.id} could not be removed: ${String(error)}`);
+      }
+    }
   }
 
   /** Deleted recordings that nobody holds, 30 minutes after their Live ended; READY ones lose leftovers. */
   private async deletionRound(now: Date): Promise<void> {
-    for (const row of await this.repository.deletable(now)) await this.remove(row);
+    await this.removeEach(await this.repository.deletable(now));
     for (const row of await this.repository.readyIds()) {
-      const left = await stat(this.folder(row.streamId)).catch(() => null);
-      if (left) await rm(this.folder(row.streamId), { recursive: true, force: true });
+      try {
+        await rm(this.folder(row.streamId), { recursive: true, force: true });
+      } catch (error) {
+        this.logger.warn(`The leftovers of ${row.id} could not be removed: ${String(error)}`);
+      }
     }
   }
 
@@ -572,7 +622,7 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
   private async dailyRound(now: Date): Promise<void> {
     if (now.getTime() - this.lastDailyAt < DAY_MS) return;
     this.lastDailyAt = now.getTime();
-    for (const row of await this.repository.expired(now)) await this.remove(row);
+    await this.removeEach(await this.repository.expired(now));
   }
 
   /** Folders and files that no row points to and that are old: the files follow the rows. */
@@ -680,10 +730,6 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
     };
   }
 
-  exportFor(userId: string) {
-    return this.repository.exportFor(userId);
-  }
-
   // ---- The team ------------------------------------------------------------------------------------
 
   async heldList() {
@@ -726,16 +772,17 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
     });
   }
 
-  /** The team's delete: the recording and its files, whoever holds it. */
+  /** The team's delete of a held recording: logged first (503 when the log fails), then the row and its files. */
   async deleteHeld(actor: AuthUser, id: string): Promise<void> {
     const row = UUID.test(id) ? await this.repository.byId(id) : null;
-    if (!row || row.status === 'RECORDING') throw notFound();
-    await this.remove(row);
-    await this.activity.record(actor, {
+    // Only a held recording is the team's to delete; the others are the host's, or expire.
+    if (!row?.heldAt || row.status === 'RECORDING') throw notFound();
+    await this.activity.recordRequired(actor, {
       action: 'swipe.live_recording_deleted',
       targetId: row.id,
       targetLabel: row.streamId,
     });
+    await this.remove(row, true);
   }
 
   /** A report of a Live was dismissed: the hold goes when no other serious report of it is open. */

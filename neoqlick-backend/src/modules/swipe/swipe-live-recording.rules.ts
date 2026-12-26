@@ -50,12 +50,12 @@ export const LIVE_REC_STOP_GB = 20;
 export const LIVE_REC_ALERT_GB = 60;
 /** The wait between two asks of an egress for one Live. */
 export const LIVE_REC_ASK_WAIT_MS = 30_000;
-/** How long the ask may take: a full recorder does not refuse, it hangs. */
-export const LIVE_REC_ASK_TIMEOUT_S = 4;
 /** Asks without a recorder seen. */
 export const LIVE_REC_ASKS_MAX = 10;
 /** The camera alone is enough once the host's current session has been in the room this long (sweep). */
 export const LIVE_REC_CAMERA_ONLY_MS = 30_000;
+/** A recording whose join failed or had no disk is left out of the queue this long. */
+export const LIVE_REC_JOIN_RETRY_MS = 60 * 60 * 1000;
 /** The join starts no sooner than this after the end. */
 export const LIVE_REC_JOIN_DELAY_MS = 15_000;
 /** A recording is kept this long after its Live ends. */
@@ -182,8 +182,6 @@ export function orderPieces(names: readonly string[]): { name: string; lastOfEgr
 
 /** 5 minutes and 1 more for each GB of pieces. */
 export const joinTimeoutMs = (bytes: number): number => 5 * 60_000 + Math.ceil(bytes / GB) * 60_000;
-
-export const expiresAt = (endedAt: Date): Date => new Date(endedAt.getTime() + LIVE_REC_KEEP_MS);
 
 /** The text of the concat list for ffmpeg: one line for each file, quotes escaped. */
 export const concatList = (paths: readonly string[]): string =>
