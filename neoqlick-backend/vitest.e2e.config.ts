@@ -47,6 +47,10 @@ export default defineConfig({
       TEAM_NOTIFY_TO: env('LEADS_NOTIFY_TO', 'hello@neoqlick.com'),
       UPLOADS_DIR: env('UPLOADS_DIR', join(tmpdir(), `neoqlick-e2e-uploads-${run}`)),
       SWIPE_UPLOADS_DIR: env('SWIPE_UPLOADS_DIR', join(tmpdir(), `neoqlick-e2e-swipe-${run}`)),
+      LIVE_RECORDINGS_DIR: env(
+        'LIVE_RECORDINGS_DIR',
+        join(tmpdir(), `neoqlick-e2e-recordings-${run}`),
+      ),
       SAFETY_UPLOADS_DIR: env('SAFETY_UPLOADS_DIR', join(tmpdir(), `neoqlick-e2e-safety-${run}`)),
       CRUISING_UPLOADS_DIR: env(
         'CRUISING_UPLOADS_DIR',

@@ -1,8 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, rm, stat, truncate, utimes, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readdir, rm, stat, truncate, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -37,7 +36,10 @@ const hoisted = vi.hoisted(() => {
   process.env.LIVEKIT_API_SECRET = 'e2e-room-secret-e2e-room-secret-ok';
   process.env.SFU_IDENTITY_KEY = 'e2e-sfu-identity-key-e2e-sfu-identity-key';
   process.env.SFU_BUDGET_UNITS = '200';
-  return { dir: '' };
+  // Here and not in `beforeAll`: the configuration is read when the module is imported.
+  const dir = `${process.env.RUNNER_TEMP ?? process.env.TEMP ?? '/tmp'}/neoqlick-rec-e2e-${process.pid}-${Date.now()}`;
+  process.env.LIVE_RECORDINGS_DIR = dir;
+  return { dir };
 });
 
 type Member = { id: string; nickname: string; email: string; auth: { Authorization: string } };
@@ -62,7 +64,7 @@ describe('Recorded Lives (e2e)', () => {
   let prisma: PrismaService;
   let jwt: JwtService;
   let seq = 0;
-  let dir = '';
+  const dir = join(hoisted.dir);
 
   const rooms = {
     createRoom: vi.fn(),
@@ -164,9 +166,7 @@ describe('Recorded Lives (e2e)', () => {
   }
 
   beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'neoqlick-rec-e2e-'));
-    hoisted.dir = dir;
-    process.env.LIVE_RECORDINGS_DIR = dir;
+    await mkdir(dir, { recursive: true });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(LIVEKIT_ROOMS)
       .useValue(rooms)
