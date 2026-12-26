@@ -26,6 +26,11 @@ export const startLiveSchema = z
     sfu: z.boolean().default(false),
     /** A practice: a room only the host is in, on the SFU. An old page never sends it. */
     practice: z.boolean().default(false),
+    /**
+     * The page shows, at this moment, the sentence that says the Live is recorded. A missing value is no:
+     * an older page records nothing. Ignored for a practice (`go` takes it).
+     */
+    record: z.boolean().default(false),
   })
   .superRefine((value, context) => {
     if (!value.practice) {
@@ -48,6 +53,8 @@ export type StartLiveInput = z.infer<typeof startLiveSchema>;
 export const goLiveSchema = z.strictObject({
   consent: z.literal(true),
   ackScreenshots: z.literal(true),
+  /** As on the start: a practice that goes on air is recorded only if the page says so. */
+  record: z.boolean().default(false),
 });
 export type GoLiveInput = z.infer<typeof goLiveSchema>;
 

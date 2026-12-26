@@ -45,9 +45,11 @@ function database(
           ? 'release'
           : sql.startsWith('ROLLBACK')
             ? 'rollback'
-            : sql.includes('watchers')
-              ? 'tally'
-              : 'counts';
+            : sql.includes('swipe_live_recordings') || sql.includes('SET recording')
+              ? 'recording'
+              : sql.includes('watchers')
+                ? 'tally'
+                : 'counts';
       log.push(name);
       if (options.failing?.has(name)) throw new Error('summary write failed');
       return 1;
@@ -286,6 +288,10 @@ describe("endLive: decided under the row's lock, never read again", () => {
       'update',
       'close guests',
       'savepoint',
+      'recording',
+      'recording',
+      'release',
+      'savepoint',
       'tally',
       'release',
     ]);
@@ -309,12 +315,24 @@ describe("endLive: decided under the row's lock, never read again", () => {
       'update',
       'close guests',
       'savepoint',
+      'recording',
+      'recording',
+      'release',
+      'savepoint',
       'tally',
       'release',
       'savepoint',
       'counts',
       'release',
     ]);
+  });
+
+  it('a recording that cannot be closed leaves the Live ended and the tally written', async () => {
+    const t = database({ row: row({}), failing: new Set(['recording']) });
+    const ended = await t.repository.endLive(ID, { ...write, counts: { hearts: 4, comments: 1 } });
+    expect(ended).toMatchObject({ id: ID, practice: false, counted: true });
+    expect(t.log).toContain('rollback');
+    expect(t.log).toContain('tally');
   });
 
   it('a tally that fails leaves the Live ended and says the counters were not kept', async () => {
@@ -328,7 +346,7 @@ describe("endLive: decided under the row's lock, never read again", () => {
       expect(t.log).toContain('update');
       expect(t.log).toContain('rollback');
       // The tally's own failure does not stop the counters from being tried, and the other way round.
-      expect(t.log.filter((entry) => entry === 'savepoint')).toHaveLength(2);
+      expect(t.log.filter((entry) => entry === 'savepoint')).toHaveLength(3);
     }
     const lost = database({ row: row({}), failing: new Set(['counts']) });
     expect(

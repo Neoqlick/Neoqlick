@@ -43,6 +43,7 @@ import {
   type LiveRowWithHost,
   type LiveTranscriptLine,
 } from './swipe-live.repository.js';
+import { SwipeLiveRecordingService } from './swipe-live-recording.service.js';
 import type { StartLiveInput } from './swipe-live.schemas.js';
 import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
 import { SFU_SILENCE_MS } from './swipe-live-sfu.rules.js';
@@ -76,13 +77,16 @@ export interface LiveCardView {
   share: true;
   /** A practice (nobody else sees it): only the host's own card has it, and `go` takes it away. */
   practice?: true;
+  /** Only in the host's own card: the Live is recorded to their archive, and it is happening now. */
+  record?: boolean;
+  recording?: boolean;
 }
 
 /** The Lives list: the cards, and what this API can do for the page. */
 export interface LiveListView {
   items: LiveCardView[];
   /** A page that does not read this draws no "Practice" and no card or "Schedule a Live". */
-  can: { practice: true; schedule: true };
+  can: { practice: true; schedule: true; record: boolean };
 }
 
 /** What a chat's card says of a shared Live to the person who reads it (the states are in `swipe-live-share.rules.ts`). */
@@ -181,6 +185,8 @@ export interface LiveRoomHooks {
   hostLive: (streamId: string) => void;
   /** Closes the room with `ended`; what it held, or null when there was no room. */
   forceEnd: (streamId: string, reason: string) => ClosedRoomInfo | null;
+  /** The recording of the Live started or stopped: every socket of protocol 5 or more is told. */
+  recordingChanged: (streamId: string, on: boolean) => void;
   /** What the room counted and has not written, taken: its counters go back to zero. */
   takeCounts: (streamId: string) => LiveCounts;
   /** Gives counts back to the room; false when there is no room. */
@@ -271,6 +277,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly events: AdultEvents,
     private readonly sfu: SwipeLiveSfuService,
     private readonly guests: SwipeLiveGuestService,
+    private readonly recordings: SwipeLiveRecordingService,
   ) {}
 
   registerRoomHooks(hooks: LiveRoomHooks): void {
@@ -278,6 +285,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   onApplicationBootstrap(): void {
+    // The room is told when the recording starts or stops (a page of protocol 5 or more).
+    this.recordings.onChange((streamId, on) => this.hooks?.recordingChanged(streamId, on));
     this.subs.push(
       this.events.standing.subscribe((event) => {
         void this.onStanding(event);
@@ -833,7 +842,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       if (a.fromMatch !== b.fromMatch) return a.fromMatch ? -1 : 1;
       return b.viewerCount - a.viewerCount;
     });
-    return { items: cards, can: { practice: true, schedule: true } };
+    return {
+      items: cards,
+      can: { practice: true, schedule: true, record: await this.recordings.canRecord() },
+    };
   }
 
   async getOne(user: AuthUser, id: string, now = new Date()): Promise<LiveCardView> {
@@ -843,7 +855,24 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if (!stream) throw notFound();
     const { visible, fromMatch } = await this.visibleTo(user.id, stream, now);
     if (!visible) throw notFound();
-    return toCard(stream, user.id, fromMatch);
+    return this.withRecording(toCard(stream, user.id, fromMatch));
+  }
+
+  /** The host's own card says whether the Live is recorded and whether it is happening now. */
+  private async withRecording(card: LiveCardView): Promise<LiveCardView> {
+    if (!card.mine) return card;
+    const flags = await this.recordings.flags(card.id);
+    return flags ? { ...card, ...flags } : card;
+  }
+
+  /** A report of a Live was dismissed: its recording is released unless another serious report holds it. */
+  afterReportDismissed(snapshot: unknown): Promise<void> {
+    return this.recordings.afterDismissal(snapshot);
+  }
+
+  /** What `ready` says to a page of protocol 5: a row exists, and the recorder is working now. */
+  recordingOf(streamId: string): Promise<{ record: boolean; recording: boolean } | null> {
+    return this.recordings.flags(streamId);
   }
 
   /** Live media is relay-only: in production there is no Live without TURN. */
@@ -863,7 +892,11 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     return { iceServers: servers, iceTransportPolicy: 'all' };
   }
 
-  async start(user: AuthUser, input: StartLiveInput, now = new Date()): Promise<LiveCardView> {
+  async start(
+    user: AuthUser,
+    input: Omit<StartLiveInput, 'record'> & { record?: boolean },
+    now = new Date(),
+  ): Promise<LiveCardView> {
     // K1: a Live that asks for the SFU needs it (it has its own TURN); the mesh needs ours.
     if (input.sfu) this.sfu.assertAvailable();
     else this.iceConfig(user.id, now);
@@ -886,6 +919,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         audience: input.audience,
         sfu: input.sfu,
         practice: input.practice,
+        // A practice is never recorded; the others only when the page asked, the disk and the folder allow.
+        record: !input.practice && input.sfu && (await this.recordings.plan(input.record === true)),
       },
       now,
     );
@@ -927,7 +962,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       if (input.practice) await this.closeStreamRoom(result.stream.id, 'replaced', true);
       throw notFound();
     }
-    return toCard(loaded, user.id, false);
+    return this.withRecording(toCard(loaded, user.id, false));
   }
 
   /**
@@ -935,13 +970,23 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
    * held case under the lock), the one write is conditional on the practice, and the camera, the room
    * and the media are never restarted. Idempotent: a Live that is theirs already answers with its card.
    */
-  async goLive(user: AuthUser, id: string, now = new Date()): Promise<LiveCardView> {
+  async goLive(
+    user: AuthUser,
+    id: string,
+    now = new Date(),
+    wantsRecording = false,
+  ): Promise<LiveCardView> {
     if (!(await this.repository.isHostOf(id, user.id))) throw notFound();
     const state = await this.flash.authorState(user.id, now);
     const problem = publishingProblem(state, now, LIVE_PUBLISHING);
     if (problem) throw problem;
 
-    const result = await this.repository.goLive(id, user.id, now);
+    const result = await this.repository.goLive(
+      id,
+      user.id,
+      now,
+      await this.recordings.plan(wantsRecording),
+    );
     if (!result) throw notFound();
     // Generic on purpose, as for the start.
     if ('held' in result) throw new ForbiddenException('Publishing is not available');
@@ -953,10 +998,12 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         this.sfu.announceOnAir(id, now);
       }
       this.hooks?.hostLive(id);
+      // The host may be on air already: the recorder is asked for now, not at the next sweep.
+      if (result.recorded) void this.recordings.syncRecording(id);
     }
     const loaded = await this.repository.findActiveById(id, user.id);
     if (!loaded) throw notFound();
-    return toCard(loaded, user.id, false);
+    return this.withRecording(toCard(loaded, user.id, false));
   }
 
   /**

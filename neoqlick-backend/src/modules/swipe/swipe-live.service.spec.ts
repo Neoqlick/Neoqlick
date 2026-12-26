@@ -12,6 +12,7 @@ import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.j
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
 import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import type { SwipeLiveRecordingService } from './swipe-live-recording.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 
 /** The SFU is not involved in the mesh rules these specs cover. */
@@ -75,6 +76,13 @@ function setup() {
       blockedWithGuest: vi.fn(async () => false),
       beforeTicket: vi.fn(async () => null),
     } as unknown as SwipeLiveGuestService,
+    {
+      onChange: vi.fn(),
+      plan: vi.fn(async () => false),
+      canRecord: vi.fn(async () => false),
+      flags: vi.fn(async () => null),
+      syncRecording: vi.fn(),
+    } as unknown as SwipeLiveRecordingService,
   );
   const hooks = {
     forceEnd: vi.fn(() => null),
@@ -90,6 +98,7 @@ function setup() {
     rooms: vi.fn(() => [] as ReturnType<LiveRoomHooks['rooms']>),
     dropViewers: vi.fn(),
     hostLive: vi.fn(),
+    recordingChanged: vi.fn(),
   };
   service.registerRoomHooks(hooks as LiveRoomHooks);
   return { service, repository, hooks, events, sfu };
@@ -581,6 +590,13 @@ function budgetSetup(budget: number) {
       blockedWithGuest: vi.fn(async () => false),
       beforeTicket: vi.fn(async () => null),
     } as unknown as SwipeLiveGuestService,
+    {
+      onChange: vi.fn(),
+      plan: vi.fn(async () => false),
+      canRecord: vi.fn(async () => false),
+      flags: vi.fn(async () => null),
+      syncRecording: vi.fn(),
+    } as unknown as SwipeLiveRecordingService,
   );
   service.registerRoomHooks(t.hooks as LiveRoomHooks);
   return { service, hooks: t.hooks, sfu };

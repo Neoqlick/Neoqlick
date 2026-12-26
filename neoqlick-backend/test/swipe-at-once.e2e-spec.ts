@@ -535,6 +535,7 @@ describe('Swipe: photos published at once (e2e)', () => {
         'Now lines',
         'Appeals',
         'Held cases',
+        'Held Live recordings',
       ]);
       const before = await h.repository.newestPendingAt();
       const owner = await h.member('dg');

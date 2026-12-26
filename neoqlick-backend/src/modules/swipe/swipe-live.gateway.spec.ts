@@ -84,6 +84,9 @@ function setup() {
     kickFromSfu: vi.fn(async () => undefined),
     commentsOn: vi.fn<(streamId: string) => Promise<boolean | null>>(async () => true),
     isPractice: vi.fn<(streamId: string) => Promise<boolean>>(async () => false),
+    recordingOf: vi.fn(
+      async (_streamId: string) => null as { record: boolean; recording: boolean } | null,
+    ),
     storeCommentsOn: vi.fn(async () => undefined),
     moderatorsOf: vi.fn<(streamId: string, sfu: boolean) => Promise<string[]>>(async () => []),
     nameModerator: vi.fn<(streamId: string, userId: string) => Promise<boolean>>(async () => true),
@@ -1674,11 +1677,11 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
     vi.restoreAllMocks();
   });
 
-  it('P1 a page of protocol 4 is answered with v 4 and the room of this delivery; 5 is 4', async () => {
+  it('P1 a page of protocol 4 is answered with v 4 and the room of this delivery; a newer page is answered with the newest', async () => {
     const t = setup();
     const host = await host4(t);
     const viewer = await viewer4(t, 'a');
-    const newer = await viewer4(t, 'b', 5);
+    const newer = await viewer4(t, 'b', 6);
     expect(host.of('ready')[0]).toMatchObject({
       v: 4,
       asking: true,
@@ -1690,7 +1693,7 @@ describe('SwipeLiveGateway: protocol 4 (questions and moderators)', () => {
       shown: null,
       moderator: false,
     });
-    expect(newer.of('ready')[0]).toMatchObject({ v: 4 });
+    expect(newer.of('ready')[0]).toMatchObject({ v: 5 });
   });
 
   it('P2 a mixed room of version 1 to 4: nothing new reaches a socket of 1, 2 or 3', async () => {
@@ -2884,5 +2887,122 @@ describe('SwipeLiveGateway: the counters of the summary', () => {
     expect(t.hooks().takeCounts(STREAM)).toEqual(none);
     await vi.advanceTimersByTimeAsync(31_000);
     expect(t.live.writeCounts).not.toHaveBeenCalled();
+  });
+});
+
+describe('SwipeLiveGateway: protocol 5 (the recording)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('a page below 5 that meets a recorded Live is told RELOAD and closed with 4010', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: false });
+    for (const v of [1, 2, 3, 4]) {
+      const viewer = await viewer4(t, `old${v}`, v);
+      expect(errors(viewer)).toEqual(['RELOAD']);
+      expect(viewer.closedWith).toBe(4010);
+      expect(viewer.of('ready')).toEqual([]);
+    }
+    const host = await host4(t);
+    expect(errors(host)).toEqual(['RELOAD']);
+    expect(host.closedWith).toBe(4010);
+  });
+
+  it('a page below 5 enters a Live that is not recorded as always', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: false, recording: false });
+    const viewer = await viewer4(t, 'a');
+    expect(errors(viewer)).toEqual([]);
+    expect(viewer.closedWith).toBeNull();
+    expect(viewer.of('ready')[0]).not.toHaveProperty('record');
+    expect(viewer.of('ready')[0]).not.toHaveProperty('recording');
+  });
+
+  it('ready says record and recording to a page of 5, to the host and to a viewer', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: true });
+    const host = await host4(t, 5);
+    const viewer = await viewer4(t, 'a', 5);
+    expect(host.of('ready')[0]).toMatchObject({ v: 5, record: true, recording: true });
+    expect(viewer.of('ready')[0]).toMatchObject({ v: 5, record: true, recording: true });
+  });
+
+  it('a Live that has no row says false and false to a page of 5', async () => {
+    const t = setup();
+    const viewer = await viewer4(t, 'a', 5);
+    expect(viewer.of('ready')[0]).toMatchObject({ record: false, recording: false });
+  });
+
+  it('recording { on } goes to every socket of 5 and to none below', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: false, recording: false });
+    const host = await host4(t, 5);
+    const v5 = await viewer4(t, 'a', 5);
+    const v4 = await viewer4(t, 'b', 4);
+    t.hooks().recordingChanged(STREAM, true);
+    t.hooks().recordingChanged(STREAM, false);
+    expect(host.of('recording').map((m) => m.on)).toEqual([true, false]);
+    expect(v5.of('recording').map((m) => m.on)).toEqual([true, false]);
+    expect(v4.of('recording')).toEqual([]);
+    expect(() => t.hooks().recordingChanged('no-such-live', true)).not.toThrow();
+  });
+
+  it('a change that comes while the blocks are being read is in the ready, and nothing is read again', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: false });
+    await host4(t, 5);
+    const pending: ((value: Set<string>) => void)[] = [];
+    t.live.blockedAmong.mockImplementation(
+      () => new Promise<Set<string>>((resolve) => pending.push(resolve)),
+    );
+    const viewer = await viewer4(t, 'late', 5);
+    expect(viewer.of('ready')).toHaveLength(0);
+    t.hooks().recordingChanged(STREAM, true);
+    pending.forEach((resolve) => resolve(new Set()));
+    await flush();
+    expect(viewer.of('ready')[0]).toMatchObject({ record: true, recording: true });
+    // One read for the socket, made before the room's checks: nothing awaits after the last of them.
+    expect(t.live.recordingOf).toHaveBeenCalledTimes(2);
+  });
+
+  it('a room that was told recording false says so even if the read said true', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: true });
+    await host4(t, 5);
+    t.hooks().recordingChanged(STREAM, false);
+    const viewer = await viewer4(t, 'a', 5);
+    expect(viewer.of('ready')[0]).toMatchObject({ record: true, recording: false });
+  });
+
+  it('each socket reads the recording once, before the checks', async () => {
+    const t = setup();
+    t.live.recordingOf.mockResolvedValue({ record: true, recording: true });
+    await host4(t, 5);
+    const calls: number[] = [];
+    t.live.recordingOf.mockImplementation(async () => {
+      calls.push(1);
+      return { record: true, recording: true };
+    });
+    await viewer4(t, 'a', 5);
+    // The one read of each socket is the first thing after the ticket: no second one follows the checks.
+    expect(calls).toHaveLength(1);
+    const host2 = await t.connect(
+      {
+        userId: 'other-host',
+        hostId: 'other-host',
+        role: 'host',
+        nickname: 'h2',
+        sfu: true,
+        streamId: 'other-stream',
+      },
+      5,
+    );
+    expect(calls).toHaveLength(2);
+    expect(host2.of('ready')).toHaveLength(1);
   });
 });

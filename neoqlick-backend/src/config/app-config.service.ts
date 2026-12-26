@@ -244,6 +244,11 @@ export class AppConfigService {
     return this.get('UPLOADS_DIR');
   }
 
+  /** Where the recordings of Lives live (a volume shared with the recorder). */
+  get liveRecordingsDir(): string {
+    return this.get('LIVE_RECORDINGS_DIR');
+  }
+
   get swipeUploadsDir(): string {
     return this.get('SWIPE_UPLOADS_DIR');
   }

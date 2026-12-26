@@ -165,6 +165,7 @@ export class AccountRepository {
       swipeLiveModerator,
       swipeLiveSchedules,
       swipeLiveReminders,
+      swipeLiveRecordings,
       swipeArchive,
       swipeHighlights,
       centreEntries,
@@ -618,6 +619,21 @@ export class AccountRepository {
         orderBy: [{ createdAt: 'asc' }, { scheduleId: 'asc' }],
         select: { createdAt: true, schedule: { select: { startsAt: true } } },
       }),
+      // The recordings of their own Lives that they keep: dates, length, size and expiry; never the file.
+      p.swipeLiveRecording.findMany({
+        // A held one is left out, as a held Flash is: the person is not shown what the team holds.
+        where: { hostId: userId, deletedAt: null, heldAt: null },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          streamId: true,
+          createdAt: true,
+          endedAt: true,
+          durationS: true,
+          sizeBytes: true,
+          expiresAt: true,
+        },
+      }),
       // The archive: the person's own ended Flashes they keep, never a file or another
       // person's id, with the names of the Destacados each is in.
       p.swipeFlash.findMany({
@@ -775,6 +791,7 @@ export class AccountRepository {
         swipeLiveModerator.length > 0 ||
         swipeLiveSchedules.length > 0 ||
         swipeLiveReminders.length > 0 ||
+        swipeLiveRecordings.length > 0 ||
         swipeArchive.length > 0 ||
         swipeHighlights.length > 0
           ? {
@@ -814,6 +831,15 @@ export class AccountRepository {
               liveReminders: swipeLiveReminders.map((row) => ({
                 askedAt: row.createdAt,
                 startsAt: row.schedule.startsAt,
+              })),
+              liveRecordings: swipeLiveRecordings.map((row) => ({
+                id: row.id,
+                liveId: row.streamId,
+                startedAt: row.createdAt,
+                endedAt: row.endedAt,
+                durationS: row.durationS,
+                sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
+                expiresAt: row.expiresAt,
               })),
               archive: swipeArchive.map(
                 ({

@@ -64,6 +64,26 @@ jobs:
             grep -q "$v" "$RUNNER_TEMP/missing.log"
           done
 
+      # The recorder of Lives: pinned image, the limits it was measured with, both networks, SIGINT (a
+      # SIGTERM loses the piece in progress), never coturn, and the recordings' volume shared with the API
+      # and left out of the backups.
+      - name: The recorder's Compose service
+        run: |
+          c="$(docker compose --env-file "$RUNNER_TEMP/ci.env" -f docker-compose.prod.yml config --format json)"
+          check() { printf '%s\n' "$c" | jq -e "$1" > /dev/null || { echo "::error::$2"; exit 1; }; }
+          check '.services.egress.image == "livekit/egress:v1.16.0"' 'egress is not pinned to livekit/egress:v1.16.0'
+          check '.services.egress.stop_signal == "SIGINT"' 'egress must stop with SIGINT'
+          check '.services.egress.user == "1001:0"' 'egress must run as 1001:0'
+          check '.services.egress.cap_drop == ["ALL"]' 'egress must drop every capability'
+          check '.services.egress.security_opt == ["no-new-privileges:true"]' 'egress must have no-new-privileges'
+          check '(.services.egress.networks | keys | sort) == ["live", "sfu"]' 'egress must be on live and sfu only'
+          check '(.services.egress.extra_hosts | tostring) | test("turn.neoqlick.com.*127.0.0.1")' 'egress must never reach coturn'
+          check '(.services.egress.ports // []) == []' 'egress must publish no port'
+          check '[.services.egress.volumes[] | select(.source == "live-recordings" and .target == "/out")] | length == 1' 'egress must mount live-recordings on /out'
+          check '[.services.api.volumes[] | select(.source == "live-recordings" and .target == "/app/live-recordings")] | length == 1' 'api must mount live-recordings'
+          check '[.services.backup.volumes[]? | select(.source == "live-recordings")] | length == 0' 'the backups must not take live-recordings'
+          check '.services.api.depends_on | has("egress") | not' 'api must not wait for egress'
+
       - name: Shellcheck the deploy scripts
         run: |
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 \

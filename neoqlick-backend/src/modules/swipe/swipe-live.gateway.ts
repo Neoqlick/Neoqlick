@@ -35,7 +35,12 @@ import {
 import { liveWsClientMessageSchema, type LiveWsClientMessage } from './swipe-live.schemas.js';
 import { LIVE_STAGE_PROTOCOL_VERSION } from './swipe-live-guest.rules.js';
 import { SwipeLiveHiddenWordsService } from './swipe-live-hidden-words.service.js';
-import { LIVE_ROOM_PROTOCOL_VERSION, LiveQuestions } from './swipe-live-room.rules.js';
+import {
+  LIVE_RECORD_PROTOCOL_VERSION,
+  LIVE_RELOAD_CLOSE,
+  LIVE_ROOM_PROTOCOL_VERSION,
+  LiveQuestions,
+} from './swipe-live-room.rules.js';
 import { errorKind, SwipeLiveRoomService } from './swipe-live-room.service.js';
 import {
   isGuestMessage,
@@ -115,6 +120,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   onApplicationBootstrap(): void {
     this.live.registerRoomHooks({
       forceEnd: (streamId, reason) => this.forceEndRoom(streamId, reason),
+      recordingChanged: (streamId, on) => this.recordingChanged(streamId, on),
       takeCounts: (streamId) => this.takeCounts(this.rooms.get(streamId)),
       returnCounts: (streamId, counts) => this.returnCounts(this.rooms.get(streamId), counts),
       handleBlock: (a, b) => this.handleBlock(a, b),
@@ -228,6 +234,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       v2: false,
       v3: false,
       v4: false,
+      v5: false,
       admitted: false,
     };
     this.connections.add(conn);
@@ -383,6 +390,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     const v2 = version >= LIVE_PROTOCOL_VERSION;
     const v3 = version >= LIVE_STAGE_PROTOCOL_VERSION;
     const v4 = version >= LIVE_ROOM_PROTOCOL_VERSION;
+    const v5 = version >= LIVE_RECORD_PROTOCOL_VERSION;
 
     try {
       const payload = this.live.redeemTicket(ticketToken);
@@ -410,6 +418,21 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       const onCamera: OpenGuest[] = payload.sfu ? await this.stage.preload(payload.streamId) : [];
       if (conn.socket.readyState !== WebSocket.OPEN) return;
       // Nothing awaits between this check and the room below: a Live closed a moment ago stays closed.
+      if (this.live.wasClosed(payload.streamId)) {
+        this.send(conn, { type: 'ended', reason: 'ended' });
+        conn.socket.close(1000, 'Stream ended');
+        return;
+      }
+
+      // A recorded Live is entered only by a page that can say so: an older one would read "nothing is
+      // recorded" there. It is told to reload (4010), tries again with its waits and ends at "not available".
+      const recorded = await this.live.recordingOf(payload.streamId);
+      if (conn.socket.readyState !== WebSocket.OPEN) return;
+      if (recorded?.record && !v5) {
+        this.send(conn, { type: 'error', code: 'RELOAD' });
+        conn.socket.close(LIVE_RELOAD_CLOSE, 'Reload the page');
+        return;
+      }
       if (this.live.wasClosed(payload.streamId)) {
         this.send(conn, { type: 'ended', reason: 'ended' });
         conn.socket.close(1000, 'Stream ended');
@@ -490,6 +513,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         conn.v2 = v2;
         conn.v3 = v3;
         conn.v4 = v4;
+        conn.v5 = v5;
 
         // Read after the host is in the room: a `go` that comes later tells this socket itself
         // (`live`), and one that came before is already in the row, so a `ready` never brings back
@@ -518,6 +542,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           ...(v2 ? this.roomState(room, conn) : {}),
           ...(v3 ? this.stage.readyFor(view, this.personOf(room, conn), onCamera) : {}),
           ...(v4 ? { ...this.room.readyFor(room, conn, onCamera), practice } : {}),
+          ...(v5 ? this.recordedState(recorded, room) : {}),
         });
         if (v3) this.refreshStage(view, this.personOf(room, conn), onCamera);
         // After a restart of the API the stored count is the one from before.
@@ -571,6 +596,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       conn.v2 = v2;
       conn.v3 = v3;
       conn.v4 = v4;
+      conn.v5 = v5;
       // The first admission of this person to this Live: for an SFU Live the attendance row was
       // created with the ticket, for a mesh Live they are not among the room's attendees yet.
       const firstJoin = payload.sfu
@@ -610,6 +636,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         ...(v2 ? this.roomState(room, conn) : {}),
         ...(v3 ? this.stage.readyFor(view, this.personOf(room, conn), onCamera) : {}),
         ...(v4 ? this.room.readyFor(room, conn, onCamera) : {}),
+        ...(v5 ? this.recordedState(recorded, room) : {}),
       });
       if (v3) this.refreshStage(view, this.personOf(room, conn), onCamera);
       if (firstJoin)
@@ -778,14 +805,38 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
+  /** `record` and `recording` of `ready` (protocol 5): false and false for a Live that is not recorded. */
+  private recordedState(
+    recorded: { record: boolean; recording: boolean } | null,
+    room: LiveRoom,
+  ): Record<string, unknown> {
+    // A change that came while the room's checks awaited is newer than the read made before them.
+    return {
+      record: (recorded?.record ?? false) || room.recording !== undefined,
+      recording: room.recording ?? recorded?.recording ?? false,
+    };
+  }
+
+  /** The recorder came or went: every socket of protocol 5 or more hears it, in both directions. */
+  private recordingChanged(streamId: string, on: boolean): void {
+    const room = this.rooms.get(streamId);
+    if (!room) return;
+    room.recording = on;
+    for (const to of this.recipients(room)) {
+      if (to.v5) this.send(to, { type: 'recording', on });
+    }
+  }
+
   /** What `ready` adds for a page of protocol 2: the version, the pin (as this person may see it), the switch. */
   private roomState(room: LiveRoom, to: LiveConnection): Record<string, unknown> {
     return {
-      v: to.v4
-        ? LIVE_ROOM_PROTOCOL_VERSION
-        : to.v3
-          ? LIVE_STAGE_PROTOCOL_VERSION
-          : LIVE_PROTOCOL_VERSION,
+      v: to.v5
+        ? LIVE_RECORD_PROTOCOL_VERSION
+        : to.v4
+          ? LIVE_ROOM_PROTOCOL_VERSION
+          : to.v3
+            ? LIVE_STAGE_PROTOCOL_VERSION
+            : LIVE_PROTOCOL_VERSION,
       pinned: this.pinnedFor(room, to),
       commentsOn: room.commentsOn,
     };

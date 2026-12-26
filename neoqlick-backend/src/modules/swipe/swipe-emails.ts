@@ -574,3 +574,34 @@ export function swipeWatchdogEmail(to: string, lines: string[], urls: TeamEmailU
     ),
   };
 }
+
+/** The team's daily warning that the disk of the recordings of Lives is filling up. */
+export function swipeRecordingsDiskEmail(
+  to: string,
+  facts: { freeGb: number; folderGb: number; recording: number; held: number },
+  urls: TeamEmailUrls,
+): MailMessage {
+  return {
+    to,
+    subject: 'Swipe Live recordings: the disk is filling up',
+    ...renderEmail(
+      {
+        locale: 'en',
+        preheader: 'The free space is under the alert level.',
+        title: 'The disk of the Live recordings',
+        intro: [
+          'The free space is under the alert level. Recordings stop being made under 30 GB and are stopped under 20 GB.',
+        ],
+        details: [
+          ['Free space', `${facts.freeGb.toFixed(1)} GB`],
+          ['Size of the recordings', `${facts.folderGb.toFixed(1)} GB`],
+          ['Recordings on air', String(facts.recording)],
+          ['Held recordings still pending', String(facts.held)],
+        ],
+        button: { label: 'Open Swipe moderation', url: `${urls.adminUrl}/es/swipe` },
+        signoff: [],
+      },
+      urls.siteUrl,
+    ),
+  };
+}

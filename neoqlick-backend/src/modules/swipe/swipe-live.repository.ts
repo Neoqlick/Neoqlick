@@ -23,6 +23,12 @@ import {
 } from './swipe-live.rules.js';
 import { SCHEDULE_LINK_WINDOW_MS } from './swipe-live-schedule.rules.js';
 import { closeGuestsForEnd, guestsForSnapshot } from './swipe-live-guest.repository.js';
+import {
+  closeRecordingForEnd,
+  createRecordingRow,
+  holdRecordingForReport,
+} from './swipe-live-recording.repository.js';
+import { holdsRecording } from './swipe-live-recording.rules.js';
 import { notSuspended } from './swipe.repository.js';
 
 export interface LiveTranscriptLine {
@@ -125,7 +131,7 @@ const summaryLogger = new Logger('SwipeLiveSummary');
  */
 async function guarded(
   tx: Prisma.TransactionClient,
-  what: 'people and matches' | 'hearts and comments',
+  what: 'people and matches' | 'hearts and comments' | 'recording',
   write: () => Promise<unknown>,
 ): Promise<boolean> {
   await tx.$executeRaw`SAVEPOINT live_summary`;
@@ -274,10 +280,14 @@ export class SwipeLiveRepository {
       audience: SwipeFlashAudience;
       sfu?: boolean;
       practice?: boolean;
+      /** The Live is recorded (the caller checked the disk and the folder); never for a practice. */
+      record?: boolean;
     },
     now: Date,
   ): Promise<
-    { stream: SwipeLiveStream; replaced: string | null } | { active: true } | { held: true }
+    | { stream: SwipeLiveStream; replaced: string | null; recorded: boolean }
+    | { active: true }
+    | { held: true }
   > {
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
@@ -317,7 +327,12 @@ export class SwipeLiveRepository {
             ...(input.sfu ? { sfuRoom: id, sfuPhase: 'STARTING', sfuPhaseAt: now } : {}),
           },
         });
-        return { stream, replaced: gone[0]?.id ?? null };
+        // The row of the recording is made with the Live, or not at all (five at once at most).
+        const recorded =
+          input.record === true && !input.practice
+            ? await createRecordingRow(tx, { streamId: id, hostId: input.hostId, now })
+            : false;
+        return { stream, replaced: gone[0]?.id ?? null, recorded };
       }),
     );
   }
@@ -331,14 +346,17 @@ export class SwipeLiveRepository {
     id: string,
     hostId: string,
     now: Date,
-  ): Promise<{ stream: SwipeLiveStream; already: boolean } | { held: true } | null> {
+    record = false,
+  ): Promise<
+    { stream: SwipeLiveStream; already: boolean; recorded: boolean } | { held: true } | null
+  > {
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${hostId}::uuid FOR KEY SHARE`;
         await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${hostId}::uuid FOR UPDATE`;
         const row = await tx.swipeLiveStream.findFirst({ where: { id, hostId } });
         if (!row) return null;
-        if (row.status === 'LIVE') return { stream: row, already: true };
+        if (row.status === 'LIVE') return { stream: row, already: true, recorded: false };
         if (row.status !== 'PRACTICE') return null;
         if ((await tx.swipeReport.count({ where: nonConsensualEndWhere(hostId) })) > 0) {
           return { held: true as const };
@@ -350,7 +368,10 @@ export class SwipeLiveRepository {
         });
         if (count === 0) return null;
         const stream = await tx.swipeLiveStream.findUnique({ where: { id } });
-        return stream ? { stream, already: false } : null;
+        const recorded = record
+          ? await createRecordingRow(tx, { streamId: id, hostId, now })
+          : false;
+        return stream ? { stream, already: false, recorded } : null;
       }),
     );
   }
@@ -796,6 +817,10 @@ export class SwipeLiveRepository {
         },
       });
       await closeGuestsForEnd(tx, id, write.now);
+      // A failure here leaves the row RECORDING: the minute sweep moves it on, and the Live still ends.
+      await guarded(tx, 'recording', () =>
+        closeRecordingForEnd(tx, id, write.now, write.status === 'ENDED_BY_TEAM'),
+      );
       const counted = await writeEndTally(tx, id, write.now, write.counts ?? NO_COUNTS);
       return { ...summary, practice: false, counted };
     });
@@ -975,6 +1000,11 @@ export class SwipeLiveRepository {
           },
         });
 
+        // A serious report of the Live or its host holds its recording, whatever state it is in (a report of
+        // a comment never does: comments are not in the recording). Not guarded: evidence is not optional.
+        if (holdsRecording(input.reason, Boolean(input.comment))) {
+          await holdRecordingForReport(tx, stream.id, now);
+        }
         let ended = false;
         if (ending) {
           const { count } = await tx.swipeLiveStream.updateMany({
@@ -989,6 +1019,7 @@ export class SwipeLiveRepository {
           ended = count > 0;
           if (ended) {
             await closeGuestsForEnd(tx, stream.id, now);
+            await guarded(tx, 'recording', () => closeRecordingForEnd(tx, stream.id, now, true));
             await writeEndTally(tx, stream.id, now, NO_COUNTS);
           }
         }

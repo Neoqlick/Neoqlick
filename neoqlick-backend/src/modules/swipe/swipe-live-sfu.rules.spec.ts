@@ -425,3 +425,45 @@ describe('decideSfuEvent: a guest on camera (W26 to W28)', () => {
     });
   });
 });
+
+const recorder = (over: Partial<SfuEvent> = {}) =>
+  event({ identity: 'EG_abc', participantKind: 2, ...over });
+
+describe('decideSfuEvent: the recorder and the recording (W31 to W33)', () => {
+  it('W31: a recorder of any kind of event writes nothing and is never a stray', () => {
+    for (const kind of ['participant_joined', 'participant_left', 'track_published'] as const) {
+      const d = decideSfuEvent(stream(), null, true, recorder({ kind }));
+      expect(d).toEqual({ recorder: true, syncRecording: true });
+    }
+  });
+
+  it('W31: a recorder is not told apart by its name: only by its kind', () => {
+    const d = decideSfuEvent(stream(), null, false, event({ identity: 'EG_abc' }));
+    expect(d.recorder).toBeUndefined();
+  });
+
+  it('W32: the end of an egress syncs the recording and writes nothing', () => {
+    const d = decideSfuEvent(stream(), null, true, event({ kind: 'egress_ended', identity: null }));
+    expect(d).toEqual({ syncRecording: true });
+  });
+
+  it('W33: the host joining and the room starting sync the recording; a viewer does not', () => {
+    const host = decideSfuEvent(stream(), null, true, event({ identity: 'h_host' }));
+    expect(host.syncRecording).toBe(true);
+    const started = decideSfuEvent(stream(), null, true, event({ kind: 'room_started' }));
+    expect(started.syncRecording).toBe(true);
+    const viewerJoin = decideSfuEvent(stream(), viewer(), true, event({ identity: 'v_a' }));
+    expect(viewerJoin.syncRecording).toBeUndefined();
+  });
+
+  it('W4: an event ignored as stale or older does not sync', () => {
+    const d = decideSfuEvent(
+      stream({ eventAt: at(50) }),
+      null,
+      true,
+      event({ identity: 'h_host', at: at(10) }),
+    );
+    expect(d.ignored).toBe('stale');
+    expect(d.syncRecording).toBeUndefined();
+  });
+});
