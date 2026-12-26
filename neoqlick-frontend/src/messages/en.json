@@ -2779,7 +2779,6 @@
         "end": "End live",
         "ending": "Ending…",
         "endedTitle": "Your live broadcast has ended",
-        "endedBody": "No video or audio was saved.",
         "viewersHeading": "Viewers ({count})",
         "kick": "Remove",
         "kickBlock": "Remove & block",

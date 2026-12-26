@@ -62,7 +62,7 @@ describe('the page of a Live by its id', () => {
     expect(element.props).toMatchObject({ locale: 'es', summary: SUMMARY });
   });
 
-  it('tells the ended page that the Live was recorded, so that it does not say that nothing was saved', async () => {
+  it('tells the ended page that the Live was recorded, so that it has the button to the archive', async () => {
     getLiveStreamMock.mockRejectedValue(new ApiError(404, { detail: 'gone' }));
     getLiveSummaryMock.mockResolvedValue(SUMMARY);
     listRecordingsMock.mockResolvedValue({

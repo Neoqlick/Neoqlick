@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   daysLeft,
+  forgetRecordChoice,
   LIVE_RECORD_STORAGE_KEY,
   readRecordChoice,
   recordingFileHref,
@@ -12,7 +13,22 @@ import {
   writeRecordChoice,
 } from './live-recording';
 
-beforeEach(() => window.localStorage.clear());
+const BLOCKED = {
+  getItem: () => {
+    throw new Error('denied');
+  },
+  setItem: () => {
+    throw new Error('denied');
+  },
+  removeItem: () => {
+    throw new Error('denied');
+  },
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+  forgetRecordChoice();
+});
 
 describe('which sentence the page shows, and what it sends', () => {
   it.each([
@@ -38,16 +54,41 @@ describe('the host’s choice, kept in this browser', () => {
   });
 
   it('is to record, and says so, in a browser that keeps nothing', () => {
-    const broken = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('denied');
-    });
+    vi.stubGlobal('localStorage', BLOCKED);
+    try {
+      expect(readRecordChoice()).toBe(true);
+      expect(() => writeRecordChoice(false)).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps "Don\'t record" for the page when the browser will not keep it', () => {
+    vi.stubGlobal('localStorage', BLOCKED);
+    try {
+      const changed = vi.fn();
+      subscribeRecordChoice(changed);
+      writeRecordChoice(false);
+      expect(readRecordChoice()).toBe(false);
+      expect(changed).toHaveBeenCalledTimes(1);
+      writeRecordChoice(true);
+      expect(readRecordChoice()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("is the browser's own again once it keeps what it is given", () => {
+    vi.stubGlobal('localStorage', BLOCKED);
+    writeRecordChoice(false);
+    vi.unstubAllGlobals();
+    // The page remembers its own choice; a write that works hands it back to the storage.
+    expect(readRecordChoice()).toBe(false);
+    writeRecordChoice(true);
+    window.localStorage.setItem(LIVE_RECORD_STORAGE_KEY, 'off');
+    expect(readRecordChoice()).toBe(false);
+    window.localStorage.removeItem(LIVE_RECORD_STORAGE_KEY);
     expect(readRecordChoice()).toBe(true);
-    broken.mockRestore();
-    const refusing = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('denied');
-    });
-    expect(() => writeRecordChoice(false)).not.toThrow();
-    refusing.mockRestore();
   });
 
   it('tells a page that listens, in this tab and in another', () => {

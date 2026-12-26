@@ -2215,7 +2215,6 @@
         "end": "Live beenden",
         "ending": "Wird beendet…",
         "endedTitle": "Deine Live-Übertragung ist beendet",
-        "endedBody": "Es wurden weder Video noch Ton gespeichert.",
         "viewersHeading": "Zuschauende ({count})",
         "kick": "Entfernen",
         "kickBlock": "Entfernen und blockieren",

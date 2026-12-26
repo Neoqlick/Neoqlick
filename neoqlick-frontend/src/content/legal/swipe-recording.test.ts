@@ -109,21 +109,22 @@ describe('the recording of Lives in the terms and the privacy policy', () => {
     for (const part of [
       "only the host's camera and microphone, never the viewers, never guests (apart from a voice that the host's speaker plays), and never comments, questions or hearts",
       "The purpose is the host's own archive and safety.",
-      'the team opens it only when the Live is reported or a legal order requires it, and each opening is logged before the first byte',
-      'It is kept for 30 days, and longer only while a case about it is open.',
+      'The team opens it only while it is held: because the Live was reported, because the team ended it or suspended the account, or because an order requires it; each opening is logged before the first byte.',
+      'While it is held the host can neither see nor delete it, and it is kept until the team releases it; once released, the host has it for at least 7 more days. Otherwise it is kept for 30 days.',
       'We do not scan or analyse it.',
       'It stays on our own server and is not in the backups.',
-      'a recording you delete is hidden at once and removed from the server at the latest 30 minutes after the Live ends, which is how long the Live can still be reported',
-      "The lawful basis is the host's consent, given at each start",
+      'Unless it is held, the host can delete it at any time, and deleting your account deletes it; a recording you delete is hidden at once and removed from the server within minutes, and never before 30 minutes have passed since the Live ended',
+      "The lawful basis is the host's consent, given at each start (article 6.1.a).",
+      "which we process only on the host's explicit consent, given at the same moment (article 9.2.a)",
     ]) {
       expect(item, part).toContain(part);
     }
     const terms = swipeLegalDocument('swipe-terms', OWNER, 'en').markdown;
     for (const part of [
       "unless the host turns the recording off before starting. Only the host's camera and microphone are recorded",
-      'Only the host opens a recording, and the team when it is reported or held.',
+      'Only the host opens a recording. The team opens one only while it is held: because the Live was reported, because the team ended it or suspended the account, or because an order requires it. While it is held, the host can neither see nor delete it; once the team releases it, the host has it for at least 7 more days.',
       "The host may download it and must not share what shows another person without that person's consent.",
-      'The host may delete it at any time.',
+      'Otherwise the host may delete it at any time.',
     ]) {
       expect(terms, part).toContain(part);
     }
@@ -137,7 +138,11 @@ describe('the recording of Lives in the terms and the privacy policy', () => {
     );
     const terms = swipeLegalDocument('swipe-terms', OWNER, 'es').markdown;
     expect(terms).toContain(
-      'Solo quien emite abre una grabación, y el equipo cuando se denuncia o está retenida.',
+      'Solo quien emite abre una grabación. El equipo solo abre una mientras está retenida: porque se denunció el Directo, porque el equipo lo terminó o suspendió la cuenta, o porque lo exige una orden. Mientras está retenida, quien emite no puede verla ni borrarla; cuando el equipo la libera, quien emite la tiene al menos 7 días más.',
+    );
+    expect(privacy).toContain('(artículo 9.2.a)');
+    expect(privacy).toContain(
+      'nunca antes de que hayan pasado 30 minutos desde que terminó el Directo',
     );
   });
 
@@ -156,6 +161,24 @@ describe('the recording of Lives in the terms and the privacy policy', () => {
       expect(swipeLegalDocument('swipe-terms', OWNER, locale).updated).toBe(dates[locale]);
       expect(swipeLegalDocument('swipe-privacy', OWNER, locale).updated).toBe(dates[locale]);
       expect(SWIPE_TERMS_VERSION).toBe('2026-12-19.1');
+    },
+  );
+
+  it.each(LOCALES)(
+    '%s says the same of the hold in both texts, and no longer "at any time" alone',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const privacy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      // Seven days after a release, in the terms and in the policy.
+      expect(terms.match(/\b7\b/g)!.length).toBeGreaterThanOrEqual(1);
+      const item = privacy.split('\n').find((line) => line.includes(NEW_PARTS[locale]!.privacy))!;
+      expect(item).toContain('7');
+      // The explicit consent of article 9, as the policy has it for photos.
+      expect(item).toMatch(/9\.2\.a|9\.º, n\.º 2, alínea a|9 Abs\. 2 lit\. a/);
+      // The old reasons are gone: a report or an order alone, and "longer only while a case is open".
+      expect(item).not.toMatch(
+        /case about it|caso abierto|dossier à son sujet|Fall dazu|caso che la riguarda|caso aberto/,
+      );
     },
   );
 

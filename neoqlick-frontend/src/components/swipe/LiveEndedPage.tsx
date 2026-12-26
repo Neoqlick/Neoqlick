@@ -15,7 +15,7 @@ type LiveEndedPageProps = {
   replacesLayer?: boolean;
   /** A practice ended: its words, and no summary. */
   practice?: boolean;
-  /** The Live was recorded: the line that says nothing was saved goes, and the archive is one button away. */
+  /** The Live was recorded: the archive is one button away. */
   recorded?: boolean;
 };
 
@@ -37,7 +37,6 @@ export function LiveEndedPage({
       title={practice ? t('practice.ended') : t('studio.endedTitle')}
       replacesLayer={replacesLayer}
     >
-      {practice || recorded ? null : <p>{t('studio.endedBody')}</p>}
       {practice ? null : (
         <output className={styles.region}>
           {summary ? <SummaryList summary={summary} locale={locale} /> : null}

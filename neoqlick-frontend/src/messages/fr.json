@@ -2215,7 +2215,6 @@
         "end": "Terminer le direct",
         "ending": "Fin du direct…",
         "endedTitle": "Ta diffusion en direct est terminée",
-        "endedBody": "Aucune vidéo ni aucun son n’a été enregistré.",
         "viewersHeading": "Spectateurs ({count})",
         "kick": "Expulser",
         "kickBlock": "Expulser et bloquer",

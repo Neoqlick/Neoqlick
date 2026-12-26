@@ -190,20 +190,32 @@ test('a Live is recorded by the real recorder, and its file has picture, sound a
     expect(video[0]!.height).toBeGreaterThan(video[0]!.width!);
     expect(audio).toHaveLength(1);
     expect(Number(info.format.duration)).toBeGreaterThan(5);
-    // A picture, not black frames: the fake camera's frames differ from a flat colour.
-    const frames = await run('ffprobe', [
-      '-v',
-      'error',
-      '-count_frames',
-      '-select_streams',
-      'v:0',
-      '-show_entries',
-      'stream=nb_read_frames',
-      '-of',
-      'csv=p=0',
+    // A picture and a sound, not a black screen and silence: Chrome's fake camera draws a moving picture
+    // and its fake microphone beeps. ffmpeg reads the whole file and tells what it saw and heard.
+    const heard = await run('ffmpeg', [
+      '-hide_banner',
+      '-nostats',
+      '-i',
       path,
-    ]);
-    expect(Number(frames.stdout.trim())).toBeGreaterThan(20);
+      '-vf',
+      'blackdetect=d=0.5:pic_th=0.98',
+      '-af',
+      'volumedetect',
+      '-f',
+      'null',
+      '-',
+    ]).then((done) => done.stderr);
+    const duration = Number(info.format.duration);
+    const black = [...heard.matchAll(/black_duration:([0-9.]+)/g)].reduce(
+      (sum, found) => sum + Number(found[1]),
+      0,
+    );
+    // Some black at the very start is allowed (the first keyframe); the picture is not black throughout.
+    expect(black, heard).toBeLessThan(duration * 0.5);
+    const loudest = /max_volume: (-?[0-9.]+) dB/.exec(heard);
+    expect(loudest, heard).not.toBeNull();
+    // Silence reads about -91 dB; the beep is far above that.
+    expect(Number(loudest![1]), heard).toBeGreaterThan(-50);
 
     // The host deletes it from the archive: gone for them at once.
     const removed = await request.delete(`${API_URL}/swipe/live-recordings/${recording!.id}`, {

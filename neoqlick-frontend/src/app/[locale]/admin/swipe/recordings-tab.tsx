@@ -43,7 +43,7 @@ export async function AdminRecordingsTab({ locale }: { locale: SiteLocale }) {
               {item.durationS !== null ? ` · ${recordingLength(item.durationS)}` : ''}
               {item.deleted ? ` · ${tr('deleted')}` : ''}
             </p>
-            {item.deleted ? null : (
+            {item.status !== 'READY' ? null : (
               <p>
                 <a
                   href={`/${locale}/admin/swipe/img/recording/${item.id}`}

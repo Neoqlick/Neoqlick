@@ -32,8 +32,15 @@ export type AdminLiveRecording = {
 /** The host's choice is remembered in this browser only. */
 export const LIVE_RECORD_STORAGE_KEY = 'nq-live-record';
 
+/**
+ * The choice of this page when the browser would not keep it (storage blocked or full): a choice that
+ * could not be written is still the choice, for as long as the page lives.
+ */
+let memory: boolean | null = null;
+
 /** The recording is on unless this browser's host turned it off. */
 export function readRecordChoice(): boolean {
+  if (memory !== null) return memory;
   try {
     return window.localStorage.getItem(LIVE_RECORD_STORAGE_KEY) !== 'off';
   } catch {
@@ -47,10 +54,17 @@ export function writeRecordChoice(on: boolean): void {
   try {
     if (on) window.localStorage.removeItem(LIVE_RECORD_STORAGE_KEY);
     else window.localStorage.setItem(LIVE_RECORD_STORAGE_KEY, 'off');
+    // Kept: from now on the storage speaks again (also for another tab's change).
+    memory = null;
   } catch {
-    // A browser that keeps nothing asks again each time.
+    memory = on;
   }
   window.dispatchEvent(new Event(CHOICE_EVENT));
+}
+
+/** Forgets the page's own memory of the choice (tests). */
+export function forgetRecordChoice(): void {
+  memory = null;
 }
 
 /** For `useSyncExternalStore`: this tab's own changes and another tab's. */
@@ -105,6 +119,3 @@ export function recordingLength(seconds: number): string {
 export function recordingFileHref(locale: string, id: string, download = false): string {
   return `/${locale}/swipe/recording/${id}${download ? '?download=1' : ''}`;
 }
-
-/** A recording page address: where the host's recordings and one of them are. */
-export const RECORDINGS_PATH = '/swipe/recordings';

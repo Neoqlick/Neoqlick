@@ -69,6 +69,7 @@ const COPIED = [
   'Content-Disposition',
   'ETag',
   'Last-Modified',
+  'Vary',
 ];
 
 /**

@@ -2779,7 +2779,6 @@
         "end": "Finalizar directo",
         "ending": "Finalizando…",
         "endedTitle": "Tu directo ha terminado",
-        "endedBody": "No se ha guardado ningún vídeo ni audio.",
         "viewersHeading": "Espectadores ({count})",
         "kick": "Expulsar",
         "kickBlock": "Expulsar y bloquear",

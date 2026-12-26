@@ -89,11 +89,16 @@ describe('the team’s held recordings', () => {
     expect(html).toMatch(/value="delete"[^>]*data-confirm="AdminSwipe.confirm.deleteRecording"/);
   });
 
-  it('offers no way to open one that is deleted already', async () => {
+  it('opens a ready one even when its host deleted it: that is what the hold keeps', async () => {
     api.list.mockResolvedValue([item({ deleted: true })]);
     const html = await show();
-    expect(html).not.toContain('/admin/swipe/img/recording/');
+    expect(html).toContain(`/admin/swipe/img/recording/${ID}`);
     expect(html).toContain('AdminSwipe.recordings.deleted');
+  });
+
+  it('offers no way to open one whose file is not ready', async () => {
+    api.list.mockResolvedValue([item({ status: 'JOINING' })]);
+    expect(await show()).not.toContain('/admin/swipe/img/recording/');
   });
 
   it('says that it could not load, and not that there are none', async () => {

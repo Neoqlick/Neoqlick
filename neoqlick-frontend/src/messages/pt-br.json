@@ -2215,7 +2215,6 @@
         "end": "Encerrar a Live",
         "ending": "Encerrando…",
         "endedTitle": "Sua transmissão ao vivo terminou",
-        "endedBody": "Nenhum vídeo nem áudio foi salvo.",
         "viewersHeading": "Espectadores ({count})",
         "kick": "Remover",
         "kickBlock": "Remover e bloquear",

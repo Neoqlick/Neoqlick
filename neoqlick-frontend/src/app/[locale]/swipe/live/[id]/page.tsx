@@ -41,7 +41,7 @@ export default async function SwipeLiveRoomPage({ params }: PageProps) {
         .then(parseLiveSummary)
         .catch(() => null);
       if (!summary) notFound();
-      // Its recording, if it has one: the line that says nothing was saved is then not true.
+      // Its recording, if it has one: the archive is one button away.
       const recorded = await listLiveRecordings()
         .then((page) => page.items.some((item) => item.liveId === id))
         .catch(() => false);

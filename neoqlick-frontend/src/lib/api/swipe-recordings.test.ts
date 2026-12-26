@@ -70,6 +70,7 @@ describe('a recording of a Live, passed on from the API', () => {
           'Content-Range': 'bytes 0-2/10',
           'Content-Length': '3',
           'Content-Disposition': 'attachment; filename="live.mp4"',
+          Vary: 'Origin',
           'Set-Cookie': 'x=1',
         },
       }),
@@ -79,6 +80,7 @@ describe('a recording of a Live, passed on from the API', () => {
     expect(res.headers.get('Content-Range')).toBe('bytes 0-2/10');
     expect(res.headers.get('Content-Type')).toBe('video/mp4');
     expect(res.headers.get('Content-Disposition')).toBe('attachment; filename="live.mp4"');
+    expect(res.headers.get('Vary')).toBe('Origin');
     expect(res.headers.get('Accept-Ranges')).toBe('bytes');
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');

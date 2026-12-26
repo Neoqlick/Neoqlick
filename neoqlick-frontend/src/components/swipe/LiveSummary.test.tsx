@@ -205,7 +205,7 @@ describe('every way a Live ends for its host', () => {
     // The camera is off before the page appears, and the page does not wait for the summary.
     expect(cameraTrack.stop).toHaveBeenCalled();
     expect(host.querySelector('h1')!.textContent).toBe('Swipe.live.studio.endedTitle');
-    expect(text()).toContain('Swipe.live.studio.endedBody');
+    expect(text()).not.toContain('endedBody');
     expect(SUMMARY_ACTION).toHaveBeenCalledExactlyOnceWith(ID);
     expect(rows()).toEqual([]);
     const button = home()!;
@@ -266,7 +266,7 @@ describe('every way a Live ends for its host', () => {
     expect(SUMMARY_ACTION).toHaveBeenCalledTimes(2);
     expect(rows()).toEqual([]);
     expect(host.querySelector('h1')!.textContent).toBe('Swipe.live.studio.endedTitle');
-    expect(text()).toContain('Swipe.live.studio.endedBody');
+    expect(text()).not.toContain('endedBody');
     expect(home()!.textContent).toBe('Swipe.live.backToDirectory');
   });
 

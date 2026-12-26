@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveMediaEvents } from '@/lib/live-media';
+import { forgetRecordChoice } from '@/lib/live-recording';
 import { LiveStudio } from './LiveStudio';
 
 /*
@@ -87,6 +88,7 @@ let root: Root;
 const getUserMedia = vi.fn();
 
 beforeEach(() => {
+  forgetRecordChoice();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   FakeSocket.made = 0;
@@ -139,6 +141,17 @@ const say = (message: Record<string, unknown>) =>
 const dialog = () => host.querySelector('dialog');
 const text = () => host.textContent ?? '';
 
+const BLOCKED = {
+  getItem: () => {
+    throw new Error('denied');
+  },
+  setItem: () => {
+    throw new Error('denied');
+  },
+  removeItem: () => {
+    throw new Error('denied');
+  },
+};
 const START = vi.fn();
 const END = vi.fn();
 const SUMMARY_ACTION = vi.fn();
@@ -215,6 +228,26 @@ describe('the sentence by the start button', () => {
     expect(sentence()).toBe('Swipe.live.studio.declarationOff');
     await goLive();
     expect(START).toHaveBeenCalledExactlyOnceWith('en', { fallbackTitle: 'Host_1', record: false });
+  });
+
+  it('still does not record when the browser will not keep the choice', async () => {
+    vi.stubGlobal('localStorage', BLOCKED);
+    try {
+      await open();
+      await press(more());
+      await press(byName('recording.turnOff', dialog()!));
+      expect(byName('recording.turnOn', dialog()!)).toBeDefined();
+      await press(byName('closeSheet', dialog()!));
+      expect(sentence()).toBe('Swipe.live.studio.declarationOff');
+      await goLive();
+      expect(START).toHaveBeenCalledExactlyOnceWith('en', {
+        fallbackTitle: 'Host_1',
+        record: false,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      forgetRecordChoice();
+    }
   });
 
   it('draws "More" for the recording alone, with no practice and no schedule', async () => {
@@ -361,32 +394,32 @@ describe('on air', () => {
 });
 
 describe('when the Live ends', () => {
-  it('keeps "No video or audio was saved." for a Live that was not recorded, and offers no recordings', async () => {
+  it('says nothing of what was saved for a Live that was not recorded, and offers no recordings', async () => {
     window.localStorage.setItem('nq-live-record', 'off');
     await open();
     START.mockResolvedValue({ ok: true, stream: { ...CARD, record: false }, ticket: TICKET });
     await goLive();
     await endByButton();
-    expect(text()).toContain('Swipe.live.studio.endedBody');
+    expect(text()).not.toContain('endedBody');
     expect(host.querySelector('a[href="/swipe/recordings"]')).toBeNull();
   });
 
-  it('drops that line for a Live that was recorded, and puts the way to the recordings beside "Done"', async () => {
+  it('has the way to the recordings beside "Done" for a Live that was recorded', async () => {
     await open();
     await goLive();
     await say({ type: 'ready', v: 5, record: true, recording: true, viewers: [] });
     await endByButton();
-    expect(text()).not.toContain('Swipe.live.studio.endedBody');
+    expect(text()).not.toContain('endedBody');
     const link = host.querySelector<HTMLAnchorElement>('a[href="/swipe/recordings"]')!;
     expect(link.textContent).toBe('Swipe.live.recording.link');
     expect(host.querySelector('a[href="/swipe/live"]')).not.toBeNull();
   });
 
-  it('keeps the line for a Live asked to be recorded whose recorder never ran', async () => {
+  it('has no button to recordings for a Live asked to be recorded whose recorder never ran', async () => {
     await open();
     await goLive();
     await endByButton();
-    expect(text()).toContain('Swipe.live.studio.endedBody');
+    expect(text()).not.toContain('endedBody');
     expect(host.querySelector('a[href="/swipe/recordings"]')).toBeNull();
   });
 });
