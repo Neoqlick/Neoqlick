@@ -244,6 +244,11 @@ export class AppConfigService {
     return this.get('UPLOADS_DIR');
   }
 
+  /** Off in the tests, that call the sweep themselves, except in the job with a real recorder. */
+  get recordingsSweep(): boolean {
+    return !this.isTest || !!this.get('TEST_RECORDINGS_SWEEP');
+  }
+
   /** Where the recordings of Lives live (a volume shared with the recorder). */
   get liveRecordingsDir(): string {
     return this.get('LIVE_RECORDINGS_DIR');

@@ -149,7 +149,7 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
   async onApplicationBootstrap(): Promise<void> {
     this.sfu.registerRecordingSync((streamId) => this.syncRecording(streamId));
     await this.checkFolder();
-    if (this.config.isTest) return;
+    if (!this.config.recordingsSweep) return;
     this.timer = setInterval(() => void this.sweep(), SWEEP_MS);
     this.timer.unref();
     // The first round does not wait a minute: a restart finds recordings that need their recorder.
@@ -461,6 +461,9 @@ export class SwipeLiveRecordingService implements OnApplicationBootstrap, OnModu
       .then((outcome) => {
         if (outcome === 'skipped') this.joinFailed.set(row.id, now.getTime());
         else this.joinFailed.delete(row.id);
+        // Neither is silent: the first waits for disk, the second loses the recording.
+        if (outcome === 'skipped') this.logger.warn(`No room to join the recording ${row.id}`);
+        if (outcome === 'none') this.logger.warn(`The recording ${row.id} had nothing to join`);
       })
       .catch((error: unknown) => {
         this.joinFailed.set(row.id, now.getTime());

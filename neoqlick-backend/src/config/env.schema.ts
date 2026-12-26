@@ -91,6 +91,8 @@ export const envSchema = z
     SMTP_PASSWORD: optionalString,
     /** Tests only (NODE_ENV=test): each email is also written there as JSON, for browser tests. */
     MAIL_OUTBOX_DIR: optionalString,
+    /** Tests only (NODE_ENV=test): any value lets the recordings' sweep run, for the job with a real recorder. */
+    TEST_RECORDINGS_SWEEP: optionalString,
     MAIL_FROM: z.string().min(1).default('Neoqlick <hello@neoqlick.com>'),
     /** The team's inbox: the 18+ digest, new reports and verifications go there. */
     TEAM_NOTIFY_TO: z.string().min(1).default('hello@neoqlick.com'),

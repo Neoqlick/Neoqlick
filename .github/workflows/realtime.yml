@@ -171,6 +171,8 @@ jobs:
           UPLOADS_DIR: /tmp/nq-rt/uploads
           SWIPE_UPLOADS_DIR: /tmp/nq-rt/swipe-uploads
           LIVE_RECORDINGS_DIR: /tmp/nq-rt/live-recordings
+          # With NODE_ENV=test nothing is swept; the sweep is what joins the pieces of a recorded Live.
+          TEST_RECORDINGS_SWEEP: "1"
           SAFETY_UPLOADS_DIR: /tmp/nq-rt/safety-uploads
           CRUISING_UPLOADS_DIR: /tmp/nq-rt/cruising-uploads
           DISK_LOW_GB: "0"
