@@ -384,11 +384,14 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(
         hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
       ).toBeVisible();
+      await expect(hostPage.getByText('se graban en tu archivo privado')).toBeVisible();
       await expect(hostPage.locator('input[type="checkbox"], input[type="radio"]')).toHaveCount(0);
       await hostPage.getByRole('button', { name: 'Empezar directo' }).click();
       await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
-      await expect(hostPage.getByText('ni el vídeo ni el audio se graban')).toBeVisible();
       await expect(layer(hostPage)).toBeFocused();
+      // This job has no recorder, as when it is down: the host is told, and nobody reads "Recorded".
+      await expect(hostPage.getByText('No se graba ahora mismo')).toBeVisible({ timeout: 40_000 });
+      await expect(hostPage.getByText('Grabado', { exact: true })).toHaveCount(0);
     });
 
     const list = await request.get(`${API_URL}/swipe/live`, {
