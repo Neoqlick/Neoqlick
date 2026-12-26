@@ -214,6 +214,8 @@ export const RESERVED_USERNAMES = new Set([
   'photos',
   'places',
   'privacy',
+  'recording',
+  'recordings',
   'register',
   'robots',
   'room',
