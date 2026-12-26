@@ -110,7 +110,7 @@ describe('the recording of Lives in the terms and the privacy policy', () => {
       "only the host's camera and microphone, never the viewers, never guests (apart from a voice that the host's speaker plays), and never comments, questions or hearts",
       "The purpose is the host's own archive and safety.",
       'The team opens it only while it is held: because the Live was reported, because the team ended it or suspended the account, or because an order requires it; each opening is logged before the first byte.',
-      'While it is held the host can neither see nor delete it, and it is kept until the team releases it; once released, the host has it for at least 7 more days. Otherwise it is kept for 30 days.',
+      'While it is held the host can neither see nor delete it, and it is kept until the team releases it; once released, the host has it for at least 7 more days, unless they had already deleted it. Otherwise it is kept for 30 days.',
       'We do not scan or analyse it.',
       'It stays on our own server and is not in the backups.',
       'Unless it is held, the host can delete it at any time, and deleting your account deletes it; a recording you delete is hidden at once and removed from the server within minutes, and never before 30 minutes have passed since the Live ended',
@@ -122,9 +122,9 @@ describe('the recording of Lives in the terms and the privacy policy', () => {
     const terms = swipeLegalDocument('swipe-terms', OWNER, 'en').markdown;
     for (const part of [
       "unless the host turns the recording off before starting. Only the host's camera and microphone are recorded",
-      'Only the host opens a recording. The team opens one only while it is held: because the Live was reported, because the team ended it or suspended the account, or because an order requires it. While it is held, the host can neither see nor delete it; once the team releases it, the host has it for at least 7 more days.',
+      'Only the host opens a recording. The team opens one only while it is held: because the Live was reported, because the team ended it or suspended the account, or because an order requires it. While it is held, the host can neither see nor delete it; once the team releases it, the host has it for at least 7 more days, unless they had already deleted it.',
       "The host may download it and must not share what shows another person without that person's consent.",
-      'Otherwise the host may delete it at any time.',
+      'Unless it is held, the host may delete it at any time.',
     ]) {
       expect(terms, part).toContain(part);
     }
@@ -138,7 +138,7 @@ describe('the recording of Lives in the terms and the privacy policy', () => {
     );
     const terms = swipeLegalDocument('swipe-terms', OWNER, 'es').markdown;
     expect(terms).toContain(
-      'Solo quien emite abre una grabación. El equipo solo abre una mientras está retenida: porque se denunció el Directo, porque el equipo lo terminó o suspendió la cuenta, o porque lo exige una orden. Mientras está retenida, quien emite no puede verla ni borrarla; cuando el equipo la libera, quien emite la tiene al menos 7 días más.',
+      'Solo quien emite abre una grabación. El equipo solo abre una mientras está retenida: porque se denunció el Directo, porque el equipo lo terminó o suspendió la cuenta, o porque lo exige una orden. Mientras está retenida, quien emite no puede verla ni borrarla; cuando el equipo la libera, quien emite la tiene al menos 7 días más, salvo que ya la hubiera borrado.',
     );
     expect(privacy).toContain('(artículo 9.2.a)');
     expect(privacy).toContain(
