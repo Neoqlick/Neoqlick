@@ -423,11 +423,23 @@ describe('Recorded Lives (e2e)', () => {
     expect(keep).toBeGreaterThan(6.9 * 86_400_000);
     await request(server()).get(`/v1/swipe/live-recordings/${row!.id}`).set(host.auth).expect(200);
 
+    // The team deletes only what is held: a released one is the host's again.
+    const file = join(dir, 'final', `${row!.id}.mp4`);
+    await request(server())
+      .delete(`/v1/admin/swipe/live-recordings/${row!.id}`)
+      .set(admin.auth)
+      .expect(404);
+    expect(existsSync(file)).toBe(true);
+    await prisma.swipeLiveRecording.update({
+      where: { id: row!.id },
+      data: { heldAt: new Date() },
+    });
     await request(server())
       .delete(`/v1/admin/swipe/live-recordings/${row!.id}`)
       .set(admin.auth)
       .expect(204);
     expect(await rowOf(live.body.id)).toBeNull();
+    expect(existsSync(file)).toBe(false);
   });
 
   it('the export of an account lists its recordings without the file', async () => {
