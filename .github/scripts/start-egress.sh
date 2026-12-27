@@ -34,7 +34,7 @@ export EGRESS_CONFIG_BODY
 
 # As in production: that user, no capabilities, the limits, and no way to try the TURN server LiveKit hands it.
 docker run -d --name egress --network host --user 1001:0 --cap-drop ALL \
-  --security-opt no-new-privileges:true --cpus 3 --memory 2g --stop-signal SIGINT \
+  --security-opt no-new-privileges:true --cpus 4 --cpu-shares 512 --memory 3g --stop-signal SIGINT \
   --add-host turn.neoqlick.com:127.0.0.1 \
   -e LIVEKIT_API_KEY -e LIVEKIT_API_SECRET -e EGRESS_CONFIG_BODY \
   -v "$RECORDINGS_DIR:/out" "$image"
