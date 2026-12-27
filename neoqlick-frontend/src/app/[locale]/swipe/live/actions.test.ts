@@ -253,6 +253,29 @@ describe('Live ticket and start answers of the API', () => {
   });
 });
 
+describe('a page left open while the rules changed', () => {
+  const oldRules = () => new ApiError(409, { code: 'TERMS_NOT_ACCEPTED' });
+  const message = 'Swipe.onboarding.rulesChanged';
+  const startsAt = '2027-01-01T20:00:00.000Z';
+
+  it('says that the rules changed, not that there is a Live already', async () => {
+    api.startLiveStream.mockRejectedValueOnce(oldRules());
+    expect(await startLiveAction('en', good)).toEqual({ ok: false, message });
+    api.goLiveStream.mockRejectedValueOnce(oldRules());
+    expect(await goLiveAction('en', ID)).toEqual({ ok: false, message });
+    api.createLiveSchedule.mockRejectedValueOnce(oldRules());
+    expect(await createScheduleAction('en', { startsAt })).toEqual({ ok: false, message });
+  });
+
+  it('still says there is a Live already on any other 409', async () => {
+    api.startLiveStream.mockRejectedValueOnce(new ApiError(409, { code: 'OTHER' }));
+    expect(await startLiveAction('en', good)).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.alreadyLive',
+    });
+  });
+});
+
 describe('sharing a Live in a chat', () => {
   const MATCH = '22222222-2222-4222-8222-222222222222';
 

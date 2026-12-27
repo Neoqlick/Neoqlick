@@ -69,6 +69,19 @@ export async function refreshLivesAction(): Promise<
   }
 }
 
+/**
+ * A page left open while the rules changed: the API refuses everything until they are accepted (409
+ * TERMS_NOT_ACCEPTED), which is not "you already have a Live".
+ */
+const rulesChanged = (error: ApiError) =>
+  error.status === 409 && error.code === 'TERMS_NOT_ACCEPTED';
+
+async function rulesChangedMessage(
+  locale: ReturnType<typeof cruisingLocaleOrDefault>,
+): Promise<string> {
+  return (await getTranslations({ locale, namespace: 'Swipe.onboarding' }))('rulesChanged');
+}
+
 export type StartLiveResult =
   | { ok: true; stream: LiveCard; ticket: LiveTicket }
   | { ok: false; message: string; error?: 'invalid' };
@@ -119,6 +132,7 @@ export async function startLiveAction(
     if (isApiError(error)) {
       if (error.status === 400) return { ok: false, message: t('titleForbidden') };
       if (error.status === 403) return { ok: false, message: t('cannotStart') };
+      if (rulesChanged(error)) return { ok: false, message: await rulesChangedMessage(locale) };
       if (error.status === 409) return { ok: false, message: t('alreadyLive') };
       if (error.status === 429) return { ok: false, message: t('tooMany') };
       if (error.status === 503) {
@@ -154,6 +168,7 @@ export async function goLiveAction(
     if (isApiError(error)) {
       if (error.status === 404) return { ok: false, message: t('generic'), gone: true };
       if (error.status === 403) return { ok: false, message: t('cannotStart') };
+      if (rulesChanged(error)) return { ok: false, message: await rulesChangedMessage(locale) };
       if (error.status === 409) return { ok: false, message: t('alreadyLive') };
       if (error.status === 429) return { ok: false, message: t('tooMany') };
       if (error.status === 503) {
@@ -208,6 +223,7 @@ async function scheduleFailure(rawLocale: string, error: unknown): Promise<Sched
       }
       return { ok: false, field: 'title', message: t('errors.titleForbidden') };
     }
+    if (rulesChanged(error)) return { ok: false, message: await rulesChangedMessage(locale) };
     if (error.status === 404) return { ok: false, gone: true, message: t('schedule.gone') };
     if (error.status === 403) return { ok: false, message: t('errors.cannotStart') };
     if (error.status === 429) return { ok: false, message: t('errors.tooMany') };
