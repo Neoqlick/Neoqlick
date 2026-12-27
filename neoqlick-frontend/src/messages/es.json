@@ -2328,6 +2328,8 @@
       "rule9Title": "Entre las apps +18",
       "rule9": "Swipe comparte sus medidas de seguridad con Cruising y Videochat, con la misma cuenta: un bloqueo, una suspensión por menores, falta de consentimiento o contenido ilegal, y la verificación valen en las tres. Consulta las condiciones de uso y la política de privacidad.",
       "declarationTitle": "Subir contenido",
+      "recordingTitle": "Tus directos",
+      "recording": "Cuando emites un directo, tu cámara y tu micrófono se graban en tu archivo privado durante 30 días. Puedes desactivarlo antes de empezar.",
       "declaration": "Al subir una foto, un vídeo o un Flash confirmas que solo apareces tú, que tienes 18 años o más, que la hiciste tú o aceptaste que te la hicieran, y que quieres que esté aquí. Cualquiera que vea un Flash puede capturarlo, y eso no se puede impedir."
     },
     "takedown": {

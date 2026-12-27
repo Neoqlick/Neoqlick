@@ -52,6 +52,7 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
       <div className={adult.warning} role="note">
         <strong>{t('landing.warningTitle')}.</strong> {t('landing.warning')}
       </div>
+      <p>{t('rules.recording')}</p>
       <ActionForm action={onboardAction} className={adult.form}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="termsVersion" value={SWIPE_TERMS_VERSION} />

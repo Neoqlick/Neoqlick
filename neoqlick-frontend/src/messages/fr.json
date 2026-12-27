@@ -1764,6 +1764,8 @@
       "rule9Title": "Dans toutes les applications 18+",
       "rule9": "Swipe partage ses mesures de sécurité avec Cruising et Videochat sur le même compte : un blocage, une suspension pour mineurs, absence de consentement ou contenu illégal, et la vérification s’appliquent dans les trois. Consulte les conditions d’utilisation et la politique de confidentialité.",
       "declarationTitle": "Envoi",
+      "recordingTitle": "Tes directs",
+      "recording": "Quand tu lances un direct, ta caméra et ton micro sont enregistrés dans ton archive privée pendant 30 jours. Tu peux désactiver l’enregistrement avant de commencer.",
       "declaration": "En envoyant une photo, une vidéo ou un Flash, tu confirmes que toi seul apparais, que tu as 18 ans ou plus, que tu l’as prise toi-même ou que tu as accepté qu’on la prenne, et que tu veux qu’elle soit ici. Toute personne qui voit un Flash peut le capturer, et on ne peut pas l’empêcher."
     },
     "takedown": {

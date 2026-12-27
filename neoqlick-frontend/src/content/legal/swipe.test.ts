@@ -184,9 +184,9 @@ describe('Hidden words in Swipe’s texts', () => {
   );
 
   it('moves no terms version: the rules keep their date, the policy keeps the one of its last change', () => {
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('26 December 2026');
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('26 December 2026');
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('26 de diciembre de 2026');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('27 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('27 December 2026');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('27 de diciembre de 2026');
   });
 });
 
