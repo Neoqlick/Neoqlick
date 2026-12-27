@@ -9,6 +9,7 @@ const getSwipeStatusMock = vi.fn();
 const getLiveListingMock = vi.fn();
 const listCardsMock = vi.fn();
 const swipeGateMock = vi.fn();
+const listRecordingsMock = vi.fn();
 
 vi.mock('next/navigation', () => ({ notFound: () => notFoundMock() }));
 vi.mock('@/lib/auth/session', () => ({
@@ -20,6 +21,9 @@ vi.mock('@/lib/api/swipe', () => ({
 vi.mock('@/lib/api/swipe-social', () => ({
   getLiveListing: () => getLiveListingMock(),
   listLiveScheduleCards: (after?: string | null) => listCardsMock(after),
+}));
+vi.mock('@/lib/api/swipe-recordings', () => ({
+  listLiveRecordings: () => listRecordingsMock(),
 }));
 vi.mock('../Gate', () => ({ SwipeGate: (...args: unknown[]) => swipeGateMock(...args) }));
 vi.mock('./actions', () => ({
@@ -48,6 +52,7 @@ describe('SwipeLivePage', () => {
     getSwipeStatusMock.mockResolvedValue(baseStatus);
     getLiveListingMock.mockResolvedValue({ items: [], can: { practice: true } });
     listCardsMock.mockResolvedValue({ items: [], next: null });
+    listRecordingsMock.mockResolvedValue({ items: [], next: null });
   });
 
   it('calls notFound when the Live API answers 404', async () => {
@@ -99,6 +104,26 @@ describe('SwipeLivePage', () => {
     })) as unknown as {
       props: { schedule?: { initial: { items: unknown[]; next: string | null } } };
     };
+
+  it('offers the recordings only to a person who has some', async () => {
+    const hasRecordings = async () =>
+      (
+        (await SwipeLivePage({ params: Promise.resolve({ locale: 'en' }) })) as unknown as {
+          props: { hasRecordings: boolean };
+        }
+      ).props.hasRecordings;
+    expect(await hasRecordings()).toBe(false);
+    listRecordingsMock.mockResolvedValue({ items: [{ id: 'r1' }], next: null });
+    expect(await hasRecordings()).toBe(true);
+  });
+
+  it('keeps the page whole when the recordings cannot be read: no link, no error', async () => {
+    listRecordingsMock.mockRejectedValue(new Error('down'));
+    const element = (await SwipeLivePage({
+      params: Promise.resolve({ locale: 'en' }),
+    })) as unknown as { props: { hasRecordings: boolean } };
+    expect(element.props.hasRecordings).toBe(false);
+  });
 
   it('asks for no schedule route and draws no cards from an API that does not say it takes them', async () => {
     listCardsMock.mockResolvedValue({ items: [card], next: null });

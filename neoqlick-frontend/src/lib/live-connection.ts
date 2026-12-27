@@ -5,7 +5,12 @@
  * ticket, and the Live is over for this page when the tries run out.
  */
 import type { LiveMediaAccess, LiveMediaEvents, LiveMediaState } from './live-media';
-import { isRecoverableLiveClose, LIVE_PROTOCOL, LIVE_RETRY_WAITS_MS } from './swipe-live';
+import {
+  isRecoverableLiveClose,
+  LIVE_PROTOCOL,
+  LIVE_RELOAD_CLOSE,
+  LIVE_RETRY_WAITS_MS,
+} from './swipe-live';
 import { createRestartBackoff, isServiceRestart } from './ws-restart';
 
 type TicketParts = { ticket: string; livekit?: LiveMediaAccess };
@@ -14,7 +19,7 @@ export type LiveTicketAnswer =
   | { ok: false; reason: 'gone' | 'kicked' | 'error' | 'busy' | 'unavailable' };
 
 /** Why the Live is over for this page. */
-export type LiveEnd = 'ended' | 'kicked' | 'busy' | 'unavailable';
+export type LiveEnd = 'ended' | 'kicked' | 'busy' | 'unavailable' | 'reload';
 
 export type LiveConnectionOptions = {
   role: 'host' | 'viewer';
@@ -232,6 +237,11 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
         end('kicked');
         return;
       }
+      // A page from before the recording joining a recorded Live: it is to be loaded again.
+      if (message.type === 'error' && message.code === 'RELOAD') {
+        end('reload');
+        return;
+      }
       if (message.type === 'ready') {
         restart.reset();
         found('chat');
@@ -243,6 +253,10 @@ export function connectLive(options: LiveConnectionOptions): LiveConnection {
       clearInterval(check);
       if (over || socket !== ws) return;
       socket = null;
+      if (event.code === LIVE_RELOAD_CLOSE) {
+        end('reload');
+        return;
+      }
       if (!isRecoverableLiveClose(event.code)) {
         end('ended');
         return;

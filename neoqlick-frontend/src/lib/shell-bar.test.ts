@@ -85,6 +85,8 @@ const MARKED: Record<string, string[]> = {
     '/swipe/my-flashes',
     '/swipe/notices',
     '/swipe/photos',
+    '/swipe/recordings',
+    '/swipe/recordings/[id]',
     '/videochat/notifications',
     '/videochat/rules',
     '/videochat/settings',

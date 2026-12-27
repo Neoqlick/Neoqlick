@@ -6,8 +6,8 @@ import { SWIPE_TERMS_VERSION } from './swipe-terms';
 const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madrid' };
 
 describe('Swipe terms version', () => {
-  it("is the API's current version, including Swipe Flash, Now, Live and video calls", () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-19.1');
+  it("is the API's current version, including Swipe Flash, Now, Live and its recording, and video calls", () => {
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-27.1');
   });
 
   it("is the same constant as the API's, which is deployed together with this website", () => {
@@ -50,7 +50,7 @@ describe('Swipe terms version', () => {
     expect(es).not.toContain('casilla de consentimiento al subir');
   });
 
-  it('is dated the same day the legal texts show as their last update', () => {
+  it('is of the day of the texts, which changed with the recording of Lives: everyone accepts them again', () => {
     const [year, month, day] = SWIPE_TERMS_VERSION.split('.')[0]!.split('-').map(Number);
     const months = {
       en: [
@@ -82,17 +82,16 @@ describe('Swipe terms version', () => {
         'diciembre',
       ],
     } as const;
-    // Only the terms follow the version: the privacy policy has its own date (it changed with
-    // linked profiles, which moves no terms version).
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe(
-      `${day} ${months.en[month! - 1]} ${year}`,
-    );
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe(
-      `${day} de ${months.es[month! - 1]} de ${year}`,
-    );
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('25 December 2026');
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'es').updated).toBe(
-      '25 de diciembre de 2026',
-    );
+    // Who accepted before had read that Lives are not recorded, so the version moved with the texts.
+    expect(`${day} ${months.en[month! - 1]} ${year}`).toBe('27 December 2026');
+    expect(`${day} de ${months.es[month! - 1]} de ${year}`).toBe('27 de diciembre de 2026');
+    for (const locale of ['en', 'es'] as const) {
+      expect(swipeLegalDocument('swipe-terms', OWNER, locale).updated).toBe(
+        locale === 'en' ? '27 December 2026' : '27 de diciembre de 2026',
+      );
+      expect(swipeLegalDocument('swipe-privacy', OWNER, locale).updated).toBe(
+        locale === 'en' ? '27 December 2026' : '27 de diciembre de 2026',
+      );
+    }
   });
 });

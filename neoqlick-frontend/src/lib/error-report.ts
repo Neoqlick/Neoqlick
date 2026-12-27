@@ -51,5 +51,7 @@ export function pathOnly(path: string): string {
       .replace(/(\/(?:swipe\/)?)highlight\/[^/]+/i, '$1highlight/[id]')
       .replace(/(\/(?:swipe\/)?)archive-file\/[^/]+/i, '$1archive-file/[id]')
       .replace(/(\/(?:swipe\/)?)archive\/[^/]+/i, '$1archive/[id]')
+      // A recording of a Live: whose it is, is not for the logs either.
+      .replace(/(\/(?:swipe\/)?)recordings?\/[^/]+/i, '$1recording/[id]')
   );
 }

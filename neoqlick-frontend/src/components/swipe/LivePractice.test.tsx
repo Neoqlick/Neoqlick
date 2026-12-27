@@ -220,7 +220,10 @@ describe('the setup', () => {
         .querySelector('form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
     );
-    expect(start).toHaveBeenCalledExactlyOnceWith('en', { fallbackTitle: 'Host_1' });
+    expect(start).toHaveBeenCalledExactlyOnceWith('en', {
+      fallbackTitle: 'Host_1',
+      record: false,
+    });
     await say({ type: 'ready', viewers: [] });
     expect(host.querySelector('.liveBadge, [class*="liveBadge"]')).not.toBeNull();
     expect(line()).toBeUndefined();
@@ -277,7 +280,7 @@ describe('"Go live"', () => {
     go.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const camerasBefore = getUserMedia.mock.calls.length;
     await press(byName('practice.goLive'));
-    expect(go).toHaveBeenCalledExactlyOnceWith('en', ID);
+    expect(go).toHaveBeenCalledExactlyOnceWith('en', ID, false);
     // Before the answer: no sentence, and the button waits.
     expect(text()).not.toContain('practice.nobody');
     expect(byName('studio.starting')!.hasAttribute('disabled')).toBe(true);

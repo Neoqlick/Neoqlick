@@ -1,10 +1,13 @@
 #!/bin/sh
 # Starts the media server of Swipe's Lives for the browser tests, in Docker on the host's network: the
-# version of production (read from docker-compose.prod.yml), one node, no Redis and no TURN. Browsers
+# version of production (read from docker-compose.prod.yml), one node, no TURN, and a Redis only when
+# LIVEKIT_REDIS_PASSWORD is set (the recorder needs it: start-egress.sh). Browsers
 # and the API reach it on the machine's own address, printed as LIVEKIT_IP for the next steps.
 #
 # Usage: LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... .github/scripts/start-livekit.sh
 # LIVEKIT_IP=... names another address: one of this machine's own, not loopback (its media listens there alone).
+# LIVEKIT_REDIS_PASSWORD=... also starts production's Redis (version read from docker-compose.prod.yml) on
+# 127.0.0.1:6390 with that password, and tells LiveKit about it.
 # LIVEKIT_BIN=/path/to/livekit-server runs that program instead of the image (no Docker).
 set -eu
 : "${LIVEKIT_API_KEY:?}" "${LIVEKIT_API_SECRET:?}"
@@ -12,6 +15,22 @@ cd "$(dirname "$0")/../.."
 
 ip="${LIVEKIT_IP:-$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)}"
 test -n "$ip"
+
+REDIS_YAML=""
+if [ -n "${LIVEKIT_REDIS_PASSWORD:-}" ]; then
+  redis_image="$(sed -n 's/^    image: \(redis:.*\)$/\1/p' docker-compose.prod.yml | head -n 1)"
+  test -n "$redis_image"
+  docker run -d --name livekit-redis --network host -e REDISCLI_AUTH="$LIVEKIT_REDIS_PASSWORD" "$redis_image" \
+    sh -c 'exec redis-server --port 6390 --bind 127.0.0.1 --requirepass "$REDISCLI_AUTH" --save "" --maxmemory 128mb --maxmemory-policy noeviction'
+  for _ in $(seq 1 30); do
+    docker exec -e REDISCLI_AUTH="$LIVEKIT_REDIS_PASSWORD" livekit-redis redis-cli -p 6390 ping 2> /dev/null | grep -q PONG && break
+    sleep 1
+  done
+  REDIS_YAML="redis:
+  address: 127.0.0.1:6390
+  password: $LIVEKIT_REDIS_PASSWORD
+"
+fi
 
 # The same rooms and codecs as deploy/livekit/livekit.yaml.template.
 LIVEKIT_CONFIG="$(cat <<YAML
@@ -27,7 +46,7 @@ rtc:
   ips:
     includes:
       - $ip/32
-turn:
+${REDIS_YAML}turn:
   enabled: false
 room:
   auto_create: false

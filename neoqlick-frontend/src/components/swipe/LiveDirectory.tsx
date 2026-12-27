@@ -18,6 +18,8 @@ type LiveDirectoryProps = {
   refreshAction: () => Promise<{ ok: true; items: LiveCard[] } | { ok: false }>;
   /** "Coming up": only an API that says it takes schedules gives it. */
   schedule?: React.ComponentProps<typeof LiveComingUp>;
+  /** The person has recorded Lives: a quiet link to them, and only then. */
+  hasRecordings?: boolean;
 };
 
 /** Swipe Live directory: active broadcasts right now and a Go Live button. */
@@ -27,6 +29,7 @@ export function LiveDirectory({
   blur,
   refreshAction,
   schedule,
+  hasRecordings = false,
 }: LiveDirectoryProps) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
@@ -70,6 +73,11 @@ export function LiveDirectory({
         <div className={styles.headerText}>
           <h1 className={styles.title}>{t('title')}</h1>
           <p className={styles.lead}>{t('lead')}</p>
+          {hasRecordings ? (
+            <Link href="/swipe/recordings" prefetch={false} className={styles.recordingsLink}>
+              {t('recording.link')}
+            </Link>
+          ) : null}
         </div>
         <div className={styles.headerActions}>
           <Button variant="secondary" size="sm" disabled={pending} onClick={handleRefresh}>

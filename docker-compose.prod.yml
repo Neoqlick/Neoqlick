@@ -394,6 +394,10 @@ services:
   # progress); the API then asks for a new one. `extra_hosts` keeps it from ever trying coturn, which
   # LiveKit hands it. `track_composite_cpu_cost` is low on purpose: the API never asks for more than five
   # recordings (a full recorder does not refuse, it hangs), so that count is the real ceiling.
+  # Five at once take 2.7 to 3.3 processors and 1.8 GB on this server (measured 2026-12-26). `cpus` stays
+  # well above that: over 95 % of its limit for about ten seconds, the recorder stops the recording that
+  # uses the most, and with 3 it did so a few seconds after the fifth began. `cpu_shares`
+  # (below the default) lets the Lives themselves, the API and the website go first when the server is full.
   egress:
     container_name: Neoqlick-Egress
     image: livekit/egress:v1.16.0
@@ -410,8 +414,9 @@ services:
       - no-new-privileges:true
     stop_signal: SIGINT
     stop_grace_period: 20s
-    cpus: "3"
-    mem_limit: 2g
+    cpus: "4"
+    cpu_shares: 512
+    mem_limit: 3g
     extra_hosts:
       - "turn.neoqlick.com:127.0.0.1"
     environment:

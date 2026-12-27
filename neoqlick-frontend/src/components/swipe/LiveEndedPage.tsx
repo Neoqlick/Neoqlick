@@ -15,6 +15,8 @@ type LiveEndedPageProps = {
   replacesLayer?: boolean;
   /** A practice ended: its words, and no summary. */
   practice?: boolean;
+  /** The Live was recorded: the archive is one button away. */
+  recorded?: boolean;
 };
 
 /**
@@ -27,6 +29,7 @@ export function LiveEndedPage({
   summary,
   replacesLayer = false,
   practice = false,
+  recorded = false,
 }: LiveEndedPageProps) {
   const t = useTranslations('Swipe.live');
   return (
@@ -34,15 +37,21 @@ export function LiveEndedPage({
       title={practice ? t('practice.ended') : t('studio.endedTitle')}
       replacesLayer={replacesLayer}
     >
-      {practice ? null : <p>{t('studio.endedBody')}</p>}
       {practice ? null : (
         <output className={styles.region}>
           {summary ? <SummaryList summary={summary} locale={locale} /> : null}
         </output>
       )}
-      <Button href="/swipe/live" prefetch={false}>
-        {summary ? t('summary.done') : t('backToDirectory')}
-      </Button>
+      <div className={styles.buttons}>
+        {recorded && !practice ? (
+          <Button href="/swipe/recordings" prefetch={false} variant="secondary">
+            {t('recording.link')}
+          </Button>
+        ) : null}
+        <Button href="/swipe/live" prefetch={false}>
+          {summary ? t('summary.done') : t('backToDirectory')}
+        </Button>
+      </div>
     </LiveNotice>
   );
 }

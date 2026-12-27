@@ -78,6 +78,7 @@ describe('Live Server Actions never trust the shape of their input', () => {
       audience: 'DECK',
       consent: true,
       ackScreenshots: true,
+      record: false,
     });
   });
 
@@ -159,7 +160,7 @@ describe('Live Server Actions never trust the shape of their input', () => {
 });
 
 describe('starting a Live with no title', () => {
-  const rule = { audience: 'DECK', consent: true, ackScreenshots: true };
+  const rule = { audience: 'DECK', consent: true, ackScreenshots: true, record: false };
   const missingTitle = () =>
     new ApiError(400, { title: 'Bad request', errors: [{ path: 'title', message: 'required' }] });
 
@@ -338,6 +339,49 @@ describe('the report of a comment of a Live’s room', () => {
   });
 });
 
+describe('the recording of a Live', () => {
+  beforeEach(() => {
+    api.startLiveStream.mockResolvedValue({ id: ID });
+    api.issueLiveTicket.mockResolvedValue({ ticket: 't' });
+    api.goLiveStream.mockResolvedValue({ id: ID });
+  });
+
+  it('is asked for only when the page says it showed the sentence that says so', async () => {
+    await startLiveAction('en', { ...good, record: true });
+    expect(api.startLiveStream).toHaveBeenLastCalledWith(expect.objectContaining({ record: true }));
+    for (const input of [good, { ...good, record: false }]) {
+      await startLiveAction('en', input);
+      expect(api.startLiveStream).toHaveBeenLastCalledWith(
+        expect.objectContaining({ record: false }),
+      );
+    }
+  });
+
+  it('is never a truthy thing other than true: a record that is not a boolean is refused', async () => {
+    for (const record of ['true', 1, {}]) {
+      expect(await startLiveAction('en', { ...good, record })).toMatchObject({ error: 'invalid' });
+    }
+    expect(api.startLiveStream).not.toHaveBeenCalled();
+  });
+
+  it('is not asked for by a practice, which declares nothing', async () => {
+    await startLiveAction('en', { practice: true, record: true });
+    expect(api.startLiveStream).toHaveBeenCalledExactlyOnceWith({
+      audience: 'DECK',
+      practice: true,
+    });
+  });
+
+  it('goes with "Go live" of a practice only as true, never as anything else', async () => {
+    await goLiveAction('en', ID, true);
+    expect(api.goLiveStream).toHaveBeenLastCalledWith(ID, true);
+    for (const record of [undefined, false, 'true', 1]) {
+      await goLiveAction('en', ID, record);
+      expect(api.goLiveStream).toHaveBeenLastCalledWith(ID, false);
+    }
+  });
+});
+
 describe('a practice', () => {
   it('is asked for with no declaration, never the title fallback, and keeps its title', async () => {
     api.startLiveStream.mockResolvedValue({ id: ID, practice: true });
@@ -364,7 +408,7 @@ describe('a practice', () => {
   it('goes live with the declaration the button makes, and answers with the card', async () => {
     api.goLiveStream.mockResolvedValue({ id: ID });
     expect(await goLiveAction('en', ID)).toEqual({ ok: true, stream: { id: ID } });
-    expect(api.goLiveStream).toHaveBeenCalledExactlyOnceWith(ID);
+    expect(api.goLiveStream).toHaveBeenCalledExactlyOnceWith(ID, false);
   });
 
   it.each([null, undefined, 5, 'nope'])('goLiveAction(%j) calls nothing', async (bad) => {

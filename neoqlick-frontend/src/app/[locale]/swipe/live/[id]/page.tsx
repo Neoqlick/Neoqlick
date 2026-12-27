@@ -6,6 +6,7 @@ import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getLiveStream, getLiveSummary } from '@/lib/api/swipe-social';
+import { listLiveRecordings } from '@/lib/api/swipe-recordings';
 import { parseLiveSummary } from '@/lib/live-summary';
 import { requireUser } from '@/lib/auth/session';
 import { SwipeGate } from '../../Gate';
@@ -40,7 +41,11 @@ export default async function SwipeLiveRoomPage({ params }: PageProps) {
         .then(parseLiveSummary)
         .catch(() => null);
       if (!summary) notFound();
-      return <LiveEndedPage locale={locale} summary={summary} />;
+      // Its recording, if it has one: the archive is one button away.
+      const recorded = await listLiveRecordings()
+        .then((page) => page.items.some((item) => item.liveId === id))
+        .catch(() => false);
+      return <LiveEndedPage locale={locale} summary={summary} recorded={recorded} />;
     }
     throw error;
   }

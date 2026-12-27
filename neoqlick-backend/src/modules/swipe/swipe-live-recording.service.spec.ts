@@ -71,7 +71,7 @@ function build() {
     {
       liveRecordingsDir: dir,
       disk: { lowBytes: 30 * GB, minBytes: 15 * GB },
-      isTest: true,
+      recordingsSweep: false,
     } as never,
     repository as never,
     {} as never,

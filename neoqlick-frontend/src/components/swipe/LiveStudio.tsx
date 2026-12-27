@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { guestErrorKey, LIVE_GUEST_ERROR_MS } from '@/lib/live-stage';
 import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
@@ -21,6 +21,14 @@ import {
   type LiveBroadcast,
   type LiveMediaState,
 } from '@/lib/live-media';
+import {
+  LIVE_RECORDING_WAIT_MS,
+  readRecordChoice,
+  recordSent,
+  recordSentence,
+  subscribeRecordChoice,
+  writeRecordChoice,
+} from '@/lib/live-recording';
 import { LIVE_TITLE_MAX, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { useOwnHost } from '@/i18n/webapp-context';
 import { useScreenWakeLock } from '@/lib/wake-lock';
@@ -58,16 +66,18 @@ type LiveStudioProps = {
   existingStream?: LiveCard | null;
   /** The API takes a practice: without it neither "More" nor "Practice" is drawn. */
   canPractice?: boolean;
+  /** The API can record a Live now (`can.record`): without it the page says it will not be. */
+  canRecord?: boolean;
   /** The API takes scheduled Lives (and the page gives their routes): "Schedule a Live". */
   scheduleApi?: ScheduleApi;
   startAction: (
     locale: string,
-    input: { title?: string; fallbackTitle?: string; practice?: boolean },
+    input: { title?: string; fallbackTitle?: string; practice?: boolean; record?: boolean },
   ) => Promise<StartLiveResult>;
   endAction: (locale: string, streamId: string) => Promise<{ ok: boolean }>;
   ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
   /** "Go live" in a practice. */
-  goAction?: (locale: string, streamId: string) => Promise<GoLiveResult>;
+  goAction?: (locale: string, streamId: string, record?: boolean) => Promise<GoLiveResult>;
   /** The summary of the Live that just ended: absent, or an answer that is not one, is no summary. */
   summaryAction?: (streamId: string) => Promise<{ ok: true; summary: LiveSummary } | { ok: false }>;
   /** The card of the host's own room, for a "Go live" that got no answer. */
@@ -94,6 +104,7 @@ export function LiveStudio({
   blur,
   existingStream = null,
   canPractice = false,
+  canRecord = false,
   scheduleApi,
   startAction,
   endAction,
@@ -179,6 +190,34 @@ export function LiveStudio({
   const liveRef = useRef<LiveConnection | null>(null);
   const chat = useLiveRoom(liveRef, chatUp);
   const { handle: handleRoom } = chat;
+  // The host's choice, remembered in this browser only; the page that has not read it says "recorded".
+  const recordChosen = useSyncExternalStore(subscribeRecordChoice, readRecordChoice, () => true);
+  /** Which of the three sentences the page is showing: what is sent is what it says. */
+  const sentence = recordSentence(recordChosen, canRecord);
+  const declaration = t(
+    sentence === 'recorded'
+      ? 'studio.declaration'
+      : sentence === 'notChosen'
+        ? 'studio.declarationOff'
+        : 'studio.declarationCannot',
+  );
+  /** The page asked for the recording when it started: only then is "not recorded" news. */
+  const [askedRecord, setAskedRecord] = useState(false);
+  /** The recorder had no word for this long. */
+  const [recorderLate, setRecorderLate] = useState(false);
+  const onAir = stream !== null && phase === 'live' && !ended;
+  const waitingRecorder = onAir && askedRecord && stream.record === true && !chat.recording;
+  useEffect(() => {
+    if (!waitingRecorder) return undefined;
+    const timer = setTimeout(() => setRecorderLate(true), LIVE_RECORDING_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      setRecorderLate(false);
+    };
+  }, [waitingRecorder]);
+  /** Asked for, and the API said no (disk, too many recordings) or the recorder is not starting. */
+  const notRecorded =
+    onAir && askedRecord && (stream.record !== true || (recorderLate && !chat.recording));
   const castRef = useRef<LiveBroadcast | null>(null);
   const guestStage = useLiveStage(liveRef);
   const { stage } = guestStage;
@@ -377,6 +416,7 @@ export function LiveStudio({
       const result = await startAction(locale, {
         ...(typed ? { title: typed } : {}),
         ...(practice ? { practice: true } : { fallbackTitle: nickname }),
+        ...(practice ? {} : { record: recordSent(sentence) }),
       });
       if (!result.ok) {
         setError(result.message);
@@ -386,6 +426,7 @@ export function LiveStudio({
       if (unmountedRef.current) return;
       // Only what the API says is a practice is drawn as one.
       setPhase(practice && result.stream.practice === true ? 'practice' : 'live');
+      setAskedRecord(!practice && recordSent(sentence));
       setStream(result.stream);
       goLive(result.stream.id, result.ticket);
     });
@@ -403,13 +444,15 @@ export function LiveStudio({
     setError(null);
     setPhase('going');
     // With no network the action rejects: it is an answer that was lost, as an error is.
-    const result = await goAction(locale, stream.id).catch(() => ({
+    const record = recordSent(sentence);
+    const result = await goAction(locale, stream.id, record).catch(() => ({
       ok: false as const,
       gone: false,
       message: tRef.current('errors.generic'),
     }));
     if (unmountedRef.current || phaseNow() === 'live') return;
     if (result.ok) {
+      setAskedRecord(record);
       settleLive(result.stream);
       return;
     }
@@ -500,7 +543,13 @@ export function LiveStudio({
 
   if (ended) {
     return (
-      <LiveEndedPage locale={locale} summary={summary} practice={endedPractice} replacesLayer />
+      <LiveEndedPage
+        locale={locale}
+        summary={summary}
+        practice={endedPractice}
+        recorded={chat.recordedOnce}
+        replacesLayer
+      />
     );
   }
 
@@ -510,7 +559,7 @@ export function LiveStudio({
     // Off here is only a camera that was lost: nobody goes live in the dark without knowing.
     const missing = !camera.ready || camera.camOff;
     /** "More" is there only for what the API takes: with nothing in it, it is not drawn. */
-    const hasMore = canPractice || Boolean(scheduleApi);
+    const hasMore = canPractice || canRecord || Boolean(scheduleApi);
     return (
       <LiveLayer
         labelledBy="live-setup-title"
@@ -525,6 +574,11 @@ export function LiveStudio({
           ) : setupSheet === 'more' && hasMore ? (
             <LiveSheet title={t('practice.more')} onClose={() => setSetupSheet('none')}>
               <div className={room.sheetActions}>
+                {canRecord ? (
+                  <Button variant="secondary" onClick={() => writeRecordChoice(!recordChosen)}>
+                    {recordChosen ? t('recording.turnOff') : t('recording.turnOn')}
+                  </Button>
+                ) : null}
                 {canPractice ? (
                   <Button
                     variant="secondary"
@@ -633,7 +687,7 @@ export function LiveStudio({
           {/* Pressing start is the declaration: the two are pinned together, always in sight. */}
           <div className={room.start}>
             <p id="live-declaration" className={room.hint}>
-              {t('studio.declaration')}
+              {declaration}
             </p>
             <Button
               type="submit"
@@ -890,10 +944,12 @@ export function LiveStudio({
       />
       <LiveInfo
         title={{ id: 'live-room-title', text: stream.title }}
+        recorded={!practising && chat.recording}
         pinned={chat.pinned}
         onUnpin={chat.v2 ? chat.unpin : undefined}
         question={chat.v4 ? chat.shown : null}
         onQuestionDone={chat.v4 ? chat.doneQuestion : undefined}
+        lead={notRecorded ? t('recording.notNow') : undefined}
         error={error}
       />
       <div className={room.controls} data-live-controls>
@@ -975,7 +1031,7 @@ export function LiveStudio({
         )}
       </div>
       {practising ? (
-        <LivePracticeFoot declaration={t('studio.declaration')}>
+        <LivePracticeFoot declaration={declaration}>
           <Button
             variant="publish"
             disabled={phase === 'going'}

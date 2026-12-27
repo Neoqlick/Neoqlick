@@ -294,7 +294,8 @@ test('a Live has no limit of viewers: the ninth, and the ones after, watch', asy
       sockets.push(socket);
       const ready = new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('no ready from the Live socket')), 20_000);
-        socket.on('open', () => socket.send(JSON.stringify({ type: 'auth', ticket: value })));
+        // The Live is recorded, as every one is unless its host says no: an older page would be told to reload.
+        socket.on('open', () => socket.send(JSON.stringify({ type: 'auth', ticket: value, v: 5 })));
         socket.on('error', (error) => {
           clearTimeout(timer);
           reject(error);

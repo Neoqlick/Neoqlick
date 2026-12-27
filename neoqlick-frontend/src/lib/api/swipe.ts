@@ -232,6 +232,8 @@ export type AdminSwipeOverview = {
   matches: number;
   suspended: number;
   unreviewedNowLines?: number;
+  /** Recordings of Lives the team is holding (absent from an API from before them). */
+  heldRecordings?: number;
   /** What the archive and the Destacados keep, against the cap (absent from an old API). */
   archive?: AdminArchiveUsage;
 };

@@ -47,6 +47,13 @@ describe('the entry step of Swipe', () => {
     expect(out).toContain('rules.declaration');
   });
 
+  it('says in view that Lives are recorded, for who accepted when they were not', async () => {
+    const status = { suspended: false, onboarded: false };
+    const out = renderToStaticMarkup(await SwipeGate({ locale: 'en', status: status as never }));
+    expect(out).toContain('<p>rules.recording</p>');
+    expect(out.indexOf('rules.recording')).toBeLessThan(out.indexOf('name="termsVersion"'));
+  });
+
   it('keeps the way to withdraw consent in view and only the legal reference collapsed', async () => {
     const status = { suspended: false, onboarded: false };
     const out = renderToStaticMarkup(await SwipeGate({ locale: 'en', status: status as never }));

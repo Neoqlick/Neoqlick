@@ -67,6 +67,8 @@ export const PAGE_ADDRESSES: readonly string[] = [
   'now',
   'people',
   'photos',
+  'recording',
+  'recordings',
   'room',
   'settings',
   // The apps and the portal, and what the app itself serves.

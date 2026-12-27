@@ -9,6 +9,7 @@ const redirectMock = vi.fn((to: string) => {
 });
 const getLiveStreamMock = vi.fn();
 const getLiveSummaryMock = vi.fn();
+const listRecordingsMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   notFound: () => notFoundMock(),
@@ -21,6 +22,9 @@ vi.mock('@/lib/api/swipe', () => ({
 vi.mock('@/lib/api/swipe-social', () => ({
   getLiveStream: (id: string) => getLiveStreamMock(id),
   getLiveSummary: (id: string) => getLiveSummaryMock(id),
+}));
+vi.mock('@/lib/api/swipe-recordings', () => ({
+  listLiveRecordings: () => listRecordingsMock(),
 }));
 vi.mock('../../Gate', () => ({ SwipeGate: () => Promise.resolve(null) }));
 vi.mock('../actions', () => ({ liveTicketAction: vi.fn(), reportLiveAction: vi.fn() }));
@@ -46,6 +50,7 @@ describe('the page of a Live by its id', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getLiveStreamMock.mockResolvedValue({ id: ID, mine: false });
+    listRecordingsMock.mockResolvedValue({ items: [], next: null });
   });
 
   it('shows the summary to the host of a Live that has ended', async () => {
@@ -55,6 +60,37 @@ describe('the page of a Live by its id', () => {
     expect(getLiveSummaryMock).toHaveBeenCalledWith(ID);
     expect(element.type).toBe(LiveEndedPage);
     expect(element.props).toMatchObject({ locale: 'es', summary: SUMMARY });
+  });
+
+  it('tells the ended page that the Live was recorded, so that it has the button to the archive', async () => {
+    getLiveStreamMock.mockRejectedValue(new ApiError(404, { detail: 'gone' }));
+    getLiveSummaryMock.mockResolvedValue(SUMMARY);
+    listRecordingsMock.mockResolvedValue({
+      items: [
+        { id: 'r1', liveId: 'someone-else' },
+        { id: 'r2', liveId: ID },
+      ],
+      next: null,
+    });
+    const element = (await open()) as { props: Record<string, unknown> };
+    expect(element.props).toMatchObject({ recorded: true });
+  });
+
+  it.each([
+    [
+      'no recording of this Live',
+      () => listRecordingsMock.mockResolvedValue({ items: [], next: null }),
+    ],
+    [
+      'a list that could not be read',
+      () => listRecordingsMock.mockRejectedValue(new Error('down')),
+    ],
+  ])('says it was not recorded with %s, and still shows the summary', async (_name, setUp) => {
+    getLiveStreamMock.mockRejectedValue(new ApiError(404, { detail: 'gone' }));
+    getLiveSummaryMock.mockResolvedValue(SUMMARY);
+    setUp();
+    const element = (await open()) as { props: Record<string, unknown> };
+    expect(element.props).toMatchObject({ summary: SUMMARY, recorded: false });
   });
 
   it.each([

@@ -767,6 +767,10 @@ export type LiveCard = {
   share?: boolean;
   /** A practice: only the host is in the room, and nobody else can see it. */
   practice?: boolean;
+  /** The host's own card only: this Live is being recorded to their private archive. */
+  record?: boolean;
+  /** The host's own card only: the recorder has started on the media server. */
+  recording?: boolean;
   host: {
     nickname: string;
     verified: boolean;
@@ -783,7 +787,7 @@ export type LiveTicket = {
 };
 
 /** What this API can do for the person: no `practice` from an API from before it. */
-export type LiveCan = { practice?: boolean; schedule?: boolean };
+export type LiveCan = { practice?: boolean; schedule?: boolean; record?: boolean };
 
 export async function getLiveListing(): Promise<{ items: LiveCard[]; can: LiveCan }> {
   const answer = await apiFetch<{ items: LiveCard[]; can?: LiveCan }>('/swipe/live', {
@@ -809,6 +813,8 @@ export function startLiveStream(
     /** Missing: a Live with no title (an API from before this answers 400). */
     title?: string;
     audience: FlashAudience;
+    /** Sent only when the page showed the sentence that says the Live is recorded. */
+    record?: boolean;
   } & ({ consent: true; ackScreenshots: true } | { practice: true }),
 ): Promise<LiveCard> {
   return apiFetch<LiveCard>('/swipe/live', {
@@ -837,10 +843,10 @@ export function issueLiveTicket(id: string, stage = false): Promise<LiveTicket> 
  * A practice becomes the Live: pressing the button is the declaration, as at a plain start. The
  * answer is the card without `practice`, also when the Live was already on air.
  */
-export function goLiveStream(id: string): Promise<LiveCard> {
+export function goLiveStream(id: string, record = false): Promise<LiveCard> {
   return apiFetch<LiveCard>(`/swipe/live/${encodeURIComponent(id)}/go`, {
     method: 'POST',
-    body: { consent: true, ackScreenshots: true },
+    body: { consent: true, ackScreenshots: true, record },
     auth: 'required',
     forwardClientIp: true,
   });

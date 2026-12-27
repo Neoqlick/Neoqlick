@@ -48,6 +48,7 @@ import {
   AdminSocialHealthBanner,
   AdminSocialStatsTab,
 } from './social-tabs';
+import { AdminRecordingsTab } from './recordings-tab';
 import { comparesWithVerification } from '@/lib/swipe-admin';
 import { reporterLine } from '@/lib/swipe-reporter';
 import swipe from './swipe-admin.module.css';
@@ -68,6 +69,7 @@ const TABS = [
   'flashes',
   'now',
   'lives',
+  'recordings',
   'appeals',
   'heldCases',
   'social',
@@ -114,6 +116,9 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
     { label: t('stats.members'), value: overview.members },
     { label: t('stats.uploaders'), value: overview.uploaders },
     { label: t('stats.matches'), value: overview.matches },
+    ...(overview.heldRecordings === undefined
+      ? []
+      : [{ label: t('stats.heldRecordings'), value: overview.heldRecordings }]),
   ];
 
   return (
@@ -446,6 +451,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
       {tab === 'flashes' ? <AdminFlashesTab locale={locale} bucket={bucket} /> : null}
       {tab === 'now' ? <AdminNowTab locale={locale} /> : null}
       {tab === 'lives' ? <AdminLivesTab locale={locale} after={firstParam(query.after)} /> : null}
+      {tab === 'recordings' ? <AdminRecordingsTab locale={locale} /> : null}
       {tab === 'appeals' ? <AdminAppealsTab locale={locale} /> : null}
       {tab === 'heldCases' ? <AdminHeldCasesTab locale={locale} /> : null}
       {tab === 'social' ? <AdminSocialStatsTab locale={locale} /> : null}
