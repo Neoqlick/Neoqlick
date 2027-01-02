@@ -1164,6 +1164,30 @@ describe('the guests of a Live in its room', () => {
       expect(events.onLost.mock.calls).toEqual([['dropped']]);
     });
 
+    it('a late camera of a guest that fails once is sent again in the same room', async () => {
+      const cast = watch();
+      room().localParticipant.permissions = { canPublish: true };
+      await flush();
+      source = {
+        tracks: () => [
+          { kind: 'audio', id: 'own-mic', enabled: true } as unknown as MediaStreamTrack,
+        ],
+        isOff: () => false,
+      } as never;
+      cast.sync();
+      await flush();
+      expect(room().published.has(Track.Source.Camera)).toBe(false);
+      lk.Room.publish = async () => {
+        lk.Room.publish = async () => undefined;
+        throw new Error('publish failed once');
+      };
+      const back = { kind: 'video', id: 'back', enabled: true } as unknown as MediaStreamTrack;
+      await cast.replaceVideo(back);
+      expect(room().published.get(Track.Source.Camera)!.mediaStreamTrack).toBe(back);
+      expect(events.onLost).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+    });
+
     it('turns the camera of a guest off and flips it like the host does', async () => {
       const cast = watch();
       room().localParticipant.permissions = { canPublish: true };
@@ -1340,5 +1364,107 @@ describe('a camera or a microphone that comes back after the room opened', () =>
     await pending;
     await flush();
     expect(room().published.has(Track.Source.Camera)).toBe(false);
+  });
+});
+
+describe('a late publication and the person’s presses', () => {
+  const raw = (kind: string, id: string) =>
+    ({ kind, id, enabled: true }) as unknown as MediaStreamTrack;
+  type Start = (
+    tracks: () => MediaStreamTrack[],
+    off: { video: boolean; audio: boolean },
+  ) => { replaceVideo: (track: MediaStreamTrack) => Promise<void>; applyOff: () => Promise<void> };
+  const live: Start = (tracks, off) =>
+    broadcastLive(access, { tracks, isOff: (kind) => off[kind] }, events, onError);
+  const call: Start = (tracks, off) =>
+    joinCall(
+      access,
+      { video: () => null },
+      { tracks, isOff: (kind) => off[kind] },
+      { onState: vi.fn(), onLost: vi.fn(), onRemote: vi.fn(), onSoundBlocked: vi.fn() },
+      onError,
+    );
+
+  describe.each([
+    ['a Live', live],
+    ['a call', call],
+  ])('%s', (_name, start) => {
+    it('turned off while the camera is being published: the others get "camera off", not black', async () => {
+      const off = { video: false, audio: false };
+      const cast = start(() => [raw('audio', 'mic')], off);
+      await flush();
+      let publish = () => {};
+      lk.Room.publish = () => new Promise((resolve) => (publish = resolve));
+      const late = cast.replaceVideo(raw('video', 'back'));
+      await flush();
+      off.video = true;
+      await cast.applyOff();
+      lk.Room.publish = async () => undefined;
+      publish();
+      await late;
+      await flush();
+      const sent = room().published.get(Track.Source.Camera)!;
+      expect(sent.isMuted).toBe(true);
+      expect(sent.serverMuted).toBe(true);
+    });
+
+    it('turned on while the camera is being published: it does go on air', async () => {
+      const off = { video: true, audio: false };
+      const cast = start(() => [raw('audio', 'mic')], off);
+      await flush();
+      let publish = () => {};
+      lk.Room.publish = () => new Promise((resolve) => (publish = resolve));
+      const late = cast.replaceVideo(raw('video', 'back'));
+      await flush();
+      off.video = false;
+      await cast.applyOff();
+      lk.Room.publish = async () => undefined;
+      publish();
+      await late;
+      await flush();
+      const sent = room().published.get(Track.Source.Camera)!;
+      expect(sent.isMuted).toBe(false);
+      expect(sent.serverMuted).toBe(false);
+    });
+
+    it('a late camera that fails once is sent again in the same room, with no loss', async () => {
+      const cast = start(() => [raw('audio', 'mic')], { video: false, audio: false });
+      await flush();
+      lk.Room.publish = async () => {
+        lk.Room.publish = async () => undefined;
+        throw new Error('publish failed once');
+      };
+      const back = raw('video', 'back');
+      await cast.replaceVideo(back);
+      expect(room().published.get(Track.Source.Camera)!.mediaStreamTrack).toBe(back);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('a late camera that fails twice loses the room, told once, so that a new one starts clean', async () => {
+      const lost = vi.fn();
+      const cast =
+        _name === 'a Live'
+          ? broadcastLive(
+              access,
+              { tracks: () => [raw('audio', 'mic')], isOff: () => false },
+              { ...events, onLost: lost },
+              onError,
+            )
+          : joinCall(
+              access,
+              { video: () => null },
+              { tracks: () => [raw('audio', 'mic')], isOff: () => false },
+              { onState: vi.fn(), onLost: lost, onRemote: vi.fn(), onSoundBlocked: vi.fn() },
+              onError,
+            );
+      await flush();
+      lk.Room.publish = async () => {
+        throw new Error('publish keeps failing');
+      };
+      await cast.replaceVideo(raw('video', 'back'));
+      await flush();
+      expect(onError).toHaveBeenCalledOnce();
+      expect(lost.mock.calls).toEqual([['dropped']]);
+    });
   });
 });

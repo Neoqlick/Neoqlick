@@ -148,7 +148,13 @@ export function CallControls({
     <div className={styles.controls}>
       {onHear ? (
         // In the strip, never over the picture.
-        <Button variant="secondary" size="sm" onDark={wide} onClick={onHear}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className={styles.hear}
+          onDark={wide}
+          onClick={onHear}
+        >
           {t('tapToHear')}
         </Button>
       ) : null}

@@ -99,7 +99,8 @@ export function createRun(deps: RunDeps): Run {
       if (state.alive && !state.wants) retry();
     },
     connected() {
-      unsteady();
+      // Told again while the time runs (`live` comes again after a healing): it is not restarted.
+      if (healthy) return;
       healthy = setTimeout(() => {
         healthy = undefined;
         if (state.alive) state.attempt = 0;

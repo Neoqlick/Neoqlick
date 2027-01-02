@@ -78,6 +78,21 @@ describe('a room that is lost is joined again with a new token', () => {
     expect(ask.mock.calls.length).toBeLessThanOrEqual(REJOIN_WAITS_MS.length);
   });
 
+  it('a second `connected` while the time runs does not restart it', async () => {
+    const { run, ask } = make();
+    run.lost();
+    await wait(0);
+    run.token(TOKEN);
+    run.connected();
+    await wait(6_000);
+    run.connected();
+    await wait(HEALTHY_MS - 6_000 + 500);
+    // Healthy since the first: the next loss is tried at once, not after the second wait.
+    run.lost();
+    await wait(0);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
   it('a room lost before it is healthy cancels the count', async () => {
     const { run } = make();
     run.lost();

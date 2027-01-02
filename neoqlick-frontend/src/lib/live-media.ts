@@ -408,11 +408,21 @@ export function publisher(
   let next: MediaStreamTrack | null = null;
   /** The microphone of a change that LiveKit has not taken yet (the room was healing). */
   let nextMicrophone: MediaStreamTrack | null = null;
+  /** The one publication in flight for each kind: a second arrival waits for it, never doubles it. */
+  let addingCamera: Promise<void> | null = null;
+  let addingMicrophone: Promise<void> | null = null;
 
   const match = (track: LocalVideoTrack | LocalAudioTrack | null, off: boolean) =>
     off ? track?.mute() : track?.unmute();
+  /**
+   * A kind whose track is being published is left alone: LiveKit drops a mute of a track with no sid,
+   * and would then believe it done. The publication ends by matching the person's choice itself.
+   */
   const mute = () =>
-    Promise.all([match(camera, source.isOff('video')), match(microphone, source.isOff('audio'))]);
+    Promise.all([
+      match(addingCamera ? null : camera, source.isOff('video')),
+      match(addingMicrophone ? null : microphone, source.isOff('audio')),
+    ]);
 
   /**
    * Gives LiveKit what the page wants now, once it holds the tracks. A mute or a flip made while they
@@ -458,34 +468,67 @@ export function publisher(
     announce();
   }
 
-  /** The one publication in flight for each kind: a second arrival waits for it, never doubles it. */
-  let addingCamera: Promise<void> | null = null;
-  let addingMicrophone: Promise<void> | null = null;
+  /** What the person wants is matched until it stays the same: a press during the publication counts. */
+  async function matchSettled(track: LocalVideoTrack | LocalAudioTrack, kind: 'video' | 'audio') {
+    for (let want = source.isOff(kind); ; want = source.isOff(kind)) {
+      await match(track, want);
+      if (source.isOff(kind) === want) return;
+    }
+  }
+
+  /** A publication that fails when the room is already going is tried once more, then the room is lost. */
+  async function late(send: () => Promise<void>) {
+    try {
+      await send();
+    } catch {
+      if (session.over || stopped) return;
+      try {
+        await send();
+      } catch (error) {
+        if (session.over || stopped) return;
+        onError(error);
+        session.drop();
+      }
+    }
+  }
 
   /** Takes the camera's first track on air (off stays off: muted before it is sent). */
   function addCamera(track: MediaStreamTrack): Promise<void> {
     if (addingCamera) return addingCamera;
-    const adding = (async () => {
-      if (camera || session.over || stopped) return;
+    const send = async () => {
       const local = new LocalVideoTrack(track, undefined, true);
       camera = local;
-      await match(local, source.isOff('video'));
-      await room.localParticipant.publishTrack(local, {
-        source: Track.Source.Camera,
-        videoCodec: liveVideoCodec(),
-        videoEncoding: profile.encoding,
-        simulcast: true,
-        videoSimulcastLayers: profile.layers.map(
-          (layer) =>
-            new VideoPreset(layer.width, layer.height, layer.maxBitrate, layer.maxFramerate),
-        ),
-      });
+      try {
+        await match(local, source.isOff('video'));
+        await room.localParticipant.publishTrack(local, {
+          source: Track.Source.Camera,
+          videoCodec: liveVideoCodec(),
+          videoEncoding: profile.encoding,
+          simulcast: true,
+          videoSimulcastLayers: profile.layers.map(
+            (layer) =>
+              new VideoPreset(layer.width, layer.height, layer.maxBitrate, layer.maxFramerate),
+          ),
+        });
+      } catch (error) {
+        // Not on air: the next try (or a new room) starts from nothing.
+        if (camera === local) camera = null;
+        await room.localParticipant.unpublishTrack(local, false).catch(() => undefined);
+        throw error;
+      }
       if (next === track) next = null;
       if (stopped || session.over) {
         await room.localParticipant.unpublishTrack(local, false).catch(() => undefined);
         return;
       }
+      // What was pressed while it was being published is done now, when the server knows the track.
+      await matchSettled(local, 'video');
       if (profile.topHeight) await capTopLayer(local, profile.topHeight);
+    };
+    const adding = (async () => {
+      if (camera || session.over || stopped) return;
+      if (ready) await late(send);
+      else await send();
     })();
     addingCamera = adding;
     const clear = () => {
@@ -497,21 +540,33 @@ export function publisher(
 
   function addMicrophone(track: MediaStreamTrack): Promise<void> {
     if (addingMicrophone) return addingMicrophone;
-    const adding = (async () => {
-      if (microphone || session.over || stopped) return;
+    const send = async () => {
       const local = new LocalAudioTrack(track, undefined, true);
       microphone = local;
-      await match(local, source.isOff('audio'));
-      await room.localParticipant.publishTrack(local, {
-        source: Track.Source.Microphone,
-        audioPreset: (profile.audio ?? LIVE_AUDIO).preset,
-        dtx: (profile.audio ?? LIVE_AUDIO).dtx,
-        red: (profile.audio ?? LIVE_AUDIO).red,
-      });
+      try {
+        await match(local, source.isOff('audio'));
+        await room.localParticipant.publishTrack(local, {
+          source: Track.Source.Microphone,
+          audioPreset: (profile.audio ?? LIVE_AUDIO).preset,
+          dtx: (profile.audio ?? LIVE_AUDIO).dtx,
+          red: (profile.audio ?? LIVE_AUDIO).red,
+        });
+      } catch (error) {
+        if (microphone === local) microphone = null;
+        await room.localParticipant.unpublishTrack(local, false).catch(() => undefined);
+        throw error;
+      }
       if (nextMicrophone === track) nextMicrophone = null;
       if (stopped || session.over) {
         await room.localParticipant.unpublishTrack(local, false).catch(() => undefined);
+        return;
       }
+      await matchSettled(local, 'audio');
+    };
+    const adding = (async () => {
+      if (microphone || session.over || stopped) return;
+      if (ready) await late(send);
+      else await send();
     })();
     addingMicrophone = adding;
     const clear = () => {
