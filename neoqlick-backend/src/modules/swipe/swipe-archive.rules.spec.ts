@@ -278,11 +278,20 @@ describe('the bodies of the routes', () => {
     expect(createHighlightSchema.safeParse({ title: '  ', flashIds: [id] }).success).toBe(false);
   });
 
-  it('takes 1 to 30 Flashes and nothing else', () => {
+  it('takes 1 to 200 Flashes in one request (past the old 30) and nothing else', () => {
     expect(createHighlightSchema.safeParse({ flashIds: [] }).success).toBe(false);
-    expect(createHighlightSchema.safeParse({ flashIds: Array(31).fill(id) }).success).toBe(false);
+    expect(createHighlightSchema.safeParse({ flashIds: Array(31).fill(id) }).success).toBe(true);
+    expect(createHighlightSchema.safeParse({ flashIds: Array(200).fill(id) }).success).toBe(true);
+    expect(createHighlightSchema.safeParse({ flashIds: Array(201).fill(id) }).success).toBe(false);
     expect(createHighlightSchema.safeParse({ flashIds: [id], extra: 1 }).success).toBe(false);
     expect(createHighlightSchema.safeParse({ flashIds: ['x'] }).success).toBe(false);
+  });
+
+  it('takes the order of a Destacado of any size up to 2000, and 200 to add or remove', () => {
+    expect(patchHighlightSchema.safeParse({ order: Array(1500).fill(id) }).success).toBe(true);
+    expect(patchHighlightSchema.safeParse({ order: Array(2001).fill(id) }).success).toBe(false);
+    expect(patchHighlightSchema.safeParse({ add: Array(200).fill(id) }).success).toBe(true);
+    expect(patchHighlightSchema.safeParse({ add: Array(201).fill(id) }).success).toBe(false);
   });
 
   it('needs a change to patch', () => {

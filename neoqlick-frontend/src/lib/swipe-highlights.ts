@@ -10,11 +10,16 @@ import type { CropSpec } from './photo-crop';
 export const HIGHLIGHT_TITLE_MAX = 24;
 /** What a new Destacado is called until the person types something (the API's default). */
 export const HIGHLIGHT_DEFAULT_TITLE = 'Highlights';
-/** The most Flashes in one Destacado, and the most the picker adds at once. */
-export const HIGHLIGHT_ITEMS_MAX = 30;
-/** The archive screen's page and the most one deletion call takes (the API's limits). */
+/**
+ * A Destacado holds as many Flashes as the person puts in it. The API takes this many ids in one
+ * request, so a longer selection goes in several.
+ */
+export const HIGHLIGHT_REQUEST_MAX = 200;
+/** The archive screen's page and the most ids one deletion request takes (the API's request size). */
 export const ARCHIVE_PAGE_SIZE = 24;
-export const ARCHIVE_DELETE_MAX = 50;
+export const ARCHIVE_DELETE_REQUEST_MAX = 50;
+/** A guard on what a Server Action reads from the browser, not a rule for the person. */
+export const IDS_INPUT_MAX = 10_000;
 /** The most calls of "Delete my whole archive" one press makes: 200 a call, so 10,000 Flashes. */
 export const ARCHIVE_DELETE_ALL_CALLS_MAX = 50;
 
@@ -41,7 +46,6 @@ export type MyHighlight = HighlightCircle & { coverFlashId: string | null; posit
 /** What the picker's text says about a refusal (`Swipe.highlights.errors.<key>`). */
 export const HIGHLIGHT_REFUSALS = [
   'terms',
-  'limit',
   'once',
   'video',
   'notKept',
@@ -62,7 +66,6 @@ export function highlightRefusal(
 ): HighlightRefusal {
   if (status === 409) {
     if (code === 'ARCHIVE_TERMS') return 'terms';
-    if (code === 'HIGHLIGHT_LIMIT') return 'limit';
     if (code === 'HIGHLIGHT_ONCE') return 'once';
     if (code === 'HIGHLIGHT_VIDEO') return 'video';
     if (code === 'HIGHLIGHT_NOT_OWN' || code === 'HIGHLIGHT_COVER') return 'notOwn';
@@ -111,7 +114,7 @@ export function isId(value: unknown): value is string {
 
 /**
  * A list of ids from the browser, once each, or null when it is not an array of ids, is empty or is
- * longer than the API takes (`max`: 30 for a Destacado, 50 for a deletion from the archive).
+ * longer than `max` (a guard on the input; what a request takes is `inChunks`' business).
  */
 export function idList(value: unknown, max: number): string[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > max) return null;
@@ -125,10 +128,16 @@ export function titleOf(typed: unknown): string {
   return clean === '' ? HIGHLIGHT_DEFAULT_TITLE : clean;
 }
 
-/** A set of ids with one toggled (the archive's selection): never past `max`. */
-export function toggled(selected: readonly string[], id: string, max: number): string[] {
-  if (selected.includes(id)) return selected.filter((one) => one !== id);
-  return selected.length >= max ? [...selected] : [...selected, id];
+/** A set of ids with one toggled (the archive's selection). */
+export function toggled(selected: readonly string[], id: string): string[] {
+  return selected.includes(id) ? selected.filter((one) => one !== id) : [...selected, id];
+}
+
+/** A list in runs of at most `size`, in order (a selection longer than a request takes). */
+export function inChunks<T>(list: readonly T[], size: number): T[][] {
+  const runs: T[][] = [];
+  for (let at = 0; at < list.length; at += size) runs.push(list.slice(at, at + size));
+  return runs;
 }
 
 /**

@@ -142,22 +142,16 @@ export class SwipeFlashRepository {
     });
   }
 
-  /** The limits' counters, read outside the lock to refuse early; the insert counts again. */
-  async counts(ownerId: string, now: Date, dayStart: Date) {
-    const [live, day, server] = await Promise.all([
-      this.prisma.swipeFlash.count({ where: { ownerId, status: 'LIVE', expiresAt: { gt: now } } }),
-      this.prisma.swipeFlash.count({ where: { ownerId, createdAt: { gte: dayStart } } }),
-      this.prisma.swipeFlash.count({ where: { status: 'LIVE', expiresAt: { gt: now } } }),
-    ]);
-    return { live, day, server };
+  /** Live Flashes on the server, read outside the lock to refuse early; the insert counts again. */
+  liveOnServer(now: Date): Promise<number> {
+    return this.prisma.swipeFlash.count({ where: { status: 'LIVE', expiresAt: { gt: now } } });
   }
 
   /**
-   * Inserts the Flash if the author may still publish and the limits hold, all under the author's
+   * Inserts the Flash if the author may still publish and the server has room, all under the author's
    * locks and with the time of the lock. The account row is locked first (`FOR KEY SHARE`, the
    * lock the foreign key takes anyway), then the profile row: the order of an account's deletion
-   * and of a username change, so the three never wait on each other. Two publishes made together
-   * are counted one after the other. A suspension, a deletion or a MINOR report that
+   * and of a username change, so the three never wait on each other. A suspension, a deletion or a MINOR report that
    * landed since the first checks is seen here: `judge` says what to refuse.
    */
   async createWithinLimits<R>(
@@ -196,15 +190,6 @@ export class SwipeFlashRepository {
         const still = await this.mentionable(data.ownerId, { ids: mentioned }, now, tx);
         if (still.length !== mentioned.length) return { mention: true as const };
       }
-      const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      const live = await tx.swipeFlash.count({
-        where: { ownerId: data.ownerId, status: 'LIVE', expiresAt: { gt: now } },
-      });
-      if (live >= limits.live) return { reached: 'LIVE' as const };
-      const day = await tx.swipeFlash.count({
-        where: { ownerId: data.ownerId, createdAt: { gte: dayStart } },
-      });
-      if (day >= limits.perDay) return { reached: 'DAY' as const };
       const server = await tx.swipeFlash.count({
         where: { status: 'LIVE', expiresAt: { gt: now } },
       });

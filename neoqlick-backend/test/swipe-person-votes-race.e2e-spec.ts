@@ -140,51 +140,8 @@ describe('Swipe person votes: races (e2e)', () => {
     });
   });
 
-  describe('two loves in parallel', () => {
-    it('with two loves already given, of two more only one is taken', async () => {
-      const voter = await h.member('Vox');
-      const people = [];
-      for (const label of ['P1', 'P2', 'P3', 'P4']) {
-        const person = await h.member(label);
-        people.push({ person, photo: await h.photo(person.id) });
-      }
-      await h.swipe.vote(voter.id, people[0]!.photo.id, true, true);
-      await h.swipe.vote(voter.id, people[1]!.photo.id, true, true);
-      // The voter's own row, as a request in flight holds it (after the pair and the accounts).
-      let release!: () => void;
-      const gate = new Promise<void>((resolve) => (release = resolve));
-      let held!: () => void;
-      const ready = new Promise<void>((resolve) => (held = resolve));
-      const holding = h.prisma.$transaction(
-        async (tx) => {
-          await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${voter.id}::uuid FOR UPDATE`;
-          held();
-          await gate;
-        },
-        { timeout: 60_000 },
-      );
-      await ready;
-      const loves = [
-        h.swipe.vote(voter.id, people[2]!.photo.id, true, true).then(
-          () => 'taken',
-          (error: { status?: number }) => error.status,
-        ),
-        h.swipe.vote(voter.id, people[3]!.photo.id, true, true).then(
-          () => 'taken',
-          (error: { status?: number }) => error.status,
-        ),
-      ];
-      await h.waiting(2);
-      release();
-      await holding;
-      const results = await Promise.all(loves);
-      expect(results.toSorted()).toEqual([429, 'taken']);
-      expect(
-        await h.prisma.swipePersonVote.count({ where: { voterId: voter.id, superLike: true } }),
-      ).toBe(3);
-    });
-
-    it('six at once from nothing: three are taken, three are a 429', async () => {
+  describe('loves in parallel', () => {
+    it('six at once from nothing are all taken: a love has no count', async () => {
       const voter = await h.member('Vox');
       const photos = [];
       for (let i = 0; i < 6; i += 1) photos.push(await h.photo((await h.member(`Q${i}`)).id));
@@ -196,12 +153,10 @@ describe('Swipe person votes: races (e2e)', () => {
           ),
         ),
       );
-      expect(results.filter((result) => result === 'taken')).toHaveLength(3);
-      expect(results.filter((result) => result === 429)).toHaveLength(3);
+      expect(results).toEqual(Array(6).fill('taken'));
       expect(
         await h.prisma.swipePersonVote.count({ where: { voterId: voter.id, superLike: true } }),
-      ).toBe(3);
-      expect(await h.prisma.swipePersonVote.count({ where: { voterId: voter.id } })).toBe(3);
+      ).toBe(6);
     });
   });
 

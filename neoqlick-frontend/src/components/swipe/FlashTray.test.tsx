@@ -90,11 +90,12 @@ describe('Your Flash', () => {
     expect(all[1]!.getAttribute('aria-label')).toBe('Swipe.flash.tray.add');
   });
 
-  it('draws no + badge at the limit of 3 live Flashes', () => {
-    show(tray([], 3), { ownFlashId: 'mine-1' });
-    expect(links()).toHaveLength(1);
+  it.each([3, 4, 25])('still draws the + badge with %i live Flashes: there is no limit', (live) => {
+    show(tray([], live), { ownFlashId: 'mine-1' });
+    expect(links()).toHaveLength(2);
     expect(links()[0]!.getAttribute('href')).toBe('/en/swipe/flash/mine-1');
-    expect(host.textContent).not.toContain('+');
+    expect(links()[1]!.getAttribute('href')).toBe('/en/swipe/create');
+    expect(host.textContent).toContain('+');
   });
 
   it('is always first, before the people', () => {

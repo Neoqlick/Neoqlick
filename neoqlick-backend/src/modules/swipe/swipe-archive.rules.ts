@@ -1,9 +1,12 @@
 /** Pure rules of the private archive and the Destacados of Flashes. */
 
-/** At most this many Destacados per person, Flashes in one, and distinct Flashes across all of them. */
-export const HIGHLIGHTS_MAX = 10;
-export const HIGHLIGHT_ITEMS_MAX = 30;
-export const HIGHLIGHT_DISTINCT_MAX = 60;
+/**
+ * No count of Destacados or of Flashes in them ("No usage limits"). A request names at most this
+ * many Flashes to create with, add or remove (technical: the body of one call), and the order of a
+ * Destacado names all its Flashes, so it has a higher bound of its own.
+ */
+export const HIGHLIGHT_IDS_PER_REQUEST = 200;
+export const HIGHLIGHT_ORDER_IDS_MAX = 2000;
 export const HIGHLIGHT_TITLE_MAX = 24;
 export const HIGHLIGHT_DEFAULT_TITLE = 'Highlights';
 /** The archive screen's page. */

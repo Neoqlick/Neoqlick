@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import {
   HIGHLIGHT_DEFAULT_TITLE,
-  HIGHLIGHT_ITEMS_MAX,
+  HIGHLIGHT_IDS_PER_REQUEST,
+  HIGHLIGHT_ORDER_IDS_MAX,
   HIGHLIGHT_TITLE_MAX,
 } from './swipe-archive.rules.js';
 import { cropSchema, reportReasonSchema } from './swipe.schemas.js';
 
-const flashIds = z.array(z.uuid()).max(HIGHLIGHT_ITEMS_MAX);
+const flashIds = z.array(z.uuid()).max(HIGHLIGHT_IDS_PER_REQUEST);
 const title = z.string().trim().min(1).max(HIGHLIGHT_TITLE_MAX);
 
 /** The cover: one of the Destacado's Flashes, or a square crop of it. */
@@ -27,7 +28,7 @@ export const patchHighlightSchema = z
     cover: cover.optional(),
     add: flashIds.optional(),
     remove: flashIds.optional(),
-    order: flashIds.optional(),
+    order: z.array(z.uuid()).max(HIGHLIGHT_ORDER_IDS_MAX).optional(),
   })
   .refine((value) => Object.values(value).some((entry) => entry !== undefined), {
     message: 'Send something to change',

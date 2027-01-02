@@ -75,7 +75,6 @@ describe("PersonPage: a person's address", () => {
           person={person}
           base="/en"
           blur={false}
-          superLikesLeft={3}
           voteAction={voteAction}
           reportAction={reportAction}
           blockAction={blockAction}
@@ -139,15 +138,23 @@ describe("PersonPage: a person's address", () => {
     expect(router.push).toHaveBeenCalledWith(`/swipe/matches/${MATCH}`);
   });
 
-  it('stays, and says so, when the vote failed; no love is left', async () => {
+  it('stays, and says so, when the vote failed', async () => {
     voteAction.mockResolvedValueOnce({ ok: false });
     await render(base());
     await click(button('Swipe.deck.like'));
     expect(router.push).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Swipe.deck.voteError');
-    voteAction.mockResolvedValueOnce({ ok: false, noLovesLeft: true });
+    voteAction.mockResolvedValueOnce({ ok: false });
     await click(button('Swipe.deck.love'));
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Swipe.deck.noLovesLeft');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Swipe.deck.voteError');
+  });
+
+  it('says to wait a minute on a throttled vote, and stays on the person', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false, throttled: true });
+    await render(base());
+    await click(button('Swipe.deck.love'));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Swipe.deck.waitAMinute');
   });
 
   it('goes on quietly when the vote did not count or the person is gone', async () => {
@@ -161,9 +168,18 @@ describe("PersonPage: a person's address", () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('has no love button to press when none is left today', async () => {
-    await render(base(), { superLikesLeft: 0 });
-    expect((button('Swipe.deck.love') as HTMLButtonElement).disabled).toBe(true);
+  it('keeps the love button enabled after several loves', async () => {
+    voteAction.mockResolvedValue({ ok: true, match: null, recorded: true });
+    await render(base());
+    for (let i = 0; i < 5; i += 1) {
+      expect((button('Swipe.deck.love') as HTMLButtonElement).disabled, `love ${i + 1}`).toBe(
+        false,
+      );
+      await click(button('Swipe.deck.love'));
+    }
+    expect(voteAction).toHaveBeenCalledTimes(5);
+    expect(voteAction).toHaveBeenLastCalledWith(expect.any(String), true, true);
+    expect((button('Swipe.deck.love') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('a living match is talked to and not voted on', async () => {

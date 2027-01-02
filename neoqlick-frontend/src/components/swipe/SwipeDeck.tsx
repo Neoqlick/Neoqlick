@@ -17,6 +17,7 @@ import {
   mergeCards,
   photoKeyStep,
   restoreCard,
+  returnCard,
   sameCard,
   stepPhoto,
   TAP_SLOP,
@@ -48,8 +49,6 @@ type SwipeDeckProps = {
   blockAction: (input: { photoId: string }) => Promise<{ ok: boolean }>;
   /** They have a photo of their own on view; without one the empty deck offers to share. */
   hasPhotos: boolean;
-  /** "Love" left today. */
-  superLikesLeft: number;
   /** Photos start blurred until tapped (profile setting). */
   blur: boolean;
 };
@@ -71,7 +70,6 @@ export function SwipeDeck({
   reportAction,
   blockAction,
   hasPhotos,
-  superLikesLeft,
   blur,
 }: SwipeDeckProps) {
   const ownHost = useOwnHost();
@@ -87,7 +85,6 @@ export function SwipeDeck({
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [exhausted, setExhausted] = useState(initial.length === 0);
-  const [loves, setLoves] = useState(superLikesLeft);
   const [canUndo, setCanUndo] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);
   // The photo shown, kept with the card it belongs to: another card starts at its first photo.
@@ -117,8 +114,6 @@ export function SwipeDeck({
   const deck = useRef<HTMLDivElement>(null);
   // Bumped by a report: a vote still in flight must not offer an undo afterwards.
   const undoEpoch = useRef(0);
-  // Whether the vote that can be undone was a love: undoing it gives it back.
-  const lastWasLove = useRef(false);
   const card = cards[0];
   const photos = card ? cardPhotos(card) : [];
   const photoIndex = card && shown.card === card.id ? Math.min(shown.index, photos.length - 1) : 0;
@@ -207,25 +202,19 @@ export function SwipeDeck({
   const decide = useCallback(
     (like: boolean, superLike = false): boolean => {
       if (!card) return false;
-      if (superLike && loves <= 0) {
-        setNotice(t('noLovesLeft'));
-        return false;
-      }
       // The photo on screen addresses the person (any of their live photos does).
       const id = photo?.id ?? card.id;
       const voted = card;
       const epoch = undoEpoch.current;
       next();
       setNotice(null);
-      if (superLike) setLoves((left) => left - 1);
       startTransition(async () => {
         const result = await voteAction(id, like, superLike);
         const outcome = voteOutcome(result);
         if (outcome === 'gone' || outcome === 'ignored') {
           // Nothing was recorded (the photo is gone, or the vote had counted already): go on
-          // quietly, no love spent and nothing to undo.
+          // quietly and nothing to undo.
           setCanUndo(false);
-          if (superLike) setLoves((left) => left + 1);
           if (outcome === 'gone') {
             // Perhaps only that photo is gone: the person may come in the next deck with the rest.
             for (const other of cardPhotoIds(voted)) if (other !== id) seen.current.delete(other);
@@ -234,18 +223,21 @@ export function SwipeDeck({
           return;
         }
         if (!result.ok) {
+          // Nothing was recorded (a throttle, the network): the card comes back behind
+          // the one in front, to be voted on again, and the person is told.
           setCanUndo(false);
-          if (superLike) setLoves(result.noLovesLeft ? 0 : (left) => left + 1);
-          setNotice(result.noLovesLeft ? t('noLovesLeft') : t('voteError'));
+          for (const other of cardPhotoIds(voted)) seen.current.delete(other);
+          setExhausted(false);
+          setCards((current) => returnCard(current, voted));
+          setNotice(t(result.throttled ? 'waitAMinute' : 'voteError'));
           return;
         }
         setCanUndo(!result.match && epoch === undoEpoch.current);
-        lastWasLove.current = superLike;
         if (result.match) setMatch(result.match);
       });
       return true;
     },
-    [card, photo, loves, next, voteAction, t],
+    [card, photo, next, voteAction, t],
   );
 
   const takeBack = useCallback(() => {
@@ -257,8 +249,6 @@ export function SwipeDeck({
         return;
       }
       setNotice(null);
-      if (lastWasLove.current) setLoves((left) => left + 1);
-      lastWasLove.current = false;
       for (const id of cardPhotoIds(result.card)) seen.current.delete(id);
       setExhausted(false);
       // Another person comes to the front: a profile open meanwhile was not theirs.
@@ -585,9 +575,8 @@ export function SwipeDeck({
               type="button"
               className={styles.love}
               onClick={() => decide(true, true)}
-              disabled={loves <= 0}
-              aria-label={t('love', { count: loves })}
-              title={t('love', { count: loves })}
+              aria-label={t('love')}
+              title={t('love')}
             >
               <Icon name="star" size="lg" />
             </button>
@@ -649,13 +638,8 @@ export function SwipeDeck({
               <Button type="button" variant="secondary" onClick={() => voteFromProfile(false)}>
                 {tp('pass')}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => voteFromProfile(true, true)}
-                disabled={loves <= 0}
-              >
-                {t('love', { count: loves })}
+              <Button type="button" variant="secondary" onClick={() => voteFromProfile(true, true)}>
+                {t('love')}
               </Button>
               <Button type="button" onClick={() => voteFromProfile(true)}>
                 {t('like')}

@@ -21,8 +21,6 @@ type PersonPageProps = {
   base: string;
   /** Photos start blurred until revealed (the viewer's setting). */
   blur: boolean;
-  /** "Love" left today. */
-  superLikesLeft: number;
   voteAction: (photoId: string, like: boolean, superLike?: boolean) => Promise<VoteResult>;
   reportAction: (input: {
     photoId?: string;
@@ -46,7 +44,6 @@ export function PersonPage({
   person,
   base,
   blur,
-  superLikesLeft,
   voteAction,
   reportAction,
   blockAction,
@@ -56,7 +53,6 @@ export function PersonPage({
   const tp = useTranslations('Swipe.profileView');
   const router = useRouter();
   const [index, setIndex] = useState(0);
-  const [loves, setLoves] = useState(superLikesLeft);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const photo = person.photos[Math.max(0, Math.min(index, person.photos.length - 1))];
@@ -64,19 +60,14 @@ export function PersonPage({
 
   function vote(like: boolean, superLike = false) {
     if (!photo || pending) return;
-    if (superLike && loves <= 0) {
-      setError(t('noLovesLeft'));
-      return;
-    }
     setError(null);
     startTransition(async () => {
       const result = await voteAction(photo.id, like, superLike);
       const outcome = voteOutcome(result);
       if (outcome === 'failed') {
-        setError(!result.ok && result.noLovesLeft ? t('noLovesLeft') : t('voteError'));
+        setError(t(!result.ok && result.throttled ? 'waitAMinute' : 'voteError'));
         return;
       }
-      if (outcome === 'recorded' && superLike) setLoves((left) => left - 1);
       // The deck goes on with the next person; a match is talked to.
       router.push(result.ok && result.match ? `/swipe/matches/${result.match.id}` : '/swipe/deck');
     });
@@ -145,10 +136,10 @@ export function PersonPage({
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={pending || loves <= 0}
+                    disabled={pending}
                     onClick={() => vote(true, true)}
                   >
-                    {t('love', { count: loves })}
+                    {t('love')}
                   </Button>
                   <Button type="button" disabled={pending} onClick={() => vote(true)}>
                     {t('like')}

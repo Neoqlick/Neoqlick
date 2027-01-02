@@ -17,8 +17,10 @@ import {
   type CoverInput,
 } from '@/lib/api/swipe-highlights';
 import {
-  HIGHLIGHT_ITEMS_MAX,
+  HIGHLIGHT_REQUEST_MAX,
+  IDS_INPUT_MAX,
   idList,
+  inChunks,
   isId,
   highlightRefusal,
   titleOf,
@@ -26,7 +28,13 @@ import {
   type MyHighlight,
 } from '@/lib/swipe-highlights';
 
-export type Refused = { ok: false; refusal: HighlightRefusal; message: string };
+export type Refused = {
+  ok: false;
+  refusal: HighlightRefusal;
+  message: string;
+  /** A Destacado that was made before a later request failed: the rest is added to it, not to a new one. */
+  partial?: { id: string; title: string };
+};
 export type Done<T = object> = ({ ok: true } & T) | Refused;
 
 /** A crop as the cover takes it: four fractions of the picture, inside it. */
@@ -87,13 +95,27 @@ export async function createHighlightAction(
 ): Promise<Done<{ id: string; title: string }>> {
   const safeLocale = cruisingLocaleOrDefault(locale);
   if (typeof input !== 'object' || input === null) return badInput(safeLocale);
-  const ids = idList(input.flashIds, HIGHLIGHT_ITEMS_MAX);
+  const listed = idList(input.flashIds, IDS_INPUT_MAX);
   const cover = coverOf(input.coverFlashId, input.crop);
-  if (!ids || !cover || !ids.includes(cover.flashId)) return badInput(safeLocale);
+  if (!listed || !cover || !listed.includes(cover.flashId)) return badInput(safeLocale);
+  // The cover goes in the first request (the API wants it among the Flashes of the creation); a
+  // selection past one request's size is added to the new Destacado in the next ones.
+  const ids =
+    listed.indexOf(cover.flashId) < HIGHLIGHT_REQUEST_MAX
+      ? listed
+      : [cover.flashId, ...listed.filter((one) => one !== cover.flashId)];
+  const [first = [], ...rest] = inChunks(ids, HIGHLIGHT_REQUEST_MAX);
   const title = titleOf(input.title);
   try {
-    const { id } = await createHighlight({ title, flashIds: ids, cover });
-    refresh(safeLocale);
+    const { id } = await createHighlight({ title, flashIds: first, cover });
+    try {
+      for (const run of rest) await updateHighlight(id, { add: run });
+    } catch (error) {
+      // It exists with what went in: pressing Create again would make a second one.
+      return { ...(await refusalOf(safeLocale, error)), partial: { id, title } };
+    } finally {
+      refresh(safeLocale);
+    }
     return { ok: true, id, title };
   } catch (error) {
     return refusalOf(safeLocale, error);
@@ -107,11 +129,16 @@ export async function addToHighlightAction(
   flashIds: string[],
 ): Promise<Done> {
   const safeLocale = cruisingLocaleOrDefault(locale);
-  const ids = idList(flashIds, HIGHLIGHT_ITEMS_MAX);
+  const ids = idList(flashIds, IDS_INPUT_MAX);
   if (!isId(highlightId) || !ids) return badInput(safeLocale);
   try {
-    await updateHighlight(highlightId, { add: ids });
-    refresh(safeLocale);
+    try {
+      for (const run of inChunks(ids, HIGHLIGHT_REQUEST_MAX)) {
+        await updateHighlight(highlightId, { add: run });
+      }
+    } finally {
+      refresh(safeLocale);
+    }
     return { ok: true };
   } catch (error) {
     return refusalOf(safeLocale, error);
@@ -134,7 +161,7 @@ export async function editHighlightAction(
     patch.cover = cover;
   }
   if (edit.remove !== undefined) {
-    const remove = idList(edit.remove, HIGHLIGHT_ITEMS_MAX);
+    const remove = idList(edit.remove, HIGHLIGHT_REQUEST_MAX);
     if (!remove) return badInput(safeLocale);
     patch.remove = remove;
   }

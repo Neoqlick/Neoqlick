@@ -26,7 +26,6 @@ vi.mock('@/i18n/navigation', () => ({
 const picked: File[] = [];
 const props = {
   active: true,
-  liveCount: 0,
   failure: null,
   busy: false,
   onClose: () => {},

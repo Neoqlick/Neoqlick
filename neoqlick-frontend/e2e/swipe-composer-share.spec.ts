@@ -248,9 +248,9 @@ for (const size of SCREENS) {
       await expect(mark(page)).toBeVisible();
       await speed(-1);
 
-      await refuse(page, 409, { code: 'FLASH_LIVE_FULL' });
+      await refuse(page, 429, { code: 'FLASH_SERVER_FULL' });
       await matchesOnly(page).click();
-      await expect(alerts(page)).toContainText('Ya tienes el máximo de Flashes activos');
+      await expect(alerts(page)).toContainText('Hay mucha actividad en Flash ahora mismo');
       await expect(page.getByRole('button', { name: 'Reintentar, solo matches' })).toBeInViewport({
         ratio: 1,
       });
@@ -436,7 +436,7 @@ for (const size of [SCREENS[0], SCREENS[3]]) {
           await whole('before');
           // The longest refusal, one that carries a link, and the busy server's countdown.
           for (const [status, code] of [
-            [409, 'FLASH_LIVE_FULL'],
+            [429, 'FLASH_SERVER_FULL'],
             [409, 'TERMS_NOT_ACCEPTED'],
             [503, 'FLASH_BUSY'],
           ] as const) {
@@ -473,9 +473,9 @@ test('once the photo is out, Escape does not offer to discard what may be publis
     await page.route('**/es/swipe/api/flash', async (route) => {
       await held;
       await route.fulfill({
-        status: 409,
+        status: 429,
         contentType: 'application/json',
-        body: JSON.stringify({ code: 'FLASH_LIVE_FULL' }),
+        body: JSON.stringify({ code: 'FLASH_SERVER_FULL' }),
       });
     });
     // An upload that Playwright holds never says its body is out: the page is told so here.
@@ -496,7 +496,7 @@ test('once the photo is out, Escape does not offer to discard what may be publis
     await expect(share(page)).toBeVisible();
     await expect(question).toBeHidden();
     answer();
-    await expect(alerts(page)).toContainText('Ya tienes el máximo de Flashes activos');
+    await expect(alerts(page)).toContainText('Hay mucha actividad en Flash ahora mismo');
     await page.keyboard.press('Escape');
     await expect(question).toBeVisible();
     expect(await posts(page)).toHaveLength(1);

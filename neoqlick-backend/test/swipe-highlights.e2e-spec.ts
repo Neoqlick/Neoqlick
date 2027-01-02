@@ -635,10 +635,10 @@ describe('The archive and the Destacados (e2e)', () => {
       expect((mine.body as { items: { title: string }[] }).items[0]?.title).toBe('Highlights');
     });
 
-    it('holds the limits: 10 Destacados, 30 Flashes each, 60 distinct, 24 characters, no contact details', async () => {
+    it('has no count of Destacados or of Flashes in them, and keeps the request, the name and the contact rules', async () => {
       const author = await h.member();
       const flashes = await h.prisma.swipeFlash.createManyAndReturn({
-        data: Array.from({ length: 62 }, () => ({
+        data: Array.from({ length: 205 }, () => ({
           ref: `FL${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
           ownerId: author.id,
           width: 3,
@@ -655,33 +655,38 @@ describe('The archive and the Destacados (e2e)', () => {
       const ids = flashes.map((flash) => flash.id);
       const post = (flashIds: string[], title = 'x') =>
         call('post', author, '/swipe/highlights').send({ title, flashIds });
-      expect((await post(ids.slice(0, 31))).status).toBe(400);
+      // The body of one request is bounded (technical), the name and the contact rule are not changed.
+      expect((await post(ids.slice(0, 201))).status).toBe(400);
       expect((await post([ids[0]!], 'a'.repeat(25))).status).toBe(400);
       expect((await post([ids[0]!], 'mail me a@b.com')).status).toBe(400);
       expect((await post([ids[0]!], '   ')).status).toBe(400);
-      expect((await post(ids.slice(0, 30))).status).toBe(201);
-      expect((await post(ids.slice(30, 60))).status).toBe(201);
-      // 60 distinct Flashes are in: one more, anywhere, is over the limit; repeating one is not.
-      const over = await post([ids[60]!]);
-      expect(over.status).toBe(409);
-      expect((over.body as { code: string }).code).toBe('HIGHLIGHT_LIMIT');
-      expect((await post([ids[0]!])).status).toBe(201);
-      for (let i = 0; i < 7; i += 1) expect((await post([ids[i]!])).status).toBe(201);
-      const tenth = await post([ids[0]!]);
-      expect(tenth.status).toBe(409);
-      expect((tenth.body as { code: string }).code).toBe('HIGHLIGHT_LIMIT');
-      const all = await h.prisma.swipeHighlight.findMany({
-        where: { ownerId: author.id },
+      // 200 in one (past the old 30), then 5 more added to it: 205 in one Destacado.
+      const first = await post(ids.slice(0, 200));
+      expect(first.status).toBe(201);
+      const id = (first.body as { id: string }).id;
+      const add = await call('patch', author, `/swipe/highlights/${id}`).send({
+        add: ids.slice(200),
+      });
+      expect(add.status).toBe(200);
+      expect(await h.prisma.swipeHighlightItem.count({ where: { highlightId: id } })).toBe(205);
+      // Past the old 60 distinct Flashes and the old 10 Destacados: twelve more, each repeating a Flash.
+      for (let i = 0; i < 12; i += 1) expect((await post([ids[i]!])).status).toBe(201);
+      expect(await h.prisma.swipeHighlight.count({ where: { ownerId: author.id } })).toBe(13);
+      const mine = await call('get', author, '/swipe/highlights/mine');
+      expect((mine.body as { items: unknown[] }).items).toHaveLength(13);
+      // The order of a Destacado of 205 names all of them, in one statement.
+      const reversed = ids.toReversed();
+      const order = await call('patch', author, `/swipe/highlights/${id}`).send({
+        order: reversed,
+      });
+      expect(order.status).toBe(200);
+      const held = await h.prisma.swipeHighlightItem.findMany({
+        where: { highlightId: id },
         orderBy: { position: 'asc' },
       });
-      expect(all).toHaveLength(10);
-      // 30 in one: adding past it is refused too.
-      const id = all[0]!.id;
-      const patch = await call('patch', author, `/swipe/highlights/${id}`).send({
-        add: [ids[30]!],
-      });
-      expect(patch.status).toBe(409);
-    });
+      expect(held.map((item) => item.flashId)).toEqual(reversed);
+      expect(held.map((item) => item.position)).toEqual(ids.map((_, index) => index));
+    }, 60_000);
 
     it('answers 507 over the capacity, creates nothing, and counts only what is not kept yet', async () => {
       const author = await h.member();

@@ -42,7 +42,6 @@ export const ARCHIVE_DELETE_CALL_MAX = 200;
 const PROBLEMS: Record<HighlightProblem, [HttpStatus, string, string]> = {
   NOT_FOUND: [HttpStatus.NOT_FOUND, 'Destacado not found', 'HIGHLIGHT_NOT_FOUND'],
   TERMS: [HttpStatus.CONFLICT, 'Accept the new rules first', 'ARCHIVE_TERMS'],
-  LIMIT: [HttpStatus.CONFLICT, 'You have reached the limit of Destacados', 'HIGHLIGHT_LIMIT'],
   ONCE: [
     HttpStatus.CONFLICT,
     'A Flash that can be opened once cannot be in a Destacado',

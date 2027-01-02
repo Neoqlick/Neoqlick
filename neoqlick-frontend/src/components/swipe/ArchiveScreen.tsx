@@ -9,13 +9,7 @@ import {
 } from '@/app/[locale]/swipe/archive/actions';
 import type { AppLocale } from '@/i18n/routing';
 import { formatDate } from '@/lib/format';
-import {
-  ARCHIVE_DELETE_MAX,
-  deleteWholeArchive,
-  HIGHLIGHT_ITEMS_MAX,
-  toggled,
-  type ArchiveItem,
-} from '@/lib/swipe-highlights';
+import { deleteWholeArchive, toggled, type ArchiveItem } from '@/lib/swipe-highlights';
 import { HighlightPicker } from './HighlightPicker';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -69,7 +63,7 @@ function Modal({
 /**
  * The Archive screen: the author's ended Flashes, newest first, 24 a page, in a
  * grid. A tile opens the viewer in the author's mode (a plain `<a>`: a full page load, like every
- * viewer); "Select" turns the tiles into checkboxes for Delete (up to 50) and Highlight (up to 30);
+ * viewer); "Select" turns the tiles into checkboxes for Delete and Highlight;
  * "Delete whole archive" asks first and goes on, 200 Flashes a call, while the API says there is
  * more. Nobody but the author sees any of it, and it keeps no views, reactions or answers.
  */
@@ -98,7 +92,7 @@ export function ArchiveScreen({
   const pageHref = (n: number) => `${base}/archive${n > 1 ? `?page=${n}` : ''}`;
 
   function toggle(flashId: string) {
-    setSelected((previous) => toggled(previous, flashId, ARCHIVE_DELETE_MAX));
+    setSelected((previous) => toggled(previous, flashId));
   }
 
   function closeAsk() {
@@ -145,7 +139,6 @@ export function ArchiveScreen({
     });
   }
 
-  const tooManyToHighlight = selected.length > HIGHLIGHT_ITEMS_MAX;
   // An old row that can be opened once cannot be in a Destacado (the API answers 409).
   const hasOnce = items.some((item) => item.viewMode === 'ONCE' && selected.includes(item.id));
 
@@ -172,7 +165,7 @@ export function ArchiveScreen({
           {selecting && !termsNeeded ? (
             <Button
               type="button"
-              disabled={selected.length === 0 || tooManyToHighlight || hasOnce || pending}
+              disabled={selected.length === 0 || hasOnce || pending}
               onClick={() => setAsk('picker')}
             >
               {th('button')}
@@ -214,10 +207,6 @@ export function ArchiveScreen({
           </Button>
         ) : null}
       </div>
-      {selecting && tooManyToHighlight ? (
-        <p className={styles.pickerLead}>{t('highlightMax', { max: HIGHLIGHT_ITEMS_MAX })}</p>
-      ) : null}
-
       {selecting && hasOnce ? <p className={styles.pickerLead}>{t('onceNoHighlight')}</p> : null}
 
       {message ? <output>{message}</output> : null}

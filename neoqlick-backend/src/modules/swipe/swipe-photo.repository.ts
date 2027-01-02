@@ -23,15 +23,8 @@ import {
   isSameImage,
   KEPT_REJECT_REASON,
   REFUSED_PENDING_REASON,
-  uploadsToday,
 } from './swipe-photo.rules.js';
-import {
-  MAX_ALBUM_PHOTOS,
-  HIDE_AT_ONCE,
-  MAX_PHOTOS,
-  SWIPE_TERMS_VERSION,
-  UPLOADS_PER_DAY,
-} from './swipe.schemas.js';
+import { HIDE_AT_ONCE, SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
 /** Other people's copies listed in one case for the team. */
 const COPIES_PER_CASE = 20;
@@ -61,8 +54,6 @@ export type UploadResult =
   | { kind: 'done'; photo: SwipePhoto; removedKey: string | null }
   | { kind: 'not-allowed'; profile: SwipeProfile | null }
   | { kind: 'blocked' }
-  | { kind: 'full'; limit: number; inAlbum: boolean }
-  | { kind: 'limit' }
   | { kind: 'image' }
   /** `replaces` is not a live photo with the old mark any more: 409 `PHOTO_CHANGED`. */
   | { kind: 'changed' }
@@ -70,10 +61,7 @@ export type UploadResult =
   | { kind: 'gone' };
 
 export type MoveResult =
-  | { kind: 'done'; photo: SwipePhoto }
-  | { kind: 'gone' }
-  | { kind: 'full'; limit: number; inAlbum: boolean }
-  | { kind: 'highlight-not-allowed' };
+  { kind: 'done'; photo: SwipePhoto } | { kind: 'gone' } | { kind: 'highlight-not-allowed' };
 
 export type DeleteResult = { kind: 'gone' } | { kind: 'kept' } | { kind: 'deleted'; key: string };
 
@@ -376,56 +364,28 @@ export class SwipePhotoRepository {
 
   /**
    * A cheap read of what can refuse an upload (an inactive account, a shared suspension, an open
-   * MINOR report, no room, the day's limit), so that nothing is processed or written for one that
-   * will be refused. The first three are read together and before the image is looked at: they
-   * answer the same, at the same point, so that none can be told from the others. The decisive read
-   * is the transaction's.
+   * MINOR report), so that nothing is processed or written for one that will be refused. The three
+   * are read together and before the image is looked at: they answer the same, at the same point,
+   * so that none can be told from the others. The decisive read is the transaction's.
    */
   async refusalBefore(
     ownerId: string,
-    inAlbum: boolean,
     now: Date,
-    replaces?: string,
-  ): Promise<Extract<UploadResult, { kind: 'blocked' | 'full' | 'limit' }> | null> {
+  ): Promise<Extract<UploadResult, { kind: 'blocked' }> | null> {
     const [user, shared, minor] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: ownerId }, select: { isActive: true } }),
       this.prisma.adultSuspension.count({ where: { userId: ownerId, ...activeWhere(now) } }),
       this.prisma.swipeReport.count({ where: { reportedId: ownerId, ...minorOpenWhere(now) } }),
     ]);
-    if (!user?.isActive || shared > 0 || minor > 0) return { kind: 'blocked' };
-    // A replacement takes the album of the photo it replaces, and that photo is left out of the room
-    // count. One that is not the caller's is left to the transaction, which answers it.
-    const old = replaces
-      ? await this.prisma.swipePhoto.findFirst({
-          where: { id: replaces, ownerId },
-          select: { id: true, inAlbum: true },
-        })
-      : null;
-    const album = old ? old.inAlbum : inAlbum;
-    const limit = album ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
-    const active = await this.prisma.swipePhoto.count({
-      where: {
-        ownerId,
-        inAlbum: album,
-        status: { in: ['PENDING', 'LIVE'] },
-        ...(old ? { id: { not: old.id } } : {}),
-      },
-    });
-    if (active >= limit) return { kind: 'full', limit, inAlbum: album };
-    const profile = await this.prisma.swipeProfile.findUnique({
-      where: { userId: ownerId },
-      select: { uploadsToday: true, uploadsSince: true },
-    });
-    const today = uploadsToday(profile?.uploadsToday ?? null, profile?.uploadsSince ?? null, now);
-    return today.count >= UPLOADS_PER_DAY ? { kind: 'limit' } : null;
+    return !user?.isActive || shared > 0 || minor > 0 ? { kind: 'blocked' } : null;
   }
 
   /**
    * One upload, in the standard lock order: the account's row, the profile (`FOR UPDATE`), and then
    * everything it decides on, read again: active account, terms, suspension (own and shared), an
-   * open MINOR report about the person, a nickname, room, the day's uploads (the profile's counter:
-   * deleting a photo gives nothing back) and the image against the hashes that refuse it. The photo
-   * is LIVE at once and the counter is written with it. Nothing it refuses has written anything.
+   * open MINOR report about the person, a nickname and the image against the hashes that refuse it.
+   * There is no count of photos or of uploads. The photo is LIVE at once. Nothing it refuses has
+   * written anything.
    *
    * With `replaces` the old photo is locked right after the owner's rows (the standard order) and
    * read again: one that is not the caller's or does not exist is `gone`; one that is deleted, not
@@ -470,18 +430,6 @@ export class SwipePhotoRepository {
         if (await refusedImage(tx, ownerId, input.hash)) return { kind: 'image' };
       }
       const inAlbum = old ? old.inAlbum : input.inAlbum;
-      const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
-      const active = await tx.swipePhoto.count({
-        where: {
-          ownerId,
-          inAlbum,
-          status: { in: ['PENDING', 'LIVE'] },
-          ...(old ? { id: { not: old.id } } : {}),
-        },
-      });
-      if (active >= limit) return { kind: 'full', limit, inAlbum };
-      const today = uploadsToday(profile.uploadsToday, profile.uploadsSince, now);
-      if (today.count >= UPLOADS_PER_DAY) return { kind: 'limit' };
       if (!old && (await refusedImage(tx, ownerId, input.hash))) return { kind: 'image' };
       const photo = await tx.swipePhoto.create({
         data: {
@@ -493,19 +441,16 @@ export class SwipePhotoRepository {
         },
       });
       const removedKey = old ? await dropOwnPhoto(tx, old, now) : null;
-      // Raw on purpose: the ORM would also write `updated_at`, and a profile nobody edits would keep
-      // for good a time that says when a photo was last uploaded (as Now's counter).
-      await tx.$executeRaw`UPDATE swipe_profiles
-        SET uploads_today = ${today.count + 1},
-            uploads_since = ${today.since ?? now}::timestamptz
-        WHERE user_id = ${ownerId}::uuid`;
       return { kind: 'done', photo, removedKey };
     });
   }
 
-  /** Nulls the upload counters that are over 24 hours old: a counter, not a history. */
+  /**
+   * Nulls the old values of the two columns that used to count uploads. Nothing reads or writes
+   * them now; the running version of a deploy still does, so they are cleared, not dropped yet.
+   */
   async clearOldUploadCounters(before: Date): Promise<number> {
-    // Raw for the same reason as the count: `updated_at` must not say that a photo was uploaded.
+    // Raw: the ORM would also write `updated_at`.
     return this.prisma.$executeRaw`UPDATE swipe_profiles
       SET uploads_today = NULL, uploads_since = NULL
       WHERE uploads_since < ${before}::timestamptz`;
@@ -580,13 +525,6 @@ export class SwipePhotoRepository {
       const photo = await lockPhoto(tx, photoId, ownerId);
       if (!photo || photo.deletedAt) return { kind: 'gone' };
       const nextAlbum = input.album ?? photo.inAlbum;
-      if (nextAlbum !== photo.inAlbum && (photo.status === 'PENDING' || photo.status === 'LIVE')) {
-        const limit = nextAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
-        const active = await tx.swipePhoto.count({
-          where: { ownerId, inAlbum: nextAlbum, status: { in: ['PENDING', 'LIVE'] } },
-        });
-        if (active >= limit) return { kind: 'full', limit, inAlbum: nextAlbum };
-      }
       const nextHighlight =
         input.highlight !== undefined ? input.highlight : nextAlbum ? photo.highlight : false;
       if (nextHighlight && (!nextAlbum || photo.status !== 'LIVE')) {

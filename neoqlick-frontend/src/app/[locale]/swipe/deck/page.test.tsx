@@ -26,7 +26,7 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('@/lib/auth/session', () => ({ requireUser: vi.fn() }));
 vi.mock('@/lib/api/swipe', () => ({
-  getSwipeStatus: async () => ({ canUpload: state.canUpload, profile: {}, superLikesLeft: 1 }),
+  getSwipeStatus: async () => ({ canUpload: state.canUpload, profile: {} }),
   getSwipeDeck: async () => [],
   listMySwipePhotos: async () => {
     if (state.photos === null) throw new Error('down');

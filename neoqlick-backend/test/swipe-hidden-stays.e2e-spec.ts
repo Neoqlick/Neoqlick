@@ -684,12 +684,11 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
-    it('the room of the album is counted under the lock: the sixth is refused', async () => {
+    it('the album has no number of photos: the sixth goes in, and a hidden one too', async () => {
       const { owner } = await h.people('mr');
       for (let i = 0; i < 5; i += 1) await h.mk(owner.id, { inAlbum: true });
       const sixth = await h.mk(owner.id);
-      expect((await h.move(owner, sixth.id, true)).status).toBe(409);
-      // A hidden photo takes no room, so it can move whatever the count.
+      expect((await h.move(owner, sixth.id, true)).status).toBe(200);
       const hidden = await h.mk(owner.id, { status: 'HIDDEN' });
       expect((await h.move(owner, hidden.id, true)).status).toBe(200);
     });

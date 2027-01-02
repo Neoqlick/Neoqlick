@@ -142,6 +142,22 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     expect(container.querySelector('[data-note]')).toBeNull();
   });
 
+  it.each([10, 30, 120])(
+    'keeps the plus tile with %i photos, and every picture waits until it is near the screen',
+    async (count) => {
+      await render(Array.from({ length: count }, (_, i) => photo(`p${i}`)));
+      expect(tiles()).toHaveLength(count + 1);
+      expect(text(tiles()[count]!)).toContain('Swipe.me.photos.add');
+      expect(container.querySelector('[data-note]')).toBeNull();
+      const images = [...container.querySelectorAll('img')];
+      expect(images).toHaveLength(count);
+      for (const image of images) {
+        expect(image.getAttribute('loading')).toBe('lazy');
+        expect(image.getAttribute('decoding')).toBe('async');
+      }
+    },
+  );
+
   it('has no plus tile when nothing can be added, and says why where it would be', async () => {
     await render([photo('a')], { canAdd: false });
     expect(tiles()).toHaveLength(1);

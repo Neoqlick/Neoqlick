@@ -33,12 +33,19 @@ export async function generateMetadata({
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The list the person asked to see more of (`?more=<id>&pages=<n>`), or nothing. */
-function moreOf(search: Record<string, string | string[] | undefined>) {
+/**
+ * The one list the person opened (`?more=<id>`, and `&pages=<n>` for more of it), or nothing. Only
+ * that Flash's list is read: the route that lists people is limited per minute, so the page never
+ * reads the list of every live Flash.
+ */
+function openedOf(search: Record<string, string | string[] | undefined>) {
   const id = typeof search.more === 'string' && UUID.test(search.more) ? search.more : null;
-  const pages = typeof search.pages === 'string' ? Number(search.pages) : NaN;
-  if (!id || !Number.isInteger(pages) || pages < 2) return null;
-  return { id, pages: Math.min(pages, VIEWERS_MAX_PAGES) };
+  if (!id) return null;
+  const pages = typeof search.pages === 'string' ? Number(search.pages) : 1;
+  return {
+    id,
+    pages: Number.isInteger(pages) && pages >= 1 ? Math.min(pages, VIEWERS_MAX_PAGES) : 1,
+  };
 }
 
 /** Why a person who cannot publish now still sees their Flashes. */
@@ -71,7 +78,12 @@ export default async function SwipeMyFlashesPage({
     const mine = await listMyFlashes().catch(() => null);
     if (!mine || mine.length === 0) return gate;
     const restriction: Restriction = status.suspended ? 'suspended' : 'terms';
-    const rows = mine.map((flash) => ({ ...flash, live: isLive(flash, now), viewers: null }));
+    const rows = mine.map((flash) => ({
+      ...flash,
+      live: isLive(flash, now),
+      open: false,
+      viewers: null,
+    }));
     return (
       <MeShell title={t('mine.title')}>
         <p className={styles.notice} role="note">
@@ -96,17 +108,18 @@ export default async function SwipeMyFlashesPage({
     );
   }
 
-  const more = moreOf((await searchParams) ?? {});
+  const opened = openedOf((await searchParams) ?? {});
 
-  // What the author is told about each Flash; the list of a live one is read at the same moment.
+  // What the author is told about each Flash (the number of people comes with `mine`); the list of
+  // people is read only for the one Flash the person opened, if it is live.
   const mine = await listMyFlashes().catch(() => null);
   const rows: FlashRow[] | null = mine && (await Promise.all(mine.map(withViewers)));
 
   async function withViewers(flash: MyFlash): Promise<FlashRow> {
     const live = isLive(flash, now);
-    const pages = more?.id === flash.id ? more.pages : 1;
-    const viewers = live ? await listFlashViewers(flash.id, pages).catch(() => null) : null;
-    return { ...flash, live, viewers };
+    const open = live && opened?.id === flash.id;
+    const viewers = open ? await listFlashViewers(flash.id, opened.pages).catch(() => null) : null;
+    return { ...flash, live, open, viewers };
   }
 
   return (

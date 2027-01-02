@@ -2,8 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -32,11 +30,9 @@ import { NOW_PUBLISHING, publishingProblem } from './swipe-flash.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeNowRepository } from './swipe-now.repository.js';
 import {
-  NOW_CHOICES_MAX,
   NOW_LIST_MAX,
   NOW_MIN_PEOPLE,
   NOW_SAFETY_MS,
-  NOW_STARTS_PER_DAY,
   changesFilters,
   fitsBothWays,
   type NowIntention,
@@ -236,7 +232,6 @@ export class SwipeNowService
         line: input.line ?? null,
         minutes: input.minutes,
       },
-      NOW_STARTS_PER_DAY,
       (state, at) => publishingProblem(state, at, NOW_PUBLISHING),
     );
     if ('gone' in result) throw new ForbiddenException('Publishing is not available');
@@ -249,12 +244,6 @@ export class SwipeNowService
             : 'You are already on',
         code: result.blocked === 'HIDDEN' ? 'NOW_HIDDEN' : 'NOW_ACTIVE',
       });
-    }
-    if ('limit' in result) {
-      throw new HttpException(
-        'You have started Now as often as you can today: try again tomorrow',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
     }
     void this.metrics.record('now.started', now);
     void this.metrics.record(`now.minutes_${input.minutes}`, now);
@@ -351,16 +340,9 @@ export class SwipeNowService
       mine.id,
       target.availabilityId,
       input.interested,
-      NOW_CHOICES_MAX,
       now,
     );
     if (choice.status === 'gone') throw new NotFoundException();
-    if (choice.status === 'limit') {
-      throw new HttpException(
-        'You have answered as many cards as you can in this session',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
 
     if (choice.newlyCreated && input.interested) {
       void this.metrics.record('now.interest', now);

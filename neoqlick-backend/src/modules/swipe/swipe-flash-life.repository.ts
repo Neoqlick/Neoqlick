@@ -30,7 +30,12 @@ import {
 } from './swipe-flash.viewable.js';
 import { viewerRef, type ReactionKind } from './swipe-flash-view.rules.js';
 import { PLACE_SELECT } from './swipe-places.view.js';
-import { stickersView, type StickerView } from './swipe-flash-stickers.view.js';
+import {
+  mentionedIds,
+  mentionStanding,
+  stickersView,
+  type StickerView,
+} from './swipe-flash-stickers.view.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -90,7 +95,7 @@ export interface TrayPersonRow {
   verified: boolean;
   fromMatch: boolean;
   photoId: string | null;
-  /** Oldest first, at most the cap asked for. */
+  /** Oldest first, all of them. */
   flashes: TrayFlashRow[];
 }
 
@@ -135,10 +140,10 @@ export class SwipeFlashLifeRepository {
    * What `GET /swipe/flashes` reads, in ONE repeatable-read snapshot (as the list of viewers is), so
    * `people` and `mine` are read at the same instant and never disagree.
    */
-  screen(viewer: CircleViewer, now: Date, people: number, perPerson: number) {
+  screen(viewer: CircleViewer, now: Date, people: number) {
     return this.prisma.$transaction(
       async (tx) => ({
-        tray: await this.tray(viewer, now, people, perPerson, tx),
+        tray: await this.tray(viewer, now, people, tx),
         own: await this.ownTray(viewer.id, now, tx),
       }),
       { isolationLevel: 'RepeatableRead', maxWait: 10_000, timeout: 15_000 },
@@ -146,8 +151,9 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * The tray (`people` of `GET /swipe/flashes`): at most `people` authors, each with at most
-   * `perPerson` Flashes, from the very predicate of `circles`, so a listed Flash is an openable one.
+   * The tray (`people` of `GET /swipe/flashes`): at most `people` authors, each with all their
+   * viewable live Flashes, from the very predicate of `circles`, so a listed Flash is an openable
+   * one. Always the same number of queries: the Flashes of every chosen author come in one.
    * The order is decided in the database, in four steps: matches with an unseen Flash, the others
    * with one, then the same two with everything seen; inside each, the newest Flash first. An author
    * is grouped here and nothing that names them leaves: no id, no file key, no time of a view.
@@ -156,7 +162,6 @@ export class SwipeFlashLifeRepository {
     viewer: CircleViewer,
     now: Date,
     people: number,
-    perPerson: number,
     db: Db = this.prisma,
     extra?: Prisma.SwipeFlashWhereInput,
   ): Promise<TrayPersonRow[]> {
@@ -216,7 +221,11 @@ export class SwipeFlashLifeRepository {
     });
     const photos = await this.firstPhotoIds(ownerIds, db);
     const byOwner = new Map<string, typeof rows>();
-    for (const row of rows) byOwner.set(row.ownerId, [...(byOwner.get(row.ownerId) ?? []), row]);
+    for (const row of rows) {
+      const own = byOwner.get(row.ownerId);
+      if (own) own.push(row);
+      else byOwner.set(row.ownerId, [row]);
+    }
     const out: TrayPersonRow[] = [];
     for (const { ownerId, fromMatch } of chosen) {
       const own = byOwner.get(ownerId);
@@ -226,8 +235,8 @@ export class SwipeFlashLifeRepository {
         verified: own[0]!.owner.adultVerification?.status === 'APPROVED',
         fromMatch,
         photoId: photos.get(ownerId) ?? null,
-        // The newest ones, oldest first.
-        flashes: own.slice(-perPerson).map((row) => ({
+        // All of them, oldest first.
+        flashes: own.map((row) => ({
           id: row.id,
           viewMode: row.viewMode,
           seen: row.views.some((view) => view.servedAt !== null),
@@ -235,9 +244,7 @@ export class SwipeFlashLifeRepository {
         })),
       });
     }
-    // The block of a person follows the Flashes that are returned: with more live Flashes than the
-    // cap (a race at publishing), an unseen one beyond the cap must not leave a person in the unseen
-    // block with nothing unseen. The sort is stable, so a person who did not move keeps their place.
+    // The block of a person follows their Flashes: unseen first, matches first, then the newest.
     const key = (person: TrayPersonRow) => [
       person.flashes.some((flash) => !flash.seen) ? 0 : 1,
       person.fromMatch ? 0 : 1,
@@ -250,8 +257,8 @@ export class SwipeFlashLifeRepository {
   }
 
   /** The people of the tray whose Flashes are at one place: the same predicate, one more condition. */
-  trayAt(viewer: CircleViewer, now: Date, placeKey: string, people: number, perPerson: number) {
-    return this.tray(viewer, now, people, perPerson, this.prisma, { placeKey });
+  trayAt(viewer: CircleViewer, now: Date, placeKey: string, people: number) {
+    return this.tray(viewer, now, people, this.prisma, { placeKey });
   }
 
   /** The caller's own tray circle: their first public photo and how many Flashes are live in time. */
@@ -279,42 +286,60 @@ export class SwipeFlashLifeRepository {
 
   /**
    * The author's own Flashes, newest first (rows live 30 days after the end), each with how many
-   * people are in its list: the very filter the list reads, counted in the same query.
+   * people are in its list: the very filter the list reads, counted in the same query. Every LIVE
+   * one and every hidden one is there, whatever their number, and then the newest `take` others.
+   * The mentioned people of all the live ones are looked up once.
    */
   async mine(ownerId: string, take: number, now: Date) {
-    const rows = await this.prisma.swipeFlash.findMany({
-      where: { ownerId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      take,
-      select: {
-        id: true,
-        ref: true,
-        status: true,
-        viewMode: true,
-        audience: true,
-        expiresAt: true,
-        endedAt: true,
-        hiddenCause: true,
-        altText: true,
-        stickers: true,
-        ...PLACE_SELECT,
-        _count: {
-          select: { views: { where: { flash: { ownerId }, ...listedViewerWhere(ownerId, now) } } },
-        },
+    const select = {
+      id: true,
+      ref: true,
+      status: true,
+      viewMode: true,
+      audience: true,
+      expiresAt: true,
+      endedAt: true,
+      hiddenCause: true,
+      altText: true,
+      stickers: true,
+      createdAt: true,
+      ...PLACE_SELECT,
+      _count: {
+        select: { views: { where: { flash: { ownerId }, ...listedViewerWhere(ownerId, now) } } },
       },
-    });
+    } satisfies Prisma.SwipeFlashSelect;
+    const orderBy = [{ createdAt: 'desc' as const }, { id: 'asc' as const }];
+    const isLive = { status: 'LIVE' as const, expiresAt: { gt: now } };
+    const always = { OR: [isLive, { status: 'HIDDEN' as const }] };
+    const [kept, others] = await Promise.all([
+      this.prisma.swipeFlash.findMany({ where: { ownerId, ...always }, orderBy, select }),
+      this.prisma.swipeFlash.findMany({ where: { ownerId, NOT: always }, orderBy, take, select }),
+    ]);
+    const live = kept.filter((row) => row.status === 'LIVE');
+    // A Flash that ended between the two reads is in both: once is enough.
+    const keptIds = new Set(kept.map((row) => row.id));
+    const rows = [...kept, ...others.filter((row) => !keptIds.has(row.id))].toSorted(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id),
+    );
     // The stickers are the author's look at a Flash that is live: an ended or held one shows none.
+    const standing = await mentionStanding(
+      this.prisma,
+      ownerId,
+      [...new Set(live.flatMap((row) => mentionedIds(row.stickers)))],
+      now,
+    );
+    const liveIds = new Set(live.map((row) => row.id));
     const out: ((typeof rows)[number] & { stickerViews: StickerView[] })[] = [];
     for (const row of rows) {
-      const live = row.status === 'LIVE' && row.expiresAt > now;
       out.push({
         ...row,
-        stickerViews: live
+        stickerViews: liveIds.has(row.id)
           ? await stickersView(
               this.prisma,
               { id: row.id, ownerId, stickers: row.stickers },
               ownerId,
               now,
+              standing,
             )
           : [],
       });

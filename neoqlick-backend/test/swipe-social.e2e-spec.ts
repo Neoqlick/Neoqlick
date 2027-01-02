@@ -22,7 +22,6 @@ const STATUS_KEYS = [
   'canUpload',
   'onboarded',
   'profile',
-  'superLikesLeft',
   'suspended',
   'suspension',
   'termsVersion',

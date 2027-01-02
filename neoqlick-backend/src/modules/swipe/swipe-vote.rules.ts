@@ -65,10 +65,7 @@ export type VoteDone = {
 
 /** What a vote came to; everything but `done` has written nothing. */
 export type CastVote =
-  | VoteDone
-  | { kind: 'gone' }
-  | { kind: 'limit' }
-  | { kind: 'not-allowed'; profile: SwipeProfile | null };
+  VoteDone | { kind: 'gone' } | { kind: 'not-allowed'; profile: SwipeProfile | null };
 
 export type UndoVote =
   | { kind: 'done' }
