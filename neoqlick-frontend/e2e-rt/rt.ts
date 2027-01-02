@@ -13,6 +13,8 @@ type Probe = {
   pcs: RTCPeerConnection[];
   /** `iceTransportPolicy` the product asked for, per peer connection. */
   requested: Map<RTCPeerConnection, string>;
+  /** The addresses of the ICE servers each peer connection was given (`turn:`, `stun:`). */
+  servers: Map<RTCPeerConnection, string[]>;
   sockets: WebSocket[];
   messages: SocketMessage[];
 };
@@ -33,6 +35,8 @@ export type PeerSummary = {
   remotePort: number | null;
   /** `iceTransportPolicy` the product itself asked for (`all` when it set none). */
   requestedPolicy: string;
+  /** The `turn:` and `turns:` addresses it was given: a call through the media server has none. */
+  relays: string[];
   /** `iceTransportPolicy` the connection really runs with. */
   policy: string;
   /** Video frames decoded from the partner (0 for a connection that only sends). */
@@ -41,13 +45,19 @@ export type PeerSummary = {
 
 /**
  * Collects every peer connection and WebSocket of the page (and the `type` of every message a
- * socket receives), and the `iceTransportPolicy` the product asked for. Nothing is changed: the
- * product asks for `relay` itself (the video chat and Swipe Live), and the tests assert it, so a
- * regression back to `'all'` fails.
+ * socket receives), the `iceTransportPolicy` the product asked for and the ICE servers it gave each
+ * connection. Nothing is changed: the calls and the Lives reach the media server's one address, and
+ * the tests assert that nothing of the page asks for a relay or hands a `turn:` address to a connection.
  */
 export async function installProbe(context: BrowserContext) {
   await context.addInitScript(() => {
-    const probe: Probe = { pcs: [], requested: new Map(), sockets: [], messages: [] };
+    const probe: Probe = {
+      pcs: [],
+      requested: new Map(),
+      servers: new Map(),
+      sockets: [],
+      messages: [],
+    };
     window.__rt = probe;
 
     const NativePc = window.RTCPeerConnection;
@@ -56,6 +66,12 @@ export async function installProbe(context: BrowserContext) {
         super(configuration);
         probe.pcs.push(this);
         probe.requested.set(this, configuration?.iceTransportPolicy ?? 'all');
+        probe.servers.set(
+          this,
+          (configuration?.iceServers ?? []).flatMap((server) =>
+            Array.isArray(server.urls) ? server.urls : [server.urls],
+          ),
+        );
       }
     }
     window.RTCPeerConnection = ProbedPc;
@@ -110,6 +126,7 @@ export function peers(page: Page): Promise<PeerSummary[]> {
         return {
           state: pc.connectionState,
           requestedPolicy: window.__rt?.requested.get(pc) ?? 'unknown',
+          relays: (window.__rt?.servers.get(pc) ?? []).filter((url) => /^turns?:/.test(url)),
           policy: pc.getConfiguration().iceTransportPolicy ?? 'all',
           localType: type(pair?.localCandidateId),
           remoteType: type(pair?.remoteCandidateId),
@@ -130,6 +147,18 @@ export async function connectedPeers(page: Page, count = 1): Promise<PeerSummary
     })
     .toBeGreaterThanOrEqual(count);
   return peers(page);
+}
+
+/**
+ * The moving pictures of the other people in a group call: the frames each of their tiles has played
+ * (the first tile is the person's own, and is left out).
+ */
+export function tileFrames(page: Page): Promise<number[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('ul[data-count] > li:not(:first-child) video')].map(
+      (video) => (video as HTMLVideoElement).getVideoPlaybackQuality?.().totalVideoFrames ?? 0,
+    ),
+  );
 }
 
 /** Total decoded video frames over the page's peer connections. */
