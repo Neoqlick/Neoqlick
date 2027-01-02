@@ -30,6 +30,8 @@ export type MyFlash = {
   audience: FlashAudience;
   expiresAt: string;
   views: number | null;
+  /** The Location sticker (read by `parseFlashPlace`); absent from an API from before it. */
+  place?: unknown;
 };
 
 /**
@@ -90,6 +92,8 @@ export type OpenedFlash = {
    * an API from before them.
    */
   stickers?: unknown;
+  /** The Location sticker (read by `parseFlashPlace`); absent from an API from before it. */
+  place?: unknown;
 };
 
 /** A DSA moderation notice shown to the affected member (also while suspended or on old terms). */

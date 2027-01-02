@@ -1918,7 +1918,8 @@
         "textsInvalid": "Um texto é longo demais, ou há textos demais.",
         "altTextInvalid": "A descrição pode ter até 200 caracteres e não pode ter quebras de linha.",
         "contactSharing": "Um Flash não pode incluir telefone, link, nome de usuário nem o nome de outro app, nem no texto, nem em um sticker, nem na descrição. Altere e tente de novo.",
-        "mentionInvalid": "Você não pode mais mencionar uma dessas pessoas. Remova a menção e compartilhe de novo."
+        "mentionInvalid": "Você não pode mais mencionar uma dessas pessoas. Remova a menção e compartilhe de novo.",
+        "placeInvalid": "Esse lugar não é mais válido. Volte, remova-o e escolha de novo."
       },
       "mine": {
         "title": "Meus Flashes",
@@ -2073,7 +2074,8 @@
         "announceCard": "Flashes de {nickname}. Toque em Abrir para começar.",
         "announceGate": "Você só pode abrir este uma vez. Toque em Abrir ou pule.",
         "reference": "Referência deste Flash: {ref}",
-        "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo."
+        "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
+        "placeLink": "Lugar: {name}"
       },
       "stickers": {
         "notice": "{name} verá a sua resposta",
@@ -2557,6 +2559,15 @@
       "deleteCancel": "Manter",
       "deleting": "Apagando…",
       "deleteError": "Não foi possível apagar a gravação. Tente novamente."
+    },
+    "place": {
+      "title": "Lugar",
+      "back": "Voltar",
+      "mapLabel": "Mapa de {name}",
+      "noMap": "O mapa não está disponível agora.",
+      "tileError": "Parte do mapa não carregou. Recarregue a página.",
+      "people": "Flashes aqui",
+      "nobody": "Agora não há mais Flashes aqui."
     }
   },
   "Cruising": {
@@ -4308,7 +4319,8 @@
         "poll": "Enquete: {prompt}",
         "question": "Pergunta: {prompt}",
         "slider": "Slider: {prompt}",
-        "mention": "Menção: @{name}"
+        "mention": "Menção: @{name}",
+        "place": "Lugar: {name}"
       },
       "announce": {
         "textAdded": "Texto adicionado.",
@@ -4329,7 +4341,8 @@
         "smallest": "Tamanho mínimo.",
         "stickerAdded": "Sticker adicionado.",
         "stickerChanged": "Sticker alterado.",
-        "mentionAdded": "Menção adicionada."
+        "mentionAdded": "Menção adicionada.",
+        "placeAdded": "Lugar adicionado"
       },
       "overlay": {
         "over": "Você cobriu demais. Diminua ou remova algo para continuar.",
@@ -4431,7 +4444,8 @@
         "party": "Festa",
         "nature": "Natureza e comida",
         "time": "Hora",
-        "ask": "Perguntar"
+        "ask": "Perguntar",
+        "place": "Lugar"
       },
       "timeChoice": "Hora, {style}: {time}",
       "ask": {
@@ -4526,6 +4540,39 @@
       "allMentioned": "Você já mencionou todos os seus matches.",
       "search": "Busque entre seus matches",
       "noResults": "Ninguém encontrado."
+    },
+    "place": {
+      "title": "Lugar",
+      "search": "Procure um lugar",
+      "nearby": "Perto de você",
+      "results": "Resultados",
+      "looking": "Procurando lugares perto de você…",
+      "searching": "Buscando…",
+      "off": "Sua localização está desativada. Você ainda pode buscar.",
+      "empty": "Nada encontrado. Tente outro nome ou use uma etiqueta.",
+      "unavailable": "Os lugares não estão disponíveis agora. Você ainda pode usar uma etiqueta.",
+      "useLabel": "Usar “{text}” como etiqueta",
+      "attribution": "© <link>OpenStreetMap contributors</link>",
+      "found": "{count, plural, one {# lugar encontrado} other {# lugares encontrados}}",
+      "kinds": {
+        "bar": "Bar",
+        "pub": "Pub",
+        "restaurant": "Restaurante",
+        "cafe": "Café",
+        "nightclub": "Casa noturna",
+        "hotel": "Hotel",
+        "park": "Parque",
+        "beach": "Praia",
+        "museum": "Museu",
+        "cinema": "Cinema",
+        "theatre": "Teatro",
+        "stadium": "Estádio",
+        "city": "Cidade",
+        "town": "Cidade pequena",
+        "village": "Vilarejo",
+        "suburb": "Bairro",
+        "neighbourhood": "Bairro"
+      }
     }
   },
   "Verification": {

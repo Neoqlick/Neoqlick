@@ -111,7 +111,7 @@ describe('the archive viewer page (/swipe/archive/[id])', () => {
   it('with an id that is not on that page, plays that Flash alone: the API says 404 when it is not theirs', async () => {
     const { props } = await render(id(9));
     expect(props.people[0].flashes).toEqual([
-      { id: id(9), once: false, seen: true, ageHours: null, ageDays: null },
+      { id: id(9), once: false, seen: true, ageHours: null, ageDays: null, place: null },
     ]);
     expect(props.start).toEqual({ person: 0, flash: 0 });
   });

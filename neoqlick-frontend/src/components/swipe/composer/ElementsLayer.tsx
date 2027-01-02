@@ -117,9 +117,11 @@ function ElementView({ element, block, selected, helpId, onSelect, onKey }: Elem
         ? t('emoji', { emoji: element.glyph })
         : element.kind === 'time'
           ? t('time', { time: element.text })
-          : element.kind === 'mention'
-            ? t('mention', { name: element.nickname })
-            : t(element.kind, { prompt: trimmedStickerText(element.prompt, PROMPT_MAX) });
+          : element.kind === 'place'
+            ? t('place', { name: element.name })
+            : element.kind === 'mention'
+              ? t('mention', { name: element.nickname })
+              : t(element.kind, { prompt: trimmedStickerText(element.prompt, PROMPT_MAX) });
 
   function keydown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

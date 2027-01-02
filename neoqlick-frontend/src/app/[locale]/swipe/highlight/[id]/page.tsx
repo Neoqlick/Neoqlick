@@ -8,6 +8,7 @@ import { getSwipeStatus } from '@/lib/api/swipe';
 import { getHighlight, type HighlightView } from '@/lib/api/swipe-highlights';
 import { requireUser } from '@/lib/auth/session';
 import type { SeqPerson } from '@/lib/flash-viewer-machine';
+import { parseFlashPlace } from '@/lib/swipe-places';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../../Gate';
 
@@ -78,6 +79,7 @@ export default async function SwipeHighlightPage({
             ageHours: null,
             ageDays: item.ageDays,
             ref: item.ref,
+            place: parseFlashPlace(item.place),
           })),
         },
       ]

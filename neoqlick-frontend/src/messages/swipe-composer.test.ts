@@ -49,6 +49,7 @@ const COMPOSER_ERRORS = [
   'overlayInvalid',
   'filterInvalid',
   'stickersInvalid',
+  'placeInvalid',
   'textsInvalid',
   'altTextInvalid',
   'contactSharing',

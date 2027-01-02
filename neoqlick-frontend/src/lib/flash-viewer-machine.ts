@@ -7,6 +7,8 @@
  * in the `loading` phase, never before.
  */
 
+import type { FlashPlace } from './swipe-places';
+
 /** A photo shows for 5 seconds. */
 export const PHOTO_MS = 5000;
 /** A tap on Open (or a key) sooner than this after the card or gate appeared is ignored. */
@@ -35,6 +37,11 @@ export type SeqFlash = {
   ageDays?: number | null;
   /** The Flash's reference, when the sequence knows it up front (a Destacado's items). */
   ref?: string;
+  /**
+   * The Location sticker, when the sequence knows it up front (the author's own look, a Destacado's
+   * items and the archive); a tray Flash's comes with its view.
+   */
+  place?: FlashPlace | null;
 };
 
 /**

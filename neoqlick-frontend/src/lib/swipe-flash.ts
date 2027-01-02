@@ -37,6 +37,7 @@ export type PublishRefusal =
   | 'filterInvalid'
   | 'stickersInvalid'
   | 'mentionInvalid'
+  | 'placeInvalid'
   | 'textsInvalid'
   | 'altTextInvalid'
   | 'contactSharing'
@@ -57,6 +58,11 @@ const BY_CODE: Record<string, PublishRefusal> = {
   FILTER_INVALID: 'filterInvalid',
   STICKERS_INVALID: 'stickersInvalid',
   MENTION_INVALID: 'mentionInvalid',
+  // One line for every way a place can be refused: the person picks it again.
+  PLACE_TOKEN_INVALID: 'placeInvalid',
+  PLACE_CONFLICT: 'placeInvalid',
+  PLACE_BOX_INVALID: 'placeInvalid',
+  PLACE_TEXT_INVALID: 'placeInvalid',
   TEXTS_INVALID: 'textsInvalid',
   ALT_TEXT_INVALID: 'altTextInvalid',
   CONTACT_SHARING: 'contactSharing',

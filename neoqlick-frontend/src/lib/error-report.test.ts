@@ -53,4 +53,14 @@ describe('error reports', () => {
     // The archive screen itself carries no id.
     expect(pathOnly('/es/swipe/archive?page=2')).toBe('/es/swipe/archive');
   });
+
+  it('leaves out the place opened, the Flash it came from and the map tile', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(pathOnly(`/es/swipe/place/N123456?flash=${id}`)).toBe('/es/swipe/place/[key]');
+    expect(pathOnly(`/es/place/W99?flash=${id}&archive=1`)).toBe('/es/place/[key]');
+    expect(pathOnly('/es/swipe/place-tile/osm/15/16000/12000.png?t=secret.token')).toBe(
+      '/es/swipe/place-tile/[tile]',
+    );
+    expect(pathOnly('/en/place-tile/sat/15/1/2.png')).toBe('/en/place-tile/[tile]');
+  });
 });

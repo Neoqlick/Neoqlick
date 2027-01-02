@@ -1,4 +1,5 @@
 import type { FlashFilter } from './filters';
+import { placeParts, type PlaceBox, type PlaceChoice } from '../swipe-places';
 import { ALT_TEXT_MAX, PUBLISHED_SKEW_MS } from './limits';
 
 /** What the person chose for the Flash. */
@@ -15,13 +16,16 @@ export type PublishChoice = {
   texts?: readonly string[];
   /** The poll, question, slider and mention stickers (data, not pixels), or none. */
   stickers?: readonly object[] | null;
+  /** The Location sticker: what was picked and where its pill is on the frame, or none. */
+  place?: { choice: PlaceChoice; box: PlaceBox } | null;
 };
 
 /**
  * The multipart of a Flash: `file` always; `filter` only when it is not `NONE`, `altText` only when
  * there is one, `overlay` only when something is drawn, `texts` only when a text box says
- * something and `stickers` only when there is a poll, a question, a slider or a mention. This step
- * sends no place: a Flash with none of the optional parts is the old shape.
+ * something, `stickers` only when there is a poll, a question, a slider or a mention, and the place
+ * fields (one of `placeToken` or `placeText`, and the box) only when there is a Location sticker. A
+ * Flash with none of the optional parts is the old shape.
  */
 export function buildFlashForm(photo: Blob, choice: PublishChoice): FormData {
   const form = new FormData();
@@ -36,6 +40,11 @@ export function buildFlashForm(photo: Blob, choice: PublishChoice): FormData {
   if (choice.texts && choice.texts.length > 0) form.set('texts', JSON.stringify(choice.texts));
   if (choice.stickers && choice.stickers.length > 0) {
     form.set('stickers', JSON.stringify(choice.stickers));
+  }
+  if (choice.place) {
+    for (const [name, value] of Object.entries(placeParts(choice.place.choice, choice.place.box))) {
+      form.set(name, value);
+    }
   }
   return form;
 }

@@ -120,8 +120,16 @@ describe('the composer page', () => {
   it('hands the browser only what can cross from the server: text, numbers and the one server action', async () => {
     await render('es');
     for (const [name, value] of Object.entries(state.props!)) {
-      if (name === 'listMine' || name === 'listMatches') continue;
+      if (name === 'listMine' || name === 'listMatches' || name === 'places') continue;
       expect(['string', 'number'], name).toContain(typeof value);
+    }
+  });
+
+  it('hands the composer the two place lookups as server actions, and nothing else of the places', async () => {
+    await render('es');
+    expect(Object.keys(state.props!.places as object).toSorted()).toEqual(['nearby', 'search']);
+    for (const action of Object.values(state.props!.places as Record<string, unknown>)) {
+      expect(typeof action).toBe('function');
     }
   });
 

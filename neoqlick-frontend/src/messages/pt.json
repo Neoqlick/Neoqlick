@@ -1918,7 +1918,8 @@
         "textsInvalid": "Um texto é demasiado longo ou há demasiados.",
         "altTextInvalid": "A descrição pode ter até 200 carateres e não pode ter quebras de linha.",
         "contactSharing": "Um Flash não pode incluir um número de telefone, uma ligação, um nome de utilizador nem o nome de outra aplicação, nem no texto, nem num autocolante, nem na descrição. Altera-o e tenta de novo.",
-        "mentionInvalid": "Já não podes mencionar uma dessas pessoas. Retira a menção e partilha de novo."
+        "mentionInvalid": "Já não podes mencionar uma dessas pessoas. Retira a menção e partilha de novo.",
+        "placeInvalid": "Esse local já não é válido. Volta atrás, remove-o e escolhe-o de novo."
       },
       "mine": {
         "title": "Os meus Flashes",
@@ -2073,7 +2074,8 @@
         "announceCard": "Flashes de {nickname}. Carrega em Abrir para começar.",
         "announceGate": "Só podes abrir isto uma vez. Carrega em Abrir, ou passa.",
         "reference": "Referência deste Flash: {ref}",
-        "waitAMinute": "Demasiadas tentativas. Espera um minuto e tenta novamente."
+        "waitAMinute": "Demasiadas tentativas. Espera um minuto e tenta novamente.",
+        "placeLink": "Local: {name}"
       },
       "stickers": {
         "notice": "{name} vai ver a tua resposta",
@@ -2557,6 +2559,15 @@
       "deleteCancel": "Manter",
       "deleting": "A apagar…",
       "deleteError": "Não foi possível apagar a gravação. Tenta de novo."
+    },
+    "place": {
+      "title": "Local",
+      "back": "Voltar",
+      "mapLabel": "Mapa de {name}",
+      "noMap": "O mapa não está disponível neste momento.",
+      "tileError": "Parte do mapa não carregou. Recarrega a página.",
+      "people": "Flashes aqui",
+      "nobody": "Neste momento não há mais Flashes aqui."
     }
   },
   "Cruising": {
@@ -4308,7 +4319,8 @@
         "poll": "Sondagem: {prompt}",
         "question": "Pergunta: {prompt}",
         "slider": "Cursor: {prompt}",
-        "mention": "Menção: @{name}"
+        "mention": "Menção: @{name}",
+        "place": "Local: {name}"
       },
       "announce": {
         "textAdded": "Texto adicionado.",
@@ -4329,7 +4341,8 @@
         "smallest": "Tamanho mínimo.",
         "stickerAdded": "Autocolante adicionado.",
         "stickerChanged": "Autocolante alterado.",
-        "mentionAdded": "Menção adicionada."
+        "mentionAdded": "Menção adicionada.",
+        "placeAdded": "Local adicionado"
       },
       "overlay": {
         "over": "Cobres demasiado. Reduz ou remove algo para continuar.",
@@ -4431,7 +4444,8 @@
         "party": "Festa",
         "nature": "Natureza e comida",
         "time": "Hora",
-        "ask": "Perguntar"
+        "ask": "Perguntar",
+        "place": "Local"
       },
       "timeChoice": "Hora, {style}: {time}",
       "ask": {
@@ -4526,6 +4540,39 @@
       "allMentioned": "Já mencionaste todos os teus matches.",
       "search": "Procura nos teus matches",
       "noResults": "Ninguém encontrado."
+    },
+    "place": {
+      "title": "Local",
+      "search": "Procura um local",
+      "nearby": "Perto de ti",
+      "results": "Resultados",
+      "looking": "A procurar locais perto de ti…",
+      "searching": "A procurar…",
+      "off": "A tua localização está desativada. Podes pesquisar na mesma.",
+      "empty": "Nada encontrado. Experimenta outro nome ou usa uma etiqueta.",
+      "unavailable": "Os locais não estão disponíveis neste momento. Podes usar uma etiqueta na mesma.",
+      "useLabel": "Usar «{text}» como etiqueta",
+      "attribution": "© <link>OpenStreetMap contributors</link>",
+      "found": "{count, plural, one {# local encontrado} other {# locais encontrados}}",
+      "kinds": {
+        "bar": "Bar",
+        "pub": "Pub",
+        "restaurant": "Restaurante",
+        "cafe": "Café",
+        "nightclub": "Discoteca",
+        "hotel": "Hotel",
+        "park": "Parque",
+        "beach": "Praia",
+        "museum": "Museu",
+        "cinema": "Cinema",
+        "theatre": "Teatro",
+        "stadium": "Estádio",
+        "city": "Cidade",
+        "town": "Vila",
+        "village": "Aldeia",
+        "suburb": "Bairro",
+        "neighbourhood": "Bairro"
+      }
     }
   },
   "Verification": {

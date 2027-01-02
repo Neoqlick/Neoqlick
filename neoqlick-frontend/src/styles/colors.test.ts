@@ -66,6 +66,8 @@ const FIXED_BRAND = [
   'components/swipe/stickers/Sticker.module.css: color: var(--color-slate);',
   'components/swipe/stickers/Sticker.module.css: background: color-mix(in srgb, var(--color-white) 18%, transparent);',
   'components/swipe/stickers/Sticker.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
+  // The place picker's hover, on the composer's dark tray like the sticker panels'.
+  'components/swipe/composer/PlacePicker.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
   // Print: always dark on white.
   'styles/globals.css: background: var(--color-white);',
   'styles/globals.css: color: var(--color-ink);',

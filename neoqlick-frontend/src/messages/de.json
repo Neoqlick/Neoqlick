@@ -1918,7 +1918,8 @@
         "textsInvalid": "Ein Text ist zu lang, oder es sind zu viele.",
         "altTextInvalid": "Die Beschreibung darf bis zu 200 Zeichen lang sein und keine Zeilenumbrüche enthalten.",
         "contactSharing": "Ein Flash darf keine Telefonnummer, keinen Link, keinen Benutzernamen und keinen Namen einer anderen App enthalten, weder im Text noch in einem Sticker noch in der Beschreibung. Ändere es und versuche es erneut.",
-        "mentionInvalid": "Du kannst eine dieser Personen nicht mehr erwähnen. Entferne die Erwähnung und teile erneut."
+        "mentionInvalid": "Du kannst eine dieser Personen nicht mehr erwähnen. Entferne die Erwähnung und teile erneut.",
+        "placeInvalid": "Dieser Ort ist nicht mehr gültig. Geh zurück, entferne ihn und wähl ihn neu aus."
       },
       "mine": {
         "title": "Meine Flashes",
@@ -2073,7 +2074,8 @@
         "announceCard": "Flashes von {nickname}. Drücke Öffnen, um zu starten.",
         "announceGate": "Du kannst diesen einmal öffnen. Drücke Öffnen oder überspringe ihn.",
         "reference": "Referenz dieses Flashs: {ref}",
-        "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal."
+        "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
+        "placeLink": "Ort: {name}"
       },
       "stickers": {
         "notice": "{name} sieht deine Antwort",
@@ -2557,6 +2559,15 @@
       "deleteCancel": "Behalten",
       "deleting": "Wird gelöscht…",
       "deleteError": "Die Aufzeichnung konnte nicht gelöscht werden. Versuche es erneut."
+    },
+    "place": {
+      "title": "Ort",
+      "back": "Zurück",
+      "mapLabel": "Karte von {name}",
+      "noMap": "Die Karte ist gerade nicht verfügbar.",
+      "tileError": "Ein Teil der Karte wurde nicht geladen. Lade die Seite neu.",
+      "people": "Flashes hier",
+      "nobody": "Gerade keine weiteren Flashes hier."
     }
   },
   "Cruising": {
@@ -4308,7 +4319,8 @@
         "poll": "Umfrage: {prompt}",
         "question": "Frage: {prompt}",
         "slider": "Schieberegler: {prompt}",
-        "mention": "Erwähnung: @{name}"
+        "mention": "Erwähnung: @{name}",
+        "place": "Ort: {name}"
       },
       "announce": {
         "textAdded": "Text hinzugefügt.",
@@ -4329,7 +4341,8 @@
         "smallest": "Kleinste Größe.",
         "stickerAdded": "Sticker hinzugefügt.",
         "stickerChanged": "Sticker geändert.",
-        "mentionAdded": "Erwähnung hinzugefügt."
+        "mentionAdded": "Erwähnung hinzugefügt.",
+        "placeAdded": "Ort hinzugefügt"
       },
       "overlay": {
         "over": "Zu viel ist bedeckt. Verkleinere oder entferne etwas, um fortzufahren.",
@@ -4431,7 +4444,8 @@
         "party": "Party",
         "nature": "Natur und Essen",
         "time": "Uhrzeit",
-        "ask": "Fragen"
+        "ask": "Fragen",
+        "place": "Ort"
       },
       "timeChoice": "Uhrzeit, {style}: {time}",
       "ask": {
@@ -4526,6 +4540,39 @@
       "allMentioned": "Du hast schon alle deine Matches erwähnt.",
       "search": "In deinen Matches suchen",
       "noResults": "Niemand gefunden."
+    },
+    "place": {
+      "title": "Ort",
+      "search": "Such einen Ort",
+      "nearby": "In deiner Nähe",
+      "results": "Ergebnisse",
+      "looking": "Ich suche Orte in deiner Nähe …",
+      "searching": "Suche läuft…",
+      "off": "Dein Standort ist aus. Du kannst trotzdem suchen.",
+      "empty": "Nichts gefunden. Probier einen anderen Namen oder nimm ein Label.",
+      "unavailable": "Orte sind gerade nicht verfügbar. Du kannst trotzdem ein Label nutzen.",
+      "useLabel": "„{text}“ als Label nutzen",
+      "attribution": "© <link>OpenStreetMap contributors</link>",
+      "found": "{count, plural, one {# Ort gefunden} other {# Orte gefunden}}",
+      "kinds": {
+        "bar": "Bar",
+        "pub": "Pub",
+        "restaurant": "Restaurant",
+        "cafe": "Café",
+        "nightclub": "Nachtclub",
+        "hotel": "Hotel",
+        "park": "Park",
+        "beach": "Strand",
+        "museum": "Museum",
+        "cinema": "Kino",
+        "theatre": "Theater",
+        "stadium": "Stadion",
+        "city": "Stadt",
+        "town": "Kleinstadt",
+        "village": "Dorf",
+        "suburb": "Stadtteil",
+        "neighbourhood": "Viertel"
+      }
     }
   },
   "Verification": {

@@ -51,6 +51,10 @@ export function pathOnly(path: string): string {
       .replace(/(\/(?:swipe\/)?)highlight\/[^/]+/i, '$1highlight/[id]')
       .replace(/(\/(?:swipe\/)?)archive-file\/[^/]+/i, '$1archive-file/[id]')
       .replace(/(\/(?:swipe\/)?)archive\/[^/]+/i, '$1archive/[id]')
+      // A place's page and its map tiles: the place opened, and the Flash it came from, are not
+      // for the logs either (the tile's `t` is a query and is cut above).
+      .replace(/(\/(?:swipe\/)?)place-tile\/.+$/i, '$1place-tile/[tile]')
+      .replace(/(\/(?:swipe\/)?)place\/[^/]+/i, '$1place/[key]')
       // A recording of a Live: whose it is, is not for the logs either.
       .replace(/(\/(?:swipe\/)?)recordings?\/[^/]+/i, '$1recording/[id]')
   );
