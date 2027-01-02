@@ -425,12 +425,13 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     refreshToken,
     clientHeaders(request.headers),
   );
-  if (!tokens) {
+  if (tokens === 'ended' || tokens === 'unavailable') {
     if (stillValid) return handleI18nRouting(request);
     const response = locale
       ? NextResponse.redirect(loginRedirectUrl(visitorBase(request), locale, pathname, search))
       : handleI18nRouting(request);
-    clearTokenCookies(response);
+    // Only a session that is over: the cookies of one the API could not renew now work later.
+    if (tokens === 'ended') clearTokenCookies(response);
     return response;
   }
 

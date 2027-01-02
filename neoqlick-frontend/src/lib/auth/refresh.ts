@@ -19,6 +19,8 @@
  *    - redirects from next-intl are kept as-is: the browser follows them carrying the new cookies;
  *    - the new tokens are always set on the outgoing response with `Set-Cookie`;
  *    - if there is no refresh token or the refresh fails → redirect to /{locale}/login?next=<path>.
+ *      The cookies are deleted only when the API says that the session is over: an API that is
+ *      restarting or busy never signs anybody out.
  * 3. Role checks are NOT done here; they live in the admin layout (`requireRole`).
  */
 import type { AppLocale } from '@/i18n/routing';
@@ -140,7 +142,6 @@ export function parseTokens(data: unknown): RefreshedTokens | null {
   };
 }
 
-/** POST {apiUrl}/auth/refresh. Returns null on any failure (network, 4xx, 5xx, bad body). */
 /**
  * The visitor's IP and browser, taken from the incoming request, for calls the API records against
  * a session. The IP is `X-Real-IP` (set by Nginx), otherwise the last `X-Forwarded-For` entry: the
@@ -156,12 +157,34 @@ export function clientHeaders(incoming: Headers): Record<string, string> {
   return headers;
 }
 
+/**
+ * `ended`: the API refused the token, so the session is over. `unavailable`: it could not answer (no
+ * connection, 5xx, 429, an unreadable body), which says nothing about the session.
+ */
+export type RefreshFailure = 'ended' | 'unavailable';
+
+/** The wait before the one repeat of a refresh that the API could not answer. */
+export const REFRESH_RETRY_MS = 300;
+
+/** POST {apiUrl}/auth/refresh, once more when the API could not answer. */
 export async function requestTokenRefresh(
   apiUrl: string,
   refreshToken: string,
   client: Record<string, string> = {},
   fetchImpl: typeof fetch = fetch,
-): Promise<RefreshedTokens | null> {
+): Promise<RefreshedTokens | RefreshFailure> {
+  const first = await refreshOnce(apiUrl, refreshToken, client, fetchImpl);
+  if (first !== 'unavailable') return first;
+  await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_MS));
+  return refreshOnce(apiUrl, refreshToken, client, fetchImpl);
+}
+
+async function refreshOnce(
+  apiUrl: string,
+  refreshToken: string,
+  client: Record<string, string>,
+  fetchImpl: typeof fetch,
+): Promise<RefreshedTokens | RefreshFailure> {
   try {
     const response = await fetchImpl(`${apiUrl}/auth/refresh`, {
       method: 'POST',
@@ -169,10 +192,12 @@ export async function requestTokenRefresh(
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
     });
-    if (!response.ok) return null;
-    return parseTokens(await response.json());
+    // 400: a token that is not even shaped as one.
+    if ([400, 401, 403].includes(response.status)) return 'ended';
+    if (!response.ok) return 'unavailable';
+    return parseTokens(await response.json()) ?? 'unavailable';
   } catch {
-    return null;
+    return 'unavailable';
   }
 }
 

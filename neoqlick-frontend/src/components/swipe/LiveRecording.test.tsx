@@ -364,7 +364,11 @@ describe('on air', () => {
   it('says it too when it was asked and the recorder does not start in 20 seconds, and not before', async () => {
     await open();
     await goLive();
-    await wait(19_000);
+    // The server is there: it says so every few seconds.
+    for (const ms of [5_000, 5_000, 5_000, 4_000]) {
+      await wait(ms);
+      await say({ type: 'beat' });
+    }
     expect(text()).not.toContain('Swipe.live.recording.notNow');
     await wait(1_500);
     expect(text()).toContain('Swipe.live.recording.notNow');

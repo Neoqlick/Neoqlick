@@ -28,6 +28,7 @@ import {
   SFU_EVENT_KEEP_MS,
   SFU_SEAT_HOLD_MS,
   SFU_PHASE_GRACE_MS,
+  SFU_SILENCE_MS,
   sfuTimeout,
 } from './swipe-live-sfu.rules.js';
 
@@ -546,6 +547,11 @@ export class SwipeLiveSfuService {
     } catch (error) {
       this.logger.warn(`SFU housekeeping failed: ${String(error)}`);
     }
+    try {
+      await this.releaseEnded(now);
+    } catch (error) {
+      this.logger.warn(`Seats of ended Lives not released: ${String(error)}`);
+    }
     const rooms = this.rooms;
     if (!rooms.available) return;
     let listed;
@@ -578,6 +584,7 @@ export class SwipeLiveSfuService {
         }
       } catch (error) {
         this.logger.warn(`SFU reconcile of Live ${row.id} failed: ${String(error)}`);
+        await this.endUnchecked(row, now);
       }
     }
 
@@ -589,12 +596,44 @@ export class SwipeLiveSfuService {
     }
   }
 
+  /**
+   * K16: seats of a Live that is over (its release failed, or a join was still being written when it
+   * ended) would count for hours. The seats are read first and the Lives after: a Live, or a
+   * practice, is written before its first seat, so a room that is not open then never will be.
+   */
+  private async releaseEnded(now: Date): Promise<void> {
+    const rooms = await this.capacity.roomsHeld(['LIVE_VIEWER', 'LIVE_PUBLISHER'], now);
+    const held = rooms.filter(isSfuRoomName);
+    if (held.length === 0) return;
+    const open = await this.repository.openAmong(held);
+    for (const room of held) {
+      if (!open.has(room)) await this.capacity.releaseRoom(room, now);
+    }
+  }
+
   /** K12: the Live is on air and its room is gone. True when that changed the phase. */
   private async markAway(row: ActiveSfuStream, now: Date): Promise<boolean> {
     await this.repository.markHostAway(row.id, now);
     await this.capacity.releaseRoom(row.id, now);
     await this.guests?.roomLost(row.id, now);
     return row.phase !== 'HOST_AWAY';
+  }
+
+  /**
+   * T6: a room that cannot be checked must not keep its Live on for ever. What the webhooks wrote is
+   * all there is to go by, so a host who is away gets the time of a silent SFU, not the 60 seconds.
+   */
+  private async endUnchecked(row: ActiveSfuStream, now: Date): Promise<void> {
+    const end = sfuTimeout(row, now, SFU_SILENCE_MS);
+    if (!end || !this.ender || !row.phase) return;
+    try {
+      await this.ender(row.id, end, {
+        phase: row.phase,
+        before: new Date(now.getTime() - SFU_SILENCE_MS),
+      });
+    } catch (error) {
+      this.logger.warn(`Ending Live ${row.id}, not checked, failed: ${String(error)}`);
+    }
   }
 
   /** Whether the phase changed, and the row as read for the decision. */

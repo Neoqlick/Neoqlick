@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
-import { hashRefreshToken } from '../src/modules/auth/auth.service.js';
+import { hashRefreshToken, REFRESH_REPLAY_MS } from '../src/modules/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const suffix = randomUUID().slice(0, 8);
@@ -241,13 +241,22 @@ describe('Neoqlick API (e2e)', () => {
       .send({ email: clientEmail, password: 'client-password-1234' })
       .expect(401);
 
-    const refreshed = await request(server)
-      .post('/v1/auth/refresh')
-      .send({ refreshToken: login.body.refreshToken })
-      .expect(200);
+    // Two tabs renew at once, and a third a moment later: one replacement for all.
+    const renew = () =>
+      request(server)
+        .post('/v1/auth/refresh')
+        .send({ refreshToken: login.body.refreshToken })
+        .expect(200);
+    const [refreshed, other] = await Promise.all([renew(), renew()]);
     expect(refreshed.body.refreshToken).not.toBe(login.body.refreshToken);
+    expect(other.body.refreshToken).toBe(refreshed.body.refreshToken);
+    expect((await renew()).body.refreshToken).toBe(refreshed.body.refreshToken);
 
-    // Reusing the rotated token revokes the whole family, including the new token.
+    // Later, the rotated token revokes the whole family, including the new token.
+    await prisma.session.update({
+      where: { tokenHash: hashRefreshToken(login.body.refreshToken as string) },
+      data: { revokedAt: new Date(Date.now() - REFRESH_REPLAY_MS) },
+    });
     await request(server)
       .post('/v1/auth/refresh')
       .send({ refreshToken: login.body.refreshToken })

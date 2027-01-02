@@ -23,6 +23,7 @@ import {
   listAdminNow,
   listAdminNowCities,
   listAdminSocialStats,
+  type AdminLiveItem,
   type AdminSocialHealth,
 } from '@/lib/api/swipe-social';
 import { loadAdmin } from '@/lib/admin-load';
@@ -472,6 +473,10 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
   );
 }
 
+/** A Live has no limit of duration, so a review of it holds for a time, not for ever. */
+const reviewHolds = (item: AdminLiveItem) =>
+  item.reviewHoldsUntil !== null && Date.now() < Date.parse(item.reviewHoldsUntil);
+
 export async function AdminLivesTab({ locale, after }: { locale: SiteLocale; after?: string }) {
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const nothing = (await getTranslations({ locale, namespace: 'Admin' }))('nothingHere');
@@ -506,7 +511,12 @@ export async function AdminLivesTab({ locale, after }: { locale: SiteLocale; aft
               </Link>{' '}
               · {item.host.email} · {item.audience} ·{' '}
               {tl('viewers', { count: item.viewerCount, peak: item.peakViewers })}
-              {item.reviewedAt ? ` · ${tl('reviewedBadge')}` : ` · ${tl('unreviewedBadge')}`}
+              {' · '}
+              {!item.reviewedAt
+                ? tl('unreviewedBadge')
+                : tl(reviewHolds(item) ? 'reviewedUntil' : 'reviewExpired', {
+                    time: formatDateTime(item.reviewHoldsUntil, locale),
+                  })}
             </p>
             <p className={styles.prewrap}>{item.title || t('noTitle')}</p>
             <p className={styles.muted}>
@@ -515,11 +525,9 @@ export async function AdminLivesTab({ locale, after }: { locale: SiteLocale; aft
             <ActionForm action={liveModAction.bind(null, locale, item.id)} className={styles.form}>
               <FormInput name="reason" label={tl('endReason')} maxLength={300} />
               <div className={styles.actions}>
-                {!item.reviewedAt ? (
-                  <SubmitButton size="sm" variant="secondary" name="decision" value="reviewed">
-                    {tl('markReviewed')}
-                  </SubmitButton>
-                ) : null}
+                <SubmitButton size="sm" variant="secondary" name="decision" value="reviewed">
+                  {tl(item.reviewedAt ? 'reviewAgain' : 'markReviewed')}
+                </SubmitButton>
                 <SubmitButton size="sm" name="decision" value="end" confirm={t('confirm.endLive')}>
                   {tl('end')}
                 </SubmitButton>

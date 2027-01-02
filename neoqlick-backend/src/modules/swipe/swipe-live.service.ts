@@ -31,6 +31,7 @@ import {
   LIVE_IMMEDIATE_END_REASONS,
   LIVE_PRACTICE_MAX_MS,
   LIVE_PUBLISHING,
+  liveReviewHoldsUntil,
   liveVisibility,
   type LiveAttendance,
 } from './swipe-live.rules.js';
@@ -122,6 +123,8 @@ export interface AdminLiveView {
   peakViewers: number;
   startedAt: string;
   reviewedAt: string | null;
+  /** Until when a serious report does not end the Live at once. */
+  reviewHoldsUntil: string | null;
   /** The nicknames of the people on camera now, by slot. */
   guests: string[];
   host: {
@@ -397,7 +400,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   private closeStreamRoom(streamId: string, reason: string, practice = false): Promise<void> {
     this.revokeTicketsForStream(streamId);
     this.guests.forget(streamId);
-    // K11: an SFU Live's room goes with it (a no-op for the mesh); a lost call is repeated by the sweep.
+    // K11: an SFU Live's room goes with it (a no-op for the mesh). What fails here (the room, its
+    // seats) is done again by the minute sweep (K13, K16).
     const closing = this.sfu
       .closeRoom(streamId, practice ? { sfu: true } : undefined)
       .catch((error: unknown) => {
@@ -1374,6 +1378,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         peakViewers: row.peakViewers,
         startedAt: row.startedAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
+        reviewHoldsUntil: liveReviewHoldsUntil(row.reviewedAt)?.toISOString() ?? null,
         guests: (row.guests ?? []).map((guest) => guest.user.swipeProfile?.nickname ?? '—'),
         host: {
           id: row.host.id,

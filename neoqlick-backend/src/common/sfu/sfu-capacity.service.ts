@@ -110,6 +110,10 @@ export class SfuCapacityService {
     return this.seats.releaseRoom(room, now);
   }
 
+  roomsHeld(kinds: SfuSeatKind[], now = new Date()) {
+    return this.seats.roomsHeld(kinds, now);
+  }
+
   releaseAbsent(room: string, present: string[], now = new Date()) {
     return this.seats.releaseAbsent(room, present, now);
   }

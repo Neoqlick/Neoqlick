@@ -11,7 +11,13 @@ import type { ActivityService } from '../activity/activity.service.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { Session, User } from '../../generated/prisma/client.js';
 import type { AuthRepository, SessionWithUser } from './auth.repository.js';
-import { AuthService, hashRefreshToken, toAuthUser, type AuthTokens } from './auth.service.js';
+import {
+  AuthService,
+  hashRefreshToken,
+  REFRESH_REPLAY_MS,
+  toAuthUser,
+  type AuthTokens,
+} from './auth.service.js';
 import { totpCode } from './totp.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { PasswordBreachService } from './password-breach.service.js';
@@ -301,6 +307,24 @@ describe('AuthService', () => {
     });
   });
 
+  /** The old token after its rotation `age` ms ago, and the replacement it was given. */
+  async function rotated(age: number, next: Partial<Session> = {}) {
+    const user = makeUser();
+    const session = makeSession(user);
+    repository.findSessionByTokenHash.mockResolvedValue(session);
+    const first = await service.refresh('old-token');
+    const [, created] = repository.rotateSession.mock.calls[0] as [string, Partial<Session>];
+    const old = makeSession(user, {
+      revokedAt: new Date(Date.now() - age),
+      replacedById: created.id!,
+    });
+    const replacement = makeSession(user, { ...created, ...next });
+    repository.findSessionByTokenHash.mockImplementation((hash: string) =>
+      Promise.resolve([old, replacement].find((row) => row.tokenHash === hash) ?? null),
+    );
+    return { first, session, old, replacement };
+  }
+
   describe('refresh', () => {
     it('rotates the refresh token within the same family', async () => {
       const user = makeUser();
@@ -323,7 +347,66 @@ describe('AuthService', () => {
       expect(repository.revokeFamily).not.toHaveBeenCalled();
     });
 
-    it('revokes the whole family when a rotated token is reused', async () => {
+    it('gives a second refresh with the same token the same replacement', async () => {
+      const { first } = await rotated(5_000);
+      const second = await service.refresh('old-token');
+      expect(second.refreshToken).toBe(first.refreshToken);
+      expect(repository.rotateSession).toHaveBeenCalledTimes(1);
+      expect(repository.revokeFamily).not.toHaveBeenCalled();
+    });
+
+    it('revokes the whole family when another device brings the old token back', async () => {
+      const { session } = await rotated(5_000, {
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      });
+      await expect(service.refresh('old-token', { userAgent: 'curl/8.5.0' })).rejects.toThrow(
+        'reuse',
+      );
+      expect(repository.revokeFamily).toHaveBeenCalledWith(session.familyId);
+    });
+
+    it('gives the loser of a race the replacement of the winner', async () => {
+      const { first, session, old, replacement } = await rotated(0);
+      repository.rotateSession.mockResolvedValue(false);
+      repository.findSessionByTokenHash
+        .mockReset()
+        .mockResolvedValueOnce(session)
+        .mockResolvedValueOnce(old)
+        .mockResolvedValueOnce(replacement);
+      expect((await service.refresh('old-token')).refreshToken).toBe(first.refreshToken);
+      expect(repository.revokeFamily).not.toHaveBeenCalled();
+    });
+
+    it('refuses without calling it a theft when a sign-out won the race', async () => {
+      const session = makeSession(makeUser());
+      repository.rotateSession.mockResolvedValue(false);
+      repository.findSessionByTokenHash
+        .mockResolvedValueOnce(session)
+        .mockResolvedValueOnce({ ...session, revokedAt: new Date() });
+      await expect(service.refresh('old-token')).rejects.toThrow('Session ended');
+      expect(repository.revokeFamily).not.toHaveBeenCalled();
+    });
+
+    it('refuses the old token once its replacement was signed out', async () => {
+      await rotated(5_000, { revokedAt: new Date() });
+      await expect(service.refresh('old-token')).rejects.toThrow('Session ended');
+      expect(repository.revokeFamily).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a minute later', REFRESH_REPLAY_MS, {}],
+      [
+        'once its replacement was used',
+        5_000,
+        { revokedAt: new Date(), replacedById: 'a1a1a1a1-0000-4000-8000-000000000003' },
+      ],
+    ])('revokes the whole family when the old token comes back %s', async (_when, age, next) => {
+      const { session } = await rotated(age, next);
+      await expect(service.refresh('old-token')).rejects.toThrow('reuse');
+      expect(repository.revokeFamily).toHaveBeenCalledWith(session.familyId);
+    });
+
+    it('revokes the whole family when the replacement is not the one it was given', async () => {
       const session = makeSession(makeUser(), {
         revokedAt: new Date(),
         replacedById: 'a1a1a1a1-0000-4000-8000-000000000002',
