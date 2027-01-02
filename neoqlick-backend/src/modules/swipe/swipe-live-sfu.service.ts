@@ -5,7 +5,11 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { roomCreatedAt, type SfuEvent } from '../../common/sfu/sfu-event.js';
+import {
+  PARTICIPANT_KIND_EGRESS,
+  roomCreatedAt,
+  type SfuEvent,
+} from '../../common/sfu/sfu-event.js';
 import { sfuPermissions } from '../../common/sfu/sfu-grants.js';
 import { SfuCapacityService } from '../../common/sfu/sfu-capacity.service.js';
 import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
@@ -96,6 +100,7 @@ export class SwipeLiveSfuService {
   private ender: Ender | null = null;
   private onAir: ((streamId: string, now: Date) => Promise<void>) | null = null;
   private guests: SfuGuestHooks | null = null;
+  private syncRecording: ((streamId: string) => Promise<void>) | null = null;
   /** The first reconcile, of those in a row until now, that the SFU did not answer. */
   private silentSince: Date | null = null;
 
@@ -116,6 +121,11 @@ export class SwipeLiveSfuService {
     this.ender = ender;
   }
 
+  /** The recordings' one function, called after every event that can change what is recorded. */
+  registerRecordingSync(sync: (streamId: string) => Promise<void>): void {
+    this.syncRecording = sync;
+  }
+
   registerGuests(guests: SfuGuestHooks): void {
     this.guests = guests;
   }
@@ -123,6 +133,11 @@ export class SwipeLiveSfuService {
   /** Who is told that a Live's host is on air (the start notification); it never rejects. */
   registerOnAir(onAir: (streamId: string, now: Date) => Promise<void>): void {
     this.onAir = onAir;
+  }
+
+  /** The host's track is on air and the Live just became real (`go`): the announcement is claimed now. */
+  announceOnAir(streamId: string, now: Date): void {
+    this.announce(streamId, now);
   }
 
   /** In the background, after the write that put the host on air has committed. */
@@ -176,8 +191,8 @@ export class SwipeLiveSfuService {
   }
 
   /**
-   * K11: a Live ended, whatever the cause: its seats are free and its room goes (a no-op
-   * without a room).
+   * K11: a Live ended, whatever the cause: its seats are free and its room goes (a no-op without a
+   * room). The row is not asked: a deleted practice has none.
    */
   async closeRoom(streamId: string): Promise<void> {
     try {
@@ -390,6 +405,8 @@ export class SwipeLiveSfuService {
     // Only a published track of the host is on air; a repeat of the event is a duplicate above, and
     // a return from `HOST_AWAY` finds the claim taken.
     if (!decision.ignored && decision.hostTrack) this.announce(event.room, now);
+    // The recording follows the host's session and the recorder (W31 to W33); it never throws.
+    if (decision.syncRecording && !decision.removeIdentity) void this.syncRecording?.(event.room);
     if (decision.removeIdentity && event.identity) {
       await this.rooms.removeParticipant(event.room, event.identity, now);
     }
@@ -415,7 +432,8 @@ export class SwipeLiveSfuService {
       return;
     }
     const { identity } = event;
-    if (!identity || decision.removeIdentity) return;
+    // The recorder holds no seat: it is not a viewer, a guest or a stranger (W31).
+    if (!identity || decision.removeIdentity || decision.recorder) return;
     if (event.kind === 'participant_joined') {
       const guest = owner?.role === 'GUEST';
       const kind = owner ? seatKindOf(guest) : 'LIVE_PUBLISHER';
@@ -568,16 +586,16 @@ export class SwipeLiveSfuService {
 
   /**
    * K16: seats of a Live that is over (its release failed, or a join was still being written when it
-   * ended) would count for hours. The seats are read first and the Lives after: a Live is written
-   * before its first seat, so a room that is not on air then never will be again.
+   * ended) would count for hours. The seats are read first and the Lives after: a Live, or a
+   * practice, is written before its first seat, so a room that is not open then never will be.
    */
   private async releaseEnded(now: Date): Promise<void> {
     const rooms = await this.capacity.roomsHeld(['LIVE_VIEWER', 'LIVE_PUBLISHER'], now);
     const held = rooms.filter(isSfuRoomName);
     if (held.length === 0) return;
-    const onAir = await this.repository.onAirAmong(held);
+    const open = await this.repository.openAmong(held);
     for (const room of held) {
-      if (!onAir.has(room)) await this.capacity.releaseRoom(room, now);
+      if (!open.has(room)) await this.capacity.releaseRoom(room, now);
     }
   }
 
@@ -652,6 +670,8 @@ export class SwipeLiveSfuService {
     for (const participant of participants) {
       const identity = participant.identity;
       if (identity === row.hostIdentity) continue;
+      // The recorder is hidden in the room and has no row: it is never removed, counted or seated.
+      if (Number(participant.kind) === PARTICIPANT_KIND_EGRESS) continue;
       const mine = known.get(identity);
       if (
         mine !== undefined &&

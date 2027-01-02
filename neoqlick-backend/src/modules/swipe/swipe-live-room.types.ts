@@ -26,6 +26,8 @@ export interface LiveConnection {
   v3: boolean;
   /** The page speaks protocol 4: questions, moderators, and the removal of a comment's author. */
   v4: boolean;
+  /** The page speaks protocol 5: it learns that the Live is recorded, and when the recorder works. */
+  v5: boolean;
   /** Joined a room and (for a viewer) its block list is loaded: comments and reactions reach it. */
   admitted: boolean;
 }
@@ -55,6 +57,8 @@ export interface LiveRoom {
   streamId: string;
   hostUserId: string;
   host: LiveConnection | null;
+  /** What the last `recording { on }` said: newer than what `ready` read before the room's checks. */
+  recording?: boolean;
   /** A viewer count of a big room waiting to go out. */
   countTimer?: NodeJS.Timeout;
   countSentAt: number;
@@ -106,4 +110,9 @@ export interface LiveRoom {
   /** People who joined in the open window, waiting for its end; the window's timer is open while set. */
   joinTimer?: NodeJS.Timeout;
   joinsWaiting: JoinedPerson[];
+  /** What the room counted and has not written to the row: the summary's increments. */
+  pendingHearts: number;
+  pendingComments: number;
+  /** Open while something waits to be written; the write goes out when it fires. */
+  countsTimer?: NodeJS.Timeout;
 }

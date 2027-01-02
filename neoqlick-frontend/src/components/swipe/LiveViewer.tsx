@@ -140,7 +140,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
     },
     close: () => undefined,
   });
-  const chat = useLiveRoom(sender, chatUp);
+  const chat = useLiveRoom(sender, chatUp, true);
   const { handle: handleRoom, note } = chat;
   const asking = useLiveQuestion({
     ask: chat.ask,
@@ -653,6 +653,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
             onSize={camera.keepUpright}
             onGo={handleGo}
             onCancel={handleBack}
+            recorded={chat.record}
           />
         ) : panelNow !== null ? (
           <LiveSheet
@@ -742,6 +743,7 @@ export function LiveViewer({ locale, stream, blur, ticketAction, reportAction }:
       />
       <LiveInfo
         title={{ id: 'live-room-title', text: stream.title }}
+        recorded={chat.recording}
         pinned={chat.pinned}
         question={chat.v4 ? chat.shown : null}
         error={error ?? (guest ? cameraError : null)}

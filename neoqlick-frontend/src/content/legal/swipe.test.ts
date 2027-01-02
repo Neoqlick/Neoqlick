@@ -4,18 +4,18 @@ import { swipeLegalDocument } from './swipe';
 const OWNER = { name: 'Test Owner' };
 
 describe('Swipe privacy text about Live broadcasts', () => {
-  it('says the video goes through the relay, nothing is recorded, the transcript is kept only on a report and the export has the metadata', () => {
+  it('says the video goes through the relay, what is recorded is told apart, the transcript is kept only on a report and the export has the metadata', () => {
     const en = swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown;
     expect(en).toContain("pass through Neoqlick's relay server");
     expect(en).toMatch(/never sees a viewer's IP address and a viewer never sees the host's/);
-    expect(en).toContain('nothing is recorded');
+    expect(en).toContain('What is recorded of a Live is described in the next item.');
     expect(en).toContain('transcript of the last comments is kept only if someone reports it');
     expect(en).toContain('(including the metadata of your Live broadcasts, ');
 
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
     expect(es).toContain('pasan por el servidor de retransmisión de Neoqlick');
     expect(es).toContain('no ve la dirección IP de quien mira ni al revés');
-    expect(es).toContain('no se graba nada');
+    expect(es).toContain('Lo que se graba de un Directo está en el punto siguiente.');
     expect(es).toContain(
       'la transcripción de los últimos comentarios solo se conserva si alguien lo denuncia',
     );
@@ -84,7 +84,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
       'while the stream is active), matches, messages, moderation notices, appeals, reports and removal requests. The video and audio of a Live',
     );
     expect(en).toContain(
-      "and a viewer never sees the host's, and nothing is recorded. People in a Live see the nicknames of those who join. If you go on camera next to the host, your picture and voice are shown live to everyone in the Live, and we keep who was on camera and when for 30 days with the Live (never the picture or the voice). When",
+      "and a viewer never sees the host's. What is recorded of a Live is described in the next item. People in a Live see the nicknames of those who join. If you go on camera next to the host, your picture and voice are shown live to everyone in the Live, and we keep who was on camera and when for 30 days with the Live (never the picture or the voice). When",
     );
 
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
@@ -92,7 +92,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
       'mientras dura el directo), los matches, los mensajes, los avisos de moderación, las apelaciones, las denuncias y las solicitudes de retirada. El vídeo y el audio de un Directo',
     );
     expect(es).toContain(
-      'ni al revés, y no se graba nada. Quien está en un Directo ve los nombres de usuario de las personas que entran. Si te pones en cámara junto a quien emite, tu imagen y tu voz se muestran en directo a todas las personas del Directo, y guardamos 30 días, con el Directo, quién estuvo en cámara y cuándo (nunca la imagen ni la voz). Si alguien',
+      'ni al revés. Lo que se graba de un Directo está en el punto siguiente. Quien está en un Directo ve los nombres de usuario de las personas que entran. Si te pones en cámara junto a quien emite, tu imagen y tu voz se muestran en directo a todas las personas del Directo, y guardamos 30 días, con el Directo, quién estuvo en cámara y cuándo (nunca la imagen ni la voz). Si alguien',
     );
   });
 
@@ -184,9 +184,27 @@ describe('Hidden words in Swipe’s texts', () => {
   );
 
   it('moves no terms version: the rules keep their date, the policy keeps the one of its last change', () => {
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('19 December 2026');
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('24 December 2026');
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('19 de diciembre de 2026');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('27 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('27 December 2026');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('27 de diciembre de 2026');
+  });
+});
+
+describe('The totals of a Live’s summary, in Swipe’s privacy text', () => {
+  const totals = {
+    en: 'the totals of people, hearts, comments and new matches that the host sees at the end, without saying whose',
+    es: 'los totales de personas, corazones, comentarios y matches nuevos que ve el anfitrión al terminar, sin decir de quién',
+    fr: 'les totaux de personnes, de cœurs, de commentaires et de nouveaux matchs que l’hôte voit à la fin, sans dire de qui',
+    de: 'die Summen der Personen, Herzen, Kommentare und neuen Matches, die der Host am Ende sieht, ohne zu sagen, von wem',
+    it: 'i totali di persone, cuori, commenti e nuovi match che l’host vede alla fine, senza dire di chi',
+    pt: 'os totais de pessoas, corações, comentários e novos matches que o anfitrião vê no fim, sem dizer de quem',
+    'pt-br':
+      'os totais de pessoas, corações, comentários e novos matches que o anfitrião vê no final, sem dizer de quem',
+  } as const;
+
+  it.each(Object.keys(totals) as (keyof typeof totals)[])('names them once in %s', (locale) => {
+    const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+    expect(policy.split(totals[locale])).toHaveLength(2);
   });
 });
 
@@ -245,6 +263,82 @@ describe('Moderators and questions in Swipe’s texts', () => {
       expect(terms).not.toContain(privacy[locale]);
       expect(policy).not.toContain(rules[locale]);
       // The rules' sentence sits under the heading of the part on Lives.
+      const before = terms.slice(0, terms.indexOf(rules[locale]));
+      const heading = before.slice(before.lastIndexOf('\n## ') + 1).split('\n')[0];
+      expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);
+    },
+  );
+});
+
+describe('A practice in Swipe’s texts', () => {
+  const rules = {
+    en: 'Before going live you can try your camera and microphone in a practice: only you are in it, nobody else can see it, and nothing of it is kept.',
+    es: 'Antes de emitir puedes probar tu cámara y tu micrófono en un ensayo: solo estás tú, nadie más puede verlo y no se guarda nada.',
+    fr: 'Avant de passer en direct, tu peux essayer ta caméra et ton micro dans une répétition : il n’y a que toi, personne d’autre ne peut la voir et rien n’est conservé.',
+    de: 'Bevor du live gehst, kannst du Kamera und Mikrofon in einer Probe testen: Nur du bist dabei, niemand sonst kann sie sehen und nichts davon wird gespeichert.',
+    it: 'Prima di andare in diretta puoi provare fotocamera e microfono in una prova: ci sei solo tu, nessun altro può vederla e non viene conservato nulla.',
+    pt: 'Antes de emitir em direto, podes experimentar a câmara e o microfone num ensaio: só tu estás lá, mais ninguém o pode ver e nada fica guardado.',
+    'pt-br':
+      'Antes de entrar ao vivo, você pode testar a câmera e o microfone em um ensaio: só você está nele, ninguém mais pode ver e nada fica guardado.',
+  } as const;
+  const privacy = {
+    en: '- **Practice:** a practice is seen only by the host and is not kept: it is not in your download.',
+    es: '- **Ensayo:** un ensayo solo lo ve quien emite y no se guarda: no está en tu descarga.',
+    fr: '- **Répétition :** une répétition n’est vue que par la personne qui diffuse et n’est pas conservée : elle n’est pas dans ton téléchargement.',
+    de: '- **Probe:** Eine Probe sieht nur die übertragende Person, und sie wird nicht gespeichert: Sie ist nicht in deinem Datenexport enthalten.',
+    it: '- **Prova:** una prova la vede solo chi trasmette e non viene conservata: non è nel tuo download.',
+    pt: '- **Ensaio:** um ensaio só o anfitrião o vê e não fica guardado: não consta dos dados que descarregas.',
+    'pt-br':
+      '- **Ensaio:** um ensaio só quem transmite vê e nada fica guardado: ele não está no seu download.',
+  } as const;
+
+  it.each(Object.keys(rules) as (keyof typeof rules)[])(
+    'says in %s, once in the rules (under Lives) and once in the privacy text, that a practice is seen by nobody else and kept nowhere',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      expect(terms.split(rules[locale])).toHaveLength(2);
+      expect(policy.split(privacy[locale])).toHaveLength(2);
+      expect(terms).not.toContain(privacy[locale]);
+      expect(policy).not.toContain(rules[locale]);
+      const before = terms.slice(0, terms.indexOf(rules[locale]));
+      const heading = before.slice(before.lastIndexOf('\n## ') + 1).split('\n')[0];
+      expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);
+    },
+  );
+});
+
+describe('A scheduled Live in Swipe’s texts', () => {
+  const rules = {
+    en: '- A host may schedule a Live and people may ask to be reminded: the title, the time and the people who asked are kept only until the Live starts or, at the latest, an hour after its time, and the host is not told who asked.',
+    es: '- Quien emite puede programar un directo y las personas pueden pedir que se les avise: el título, la hora y quienes lo pidieron se guardan solo hasta que el directo empieza o, como máximo, una hora después de su hora, y a quien emite no se le dice quién lo pidió.',
+    fr: '- Une personne qui diffuse peut programmer un direct et les gens peuvent demander à être prévenus : le titre, l’heure et les personnes qui l’ont demandé ne sont conservés que jusqu’au début du direct ou, au plus tard, une heure après son heure, et la personne qui diffuse ne sait pas qui l’a demandé.',
+    de: '- Wer überträgt, kann ein Live planen, und andere können sich erinnern lassen: Titel, Zeit und die Personen, die es wollten, werden nur bis zum Beginn des Lives oder spätestens eine Stunde nach seiner Zeit gespeichert, und die übertragende Person erfährt nicht, wer es wollte.',
+    it: '- Chi trasmette può programmare una diretta e le persone possono chiedere di essere avvisate: il titolo, l’orario e le persone che lo hanno chiesto vengono conservati solo fino all’inizio della diretta o, al massimo, un’ora dopo il suo orario, e chi trasmette non sa chi lo ha chiesto.',
+    pt: '- Quem emite pode agendar um direto e as pessoas podem pedir para ser avisadas: o título, a hora e as pessoas que o pediram ficam guardados só até o direto começar ou, no máximo, uma hora depois da sua hora, e quem emite não sabe quem o pediu.',
+    'pt-br':
+      '- Quem transmite pode agendar uma Live e as pessoas podem pedir para ser avisadas: o título, o horário e as pessoas que pediram ficam guardados só até a Live começar ou, no máximo, uma hora depois do seu horário, e quem transmite não sabe quem pediu.',
+  } as const;
+  const privacy = {
+    en: '- **Scheduled Lives:** the title, the time and the people who asked to be reminded are kept only until the Live starts or, at the latest, an hour after its time; the host is not told who asked. They are not in your download once gone.',
+    es: '- **Directos programados:** el título, la hora y las personas que pidieron aviso se guardan solo hasta que el directo empieza o, como máximo, una hora después de su hora; a quien emite no se le dice quién lo pidió. Una vez pasado, no está en tu descarga.',
+    fr: '- **Directs programmés :** le titre, l’heure et les personnes qui ont demandé un rappel ne sont conservés que jusqu’au début du direct ou, au plus tard, une heure après son heure ; la personne qui diffuse ne sait pas qui l’a demandé. Une fois passé, il n’est plus dans ton téléchargement.',
+    de: '- **Geplante Lives:** Titel, Zeit und die Personen, die eine Erinnerung wollten, werden nur bis zum Beginn des Lives oder spätestens eine Stunde nach seiner Zeit gespeichert; die übertragende Person erfährt nicht, wer es wollte. Danach sind sie nicht mehr in deinem Datenexport.',
+    it: '- **Dirette programmate:** il titolo, l’orario e le persone che hanno chiesto un promemoria vengono conservati solo fino all’inizio della diretta o, al massimo, un’ora dopo il suo orario; chi trasmette non sa chi lo ha chiesto. Una volta passata, non è più nel tuo download.',
+    pt: '- **Diretos agendados:** o título, a hora e as pessoas que pediram lembrete ficam guardados só até o direto começar ou, no máximo, uma hora depois da sua hora; quem emite não sabe quem o pediu. Depois disso, já não constam dos dados que descarregas.',
+    'pt-br':
+      '- **Lives agendadas:** o título, o horário e as pessoas que pediram lembrete ficam guardados só até a Live começar ou, no máximo, uma hora depois do seu horário; quem transmite não sabe quem pediu. Depois disso, não estão mais no seu download.',
+  } as const;
+
+  it.each(Object.keys(rules) as (keyof typeof rules)[])(
+    'says in %s, once in the rules (under Lives) and once in the privacy text, that a scheduled Live and its reminders are kept only until it starts, and the host is not told who asked',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      expect(terms.split(rules[locale])).toHaveLength(2);
+      expect(policy.split(privacy[locale])).toHaveLength(2);
+      expect(terms).not.toContain(privacy[locale]);
+      expect(policy).not.toContain(rules[locale]);
       const before = terms.slice(0, terms.indexOf(rules[locale]));
       const heading = before.slice(before.lastIndexOf('\n## ') + 1).split('\n')[0];
       expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);

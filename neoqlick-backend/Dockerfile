@@ -104,8 +104,8 @@ COPY --from=build --chown=node:node /app/src/generated ./src/generated
 # Uploaded images, Swipe's private photos, Cruising's private media, the safety files (verification
 # photos, never backed up) and the place tiles' cache.
 # Created here so the volumes mounted on them start out owned by `node`.
-RUN mkdir uploads swipe-uploads cruising-uploads safety-uploads swipe-tiles osm-work \
-  && chown node:node uploads swipe-uploads cruising-uploads safety-uploads swipe-tiles osm-work \
+RUN mkdir uploads swipe-uploads cruising-uploads safety-uploads swipe-tiles osm-work live-recordings \
+  && chown node:node uploads swipe-uploads cruising-uploads safety-uploads swipe-tiles osm-work live-recordings \
   && chmod 700 osm-work
 # ffmpeg/ffprobe for Cruising's videos.
 RUN apk add --no-cache ffmpeg

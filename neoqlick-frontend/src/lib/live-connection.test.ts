@@ -123,7 +123,7 @@ describe('the connection to a Live', () => {
     await onAir();
     expect(askTicket).toHaveBeenCalledTimes(1);
     expect(socket(0).url).toBe('wss://swipe.test/ws');
-    expect(socket(0).sent).toEqual([{ type: 'auth', ticket: 'ticket-1', v: 4 }]);
+    expect(socket(0).sent).toEqual([{ type: 'auth', ticket: 'ticket-1', v: 5 }]);
     expect(rooms.map((room) => room.token)).toEqual(['media-1']);
     expect(chat).toEqual([true]);
     expect(media).toEqual(['live']);
@@ -472,6 +472,8 @@ describe('the connection to a Live', () => {
     [{ type: 'ended' }, 'ended'],
     [{ type: 'kicked' }, 'kicked'],
     [{ type: 'error', code: 'KICKED' }, 'kicked'],
+    // A page from before the recording, in a Live that is recorded: it is to be loaded again.
+    [{ type: 'error', code: 'RELOAD' }, 'reload'],
   ] as const)('the message %j is the end, told once', async (message, end) => {
     await onAir();
     socket(0).says(message);
@@ -490,6 +492,24 @@ describe('the connection to a Live', () => {
     await advance(60_000);
     expect(ends).toEqual(['ended']);
     expect(askTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it('the close that follows RELOAD is the same end, with no other try and not told twice', async () => {
+    await onAir();
+    socket(0).says({ type: 'error', code: 'RELOAD' });
+    socket(0).dies(4010);
+    await advance(60_000);
+    expect(ends).toEqual(['reload']);
+    expect(askTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it('a close of 4010 alone, with the message lost, is the reload too and never a retry', async () => {
+    await onAir();
+    socket(0).dies(4010);
+    await advance(60_000);
+    expect(ends).toEqual(['reload']);
+    expect(askTicket).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.all).toHaveLength(1);
   });
 
   it('opened somewhere else, this page is over at once', async () => {

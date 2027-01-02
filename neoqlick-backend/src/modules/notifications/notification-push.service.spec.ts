@@ -179,6 +179,15 @@ describe('NotificationPushService.push', () => {
     expect(live.sent[0]!.options).toMatchObject({ TTL: 600, urgency: 'normal' });
   });
 
+  it('keeps the push of a reminder for 10 minutes only, with normal urgency', async () => {
+    const live = setup({
+      entry: entryOf({ app: 'SWIPE', kind: 'LIVE_REMINDER' }),
+      terms: TERMS.SWIPE,
+    });
+    expect(await live.service.push('e1', NOW)).toBe(true);
+    expect(live.sent[0]!.options).toMatchObject({ TTL: 600, urgency: 'normal' });
+  });
+
   it("sends only to the devices of the entry's own app, with no fallback", async () => {
     const t = setup({ devices: [] });
     expect(await t.service.push('e1', NOW)).toBe(false);

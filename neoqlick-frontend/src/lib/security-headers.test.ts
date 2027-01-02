@@ -300,6 +300,8 @@ describe('securityHeaders', () => {
       '/:locale/highlight/:path*',
       '/:locale/swipe/archive/:path*',
       '/:locale/archive/:path*',
+      '/:locale/swipe/recordings/:path*',
+      '/:locale/recordings/:path*',
     ]) {
       expect(bySource.get(source), source).toMatchObject({
         'Cache-Control': 'no-store, private',
@@ -316,6 +318,8 @@ describe('securityHeaders', () => {
       '/:locale/highlight-file/:path*',
       '/:locale/swipe/highlight-cover/:path*',
       '/:locale/highlight-cover/:path*',
+      '/:locale/swipe/recording/:path*',
+      '/:locale/recording/:path*',
     ]) {
       expect(bySource.get(source), source).toMatchObject({
         'Cache-Control': 'no-store, private',

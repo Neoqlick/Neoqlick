@@ -142,6 +142,8 @@ services:
       # Private media: served only through the API, on their own volumes.
       UPLOADS_DIR: /app/uploads
       SWIPE_UPLOADS_DIR: /app/swipe-uploads
+      # The recordings of Lives: egress writes the pieces here, the API joins them and serves the files.
+      LIVE_RECORDINGS_DIR: /app/live-recordings
       # Verification photos, held and quarantined files: their own volume, outside the backups.
       SAFETY_UPLOADS_DIR: /app/safety-uploads
       CRUISING_UPLOADS_DIR: /app/cruising-uploads
@@ -165,6 +167,8 @@ services:
       - uploads-data:/app/uploads
       # Swipe's photos: private.
       - swipe-data:/app/swipe-uploads
+      # The recordings of Lives: private, never backed up (egress writes the pieces, the API joins them).
+      - live-recordings:/app/live-recordings
       # Verification photos, held and quarantined files: private, never backed up, never served.
       - safety-data:/app/safety-uploads
       # Cruising's photos and videos: private.
@@ -379,6 +383,64 @@ services:
         max-size: "25m"
         max-file: "14"
 
+  # LiveKit's recorder: records only the host's camera and microphone of a Live whose page asked for it
+  # (a track composite, 4-second MPEG-TS pieces in the `live-recordings` volume; the API joins them).
+  # It needs both networks: `sfu` (LiveKit's Redis) and `live` (signalling and media). Its address and
+  # key are in the environment, its configuration is `EGRESS_CONFIG_BODY`. `SIGINT` closes every
+  # recording in about a second with its pieces good (`SIGTERM` waits and is killed, losing the piece in
+  # progress); the API then asks for a new one. `extra_hosts` keeps it from ever trying coturn, which
+  # LiveKit hands it. `track_composite_cpu_cost` is low on purpose: the API never asks for more than five
+  # recordings (a full recorder does not refuse, it hangs), so that count is the real ceiling.
+  # Five at once take 2.7 to 3.3 processors and 1.8 GB on this server (measured 2026-12-26). `cpus` stays
+  # well above that: over 95 % of its limit for about ten seconds, the recorder stops the recording that
+  # uses the most, and with 3 it did so a few seconds after the fifth began. `cpu_shares`
+  # (below the default) lets the Lives themselves, the API and the website go first when the server is full.
+  egress:
+    container_name: Neoqlick-Egress
+    image: livekit/egress:v1.16.0
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+      livekit:
+        condition: service_healthy
+    user: "1001:0"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_signal: SIGINT
+    stop_grace_period: 20s
+    cpus: "4"
+    cpu_shares: 512
+    mem_limit: 3g
+    extra_hosts:
+      - "turn.neoqlick.com:127.0.0.1"
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}
+      EGRESS_CONFIG_BODY: |
+        ws_url: ws://livekit:7880
+        insecure: true
+        health_port: 9091
+        redis:
+          address: livekit-redis:6379
+          password: ${LIVEKIT_REDIS_PASSWORD:?set LIVEKIT_REDIS_PASSWORD in .env (deploy/README.md, "LiveKit keys")}
+        cpu_cost:
+          track_composite_cpu_cost: 0.3
+        logging:
+          level: info
+    networks:
+      - live
+      - sfu
+    volumes:
+      - live-recordings:/out
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "14"
+
   # Cookieless analytics (Umami) with its own database, apart from the platform's. The site reaches
   # it inside this stack's Docker network (UMAMI_URL=http://umami:3000); the dashboard listens on
   # 127.0.0.1 only and Nginx serves it at stats.neoqlick.com.
@@ -436,6 +498,8 @@ volumes:
   umami-db-data:
   # LiveKit's Redis state (see the `livekit-redis` service).
   livekit-redis-data:
+  # The pieces and the finished files of recorded Lives (not in the backups, on purpose).
+  live-recordings:
 
 # coturn's shared secret, mounted as a file in the `livekit` service (LiveKit signs TURN credentials
 # from it; the secret is never in the rendered configuration).
@@ -461,7 +525,7 @@ networks:
     ipam:
       config:
         - subnet: 10.88.28.0/24
-  # LiveKit and the API alone: the webhook and the API's calls to the SFU.
+  # LiveKit, the API and the recorder: the webhook, the API's calls to the SFU, and the recorder's media.
   live:
     ipam:
       config:

@@ -1,4 +1,4 @@
-import type { SfuEvent } from '../../common/sfu/sfu-event.js';
+import { isRecorderEvent, type SfuEvent } from '../../common/sfu/sfu-event.js';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 
 /**
@@ -48,7 +48,15 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | W30| the host's identity joined                          | the guests' permission on the host is repaired   |
  * | W22| room_finished while the row is LIVE                 | HOST_AWAY, everyone disconnected                 |
  * | W23| room_started                                        | adopt `sid` only                                 |
- * | W24| any other event (egress, ingress, track_unpublished)| no-op                                            |
+ * | W24| any other event (ingress, track_unpublished)       | no-op                                            |
+ * | W31| a recorder (participant of kind EGRESS) joined,     | nothing is written (no seat, no attendance, not   |
+ * |    | left or published: any kind of event of it          | removed, not a stray); the recording is synced    |
+ * | W32| `egress_ended`                                      | the recording is synced (a new recorder is asked  |
+ * |    |                                                     | for when none is in the room)                     |
+ * | W33| the host's session or track, or the room itself     | the recording is synced besides what the row says |
+ * |    | (started, finished), applied (not stale, not a      |                                                   |
+ * |    | replaced session's leave)                           |                                                   |
+ * | W4 | (also) a recorder joined after the end              | removed like any identity: harmless               |
  *
  * Time (`sfuTimeout`, run by the minute sweep):
  *
@@ -83,7 +91,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | K15| reconcile: seats against the people in the room     | confirmed, or released when the person is gone;  |
  * |    |                                                     | the seats of who is there last longer again, and |
  * |    |                                                     | who is there without one takes it                |
- * | K16| reconcile: seats of a Live that is not on air       | released, also while the SFU does not answer     |
+ * | K16| reconcile: seats of no open Live or practice        | released, also while the SFU does not answer     |
  */
 
 /** The host has this long to publish, and to come back after leaving. */
@@ -110,7 +118,8 @@ export const isSfuRoomName = (name: string): boolean => UUID.test(name);
 export const isHostIdentity = (identity: string): boolean => identity.startsWith('h_');
 
 export interface SfuStreamState {
-  status: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM';
+  /** A practice has its room and its host like a Live on air: the events are read the same. */
+  status: 'LIVE' | 'PRACTICE' | 'ENDED' | 'ENDED_BY_TEAM';
   sfuSid: string | null;
   sfuSidAt: Date | null;
   hostIdentity: string | null;
@@ -151,6 +160,10 @@ export interface SfuDecision {
   stray?: true;
   /** The host's own session joined: it may have a token from before the first guest. */
   hostJoined?: true;
+  /** The recorder is the one this event is about: nothing else is written for it. */
+  recorder?: true;
+  /** What the recording depends on may have changed: `syncRecording` reads the room again. */
+  syncRecording?: true;
 }
 
 const ignore = (ignored: NonNullable<SfuDecision['ignored']>): SfuDecision => ({ ignored });
@@ -161,6 +174,25 @@ const ignore = (ignored: NonNullable<SfuDecision['ignored']>): SfuDecision => ({
  * be in the room (standing, no block with the host).
  */
 export function decideSfuEvent(
+  stream: SfuStreamState | null,
+  attendance: SfuAttendanceState | null,
+  allowed: boolean,
+  event: SfuEvent,
+): SfuDecision {
+  const decision = decideCore(stream, attendance, allowed, event);
+  if (decision.ignored) return decision;
+  // What the recording reads: the host's session and tracks, the room itself, the recorder, its end.
+  const recording =
+    decision.recorder ||
+    decision.stampStream ||
+    decision.hostTrack ||
+    decision.hostJoined ||
+    decision.phase !== undefined ||
+    event.kind === 'egress_ended';
+  return recording ? { ...decision, syncRecording: true } : decision;
+}
+
+function decideCore(
   stream: SfuStreamState | null,
   attendance: SfuAttendanceState | null,
   allowed: boolean,
@@ -182,11 +214,15 @@ export function decideSfuEvent(
     }
   }
 
-  if (stream.status !== 'LIVE') {
+  if (stream.status !== 'LIVE' && stream.status !== 'PRACTICE') {
     if (event.kind === 'participant_joined' && event.identity) return { removeIdentity: true };
     if (event.kind === 'room_started') return { deleteRoom: true };
     return ignore('ended');
   }
+
+  // The recorder is never a viewer, a stranger or a stray: it has no row and holds no seat (W31, W32).
+  if (isRecorderEvent(event)) return { ...decision, recorder: true };
+  if (event.kind === 'egress_ended') return decision;
 
   const isHost = event.identity !== null && event.identity === stream.hostIdentity;
   const hostLevel = event.kind === 'room_started' || event.kind === 'room_finished' || isHost;

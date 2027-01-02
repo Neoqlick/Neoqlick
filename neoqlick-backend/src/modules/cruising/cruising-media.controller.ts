@@ -66,11 +66,17 @@ const fileBody = {
  * Streams a media file privately: never stored by a shared cache or the browser's, never indexed,
  * never sniffed as another type; with a `Range` it answers 206 (videos seek and play while loading).
  */
-export function sendMediaFile(res: Response, result: MediaFileResult): void {
+export function sendMediaFile(
+  res: Response,
+  result: MediaFileResult,
+  options: { download?: boolean; session?: boolean } = {},
+): void {
   res.setHeader('Cache-Control', 'private, no-store');
+  // A file the session alone opens (the recordings): a cache never serves it to another person.
+  if (options.session) res.setHeader('Vary', 'Cookie');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Content-Disposition', options.download ? 'attachment' : 'inline');
   res.setHeader('Accept-Ranges', 'bytes');
   if ('unsatisfiable' in result) {
     res.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);

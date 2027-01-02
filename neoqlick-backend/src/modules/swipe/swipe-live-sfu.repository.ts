@@ -3,6 +3,7 @@ import type { Prisma, SwipeLiveRole, SwipeLiveSfuPhase } from '../../generated/p
 import type { SfuEvent } from '../../common/sfu/sfu-event.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { withDeadlockRetry } from '../adult/pair-lock.js';
+import { LIVE_ENDED_STATUSES, LIVE_OPEN_STATUSES, isOpenStatus } from './swipe-live.rules.js';
 import {
   isSfuRoomName,
   type SfuAttendanceState,
@@ -172,7 +173,7 @@ export class SwipeLiveSfuRepository {
           where: { id: streamId },
           select: { hostIdentity: true, status: true },
         });
-        if (!row || row.status !== 'LIVE') return false as const;
+        if (!row || !isOpenStatus(row.status)) return false as const;
         await tx.swipeLiveStream.update({
           where: { id: streamId },
           data: { hostIdentity: identity },
@@ -357,7 +358,7 @@ export class SwipeLiveSfuRepository {
 
   async activeSfuStreams(): Promise<ActiveSfuStream[]> {
     const rows = await this.prisma.swipeLiveStream.findMany({
-      where: { status: 'LIVE' },
+      where: { status: { in: [...LIVE_OPEN_STATUSES] } },
       select: { id: true, hostId: true, startedAt: true, startNotifiedAt: true, ...STREAM_STATE },
       take: 1000,
     });
@@ -370,10 +371,10 @@ export class SwipeLiveSfuRepository {
     }));
   }
 
-  /** Which of these rooms are of a Live on air. */
-  async onAirAmong(ids: string[]): Promise<Set<string>> {
+  /** Which of these rooms are of a Live or a practice that is open: each holds its host's seat. */
+  async openAmong(ids: string[]): Promise<Set<string>> {
     const rows = await this.prisma.swipeLiveStream.findMany({
-      where: { id: { in: ids }, status: 'LIVE' },
+      where: { id: { in: ids }, status: { in: [...LIVE_OPEN_STATUSES] } },
       select: { id: true },
     });
     return new Set(rows.map((row) => row.id));
@@ -382,7 +383,7 @@ export class SwipeLiveSfuRepository {
   /** One Live on air, read again (a host token may have replaced the identity since the list). */
   async activeSfuStream(id: string): Promise<ActiveSfuStream | null> {
     const row = await this.prisma.swipeLiveStream.findFirst({
-      where: { id, status: 'LIVE' },
+      where: { id, status: { in: [...LIVE_OPEN_STATUSES] } },
       select: { id: true, hostId: true, startedAt: true, startNotifiedAt: true, ...STREAM_STATE },
     });
     return row
@@ -417,7 +418,7 @@ export class SwipeLiveSfuRepository {
           where: { id: streamId },
           select: { status: true, sfuSid: true, sfuSidAt: true },
         });
-        if (!row || row.status !== 'LIVE') return;
+        if (!row || !isOpenStatus(row.status)) return;
         const data: Prisma.SwipeLiveStreamUpdateInput = {};
         if (room && room.sid !== row.sfuSid) {
           const newer = !row.sfuSidAt || room.createdAt.getTime() > row.sfuSidAt.getTime();
@@ -454,7 +455,7 @@ export class SwipeLiveSfuRepository {
       await tx.swipeLiveStream.updateMany({
         where: {
           id: streamId,
-          status: 'LIVE',
+          status: { in: [...LIVE_OPEN_STATUSES] },
           sfuPhase: { not: 'HOST_AWAY' },
         },
         data: { sfuPhase: 'HOST_AWAY', sfuPhaseAt: now },
@@ -469,7 +470,11 @@ export class SwipeLiveSfuRepository {
   /** The host is in the room and publishing again (or still): ON_AIR. */
   async markOnAir(streamId: string, now: Date): Promise<void> {
     await this.prisma.swipeLiveStream.updateMany({
-      where: { id: streamId, status: 'LIVE', sfuPhase: { not: 'ON_AIR' } },
+      where: {
+        id: streamId,
+        status: { in: [...LIVE_OPEN_STATUSES] },
+        sfuPhase: { not: 'ON_AIR' },
+      },
       data: { sfuPhase: 'ON_AIR', sfuPhaseAt: now },
     });
   }
@@ -479,7 +484,7 @@ export class SwipeLiveSfuRepository {
   /** Attendance of Lives that ended before `before`, and event ids older than `eventsBefore`. */
   async cleanup(before: Date, eventsBefore: Date): Promise<void> {
     await this.prisma.swipeLiveAttendance.deleteMany({
-      where: { stream: { status: { not: 'LIVE' }, endedAt: { lte: before } } },
+      where: { stream: { status: { in: [...LIVE_ENDED_STATUSES] }, endedAt: { lte: before } } },
     });
     await this.prisma.swipeLiveSfuEvent.deleteMany({
       where: { receivedAt: { lte: eventsBefore } },

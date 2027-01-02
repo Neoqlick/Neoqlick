@@ -42,6 +42,8 @@ export default async function SwipeRulesPage({ params }: PageProps) {
       </ol>
       <h2 className={adult.sectionTitle}>{t('declarationTitle')}</h2>
       <p>{t('declaration')}</p>
+      <h2 className={adult.sectionTitle}>{t('recordingTitle')}</h2>
+      <p>{t('recording')}</p>
       <h2 className={adult.sectionTitle}>{t('privacyTitle')}</h2>
       <p>{t('privacy')}</p>
       <p>

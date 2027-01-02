@@ -86,6 +86,8 @@ const nextConfig: NextConfig = {
         '/:locale/swipe/highlight/:path*',
         '/:locale/highlight/:path*',
         '/:locale/swipe/archive/:path*',
+        '/:locale/swipe/recordings/:path*',
+        '/:locale/recordings/:path*',
         '/:locale/archive/:path*',
       ].map((source) => ({
         source,
@@ -143,6 +145,8 @@ const nextConfig: NextConfig = {
         '/:locale/highlight-file/:path*',
         '/:locale/swipe/highlight-cover/:path*',
         '/:locale/highlight-cover/:path*',
+        '/:locale/swipe/recording/:path*',
+        '/:locale/recording/:path*',
       ].map((source) => ({
         source,
         headers: [

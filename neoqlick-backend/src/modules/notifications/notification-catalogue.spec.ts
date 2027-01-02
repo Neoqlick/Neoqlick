@@ -62,7 +62,6 @@ describe('the notification catalogue', () => {
         'SWIPE:MATCH',
         'SWIPE:LOVED',
         'SWIPE:LIVE_STARTED',
-        'SWIPE:LIVE_REMINDER',
         'VIDEOCHAT:WAITING',
         'VIDEOCHAT:PEAK_TIME',
       ].toSorted(),
@@ -185,6 +184,24 @@ describe('the notification catalogue', () => {
     expect(started.data.safeParse({ liveId: ID, title: 'x' }).success).toBe(false);
     expect(started.data.safeParse({ liveId: 'x' }).success).toBe(false);
     expect(started.data.safeParse({}).success).toBe(false);
+  });
+
+  it('has LIVE_REMINDER outside the daily limit, one entry per Live, ids only', () => {
+    const reminder = kindSpec('SWIPE', 'LIVE_REMINDER')!;
+    expect(reminder).toMatchObject({
+      pushDefault: true,
+      pushable: true,
+      urgent: false,
+      mandatory: false,
+      counted: false,
+      limited: false,
+      actor: 'required',
+    });
+    expect(reminder.group({ liveId: ID }, '2026-12-18')).toBe(`live:${ID}`);
+    expect(reminder.group({}, '2026-12-18')).toBeNull();
+    expect(reminder.data.safeParse({ liveId: ID }).success).toBe(true);
+    expect(reminder.data.safeParse({ liveId: ID, title: 'x' }).success).toBe(false);
+    expect(reminder.data.safeParse({}).success).toBe(false);
   });
 
   it('folds under the keys of today', () => {

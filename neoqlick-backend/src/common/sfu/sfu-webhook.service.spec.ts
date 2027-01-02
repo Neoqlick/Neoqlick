@@ -84,6 +84,7 @@ describe('SfuWebhookService', () => {
         identity: 'p_a',
         replaced: false,
         canPublish: false,
+        participantKind: 0,
         at: new Date(1_000_000),
       },
       NOW,

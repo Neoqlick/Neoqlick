@@ -975,7 +975,7 @@ describe('a Live: its chat, its media and its camera', () => {
   it('asks for the new protocol and the old messages stay understood', async () => {
     const { ws } = await startViewer();
     await act(async () => ws.emitOpen());
-    expect(ws.sent[0]).toEqual({ type: 'auth', ticket: 'viewer-ticket-1234567890', v: 4 });
+    expect(ws.sent[0]).toEqual({ type: 'auth', ticket: 'viewer-ticket-1234567890', v: 5 });
   });
 
   describe('hearts', () => {
@@ -2377,7 +2377,10 @@ describe('a Live: its chat, its media and its camera', () => {
           form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         });
       await submit();
-      expect(startAction).toHaveBeenLastCalledWith('es', { fallbackTitle: 'Host_1' });
+      expect(startAction).toHaveBeenLastCalledWith('es', {
+        fallbackTitle: 'Host_1',
+        record: false,
+      });
       const input = container.querySelector<HTMLInputElement>('#live-title')!;
       await act(async () => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
@@ -2388,6 +2391,7 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(startAction).toHaveBeenLastCalledWith('es', {
         title: 'Un título',
         fallbackTitle: 'Host_1',
+        record: false,
       });
     });
   });
@@ -2493,6 +2497,24 @@ describe('a Live: its chat, its media and its camera', () => {
       expect(ask().getAttribute('aria-pressed')).toBe('true');
       await click(ask());
       expect(sentOf(ws, 'guest-unask')).toHaveLength(1);
+    });
+
+    it('tells the guest, before "Go live", what of them is recorded, only when the Live is', async () => {
+      const recorded = await viewer({ ...OPEN, v: 5, record: true, recording: true });
+      await you(recorded.ws, 'offered');
+      await advance(0);
+      expect(container.querySelector('dialog')!.textContent).toContain(
+        'Swipe.live.guest.recordedNote',
+      );
+    });
+
+    it('says nothing of recording to a guest in a Live that is not recorded', async () => {
+      const plain = await viewer({ ...OPEN, v: 5, record: false, recording: false });
+      await you(plain.ws, 'offered');
+      await advance(0);
+      expect(container.querySelector('dialog')!.textContent).not.toContain(
+        'Swipe.live.guest.recordedNote',
+      );
     });
 
     it('answers an invitation with the same message as asking, and "Not now" takes it back', async () => {

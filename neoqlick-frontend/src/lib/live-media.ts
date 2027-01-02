@@ -7,6 +7,7 @@
  */
 import {
   AudioPresets,
+  ConnectionQuality,
   DisconnectReason,
   LocalAudioTrack,
   LocalVideoTrack,
@@ -51,6 +52,10 @@ export type LiveMediaEvents = {
   onSelf?: (slot: number | null) => void;
   /** The browser refused to play with sound: the picture plays muted, and the page says so. */
   onSoundBlocked?: () => void;
+  /** The host's own side of the connection is poor or lost (`true`), or good again (`false`). */
+  onQuality?: (poor: boolean) => void;
+  /** LiveKit found complete silence on the microphone it published. */
+  onSilence?: () => void;
 };
 
 /** Portrait, as the page shows it: 720p at 24 fps, and the two smaller layers of the simulcast. */
@@ -349,6 +354,11 @@ export type LiveBroadcast = {
   applyOff: () => Promise<void>;
   /** The elements of the places changed: draw what is there now. */
   sync: () => void;
+  /**
+   * Asks the published microphone whether it hears nothing: `true` for silence, `false` for sound,
+   * and `null` when there is no microphone to ask (or the room is over).
+   */
+  checkSilence?: () => Promise<boolean | null>;
   close: () => void;
 };
 
@@ -477,6 +487,15 @@ function publisher(
     },
     async applyOff() {
       if (ready && !healing) await mute();
+    },
+    async checkSilence(): Promise<boolean | null> {
+      const track = microphone;
+      if (!track || !ready || stopped) return null;
+      try {
+        return await track.checkForSilence();
+      } catch {
+        return null;
+      }
     },
     /** Takes the camera and the microphone off the air; the page stops its own tracks. */
     async stop() {
@@ -661,11 +680,20 @@ export function broadcastLive(
   room.on(RoomEvent.Reconnecting, () => {
     if (!session.over) events.onState('reconnecting');
   });
+  // Only the host's own side counts: the quality of a guest is theirs.
+  room.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+    if (session.over || !participant.isLocal) return;
+    events.onQuality?.(quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost);
+  });
+  room.on(RoomEvent.LocalAudioSilenceDetected, () => {
+    if (!session.over) events.onSilence?.();
+  });
   void session.connect(cast.publish);
 
   return {
     replaceVideo: cast.replaceVideo,
     applyOff: cast.applyOff,
+    checkSilence: cast.checkSilence,
     sync: () => {
       if (!session.over) sound.play();
     },

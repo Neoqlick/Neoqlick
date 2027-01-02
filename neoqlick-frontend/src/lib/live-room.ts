@@ -21,7 +21,10 @@ export type JoinLine = {
   joined: { names: string[]; others: number; stage?: 'on' | 'off' };
 };
 /** A quiet line of the person's own: their question was sent, or they became (or stopped being) a moderator. */
-export type NoteLine = { id: string; note: 'questionSent' | 'moderatorOn' | 'moderatorOff' };
+export type NoteLine = {
+  id: string;
+  note: 'questionSent' | 'moderatorOn' | 'moderatorOff' | 'recorded';
+};
 export type RoomLine = CommentLine | JoinLine | NoteLine;
 export type PinnedComment = CommentLine;
 /** `x` is its place across the lane and `wait` when it starts to rise (ms), after its message. */

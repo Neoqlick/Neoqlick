@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard } from '@/lib/api/swipe-social';
+import { LiveComingUp } from './LiveComingUp';
 import { LIVE_POLL_MS } from '@/lib/swipe-live';
 import styles from './Live.module.css';
 import { Page } from '@/components/ui/Page';
@@ -15,10 +16,21 @@ type LiveDirectoryProps = {
   initial: LiveCard[];
   blur: boolean;
   refreshAction: () => Promise<{ ok: true; items: LiveCard[] } | { ok: false }>;
+  /** "Coming up": only an API that says it takes schedules gives it. */
+  schedule?: React.ComponentProps<typeof LiveComingUp>;
+  /** The person has recorded Lives: a quiet link to them, and only then. */
+  hasRecordings?: boolean;
 };
 
 /** Swipe Live directory: active broadcasts right now and a Go Live button. */
-export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDirectoryProps) {
+export function LiveDirectory({
+  locale,
+  initial,
+  blur,
+  refreshAction,
+  schedule,
+  hasRecordings = false,
+}: LiveDirectoryProps) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
   const [items, setItems] = useState<LiveCard[]>(initial);
@@ -61,6 +73,11 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
         <div className={styles.headerText}>
           <h1 className={styles.title}>{t('title')}</h1>
           <p className={styles.lead}>{t('lead')}</p>
+          {hasRecordings ? (
+            <Link href="/swipe/recordings" prefetch={false} className={styles.recordingsLink}>
+              {t('recording.link')}
+            </Link>
+          ) : null}
         </div>
         <div className={styles.headerActions}>
           <Button variant="secondary" size="sm" disabled={pending} onClick={handleRefresh}>
@@ -131,6 +148,7 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
           ))}
         </ul>
       )}
+      {schedule ? <LiveComingUp {...schedule} /> : null}
     </Page>
   );
 }

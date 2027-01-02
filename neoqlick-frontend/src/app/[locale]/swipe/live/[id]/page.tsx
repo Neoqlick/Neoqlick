@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { LiveEndedPage } from '@/components/swipe/LiveEndedPage';
 import { LiveViewer } from '@/components/swipe/LiveViewer';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus } from '@/lib/api/swipe';
-import { getLiveStream } from '@/lib/api/swipe-social';
+import { getLiveStream, getLiveSummary } from '@/lib/api/swipe-social';
+import { listLiveRecordings } from '@/lib/api/swipe-recordings';
+import { parseLiveSummary } from '@/lib/live-summary';
 import { requireUser } from '@/lib/auth/session';
 import { SwipeGate } from '../../Gate';
 import { liveTicketAction, reportLiveAction } from '../actions';
@@ -32,7 +35,18 @@ export default async function SwipeLiveRoomPage({ params }: PageProps) {
   try {
     stream = await getLiveStream(id);
   } catch (error) {
-    if (isApiError(error) && error.status === 404) notFound();
+    if (isApiError(error) && error.status === 404) {
+      // A Live that has ended: its host reads the summary again; for anybody else it is as it was.
+      const summary = await getLiveSummary(id)
+        .then(parseLiveSummary)
+        .catch(() => null);
+      if (!summary) notFound();
+      // Its recording, if it has one: the archive is one button away.
+      const recorded = await listLiveRecordings()
+        .then((page) => page.items.some((item) => item.liveId === id))
+        .catch(() => false);
+      return <LiveEndedPage locale={locale} summary={summary} recorded={recorded} />;
+    }
     throw error;
   }
 

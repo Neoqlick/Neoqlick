@@ -163,6 +163,9 @@ export class AccountRepository {
       swipeLiveGuestTurns,
       swipeLiveHiddenWords,
       swipeLiveModerator,
+      swipeLiveSchedules,
+      swipeLiveReminders,
+      swipeLiveRecordings,
       swipeArchive,
       swipeHighlights,
       centreEntries,
@@ -565,7 +568,8 @@ export class AccountRepository {
       }),
       // The Live broadcasts the person hosted (metadata only: nothing of a Live is recorded).
       p.swipeLiveStream.findMany({
-        where: { hostId: userId },
+        // A practice is never listed, the running one included: nothing of it is kept.
+        where: { hostId: userId, status: { not: 'PRACTICE' } },
         orderBy: { startedAt: 'asc' },
         select: {
           id: true,
@@ -576,6 +580,10 @@ export class AccountRepository {
           endedAt: true,
           viewerCount: true,
           peakViewers: true,
+          watchers: true,
+          hearts: true,
+          comments: true,
+          newMatches: true,
           endReason: true,
         },
       }),
@@ -598,6 +606,33 @@ export class AccountRepository {
         where: { userId, moderatorAt: { not: null } },
         orderBy: [{ moderatorAt: 'asc' }, { streamId: 'asc' }],
         select: { streamId: true, moderatorAt: true },
+      }),
+      // The cards of Lives to come that the person made (their own text and time).
+      p.swipeLiveSchedule.findMany({
+        where: { hostId: userId, liveId: null },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        select: { title: true, startsAt: true },
+      }),
+      // The reminders the person asked: when, and the Live's time; never whose Live it is.
+      p.swipeLiveReminder.findMany({
+        where: { userId, schedule: { liveId: null } },
+        orderBy: [{ createdAt: 'asc' }, { scheduleId: 'asc' }],
+        select: { createdAt: true, schedule: { select: { startsAt: true } } },
+      }),
+      // The recordings of their own Lives that they keep: dates, length, size and expiry; never the file.
+      p.swipeLiveRecording.findMany({
+        // A held one is left out, as a held Flash is: the person is not shown what the team holds.
+        where: { hostId: userId, deletedAt: null, heldAt: null },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          streamId: true,
+          createdAt: true,
+          endedAt: true,
+          durationS: true,
+          sizeBytes: true,
+          expiresAt: true,
+        },
       }),
       // The archive: the person's own ended Flashes they keep, never a file or another
       // person's id, with the names of the Destacados each is in.
@@ -754,6 +789,9 @@ export class AccountRepository {
         swipeLiveGuestTurns.length > 0 ||
         swipeLiveHiddenWords.length > 0 ||
         swipeLiveModerator.length > 0 ||
+        swipeLiveSchedules.length > 0 ||
+        swipeLiveReminders.length > 0 ||
+        swipeLiveRecordings.length > 0 ||
         swipeArchive.length > 0 ||
         swipeHighlights.length > 0
           ? {
@@ -785,6 +823,23 @@ export class AccountRepository {
               liveModerator: swipeLiveModerator.map((row) => ({
                 liveId: row.streamId,
                 date: row.moderatorAt,
+              })),
+              liveSchedules: swipeLiveSchedules.map((row) => ({
+                title: row.title,
+                startsAt: row.startsAt,
+              })),
+              liveReminders: swipeLiveReminders.map((row) => ({
+                askedAt: row.createdAt,
+                startsAt: row.schedule.startsAt,
+              })),
+              liveRecordings: swipeLiveRecordings.map((row) => ({
+                id: row.id,
+                liveId: row.streamId,
+                startedAt: row.createdAt,
+                endedAt: row.endedAt,
+                durationS: row.durationS,
+                sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
+                expiresAt: row.expiresAt,
               })),
               archive: swipeArchive.map(
                 ({

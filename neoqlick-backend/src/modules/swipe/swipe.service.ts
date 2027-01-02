@@ -2207,6 +2207,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           reason: 'No action taken after review.',
         });
       }
+      // The last open serious report of a Live gone: its recording is no longer held.
+      if (report.about === 'LIVE') await this.liveService.afterReportDismissed(report.liveSnapshot);
     }
     const reported = await this.repository.findUser(report.reportedId);
     await this.activity.record(actor, {

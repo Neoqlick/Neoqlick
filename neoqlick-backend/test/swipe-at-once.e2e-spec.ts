@@ -311,8 +311,8 @@ describe('Swipe: photos published at once (e2e)', () => {
   });
 
   describe('the terms', () => {
-    it('is 2026-12-19.1, and the old version cannot be accepted', async () => {
-      expect(SWIPE_TERMS_VERSION).toBe('2026-12-19.1');
+    it('is 2026-12-27.1, and the old version cannot be accepted', async () => {
+      expect(SWIPE_TERMS_VERSION).toBe('2026-12-27.1');
       const who = await h.member('tv');
       const res = await request(h.server())
         .put('/v1/swipe/me')
@@ -535,6 +535,7 @@ describe('Swipe: photos published at once (e2e)', () => {
         'Now lines',
         'Appeals',
         'Held cases',
+        'Held Live recordings',
       ]);
       const before = await h.repository.newestPendingAt();
       const owner = await h.member('dg');

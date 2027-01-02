@@ -384,11 +384,14 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(
         hostPage.getByText('Al empezar confirmas que tienes 18 años o más'),
       ).toBeVisible();
+      await expect(hostPage.getByText('se graban en tu archivo privado')).toBeVisible();
       await expect(hostPage.locator('input[type="checkbox"], input[type="radio"]')).toHaveCount(0);
       await hostPage.getByRole('button', { name: 'Empezar directo' }).click();
       await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
-      await expect(hostPage.getByText('ni el vídeo ni el audio se graban')).toBeVisible();
       await expect(layer(hostPage)).toBeFocused();
+      // This job has no recorder, as when it is down: the host is told, and nobody reads "Recorded".
+      await expect(hostPage.getByText('No se graba ahora mismo')).toBeVisible({ timeout: 40_000 });
+      await expect(hostPage.getByText('Grabado', { exact: true })).toHaveCount(0);
     });
 
     const list = await request.get(`${API_URL}/swipe/live`, {
@@ -789,6 +792,15 @@ test('a Live is vertical and full screen for its host and its viewer, at every s
       await expect(
         viewerPage.getByRole('heading', { name: 'Este directo ha terminado.' }),
       ).toBeFocused();
+      // The summary comes in under the ordinary page: the length, and "Hecho" in place of the way back.
+      await expect(hostPage.getByRole('link', { name: 'Hecho' })).toBeVisible({ timeout: 20_000 });
+      await expect(hostPage.getByRole('status').getByText('Duración')).toBeVisible();
+      // Opened later by its host, the same page; the heading is the title of the page.
+      const later = await hostPage.context().newPage();
+      await later.goto(`/es/live/${id}`);
+      await expect(later.getByRole('heading', { name: 'Tu directo ha terminado' })).toBeVisible();
+      await expect(later.getByRole('status').getByText('Duración')).toBeVisible();
+      await later.close();
       // The page that takes its place has the site around it again, and scrolls.
       await expect(hostPage.getByRole('banner')).toBeVisible();
       await expect(viewerPage.getByRole('banner')).toBeVisible();
@@ -849,6 +861,130 @@ test('a Live with no title starts with one tap and draws no empty line anywhere'
     await expect(viewerPage.locator('[data-live-layer] h1')).toHaveCount(0);
     await expect(layer(viewerPage)).toHaveAccessibleName(host.username);
     await shot(viewerPage, 'viewer-no-title', PHONES[0]!);
+  } finally {
+    if (id) await request.post(`${API_URL}/swipe/live/${id}/end`, { headers });
+    await Promise.all(open.splice(0).map((context) => context.close()));
+    closeBridges();
+    await deleteNeoqlickUser(request, host);
+    await deleteNeoqlickUser(request, viewer);
+  }
+});
+
+test('a practice is seen by nobody, and "Go live" puts the same picture on air for everybody', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const host = await account(request, 'lvp');
+  const viewer = await account(request, 'lvq');
+  const headers = { Authorization: `Bearer ${host.token}` };
+  let id = '';
+  let viewerPage!: Page;
+  try {
+    const hostPage = await swipePage(browser, base, host, PHONES[0]!);
+    await hostPage.goto('/es/live/go');
+    await playing(hostPage);
+
+    await test.step('the setup has turn camera, "More" and close, and "More" holds the practice', async () => {
+      const row = hostPage.locator('[data-live-layer] h1').locator('..');
+      await expect(row.getByRole('button')).toHaveCount(2);
+      await expect(row.getByRole('button', { name: 'Más' })).toBeVisible();
+      await hostPage.getByRole('button', { name: 'Más' }).click();
+      const sheet = hostPage.getByRole('dialog', { name: 'Más' });
+      await expect(sheet.getByRole('button', { name: 'Ensayo' })).toBeVisible();
+      await hostPage.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(hostPage.getByRole('button', { name: 'Más' })).toBeFocused();
+    });
+
+    // The picture of the preview: the practice and the Live must keep this very element.
+    await hostPage.locator('video').evaluate((video: HTMLVideoElement) => {
+      Object.assign(video, { e2eMark: true });
+    });
+
+    await test.step('a practice says that nobody can see it, and has three buttons in its column and the close on top', async () => {
+      await hostPage.getByRole('button', { name: 'Más' }).click();
+      await hostPage
+        .getByRole('dialog', { name: 'Más' })
+        .getByRole('button', { name: 'Ensayo' })
+        .click();
+      // The browser's fake microphone beeps between silences and the machine may be slow: the line
+      // may already say one of its other two things.
+      await expect(hostPage.locator('[data-live-top] output')).toHaveText(
+        /^(Nadie puede verte|Conexión débil|Sin sonido)$/,
+      );
+      await expect(hostPage.locator('[data-live-controls] button')).toHaveCount(3);
+      // The close button on top is the one way out, and the red one is not there.
+      await expect(hostPage.getByRole('button', { name: 'Terminar el ensayo' })).toBeVisible();
+      await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toHaveCount(0);
+      // No LIVE, no viewers, no comment box.
+      await expect(
+        hostPage.locator('[data-live-top]').getByText('DIRECTO', { exact: true }),
+      ).toHaveCount(0);
+      await expect(hostPage.getByLabel('Escribe un comentario…')).toHaveCount(0);
+      await expect(hostPage.getByRole('button', { name: 'Emitir en directo' })).toBeVisible();
+      await checkLayout(hostPage, PHONES[0]!, 'the practice', 5);
+      await shot(hostPage, 'practice', PHONES[0]!);
+    });
+
+    await test.step('a second page cannot see the practice', async () => {
+      viewerPage = await swipePage(browser, base, viewer, PHONES[0]!);
+      await viewerPage.goto('/es/live');
+      await expect(viewerPage.getByText(host.username)).toHaveCount(0);
+      const list = await request.get(`${API_URL}/swipe/live`, {
+        headers: { Authorization: `Bearer ${viewer.token}` },
+      });
+      expect(((await list.json()) as { items: unknown[] }).items).toHaveLength(0);
+    });
+
+    await test.step('"Go live" is one tap: the sentence goes, and the picture is the same one', async () => {
+      // The track and the time of the picture, the instant before the tap.
+      await hostPage
+        .locator('video')
+        .first()
+        .evaluate((video: HTMLVideoElement) => {
+          Object.assign(window, {
+            e2eTrack: (video.srcObject as MediaStream).getVideoTracks()[0]!.id,
+            e2eTime: video.currentTime,
+          });
+        });
+      await hostPage.getByRole('button', { name: 'Emitir en directo' }).click();
+      await expect(hostPage.getByRole('button', { name: 'Finalizar directo' })).toBeVisible();
+      await expect(hostPage.getByText('Nadie puede verte')).toHaveCount(0);
+      await expect(hostPage.getByLabel('Escribe un comentario…')).toBeVisible();
+      await expect(hostPage.getByRole('button', { name: 'Terminar el ensayo' })).toHaveCount(0);
+      // The focus is in the room, not lost with the button that went.
+      await expect(layer(hostPage)).toBeFocused();
+      // The same element, the same track, and a picture that was never restarted.
+      const same = await hostPage
+        .locator('video')
+        .first()
+        .evaluate((video: HTMLVideoElement) => ({
+          element: (video as unknown as { e2eMark?: boolean }).e2eMark === true,
+          track: (video.srcObject as MediaStream).getVideoTracks()[0]!.id,
+          advanced: video.currentTime >= (window as unknown as { e2eTime: number }).e2eTime,
+        }));
+      expect(same.element).toBe(true);
+      expect(same.track).toBe(
+        await hostPage.evaluate(() => (window as unknown as { e2eTrack: string }).e2eTrack),
+      );
+      expect(same.advanced).toBe(true);
+      await playing(hostPage);
+    });
+
+    await test.step('the second page sees it now', async () => {
+      const list = await request.get(`${API_URL}/swipe/live`, { headers });
+      id = ((await list.json()) as { items: { id: string; mine: boolean }[] }).items.find(
+        (item) => item.mine,
+      )!.id;
+      await viewerPage.goto('/es/live');
+      const card = viewerPage.locator(`a[href$="/live/${id}"]`);
+      await expect(card).toContainText(host.username);
+      await card.click();
+      await playing(viewerPage);
+    });
   } finally {
     if (id) await request.post(`${API_URL}/swipe/live/${id}/end`, { headers });
     await Promise.all(open.splice(0).map((context) => context.close()));

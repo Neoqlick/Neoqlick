@@ -2,10 +2,28 @@ import type { Metadata, Viewport } from 'next';
 import { LiveStudio } from '@/components/swipe/LiveStudio';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getSwipeStatus } from '@/lib/api/swipe';
-import { listLiveStreams } from '@/lib/api/swipe-social';
+import { getLiveListing } from '@/lib/api/swipe-social';
 import { requireUser } from '@/lib/auth/session';
 import { SwipeGate } from '../../Gate';
-import { endLiveAction, liveTicketAction, startLiveAction } from '../actions';
+import {
+  endLiveAction,
+  goLiveAction,
+  liveCardAction,
+  liveSummaryAction,
+  liveTicketAction,
+  startLiveAction,
+  createScheduleAction,
+  deleteScheduleAction,
+  mySchedulesAction,
+  updateScheduleAction,
+} from '../actions';
+
+const scheduleApi = {
+  mine: mySchedulesAction,
+  create: createScheduleAction,
+  update: updateScheduleAction,
+  remove: deleteScheduleAction,
+};
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -22,8 +40,11 @@ export default async function SwipeGoLivePage({ params }: PageProps) {
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
 
-  const existingStream =
-    (await listLiveStreams().catch(() => [])).find((item) => item.mine) ?? null;
+  const listing: Awaited<ReturnType<typeof getLiveListing>> = await getLiveListing().catch(() => ({
+    items: [],
+    can: {},
+  }));
+  const existingStream = listing.items.find((item) => item.mine) ?? null;
 
   return (
     <LiveStudio
@@ -31,9 +52,15 @@ export default async function SwipeGoLivePage({ params }: PageProps) {
       nickname={status.profile?.nickname ?? ''}
       blur={status.profile?.blurPhotos ?? false}
       existingStream={existingStream}
+      canPractice={listing.can.practice === true}
+      canRecord={listing.can.record === true}
+      {...(listing.can.schedule === true ? { scheduleApi } : {})}
       startAction={startLiveAction}
       endAction={endLiveAction}
       ticketAction={liveTicketAction}
+      goAction={goLiveAction}
+      cardAction={liveCardAction}
+      summaryAction={liveSummaryAction}
     />
   );
 }

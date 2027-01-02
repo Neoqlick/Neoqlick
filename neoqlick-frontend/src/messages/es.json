@@ -2328,6 +2328,8 @@
       "rule9Title": "Entre las apps +18",
       "rule9": "Swipe comparte sus medidas de seguridad con Cruising y Videochat, con la misma cuenta: un bloqueo, una suspensión por menores, falta de consentimiento o contenido ilegal, y la verificación valen en las tres. Consulta las condiciones de uso y la política de privacidad.",
       "declarationTitle": "Subir contenido",
+      "recordingTitle": "Tus directos",
+      "recording": "Cuando emites un directo, tu cámara y tu micrófono se graban en tu archivo privado durante 30 días. Puedes desactivarlo antes de empezar.",
       "declaration": "Al subir una foto, un vídeo o un Flash confirmas que solo apareces tú, que tienes 18 años o más, que la hiciste tú o aceptaste que te la hicieran, y que quieres que esté aquí. Cualquiera que vea un Flash puede capturarlo, y eso no se puede impedir."
     },
     "takedown": {
@@ -2739,7 +2741,7 @@
     },
     "live": {
       "title": "Directos",
-      "lead": "Mira emisiones en directo de miembros de Swipe o empieza la tuya al instante. Nunca se graba nada.",
+      "lead": "Mira emisiones en directo de miembros de Swipe o empieza la tuya al instante. Los directos se graban en el archivo privado de quien emite, salvo que lo desactive.",
       "goLive": "Emitir en directo",
       "refresh": "Actualizar",
       "empty": "Nadie está emitiendo en directo ahora mismo. Sé el primero en empezar.",
@@ -2747,7 +2749,6 @@
       "ringLabel": "{name} está en directo, ver el Directo",
       "viewersCount": "{count} viendo",
       "backToDirectory": "Volver a Directos",
-      "noRecordingHint": "Solo en directo: ni el vídeo ni el audio se graban ni se guardan.",
       "commentsLabel": "Comentarios",
       "closeSheet": "Cerrar",
       "commentsEmpty": "Aún no hay comentarios. Saluda.",
@@ -2765,7 +2766,7 @@
         "lead": "Comprueba tu cámara. Podrán verte las personas de Swipe.",
         "cameraWait": "Solicitando acceso a cámara y micrófono…",
         "titleOptional": "Título (opcional)",
-        "declaration": "Al empezar confirmas que tienes 18 años o más, que quien aparece consiente y que cumples las normas de Swipe. Quienes te vean podrían capturar o grabar su pantalla.",
+        "declaration": "Al empezar confirmas que tienes 18 años o más, que quien aparece consiente y que cumples las normas de Swipe. Tu cámara y tu micrófono se graban en tu archivo privado durante 30 días. Quienes te vean podrían capturar o grabar su pantalla.",
         "start": "Empezar directo",
         "starting": "Iniciando…",
         "startHint": "Para empezar, permite la cámara.",
@@ -2780,14 +2781,15 @@
         "end": "Finalizar directo",
         "ending": "Finalizando…",
         "endedTitle": "Tu directo ha terminado",
-        "endedBody": "No se ha guardado ningún vídeo ni audio.",
         "viewersHeading": "Espectadores ({count})",
         "kick": "Expulsar",
         "kickBlock": "Expulsar y bloquear",
         "viewersEmpty": "Todavía no lo ve nadie.",
         "endQuestion": "¿Finalizar tu directo?",
         "endBody": "Terminará para todas las personas que lo están viendo.",
-        "endCancel": "Seguir en directo"
+        "endCancel": "Seguir en directo",
+        "declarationOff": "Al empezar confirmas que tienes 18 años o más, que quien aparece consiente y que cumples las normas de Swipe. Este directo no se grabará. Quienes te vean podrían capturar o grabar su pantalla.",
+        "declarationCannot": "Al empezar confirmas que tienes 18 años o más, que quien aparece consiente y que cumples las normas de Swipe. Este directo no se puede grabar ahora mismo. Quienes te vean podrían capturar o grabar su pantalla."
       },
       "share": {
         "more": "Más",
@@ -2820,7 +2822,8 @@
         "unavailable": "Los directos no están disponibles ahora mismo.",
         "retry": "Reintentar",
         "reportGone": "Ya no se puede denunciar este directo desde aquí.",
-        "reportCommentGone": "Ya no se puede denunciar este comentario."
+        "reportCommentGone": "Ya no se puede denunciar este comentario.",
+        "reload": "Actualiza la página"
       },
       "errors": {
         "noCamera": "Tu navegador no permite acceso a la cámara.",
@@ -2854,7 +2857,8 @@
         "invitedYou": "{name} te ha invitado",
         "notice": "Todas las personas que miran te ven y te oyen, y podrían capturar su pantalla.",
         "full": "No hay sitio para otra persona.",
-        "refused": "No ha sido posible."
+        "refused": "No ha sido posible.",
+        "recordedNote": "La cámara y el micrófono de quien emite se graban. Si tu voz sale por el altavoz de quien emite, se oirá en la grabación."
       },
       "ask": {
         "title": "Hacer una pregunta",
@@ -2876,7 +2880,8 @@
       "notes": {
         "questionSent": "Pregunta enviada",
         "moderatorOn": "Ahora eres moderador",
-        "moderatorOff": "Ya no eres moderador"
+        "moderatorOff": "Ya no eres moderador",
+        "recorded": "Este directo se graba: solo la cámara y el micrófono de quien emite. Los comentarios no."
       },
       "moderator": {
         "label": "Moderador",
@@ -2891,6 +2896,54 @@
         "optionsFor": "Opciones de {name}",
         "removeBlockNamed": "Expulsar y bloquear a {name}",
         "commentGone": "Este comentario ya no está disponible."
+      },
+      "practice": {
+        "more": "Más",
+        "start": "Ensayo",
+        "nobody": "Nadie puede verte",
+        "weak": "Conexión débil",
+        "noSound": "Sin sonido",
+        "ended": "Ensayo terminado",
+        "end": "Terminar el ensayo",
+        "goLive": "Emitir en directo"
+      },
+      "schedule": {
+        "title": "Programar un directo",
+        "schedule": "Programar",
+        "save": "Guardar",
+        "change": "Cambiar",
+        "comingUp": "Próximamente",
+        "startingSoon": "Empieza pronto",
+        "remindMe": "Avisarme",
+        "reminderOn": "Aviso activado",
+        "remindNamed": "Avisarme: {name}, {time}",
+        "optionsNamed": "Opciones de {time}",
+        "changeNamed": "Cambiar {time}",
+        "cancelNamed": "Cancelar el directo de {time}",
+        "when": "Fecha y hora",
+        "storedAs": "Se guardará como {time}",
+        "timeRange": "Elige una hora desde dentro de 5 minutos hasta dentro de un año",
+        "gone": "Este directo ya ha empezado o ya no existe.",
+        "cancelLive": "Cancelar el directo",
+        "back": "Volver",
+        "changeTitle": "Cambiar el directo"
+      },
+      "summary": {
+        "done": "Hecho",
+        "length": "Duración",
+        "people": "{count, plural, one {Persona} other {Personas}}",
+        "nobody": "Nadie vino esta vez",
+        "peak": "Máximo a la vez",
+        "hearts": "{count, plural, one {Corazón} other {Corazones}}",
+        "comments": "{count, plural, one {Comentario} other {Comentarios}}",
+        "matches": "{count, plural, one {Match nuevo} other {Matches nuevos}}"
+      },
+      "recordedWord": "Grabado",
+      "recording": {
+        "turnOff": "No grabar este directo",
+        "turnOn": "Grabar este directo",
+        "notNow": "No se graba ahora mismo",
+        "link": "Grabaciones"
       }
     },
     "highlights": {
@@ -3001,6 +3054,27 @@
       "deleteAllMore": "{count, plural, one {# Flash borrado.} other {# Flashes borrados.}} Hay más: pulsa Borrar todo el archivo otra vez.",
       "emptyTitle": "Tu archivo está vacío",
       "emptyAction": "Publicar un Flash"
+    },
+    "recordings": {
+      "title": "Grabaciones",
+      "lead": "Una grabación se borra a los 30 días.",
+      "empty": "Aún no tienes grabaciones.",
+      "untitled": "Directo",
+      "preparing": "Preparando tu grabación",
+      "daysLeft": "{count, plural, one {Queda # día} other {Quedan # días}}",
+      "open": "Abrir",
+      "more": "Ver más",
+      "loadError": "No se han podido cargar tus grabaciones.",
+      "playerLabel": "Grabación",
+      "back": "Grabaciones",
+      "download": "Descargar",
+      "delete": "Borrar",
+      "deleteQuestion": "¿Borrar esta grabación?",
+      "deleteBody": "No podrás recuperarla.",
+      "deleteConfirm": "Borrar",
+      "deleteCancel": "Conservar",
+      "deleting": "Borrando…",
+      "deleteError": "No se ha podido borrar la grabación. Inténtalo de nuevo."
     }
   },
   "AdminSwipe": {
@@ -3015,7 +3089,10 @@
       "removeHeld": "¿Retirar este caso retenido del todo? No se puede deshacer.",
       "removePhoto": "¿Retirar esta foto del todo? No se puede deshacer.",
       "removeTakedown": "¿Retirar el contenido del todo y cerrar esta solicitud? No se puede deshacer.",
-      "act": "¿Aplicar las acciones elegidas? Una foto o un Flash retirados no se pueden recuperar."
+      "act": "¿Aplicar las acciones elegidas? Una foto o un Flash retirados no se pueden recuperar.",
+      "removeSchedule": "¿Quitar este directo programado y sus avisos?",
+      "releaseRecording": "¿Soltar esta grabación? Se borra cuando se cumplan sus días.",
+      "deleteRecording": "¿Borrar esta grabación ahora?"
     },
     "snapshotNow": "Ahora",
     "snapshotLive": "Directo",
@@ -3031,7 +3108,8 @@
       "livePhotos": "Fotos publicadas",
       "members": "Miembros",
       "uploaders": "Verificados",
-      "matches": "Matches"
+      "matches": "Matches",
+      "heldRecordings": "Grabaciones de Directos retenidas"
     },
     "highlights": {
       "mark": "En un Destacado ({count})",
@@ -3073,7 +3151,8 @@
       "heldCases": "Casos retenidos",
       "social": "Métricas",
       "now": "Ahora",
-      "lives": "Directos"
+      "lives": "Directos",
+      "recordings": "Grabaciones"
     },
     "verifications": {
       "alt": "Foto de verificación"
@@ -3202,7 +3281,11 @@
       "endReason": "Motivo (opcional, máx. 300 caracteres)",
       "markReviewed": "Marcar revisado",
       "reviewAgain": "Volver a marcar revisado",
-      "end": "Finalizar directo"
+      "end": "Finalizar directo",
+      "scheduled": "Directos programados",
+      "startsAt": "Empieza",
+      "removeSchedule": "Quitar",
+      "moreSchedules": "Ver los siguientes"
     },
     "stickers": {
       "title": "Pegatinas",
@@ -3214,7 +3297,17 @@
       "place": "Lugar",
       "altText": "Texto alternativo"
     },
-    "noTitle": "Sin título"
+    "noTitle": "Sin título",
+    "recordings": {
+      "lead": "Grabaciones de Directos retenidas por una denuncia o una orden. Cada apertura se registra antes del primer byte.",
+      "empty": "No hay grabaciones retenidas.",
+      "open": "Abrir",
+      "release": "Soltar",
+      "delete": "Borrar",
+      "heldSince": "Retenida desde",
+      "ended": "Terminó",
+      "deleted": "Borrada"
+    }
   },
   "Cruising": {
     "metaTitle": "Sitios de cruising gay: mapa por ciudades (+18)",

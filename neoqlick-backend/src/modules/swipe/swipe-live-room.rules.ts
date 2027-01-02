@@ -70,6 +70,14 @@
 
 /** The protocol of this delivery: questions, moderators, and the host's `commentId` removal. */
 export const LIVE_ROOM_PROTOCOL_VERSION = 4;
+/**
+ * The protocol of the recordings: `ready` says `record` and `recording`, and `recording { on }` follows
+ * the recorder. A page below it that meets a recorded Live gets `RELOAD` and the close 4010: it could
+ * never read "never recorded" there.
+ */
+export const LIVE_RECORD_PROTOCOL_VERSION = 5;
+/** The close code that goes with `RELOAD`. */
+export const LIVE_RELOAD_CLOSE = 4010;
 /** The host's list shows this many open questions (a size for a phone); `more` counts the rest. */
 export const LIVE_QUESTIONS_LISTED = 20;
 /** The host's list of questions goes out at most this often. */

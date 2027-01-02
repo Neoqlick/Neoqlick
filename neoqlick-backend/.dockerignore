@@ -11,6 +11,7 @@ src/generated
 Dockerfile
 .dockerignore
 swipe-uploads
+live-recordings
 safety-uploads
 swipe-tiles
 cruising-uploads

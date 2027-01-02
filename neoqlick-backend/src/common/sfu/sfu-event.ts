@@ -9,6 +9,7 @@ export type SfuEventKind =
   | 'participant_joined'
   | 'participant_left'
   | 'track_published'
+  | 'egress_ended'
   | 'other';
 
 /** A LiveKit webhook event reduced to what the rules need. */
@@ -26,6 +27,11 @@ export interface SfuEvent {
    * reconnect before the old session timed out): the person is still in the room.
    */
   replaced: boolean;
+  /**
+   * What kind of participant the event is about (`livekit.ParticipantInfo.Kind`): 0 an ordinary one,
+   * 2 a recorder. Missing when the event has no participant.
+   */
+  participantKind?: number;
   /** The participant's permission to publish when the event was sent (joins and published tracks). */
   canPublish?: boolean;
   /** The event's own time (seconds resolution). */
@@ -41,12 +47,20 @@ export function roomCreatedAt(room?: { creationTime?: bigint; creationTimeMs?: b
 /** `livekit.DisconnectReason.DUPLICATE_IDENTITY` of the protocol, which the server SDK does not export. */
 const DUPLICATE_IDENTITY = 2;
 
+/** `livekit.ParticipantInfo.Kind.EGRESS`: the recorder, which joins the room hidden. Our tokens never carry it. */
+export const PARTICIPANT_KIND_EGRESS = 2;
+
+/** Whether the event is about the recorder. */
+export const isRecorderEvent = (event: Pick<SfuEvent, 'participantKind'>): boolean =>
+  event.participantKind === PARTICIPANT_KIND_EGRESS;
+
 const KINDS: Record<string, SfuEventKind> = {
   room_started: 'room_started',
   room_finished: 'room_finished',
   participant_joined: 'participant_joined',
   participant_left: 'participant_left',
   track_published: 'track_published',
+  egress_ended: 'egress_ended',
 };
 
 /** A LiveKit event, reduced to what the rules read. Times come in seconds. */
@@ -54,11 +68,13 @@ export function toSfuEvent(event: WebhookEvent): SfuEvent {
   return {
     id: event.id,
     kind: KINDS[event.event] ?? 'other',
-    room: event.room?.name ?? '',
+    // An egress event has no room of its own, only the name in its info.
+    room: event.room?.name ?? event.egressInfo?.roomName ?? '',
     sid: event.room?.sid ?? '',
     roomCreatedAt: roomCreatedAt(event.room),
     identity: event.participant?.identity || null,
     replaced: event.participant?.disconnectReason === DUPLICATE_IDENTITY,
+    ...(event.participant ? { participantKind: Number(event.participant.kind ?? 0) } : {}),
     canPublish: event.participant?.permission?.canPublish === true,
     at: new Date(Number(event.createdAt) * 1000),
   };
