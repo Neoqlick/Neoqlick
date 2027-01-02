@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import {
   callErrorOf,
@@ -5,8 +6,11 @@ import {
   callPageHref,
   chatHref,
   isCallPath,
+  isMarked,
+  markCall,
   parseCallEvent,
   readFrames,
+  ringMsLeft,
   secondsLeft,
 } from './calls';
 
@@ -128,5 +132,61 @@ describe('what a refusal means', () => {
   it('says a missing conversation when starting, a missing call otherwise', () => {
     expect(callErrorOf(404, undefined, 'notAllowed')).toBe('notAllowed');
     expect(callErrorOf(404, undefined)).toBe('ended');
+  });
+});
+
+describe('how long a ring has left when it arrives', () => {
+  const end = '2027-01-02T10:00:30Z';
+  const at = (time: string) => Date.parse(time);
+
+  it('counts a ring that was just made whole, whatever the clock says', () => {
+    expect(ringMsLeft(end, at('2027-01-02T10:00:00Z'), true)).toBe(30_000);
+    expect(ringMsLeft(end, at('2027-01-02T12:00:00Z'), true)).toBe(30_000);
+  });
+
+  it('reads the time left of an older one when the clock agrees with it', () => {
+    expect(ringMsLeft(end, at('2027-01-02T10:00:12Z'), false)).toBe(18_000);
+  });
+
+  it('counts from the arrival when the device clock cannot be right (ahead or far behind)', () => {
+    // An hour ahead: the end already passed; an hour behind: the end is an hour away.
+    expect(ringMsLeft(end, at('2027-01-02T11:00:00Z'), false)).toBe(30_000);
+    expect(ringMsLeft(end, at('2027-01-02T09:00:00Z'), false)).toBe(30_000);
+    expect(ringMsLeft('never', 0, false)).toBe(30_000);
+  });
+});
+
+describe('the mark of a call in this tab', () => {
+  it('remembers the call this tab answered or started, and no other', () => {
+    expect(isMarked(ID)).toBe(false);
+    markCall(ID);
+    expect(isMarked(ID)).toBe(true);
+    expect(isMarked(OTHER)).toBe(false);
+  });
+});
+
+describe('what the browser gets of the calls', () => {
+  it('imports no schema library: zod probes for eval, which the pages of the apps forbid', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const dir = join(import.meta.dirname, '..', 'components', 'calls');
+    const files = [
+      ...readdirSync(dir)
+        .filter((name) => /\.(ts|tsx)$/.test(name) && !name.includes('.test.'))
+        .map((name) => join(dir, name)),
+      ...['calls.ts', 'call-machine.ts', 'call-media.ts'].map((name) =>
+        join(import.meta.dirname, name),
+      ),
+    ];
+    expect(files.length).toBeGreaterThan(8);
+    for (const file of files) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/from ['"]zod/);
+    }
+  });
+
+  it('does not read an event that is not what it says', () => {
+    expect(parseCallEvent('call.ended', JSON.stringify({ id: ID, reason: 'exploded' }))).toBeNull();
+    expect(parseCallEvent('call.snapshot', JSON.stringify({ call: { id: ID } }))).toBeNull();
+    expect(parseCallEvent('call.state', '[]')).toBeNull();
   });
 });

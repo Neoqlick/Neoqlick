@@ -36,13 +36,31 @@ export type CallState =
   | { phase: 'ringing'; id: string; ringExpiresAt: string }
   | { phase: 'connecting'; id: string; role: CallRole }
   | { phase: 'live'; id: string; role: CallRole }
-  | { phase: 'ended'; reason: EndKind; elsewhere?: { tieId: string } };
+  /**
+   * The call is active and this window did not answer or start it: another device (or tab) of the
+   * person did. Nothing is opened until the person says "join here".
+   */
+  | { phase: 'elsewhere'; id: string; role: CallRole }
+  /** `id` is the call that ended, when there was one: it can still be reported. */
+  | {
+      phase: 'ended';
+      reason: EndKind;
+      id?: string;
+      /** The call had been answered: it can be reported. */
+      answered?: true;
+      elsewhere?: { tieId: string };
+    };
 
 export type CallAction =
-  | { type: 'open'; current: OpenCall | null; tieId: string; start: boolean }
+  /** `mine`: this window answered or started that call (the mark it left in its own tab). */
+  | { type: 'open'; current: OpenCall | null; tieId: string; start: boolean; mine: boolean }
+  /** The start was refused as "busy" and the server says which call is open. */
+  | { type: 'resume'; current: OpenCall; tieId: string }
+  /** "Join here": this window takes a call that is active on another device. */
+  | { type: 'join' }
   | { type: 'started'; id: string; ringExpiresAt: string }
   | { type: 'startFailed'; error: CallError }
-  | { type: 'event'; event: CallEvent; tieId: string }
+  | { type: 'event'; event: CallEvent; tieId: string; mine?: boolean }
   /** This person accepted and the server said yes. */
   | { type: 'acceptedByMe' }
   /** The media is joined and the other person is there. */
@@ -75,13 +93,26 @@ export function inCall(state: CallState): boolean {
 
 /** The call's id while it has one. */
 export function callIdOf(state: CallState): string | null {
-  return 'id' in state ? state.id : null;
+  return 'id' in state ? (state.id ?? null) : null;
 }
 
-const ended = (reason: EndKind): CallState => ({ phase: 'ended', reason });
+/** The end of what the state was: the call's id goes with it, for a report after the hang-up. */
+const ended = (reason: EndKind, from?: CallState): CallState => {
+  const id = from ? callIdOf(from) : null;
+  if (!id) return { phase: 'ended', reason };
+  const answered =
+    from?.phase === 'connecting' || from?.phase === 'live' || from?.phase === 'elsewhere';
+  return answered ? { phase: 'ended', reason, id, answered } : { phase: 'ended', reason, id };
+};
 
-function fromOpen(call: OpenCall): CallState {
-  if (call.state === 'ACTIVE') return { phase: 'connecting', id: call.id, role: call.role };
+/** An active call is this window's only when it answered or started it. */
+const answered = (call: { id: string; role: CallRole }, mine: boolean): CallState =>
+  mine
+    ? { phase: 'connecting', id: call.id, role: call.role }
+    : { phase: 'elsewhere', id: call.id, role: call.role };
+
+function fromOpen(call: OpenCall, mine: boolean): CallState {
+  if (call.state === 'ACTIVE') return answered(call, mine);
   return call.role === 'CALLER'
     ? { phase: 'calling', id: call.id, ringExpiresAt: call.ringExpiresAt }
     : { phase: 'ringing', id: call.id, ringExpiresAt: call.ringExpiresAt };
@@ -89,8 +120,8 @@ function fromOpen(call: OpenCall): CallState {
 
 /** What the page shows when it is opened, from the server's own read of the person's open call. */
 function open(action: Extract<CallAction, { type: 'open' }>): CallState {
-  const { current, tieId, start } = action;
-  if (current && current.tieId === tieId) return fromOpen(current);
+  const { current, tieId, start, mine } = action;
+  if (current && current.tieId === tieId) return fromOpen(current, mine);
   // Another call is open: starting a new one would be refused, and a push for this one is late.
   if (current) {
     return start
@@ -107,18 +138,35 @@ function endedBy(
 ): CallState {
   if (state.phase === 'calling') {
     // The caller is never told why: "missed" and "ended" (their own block) read the same way.
-    return ended(reason === 'failed' ? 'failed' : reason === 'missed' ? 'noAnswer' : 'ended');
+    return ended(
+      reason === 'failed' ? 'failed' : reason === 'missed' ? 'noAnswer' : 'ended',
+      state,
+    );
   }
   if (state.phase === 'ringing') {
-    if (reason === 'cancelled') return ended('cancelled');
-    if (reason === 'missed') return ended('missed');
-    return ended(reason === 'failed' ? 'failed' : 'ended');
+    if (reason === 'cancelled') return ended('cancelled', state);
+    if (reason === 'missed') return ended('missed', state);
+    return ended(reason === 'failed' ? 'failed' : 'ended', state);
   }
-  return ended(reason === 'failed' ? 'failed' : 'ended');
+  return ended(reason === 'failed' ? 'failed' : 'ended', state);
 }
 
 export function reduce(state: CallState, action: CallAction): CallState {
   switch (action.type) {
+    case 'resume':
+      return state.phase === 'starting'
+        ? open({
+            type: 'open',
+            current: action.current,
+            tieId: action.tieId,
+            start: true,
+            mine: true,
+          })
+        : state;
+    case 'join':
+      return state.phase === 'elsewhere'
+        ? { phase: 'connecting', id: state.id, role: state.role }
+        : state;
     case 'open':
       // Only the first read decides: a second one (a page drawn twice in development) that comes
       // after the start must not begin again.
@@ -136,38 +184,40 @@ export function reduce(state: CallState, action: CallAction): CallState {
     case 'joined':
       return state.phase === 'connecting' ? { ...state, phase: 'live' } : state;
     case 'hungUp':
-      return inCall(state) ? ended('ended') : state;
+      return inCall(state) || state.phase === 'starting' || state.phase === 'elsewhere'
+        ? ended('ended', state)
+        : state;
     case 'lost':
-      return inCall(state) ? ended(action.why) : state;
+      return inCall(state) ? ended(action.why, state) : state;
     case 'over':
-      return inCall(state) ? ended(action.reason ?? 'ended') : state;
+      return inCall(state) || state.phase === 'elsewhere'
+        ? ended(action.reason ?? 'ended', state)
+        : state;
     case 'event':
-      return onEvent(state, action.event, action.tieId);
+      return onEvent(state, action.event, action.tieId, action.mine !== false);
   }
 }
 
-function onEvent(state: CallState, event: CallEvent, tieId: string): CallState {
+function onEvent(state: CallState, event: CallEvent, tieId: string, mine: boolean): CallState {
   if (state.phase === 'loading' || state.phase === 'ended') return state;
   if (event.type === 'snapshot') {
     const call = event.call;
     if (state.phase === 'starting') {
       // The answer to the start was lost on the way: the snapshot has the call.
-      return call && call.tieId === tieId && call.role === 'CALLER' ? fromOpen(call) : state;
+      return call && call.tieId === tieId && call.role === 'CALLER' ? fromOpen(call, true) : state;
     }
     if (!call) return readNull(state);
-    if (callIdOf(state) !== call.id) return ended('ended');
+    if (callIdOf(state) !== call.id) return ended('ended', state);
     // The same call: ringing and now answered is the only change a snapshot can bring.
     if (call.state === 'ACTIVE' && (state.phase === 'calling' || state.phase === 'ringing')) {
-      return { phase: 'connecting', id: call.id, role: call.role };
+      return answered(call, mine);
     }
     return state;
   }
   if (callIdOf(state) !== event.id) return state;
   switch (event.type) {
     case 'accepted':
-      return state.phase === 'calling'
-        ? { phase: 'connecting', id: state.id, role: 'CALLER' }
-        : state;
+      return state.phase === 'calling' ? answered({ id: state.id, role: 'CALLER' }, mine) : state;
     case 'ended':
       return endedBy(state, event.reason);
     default:
@@ -177,7 +227,7 @@ function onEvent(state: CallState, event: CallEvent, tieId: string): CallState {
 
 /** A snapshot with no open call: the call is over, and the page missed how. */
 function readNull(state: CallState): CallState {
-  if (state.phase === 'calling') return ended('noAnswer');
-  if (state.phase === 'ringing') return ended('missed');
-  return ended('ended');
+  if (state.phase === 'calling') return ended('noAnswer', state);
+  if (state.phase === 'ringing') return ended('missed', state);
+  return ended('ended', state);
 }

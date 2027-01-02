@@ -3,7 +3,6 @@
  * events the website shares between the ring, the call page and the routes. Pure functions with no
  * `server-only` and no env module: the components, the routes and the tests all use them.
  */
-import { z } from 'zod';
 
 /** The two apps a call can be made in. The app is the route's folder, never a value of the browser. */
 export const CALL_APPS = ['swipe', 'cruising'] as const;
@@ -46,31 +45,24 @@ export type CallEvent =
   | { type: 'accepted'; id: string }
   | { type: 'ended'; id: string; reason: EndedReason };
 
-const openCall = z.object({
-  id: z.string().refine(isCallId),
-  tieId: z.string().refine(isCallId),
-  role: z.enum(['CALLER', 'CALLEE']),
-  state: z.enum(['RINGING', 'ACTIVE']),
-  name: z.string().nullable(),
-  ringExpiresAt: z.string(),
-  answeredAt: z.string().nullable(),
-});
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const text = (value: unknown): value is string => typeof value === 'string';
+const callId = (value: unknown): value is string => text(value) && isCallId(value);
+const reasons: readonly unknown[] = ['cancelled', 'missed', 'ended', 'failed'];
 
-const DATA = {
-  'call.snapshot': z.object({ call: openCall.nullable() }),
-  'call.ringing': z.object({
-    id: z.string().refine(isCallId),
-    tieId: z.string().refine(isCallId),
-    name: z.string(),
-    ringExpiresAt: z.string(),
-  }),
-  'call.state': z.object({ id: z.string().refine(isCallId) }),
-  'call.accepted': z.object({ id: z.string().refine(isCallId) }),
-  'call.ended': z.object({
-    id: z.string().refine(isCallId),
-    reason: z.enum(['cancelled', 'missed', 'ended', 'failed']),
-  }),
-} as const;
+/** An open call as the API or the stream says it, or null when it is not one (plain checks: no schema library in the browser). */
+function readOpenCall(value: unknown): OpenCall | null {
+  if (!isObject(value)) return null;
+  const { id, tieId, role, state, name, ringExpiresAt, answeredAt } = value;
+  if (!callId(id) || !callId(tieId) || !text(ringExpiresAt)) return null;
+  if (role !== 'CALLER' && role !== 'CALLEE') return null;
+  if (state !== 'RINGING' && state !== 'ACTIVE') return null;
+  if (name !== null && !text(name)) return null;
+  if (answeredAt !== null && !text(answeredAt)) return null;
+  return { id, tieId, role, state, name, ringExpiresAt, answeredAt };
+}
 
 /** One event of the stream, or null for a name we do not know or data that is not what it says. */
 export function parseCallEvent(name: string, data: string): CallEvent | null {
@@ -80,26 +72,28 @@ export function parseCallEvent(name: string, data: string): CallEvent | null {
   } catch {
     return null;
   }
+  if (!isObject(json)) return null;
   switch (name) {
     case 'call.snapshot': {
-      const parsed = DATA['call.snapshot'].safeParse(json);
-      return parsed.success ? { type: 'snapshot', call: parsed.data.call } : null;
+      if (json.call === null) return { type: 'snapshot', call: null };
+      const call = readOpenCall(json.call);
+      return call ? { type: 'snapshot', call } : null;
     }
     case 'call.ringing': {
-      const parsed = DATA['call.ringing'].safeParse(json);
-      return parsed.success ? { type: 'ringing', ...parsed.data } : null;
+      const { id, tieId, name: who, ringExpiresAt } = json;
+      return callId(id) && callId(tieId) && text(who) && text(ringExpiresAt)
+        ? { type: 'ringing', id, tieId, name: who, ringExpiresAt }
+        : null;
     }
-    case 'call.state': {
-      const parsed = DATA['call.state'].safeParse(json);
-      return parsed.success ? { type: 'state', id: parsed.data.id } : null;
-    }
-    case 'call.accepted': {
-      const parsed = DATA['call.accepted'].safeParse(json);
-      return parsed.success ? { type: 'accepted', id: parsed.data.id } : null;
-    }
+    case 'call.state':
+      return callId(json.id) ? { type: 'state', id: json.id } : null;
+    case 'call.accepted':
+      return callId(json.id) ? { type: 'accepted', id: json.id } : null;
     case 'call.ended': {
-      const parsed = DATA['call.ended'].safeParse(json);
-      return parsed.success ? { type: 'ended', ...parsed.data } : null;
+      const { id, reason } = json;
+      return callId(id) && reasons.includes(reason)
+        ? { type: 'ended', id, reason: reason as EndedReason }
+        : null;
     }
     default:
       return null;
@@ -223,3 +217,57 @@ export type CallActions = {
   }) => Promise<CallResult>;
   current: () => Promise<CallResult<{ call: OpenCall | null }>>;
 };
+
+/** Where a tab remembers the call it answered or started. */
+const MARK_KEY = 'nq-call-mine';
+
+/**
+ * A tab marks the call it answered or started (its own storage: another tab, another device and a
+ * window opened by a push all start without the mark). Without it an active call is somebody else's
+ * to join: this window opens no camera for it.
+ */
+export function markCall(id: string): void {
+  try {
+    window.sessionStorage.setItem(MARK_KEY, id);
+  } catch {
+    // No storage: the page then asks before it opens anything.
+  }
+}
+
+/** Whether this tab answered or started that call. */
+export function isMarked(id: string): boolean {
+  try {
+    return window.sessionStorage.getItem(MARK_KEY) === id;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * How long a ring has left, in milliseconds, read at the moment it arrives. A device clock that is
+ * off (a minute or an hour) must not show a ring over before it began or last for an hour: a time
+ * that cannot be a ring of this length is a wrong clock, and the ring is then counted from its
+ * arrival, whole. The server's own end, and a question to it when the count is done, decide the rest.
+ */
+export function ringMsLeft(ringExpiresAt: string, now: number, fresh: boolean): number {
+  const whole = RING_SECONDS * 1000;
+  const end = Date.parse(ringExpiresAt);
+  if (fresh || !Number.isFinite(end)) return whole;
+  const left = end - now;
+  return left > 0 && left <= whole ? left : whole;
+}
+
+/** What a promise gives, or null when it takes longer than `ms`: a hang-up never waits for a network. */
+export async function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
