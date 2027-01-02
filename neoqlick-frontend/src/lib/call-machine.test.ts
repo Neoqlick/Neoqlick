@@ -20,7 +20,7 @@ const open = (over: Partial<OpenCall> = {}): OpenCall => ({
 
 const run = (state: CallState, ...actions: CallAction[]) => actions.reduce(reduce, state);
 const event = (e: CallEvent): CallAction => ({ type: 'event', event: e, tieId: TIE });
-const calling: CallState = { phase: 'calling', id: ID, ringExpiresAt: RING };
+const calling: CallState = { phase: 'calling', id: ID, ringExpiresAt: RING, mine: true };
 const ringing: CallState = { phase: 'ringing', id: ID, ringExpiresAt: RING };
 
 describe('opening the page', () => {
@@ -47,7 +47,12 @@ describe('opening the page', () => {
   it('resumes the open call of the same conversation, whatever the page was asked', () => {
     const from = (current: OpenCall, start: boolean) =>
       reduce({ phase: 'loading' }, { type: 'open', current, tieId: TIE, start, mine: true });
-    expect(from(open(), true)).toEqual({ phase: 'calling', id: ID, ringExpiresAt: RING });
+    expect(from(open(), true)).toEqual({
+      phase: 'calling',
+      id: ID,
+      ringExpiresAt: RING,
+      mine: true,
+    });
     expect(from(open({ role: 'CALLEE' }), false)).toEqual({
       phase: 'ringing',
       id: ID,
@@ -248,7 +253,9 @@ describe('a call that another device answered', () => {
     expect(run(ringing, event2({ type: 'snapshot', call: active }, false))).toMatchObject({
       phase: 'elsewhere',
     });
-    expect(run(calling, event2({ type: 'accepted', id: ID }, false))).toMatchObject({
+    expect(
+      run({ ...calling, mine: false } as CallState, event2({ type: 'accepted', id: ID }, false)),
+    ).toMatchObject({
       phase: 'elsewhere',
     });
     expect(run(ringing, event2({ type: 'snapshot', call: active }, true))).toMatchObject({
@@ -288,14 +295,56 @@ describe('the end keeps the call for a report, and a start that is answered busy
 
   it('follows the call the server says is open when the start is refused as busy', () => {
     const starting: CallState = { phase: 'starting' };
-    expect(run(starting, { type: 'resume', current: open(), tieId: TIE })).toEqual(calling);
-    expect(
-      run(starting, { type: 'resume', current: open({ state: 'ACTIVE' }), tieId: TIE }),
-    ).toEqual({ phase: 'connecting', id: ID, role: 'CALLER' });
-    expect(run(starting, { type: 'resume', current: open({ tieId: OTHER }), tieId: TIE })).toEqual({
+    const resume = (current: OpenCall, mine: boolean) =>
+      run(starting, { type: 'resume', current, tieId: TIE, mine });
+    expect(resume(open(), true)).toEqual(calling);
+    // Active, and not this window's: it shows it is elsewhere, never joins.
+    expect(resume(open({ state: 'ACTIVE' }), false)).toEqual({
+      phase: 'elsewhere',
+      id: ID,
+      role: 'CALLER',
+    });
+    expect(resume(open({ tieId: OTHER }), false)).toEqual({
       phase: 'ended',
       reason: 'busy',
       elsewhere: { tieId: OTHER },
     });
+  });
+
+  it('hanging up before the page has read the call ends it, so no start begins', () => {
+    expect(run({ phase: 'loading' }, { type: 'hungUp' })).toMatchObject({ phase: 'ended' });
+    expect(
+      run(
+        { phase: 'loading' },
+        { type: 'hungUp' },
+        { type: 'open', current: null, tieId: TIE, start: true, mine: true },
+      ),
+    ).toMatchObject({ phase: 'ended' });
+  });
+});
+
+describe('a window of the caller that did not start the call', () => {
+  const from = (mine: boolean) =>
+    reduce({ phase: 'loading' }, { type: 'open', current: open(), tieId: TIE, start: false, mine });
+  const marked = (e: CallEvent): CallAction => ({
+    type: 'event',
+    event: e,
+    tieId: TIE,
+    mine: true,
+  });
+
+  it('only shows the ring, and is "elsewhere" when it is answered, whatever a mark says later', () => {
+    const second = from(false);
+    expect(second).toMatchObject({ phase: 'calling', mine: false });
+    expect(run(second, marked({ type: 'accepted', id: ID }))).toMatchObject({
+      phase: 'elsewhere',
+    });
+    expect(
+      run(second, marked({ type: 'snapshot', call: open({ state: 'ACTIVE' }) })),
+    ).toMatchObject({ phase: 'elsewhere' });
+  });
+
+  it('owns it when it started it', () => {
+    expect(from(true)).toMatchObject({ phase: 'calling', mine: true });
   });
 });

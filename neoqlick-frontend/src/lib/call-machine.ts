@@ -31,7 +31,8 @@ export type CallState =
   | { phase: 'loading' }
   /** The caller pressed the button: the start is on its way. */
   | { phase: 'starting' }
-  | { phase: 'calling'; id: string; ringExpiresAt: string }
+  /** `mine`: this window started the call. Another window of the caller only shows it ringing. */
+  | { phase: 'calling'; id: string; ringExpiresAt: string; mine: boolean }
   /** The callee, on the page a push opened: Accept and Decline are here. */
   | { phase: 'ringing'; id: string; ringExpiresAt: string }
   | { phase: 'connecting'; id: string; role: CallRole }
@@ -55,7 +56,7 @@ export type CallAction =
   /** `mine`: this window answered or started that call (the mark it left in its own tab). */
   | { type: 'open'; current: OpenCall | null; tieId: string; start: boolean; mine: boolean }
   /** The start was refused as "busy" and the server says which call is open. */
-  | { type: 'resume'; current: OpenCall; tieId: string }
+  | { type: 'resume'; current: OpenCall; tieId: string; mine: boolean }
   /** "Join here": this window takes a call that is active on another device. */
   | { type: 'join' }
   | { type: 'started'; id: string; ringExpiresAt: string }
@@ -114,7 +115,7 @@ const answered = (call: { id: string; role: CallRole }, mine: boolean): CallStat
 function fromOpen(call: OpenCall, mine: boolean): CallState {
   if (call.state === 'ACTIVE') return answered(call, mine);
   return call.role === 'CALLER'
-    ? { phase: 'calling', id: call.id, ringExpiresAt: call.ringExpiresAt }
+    ? { phase: 'calling', id: call.id, ringExpiresAt: call.ringExpiresAt, mine }
     : { phase: 'ringing', id: call.id, ringExpiresAt: call.ringExpiresAt };
 }
 
@@ -160,7 +161,7 @@ export function reduce(state: CallState, action: CallAction): CallState {
             current: action.current,
             tieId: action.tieId,
             start: true,
-            mine: true,
+            mine: action.mine,
           })
         : state;
     case 'join':
@@ -173,7 +174,7 @@ export function reduce(state: CallState, action: CallAction): CallState {
       return state.phase === 'loading' ? open(action) : state;
     case 'started':
       return state.phase === 'starting'
-        ? { phase: 'calling', id: action.id, ringExpiresAt: action.ringExpiresAt }
+        ? { phase: 'calling', id: action.id, ringExpiresAt: action.ringExpiresAt, mine: true }
         : state;
     case 'startFailed':
       return state.phase === 'starting' ? ended(endKindOf[action.error]) : state;
@@ -184,7 +185,10 @@ export function reduce(state: CallState, action: CallAction): CallState {
     case 'joined':
       return state.phase === 'connecting' ? { ...state, phase: 'live' } : state;
     case 'hungUp':
-      return inCall(state) || state.phase === 'starting' || state.phase === 'elsewhere'
+      return inCall(state) ||
+        state.phase === 'loading' ||
+        state.phase === 'starting' ||
+        state.phase === 'elsewhere'
         ? ended('ended', state)
         : state;
     case 'lost':
@@ -210,14 +214,17 @@ function onEvent(state: CallState, event: CallEvent, tieId: string, mine: boolea
     if (callIdOf(state) !== call.id) return ended('ended', state);
     // The same call: ringing and now answered is the only change a snapshot can bring.
     if (call.state === 'ACTIVE' && (state.phase === 'calling' || state.phase === 'ringing')) {
-      return answered(call, mine);
+      // A caller's window owns the call only when it started it.
+      return answered(call, state.phase === 'calling' ? state.mine : mine);
     }
     return state;
   }
   if (callIdOf(state) !== event.id) return state;
   switch (event.type) {
     case 'accepted':
-      return state.phase === 'calling' ? answered({ id: state.id, role: 'CALLER' }, mine) : state;
+      return state.phase === 'calling'
+        ? answered({ id: state.id, role: 'CALLER' }, state.mine)
+        : state;
     case 'ended':
       return endedBy(state, event.reason);
     default:

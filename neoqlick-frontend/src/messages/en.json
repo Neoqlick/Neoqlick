@@ -5764,7 +5764,8 @@
       "goToCall": "Go to your call",
       "elsewhere": "This call is on another device.",
       "joinHere": "Join here",
-      "micStopped": "Your microphone stopped."
+      "micStopped": "Your microphone stopped.",
+      "hangingUp": "Hanging up…"
     },
     "ended": {
       "noAnswer": "{name} did not answer.",

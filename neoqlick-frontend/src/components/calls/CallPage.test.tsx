@@ -482,7 +482,7 @@ describe('the call page', () => {
       await hangUp();
       expect(mocks.camera.stop).toHaveBeenCalled();
       expect(close).toHaveBeenCalled();
-      expect(host.textContent).toContain('ended.ended');
+      expect(host.textContent).toContain('screen.hangingUp');
       expect(assign).not.toHaveBeenCalled();
     });
 
@@ -526,9 +526,12 @@ describe('the call page', () => {
       actions.start.mockReturnValue(new Promise((resolve) => (done = resolve)));
       await draw(true);
       await hangUp();
-      expect(host.textContent).toContain('ended.ended');
+      // No link and no button until the cancel has been sent.
+      expect(host.textContent).toContain('screen.hangingUp');
+      expect(host.querySelectorAll('a')).toHaveLength(0);
       expect(actions.cancel).not.toHaveBeenCalled();
       await act(async () => done({ ok: true, id: CALL, ringExpiresAt: soon() }));
+      expect(actions.cancel).toHaveBeenCalledTimes(1);
       expect(actions.cancel).toHaveBeenCalledWith({ id: CALL });
       expect(assign).toHaveBeenCalledWith(`/en/matches/${TIE}`);
     });
@@ -639,7 +642,7 @@ describe('the call page', () => {
   describe('a microphone that stopped, and a page that comes back from the cache', () => {
     it('offers to try the microphone again', async () => {
       mocks.camera.status = 'ready';
-      mocks.camera.notice = 'micStopped';
+      mocks.camera.micStopped = true;
       markCall(CALL);
       actions.current.mockResolvedValue({ ok: true, call: open({ state: 'ACTIVE' }) });
       await draw(false);
@@ -672,6 +675,224 @@ describe('the call page', () => {
       restored.persisted = true;
       await act(async () => window.dispatchEvent(restored));
       expect(reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('the second round of review', () => {
+    it('hanging up before the page has read the call sends no start', async () => {
+      let read!: (value: unknown) => void;
+      actions.current.mockReturnValue(new Promise((resolve) => (read = resolve)));
+      await act(async () => {
+        root.render(
+          <CallPage
+            app="swipe"
+            locale="en"
+            tieId={TIE}
+            name="Ana"
+            start
+            actions={actions as unknown as CallActions}
+            reasons={['MINOR']}
+          />,
+        );
+      });
+      await hangUp();
+      await act(async () => read({ ok: true, call: null }));
+      expect(actions.start).not.toHaveBeenCalled();
+      expect(assign).toHaveBeenCalledWith(`/en/matches/${TIE}`);
+    });
+
+    it("hanging up before the read cancels the ring the read then says is this person's", async () => {
+      let read!: (value: unknown) => void;
+      actions.current.mockReturnValue(new Promise((resolve) => (read = resolve)));
+      await draw(false);
+      await hangUp();
+      await act(async () => read({ ok: true, call: open() }));
+      expect(actions.cancel).toHaveBeenCalledWith({ id: CALL });
+    });
+
+    it('a start that answers after five seconds is still cancelled', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        let done!: (value: unknown) => void;
+        actions.start.mockReturnValue(new Promise((resolve) => (done = resolve)));
+        await draw(true);
+        await hangUp();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_100);
+        });
+        expect(assign).toHaveBeenCalled();
+        await act(async () => done({ ok: true, id: CALL, ringExpiresAt: soon() }));
+        expect(actions.cancel).toHaveBeenCalledWith({ id: CALL });
+        expect(window.sessionStorage.getItem('nq-call-mine')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a cancel refused because the call was just answered ends the call instead', async () => {
+      actions.current.mockResolvedValue({ ok: true, call: open() });
+      actions.cancel.mockResolvedValue({ ok: false, error: 'ended' });
+      await draw(false);
+      await hangUp();
+      expect(actions.end).toHaveBeenCalledWith({ id: CALL });
+    });
+
+    it('a window of the caller that did not start the call opens no camera, and joining opens it', async () => {
+      actions.current.mockResolvedValue({ ok: true, call: open() });
+      await draw(false);
+      expect(host.textContent).toContain('screen.calling');
+      expect(mocks.camera.open).not.toHaveBeenCalled();
+      await send({ type: 'accepted', id: CALL });
+      expect(host.textContent).toContain('screen.elsewhere');
+      expect(mocks.camera.open).not.toHaveBeenCalled();
+      await press('screen.joinHere');
+      expect(mocks.camera.open).toHaveBeenCalledWith(true);
+      expect(host.textContent).toContain('screen.connecting');
+    });
+
+    it('the window that started the call opens its camera while it rings', async () => {
+      await draw(true);
+      expect(mocks.camera.status).toBe('idle');
+      expect(host.textContent).toContain('screen.calling');
+      expect(mocks.camera.open).toHaveBeenCalled();
+    });
+
+    it('marks the call only when Accept is won: a refusal leaves no mark and shows the call elsewhere', async () => {
+      actions.current.mockResolvedValue({ ok: true, call: open({ role: 'CALLEE' }) });
+      await draw(false);
+      actions.accept.mockResolvedValue({ ok: false, error: 'ended' });
+      actions.current.mockResolvedValue({
+        ok: true,
+        call: open({ role: 'CALLEE', state: 'ACTIVE' }),
+      });
+      await press('screen.accept');
+      expect(window.sessionStorage.getItem('nq-call-mine')).toBeNull();
+      expect(host.textContent).toContain('screen.elsewhere');
+      expect(mocks.camera.open).not.toHaveBeenCalled();
+    });
+
+    it('does not believe the stream while its own answer is on its way, and marks at the win', async () => {
+      actions.current.mockResolvedValue({ ok: true, call: open({ role: 'CALLEE' }) });
+      await draw(false);
+      let finish!: (value: { ok: true }) => void;
+      actions.accept.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      await press('screen.accept');
+      await send({
+        type: 'snapshot',
+        call: open({ role: 'CALLEE', state: 'ACTIVE' }),
+      });
+      expect(window.sessionStorage.getItem('nq-call-mine')).toBeNull();
+      expect(host.textContent).toContain('screen.ringing');
+      await act(async () => finish({ ok: true }));
+      expect(window.sessionStorage.getItem('nq-call-mine')).toBe(CALL);
+      expect(host.textContent).toContain('screen.connecting');
+    });
+
+    it('a busy start marks only a ringing call this person made', async () => {
+      actions.start.mockResolvedValue({ ok: false, error: 'busy' });
+      actions.current
+        .mockResolvedValueOnce({ ok: true, call: null })
+        .mockResolvedValue({ ok: true, call: open({ role: 'CALLEE' }) });
+      await draw(true);
+      expect(host.textContent).toContain('screen.ringing');
+      expect(window.sessionStorage.getItem('nq-call-mine')).toBeNull();
+    });
+
+    it('a busy start that finds the call active elsewhere joins nothing', async () => {
+      actions.start.mockResolvedValue({ ok: false, error: 'busy' });
+      actions.current
+        .mockResolvedValueOnce({ ok: true, call: null })
+        .mockResolvedValue({ ok: true, call: open({ state: 'ACTIVE' }) });
+      await draw(true);
+      expect(host.textContent).toContain('screen.elsewhere');
+      expect(window.sessionStorage.getItem('nq-call-mine')).toBeNull();
+    });
+
+    it('a busy start that finds its own ringing call marks it and keeps the camera', async () => {
+      actions.start.mockResolvedValue({ ok: false, error: 'busy' });
+      actions.current
+        .mockResolvedValueOnce({ ok: true, call: null })
+        .mockResolvedValue({ ok: true, call: open() });
+      await draw(true);
+      expect(window.sessionStorage.getItem('nq-call-mine')).toBe(CALL);
+      expect(host.textContent).toContain('screen.calling');
+    });
+
+    it('shows a microphone notice and a camera notice together', async () => {
+      mocks.camera.status = 'ready';
+      mocks.camera.micStopped = true;
+      mocks.camera.notice = 'interrupted';
+      markCall(CALL);
+      actions.current.mockResolvedValue({ ok: true, call: open({ state: 'ACTIVE' }) });
+      await draw(false);
+      expect(host.textContent).toContain('screen.micStopped');
+      expect(host.textContent).toContain('screen.cameraStopped');
+    });
+
+    it('asks the server again a second later when its check after its own answer fails', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        actions.current.mockResolvedValue({ ok: true, call: open({ role: 'CALLEE' }) });
+        await draw(false);
+        await press('screen.accept');
+        const before = actions.current.mock.calls.length;
+        actions.current.mockRejectedValueOnce(new Error('net'));
+        await send({ type: 'ended', id: CALL, reason: 'ended' });
+        expect(actions.current.mock.calls.length).toBe(before + 1);
+        actions.current.mockResolvedValue({
+          ok: true,
+          call: open({ role: 'CALLEE', state: 'ACTIVE' }),
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1_100);
+        });
+        expect(actions.current.mock.calls.length).toBe(before + 2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows an answer on another device the same way by event as by snapshot', async () => {
+      actions.current.mockResolvedValue({ ok: true, call: open({ role: 'CALLEE' }) });
+      await draw(false);
+      actions.current.mockResolvedValue({
+        ok: true,
+        call: open({ role: 'CALLEE', state: 'ACTIVE' }),
+      });
+      await send({ type: 'ended', id: CALL, reason: 'ended' });
+      expect(host.textContent).toContain('screen.elsewhere');
+      expect(host.textContent).not.toContain('ended.');
+    });
+
+    it('keeps showing a ring that the server says still rings when the count is over', async () => {
+      vi.useFakeTimers({
+        toFake: [
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'Date',
+          'performance',
+        ],
+      });
+      try {
+        actions.current.mockResolvedValue({
+          ok: true,
+          call: open({
+            role: 'CALLEE',
+            ringExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+          }),
+        });
+        await draw(false);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(31_000);
+        });
+        expect(host.textContent).toContain('screen.ringing');
+        expect(host.textContent).toContain('"seconds":');
+        expect(host.textContent).not.toContain('"seconds":0');
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

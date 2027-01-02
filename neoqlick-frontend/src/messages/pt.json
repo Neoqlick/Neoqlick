@@ -4504,7 +4504,8 @@
       "goToCall": "Ir para a tua chamada",
       "elsewhere": "Esta chamada está noutro dispositivo.",
       "joinHere": "Juntar-me aqui",
-      "micStopped": "O teu microfone parou."
+      "micStopped": "O teu microfone parou.",
+      "hangingUp": "A desligar…"
     },
     "ended": {
       "noAnswer": "{name} não atendeu.",

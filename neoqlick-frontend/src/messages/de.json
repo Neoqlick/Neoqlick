@@ -4504,7 +4504,8 @@
       "goToCall": "Zu deinem Anruf",
       "elsewhere": "Dieser Anruf läuft auf einem anderen Gerät.",
       "joinHere": "Hier beitreten",
-      "micStopped": "Dein Mikrofon wurde gestoppt."
+      "micStopped": "Dein Mikrofon wurde gestoppt.",
+      "hangingUp": "Auflegen…"
     },
     "ended": {
       "noAnswer": "{name} hat nicht geantwortet.",

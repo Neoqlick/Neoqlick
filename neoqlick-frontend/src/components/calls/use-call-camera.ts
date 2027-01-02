@@ -22,7 +22,7 @@ export type CallCast = {
 export type CameraStatus = 'idle' | 'opening' | 'ready' | 'blocked' | 'closed';
 
 /** Why there is no picture from this page: never given, or given and then taken away. */
-export type CameraNotice = 'noCamera' | 'interrupted' | 'micStopped' | null;
+export type CameraNotice = 'noCamera' | 'interrupted' | null;
 
 const AUDIO: MediaTrackConstraints = {
   echoCancellation: true,
@@ -54,6 +54,8 @@ type Options = {
 export function useCallCamera({ cast, onCameraAdded }: Options) {
   const [status, setStatus] = useState<CameraStatus>('idle');
   const [notice, setNotice] = useState<CameraNotice>(null);
+  /** The microphone was taken away and could not be had again: a notice of its own. */
+  const [micStopped, setMicStopped] = useState(false);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [hasVideo, setHasVideo] = useState(false);
@@ -341,17 +343,17 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     try {
       const track = await reacquireTrack('audio', microphoneId || undefined);
       if (!track) {
-        if (mine === epoch.current && !unmounted.current) setNotice('micStopped');
+        if (mine === epoch.current && !unmounted.current) setMicStopped(true);
         return;
       }
-      if (await installAudio(track, mine)) setNotice((now) => (now === 'micStopped' ? null : now));
+      if ((await installAudio(track, mine)) && !unmounted.current) setMicStopped(false);
     } finally {
       if (!unmounted.current) setBusy(false);
     }
   }
 
   /** The camera again: it was denied, or taken away by an interruption. */
-  async function retryCamera() {
+  async function retryCamera(options: { automatic?: boolean } = {}) {
     const stream = streamRef.current;
     if (!stream || busy) return;
     setBusy(true);
@@ -366,8 +368,11 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
         }
         return;
       }
-      camOff.current = false;
-      setCamOn(true);
+      // Only a tap turns the camera on: what the page does by itself restores what the person had.
+      if (!options.automatic) {
+        camOff.current = false;
+        setCamOn(true);
+      }
       if (hasVideo) {
         await installVideo(track, mine);
       } else {
@@ -394,8 +399,11 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
       // A track this page replaced is not a loss.
       if (!streamRef.current.getTracks().includes(track)) return;
       const video = track.kind === 'video';
-      setNotice(video ? 'interrupted' : 'micStopped');
-      if (document.visibilityState === 'visible') void (video ? retryCamera() : retryMicrophone());
+      if (video) setNotice('interrupted');
+      else setMicStopped(true);
+      if (document.visibilityState === 'visible') {
+        void (video ? retryCamera({ automatic: true }) : retryMicrophone());
+      }
     };
     const scan = () => {
       for (const track of streamRef.current?.getTracks() ?? []) {
@@ -410,7 +418,7 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
       if (document.visibilityState !== 'visible') return;
       scan();
       const video = streamRef.current?.getVideoTracks()[0];
-      if (hasVideo && video && video.readyState === 'ended') void retryCamera();
+      if (hasVideo && video && video.readyState === 'ended') void retryCamera({ automatic: true });
       const audio = streamRef.current?.getAudioTracks()[0];
       if (audio && audio.readyState === 'ended') void retryMicrophone();
       show();
@@ -429,6 +437,7 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
   return {
     status,
     notice,
+    micStopped,
     micOn,
     camOn,
     hasVideo,
@@ -449,7 +458,7 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     flip,
     selectCamera,
     selectMicrophone,
-    retryCamera,
+    retryCamera: () => retryCamera(),
     retryMicrophone,
   };
 }

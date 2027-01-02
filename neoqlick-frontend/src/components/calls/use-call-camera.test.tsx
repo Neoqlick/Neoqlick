@@ -196,11 +196,11 @@ describe('the camera and microphone of a call', () => {
     await act(async () => {
       (opened.find((track) => track.kind === 'audio') as FakeTrack).interrupt();
     });
-    expect(api.notice).toBe('micStopped');
+    expect(api.micStopped).toBe(true);
     const fresh = new FakeTrack('audio');
     mocks.reacquire.mockResolvedValue(fresh);
     await act(async () => api.retryMicrophone());
-    expect(api.notice).toBeNull();
+    expect(api.micStopped).toBe(false);
     expect(cast.replaceAudio).toHaveBeenCalledWith(fresh);
   });
 
@@ -240,6 +240,60 @@ describe('the camera and microphone of a call', () => {
     await act(async () => api.selectMicrophone('other'));
     expect(late.stopped).toBe(true);
     expect(api.source.tracks()).not.toContain(late);
+  });
+
+  it('brings a camera back as the person had it: one turned off stays off by itself', async () => {
+    await draw();
+    await act(async () => api.open());
+    await act(async () => api.toggleCam());
+    expect(api.camOn).toBe(false);
+    const fresh = new FakeTrack('video');
+    mocks.reacquire.mockResolvedValue(fresh);
+    await act(async () => {
+      (opened.find((track) => track.kind === 'video') as FakeTrack).interrupt();
+    });
+    expect(cast.replaceVideo).toHaveBeenCalledWith(fresh);
+    expect(api.camOn).toBe(false);
+    expect(fresh.enabled).toBe(false);
+  });
+
+  it('turns the camera on when the person taps it after it was taken away', async () => {
+    await draw();
+    await act(async () => api.open());
+    await act(async () => api.toggleCam());
+    (opened.find((track) => track.kind === 'video') as FakeTrack).readyState = 'ended';
+    mocks.reacquire.mockResolvedValue(new FakeTrack('video'));
+    await act(async () => api.toggleCam());
+    expect(api.camOn).toBe(true);
+  });
+
+  it('keeps a muted microphone muted when it comes back by itself', async () => {
+    await draw();
+    await act(async () => api.open());
+    await act(async () => api.toggleMic());
+    const fresh = new FakeTrack('audio');
+    mocks.reacquire.mockResolvedValue(fresh);
+    await act(async () => {
+      (opened.find((track) => track.kind === 'audio') as FakeTrack).interrupt();
+    });
+    expect(api.micOn).toBe(false);
+    expect(fresh.enabled).toBe(false);
+  });
+
+  it('tells the microphone and the camera apart: one coming back never hides the other', async () => {
+    await draw();
+    await act(async () => api.open());
+    mocks.reacquire.mockImplementation(async (kind: string) =>
+      kind === 'audio' ? null : new FakeTrack('video'),
+    );
+    await act(async () => {
+      (opened.find((track) => track.kind === 'audio') as FakeTrack).interrupt();
+      (opened.find((track) => track.kind === 'video') as FakeTrack).interrupt();
+    });
+    expect(api.micStopped).toBe(true);
+    // The camera came back; the microphone's notice is still there.
+    expect(api.notice).toBeNull();
+    expect(api.micStopped).toBe(true);
   });
 
   it('knows which way the camera faces from the camera itself', async () => {

@@ -263,6 +263,99 @@ describe('the ring of an incoming call', () => {
   });
 });
 
+describe('the ring, the second round of review', () => {
+  // The harness of the first describe is local to it: a small one of its own.
+  let host: HTMLDivElement;
+  let root: Root;
+  const accept = vi.fn();
+  const current = vi.fn();
+  const assign = vi.fn();
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal('EventSource', FakeSource);
+    FakeSource.all = [];
+    state.path = '/en/matches';
+    state.ownHost = true;
+    window.sessionStorage.clear();
+    accept.mockReset().mockResolvedValue({ ok: true });
+    current.mockReset().mockResolvedValue({ ok: true, call: null });
+    assign.mockReset();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { assign, href: 'http://localhost/en/matches' },
+    });
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const draw = () =>
+    act(async () =>
+      root.render(
+        <IncomingCall app="swipe" locale="en" actions={{ accept, decline: vi.fn(), current }} />,
+      ),
+    );
+  const speak = (name: string, data: unknown) =>
+    act(async () => FakeSource.all.at(-1)!.emit(name, data));
+
+  it('leaves no mark when Accept is refused', async () => {
+    accept.mockResolvedValue({ ok: false, error: 'ended' });
+    await draw();
+    await speak('call.snapshot', ringing());
+    await act(async () => {
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'accept')!.click();
+    });
+    expect(window.sessionStorage.getItem('nq-call-mine')).toBeNull();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('keeps a ring that the server still says rings when its count is over', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    // A device clock that is ahead: the ring's own end is long past by it.
+    const call = ringing({ ringExpiresAt: new Date(Date.now() - 3_600_000).toISOString() }).call;
+    current.mockResolvedValue({ ok: true, call });
+    await draw();
+    await speak('call.snapshot', { call });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+    });
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    current.mockResolvedValue({ ok: true, call: null });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+    });
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('asks again a second later when the check of the ring fails', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    const call = ringing().call;
+    current.mockRejectedValueOnce(new Error('net')).mockResolvedValue({ ok: true, call: null });
+    await draw();
+    await speak('call.snapshot', { call });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_600);
+    });
+    expect(current).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_100);
+    });
+    expect(current).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+});
+
 describe('the layer of the ring', () => {
   it('is above the full-screen layers of Flash and Lives, which sit at the overlay layer', async () => {
     const { readFileSync } = await import('node:fs');

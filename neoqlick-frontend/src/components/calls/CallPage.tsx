@@ -27,6 +27,7 @@ import {
   within,
   type CallActions,
   type CallEvent,
+  type OpenCall,
   type CallApp,
 } from '@/lib/calls';
 import { useFullScreenLayer } from '@/lib/full-screen-layer';
@@ -82,6 +83,10 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [rejoin, setRejoin] = useState(0);
   const [answering, setAnswering] = useState(false);
+  /** The person hung up and the server has not been told yet: no links, nothing to press. */
+  const [hangingUp, setHangingUp] = useState(false);
+  /** A ring that was still ringing for the server when its count ended starts a new count. */
+  const [round, setRound] = useState(0);
   const layer = useRef<HTMLDivElement>(null);
   const remoteVideo = useRef<HTMLVideoElement | null>(null);
   const media = useRef<CallMedia | null>(null);
@@ -94,6 +99,17 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   /** What the start says when it is answered: the call's id, or null. */
   const startedId = useRef<Promise<string | null>>(Promise.resolve(null));
   const latest = useRef<CallState>({ phase: 'loading' });
+  /** What the first read of the open call says (a hang-up before the page is drawn needs it). */
+  const opened = useRef<Promise<OpenCall | null>>(Promise.resolve(null));
+  /** The call a start made after the person had hung up: already cancelled. */
+  const cancelledStart = useRef<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const menu = useRef<HTMLDialogElement>(null);
   const reportDialog = useRef<HTMLDialogElement>(null);
   const blockDialog = useRef<HTMLDialogElement>(null);
@@ -133,31 +149,33 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
 
   // Opening: what the server says of this person's open call decides what the page is.
   useEffect(() => {
-    let alive = true;
-    void actions
+    const run = { live: true };
+    const read = actions
       .current()
       .then((result) => (result.ok ? result.call : null))
-      .catch(() => null)
-      .then((current) => {
-        if (!alive) return;
-        if (current?.name) setOtherName(current.name);
-        dispatch({
-          type: 'open',
-          current,
-          tieId,
-          start,
-          mine: current ? isMarked(current.id) : false,
-        });
+      .catch(() => null);
+    opened.current = read;
+    void read.then((current) => {
+      if (!run.live) return;
+      if (current?.name) setOtherName(current.name);
+      dispatch({
+        type: 'open',
+        current,
+        tieId,
+        start,
+        mine: current ? isMarked(current.id) : false,
       });
+    });
     return () => {
-      alive = false;
+      run.live = false;
     };
   }, [actions, tieId, start]);
 
   // The caller's start: once, and the address forgets `?new=1` before it is sent, so a reload in the
   // middle resumes what the server has and never starts a second call.
   useEffect(() => {
-    if (phase !== 'starting' || started.current) return;
+    // A person who hung up before the page was drawn starts nothing.
+    if (phase !== 'starting' || started.current || leaving.current) return;
     started.current = true;
     window.history.replaceState(null, '', callPageHref(app, locale, tieId, ownHost));
     const sent = (async (): Promise<string | null> => {
@@ -165,6 +183,12 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
         .start({ tieId })
         .catch(() => ({ ok: false as const, error: 'failed' as const }));
       if (result.ok) {
+        if (leaving.current) {
+          // The person hung up while this was on its way: the call it made is cancelled now.
+          cancelledStart.current = result.id;
+          void actions.cancel({ id: result.id }).catch(() => null);
+          return result.id;
+        }
         markCall(result.id);
         dispatch({ type: 'started', id: result.id, ringExpiresAt: result.ringExpiresAt });
         return result.id;
@@ -176,10 +200,13 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
           .current()
           .then((read) => (read.ok ? read.call : null))
           .catch(() => null);
-        if (open) {
-          if (open.tieId === tieId) markCall(open.id);
+        if (open && !leaving.current) {
+          // Only a ringing call this person made is this window's (the answer was lost). One that is
+          // ringing for them is theirs to answer, and an active one belongs to another device.
+          const mine = open.tieId === tieId && open.role === 'CALLER' && open.state === 'RINGING';
+          if (mine) markCall(open.id);
           if (open.name) setOtherName(open.name);
-          dispatch({ type: 'resume', current: open, tieId });
+          dispatch({ type: 'resume', current: open, tieId, mine });
           return open.tieId === tieId ? open.id : null;
         }
       }
@@ -189,37 +216,54 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     startedId.current = sent;
   }, [phase, actions, tieId, app, locale, ownHost]);
 
-  /** Asks the server what the call is now and lets the machine settle on it. */
-  const reconcile = useCallback(() => {
-    void actions
-      .current()
-      .then((result) => {
-        if (!result.ok) return;
-        const call = result.call;
-        if (call && latest.current.phase === 'ringing' && accepting.current) markCall(call.id);
-        dispatch({
-          type: 'event',
-          event: { type: 'snapshot', call },
-          tieId,
-          mine: call ? isMarked(call.id) : true,
-        });
-      })
-      .catch(() => undefined);
-  }, [actions, tieId]);
+  /**
+   * Asks the server what the call is now and lets the machine settle on it. A read that fails is
+   * tried once more after a second.
+   */
+  const reconcile = useCallback(
+    (rearm = false) => {
+      function read(again: boolean) {
+        void actions
+          .current()
+          .then((result) => {
+            if (!alive.current) return;
+            if (!result.ok) throw new Error('unread');
+            const call = result.call;
+            // Still ringing for the server when the count is over: the count begins again.
+            if (rearm && call && call.state === 'RINGING') setRound((count) => count + 1);
+            dispatch({
+              type: 'event',
+              event: { type: 'snapshot', call },
+              tieId,
+              mine: call ? isMarked(call.id) : true,
+            });
+          })
+          .catch(() => {
+            if (again) setTimeout(() => alive.current && read(false), 1_000);
+          });
+      }
+      read(true);
+    },
+    [actions, tieId],
+  );
 
-  /** What the stream says, except the end the server sends this page when it answers by itself. */
+  /**
+   * What the stream says, except what the server sends this page about its own answer. While the
+   * answer is on its way nothing of the stream decides (the answer does); a call that "ended" while
+   * it rings here, or just after the answer, was answered (here or on another device): the server
+   * says which.
+   */
   const onEvent = useCallback(
     (event: CallEvent) => {
       const current = latest.current;
-      const answering =
-        accepting.current ||
-        (acceptedAt.current > 0 && Date.now() - acceptedAt.current < ACCEPT_SETTLE_MS);
+      if (current.phase === 'ringing' && accepting.current) return;
+      const settling = acceptedAt.current > 0 && Date.now() - acceptedAt.current < ACCEPT_SETTLE_MS;
       if (
         event.type === 'ended' &&
         event.reason === 'ended' &&
-        answering &&
         callIdOf(current) === event.id &&
-        (current.phase === 'ringing' || current.phase === 'connecting' || current.phase === 'live')
+        (current.phase === 'ringing' ||
+          (settling && (current.phase === 'connecting' || current.phase === 'live')))
       ) {
         reconcile();
         return;
@@ -234,15 +278,6 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
         return;
       }
       const id = event.type === 'snapshot' ? (event.call?.id ?? null) : event.id;
-      // A call that the start or the answer of this page made is this page's, even before the
-      // server's answer to it has come back (the event can be first).
-      if (
-        id &&
-        ((current.phase === 'starting' && event.type === 'snapshot') ||
-          (current.phase === 'ringing' && accepting.current && callIdOf(current) === id))
-      ) {
-        markCall(id);
-      }
       dispatch({ type: 'event', event, tieId, mine: id ? isMarked(id) : true });
     },
     [tieId, reconcile],
@@ -264,11 +299,17 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   // is over the server is asked what became of it.
   const ringing = phase === 'calling' || phase === 'ringing';
   const expires = ringing ? state.ringExpiresAt : null;
-  const left = useRingLeft(ringing ? id : null, expires, false, reconcile);
+  const left = useRingLeft(ringing && id ? `${id}:${round}` : null, expires, false, () =>
+    reconcile(true),
+  );
 
   // The camera and microphone: for the caller at once, for the person called after Accept.
+  // A window that only shows a call it did not start or answer opens nothing.
   const wantsMedia =
-    phase === 'starting' || phase === 'calling' || phase === 'connecting' || phase === 'live';
+    phase === 'starting' ||
+    (phase === 'calling' && state.mine) ||
+    phase === 'connecting' ||
+    phase === 'live';
   useEffect(() => {
     if (wantsMedia && camera.status === 'idle') void openCamera();
     if (!wantsMedia && camera.status !== 'idle' && camera.status !== 'closed') stopCamera();
@@ -385,8 +426,6 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     acceptedAt.current = Date.now();
     setAnswering(true);
     const call = state.id;
-    // This tab answers: a reload of it (or an event that comes first) knows the call is its own.
-    markCall(call);
     let result = await actions.accept({ id: call }).catch(() => null);
     if (!result) {
       // The answer was lost on the way: the server may have taken the call all the same.
@@ -399,38 +438,56 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     accepting.current = false;
     acceptedAt.current = Date.now();
     if (result?.ok) {
+      // This window won the call: only now is it marked as this tab's.
+      markCall(call);
       dispatch({ type: 'acceptedByMe' });
+      // What the stream said meanwhile was not believed: the server is asked once the answer is in.
+      reconcile();
       return;
     }
     accepted.current = false;
     acceptedAt.current = 0;
     setAnswering(false);
+    if (result && !result.ok && (result.error === 'ended' || result.error === 'notAllowed')) {
+      // Answered elsewhere, cancelled or over: the server says which, and the screen says the same.
+      reconcile();
+      return;
+    }
     dispatch({ type: 'over', reason: result && !result.ok ? endKindOf[result.error] : 'failed' });
   }
 
   /**
    * Hanging up stops the camera, the microphone and the room and changes the screen first, whatever
-   * the network does; the server is told after, for three seconds at most.
+   * the network does; the server is told after, for three seconds at most. A cancel that is refused
+   * because the call was answered in that instant ends the call instead.
    */
   async function hangUp() {
     if (leaving.current) return;
     const was = state.phase;
     letGo();
+    setHangingUp(true);
     dispatch({ type: 'hungUp' });
     let call = id;
-    // A start that has not said its call yet is waited for a little, then cancelled by its id.
+    let kind: 'decline' | 'cancel' | 'end' =
+      was === 'ringing' ? 'decline' : was === 'calling' || was === 'starting' ? 'cancel' : 'end';
+    if (!call && was === 'loading') {
+      // Before the first read came back: what it says is what there is to leave.
+      const read = await within(opened.current, END_LIMIT_MS);
+      if (read && read.tieId === tieId && (read.state === 'RINGING' || isMarked(read.id))) {
+        call = read.id;
+        kind = read.state === 'ACTIVE' ? 'end' : read.role === 'CALLER' ? 'cancel' : 'decline';
+      }
+    }
+    // A start that has not said its call yet is waited for a little, then cancelled by its id (a
+    // start that answers later cancels it itself).
     if (!call && was === 'starting') call = await within(startedId.current, START_WAIT_MS);
-    if (call) {
-      const act =
-        was === 'ringing'
-          ? actions.decline
-          : was === 'calling' || was === 'starting'
-            ? actions.cancel
-            : actions.end;
-      await within(
-        act({ id: call }).catch(() => null),
-        END_LIMIT_MS,
-      );
+    if (call && call !== cancelledStart.current) {
+      const send = async () => {
+        const result = await actions[kind]({ id: call }).catch(() => null);
+        if (kind === 'cancel' && result && !result.ok)
+          await actions.end({ id: call }).catch(() => null);
+      };
+      await within(send(), END_LIMIT_MS);
     }
     toChat();
   }
@@ -440,6 +497,8 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     // The person chose this window: the other device is put out of the room by the new token.
     markCall(state.id);
     dispatch({ type: 'join' });
+    // A tap of the person: the camera and the microphone open at it.
+    void openCamera(true);
   }
 
   async function sendReport(input: { reason: string; details: string; block: boolean }) {
@@ -486,35 +545,38 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     }
   })();
 
-  const notice = (() => {
-    if (
-      camera.status === 'blocked' &&
-      (phase === 'calling' || phase === 'connecting' || phase === 'live')
-    ) {
-      return { kind: 'retryMic' as const, text: t('screen.micBlocked'), label: t('screen.retry') };
-    }
-    if (camera.notice === 'micStopped' && camera.status === 'ready') {
-      return {
-        kind: 'retryMicrophone' as const,
-        text: t('screen.micStopped'),
-        label: t('screen.retry'),
-      };
-    }
-    if (soundBlocked && phase === 'live') {
-      return { kind: 'hear' as const, text: null, label: t('screen.tapToHear') };
-    }
-    if (
-      (camera.notice === 'interrupted' || camera.notice === 'noCamera') &&
-      camera.status === 'ready'
-    ) {
-      return {
-        kind: 'retryCamera' as const,
-        text: t(camera.notice === 'interrupted' ? 'screen.cameraStopped' : 'screen.noCamera'),
-        label: t('screen.retryCamera'),
-      };
-    }
-    return null;
-  })();
+  // One notice for each thing that is wrong: the microphone's never hides the camera's.
+  const notices: {
+    kind: 'retryMic' | 'retryMicrophone' | 'hear' | 'retryCamera';
+    text: string | null;
+    label: string;
+  }[] = [];
+  if (
+    camera.status === 'blocked' &&
+    (phase === 'calling' || phase === 'connecting' || phase === 'live')
+  ) {
+    notices.push({ kind: 'retryMic', text: t('screen.micBlocked'), label: t('screen.retry') });
+  }
+  if (camera.micStopped && camera.status === 'ready') {
+    notices.push({
+      kind: 'retryMicrophone',
+      text: t('screen.micStopped'),
+      label: t('screen.retry'),
+    });
+  }
+  if (soundBlocked && phase === 'live') {
+    notices.push({ kind: 'hear', text: null, label: t('screen.tapToHear') });
+  }
+  if (
+    (camera.notice === 'interrupted' || camera.notice === 'noCamera') &&
+    camera.status === 'ready'
+  ) {
+    notices.push({
+      kind: 'retryCamera',
+      text: t(camera.notice === 'interrupted' ? 'screen.cameraStopped' : 'screen.noCamera'),
+      label: t('screen.retryCamera'),
+    });
+  }
 
   function answerNotice(kind: 'retryMic' | 'retryMicrophone' | 'hear' | 'retryCamera') {
     if (kind === 'retryMic') void openCamera(true);
@@ -637,14 +699,14 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
             <span className={room.tag}>{t('screen.you')}</span>
           </div>
         </section>
-        {notice ? (
-          <output className={styles.notice}>
+        {notices.map((notice) => (
+          <output key={notice.kind} className={styles.notice}>
             {notice.text ? <span>{notice.text}</span> : null}
             <Button size="sm" variant="secondary" onDark onClick={() => answerNotice(notice.kind)}>
               {notice.label}
             </Button>
           </output>
-        ) : null}
+        ))}
       </div>
 
       {ringingHere || elsewhereHere ? null : (
@@ -691,7 +753,16 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   const over = state.phase === 'ended' ? state : null;
   return (
     <div ref={layer} className={`${room.room} ${room.immersive}`} data-phase={phase}>
-      {over ? (
+      {over && hangingUp ? (
+        <div className={styles.endedWrap}>
+          <div className={styles.ended}>
+            <p className={room.status} aria-live="polite">
+              <span className={room.spinner} aria-hidden="true" />
+              {t('screen.hangingUp')}
+            </p>
+          </div>
+        </div>
+      ) : over ? (
         <EndedCard
           kind={over.reason}
           name={otherName}

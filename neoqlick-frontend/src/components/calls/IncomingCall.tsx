@@ -64,21 +64,44 @@ export function IncomingCall({ app, locale, actions }: IncomingCallProps) {
   const [ringing, setRinging] = useState<Ringing | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** A new count of the same ring: the server still said it rings when the last one ended. */
+  const [round, setRound] = useState(0);
+  /** The count is over and the server is being asked: the ring stays until it answers. */
+  const [checking, setChecking] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const pressed = useRef(false);
   const accept = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const leftId = useId();
 
-  /** The stream said there is no call: a ring that is still shown is checked with the server. */
-  async function confirmGone() {
+  /**
+   * The count is over, or the stream said there is no call: the ring that is shown is checked with
+   * the server. While the server says it rings, it stays (a clock that is ahead, a frame that was
+   * lost); a read that fails is tried once more after a second.
+   */
+  async function confirm(again = true) {
     const shown = ringing?.id;
     if (!shown) return;
     const result = await actions.current().catch(() => null);
-    if (!result?.ok) return;
+    if (!alive.current) return;
+    if (!result?.ok) {
+      if (again) setTimeout(() => alive.current && void confirm(false), 1_000);
+      else setChecking(false);
+      return;
+    }
     const call = result.call;
-    if (!call || call.id !== shown || call.role !== 'CALLEE' || call.state !== 'RINGING') {
+    if (call && call.id === shown && call.role === 'CALLEE' && call.state === 'RINGING') {
+      setRound((count) => count + 1);
+    } else {
       setRinging((now) => (now?.id === shown ? null : now));
     }
+    setChecking(false);
   }
 
   useCallStream(
@@ -89,7 +112,7 @@ export function IncomingCall({ app, locale, actions }: IncomingCallProps) {
         if (!call) {
           // Nothing open, says a stream that may have missed something: the server is asked before a
           // ring that is still in time goes (a lost frame is not the end of a call).
-          void confirmGone();
+          void confirm();
           return;
         }
         // A call the person made, or one that is answered, is not a ring.
@@ -131,9 +154,15 @@ export function IncomingCall({ app, locale, actions }: IncomingCallProps) {
   const id = ringing?.id ?? null;
   const typing = ringing?.typing ?? false;
   // A visible countdown, in words, from the moment the ring arrived.
-  const left = useRingLeft(id, ringing?.ringExpiresAt ?? null, ringing?.fresh ?? false, () => {
-    void confirmGone();
-  });
+  const left = useRingLeft(
+    id ? `${id}:${round}` : null,
+    ringing?.ringExpiresAt ?? null,
+    ringing?.fresh ?? false,
+    () => {
+      setChecking(true);
+      void confirm();
+    },
+  );
 
   // Focus goes to Accept when the ring appears, unless the person is writing: then it is announced.
   useEffect(() => {
@@ -141,7 +170,7 @@ export function IncomingCall({ app, locale, actions }: IncomingCallProps) {
   }, [id, typing]);
 
   // Over by the clock: the server's own end is on its way, and a ring is never kept.
-  if (onCallPage || !ringing || left === 0) return null;
+  if (onCallPage || !ringing || (left === 0 && !checking)) return null;
 
   async function answer() {
     if (!ringing || pressed.current) return;
@@ -150,8 +179,6 @@ export function IncomingCall({ app, locale, actions }: IncomingCallProps) {
     setBusy(true);
     setFailed(false);
     const call = ringing;
-    // This tab answers: the call page then opens its camera without asking who is joining.
-    markCall(call.id);
     let result = await actions.accept({ id: call.id }).catch(() => null);
     if (!result) {
       // The answer was lost on the way: the server may have taken the call all the same.
@@ -161,6 +188,8 @@ export function IncomingCall({ app, locale, actions }: IncomingCallProps) {
       }
     }
     if (result?.ok) {
+      // This tab won the call: the call page then opens its camera without asking who is joining.
+      markCall(call.id);
       // A whole document: the call page keeps the policy of its own first load.
       window.location.assign(callPageHref(app, locale, ringing.tieId, ownHost));
       return;
