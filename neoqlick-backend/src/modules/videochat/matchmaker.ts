@@ -32,6 +32,8 @@ export interface Participant {
   interests?: readonly string[];
   /** Accounts talked to in the last 24 hours: people not in it meet first. */
   recent?: { has(userId: string): boolean };
+  /** The media path the page announced (`media: 'sfu'`); absent: the older relay path. */
+  media?: 'sfu';
 }
 
 /** Whether the person's filters narrow who they meet. */
@@ -64,10 +66,14 @@ export class Matchmaker {
   private readonly queue: Participant[] = [];
   /** Live calls: participant id → partner. */
   private readonly pairs = new Map<string, Participant>();
+  /** While set in the future, nobody of the SFU pool is paired (its budget or its room failed). */
+  private sfuHoldUntil = 0;
 
   /** Whether two people may be paired. */
   static compatible(a: Participant, b: Participant, now: number = Date.now()): boolean {
     if (a.id === b.id || a.userId === b.userId) return false;
+    // Two pools in one queue: a pair needs both ends on the same media path.
+    if (a.media !== b.media) return false;
     if (a.blocked.has(b.userId) || b.blocked.has(a.userId)) return false;
     const recent = (p: Participant, other: Participant) =>
       p.lastPartner?.userId === other.userId && p.lastPartner.until > now;
@@ -110,7 +116,10 @@ export class Matchmaker {
     now: number = Date.now(),
   ): JoinResult {
     this.remove(participant.id);
-    const candidates = this.queue.filter((other) => Matchmaker.compatible(participant, other, now));
+    const held = participant.media === 'sfu' && now < this.sfuHoldUntil;
+    const candidates = held
+      ? []
+      : this.queue.filter((other) => Matchmaker.compatible(participant, other, now));
     if (candidates.length === 0) {
       this.queue.push(participant);
       return { status: 'waiting' };
@@ -131,6 +140,7 @@ export class Matchmaker {
     const pairs: Array<[Participant, Participant]> = [];
     for (let i = 0; i < this.queue.length; i++) {
       const older = this.queue[i] as Participant;
+      if (older.media === 'sfu' && now < this.sfuHoldUntil) continue;
       const j = this.queue.findIndex(
         (other, index) => index > i && Matchmaker.compatible(older, other, now),
       );
@@ -152,6 +162,26 @@ export class Matchmaker {
     this.remove(b.id);
     this.pairs.set(a.id, b);
     this.pairs.set(b.id, a);
+  }
+
+  /**
+   * A pairing of the SFU pool that could not get its room or its seats is undone: both go back to
+   * the front of the queue (`older` first), as they were.
+   */
+  requeue(older: Participant, newer: Participant): void {
+    this.remove(older.id);
+    this.remove(newer.id);
+    this.queue.unshift(older, newer);
+  }
+
+  /** The SFU pool is not paired before `until` (ms). */
+  holdSfu(until: number): void {
+    this.sfuHoldUntil = until;
+  }
+
+  /** People waiting on one media path. */
+  waitingIn(media: 'sfu' | undefined): number {
+    return this.queue.filter((p) => p.media === media).length;
   }
 
   /** Everyone waiting, oldest first. */
