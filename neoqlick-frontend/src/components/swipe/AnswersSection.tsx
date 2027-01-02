@@ -16,7 +16,9 @@ import {
   emptyAnswers,
   hasMorePages,
   mergeFirstPage,
+  nextPage,
   readFailed,
+  removePerson,
   type AnswerBlock,
   type AnswersState,
 } from '@/lib/flash-answers';
@@ -59,18 +61,41 @@ export function AnswersSection({
   const [step, setStep] = useState<Step | null>(null);
   const [busy, setBusy] = useState(false);
   const [alsoBlock, setAlsoBlock] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // What went wrong with one row's step (a block, a report), shown by that row, beside its form.
+  const [rowError, setRowError] = useState<{ key: string; message: string } | null>(null);
+  // The rows whose answer was reported from here: they say so.
+  const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
+  // The control a row's step replaces hands its focus to the one that replaces it (never to the page).
+  const wanted = useRef<string[] | null>(null);
+  const top = useRef<HTMLElement>(null);
   const [, startTransition] = useTransition();
   const current = useRef(flashId);
   useEffect(() => {
     current.current = flashId;
   });
 
+  useEffect(() => {
+    const keys = wanted.current;
+    if (!keys) return;
+    for (const key of keys) {
+      const target = top.current?.querySelector<HTMLElement>(`[data-focus="${key}"]`);
+      if (target) {
+        wanted.current = null;
+        target.focus();
+        return;
+      }
+    }
+  });
+  const moveFocusTo = (...keys: string[]) => {
+    wanted.current = keys;
+  };
+
   const readFirst = useCallback(async (): Promise<boolean> => {
-    const result = await listAnswersAction(flashId, 1);
+    // A rejected call (offline, a page from before a deploy) is a failed read like any other.
+    const result = await listAnswersAction(flashId, 1).catch(() => null);
     if (current.current !== flashId) return true;
-    setState((now) => (result.ok ? mergeFirstPage(now, result.stickers) : readFailed(now)));
-    return result.ok;
+    setState((now) => (result?.ok ? mergeFirstPage(now, result.stickers) : readFailed(now)));
+    return result?.ok === true;
   }, [flashId]);
 
   // The sheet opening is the first read; then page 1 again every 15 seconds while the tab shows,
@@ -98,58 +123,71 @@ export function AnswersSection({
   }, [hidden, readFirst]);
 
   async function more(block: AnswerBlock) {
-    const page = block.pagesRead + 1;
-    const result = await listAnswersAction(flashId, page);
+    const page = nextPage(block);
+    const result = await listAnswersAction(flashId, page).catch(() => null);
     if (current.current !== flashId) return;
-    setState((now) =>
-      result.ok ? appendPage(now, block.id, page, result.stickers) : readFailed(now),
-    );
+    setState((now) => (result?.ok ? appendPage(now, block.id, result.stickers) : readFailed(now)));
+    moveFocusTo(`${block.id}:more`, `${block.id}:prompt`);
   }
 
-  function block(blockId: string, ref: string, nickname: string) {
+  /** A person is gone from the list: their rows leave, the count is read again, the focus goes up. */
+  function gone(ref: string) {
+    setState((now) => removePerson(now, ref));
+    onBlocked();
+    void readFirst();
+    moveFocusTo('title');
+  }
+
+  function block(key: string, ref: string, nickname: string) {
     if (busy) return;
     setBusy(true);
-    setError(null);
+    setRowError(null);
     startTransition(async () => {
-      const result = await blockViewerFromSheetAction(locale as never, flashId, ref);
+      const result = await blockViewerFromSheetAction(locale as never, flashId, ref).catch(
+        () => null,
+      );
       setBusy(false);
-      if (result.ok) {
+      if (result?.ok) {
         setStep(null);
         announce(tw('blocked', { name: nickname }));
-        onBlocked();
-        void readFirst();
-      } else setError(result.message);
-      void blockId;
+        gone(ref);
+      } else setRowError({ key, message: result?.message ?? t('reportError') });
     });
   }
 
-  async function report(ref: string, nickname: string, reason: string, details: string) {
-    setError(null);
+  async function report(key: string, ref: string, reason: string, details: string) {
+    setRowError(null);
     const result = await reportAnswerAction(flashId, ref, {
       reason,
       details,
       block: alsoBlock,
-    });
-    if (result.ok) {
+    }).catch(() => null);
+    if (result?.ok) {
       setStep(null);
-      setAlsoBlock(false);
       announce(t('reported'));
       if (alsoBlock) {
-        onBlocked();
-        void readFirst();
+        setAlsoBlock(false);
+        gone(ref);
+      } else {
+        setAlsoBlock(false);
+        setReported((now) => new Set(now).add(key));
+        moveFocusTo(`${key}:more`);
       }
       return;
     }
-    setError(result.why === 'tooMany' ? t('reportTooMany') : t('reportError'));
-    void nickname;
+    setRowError({
+      key,
+      message:
+        result && !result.ok && result.why === 'tooMany' ? t('reportTooMany') : t('reportError'),
+    });
   }
 
   // Nothing at all for a Flash with no poll, question or slider (and nothing while the first read is out).
   if (!state.loaded) return null;
   if (state.failed) {
     return (
-      <section className={styles.section} aria-labelledby="flash-answers-title">
-        <h3 id="flash-answers-title" className={styles.title}>
+      <section ref={top} className={styles.section} aria-labelledby="flash-answers-title">
+        <h3 id="flash-answers-title" className={styles.title} tabIndex={-1} data-focus="title">
           {t('title')}
         </h3>
         <p className={styles.error} role="alert">
@@ -161,20 +199,15 @@ export function AnswersSection({
   if (state.blocks.length === 0) return null;
 
   return (
-    <section className={styles.section} aria-labelledby="flash-answers-title">
-      <h3 id="flash-answers-title" className={styles.title}>
+    <section ref={top} className={styles.section} aria-labelledby="flash-answers-title">
+      <h3 id="flash-answers-title" className={styles.title} tabIndex={-1} data-focus="title">
         {t('title')}
       </h3>
       {state.refreshFailed ? <output className={styles.note}>{t('loadError')}</output> : null}
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
       {state.blocks.map((one) => (
         <fieldset key={one.id} className={styles.block}>
           <legend className="visually-hidden">{one.prompt}</legend>
-          <p className={styles.prompt}>
+          <p className={styles.prompt} tabIndex={-1} data-focus={`${one.id}:prompt`}>
             {one.type === 'SLIDER' && one.emoji ? (
               <span aria-hidden="true">{one.emoji} </span>
             ) : null}
@@ -196,6 +229,9 @@ export function AnswersSection({
                   <div className={styles.who}>
                     <span className={styles.name}>@{item.nickname}</span>
                     <span className={styles.said}>{said}</span>
+                    {reported.has(key) ? (
+                      <span className={styles.note}>{t('reported')}</span>
+                    ) : null}
                   </div>
                   {step?.key === key ? null : (
                     <Button
@@ -204,9 +240,11 @@ export function AnswersSection({
                       onDark
                       aria-label={t('rowMore', { name: item.nickname })}
                       aria-expanded="false"
+                      data-focus={`${key}:more`}
                       onClick={() => {
-                        setError(null);
+                        setRowError(null);
                         setStep({ key, kind: 'menu' });
+                        moveFocusTo(`${key}:block`);
                       }}
                     >
                       <Icon name="more" size="lg" />
@@ -219,11 +257,15 @@ export function AnswersSection({
                         size="sm"
                         onDark
                         aria-label={tw('blockLabel', { name: item.nickname })}
-                        onClick={() => setStep({ key, kind: 'block' })}
+                        data-focus={`${key}:block`}
+                        onClick={() => {
+                          setStep({ key, kind: 'block' });
+                          moveFocusTo(`${key}:yes`);
+                        }}
                       >
                         {tw('block')}
                       </Button>
-                      {one.type === 'QUESTION' ? (
+                      {one.type === 'QUESTION' && !reported.has(key) ? (
                         <Button
                           variant="secondary"
                           size="sm"
@@ -232,12 +274,21 @@ export function AnswersSection({
                           onClick={() => {
                             setAlsoBlock(false);
                             setStep({ key, kind: 'report' });
+                            moveFocusTo(`${key}:alsoBlock`);
                           }}
                         >
                           {t('report')}
                         </Button>
                       ) : null}
-                      <Button variant="secondary" size="sm" onDark onClick={() => setStep(null)}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onDark
+                        onClick={() => {
+                          setStep(null);
+                          moveFocusTo(`${key}:more`);
+                        }}
+                      >
                         {tw('cancel')}
                       </Button>
                     </div>
@@ -249,7 +300,8 @@ export function AnswersSection({
                         <Button
                           variant="danger"
                           disabled={busy}
-                          onClick={() => block(one.id, item.ref, item.nickname)}
+                          data-focus={`${key}:yes`}
+                          onClick={() => block(key, item.ref, item.nickname)}
                         >
                           {busy ? tw('blocking') : tw('blockYes')}
                         </Button>
@@ -258,11 +310,19 @@ export function AnswersSection({
                           size="sm"
                           onDark
                           disabled={busy}
-                          onClick={() => setStep(null)}
+                          onClick={() => {
+                            setStep(null);
+                            moveFocusTo(`${key}:more`);
+                          }}
                         >
                           {tw('cancel')}
                         </Button>
                       </div>
+                      {rowError?.key === key ? (
+                        <p className={styles.error} role="alert">
+                          {rowError.message}
+                        </p>
+                      ) : null}
                     </div>
                   ) : null}
                   {step?.key === key && step.kind === 'report' ? (
@@ -270,17 +330,24 @@ export function AnswersSection({
                       <ChoiceRow
                         kind="checkbox"
                         name="alsoBlock"
+                        data-focus={`${key}:alsoBlock`}
                         checked={alsoBlock}
                         onChange={(event) => setAlsoBlock(event.target.checked)}
                         label={t('alsoBlock', { name: item.nickname })}
                       />
                       <ReportForm
                         reasons={REASONS}
-                        onSend={(reason, details) =>
-                          report(item.ref, item.nickname, reason, details)
-                        }
-                        onCancel={() => setStep(null)}
+                        onSend={(reason, details) => report(key, item.ref, reason, details)}
+                        onCancel={() => {
+                          setStep(null);
+                          moveFocusTo(`${key}:more`);
+                        }}
                       />
+                      {rowError?.key === key ? (
+                        <p className={styles.stepError} role="alert">
+                          {rowError.message}
+                        </p>
+                      ) : null}
                     </div>
                   ) : null}
                 </li>
@@ -294,6 +361,7 @@ export function AnswersSection({
                 size="sm"
                 onDark
                 aria-label={t('moreLabel', { prompt: one.prompt })}
+                data-focus={`${one.id}:more`}
                 onClick={() => void more(one)}
               >
                 {t('more')}

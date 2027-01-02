@@ -5,15 +5,18 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
   type FocusEvent,
   type KeyboardEvent,
+  type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { answerStickerAction, withdrawAnswerAction } from '@/app/[locale]/swipe/flash/[id]/actions';
+import { ANSWER_MAX } from '@/lib/flash-composer/limits';
 import {
-  ANSWER_MAX,
   cleanAnswerText,
   holdsViewer,
   initialStickerState,
@@ -24,8 +27,9 @@ import {
   type StickerState,
   type ViewSticker,
 } from '@/lib/flash-stickers';
+import { useVisibleBox } from './composer/useVisibleBox';
 import { placementStyle } from './stickers/placement';
-import styles from './stickers/Sticker.module.css';
+import look from './stickers/Sticker.module.css';
 
 /** The counter of an answer shows only when this few characters are left. */
 const COUNTER_AT = 40;
@@ -35,7 +39,7 @@ type Asking = Exclude<ViewSticker, { type: 'MENTION' }>;
 type LayerProps = {
   flashId: string;
   stickers: readonly ViewSticker[];
-  /** The author's name, for the notice and the mention. */
+  /** The author's name, for the mention. */
   authorName: string;
   /** The chat with the author, for the mentioned person. */
   chatHref: (matchId: string) => string;
@@ -45,7 +49,53 @@ type LayerProps = {
   onGone: () => void;
   /** What the live region says. */
   announce: (text: string) => void;
+  /** What the viewer kept of the stickers of this Flash that were answered, by sticker. */
+  outcomes: Readonly<Record<string, StickerState>>;
+  /** A sticker was answered (or taken back): the viewer keeps it, so leaving and coming back shows it. */
+  onOutcome: (flashId: string, stickerId: string, state: StickerState) => void;
 };
+
+/** Whether the focus that just came to this element is a keyboard's. */
+function keyboardFocus(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Keeps a sticker inside its frame: a sticker dragged to an edge, or a mention that is wider than
+ * what is left, is shifted back by the few pixels it sticks out. Measured in the screen's pixels
+ * and applied as the `translate` property, which acts before the sticker's own turn and scale.
+ */
+function useKeepInside(ref: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const item = ref.current;
+    const frame = item?.parentElement;
+    if (!item || !frame) return undefined;
+    const fit = () => {
+      item.style.translate = '0px 0px';
+      const a = item.getBoundingClientRect();
+      const b = frame.getBoundingClientRect();
+      if (!a.width || !b.width) return;
+      const shift = (lo: number, hi: number, flo: number, fhi: number) =>
+        hi - lo > fhi - flo
+          ? (flo + fhi) / 2 - (lo + hi) / 2
+          : lo < flo
+            ? flo - lo
+            : hi > fhi
+              ? fhi - hi
+              : 0;
+      const x = shift(a.left, a.right, b.left, b.right);
+      const y = shift(a.top, a.bottom, b.top, b.bottom);
+      item.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  });
+}
 
 /**
  * The interactive stickers over the picture of a Flash, as the API sent them to this viewer. The
@@ -60,12 +110,19 @@ export function FlashStickers({
   onHold,
   onGone,
   announce,
+  outcomes,
+  onOutcome,
 }: LayerProps) {
   const t = useTranslations('Swipe.flash.stickers');
   const noticeId = useId();
   const asking = stickers.filter((sticker): sticker is Asking => sticker.type !== 'MENTION');
   const [answered, setAnswered] = useState<ReadonlySet<string>>(
-    () => new Set(asking.filter((sticker) => sticker.myAnswer).map((sticker) => sticker.id)),
+    () =>
+      new Set(
+        asking
+          .filter((sticker) => outcomes[sticker.id] || sticker.myAnswer)
+          .map((sticker) => sticker.id),
+      ),
   );
   const [holding, setHolding] = useState<ReadonlySet<string>>(new Set());
   const held = holding.size > 0;
@@ -99,35 +156,58 @@ export function FlashStickers({
   // Said once, next to the stickers, until the first answer is given.
   const showNotice = asking.length > 0 && answered.size === 0;
   return (
-    <div className={styles.layer}>
+    <div className={look.layer}>
       {showNotice ? (
-        <p id={noticeId} className={styles.notice}>
+        <p id={noticeId} className={look.notice}>
           {t('notice', { name: authorName })}
         </p>
       ) : null}
-      {stickers.map((sticker) => (
-        <div key={sticker.id} className={styles.item} style={placementStyle(sticker)}>
-          {sticker.type === 'MENTION' ? (
+      {stickers.map((sticker) =>
+        sticker.type === 'MENTION' ? (
+          <Placed key={sticker.id} sticker={sticker}>
             <a
-              className={styles.mention}
+              className={look.mention}
               href={chatHref(sticker.matchId)}
               aria-label={t('mentionedLabel', { name: `@${authorName}` })}
             >
               {t('mentioned', { name: `@${authorName}` })}
             </a>
-          ) : (
-            <AskingSticker
-              flashId={flashId}
-              sticker={sticker}
-              noticeId={showNotice ? noticeId : undefined}
-              onAnswered={onAnswered}
-              onHolding={onHolding}
-              onGone={onGone}
-              announce={announce}
-            />
-          )}
-        </div>
-      ))}
+          </Placed>
+        ) : (
+          <AskingSticker
+            key={sticker.id}
+            flashId={flashId}
+            sticker={sticker}
+            saved={outcomes[sticker.id]}
+            noticeId={showNotice ? noticeId : undefined}
+            onAnswered={onAnswered}
+            onHolding={onHolding}
+            onOutcome={onOutcome}
+            onGone={onGone}
+            announce={announce}
+          />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** A sticker at its place in the frame, turned and scaled, and kept inside the frame. */
+function Placed({
+  sticker,
+  open = false,
+  children,
+}: {
+  sticker: ViewSticker;
+  /** The answer box is open: the sticker leaves its place (see `AskingSticker`). */
+  open?: boolean;
+  children: React.ReactNode;
+}) {
+  const item = useRef<HTMLDivElement>(null);
+  useKeepInside(item);
+  return (
+    <div ref={item} className={look.item} style={placementStyle(sticker)} hidden={open}>
+      {children}
     </div>
   );
 }
@@ -135,9 +215,11 @@ export function FlashStickers({
 type StickerProps = {
   flashId: string;
   sticker: Asking;
+  saved: StickerState | undefined;
   noticeId: string | undefined;
   onAnswered: (id: string) => void;
   onHolding: (id: string, on: boolean) => void;
+  onOutcome: (flashId: string, stickerId: string, state: StickerState) => void;
   onGone: () => void;
   announce: (text: string) => void;
 };
@@ -146,29 +228,40 @@ type StickerProps = {
 function AskingSticker({
   flashId,
   sticker,
+  saved,
   noticeId,
   onAnswered,
   onHolding,
+  onOutcome,
   onGone,
   announce,
 }: StickerProps) {
   const t = useTranslations('Swipe.flash.stickers');
   const promptId = useId();
   const group = useRef<HTMLDivElement>(null);
-  const [state, dispatch] = useReducer(reduceSticker, sticker, initialStickerState);
+  const [state, dispatch] = useReducer(
+    reduceSticker,
+    sticker,
+    (first) => saved ?? initialStickerState(first),
+  );
   const [touch, setTouch] = useState({ pointerDown: false, focusInside: false });
-  const stateRef = useRef<StickerState>(state);
   // Focus goes back into the sticker after a result or Cancel, only if it was in it.
   const refocus = useRef(false);
-  useEffect(() => {
-    stateRef.current = state;
-  });
+  const box = useVisibleBox();
+  // Where an open answer box is drawn: the viewer's own root (the page behind it is inert, so the
+  // body would not do), found when the box opens.
+  const [host, setHost] = useState<Element | null>(null);
 
   const engaged = holdsViewer(state, touch);
   useEffect(() => {
     onHolding(sticker.id, engaged);
     return () => onHolding(sticker.id, false);
   }, [engaged, onHolding, sticker.id]);
+
+  // What was answered is kept by the viewer, by Flash and sticker.
+  useEffect(() => {
+    if (state.phase === 'answered') onOutcome(flashId, sticker.id, state);
+  }, [state, onOutcome, flashId, sticker.id]);
 
   // A press that began on the sticker ends wherever it is lifted.
   function pressed() {
@@ -182,19 +275,16 @@ function AskingSticker({
     window.addEventListener('pointercancel', release);
   }
 
+  // Only a keyboard's focus on a control holds the Flash, and each new focus decides it again: a
+  // text field always matches `:focus-visible`, so the box that was just closed must not leave its
+  // hold on the button the focus goes back to.
   function focused(event: FocusEvent<HTMLDivElement>) {
-    // Only a keyboard's focus holds the Flash: a tap's leaves it to the press and the answer.
-    let keyboard = true;
-    try {
-      keyboard = (event.target as HTMLElement).matches(':focus-visible');
-    } catch {
-      keyboard = true;
-    }
-    if (keyboard) setTouch((now) => ({ ...now, focusInside: true }));
+    const keyboard = keyboardFocus(event.target as Element);
+    setTouch((now) => (now.focusInside === keyboard ? now : { ...now, focusInside: keyboard }));
   }
   function blurred(event: FocusEvent<HTMLDivElement>) {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setTouch((now) => ({ ...now, focusInside: false }));
+      setTouch((now) => (now.focusInside ? { ...now, focusInside: false } : now));
     }
   }
 
@@ -221,6 +311,10 @@ function AskingSticker({
   const error = state.phase === 'idle' || state.phase === 'drafting' ? state.error : null;
   const text = state.phase === 'drafting' || state.phase === 'sending' ? state.text : '';
   const value = state.phase === 'drafting' || state.phase === 'sending' ? state.value : 50;
+  const shownValue =
+    state.phase === 'answered' && state.answer && 'choice' in state.answer
+      ? state.answer.choice
+      : value;
 
   /** What the live region says about an answer that was taken: what the API gave, nothing more. */
   function spoken(results: StickerResults, mine: StickerAnswer): string {
@@ -236,7 +330,10 @@ function AskingSticker({
   async function send(input: { choice: number } | { text: string }, draftText: string, at: number) {
     refocus.current = group.current?.contains(document.activeElement) ?? false;
     dispatch({ t: 'send', text: draftText, value: at });
-    const result = await answerStickerAction(flashId, sticker.id, input);
+    // A rejected call (offline, a page from before a deploy) is a failure like any other.
+    const result = await answerStickerAction(flashId, sticker.id, input).catch(
+      () => ({ ok: false, why: 'failed' }) as const,
+    );
     if (result.ok) {
       dispatch({ t: 'sent', answer: result.myAnswer, results: result.results });
       onAnswered(sticker.id);
@@ -264,11 +361,14 @@ function AskingSticker({
 
   async function withdraw() {
     refocus.current = true;
-    if (await withdrawAnswerAction(flashId, sticker.id)) {
+    dispatch({ t: 'withdrawStart' });
+    const done = await withdrawAnswerAction(flashId, sticker.id).catch(() => false);
+    if (done) {
       dispatch({ t: 'withdrawn' });
       announce(t('withdrawn'));
     } else {
-      announce(t('errors.failed'));
+      dispatch({ t: 'withdrawFailed' });
+      announce(t('withdrawFailed'));
     }
   }
 
@@ -292,7 +392,7 @@ function AskingSticker({
 
   // The handlers only watch what happens in the controls inside (a press, the focus): the group
   // itself is not a control, it is named by its prompt.
-  return (
+  const card = (
     <>
       {/* oxlint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/prefer-tag-over-role */}
       <div
@@ -302,18 +402,18 @@ function AskingSticker({
         data-sticker={sticker.type}
         aria-labelledby={promptId}
         aria-describedby={answered ? undefined : noticeId}
-        className={styles.card}
+        className={boxOpen ? `${look.card} ${look.openCard}` : look.card}
         onPointerDown={pressed}
         onFocus={focused}
         onBlur={blurred}
       >
         {/* oxlint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/prefer-tag-over-role */}
-        <p id={promptId} className={styles.prompt}>
+        <p id={promptId} className={look.prompt}>
           {sticker.prompt}
         </p>
 
         {sticker.type === 'POLL' ? (
-          <div className={styles.options}>
+          <div className={look.options}>
             {sticker.options.map((option, index) => {
               const chosen =
                 state.phase === 'answered' && state.answer && 'choice' in state.answer
@@ -325,7 +425,7 @@ function AskingSticker({
                 <button
                   key={index}
                   type="button"
-                  className={styles.option}
+                  className={look.option}
                   data-first={index === 0 ? '' : undefined}
                   data-chosen={chosen ? 'true' : undefined}
                   aria-pressed={answered ? chosen : undefined}
@@ -333,12 +433,12 @@ function AskingSticker({
                   onClick={() => void send({ choice: index }, '', 50)}
                 >
                   {percent !== null ? (
-                    <span className={styles.share} style={{ width: `${percent}%` }} />
+                    <span className={look.share} style={{ width: `${percent}%` }} />
                   ) : null}
-                  <span className={styles.optionText}>
+                  <span className={look.optionText}>
                     <span>{option}</span>
                     {percent !== null ? (
-                      <span className={styles.percent}>{t('percent', { percent })}</span>
+                      <span className={look.percent}>{t('percent', { percent })}</span>
                     ) : null}
                   </span>
                 </button>
@@ -351,7 +451,7 @@ function AskingSticker({
           state.phase === 'drafting' || state.phase === 'sending' ? (
             <>
               <textarea
-                className={styles.answerBox}
+                className={look.answerBox}
                 value={text}
                 rows={3}
                 data-first=""
@@ -375,7 +475,7 @@ function AskingSticker({
                 }}
               />
               {ANSWER_MAX - Array.from(text).length <= COUNTER_AT ? (
-                <p className={styles.counter}>
+                <p className={look.counter}>
                   {t('remaining', { count: ANSWER_MAX - Array.from(text).length })}
                 </p>
               ) : null}
@@ -383,9 +483,12 @@ function AskingSticker({
           ) : state.phase === 'idle' ? (
             <button
               type="button"
-              className={styles.box}
+              className={look.box}
               data-first=""
-              onClick={() => dispatch({ t: 'draft', text: '' })}
+              onClick={(event) => {
+                setHost(event.currentTarget.closest('[data-phase]') ?? document.body);
+                dispatch({ t: 'draft', text: '' });
+              }}
             >
               {t('open')}
             </button>
@@ -393,31 +496,22 @@ function AskingSticker({
         ) : null}
 
         {sticker.type === 'SLIDER' ? (
-          <span className={styles.sliderWrap}>
-            <span className={styles.track} />
-            <span
-              className={styles.thumb}
-              style={{
-                left: `${state.phase === 'answered' && state.answer && 'choice' in state.answer ? state.answer.choice : value}%`,
-              }}
-            >
+          <span className={look.sliderWrap}>
+            <span className={look.track} />
+            <span className={look.thumb} style={{ left: `${shownValue}%` }}>
               {sticker.emoji}
             </span>
             <input
               type="range"
-              className={styles.range}
+              className={look.range}
               min={0}
               max={100}
               step={1}
               data-first=""
-              value={
-                state.phase === 'answered' && state.answer && 'choice' in state.answer
-                  ? state.answer.choice
-                  : value
-              }
+              value={shownValue}
               disabled={answered || sending}
               aria-label={t('sliderLabel', { prompt: sticker.prompt })}
-              aria-valuetext={t('sliderValue', { value })}
+              aria-valuetext={t('sliderValue', { value: shownValue })}
               onChange={(event) => dispatch({ t: 'draft', value: Number(event.target.value) })}
             />
           </span>
@@ -425,10 +519,10 @@ function AskingSticker({
 
         {(sticker.type === 'QUESTION' || sticker.type === 'SLIDER') &&
         (state.phase === 'drafting' || state.phase === 'sending') ? (
-          <div className={styles.actions}>
+          <div className={look.actions}>
             <button
               type="button"
-              className={styles.action}
+              className={look.action}
               data-primary="true"
               disabled={sending || (sticker.type === 'QUESTION' && text.trim() === '')}
               onClick={() =>
@@ -439,13 +533,13 @@ function AskingSticker({
             >
               {sending ? t('sending') : t('send')}
             </button>
-            <button type="button" className={styles.action} disabled={sending} onClick={cancel}>
+            <button type="button" className={look.action} disabled={sending} onClick={cancel}>
               {t('cancel')}
             </button>
           </div>
         ) : null}
 
-        {state.phase === 'answered' ? (
+        {state.phase === 'answered' || state.phase === 'withdrawing' ? (
           <AnsweredLines
             sticker={sticker}
             state={state}
@@ -454,12 +548,31 @@ function AskingSticker({
           />
         ) : null}
         {error !== null && errorText(error) ? (
-          <p className={styles.error} role="alert">
+          <p className={look.error} role="alert">
             {errorText(error)}
           </p>
         ) : null}
       </div>
     </>
+  );
+
+  // An open answer box leaves the sticker's place, size and turn: it is drawn upright, at full
+  // size, in the part of the screen the keyboard leaves, so its Send is never outside the frame or
+  // under the keyboard. The sticker itself waits, hidden, where it was.
+  return (
+    <Placed sticker={sticker} open={boxOpen}>
+      {boxOpen && host
+        ? createPortal(
+            <div
+              className={look.openLayer}
+              style={box ? { top: box.top, height: box.height, bottom: 'auto' } : undefined}
+            >
+              <div className={look.openFrame}>{card}</div>
+            </div>,
+            host,
+          )
+        : card}
+    </Placed>
   );
 }
 
@@ -471,18 +584,24 @@ function AnsweredLines({
   onWithdraw,
 }: {
   sticker: Asking;
-  state: Extract<StickerState, { phase: 'answered' }>;
+  state: Extract<StickerState, { phase: 'answered' | 'withdrawing' }>;
   note: string | null;
   onWithdraw: () => void;
 }) {
   const t = useTranslations('Swipe.flash.stickers');
-  if (note) return <p className={styles.status}>{note}</p>;
+  if (state.phase === 'withdrawing') return <p className={look.status}>{t('sending')}</p>;
+  if (note) return <p className={look.status}>{note}</p>;
   if (sticker.type === 'QUESTION') {
     return (
       <>
-        <p className={styles.status}>{t('answerSent')}</p>
-        <div className={styles.actions}>
-          <button type="button" className={styles.action} onClick={onWithdraw}>
+        <p className={look.status}>{t('answerSent')}</p>
+        {state.withdrawFailed ? (
+          <p className={look.error} role="alert">
+            {t('withdrawFailed')}
+          </p>
+        ) : null}
+        <div className={look.actions}>
+          <button type="button" className={look.action} onClick={onWithdraw}>
             {t('withdraw')}
           </button>
         </div>
@@ -490,9 +609,9 @@ function AnsweredLines({
     );
   }
   if (state.results && 'average' in state.results) {
-    return <p className={styles.status}>{t('average', { average: state.results.average })}</p>;
+    return <p className={look.status}>{t('average', { average: state.results.average })}</p>;
   }
   // A poll with its result shows it on the options; until then, and for a slider, "Thanks".
   if (state.results && 'percent' in state.results) return null;
-  return <p className={styles.status}>{t('thanks')}</p>;
+  return <p className={look.status}>{t('thanks')}</p>;
 }

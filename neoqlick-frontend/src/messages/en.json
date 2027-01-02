@@ -2476,7 +2476,7 @@
         "stickersInvalid": "Something in your stickers isn’t valid.",
         "textsInvalid": "A text is too long, or there are too many.",
         "altTextInvalid": "The description can be up to 200 characters and can’t have line breaks.",
-        "contactSharing": "A Flash can’t include a phone number, link, handle or the name of another app. Change your text or description and try again.",
+        "contactSharing": "A Flash can’t include a phone number, link, handle or the name of another app, in its text, a sticker or its description. Change it and try again.",
         "mentionInvalid": "You can’t mention one of those people any more. Remove the mention and share again."
       },
       "mine": {
@@ -2635,11 +2635,9 @@
         "waitAMinute": "Too many attempts. Wait a minute and try again."
       },
       "stickers": {
-        "notice": "{name} will see that you answered",
+        "notice": "{name} will see your answer",
         "thanks": "Thanks",
         "answerSent": "Answer sent",
-        "yourChoice": "Your answer: {choice}",
-        "yourValue": "Your answer: {value} of 100",
         "open": "Answer",
         "boxLabel": "Your answer to “{prompt}”",
         "remaining": "{count} left",
@@ -2652,6 +2650,7 @@
         "percent": "{percent} %",
         "withdraw": "Withdraw answer",
         "withdrawn": "Answer withdrawn. This question can’t be answered again.",
+        "withdrawFailed": "Couldn’t withdraw your answer. Try again.",
         "already": "You already answered this.",
         "errors": {
           "failed": "Couldn’t send your answer. Try again.",

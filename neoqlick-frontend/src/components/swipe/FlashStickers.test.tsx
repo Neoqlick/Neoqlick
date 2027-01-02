@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, useCallback, useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => (await import('./composer/test-support')).intlMock);
@@ -9,7 +9,7 @@ vi.mock('@/app/[locale]/swipe/flash/[id]/actions', () => ({
   withdrawAnswerAction: actions.withdraw,
 }));
 
-import { parseViewStickers } from '@/lib/flash-stickers';
+import { parseViewStickers, type StickerState } from '@/lib/flash-stickers';
 import { click, mounted } from './composer/test-support';
 import { FlashStickers } from './FlashStickers';
 
@@ -32,21 +32,48 @@ const spies = {
   said: vi.fn(),
 };
 
-async function show(raw: object[]) {
-  await act(async () =>
-    state.root.render(
-      <FlashStickers
-        flashId="f1"
-        stickers={parseViewStickers(raw)}
-        authorName="Ana"
-        chatHref={(id) => `/chat/${id}`}
-        onHold={spies.hold}
-        onGone={spies.gone}
-        announce={spies.said}
-      />,
-    ),
+/*
+ * What the viewer does around the layer: it keeps the outcomes by Flash and sticker, it can take the
+ * layer away and bring it back (Next, then Back), and its root is the element an open box is drawn in.
+ */
+const viewer = { show: (_shown: boolean) => {} };
+const setShown = (shown: boolean) => viewer.show(shown);
+function Viewer({ raw }: { raw: object[] }) {
+  const [shown, show] = useState(true);
+  const [outcomes, setOutcomes] = useState<Record<string, StickerState>>({});
+  useEffect(() => {
+    viewer.show = show;
+  }, []);
+  const keep = useCallback(
+    (_flashId: string, stickerId: string, outcome: StickerState) =>
+      setOutcomes((now) => (now[stickerId] === outcome ? now : { ...now, [stickerId]: outcome })),
+    [],
+  );
+  return (
+    <div data-phase="playing">
+      {shown ? (
+        <FlashStickers
+          flashId="f1"
+          stickers={parseViewStickers(raw)}
+          authorName="Ana"
+          chatHref={(id) => `/chat/${id}`}
+          onHold={spies.hold}
+          onGone={spies.gone}
+          announce={spies.said}
+          outcomes={outcomes}
+          onOutcome={keep}
+        />
+      ) : null}
+    </div>
   );
 }
+
+async function show(raw: object[]) {
+  await act(async () => state.root.render(<Viewer raw={raw} />));
+}
+const offline = async () => {
+  throw new Error('Failed to fetch');
+};
 const T = (name: string) => `Swipe.flash.stickers.${name}`;
 const button = (text: string) =>
   [...state.container.querySelectorAll<HTMLElement>('button')].find((one) =>
@@ -152,6 +179,81 @@ describe('a poll', () => {
   });
 });
 
+describe('a call that is rejected (offline, a page from before a deploy)', () => {
+  it('is a failure for a poll: it says so, holds nothing and can be tapped again', async () => {
+    actions.answer.mockImplementationOnce(offline);
+    await show([poll]);
+    await click(button('Tea'));
+    expect(state.container.querySelector('[role="alert"]')!.textContent).toBe(T('errors.failed'));
+    expect(state.container.textContent).not.toContain(T('sending'));
+    expect(lastHold()).toBe(false);
+    expect(button('Tea').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('keeps a question’s box, its text and the hold, and can send again', async () => {
+    actions.answer.mockImplementationOnce(offline);
+    await show([question]);
+    await click(button(T('open')));
+    await typeInto(state.container.querySelector('textarea')!, 'hello');
+    await click(button(T('send')));
+    expect(state.container.querySelector('textarea')!.value).toBe('hello');
+    expect(state.container.querySelector('[role="alert"]')!.textContent).toBe(T('errors.failed'));
+    expect(button(T('send')).hasAttribute('disabled')).toBe(false);
+    expect(lastHold()).toBe(true);
+  });
+
+  it('keeps the answer and says the withdrawal failed, visibly, and can try again', async () => {
+    actions.answer.mockResolvedValue({ ok: true, myAnswer: { text: 'hi' }, results: null });
+    actions.withdraw.mockImplementationOnce(offline).mockResolvedValueOnce(true);
+    await show([question]);
+    await click(button(T('open')));
+    await typeInto(state.container.querySelector('textarea')!, 'hi');
+    await click(button(T('send')));
+    await click(button(T('withdraw')));
+    expect(state.container.querySelector('[role="alert"]')!.textContent).toBe(T('withdrawFailed'));
+    expect(button(T('withdraw')).hasAttribute('disabled')).toBe(false);
+    await click(button(T('withdraw')));
+    expect(state.container.textContent).toContain(T('withdrawn'));
+  });
+});
+
+describe('what the viewer keeps of an answer', () => {
+  it('shows a poll answered, with its result, after the next Flash and Back', async () => {
+    actions.answer.mockResolvedValue({
+      ok: true,
+      myAnswer: { choice: 1 },
+      results: { percent: [20, 80] },
+    });
+    await show([poll]);
+    await click(button('Coffee'));
+    await act(async () => setShown(false));
+    expect(state.container.querySelector('[data-sticker]')).toBeNull();
+    await act(async () => setShown(true));
+    expect(button('Coffee').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Coffee').hasAttribute('disabled')).toBe(true);
+    expect(state.container.textContent).toContain('"percent":80');
+    expect(state.container.textContent).not.toContain(T('notice'));
+    expect(actions.answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a question’s answer with its Withdraw, and the withdrawal too', async () => {
+    actions.answer.mockResolvedValue({ ok: true, myAnswer: { text: 'hi' }, results: null });
+    actions.withdraw.mockResolvedValue(true);
+    await show([question]);
+    await click(button(T('open')));
+    await typeInto(state.container.querySelector('textarea')!, 'hi');
+    await click(button(T('send')));
+    await act(async () => setShown(false));
+    await act(async () => setShown(true));
+    expect(state.container.textContent).toContain(T('answerSent'));
+    await click(button(T('withdraw')));
+    await act(async () => setShown(false));
+    await act(async () => setShown(true));
+    expect(state.container.textContent).toContain(T('withdrawn'));
+    expect(state.container.querySelector('button')).toBeNull();
+  });
+});
+
 describe('a question', () => {
   const open = async () => {
     await show([question]);
@@ -209,13 +311,85 @@ describe('a question', () => {
     expect(outer).not.toHaveBeenCalled();
     expect(state.container.querySelector('textarea')).toBeNull();
     expect(actions.answer).not.toHaveBeenCalled();
-    // The keyboard person is put back on the sticker, which still holds the Flash while focused.
+    // The keyboard person is put back on the sticker.
     expect(state.container.contains(document.activeElement)).toBe(true);
-    await act(async () => (document.activeElement as HTMLElement).blur());
-    expect(lastHold()).toBe(false);
     await click(button(T('open')));
     await click(button(T('cancel')));
     expect(state.container.querySelector('textarea')).toBeNull();
+  });
+
+  it('lets the timer go on after Cancel by touch: the box’s own focus does not stay as a hold', async () => {
+    // A text field always matches :focus-visible; a button touched does not.
+    const matches = Element.prototype.matches;
+    const spy = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? this instanceof HTMLTextAreaElement
+        : matches.call(this, selector);
+    });
+    try {
+      const box = await open();
+      await typeInto(box, 'draft');
+      expect(lastHold()).toBe(true);
+      await click(button(T('cancel')));
+      expect(state.container.querySelector('textarea')).toBeNull();
+      expect(lastHold()).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('holds while a keyboard focus is on its button, and lets go when the focus leaves', async () => {
+    const matches = Element.prototype.matches;
+    const spy = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible' ? true : matches.call(this, selector);
+    });
+    try {
+      await show([question]);
+      await act(async () => button(T('open')).focus());
+      expect(lastHold()).toBe(true);
+      await act(async () => button(T('open')).blur());
+      expect(lastHold()).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('is drawn upright and full size in the viewer’s root, inside what the keyboard leaves', async () => {
+    const viewport = {
+      height: 300,
+      offsetTop: 40,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true });
+    try {
+      await show([{ ...question, scale: 0.4, rotation: 0.05, x: 0.9, y: 0.9 }]);
+      const sticker = state.container.querySelector<HTMLElement>('[data-sticker]')!;
+      expect(sticker.closest<HTMLElement>('[style*="rotate"]')).not.toBeNull();
+      await click(button(T('open')));
+      const open = state.container
+        .querySelector('textarea')!
+        .closest<HTMLElement>('[data-sticker]')!;
+      expect(open.closest('[style*="rotate"]')).toBeNull();
+      expect(open.closest('[data-phase]')).not.toBeNull();
+      const layer = open.parentElement!.parentElement!;
+      expect(layer.style.top).toBe('40px');
+      expect(layer.style.height).toBe('300px');
+      // Nothing of the sticker stays in its place while the box is open.
+      expect(state.container.querySelectorAll('[data-sticker]')).toHaveLength(1);
+      await click(button(T('cancel')));
+      expect(
+        state.container.querySelector('[data-sticker]')!.closest('[style*="rotate"]'),
+      ).not.toBeNull();
+    } finally {
+      Reflect.deleteProperty(window, 'visualViewport');
+    }
   });
 });
 
@@ -240,6 +414,13 @@ describe('a slider', () => {
     expect(state.container.querySelector<HTMLInputElement>('input[type="range"]')!.disabled).toBe(
       true,
     );
+  });
+
+  it('says the answered value, not a draft, to a screen reader once answered', async () => {
+    await show([{ ...slider, myAnswer: { choice: 30 }, results: { average: 50 } }]);
+    const range = state.container.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(range.getAttribute('aria-valuetext')).toBe(`${T('sliderValue')} {"value":30}`);
+    expect(range.value).toBe('30');
   });
 });
 
@@ -266,8 +447,31 @@ describe('changing one’s mind about a question', () => {
     await typeInto(state.container.querySelector('textarea')!, 'hi');
     await click(button(T('send')));
     await click(button(T('withdraw')));
-    expect(spies.said).toHaveBeenLastCalledWith(T('errors.failed'));
+    expect(spies.said).toHaveBeenLastCalledWith(T('withdrawFailed'));
     expect(button(T('withdraw'))).toBeTruthy();
+  });
+});
+
+describe('a sticker that sticks out of the frame', () => {
+  it('is shifted back inside, whatever its width', async () => {
+    const real = Element.prototype.getBoundingClientRect;
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const own = String(this.getAttribute('class'));
+      const box = (left: number, right: number) =>
+        ({ left, right, top: 100, bottom: 200, width: right - left, height: 100 }) as DOMRect;
+      if (own.includes('item')) return box(150, 260);
+      if (own.includes('layer')) return box(0, 200);
+      return real.call(this);
+    });
+    try {
+      await show([mention]);
+      const item = state.container.querySelector<HTMLElement>('a')!.parentElement!;
+      expect(item.style.translate).toBe('-60px 0px');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

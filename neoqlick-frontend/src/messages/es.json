@@ -2476,7 +2476,7 @@
         "stickersInvalid": "Algo de tus pegatinas no es válido.",
         "textsInvalid": "Un texto es demasiado largo o hay demasiados.",
         "altTextInvalid": "La descripción puede tener hasta 200 caracteres y no puede tener saltos de línea.",
-        "contactSharing": "Un Flash no puede incluir un teléfono, un enlace, un usuario ni el nombre de otra aplicación. Cambia tu texto o descripción e inténtalo de nuevo.",
+        "contactSharing": "Un Flash no puede incluir un teléfono, un enlace, un usuario ni el nombre de otra aplicación, ni en el texto, ni en una pegatina, ni en la descripción. Cámbialo e inténtalo de nuevo.",
         "mentionInvalid": "Ya no puedes mencionar a una de esas personas. Quita la mención y vuelve a compartir."
       },
       "mine": {
@@ -2635,11 +2635,9 @@
         "waitAMinute": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
       },
       "stickers": {
-        "notice": "{name} verá que has respondido",
+        "notice": "{name} verá tu respuesta",
         "thanks": "Gracias",
         "answerSent": "Respuesta enviada",
-        "yourChoice": "Tu respuesta: {choice}",
-        "yourValue": "Tu respuesta: {value} de 100",
         "open": "Responder",
         "boxLabel": "Tu respuesta a «{prompt}»",
         "remaining": "Quedan {count}",
@@ -2652,6 +2650,7 @@
         "percent": "{percent} %",
         "withdraw": "Retirar respuesta",
         "withdrawn": "Respuesta retirada. Esta pregunta ya no se puede volver a responder.",
+        "withdrawFailed": "No se pudo retirar tu respuesta. Inténtalo de nuevo.",
         "already": "Ya has respondido a esto.",
         "errors": {
           "failed": "No hemos podido enviar tu respuesta. Inténtalo de nuevo.",

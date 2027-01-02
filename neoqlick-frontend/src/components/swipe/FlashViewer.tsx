@@ -59,7 +59,7 @@ import {
   type ReactionKind,
 } from '@/lib/swipe-flash';
 import { canHighlight } from '@/lib/swipe-highlights';
-import { parseViewStickers, type ViewSticker } from '@/lib/flash-stickers';
+import { parseViewStickers, type StickerState, type ViewSticker } from '@/lib/flash-stickers';
 import { AnswersSection } from './AnswersSection';
 import { FlashStickers } from './FlashStickers';
 import { Icon } from '@/components/ui/Icon';
@@ -88,6 +88,7 @@ const REPORT_REASONS = [
 ] as const;
 
 /** The clock's resolution, and the longest step it counts (a throttled tab must not jump). */
+const NO_OUTCOMES: Readonly<Record<string, StickerState>> = {};
 const TICK_MS = 100;
 const MAX_STEP_MS = 250;
 /** Taken off a token's life: the server started its 60 s before the answer reached us. */
@@ -218,6 +219,16 @@ function Stage({
   // A sticker is in use (a question's box is open, a slider moved, a press or a keyboard focus on
   // it): the Flash waits like it does for a sheet.
   const [stickerHold, setStickerHold] = useState(false);
+  // What was answered on each Flash's stickers, by Flash id and sticker id: going on and coming
+  // back (Back, or the next one and back) shows the outcome, with its Withdraw, not a blank sticker.
+  const [outcomes, setOutcomes] = useState<Record<string, Record<string, StickerState>>>({});
+  const keepOutcome = useCallback((flashId: string, stickerId: string, outcome: StickerState) => {
+    setOutcomes((now) =>
+      now[flashId]?.[stickerId] === outcome
+        ? now
+        : { ...now, [flashId]: { ...now[flashId], [stickerId]: outcome } },
+    );
+  }, []);
   const [message, setMessage] = useState<string | null>(null);
   // What the person is told about one Flash (a reaction sent, a reply sent, a failure): it belongs
   // to that Flash and is not shown on another.
@@ -1072,6 +1083,8 @@ function Stage({
               authorName={authorName}
               chatHref={(matchId) => `${base}/matches/${encodeURIComponent(matchId)}`}
               onHold={setStickerHold}
+              outcomes={outcomes[flash.id] ?? NO_OUTCOMES}
+              onOutcome={keepOutcome}
               onGone={() => dispatch({ t: 'gone', id: flash.id })}
               announce={setStatus}
             />

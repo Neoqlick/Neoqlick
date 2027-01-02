@@ -43,7 +43,7 @@
   justify-content: center;
   box-sizing: border-box;
   min-width: 0;
-  min-height: 44px;
+  min-height: calc(44px * var(--inverse-scale, 1));
   padding: 1.2cqw 1.6cqw;
   overflow: hidden;
   border: 2px solid var(--color-brand);
@@ -90,9 +90,16 @@ button.option:disabled[data-chosen='true'] {
   cursor: default;
 }
 
+.item[hidden] {
+  display: none;
+}
+
 .item:focus {
   outline: none;
 }
+
+/* Every control is a finger's size at least on the screen (44 px), whatever the sticker's own
+   scale: a sticker shrunk to a fifth of its size still has controls of 44 px. */
 
 /* A result: the share of people behind the label, as a bar under the text. */
 .share {
@@ -132,7 +139,7 @@ button.option:disabled[data-chosen='true'] {
 
 button.box {
   align-self: center;
-  min-height: 44px;
+  min-height: calc(44px * var(--inverse-scale, 1));
   font-family: inherit;
   cursor: pointer;
 }
@@ -140,7 +147,7 @@ button.box {
 .sliderWrap {
   position: relative;
   display: block;
-  height: 44px;
+  height: calc(44px * var(--inverse-scale, 1));
   margin: 0 1cqw;
 }
 
@@ -186,7 +193,11 @@ button.box {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  min-height: 44px;
+  width: max-content;
+  max-width: 90cqw;
+  min-height: calc(44px * var(--inverse-scale, 1));
+  overflow-wrap: anywhere;
+  text-align: center;
   padding: 1.2cqw 3.6cqw;
   border-radius: var(--radius-pill);
   background: var(--color-blush);
@@ -211,7 +222,8 @@ a.mention:focus-visible,
 
 .notice {
   position: absolute;
-  top: 13%;
+  z-index: var(--z-float-top);
+  top: 6%;
   left: 50%;
   box-sizing: border-box;
   width: max-content;
@@ -252,7 +264,7 @@ a.mention:focus-visible,
 
 .action {
   box-sizing: border-box;
-  min-height: 44px;
+  min-height: calc(44px * var(--inverse-scale, 1));
   padding: 0.6cqw 3.6cqw;
   border: 2px solid var(--color-brand);
   border-radius: var(--radius-pill);
@@ -294,6 +306,33 @@ a.mention:focus-visible,
   font-family: var(--font-family-mono);
   font-size: var(--sticker-text-sm);
   text-align: end;
+}
+
+/* An open answer box leaves the sticker's place: upright, at full size, in the part of the screen the
+   keyboard leaves (the layer takes the visual viewport's top and height), centred on the frame's
+   width. The layer and the frame take no press; the card does. */
+.openLayer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.openFrame {
+  width: var(--frame-w, 100%);
+  max-width: 100%;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.openCard {
+  width: 86cqw;
+  margin-inline: auto;
+  pointer-events: auto;
 }
 
 /* ---- The editor's layer: the sticker itself is the form ---- */

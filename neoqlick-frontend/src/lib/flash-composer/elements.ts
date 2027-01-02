@@ -78,7 +78,6 @@ export type FlashElement = BakedElement | StickerElement;
 
 export const isBaked = (element: FlashElement): element is BakedElement =>
   element.kind === 'text' || element.kind === 'emoji' || element.kind === 'time';
-export const isSticker = (element: FlashElement): element is StickerElement => !isBaked(element);
 export const isAsking = (element: FlashElement): element is AskingElement =>
   element.kind === 'poll' || element.kind === 'question' || element.kind === 'slider';
 /** The elements the overlay draws. */
