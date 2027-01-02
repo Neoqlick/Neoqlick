@@ -3367,6 +3367,36 @@ The kinds are added to the catalogue of [Notification centre and push across the
 - **The stream is kept unbuffered by headers, not by Nginx.** The route handler answers `Content-Type: text/event-stream`, `Cache-Control: private, no-store, no-transform` and `X-Accel-Buffering: no`, and passes on the comment line every 25 s that the API writes, so the site's Nginx template does not change.
 - **Settings.** The privacy page of each app gets the `callsOn` switch with a sentence that the other person is not told why a call went unanswered.
 
+- **The ring and the focus.** The ring appears above every other layer, Flash and Lives included. Its time is counted from the moment it arrives, never from the device's clock (a clock that is off must not show a ring over before it began or one that lasts an hour); when the count is done, or when the stream says "no call", the page asks `GET /calls/current` and keeps showing the ring for as long as the server says it rings. Focus goes to "Accept" when the ring appears, **unless the person is typing** (an input, a text area, a selection or anything editable has the focus): then the focus stays where it is and the ring is announced in an assertive live region.
+- **On another device.** Only the window that started or answered a call owns it. A window that did not (a second tab, another device, a page a push opened after the call was answered elsewhere) opens no camera and no microphone: it says "This call is on another device" with one small button "Join here" and a link back to the chat. "Join here" is a tap of the person: it makes this window the owner and opens the camera and the microphone, and the other device is put out of the room by the new token. An event and a snapshot that say a call was answered show the same screen.
+
+**Which window owns the call.** The mark is the call's id in the window's own `sessionStorage` (another tab, another device and a window opened by a push start without it). It is given when the window *wins* the call, and only then:
+
+| Window | Owns it? | Camera and microphone | Screen |
+|---|---|---|---|
+| Caller presses "Video call" (start) | Yes, marked when the start answers (or when `GET /calls/current` finds the call this window started, after a lost answer) | Open on load | Calling |
+| Caller reloads the same window | Yes (the mark survives a reload) | Open on load | Resumes what the server says |
+| Callee presses Accept (ring or call page) | Yes, marked when the server says yes, or when a lost answer is found answered | Open at that tap | Connecting |
+| Callee's Accept is refused (the call was answered elsewhere, cancelled, ended) | No, nothing is marked | Never opened | "On another device" if it is active, the end in words if not |
+| Callee presses Accept and the events arrive before the answer | Decided by the answer, not by the events | Open at the tap | Connecting |
+| Caller's other window or device while it rings | No | Never opened | Calling, with Cancel (a hang-up is the person's either way) |
+| Callee's other window or device while it rings | No | Never opened | Ringing; accepting there makes it the owner |
+| Any window that reads an active call it did not win | No | Never opened | "This call is on another device", "Join here" |
+| "Join here" | Yes, marked at the tap | Open at the tap | Connecting |
+| Start refused as busy | Only when `GET /calls/current` says a call this person made is ringing for this conversation (the answer was lost): then yes. A ringing call for this person is shown to answer; an active one is "on another device" | Only for the one it owns | As said |
+| Hanging up while the start is on its way | Leaves at once | Stopped before anything is sent | "Hanging up…" with no links until the cancel has been sent, with the id the start gives even after 5 s |
+| A window that has hung up, or been told the call ended | No more | Stopped, and nothing opens them again | The end, and Report and Block for an answered call |
+
+**Who may turn the camera and the microphone on.** Only a tap of the person starts them: the tap on "Video call", on Accept, on "Join here" or on a retry button (a reload of the window that owns the call counts as the same tap, as the mark says). What the page does by itself only restores what the person had:
+
+| What happens | What the page does |
+|---|---|
+| A camera or microphone is interrupted (a phone call, the lock screen, a device unplugged) and the page is seen | It opens the same kind again by itself and puts it back in the room **as the person had it**: a camera turned off stays off and a muted microphone stays muted |
+| That cannot be done | A notice of its own for the camera and another for the microphone (one recovering never hides the other), each with a retry button; a tap retries, and the tap on the camera's own button when its picture is gone turns it on |
+| The call ended, the person hung up or left, or the page goes to the cache | Everything is stopped, and nothing opens again by itself (only a new tap does) |
+| A camera or microphone comes back after that (the browser was slow to answer) | It is stopped at once and never kept |
+| A window that does not own the call | Opens nothing, whatever the page is told |
+
 ### Calls: legal texts and terms versions
 
 Legal texts are published through review, without asking the owner. In each language the text exists in:
