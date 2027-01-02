@@ -31,6 +31,13 @@ export type GroupProfile = {
   language: string | null;
   interests?: string[];
 };
+/** What the page reaches in the group's room: a new camera or microphone, and a play again. */
+export type GroupRoomHandle = {
+  replaceVideo: (track: MediaStreamTrack) => Promise<void>;
+  replaceAudio: (track: MediaStreamTrack) => Promise<void>;
+  sync: () => void;
+};
+
 export type GroupPress = {
   kind: 'block' | 'report';
   memberId: string;
@@ -94,6 +101,7 @@ export function GroupCall({
   onToggleCam,
   onLeave,
   onGiveUp,
+  handle,
   mirror,
   reconnecting = false,
 }: {
@@ -115,6 +123,8 @@ export function GroupCall({
   mirror: boolean;
   /** Our socket is down and the group is kept: chat, invitations, block and report wait. */
   reconnecting?: boolean;
+  /** Filled with what the page may ask of the room while this screen is up. */
+  handle?: { current: GroupRoomHandle | null };
 }) {
   const t = useTranslations('Videochat.group');
   const tr = useTranslations('Videochat.room');
@@ -163,6 +173,18 @@ export function GroupCall({
   // --- The room: one per group, joined with the token of `group`, joined again with a new one ---
   const media = useRef<GroupMedia | null>(null);
   const run = useRef<Run | null>(null);
+  // What the page asks of this room: the current one, whichever room it is after a rejoin.
+  useEffect(() => {
+    if (!handle) return;
+    handle.current = {
+      replaceVideo: async (track) => void (await media.current?.replaceVideo(track)),
+      replaceAudio: async (track) => void (await media.current?.replaceAudio(track)),
+      sync: () => media.current?.sync(),
+    };
+    return () => {
+      handle.current = null;
+    };
+  }, [handle]);
   /** The place of each member on screen: a number that is theirs for as long as the screen is. */
   const slots = useRef(new Map<string, number>());
   const elements = useRef(new Map<number, HTMLVideoElement>());

@@ -11,6 +11,11 @@ import type { LiveMediaAccess } from './live-media';
 export const REJOIN_WAITS_MS = [0, 2_000, 4_000, 8_000, 15_000] as const;
 /** How long a `media-token` answer is waited for before it is asked for again. */
 export const TOKEN_ANSWER_MS = 10_000;
+/**
+ * A room counts as healthy (and the tries start over) only after it has stayed up this long: one that
+ * is up for an instant and lost again, as a publication that keeps failing, goes on with longer waits.
+ */
+export const HEALTHY_MS = 10_000;
 /** A 1:1 call whose other person is not in the room after this long moves on to the next one. */
 export const PAIR_JOIN_MS = 20_000;
 
@@ -30,7 +35,7 @@ export type Run = {
   readonly wants: boolean;
   /** The room was lost (or could not be joined): a new token will be asked for. */
   lost: () => void;
-  /** The room is joined and healthy: the tries start over. */
+  /** The room is joined: the tries start over once it has stayed up for `HEALTHY_MS`. */
   connected: () => void;
   /** The socket is back: a token that could not be asked for is asked for now. */
   socketBack: () => void;
@@ -47,14 +52,20 @@ export type Run = {
 export function createRun(deps: RunDeps): Run {
   const state = { alive: true, wants: false, asked: false, attempt: 0 };
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let healthy: ReturnType<typeof setTimeout> | undefined;
   const clear = () => {
     clearTimeout(timer);
     timer = undefined;
+  };
+  const unsteady = () => {
+    clearTimeout(healthy);
+    healthy = undefined;
   };
 
   /** Schedules the next try, or gives up when the waits are used up. */
   function retry() {
     clear();
+    unsteady();
     if (!state.alive) return;
     const wait = REJOIN_WAITS_MS[state.attempt];
     state.attempt += 1;
@@ -88,7 +99,11 @@ export function createRun(deps: RunDeps): Run {
       if (state.alive && !state.wants) retry();
     },
     connected() {
-      state.attempt = 0;
+      unsteady();
+      healthy = setTimeout(() => {
+        healthy = undefined;
+        if (state.alive) state.attempt = 0;
+      }, HEALTHY_MS);
     },
     socketBack() {
       if (!state.alive || !state.wants || state.asked) return;
@@ -114,6 +129,7 @@ export function createRun(deps: RunDeps): Run {
       deps.giveUp();
     },
     stop() {
+      unsteady();
       state.alive = false;
       state.wants = false;
       state.asked = false;

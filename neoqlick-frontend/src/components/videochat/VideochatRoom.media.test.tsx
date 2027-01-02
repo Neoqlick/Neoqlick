@@ -24,6 +24,13 @@ vi.mock('@/components/layout/ErrorReporter', () => ({ reportBrowserError: () => 
 vi.mock('@/lib/call-media', async () => import('./fake-call-media'));
 const group = vi.hoisted(() => ({
   props: null as null | {
+    handle: {
+      current: null | {
+        replaceVideo: (track: unknown) => Promise<void>;
+        replaceAudio: (track: unknown) => Promise<void>;
+        sync: () => void;
+      };
+    };
     group: { groupId: string; media: { token: string } | null; identities: Record<string, string> };
     onGiveUp: () => void;
     onLeave: () => void;
@@ -480,6 +487,43 @@ describe('next, leaving and the camera', () => {
     expect(calls[3]!.closed).toBe(false);
   });
 
+  it('a match that crosses the Stop press is left at once: no room, no camera for them', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await click('stop');
+    const leaves = sentOf('leave').length;
+    await says(matched());
+    expect(calls).toHaveLength(0);
+    expect(sentOf('leave')).toHaveLength(leaves + 1);
+    expect(text()).toContain('stopped');
+    expect(text()).not.toContain('connecting');
+  });
+
+  it('after 20 Next in a minute the button waits, and a search the page starts itself is a leave and a join', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    for (let index = 0; index < 20; index += 1) {
+      await says(matched({ ref: `${String(index).padStart(8, '0')}-1111-4111-8111-111111111111` }));
+      expect(disabled('next')).toBe(false);
+      await click('next');
+    }
+    expect(sentOf('next')).toHaveLength(20);
+    // The server would refuse the 21st and keep the old pairing: the button says it cannot.
+    await says(matched({ ref: '99999999-1111-4111-8111-111111111111' }));
+    expect(disabled('next')).toBe(true);
+    // A search the page starts by itself (no room came) does not ask for a 21st.
+    await says(matched({ ref: '88888888-1111-4111-8111-111111111111', media: undefined }));
+    expect(sentOf('next')).toHaveLength(20);
+    const leaves = sentOf('leave').length;
+    expect(leaves).toBeGreaterThan(0);
+    expect(text()).toContain('searching');
+    await advance(62_000);
+    await says(matched({ ref: '77777777-1111-4111-8111-111111111111' }));
+    expect(disabled('next')).toBe(false);
+    await click('next');
+    expect(sentOf('next')).toHaveLength(21);
+  });
+
   it('stopping while connecting leaves the room and keeps the camera', async () => {
     await startRoom();
     await says({ type: 'ready', refs: true });
@@ -534,6 +578,28 @@ describe('the sound that the browser does not start', () => {
     await act(async () => calls[0]!.events.onSoundBlocked());
     await click('tapToHear');
     expect(calls[0]!.unmute).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain('tapToHear');
+  });
+
+  it('the tap is in the controls strip, not over the picture or in the notices', async () => {
+    await inCall();
+    await act(async () => calls[0]!.events.onSoundBlocked());
+    const tap = button('tapToHear')!;
+    expect(tap.closest('[class*="controls"]')).not.toBeNull();
+    expect(tap.closest('[class*="noticeBox"]')).toBeNull();
+    expect(tap.closest('[class*="stage"]')).toBeNull();
+  });
+
+  it('a call after a refused sound starts with sound again, not muted for good', async () => {
+    await inCall();
+    const video = host.querySelector('video[class*="video"]') as HTMLVideoElement;
+    // What the room does when the browser refuses the sound: the element plays muted.
+    video.muted = true;
+    await act(async () => calls[0]!.events.onSoundBlocked());
+    await click('next');
+    await says(matched({ ref: '22222222-2222-4222-8222-222222222222' }));
+    await partnerLive();
+    expect((host.querySelector('video[class*="video"]') as HTMLVideoElement).muted).toBe(false);
     expect(text()).not.toContain('tapToHear');
   });
 
@@ -592,6 +658,30 @@ describe('the service is busy, and an older page on the other side', () => {
     await says({ type: 'group', groupId: 'g', self: 's', members: [], media: MEDIA });
     expect(calls[0]!.closed).toBe(true);
     expect(group.props?.group.groupId).toBe('g');
+  });
+
+  it('a group that the server cannot take back after a cut says it ended, not that you left', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says({ type: 'group', groupId: 'g', self: 's', members: [], media: MEDIA });
+    await says({ type: 'resume-gone' });
+    expect(text()).toContain('groupEnded');
+    expect(text()).not.toContain('groupLeft');
+    expect(text()).toContain('stopped');
+  });
+
+  it('a page that comes back plays the group’s room again', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says({ type: 'group', groupId: 'g', self: 's', members: [], media: MEDIA });
+    const room = {
+      replaceVideo: vi.fn(async () => undefined),
+      replaceAudio: vi.fn(async () => undefined),
+      sync: vi.fn(),
+    };
+    group.props!.handle.current = room;
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    expect(room.sync).toHaveBeenCalledTimes(1);
   });
 
   it('giving the group up leaves it and says the connection was lost', async () => {

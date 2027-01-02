@@ -783,7 +783,7 @@
       "groupConnectionLost": "La connexion à l’appel de groupe a été perdue.",
       "mediaBusy": "Le chat vidéo est très sollicité en ce moment. Réessaie dans un instant.",
       "upgradeRequired": "Recharge la page pour mettre à jour.",
-      "tapToHear": "Touchez pour entendre"
+      "tapToHear": "Touche pour entendre"
     },
     "rules": {
       "title": "Règles du chat vidéo",
@@ -808,7 +808,7 @@
         },
         {
           "title": "5. Confidentialité",
-          "body": "La vidéo et le son passent par le serveur média propre à Neoqlick, qui ne fait que les transmettre. Ils sont chiffrés entre ton appareil et ce serveur, pas de bout en bout, de sorte que l’autre personne ne voit jamais ton adresse IP, et ils ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé. La photo de vérification facultative (en pied, sans vêtements) est traitée comme expliqué dans « Sécurité entre les applications 18+ de Neoqlick ».",
+          "body": "La vidéo et le son passent par le serveur média propre à Neoqlick, qui ne fait que les transmettre. Ils sont chiffrés entre ton appareil et ce serveur, pas de bout en bout. L’autre personne ne voit jamais ton adresse IP, et la vidéo et le son ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé. La photo de vérification facultative (en pied, sans vêtements) est traitée comme expliqué dans « Sécurité entre les applications 18+ de Neoqlick ».",
           "link": "Afficher ou masquer mon nom d’utilisateur dans Confidentialité"
         },
         {
@@ -1183,7 +1183,7 @@
           },
           {
             "title": "Ton adresse et ton nom restent privés",
-            "body": "La vidéo et l’audio ne passent jamais directement entre toi et l’autre personne. Ils transitent par le serveur propre à Neoqlick, qui ne fait que les transmettre, chiffrés entre ton appareil et ce serveur, si bien qu’aucun de vous ne voit l’adresse IP de l’autre. Les appels ne sont pas enregistrés.\n\nPersonne ne voit ton vrai nom ni ton e-mail. L’autre personne voit ton nom d’utilisateur, sauf si tu le masques, et le pays depuis lequel tu te connectes, que personne ne peut masquer et qui n’est pas conservé."
+            "body": "La vidéo et l’audio ne passent jamais directement entre toi et l’autre personne. Ils transitent par le serveur propre à Neoqlick, qui ne fait que les transmettre, chiffrés entre ton appareil et ce serveur. Aucun de vous ne voit l’adresse IP de l’autre. Les appels ne sont pas enregistrés.\n\nPersonne ne voit ton vrai nom ni ton e-mail. L’autre personne voit ton nom d’utilisateur, sauf si tu le masques, et le pays depuis lequel tu te connectes, que personne ne peut masquer et qui n’est pas conservé."
           },
           {
             "title": "Ce que nous ne pouvons pas empêcher, et comment rester prudent",
@@ -4653,7 +4653,7 @@
       "cameraOff": "Éteindre la caméra",
       "cameraOn": "Allumer la caméra",
       "hangUp": "Raccrocher",
-      "tapToHear": "Touchez pour entendre",
+      "tapToHear": "Touche pour entendre",
       "micBlocked": "Autorisez le micro pour appeler.",
       "retry": "Réessayer",
       "noCamera": "Pas de caméra : on vous entend, on ne vous voit pas.",

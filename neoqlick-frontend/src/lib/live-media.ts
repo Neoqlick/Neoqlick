@@ -421,6 +421,10 @@ export function publisher(
    */
   async function settle() {
     if (session.over || stopped) return;
+    // A camera or a microphone that was not there when the room opened and is now: published once.
+    if (!camera && next) await addCamera(next);
+    if (!microphone && nextMicrophone) await addMicrophone(nextMicrophone);
+    if (session.over || stopped) return;
     // Before the flip too: LiveKit turns a new camera on or off by the mute it has at that moment.
     await mute();
     if (next && camera) {
@@ -454,15 +458,19 @@ export function publisher(
     announce();
   }
 
-  async function publish() {
-    for (const track of source.tracks()) {
-      if (track.kind === 'video') camera = new LocalVideoTrack(track, undefined, true);
-      else microphone = new LocalAudioTrack(track, undefined, true);
-    }
-    // Before anything is sent: what is off never goes out, not even for an instant.
-    await mute();
-    if (camera && !session.over && !stopped) {
-      await room.localParticipant.publishTrack(camera, {
+  /** The one publication in flight for each kind: a second arrival waits for it, never doubles it. */
+  let addingCamera: Promise<void> | null = null;
+  let addingMicrophone: Promise<void> | null = null;
+
+  /** Takes the camera's first track on air (off stays off: muted before it is sent). */
+  function addCamera(track: MediaStreamTrack): Promise<void> {
+    if (addingCamera) return addingCamera;
+    const adding = (async () => {
+      if (camera || session.over || stopped) return;
+      const local = new LocalVideoTrack(track, undefined, true);
+      camera = local;
+      await match(local, source.isOff('video'));
+      await room.localParticipant.publishTrack(local, {
         source: Track.Source.Camera,
         videoCodec: liveVideoCodec(),
         videoEncoding: profile.encoding,
@@ -472,16 +480,55 @@ export function publisher(
             new VideoPreset(layer.width, layer.height, layer.maxBitrate, layer.maxFramerate),
         ),
       });
-      if (profile.topHeight) await capTopLayer(camera, profile.topHeight);
-    }
-    if (microphone && !session.over && !stopped) {
-      await room.localParticipant.publishTrack(microphone, {
+      if (next === track) next = null;
+      if (stopped || session.over) {
+        await room.localParticipant.unpublishTrack(local, false).catch(() => undefined);
+        return;
+      }
+      if (profile.topHeight) await capTopLayer(local, profile.topHeight);
+    })();
+    addingCamera = adding;
+    const clear = () => {
+      if (addingCamera === adding) addingCamera = null;
+    };
+    adding.then(clear, clear);
+    return adding;
+  }
+
+  function addMicrophone(track: MediaStreamTrack): Promise<void> {
+    if (addingMicrophone) return addingMicrophone;
+    const adding = (async () => {
+      if (microphone || session.over || stopped) return;
+      const local = new LocalAudioTrack(track, undefined, true);
+      microphone = local;
+      await match(local, source.isOff('audio'));
+      await room.localParticipant.publishTrack(local, {
         source: Track.Source.Microphone,
         audioPreset: (profile.audio ?? LIVE_AUDIO).preset,
         dtx: (profile.audio ?? LIVE_AUDIO).dtx,
         red: (profile.audio ?? LIVE_AUDIO).red,
       });
-    }
+      if (nextMicrophone === track) nextMicrophone = null;
+      if (stopped || session.over) {
+        await room.localParticipant.unpublishTrack(local, false).catch(() => undefined);
+      }
+    })();
+    addingMicrophone = adding;
+    const clear = () => {
+      if (addingMicrophone === adding) addingMicrophone = null;
+    };
+    adding.then(clear, clear);
+    return adding;
+  }
+
+  async function publish() {
+    // Before anything is sent: what is off never goes out, not even for an instant (each track is
+    // muted before its publication).
+    const tracks = source.tracks();
+    const video = tracks.find((track) => track.kind === 'video');
+    const audio = tracks.find((track) => track.kind !== 'video');
+    if (video) await addCamera(video);
+    if (audio) await addMicrophone(audio);
     ready = true;
     if (!healing) await settle();
   }
@@ -507,7 +554,23 @@ export function publisher(
     publish,
     async replaceVideo(track: MediaStreamTrack) {
       next = track;
-      if (!ready || healing) return;
+      if (!ready || healing || stopped) return;
+      // No camera was on air (it was gone when the room opened): this one is published now, once.
+      if (!camera || addingCamera) {
+        await Promise.race([
+          (async () => {
+            if (addingCamera) await addingCamera;
+            if (next !== track) return;
+            if (!camera) await addCamera(track);
+            else await camera.replaceTrack(track, true);
+            if (next === track) next = null;
+          })(),
+          session.ended,
+        ]);
+        if (session.over || stopped || healing) return;
+        await mute();
+        return;
+      }
       await Promise.race([camera?.replaceTrack(track, true), session.ended]);
       if (session.over) return;
       if (next === track) next = null;
@@ -522,7 +585,21 @@ export function publisher(
       if (stopped) return;
       // Kept while the room heals: the next `Reconnected` puts it in.
       nextMicrophone = track;
-      if (!microphone || !ready || healing) return;
+      if (!ready || healing) return;
+      if (!microphone || addingMicrophone) {
+        await Promise.race([
+          (async () => {
+            if (addingMicrophone) await addingMicrophone;
+            if (nextMicrophone !== track) return;
+            if (!microphone) await addMicrophone(track);
+            else await microphone.replaceTrack(track, true);
+            if (nextMicrophone === track) nextMicrophone = null;
+          })(),
+          session.ended,
+        ]);
+        if (!session.over && !healing) await mute();
+        return;
+      }
       await Promise.race([microphone.replaceTrack(track, true), session.ended]);
       if (!session.over && nextMicrophone === track) nextMicrophone = null;
       if (!session.over && !healing) await mute();

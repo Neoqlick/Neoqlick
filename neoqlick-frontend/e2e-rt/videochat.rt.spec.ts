@@ -163,13 +163,23 @@ test('next gives each person a new call through the media server, and the old on
     for (const page of pages) await waitForFrames(page, 0);
     const [firstKept, , secondKept] = pages;
     const openBefore = await Promise.all(pages.map(async (page) => (await peers(page)).length));
-    const madeBefore = await firstKept!.evaluate(() => window.__rt?.pcs.length ?? 0);
+    const madeBefore = await Promise.all(
+      pages.map((page) => page.evaluate(() => window.__rt?.pcs.length ?? 0)),
+    );
     await Promise.all(
       [firstKept!, secondKept!].map((page) =>
         page.getByRole('button', { name: 'Siguiente' }).click(),
       ),
     );
     for (const [index, page] of pages.entries()) {
+      // A page can still show its old call for a moment, chat open and video playing: what says it is
+      // the new call is a new connection to the media server, so wait for that first.
+      await expect
+        .poll(() => page.evaluate(() => window.__rt?.pcs.length ?? 0), {
+          message: 'a new connection for the new call',
+          timeout: 45_000,
+        })
+        .toBeGreaterThan(madeBefore[index]!);
       await expect(page.getByPlaceholder('Escribe un mensaje…')).toBeEnabled({ timeout: 45_000 });
       await waitForFrames(page, 0);
       await expectThroughMediaServer(page);
@@ -178,10 +188,6 @@ test('next gives each person a new call through the media server, and the old on
         .poll(async () => (await peers(page)).length, { message: 'the old room is left' })
         .toBe(openBefore[index]);
     }
-    // The one who pressed Next joined a new room: a new connection was made.
-    expect(await firstKept!.evaluate(() => window.__rt?.pcs.length ?? 0)).toBeGreaterThan(
-      madeBefore,
-    );
   } finally {
     await leave();
     for (const user of users) await deleteNeoqlickUser(request, user);

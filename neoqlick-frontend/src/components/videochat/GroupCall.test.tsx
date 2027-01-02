@@ -11,7 +11,13 @@ vi.mock('next-intl', () => ({
 vi.mock('@/lib/videochat-media', async () => import('./fake-call-media'));
 vi.mock('@/components/layout/ErrorReporter', () => ({ reportBrowserError: () => undefined }));
 
-import { GroupCall, type GroupEvent, type GroupPress, type GroupState } from './GroupCall';
+import {
+  GroupCall,
+  type GroupEvent,
+  type GroupPress,
+  type GroupRoomHandle,
+  type GroupState,
+} from './GroupCall';
 import { groups, MEDIA, resetFakeMedia } from './fake-call-media';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +47,12 @@ const state = (patch: Partial<GroupState> = {}): GroupState => ({
 });
 const giveUp = vi.fn();
 
-function screen(group: GroupState, reconnecting = false, micOn = true) {
+function screen(
+  group: GroupState,
+  reconnecting = false,
+  micOn = true,
+  handle?: { current: GroupRoomHandle | null },
+) {
   return (
     <GroupCall
       group={group}
@@ -63,6 +74,7 @@ function screen(group: GroupState, reconnecting = false, micOn = true) {
       onGiveUp={giveUp}
       mirror={false}
       reconnecting={reconnecting}
+      handle={handle}
     />
   );
 }
@@ -347,6 +359,30 @@ describe("the group's room", () => {
     await press('tapToHear');
     expect(groups[0]!.unmute).toHaveBeenCalledTimes(1);
     expect(host.textContent).not.toContain('tapToHear');
+  });
+
+  it('hands the page a way to put a new camera and microphone in the current room', async () => {
+    const handle: { current: GroupRoomHandle | null } = { current: null };
+    await act(async () => root.render(screen(state(), false, true, handle)));
+    const camera = {} as MediaStreamTrack;
+    const microphone = {} as MediaStreamTrack;
+    await handle.current!.replaceVideo(camera);
+    await handle.current!.replaceAudio(microphone);
+    handle.current!.sync();
+    expect(groups[0]!.replaceVideo).toHaveBeenCalledWith(camera);
+    expect(groups[0]!.replaceAudio).toHaveBeenCalledWith(microphone);
+    expect(groups[0]!.sync).toHaveBeenCalled();
+    // After a rejoin the same handle reaches the new room.
+    await act(async () => groups[0]!.events.onLost('dropped'));
+    await wait(0);
+    await act(async () =>
+      handler?.({ type: 'media-token', media: { url: MEDIA.url, token: 'two' } }),
+    );
+    await handle.current!.replaceVideo(camera);
+    expect(groups[1]!.replaceVideo).toHaveBeenCalledWith(camera);
+    await act(async () => root.unmount());
+    expect(handle.current).toBeNull();
+    root = createRoot(host);
   });
 
   it('a roster after a resume replaces who is in the group', async () => {

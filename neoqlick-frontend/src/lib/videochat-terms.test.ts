@@ -31,12 +31,12 @@ describe('Videochat terms version', () => {
     // Only the first sentence of the privacy section changed: the rest is what it was.
     expect(
       en.Videochat.rules.sections[4]!.body.startsWith(
-        "Video and audio go through Neoqlick's own media server, which only forwards them. They are encrypted between your device and that server, not end to end, so the other person never sees your IP address, and they are never recorded. Nobody sees your real name or email.",
+        "Video and audio go through Neoqlick's own media server, which only forwards them. They are encrypted between your device and that server, not end to end. The other person never sees your IP address, and video and audio are never recorded. Nobody sees your real name or email.",
       ),
     ).toBe(true);
     expect(
       es.Videochat.rules.sections[4]!.body.startsWith(
-        'El vídeo y el audio pasan por el servidor de medios propio de Neoqlick, que solo los reenvía. Van cifrados entre tu dispositivo y ese servidor, no de extremo a extremo, así que la otra persona nunca ve tu dirección IP, y no se graban. ',
+        'El vídeo y el audio pasan por el servidor de medios propio de Neoqlick, que solo los reenvía. Van cifrados entre tu dispositivo y ese servidor, no de extremo a extremo. La otra persona nunca ve tu dirección IP, y el vídeo y el audio no se graban. ',
       ),
     ).toBe(true);
   });

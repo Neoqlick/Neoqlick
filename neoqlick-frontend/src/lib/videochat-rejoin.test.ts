@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRun, REJOIN_WAITS_MS, TOKEN_ANSWER_MS } from './videochat-rejoin';
+import { createRun, HEALTHY_MS, REJOIN_WAITS_MS, TOKEN_ANSWER_MS } from './videochat-rejoin';
 
 const TOKEN = { url: 'wss://rtc.test', token: 't' };
 
@@ -58,9 +58,35 @@ describe('a room that is lost is joined again with a new token', () => {
       await wait(REJOIN_WAITS_MS[0]);
       run.token(TOKEN);
       run.connected();
+      await wait(HEALTHY_MS);
     }
     expect(ask).toHaveBeenCalledTimes(10);
     expect(giveUp).not.toHaveBeenCalled();
+  });
+
+  it('a room that is up for an instant and lost again does not start the waits over', async () => {
+    const { run, ask, giveUp } = make();
+    // A publication that keeps failing: up, then lost at once, again and again.
+    for (let round = 0; round < 12 && giveUp.mock.calls.length === 0; round += 1) {
+      run.lost();
+      await wait(REJOIN_WAITS_MS.at(-1)!);
+      run.token(TOKEN);
+      run.connected();
+      await wait(1_000);
+    }
+    expect(giveUp).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls.length).toBeLessThanOrEqual(REJOIN_WAITS_MS.length);
+  });
+
+  it('a room lost before it is healthy cancels the count', async () => {
+    const { run } = make();
+    run.lost();
+    await wait(0);
+    run.token(TOKEN);
+    run.connected();
+    run.stop();
+    await wait(HEALTHY_MS * 2);
+    expect(run.alive).toBe(false);
   });
 
   it('asks again when no answer comes, and a busy server is tried at the next wait', async () => {

@@ -22,6 +22,7 @@ import {
   type GroupContact,
   type GroupEvent,
   type GroupMember,
+  type GroupRoomHandle,
   type GroupState,
 } from './GroupCall';
 import { roomView, type RoomPhase } from './room-view';
@@ -209,6 +210,13 @@ type NoticeKey =
 
 /** Every search says that this page speaks the media server's path, the only one it has. */
 const JOIN = { type: 'join', media: 'sfu' } as const;
+/**
+ * The server answers at most this many `next` in a window of a minute, and keeps the old pairing for
+ * the rest. The page counts its own, so it never shows a search the server did not start; the
+ * window is a second longer than the server's, for the time a message takes.
+ */
+const NEXT_LIMIT = 20;
+const NEXT_WINDOW_MS = 61_000;
 
 /** A message about a call carries the server's reference to it, when there is one. */
 const withRef = (message: object, ref: string | undefined) => ({
@@ -369,6 +377,8 @@ export function VideochatRoom({
   /** The group call this person is in. */
   const [group, setGroup] = useState<GroupState | null>(null);
   const groupRef = useRef<GroupState | null>(null);
+  /** The room of the group on screen: what a new camera or a page coming back is told to. */
+  const groupRoom = useRef<GroupRoomHandle | null>(null);
   /** The camera the group call uses (taken when it starts). */
   const [groupMedia, setGroupMedia] = useState<{ stream: MediaStream | null }>({ stream: null });
   /** An invitation to a contact's group. */
@@ -398,6 +408,10 @@ export function VideochatRoom({
   const [mediaWaiting, setMediaWaiting] = useState(false);
   /** The browser would not start the other's sound by itself: one tap does. */
   const [soundBlocked, setSoundBlocked] = useState(false);
+  /** The `next` of this minute are used up: the button waits. */
+  const [nextHeld, setNextHeld] = useState(false);
+  const nextWindow = useRef({ start: 0, count: 0 });
+  const nextHeldTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const setPartnerAway = useCallback((value: boolean) => {
     partnerAwayRef.current = value;
     setPartnerAwayState(value);
@@ -568,7 +582,7 @@ export function VideochatRoom({
   const { lost: mediaLost, retry: retryMedia } = useLocalMediaRecovery({
     stream: () => stream.current,
     replace: async (kind, track) => {
-      const media = pair.current?.media;
+      const media = pair.current?.media ?? groupRoom.current;
       await (kind === 'video' ? media?.replaceVideo(track) : media?.replaceAudio(track));
     },
     enabled: (kind) => (kind === 'video' ? camOnRef.current : micOnRef.current),
@@ -661,7 +675,12 @@ export function VideochatRoom({
     setMediaWaiting(false);
     setSoundBlocked(false);
     setWeak(false);
-    if (remoteVideo.current) remoteVideo.current.srcObject = null;
+    if (remoteVideo.current) {
+      remoteVideo.current.srcObject = null;
+      // The element is reused: a browser that refused the sound left it muted, and the next call
+      // must start with sound again.
+      remoteVideo.current.muted = false;
+    }
   }, [setPartnerAway]);
 
   /** Turns the camera and microphone off and forgets them: the room goes back to its start panel. */
@@ -852,6 +871,25 @@ export function VideochatRoom({
     closePeer();
     setChat([]);
     setPhase('searching');
+    const now = Date.now();
+    if (now - nextWindow.current.start >= NEXT_WINDOW_MS)
+      nextWindow.current = { start: now, count: 0 };
+    if (nextWindow.current.count >= NEXT_LIMIT) {
+      // The server would keep the old pairing: end it and search again, which it does not limit.
+      send({ type: 'leave' });
+      send(JOIN);
+      return;
+    }
+    nextWindow.current.count += 1;
+    if (nextWindow.current.count >= NEXT_LIMIT) {
+      // The button waits until it can be used again.
+      setNextHeld(true);
+      clearTimeout(nextHeldTimer.current);
+      nextHeldTimer.current = setTimeout(
+        () => setNextHeld(false),
+        nextWindow.current.start + NEXT_WINDOW_MS - now,
+      );
+    }
     send(withRef({ type: 'next' }, callRef.current));
   }, [closePeer, leaveSaving, send]);
 
@@ -1050,6 +1088,11 @@ export function VideochatRoom({
           setFilters({ filtered: message.filtered, widened: message.widened });
           return;
         case 'matched':
+          // Stop was pressed and the match crossed it: leave again, and nobody gets the camera.
+          if (paused.current) {
+            send({ type: 'leave' });
+            return;
+          }
           leaveSaving();
           callRef.current = message.ref;
           if (message.ref) {
@@ -1169,7 +1212,7 @@ export function VideochatRoom({
             enterGroup(null);
             paused.current = true;
             setPhase('stopped');
-            setNotice({ key: 'groupLeft', tone: 'info' });
+            setNotice({ key: 'groupEnded', tone: 'info' });
             return;
           }
           closePeer();
@@ -1869,6 +1912,7 @@ export function VideochatRoom({
       closingOnPurpose.current = true;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       if (callTimer.current) clearTimeout(callTimer.current);
+      clearTimeout(nextHeldTimer.current);
       pair.current?.run.stop();
       pair.current?.media?.close();
       pair.current = null;
@@ -1910,13 +1954,13 @@ export function VideochatRoom({
         setImmersive(false);
         return;
       }
-      if (!online) return;
+      if (!online || nextHeld) return;
       setNotice(null);
       next();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chatOpen, closeChat, immersive, next, online]);
+  }, [chatOpen, closeChat, immersive, next, nextHeld, online]);
 
   // Leaving the browser's full screen (its own gesture or Esc) leaves ours too.
   useEffect(() => {
@@ -1932,7 +1976,10 @@ export function VideochatRoom({
   // the room's own business.
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') pair.current?.media?.sync();
+      if (document.visibilityState === 'visible') {
+        pair.current?.media?.sync();
+        groupRoom.current?.sync();
+      }
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -1994,7 +2041,7 @@ export function VideochatRoom({
     if (track) {
       track.enabled = camOnRef.current;
       current.addTrack(track);
-      await pair.current?.media?.replaceVideo(track).catch(() => undefined);
+      await (pair.current?.media ?? groupRoom.current)?.replaceVideo(track).catch(() => undefined);
       setFacing(mode);
     }
     if (localVideo.current) localVideo.current.srcObject = current;
@@ -2381,22 +2428,8 @@ export function VideochatRoom({
   /** The other person is on screen and the browser keeps their sound off until a tap. */
   const heardLater = soundBlocked && phase === 'connected';
   const noticeBox =
-    notice || liveRetries.length || unconfirmed || mediaLost || heardLater ? (
+    notice || liveRetries.length || unconfirmed || mediaLost ? (
       <div className={styles.noticeBox}>
-        {heardLater ? (
-          <div className={styles.noticeLost}>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                // Inside the tap: the browser lets the sound start only from a gesture.
-                pair.current?.media?.unmute();
-                setSoundBlocked(false);
-              }}
-            >
-              {t('tapToHear')}
-            </Button>
-          </div>
-        ) : null}
         {mediaLost ? (
           <div className={`${styles.noticeError} ${styles.noticeLost}`} role="alert">
             <p>{t(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
@@ -2469,6 +2502,7 @@ export function VideochatRoom({
           onPress={groupPressed}
           mirror={facing === 'user'}
           reconnecting={held}
+          handle={groupRoom}
         />
         {noticeBox}
       </div>
@@ -2754,12 +2788,21 @@ export function VideochatRoom({
             canLike={hadPartner && inRoom && !liked && !waitingOnCall}
             onLike={likePressed}
             stopped={phase === 'stopped'}
-            canNext={inRoom}
+            canNext={inRoom && !nextHeld}
             onNext={() => {
               setNotice(null);
               next();
             }}
             onResume={resume}
+            onHear={
+              heardLater
+                ? () => {
+                    // Inside the tap: the browser lets the sound start only from a gesture.
+                    pair.current?.media?.unmute();
+                    setSoundBlocked(false);
+                  }
+                : null
+            }
           />
 
           {/* Ads only while no partner is on screen: never over or beside a call. */}
