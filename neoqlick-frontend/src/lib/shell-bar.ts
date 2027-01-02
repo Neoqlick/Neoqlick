@@ -51,6 +51,7 @@ const SECTIONS: readonly [string, ShellEntry][] = [
   ['/swipe/now', 'discover'],
   ['/swipe/people', 'discover'],
   ['/swipe/flash', 'discover'],
+  ['/swipe/place', 'discover'],
   ['/cruising/map', 'map'],
   ['/cruising/places', 'map'],
   ['/cruising/spots', 'map'],

@@ -29,6 +29,7 @@ vi.mock('@/lib/flash-composer/overlay-canvas', async (original) => ({
 import { DEFAULT_TEXT_STYLE } from '@/lib/flash-composer/elements';
 import { DEFAULT_BRUSH } from '@/lib/flash-composer/strokes';
 import { EditorStep } from './EditorStep';
+import { NO_PLACES } from './test-support';
 import type { ElementsApi } from './useElementHistory';
 
 const NO_ELEMENTS: ElementsApi = {
@@ -79,6 +80,7 @@ function Editor(props: {
       note={null}
       escapeRef={{ current: null }}
       listMatches={async () => []}
+      places={NO_PLACES}
     />
   );
 }

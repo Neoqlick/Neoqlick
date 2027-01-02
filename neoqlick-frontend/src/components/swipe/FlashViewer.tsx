@@ -61,7 +61,9 @@ import {
 import { canHighlight } from '@/lib/swipe-highlights';
 import { parseViewStickers, type StickerState, type ViewSticker } from '@/lib/flash-stickers';
 import { AnswersSection } from './AnswersSection';
+import { parseFlashPlace, placeHref, type FlashPlace } from '@/lib/swipe-places';
 import { FlashStickers } from './FlashStickers';
+import { PlaceTarget } from './PlaceTarget';
 import { Icon } from '@/components/ui/Icon';
 import { HighlightPicker } from './HighlightPicker';
 import { PhotoAvatar } from './PhotoAvatar';
@@ -133,6 +135,9 @@ type ViewersState = {
   /** The last read failed: the list is kept and a small note says so. */
   refreshFailed: boolean;
 };
+
+/** A press, a focus or a tap on the place link holds the Flash this long at most. */
+const PLACE_HOLD_MS = 30_000;
 
 type Note = { id: string; feedback: string | null; error: string | null; sent: boolean };
 
@@ -219,6 +224,11 @@ function Stage({
   // A sticker is in use (a question's box is open, a slider moved, a press or a keyboard focus on
   // it): the Flash waits like it does for a sheet.
   const [stickerHold, setStickerHold] = useState(false);
+  // The Location sticker of each opened Flash, by Flash id (the tray's; the other sequences carry it).
+  const [placesBy, setPlacesBy] = useState<Record<string, FlashPlace | null>>({});
+  // The link over the sticker is pressed, focused or was just tapped (the page is loading): the
+  // Flash waits, like for a sticker, for 30 s at most.
+  const [placeFocus, setPlaceFocus] = useState(false);
   // What was answered on each Flash's stickers, by Flash id and sticker id: going on and coming
   // back (Back, or the next one and back) shows the outcome, with its Withdraw, not a blank sticker.
   const [outcomes, setOutcomes] = useState<Record<string, Record<string, StickerState>>>({});
@@ -297,6 +307,8 @@ function Stage({
     Boolean(person?.mine && flash) &&
     canHighlight({ own: true, once: flash?.once ?? false, termsNeeded });
   const ownViewers = viewers && viewers.flashId === ownFlashId ? viewers : null;
+  // The sticker of the Flash on screen: its sequence knew it (own, Destacado, archive) or its view sent it.
+  const shownPlace = flash ? (flash.place ?? placesBy[flash.id] ?? null) : null;
   const ownIdRef = useRef<string | null>(ownFlashId);
   const openActivityRef = useRef<() => void>(() => undefined);
   // The control a row's step replaces hands its focus to the one that replaces it (never to the page).
@@ -474,6 +486,8 @@ function Stage({
           setRefs((previous) => ({ ...previous, [ask.id]: opened.opened.ref }));
           const found = parseViewStickers(opened.opened.stickers);
           setStickersBy((previous) => ({ ...previous, [ask.id]: found }));
+          const placed = parseFlashPlace(opened.opened.place);
+          setPlacesBy((previous) => ({ ...previous, [ask.id]: placed }));
           if (opened.opened.altText) {
             const described = opened.opened.altText;
             setAlts((previous) => ({ ...previous, [ask.id]: described }));
@@ -607,7 +621,13 @@ function Stage({
   }, []);
 
   // A sheet, the menu or the reply box in use stops the timer.
-  const sheetOpen = panel !== 'none' || replyFocused || stickerHold;
+  // A hold left on the place link never holds the Flash for ever: it goes on after a while.
+  useEffect(() => {
+    if (!placeFocus) return undefined;
+    const timer = setTimeout(() => setPlaceFocus(false), PLACE_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [placeFocus]);
+  const sheetOpen = panel !== 'none' || replyFocused || stickerHold || placeFocus;
   useEffect(() => {
     dispatch({ t: 'sheet', open: sheetOpen });
   }, [sheetOpen]);
@@ -1073,11 +1093,35 @@ function Stage({
             />
           ) : null}
 
+          {/* The Location sticker: an invisible link over its box (the pill is in the picture). It
+              is there once the picture is, never under a sheet, and a label has none. It comes
+              before the interactive stickers, so one drawn over the pill is above it. */}
+          {state.phase === 'playing' && currentUrl && flash && panel === 'none' && shownPlace ? (
+            <PlaceTarget
+              key={`place-${flash.id}`}
+              place={shownPlace}
+              href={placeHref(
+                base,
+                shownPlace,
+                highlightSource
+                  ? {
+                      kind: 'highlight',
+                      flashId: flash.id,
+                      highlightId: highlightSource.highlightId,
+                    }
+                  : inArchive
+                    ? { kind: 'archive', flashId: flash.id }
+                    : { kind: 'live', flashId: flash.id },
+              )}
+              onHold={setPlaceFocus}
+            />
+          ) : null}
+
           {/* The stickers exist only for a Flash this viewer opened (its view sent them): the
               author's own route, a Destacado and the archive send none. */}
           {state.phase === 'playing' && currentUrl && flash && !person?.mine && !source ? (
             <FlashStickers
-              key={flash.id}
+              key={`stickers-${flash.id}`}
               flashId={flash.id}
               stickers={stickersBy[flash.id] ?? []}
               authorName={authorName}

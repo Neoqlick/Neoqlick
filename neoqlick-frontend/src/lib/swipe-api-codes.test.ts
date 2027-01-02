@@ -92,6 +92,13 @@ describe('a new code changes no answer of the website that matches on the messag
     expect(publishRefusal(r.status, code)).toBe(expected);
   });
 
+  it.each(['PLACE_TOKEN_INVALID', 'PLACE_CONFLICT', 'PLACE_BOX_INVALID', 'PLACE_TEXT_INVALID'])(
+    'the place refusal %s says the place is no longer valid',
+    (code) => {
+      expect(publishRefusal(400, code)).toBe('placeInvalid');
+    },
+  );
+
   it('the new codes of the gate send the Destacados to the same defaults', () => {
     expect(highlightRefusal(409, 'TERMS_NOT_ACCEPTED')).toBe('error');
     expect(highlightRefusal(403, 'ACCOUNT_SUSPENDED')).toBe('error');

@@ -187,7 +187,7 @@ describe('NowView', () => {
     expect(isSafetyActive(null, now)).toBe(false);
   });
 
-  it('never calls navigator.geolocation anywhere in Swipe source code', () => {
+  it("calls navigator.geolocation only in the Location sticker's one hook, on a tap", () => {
     const roots = [
       resolve(process.cwd(), 'src/components/swipe'),
       resolve(process.cwd(), 'src/app/[locale]/swipe'),
@@ -211,6 +211,8 @@ describe('NowView', () => {
       }
     };
     for (const root of roots) walk(root);
-    expect(hits).toEqual([]);
+    expect(hits.map((hit) => hit.replaceAll('\\', '/').split('/src/')[1])).toEqual([
+      'components/swipe/composer/usePlacePosition.ts',
+    ]);
   });
 });

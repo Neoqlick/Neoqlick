@@ -2477,7 +2477,8 @@
         "textsInvalid": "A text is too long, or there are too many.",
         "altTextInvalid": "The description can be up to 200 characters and can’t have line breaks.",
         "contactSharing": "A Flash can’t include a phone number, link, handle or the name of another app, in its text, a sticker or its description. Change it and try again.",
-        "mentionInvalid": "You can’t mention one of those people any more. Remove the mention and share again."
+        "mentionInvalid": "You can’t mention one of those people any more. Remove the mention and share again.",
+        "placeInvalid": "That place is no longer valid. Go back, remove it and pick it again."
       },
       "mine": {
         "title": "My Flashes",
@@ -2632,7 +2633,8 @@
         "announceCard": "Flashes by {nickname}. Press Open to start.",
         "announceGate": "You can open this once. Press Open, or skip it.",
         "reference": "Reference of this Flash: {ref}",
-        "waitAMinute": "Too many attempts. Wait a minute and try again."
+        "waitAMinute": "Too many attempts. Wait a minute and try again.",
+        "placeLink": "Place: {name}"
       },
       "stickers": {
         "notice": "{name} will see your answer",
@@ -3116,6 +3118,15 @@
       "deleteCancel": "Keep",
       "deleting": "Deleting…",
       "deleteError": "The recording could not be deleted. Try again."
+    },
+    "place": {
+      "title": "Place",
+      "back": "Back",
+      "mapLabel": "Map of {name}",
+      "noMap": "The map isn’t available right now.",
+      "tileError": "Part of the map didn’t load. Reload the page.",
+      "people": "Flashes here",
+      "nobody": "No other Flashes here right now."
     }
   },
   "AdminSwipe": {
@@ -5281,7 +5292,8 @@
         "poll": "Poll: {prompt}",
         "question": "Question: {prompt}",
         "slider": "Slider: {prompt}",
-        "mention": "Mention: @{name}"
+        "mention": "Mention: @{name}",
+        "place": "Place: {name}"
       },
       "announce": {
         "textAdded": "Text added.",
@@ -5302,7 +5314,8 @@
         "smallest": "Smallest size.",
         "stickerAdded": "Sticker added.",
         "stickerChanged": "Sticker changed.",
-        "mentionAdded": "Mention added."
+        "mentionAdded": "Mention added.",
+        "placeAdded": "Place added"
       },
       "overlay": {
         "over": "Too much is covered. Shrink or remove something to continue.",
@@ -5404,7 +5417,8 @@
         "party": "Party",
         "nature": "Nature and food",
         "time": "Time",
-        "ask": "Ask"
+        "ask": "Ask",
+        "place": "Location"
       },
       "timeChoice": "Time, {style}: {time}",
       "ask": {
@@ -5499,6 +5513,39 @@
       "allMentioned": "You’ve mentioned all your matches.",
       "search": "Search your matches",
       "noResults": "Nobody found."
+    },
+    "place": {
+      "title": "Location",
+      "search": "Search for a place",
+      "nearby": "Near you",
+      "results": "Results",
+      "looking": "Looking for places near you…",
+      "searching": "Searching…",
+      "off": "Your location is off. You can still search.",
+      "empty": "Nothing found. Try another name, or use a label.",
+      "unavailable": "Places aren’t available right now. You can still use a label.",
+      "useLabel": "Use “{text}” as a label",
+      "attribution": "© <link>OpenStreetMap contributors</link>",
+      "found": "{count, plural, one {# place found} other {# places found}}",
+      "kinds": {
+        "bar": "Bar",
+        "pub": "Pub",
+        "restaurant": "Restaurant",
+        "cafe": "Café",
+        "nightclub": "Nightclub",
+        "hotel": "Hotel",
+        "park": "Park",
+        "beach": "Beach",
+        "museum": "Museum",
+        "cinema": "Cinema",
+        "theatre": "Theatre",
+        "stadium": "Stadium",
+        "city": "City",
+        "town": "Town",
+        "village": "Village",
+        "suburb": "District",
+        "neighbourhood": "Neighbourhood"
+      }
     }
   },
   "Verification": {

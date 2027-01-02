@@ -231,3 +231,38 @@ describe('finding the Flash after a lost answer', () => {
     expect(publishedBy([], now)).toBeUndefined();
   });
 });
+
+describe('the place of a Flash in the multipart', () => {
+  const box = { x: 0.5, y: 0.78, w: 0.3, h: 0.05, rot: 0 };
+  const fields = (form: FormData) =>
+    [...form.keys()].filter((name) => name.startsWith('place')).toSorted();
+
+  it('sends none of the place fields for a Flash with no place', () => {
+    expect(fields(buildFlashForm(photo, choice))).toEqual([]);
+  });
+
+  it('sends a picked place as its token and the five of the box, never a text', () => {
+    const form = buildFlashForm(photo, {
+      ...choice,
+      place: { choice: { kind: 'token', token: 'tok', issuedAt: 1 }, box },
+    });
+    expect(fields(form)).toEqual([
+      'placeH',
+      'placeRot',
+      'placeToken',
+      'placeW',
+      'placeX',
+      'placeY',
+    ]);
+    expect(form.get('placeToken')).toBe('tok');
+    expect(form.get('placeX')).toBe('0.500000');
+  });
+
+  it('sends a label as its text and the box, never a token', () => {
+    const form = buildFlashForm(photo, {
+      ...choice,
+      place: { choice: { kind: 'label', text: 'Home' }, box },
+    });
+    expect(fields(form)).toEqual(['placeH', 'placeRot', 'placeText', 'placeW', 'placeX', 'placeY']);
+  });
+});

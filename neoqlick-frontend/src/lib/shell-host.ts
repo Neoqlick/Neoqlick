@@ -40,6 +40,7 @@ export const HANDLER_SEGMENTS: Readonly<Record<Webapp, readonly string[]>> = {
     'highlight-file',
     'img',
     'og',
+    'place-tile',
     'recording',
   ],
   videochat: ['api', 'og', 'verification-photo'],
@@ -77,6 +78,7 @@ export const OWN_SEGMENTS: Readonly<Record<Webapp, readonly string[]>> = {
     'now',
     'people',
     'photos',
+    'place',
     'recordings',
   ],
   videochat: [

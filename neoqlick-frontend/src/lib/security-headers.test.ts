@@ -236,12 +236,19 @@ describe('permissionsPolicy', () => {
   });
 
   it('lets only the calling and live apps use the camera and the microphone', () => {
-    for (const app of ['videochat', 'swipe']) {
-      expect(policy(app)).toMatchObject({
-        camera: '(self)',
-        microphone: '(self)',
-        geolocation: '()',
-      });
+    expect(policy('videochat')).toMatchObject({
+      camera: '(self)',
+      microphone: '(self)',
+      geolocation: '()',
+    });
+    expect(policy('swipe')).toMatchObject({ camera: '(self)', microphone: '(self)' });
+  });
+
+  it('lets only Cruising and Swipe locate the device', () => {
+    expect(policy('cruising')).toMatchObject({ geolocation: '(self)', camera: '()' });
+    expect(policy('swipe').geolocation).toBe('(self)');
+    for (const app of [null, 'videochat', 'account', 'portal', 'admin']) {
+      expect(policy(app).geolocation, String(app)).toBe('()');
     }
   });
 
@@ -264,8 +271,15 @@ describe('permissionsPolicy', () => {
     expect(asked('swipe', true)).toEqual(policy('swipe'));
   });
 
-  it('lets only Cruising locate the device', () => {
-    expect(policy('cruising')).toMatchObject({ geolocation: '(self)', camera: '()' });
+  it('gives Swipe no map origin for it: the position list is not the map list', () => {
+    const context = {
+      app: 'swipe',
+      origin: 'https://swipe.neoqlick.com',
+      siteOrigins: [],
+    };
+    expect(strictCsp(context, 'n')).not.toContain('openstreetmap');
+    expect(previousCsp(context, 'n')).not.toContain('openstreetmap');
+    expect(strictCsp({ ...context, app: 'cruising' }, 'n')).toContain('openstreetmap');
   });
 
   it('turns everything off elsewhere but passkeys', () => {

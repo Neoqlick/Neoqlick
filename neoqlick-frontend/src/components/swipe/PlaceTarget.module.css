@@ -1,0 +1,28 @@
+/*
+ * The invisible link over the Location sticker's pill, in the viewer's frame. Its box is the
+ * sticker's own (centre, size, turn), grown to 44 px each way around the same centre. It has no
+ * look until it has the keyboard focus, then a ring that shows on any photo (light and dark).
+ */
+
+.target {
+  position: absolute;
+  left: var(--place-x);
+  top: var(--place-y);
+  width: max(var(--place-w), 44px);
+  height: max(var(--place-h), 44px);
+  transform: translate(-50%, -50%) rotate(var(--place-rot));
+  /*
+   * No z-index: the link is over the image by coming after it and under the interactive stickers
+   * by coming before them in the viewer (a test holds the order), so a poll over a place is still
+   * tappable.
+   */
+  background: transparent;
+  border-radius: var(--radius-pill);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.target:focus-visible {
+  outline: 2px solid var(--color-white);
+  outline-offset: 2px;
+  box-shadow: var(--ring-on-photo);
+}

@@ -139,6 +139,7 @@ vi.mock('@/lib/flash-composer/history', () => ({
 }));
 
 import { FlashComposer } from './FlashComposer';
+import { NO_PLACES } from './test-support';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -179,6 +180,7 @@ async function toEditor() {
         completeHref="/es/swipe/deck"
         listMine={async () => []}
         listMatches={async () => []}
+        places={NO_PLACES}
       />,
     ),
   );

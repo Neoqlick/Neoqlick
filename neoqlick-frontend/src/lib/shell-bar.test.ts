@@ -27,6 +27,7 @@ const MARKED: Record<string, string[]> = {
     '/swipe/flash/[id]',
     '/swipe/now',
     '/swipe/people/[nickname]',
+    '/swipe/place/[key]',
   ],
   map: [
     '/cruising',

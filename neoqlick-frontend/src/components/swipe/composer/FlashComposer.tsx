@@ -10,7 +10,13 @@ import {
   FLASH_CROP,
   maxZoomFor,
 } from '@/lib/photo-crop';
-import { bakedOf, DEFAULT_TEXT_STYLE, type TextStyle } from '@/lib/flash-composer/elements';
+import { blockOf } from '@/lib/flash-composer/blocks';
+import {
+  bakedOf,
+  DEFAULT_TEXT_STYLE,
+  placeOf,
+  type TextStyle,
+} from '@/lib/flash-composer/elements';
 import { altFromElements, buildStickers } from '@/lib/flash-composer/stickers';
 import { DEFAULT_BRUSH, type Brush } from '@/lib/flash-composer/strokes';
 import type { FlashFilter } from '@/lib/flash-composer/filters';
@@ -25,7 +31,12 @@ import type { OverlayNote } from '@/lib/flash-composer/overlay-note';
 import { buildTexts } from '@/lib/flash-composer/texts';
 import { hasWork, type Step } from '@/lib/flash-composer/dirty';
 import { unwind } from '@/lib/flash-composer/history';
-import { ALT_TEXT_MAX, RECHECK_MS } from '@/lib/flash-composer/limits';
+import {
+  ALT_TEXT_MAX,
+  OVERLAY_HEIGHT,
+  OVERLAY_WIDTH,
+  RECHECK_MS,
+} from '@/lib/flash-composer/limits';
 import {
   adoptPhoto,
   PhotoError,
@@ -40,15 +51,18 @@ import {
   codePoints,
   publishedBy,
   sendFlash,
+  type PublishChoice,
   type UploadResult,
 } from '@/lib/flash-composer/upload';
 import { publishRefusal, type FlashAudience, type FlashMode } from '@/lib/swipe-flash';
+import { boxOf, tokenExpired } from '@/lib/swipe-places';
 import { leavesPage } from '@/lib/form-dirty';
 import { CameraStep } from './CameraStep';
 import styles from './Composer.module.css';
 import { DiscardDialog } from './DiscardDialog';
 import { EditorStep } from './EditorStep';
 import { FlashPreview } from './FlashPreview';
+import { type PlaceLookups } from './PlacePicker';
 import { ShareStep, type SendState } from './ShareStep';
 import { useElementHistory } from './useElementHistory';
 
@@ -64,6 +78,8 @@ type FlashComposerProps = {
   listMine: () => Promise<{ id: string; expiresAt: string }[] | null>;
   /** The people the author has a match with, by name, for a mention (null: could not be read). */
   listMatches: () => Promise<string[] | null>;
+  /** The Location sticker's lookups: Server Actions, so the browser never calls the API. */
+  places: PlaceLookups;
 };
 
 const STEP_INDEX: Record<Step, number> = { camera: 0, editor: 1, share: 2 };
@@ -76,6 +92,7 @@ export function FlashComposer({
   completeHref,
   listMine,
   listMatches,
+  places,
 }: FlashComposerProps) {
   const t = useTranslations('FlashComposer');
   const root = useRef<HTMLDialogElement>(null);
@@ -378,6 +395,7 @@ export function FlashComposer({
       'textsInvalid',
       'stickersInvalid',
       'mentionInvalid',
+      'placeInvalid',
     ].includes(why);
     setSend({
       phase: 'error',
@@ -435,6 +453,20 @@ export function FlashComposer({
     inFlight.current = true;
     setAudience(to);
     const shareTime = Date.now();
+    const placed = placeOf(elements.elements);
+    if (placed && tokenExpired(placed.choice, shareTime)) {
+      // The API would refuse it after the photo was sent: it is not sent, and the person is told.
+      inFlight.current = false;
+      return setSend({
+        phase: 'error',
+        key: 'placeInvalid',
+        link: null,
+        waitSeconds: null,
+        retry: false,
+        field: null,
+      });
+    }
+    let place: PublishChoice['place'] = null;
     setSend({ phase: 'sending', fraction: 0, sent: false });
     // The overlay is drawn now, at the full size, each time: it is never kept between attempts.
     let overlay: Blob | null = null;
@@ -465,6 +497,16 @@ export function FlashComposer({
         return;
       }
       if (result.kind === 'ok') overlay = result.blob;
+      // The box is the pill as it was drawn, measured with the same faces as the overlay.
+      if (placed) {
+        place = {
+          choice: placed.choice,
+          box: boxOf(placed, blockOf(placed, measure!), {
+            width: OVERLAY_WIDTH,
+            height: OVERLAY_HEIGHT,
+          }),
+        };
+      }
     }
     const maxZoom = maxZoomFor(photo.size, photo.size, FLASH_CROP);
     const form = buildFlashForm(photo.blob, {
@@ -476,6 +518,7 @@ export function FlashComposer({
       overlay,
       texts: overlay ? texts : [],
       stickers: buildStickers(elements.elements),
+      place,
     });
     const upload = sendFlash(uploadPath, form, {
       onProgress: (fraction) =>
@@ -629,6 +672,7 @@ export function FlashComposer({
           note={note}
           escapeRef={escape}
           listMatches={listMatches}
+          places={places}
         />
       ) : null}
       {step === 'share' && photo ? (
