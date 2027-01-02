@@ -27,6 +27,17 @@ export const CALL_APPS: readonly string[] = ['videochat', 'swipe'];
 /** The app whose map may locate the device. */
 export const LOCATING_APPS: readonly string[] = ['cruising'];
 
+/**
+ * The one page of a locating app that may use the camera and the microphone: the video call of a
+ * Cruising conversation, on its own host (`/es/messages/<id>/call`) or on the app host
+ * (`/es/cruising/messages/<id>/call`). The rest of Cruising keeps both off, so the page that
+ * locates the device never shares a document with a call.
+ */
+const CRUISING_CALL_PATH = /^\/[^/]+(?:\/cruising)?\/messages\/[^/]+\/call\/?$/;
+
+/** Whether a path is the call page of a Cruising conversation. */
+export const isCruisingCallPath = (pathname: string): boolean => CRUISING_CALL_PATH.test(pathname);
+
 export interface CspContext {
   /** The app whose host was asked (`videochat`), `account`, `portal` or `admin`. */
   app: string | null;
@@ -38,6 +49,8 @@ export interface CspContext {
   sockets?: readonly string[];
   /** The media server as browsers reach it (LIVEKIT_PUBLIC_URL): only the pages of a call app. */
   media?: string;
+  /** The page is the call page of a Cruising conversation: it reaches the media server too. */
+  call?: boolean;
 }
 
 const unique = (values: readonly string[]) =>
@@ -65,7 +78,9 @@ function imageSources(app: string | null): string[] {
 
 /** The media server: its WebSocket, and the HTTPS address its client asks when that one fails. */
 function mediaServer(context: CspContext): string[] {
-  if (!context.media || !context.app || !CALL_APPS.includes(context.app)) return [];
+  if (!context.media || !context.app) return [];
+  // A call app's every page, and Cruising's call page alone.
+  if (!CALL_APPS.includes(context.app) && !(context.call && context.app === 'cruising')) return [];
   return [context.media, context.media.replace(/^ws/, 'http')];
 }
 
@@ -152,8 +167,8 @@ export function makeNonce(): string {
 }
 
 /** Everything a page doesn't use is off (no page shares the screen); passkeys work everywhere. */
-export function permissionsPolicy(app: string | null): string {
-  const calls = app !== null && CALL_APPS.includes(app);
+export function permissionsPolicy(app: string | null, callPage = false): string {
+  const calls = app !== null && (CALL_APPS.includes(app) || (callPage && app === 'cruising'));
   const locates = app !== null && LOCATING_APPS.includes(app);
   return [
     'accelerometer=()',

@@ -2,6 +2,7 @@ import { getScriptNonceFromHeaders } from 'next/dist/server/app-render/get-scrip
 import { describe, expect, it } from 'vitest';
 import {
   cspHeaders,
+  isCruisingCallPath,
   makeNonce,
   permissionsPolicy,
   previousCsp,
@@ -109,6 +110,21 @@ describe('strictCsp', () => {
     }
   });
 
+  it('lets Cruising reach the media server on its conversation call page alone', () => {
+    const media = 'wss://rtc.neoqlick.com';
+    const connect = (extra: Partial<CspContext>) =>
+      parse(strictCsp(context('cruising', { media, ...extra }), NONCE))['connect-src']!.join(' ');
+    expect(connect({ call: true })).toContain(media);
+    expect(connect({ call: true })).toContain('https://rtc.neoqlick.com');
+    expect(connect({})).not.toContain('rtc.');
+    expect(connect({ call: false })).not.toContain('rtc.');
+    // The flag is no way in for a host that has no calls.
+    for (const app of ['portal', 'account', 'admin']) {
+      const sources = parse(strictCsp(context(app, { media, call: true }), NONCE))['connect-src'];
+      expect(sources!.join(' '), app).not.toContain('rtc.');
+    }
+  });
+
   it('adds sockets on another origin, and upgrades requests only over HTTPS', () => {
     const local = context('videochat', {
       origin: 'http://videochat.localhost:3000',
@@ -179,6 +195,32 @@ describe('makeNonce', () => {
   });
 });
 
+describe('isCruisingCallPath', () => {
+  it('is the call page of a conversation, on its own host and on the app host', () => {
+    for (const path of [
+      '/en/messages/7b2f6f39/call',
+      '/pt-br/messages/7b2f6f39/call/',
+      '/es/cruising/messages/7b2f6f39/call',
+    ]) {
+      expect(isCruisingCallPath(path), path).toBe(true);
+    }
+  });
+
+  it('is no other path of Cruising', () => {
+    for (const path of [
+      '/en/messages/7b2f6f39',
+      '/en/messages',
+      '/en/map',
+      '/en/messages/7b2f6f39/call/extra',
+      '/en/cruising/messages/7b2f6f39',
+      '/en/matches/7b2f6f39/call',
+      '/en/cruising/map/messages/7b2f6f39/call',
+    ]) {
+      expect(isCruisingCallPath(path), path).toBe(false);
+    }
+  });
+});
+
 describe('permissionsPolicy', () => {
   const policy = (app: string | null) =>
     Object.fromEntries(
@@ -201,6 +243,25 @@ describe('permissionsPolicy', () => {
         geolocation: '()',
       });
     }
+  });
+
+  it('gives Cruising the camera and the microphone on its call page only, and nothing else changes', () => {
+    const asked = (app: string | null, callPage: boolean) =>
+      Object.fromEntries(
+        permissionsPolicy(app, callPage)
+          .split(', ')
+          .map((entry) => entry.split('=')),
+      );
+    const plain = policy('cruising');
+    const call = asked('cruising', true);
+    expect(call).toMatchObject({ camera: '(self)', microphone: '(self)' });
+    expect({ ...call, camera: '()', microphone: '()' }).toEqual(plain);
+    expect(call['display-capture']).toBe('()');
+    // The flag means nothing where there are no calls.
+    for (const app of [null, 'account', 'portal', 'admin']) {
+      expect(asked(app, true)).toEqual(policy(app));
+    }
+    expect(asked('swipe', true)).toEqual(policy('swipe'));
   });
 
   it('lets only Cruising locate the device', () => {
@@ -234,6 +295,38 @@ describe('securityHeaders', () => {
     expect(securityHeaders(null, false).map(({ key }) => key)).not.toContain(
       'Strict-Transport-Security',
     );
+  });
+
+  it('gives the camera to the call page of a Cruising conversation, and to no other of its paths', async () => {
+    const { default: nextConfig } = await import('../../next.config');
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const policyOf = (rule: { headers: Array<{ key: string; value: string }> }) =>
+      rule.headers.find(({ key }) => key === 'Permissions-Policy')?.value;
+    const hostOf = (rule: { has?: Array<{ type: string; value?: string }> }) =>
+      rule.has?.find(({ type }) => type === 'host')?.value;
+    const call = rules.filter((rule) => rule.source.endsWith('/messages/:id/call'));
+    expect(call.map((rule) => rule.source).sort()).toEqual([
+      '/:locale/cruising/messages/:id/call',
+      '/:locale/messages/:id/call',
+    ]);
+    for (const rule of call) {
+      expect(policyOf(rule)).toBe(permissionsPolicy('cruising', true));
+      expect(policyOf(rule)).toContain('camera=(self)');
+      expect(policyOf(rule)).toContain('display-capture=()');
+      // Every rule that sets the policy for Cruising before this one is overridden by it.
+      const at = rules.indexOf(rule);
+      const wider = rules.slice(0, at).filter((other) => policyOf(other) !== undefined);
+      expect(wider.length).toBeGreaterThan(0);
+    }
+    expect(hostOf(call.find((rule) => rule.source === '/:locale/messages/:id/call')!)).toBe(
+      'cruising\\..+',
+    );
+    // The rest of Cruising (own host and app host folder) still has both off.
+    for (const rule of rules.filter((other) => !call.includes(other))) {
+      const value = policyOf(rule);
+      if (value && hostOf(rule)?.startsWith('cruising')) expect(value).toContain('camera=()');
+      if (value && rule.source === '/:locale/cruising/:path*') expect(value).toContain('camera=()');
+    }
   });
 
   it('never caches or indexes the inbox, on the account host or without single sign-on', async () => {
