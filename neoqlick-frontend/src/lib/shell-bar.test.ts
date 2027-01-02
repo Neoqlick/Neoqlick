@@ -35,6 +35,7 @@ const MARKED: Record<string, string[]> = {
     '/cruising/health/[country]/[city]',
     '/cruising/map',
     '/cruising/meetups',
+    '/cruising/meetups/[id]',
     '/cruising/members/[nickname]',
     '/cruising/my-spots',
     '/cruising/my-spots/[id]',

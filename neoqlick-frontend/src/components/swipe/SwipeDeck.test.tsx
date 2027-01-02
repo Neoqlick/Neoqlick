@@ -418,11 +418,36 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     await render();
     await click(byLabel('Swipe.deck.like'));
     expect(container.textContent).toContain('Swipe.deck.voteError');
+    // Behind the one in front, which the person may already be acting on.
+    expect(shown()).toBe('b1');
+    voteAction.mockResolvedValue(OK);
+    await click(byLabel('Swipe.deck.skip'));
     expect(shown()).toBe('a1');
-    voteAction.mockResolvedValueOnce(OK);
     await click(byLabel('Swipe.deck.like'));
     expect(voteAction).toHaveBeenLastCalledWith('a1', true, false);
+  });
+
+  it('a vote refused late never changes who is in front', async () => {
+    let refuse!: (result: VoteResult) => void;
+    voteAction.mockReturnValueOnce(new Promise<VoteResult>((resolve) => (refuse = resolve)));
+    await render();
+    await click(byLabel('Swipe.deck.like'));
+    const front = container.querySelector('img')!.closest('div')!.parentElement!;
+    front.setPointerCapture = vi.fn();
+    const point = (type: string, clientX: number) =>
+      act(async () => {
+        front.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX }));
+      });
+    await point('pointerdown', 0);
+    await point('pointermove', 400);
+    await act(async () => refuse({ ok: false, throttled: true }));
+    // The same element, still under the finger: the release votes on the person who was swiped.
+    expect(front.isConnected).toBe(true);
     expect(shown()).toBe('b1');
+    voteAction.mockResolvedValueOnce(OK);
+    await point('pointerup', 400);
+    expect(voteAction).toHaveBeenLastCalledWith('b1', true, false);
+    expect(shown()).toBe('a1');
   });
 
   it('a throttled vote (429) says to wait a minute and does not lose the card', async () => {
@@ -431,8 +456,9 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     await click(byLabel('Swipe.deck.love'));
     expect(container.textContent).toContain('Swipe.deck.waitAMinute');
     expect(container.textContent).not.toContain('voteError');
-    expect(shown()).toBe('a1');
     expect(undoDisabled()).toBe(true);
+    await click(byLabel('Swipe.deck.skip'));
+    expect(shown()).toBe('a1');
   });
 
   it('does not bring a person back through another of their photos', async () => {

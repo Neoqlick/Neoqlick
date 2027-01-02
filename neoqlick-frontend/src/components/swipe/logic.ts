@@ -58,6 +58,15 @@ export function restoreCard(current: SwipeCard[], restored: SwipeCard): SwipeCar
   return [restored, ...current.filter((card) => !sameCard(card, restored))];
 }
 
+/**
+ * Puts a card whose vote was refused second: the one in front may already be under the person's
+ * finger, or its profile or report open, and must never turn into somebody else.
+ */
+export function returnCard(current: SwipeCard[], refused: SwipeCard): SwipeCard[] {
+  const [front, ...rest] = current.filter((card) => !sameCard(card, refused));
+  return front ? [front, refused, ...rest] : [refused];
+}
+
 /** The photo `delta` steps from `index`, going round (no button is ever disabled). */
 export function stepPhoto(index: number, delta: number, count: number): number {
   if (count <= 1) return 0;

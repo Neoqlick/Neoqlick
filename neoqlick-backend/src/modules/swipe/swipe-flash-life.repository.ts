@@ -316,7 +316,9 @@ export class SwipeFlashLifeRepository {
       this.prisma.swipeFlash.findMany({ where: { ownerId, NOT: always }, orderBy, take, select }),
     ]);
     const live = kept.filter((row) => row.status === 'LIVE');
-    const rows = [...kept, ...others].toSorted(
+    // A Flash that ended between the two reads is in both: once is enough.
+    const keptIds = new Set(kept.map((row) => row.id));
+    const rows = [...kept, ...others.filter((row) => !keptIds.has(row.id))].toSorted(
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id),
     );
     // The stickers are the author's look at a Flash that is live: an ended or held one shows none.

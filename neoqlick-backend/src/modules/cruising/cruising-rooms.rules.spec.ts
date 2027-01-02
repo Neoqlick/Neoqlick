@@ -9,7 +9,6 @@ import {
   roomPostingBlock,
   roomRateAllows,
   roomTextRefusal,
-  ROOM_PER_DAY,
   ROOM_PER_MINUTE,
   type RoomPoster,
 } from './cruising-rooms.rules.js';
@@ -52,12 +51,10 @@ describe('Cruising city rooms rules', () => {
     });
   });
 
-  it('allows 10 messages a minute and 200 a day', () => {
-    expect(roomRateAllows(0, 0)).toBe(true);
-    expect(roomRateAllows(ROOM_PER_MINUTE - 1, 10)).toBe(true);
-    expect(roomRateAllows(ROOM_PER_MINUTE, 10)).toBe(false);
-    expect(roomRateAllows(0, ROOM_PER_DAY - 1)).toBe(true);
-    expect(roomRateAllows(0, ROOM_PER_DAY)).toBe(false);
+  it('allows 10 messages a minute and no count over a day', () => {
+    expect(roomRateAllows(0)).toBe(true);
+    expect(roomRateAllows(ROOM_PER_MINUTE - 1)).toBe(true);
+    expect(roomRateAllows(ROOM_PER_MINUTE)).toBe(false);
   });
 
   describe('the contact filter, always on in rooms, and links', () => {

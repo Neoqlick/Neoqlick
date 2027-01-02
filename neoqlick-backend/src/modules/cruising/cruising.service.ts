@@ -87,9 +87,7 @@ import {
   MAX_SPOTS_IN_CITY,
   SEARCH_LIMIT,
   REPORTS_PER_DAY,
-  REVIEWS_PER_DAY,
   spotSchema,
-  SPOTS_PER_DAY,
   suspensionEnd,
   TRANSCRIPT_LINES,
   type AdminSpotInput,
@@ -828,17 +826,13 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     };
   }
 
-  /** A member proposes a spot (up to 5 a day). It starts PENDING: only the team publishes it. */
+  /** A member proposes a spot (no limit on how many). It starts PENDING: only the team publishes it. */
   async proposeSpot(
     userId: string,
     input: SpotInput,
     now = new Date(),
   ): Promise<{ id: string; slug: string; status: 'PENDING' }> {
     await this.allowedProfile(userId, now);
-    const today = await this.repository.countSpotsSince(userId, new Date(now.getTime() - DAY_MS));
-    if (today >= SPOTS_PER_DAY) {
-      throw new HttpException('You can propose 5 spots a day', HttpStatus.TOO_MANY_REQUESTS);
-    }
     const spot = await this.createWithSlug(input, { status: 'PENDING', createdById: userId });
     return { id: spot.id, slug: spot.slug, status: 'PENDING' };
   }
@@ -972,7 +966,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     );
   }
 
-  /** Creates or replaces my review of a LIVE spot (10 a day, creating or editing). */
+  /** Creates or replaces my review of a LIVE spot (one per spot, creating or editing). */
   async saveReview(
     userId: string,
     spotId: string,
@@ -985,16 +979,6 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       throw new BadRequestException(
         'Reviews cannot share contact details: no phone numbers, emails, links or social handles',
       );
-    }
-    const touched = await this.repository.countReviewsTouchedSince(
-      userId,
-      new Date(now.getTime() - DAY_MS),
-    );
-    const existing = await this.repository.findReview(spotId, userId);
-    // Editing a review I already touched today doesn't add to the count.
-    const adds = existing && existing.updatedAt.getTime() >= now.getTime() - DAY_MS ? 0 : 1;
-    if (touched + adds > REVIEWS_PER_DAY) {
-      throw new HttpException('Too many reviews today', HttpStatus.TOO_MANY_REQUESTS);
     }
     const review = await this.repository.saveReview(
       spotId,

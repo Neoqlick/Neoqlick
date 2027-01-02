@@ -2719,7 +2719,7 @@
       "contactBlocked": "As avaliações não podem incluir telefones, e-mails, links nem outros apps. Remova-os e tente de novo.",
       "notAllowed": "Você precisa ter entrado no Cruising e não estar suspenso para avaliar.",
       "gone": "Este local não está mais disponível.",
-      "tooManyToday": "Você atingiu o limite de avaliações de hoje. Tente de novo amanhã.",
+      "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "helpfulCount": "{count, plural, =0 {Ninguém marcou como útil ainda} one {# pessoa achou isto útil} other {# pessoas acharam isto útil}}",
       "helpfulMark": "Útil",
       "helpfulUndo": "Marcada como útil · desfazer",
@@ -2860,7 +2860,7 @@
         "tipsLong": "Use no máximo 500 caracteres."
       },
       "notAllowed": "Você precisa ter entrado no Cruising e não estar suspenso para sugerir um local.",
-      "tooManyToday": "Você atingiu o limite de sugestões de hoje. Tente de novo amanhã.",
+      "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "notEditable": "Este local não pode mais ser editado.",
       "error": "Não foi possível salvar. Tente de novo.",
       "nothingToSave": "Não há nada para salvar.",
@@ -3115,7 +3115,7 @@
       "chooseNickname": "Abrir meu perfil do Cruising",
       "error": "Não foi possível fazer isso. Tente de novo.",
       "gone": "Este local não está mais disponível.",
-      "tooManyToday": "Você atingiu o limite de check-ins de hoje. Tente de novo amanhã.",
+      "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "notAllowed": "Você precisa ter entrado no Cruising e não estar suspenso para fazer check-in."
     },
     "members": {
@@ -3135,7 +3135,7 @@
       "blocking": "Bloqueando…",
       "error": "Algo deu errado. Tente de novo.",
       "notFound": "Este membro não está disponível.",
-      "tooManyConversations": "Você atingiu o limite de novas conversas de hoje. Tente de novo amanhã.",
+      "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "notAllowed": "Você precisa ter entrado no Cruising e não estar suspenso para enviar mensagens.",
       "contributions": "Contribuições",
       "moreActions": "Mais ações",
@@ -3196,9 +3196,8 @@
       "title": "Minhas fotos e meus vídeos",
       "lead": "Mostrados só a membros que entraram, e nunca a mecanismos de busca. São publicados assim que ficam prontos e a equipe os analisa depois.",
       "loadError": "Não foi possível carregar suas fotos e seus vídeos. Recarregue a página.",
-      "photosCount": "Fotos: {count} de {max}",
-      "videosCount": "Vídeos: {count} de {max}",
-      "perDay": "Até {max} envios por dia",
+      "photosCount": "Fotos: {count}",
+      "videosCount": "Vídeos: {count}",
       "fileLabel": "Adicionar uma foto ou um vídeo",
       "fileHint": "Fotos: JPEG, PNG ou WebP de até 10 MB. Vídeos: MP4, MOV ou WebM de até 100 MB e {seconds} segundos.",
       "consent": "Só eu apareço, ou todas as pessoas que aparecem têm 18 anos ou mais e concordaram em estar aqui; fui eu que fiz ou deixei que fizessem; e quero isto no meu perfil.",
@@ -3253,18 +3252,16 @@
         "invalid": "Esse arquivo não pode ser usado: precisa ser uma foto ou um vídeo, o vídeo de até 60 segundos, e não uma imagem já removida do Cruising.",
         "session": "Sua sessão expirou. Recarregue a página e entre de novo.",
         "notVerified": "Você não pode adicionar fotos e vídeos agora: confira se aceitou as regras atuais e se sua conta não está suspensa.",
-        "limit": "Você atingiu o limite de fotos ou vídeos.",
         "tooLarge": "O arquivo é grande demais.",
         "tooLong": "O vídeo tem mais de 60 segundos.",
-        "tooManyToday": "Você atingiu o limite de envios de hoje. Tente de novo amanhã.",
+        "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
         "diskFull": "Estamos com pouco espaço agora. Tente de novo mais tarde.",
         "coverNotLive": "Só uma foto no ar pode ser a capa.",
         "error": "Algo deu errado. Tente de novo.",
-        "albumFull": "O outro álbum está cheio. Exclua algo lá primeiro.",
         "replaceGone": "Essa foto não está mais lá. Recarregue a página.",
-        "replaceChanged": "Essa foto mudou nesse meio-tempo. Recarregue a página para vê-la como está agora."
+        "replaceChanged": "Essa foto mudou nesse meio-tempo. Recarregue a página para vê-la como está agora.",
+        "videoQueueBusy": "Há muitos vídeos esperando. Tente de novo em alguns minutos."
       },
-      "perAlbum": "Os limites de fotos e vídeos são por álbum",
       "albumLabel": "Álbum para onde enviar",
       "album": {
         "PUBLIC": "Álbum público",
@@ -3307,7 +3304,6 @@
       "saving": "Salvando…",
       "added": "Salvo. Avisamos você quando alguém fizer check-in aqui.",
       "removed": "Removido dos seus favoritos.",
-      "full": "Você pode salvar até 100 locais favoritos. Remova um primeiro.",
       "gone": "Este local não está mais disponível.",
       "notAllowed": "Você precisa ter entrado no Cruising para salvar locais favoritos.",
       "error": "Não foi possível fazer isso. Tente de novo.",
@@ -3374,7 +3370,7 @@
       "duration": "Por quanto tempo?",
       "hours": "{count, plural, one {# hora} other {# horas}}",
       "capacity": "Vagas",
-      "capacityHint": "De 2 a 50 pessoas. Deixe vazio para não ter limite.",
+      "capacityHint": "Pelo menos 2 pessoas. Deixe vazio para não ter limite.",
       "description": "Detalhes",
       "descriptionHint": "Até 500 caracteres. Telefones, e-mails, links e outros apps não são permitidos.",
       "optional": "opcional",
@@ -3384,7 +3380,7 @@
       "refused": "Para sua segurança, telefones, e-mails, links e outros apps não podem ser compartilhados aqui. Confira também o horário.",
       "needNickname": "Para marcar encontros e dizer que vai, você precisa ter entrado no Cruising e ter um nome de usuário.",
       "chooseNickname": "Abrir meu perfil do Cruising",
-      "tooManyThisWeek": "Você pode marcar 3 encontros por semana. Tente de novo em alguns dias.",
+      "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "notAllowed": "Você precisa ter entrado no Cruising e não estar suspenso para fazer isso.",
       "spotGone": "Este local não está mais disponível.",
       "fullOrOver": "Este encontro está lotado ou já acabou.",
@@ -3397,8 +3393,11 @@
         "hours": "Escolha de 1 a 4 horas.",
         "title": "Escreva um título de 3 a 80 caracteres.",
         "description": "Os detalhes podem ter até 500 caracteres.",
-        "capacity": "As vagas vão de 2 a 50."
-      }
+        "capacity": "As vagas são um número inteiro, 2 ou mais."
+      },
+      "seeAll": "Ver todos que vão",
+      "allGoingTitle": "Todos que vão",
+      "noneNamed": "Ninguém que vai mostra o nome."
     },
     "trips": {
       "pageTitle": "Minhas viagens",
@@ -3424,7 +3423,7 @@
       "message": "Enviar mensagem a {nickname}",
       "opening": "Abrindo…",
       "announceOpen": "Vou visitar {city}",
-      "announceLead": "Começando em até 60 dias, por até 14 dias. Você pode ter 3 viagens futuras.",
+      "announceLead": "Começando em até 60 dias, por até 14 dias.",
       "from": "De",
       "to": "Até",
       "private": "Só para mim",
@@ -3433,7 +3432,6 @@
       "saving": "Salvando…",
       "saved": "Sua viagem foi salva.",
       "myTripsLink": "Ver minhas viagens",
-      "tooMany": "Você pode ter 3 viagens futuras. Exclua uma primeiro.",
       "cityGone": "Esta cidade não tem mais locais.",
       "notAllowed": "Você precisa ter entrado no Cruising e não estar suspenso para fazer isso.",
       "error": "Não foi possível fazer isso. Tente de novo.",
@@ -3651,7 +3649,7 @@
       "mutual": "Você retribuiu a piscadinha",
       "sending": "Piscando…",
       "sent": "Piscadinha enviada.",
-      "tooMany": "Você atingiu o limite de 30 piscadinhas de hoje. Tente de novo amanhã.",
+      "waitAMinute": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "notFound": "Este membro não está disponível.",
       "needNickname": "Primeiro você precisa ter entrado no Cruising e ter um nome de usuário.",
       "notAllowed": "Você precisa ter entrado no Cruising e não estar suspenso para piscar.",
@@ -3677,6 +3675,10 @@
       "dataFile": "Arquivo de dados abertos dos locais do OpenStreetMap",
       "noticeLabel": "Fonte dos dados",
       "footerNote": "Os locais tirados do OpenStreetMap são publicados como um arquivo aberto sob a ODbL."
+    },
+    "paging": {
+      "more": "Ver mais",
+      "first": "Voltar ao início"
     }
   },
   "CruisingSafety": {

@@ -19,7 +19,7 @@ function refreshAll(): void {
 
 const statusOf = (error: unknown) => (isApiError(error) ? error.status : 0);
 
-/** Winks at a member (PUT /cruising/winks/:nickname): one per pair a day, 30 a day. */
+/** Winks at a member (PUT /cruising/winks/:nickname): one per pair a day. */
 export async function winkAction(
   locale: AppLocale,
   nickname: string,
@@ -32,7 +32,7 @@ export async function winkAction(
     await winkCruisingMember(nickname);
   } catch (error) {
     const status = statusOf(error);
-    if (status === 429) return { status: 'error', message: t('tooMany') };
+    if (status === 429) return { status: 'error', message: t('waitAMinute') };
     if (status === 404) return { status: 'error', message: t('notFound') };
     if (status === 409) return { status: 'error', message: t('needNickname') };
     if (status === 403) return { status: 'error', message: t('notAllowed') };

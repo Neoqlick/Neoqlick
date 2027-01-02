@@ -382,12 +382,6 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  countSpotsSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingSpot.count({
-      where: { createdById: userId, createdAt: { gte: since } },
-    });
-  }
-
   mySpots(userId: string) {
     return this.prisma.cruisingSpot.findMany({
       where: { createdById: userId },
@@ -654,11 +648,6 @@ export class CruisingRepository implements AdultAppStore {
       helpfulMine: votes.length > 0,
     }));
     return { items, total };
-  }
-
-  /** Reviews the member created or edited since `since` (editing counts toward the daily limit). */
-  countReviewsTouchedSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingReview.count({ where: { userId, updatedAt: { gte: since } } });
   }
 
   /** Creates or replaces a member's review and recomputes the spot's rating, in one transaction. */
@@ -1341,7 +1330,10 @@ export class CruisingRepository implements AdultAppStore {
   /**
    * Ends the previous check-in and creates the new one, together; in the same transaction the
    * spot's busiest hours count it: one more in each of `slots` (local hours), one
-   * more check-in counted, and the spot's time zone stored.
+   * more check-in counted, and the spot's time zone stored. A person counts once per spot in 24
+   * hours: the check-ins stay unlimited, but the hours of a spot are not decided by one person.
+   * The check-ins already kept (a day after they end) tell whether it counted, so nothing more
+   * about the person is stored; the person's lock makes two at once count once.
    */
   async createCheckIn(
     userId: string,
@@ -1352,6 +1344,10 @@ export class CruisingRepository implements AdultAppStore {
     hours?: { slots: { day: number; hour: number }[]; timeZone: string },
   ) {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`checkin:${userId}:${spotId}`}, 0))`;
+      const already = await tx.cruisingCheckIn.count({
+        where: { userId, spotId, createdAt: { gt: new Date(now.getTime() - 24 * 3600_000) } },
+      });
       await tx.cruisingCheckIn.updateMany({
         where: { userId, expiresAt: { gt: now } },
         data: { expiresAt: now },
@@ -1360,7 +1356,7 @@ export class CruisingRepository implements AdultAppStore {
         data: { userId, spotId, anonymous, expiresAt, createdAt: now },
         include: { spot: { select: spotRefSelect } },
       });
-      if (hours && hours.slots.length > 0) {
+      if (hours && hours.slots.length > 0 && already === 0) {
         for (const { day, hour } of hours.slots) {
           await tx.cruisingSpotHour.upsert({
             where: { spotId_day_hour: { spotId, day, hour } },
@@ -1388,10 +1384,6 @@ export class CruisingRepository implements AdultAppStore {
       orderBy: { createdAt: 'desc' },
       include: { spot: { select: spotRefSelect } },
     });
-  }
-
-  countCheckInsSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingCheckIn.count({ where: { userId, createdAt: { gte: since } } });
   }
 
   /**
@@ -1460,10 +1452,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  /**
-   * Opens a conversation and records the start (which outlives the conversation), together; null
-   * when one blocked the other. Under the pair's lock, so it never outlives a block.
-   */
+  /** Opens a conversation; null when one blocked the other. Under the pair's lock. */
   async createConversation(
     starterId: string,
     partnerId: string,
@@ -1475,19 +1464,11 @@ export class CruisingRepository implements AdultAppStore {
       const conversation = await tx.cruisingConversation.create({
         data: { userAId, userBId, starterId },
       });
-      await tx.cruisingConversationStart.create({ data: { userId: starterId } });
       return conversation;
     });
   }
 
-  /** Conversations I opened since `since`, even those deleted since (leaving doesn't refund). */
-  countConversationsStartedSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingConversationStart.count({
-      where: { userId, createdAt: { gte: since } },
-    });
-  }
-
-  /** Starts older than `before` no longer count toward any day's limit. */
+  /** Old rows of a table nothing reads now (the running version of a deploy still writes it). */
   async deleteConversationStartsBefore(before: Date): Promise<number> {
     const { count } = await this.prisma.cruisingConversationStart.deleteMany({
       where: { createdAt: { lt: before } },
@@ -1639,10 +1620,22 @@ export class CruisingRepository implements AdultAppStore {
 
   // ---- Favourites ---------------------------------------------------------
 
-  /** My favourites whose spot is LIVE, newest first, each with the spot's summary. */
-  favorites(userId: string, take: number) {
+  /** A page of my favourites whose spot is LIVE, newest first, each with the spot's summary. */
+  favorites(userId: string, take: number, after?: { at: Date; id: string }) {
     return this.prisma.cruisingFavorite.findMany({
-      where: { userId, spot: { status: 'LIVE' } },
+      where: {
+        userId,
+        spot: { status: 'LIVE' },
+        // The order is (saved, spot): the next page starts right after the last one shown.
+        ...(after
+          ? {
+              OR: [
+                { createdAt: { lt: after.at } },
+                { createdAt: after.at, spotId: { gt: after.id } },
+              ],
+            }
+          : {}),
+      },
       orderBy: [{ createdAt: 'desc' }, { spotId: 'asc' }],
       take,
       select: { createdAt: true, spot: { select: spotSummarySelect } },
@@ -1667,10 +1660,6 @@ export class CruisingRepository implements AdultAppStore {
       select: { spotId: true },
     });
     return row !== null;
-  }
-
-  countFavorites(userId: string): Promise<number> {
-    return this.prisma.cruisingFavorite.count({ where: { userId } });
   }
 
   /** Saves a favourite; saving it again changes nothing. */

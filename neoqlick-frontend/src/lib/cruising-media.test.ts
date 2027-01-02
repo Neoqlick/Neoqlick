@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MEDIA_REPORT_REASONS, TAKEDOWN_REASONS } from './cruising';
 import {
-  canAddMedia,
   forwardableRange,
   hasOldMark,
   hasProcessing,
@@ -21,7 +20,7 @@ import {
   sameOrigin,
 } from './cruising-media';
 
-describe('media counts and limits', () => {
+describe('media counts', () => {
   const items = [
     { id: 'a', kind: 'PHOTO' as const, status: 'LIVE' as const },
     { id: 'b', kind: 'VIDEO' as const, status: 'PROCESSING' as const },
@@ -33,10 +32,13 @@ describe('media counts and limits', () => {
     expect(mediaCounts(items)).toEqual({ photos: 2, videos: 1 });
   });
 
-  it('stops at the limits', () => {
-    const limits = { photos: 2, videos: 4 };
-    expect(canAddMedia('PHOTO', mediaCounts(items), limits)).toBe(false);
-    expect(canAddMedia('VIDEO', mediaCounts(items), limits)).toBe(true);
+  it('keeps counting past the old caps of an album', () => {
+    const many = Array.from({ length: 300 }, (_, index) => ({
+      id: String(index),
+      kind: index % 3 === 0 ? ('VIDEO' as const) : ('PHOTO' as const),
+      status: 'LIVE' as const,
+    }));
+    expect(mediaCounts(many)).toEqual({ photos: 200, videos: 100 });
   });
 
   it('knows when something is processing', () => {
@@ -63,9 +65,12 @@ describe('errors and failures', () => {
   it('maps the API statuses to messages', () => {
     expect(mediaErrorKey(400)).toBe('invalid');
     expect(mediaErrorKey(403)).toBe('notVerified');
-    expect(mediaErrorKey(409)).toBe('limit');
+    // What an older API said for a full album is a plain error now.
+    expect(mediaErrorKey(409)).toBe('error');
     expect(mediaErrorKey(413)).toBe('tooLarge');
-    expect(mediaErrorKey(429)).toBe('tooManyToday');
+    expect(mediaErrorKey(429)).toBe('waitAMinute');
+    // The video queue is full (its own code) or the service is busy: a few minutes.
+    expect(mediaErrorKey(503)).toBe('videoQueueBusy');
     expect(mediaErrorKey(507)).toBe('diskFull');
     expect(mediaErrorKey(0)).toBe('error');
     expect(mediaErrorKey(500)).toBe('error');
@@ -76,7 +81,7 @@ describe('errors and failures', () => {
     expect(mediaErrorKey(404, true)).toBe('replaceGone');
     expect(mediaErrorKey(409, true)).toBe('replaceChanged');
     expect(mediaErrorKey(400, true)).toBe('invalid');
-    expect(mediaErrorKey(429, true)).toBe('tooManyToday');
+    expect(mediaErrorKey(429, true)).toBe('waitAMinute');
   });
 
   it('knows which items carry the old mark', () => {

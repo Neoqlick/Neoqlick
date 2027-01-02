@@ -2,8 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -38,7 +36,9 @@ import {
   isSuspended,
   isUniqueViolation,
   memberPageOpen,
-  MAX_FAVORITES,
+  FAVORITES_PAGE,
+  pageCursor,
+  parsePageCursor,
   type AlertChannel,
   type Bbox,
   type FavoriteAlertKind,
@@ -57,8 +57,6 @@ import { CruisingMediaRepository, type MemberBadge } from './cruising-media.repo
 import { CruisingRepository } from './cruising.repository.js';
 import { badgeFor, countersOf } from './cruising.service.js';
 import {
-  CHECK_INS_PER_DAY,
-  CONVERSATIONS_PER_DAY,
   MAX_ACTIVE_IN_BOX,
   SAFE_CHAT_MESSAGES,
   type CheckInInput,
@@ -289,7 +287,8 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   /** Deletes the check-ins that expired more than 24 hours ago. */
   async cleanupCheckIns(now = new Date()): Promise<number> {
     try {
-      // Conversation starts older than a day no longer count toward the daily limit.
+      // Nothing counts conversation starts any more; the running version of a deploy still writes
+      // them, so the old rows go until a later migration drops the table.
       await this.repository.deleteConversationStartsBefore(new Date(now.getTime() - DAY_MS));
       // Nicknames left more than 14 days ago are free again and no longer count.
       await this.repository.deleteNicknameChangesBefore(new Date(now.getTime() - 14 * DAY_MS));
@@ -426,7 +425,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     return checkIn ? this.checkInView(checkIn) : null;
   }
 
-  /** "I'm here" at a LIVE spot for 1 to 3 hours: ends my previous check-in (10 a day). */
+  /** "I'm here" at a LIVE spot for 1 to 3 hours: ends my previous check-in. */
   async checkIn(
     userId: string,
     input: CheckInInput,
@@ -436,13 +435,6 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     this.needNickname(me);
     const spot = await this.repository.findSpot(input.spotId);
     if (!spot || spot.status !== 'LIVE') throw new NotFoundException('Spot not found');
-    const today = await this.repository.countCheckInsSince(
-      userId,
-      new Date(now.getTime() - DAY_MS),
-    );
-    if (today >= CHECK_INS_PER_DAY) {
-      throw new HttpException('You can check in 10 times a day', HttpStatus.TOO_MANY_REQUESTS);
-    }
     const expiresAt = checkInEnd(input.hours, now);
     // The busiest hours count it in the spot's local time: only counters.
     const timeZone = spot.timeZone ?? spotTimeZone(Number(spot.lat), Number(spot.lng));
@@ -636,7 +628,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     );
   }
 
-  /** Opens the conversation with a member, or returns the one that exists (10 new a day). */
+  /** Opens the conversation with a member, or returns the one that exists. */
   async openConversation(
     userId: string,
     nickname: string,
@@ -648,16 +640,6 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     if (target.userId === userId) throw new BadRequestException('You cannot message yourself');
     const existing = await this.repository.findConversationBetween(userId, target.userId);
     if (existing) return { id: existing.id, created: false };
-    const today = await this.repository.countConversationsStartedSince(
-      userId,
-      new Date(now.getTime() - DAY_MS),
-    );
-    if (today >= CONVERSATIONS_PER_DAY) {
-      throw new HttpException(
-        'You can start 10 new conversations a day',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     try {
       const created = await this.repository.createConversation(userId, target.userId);
       if (!created) throw new NotFoundException('Member not found');
@@ -813,10 +795,23 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
 
   // ---- Favourites ---------------------------------------------------------
 
-  /** My favourites whose spot is LIVE, newest first, with how many are there now. */
-  async favorites(userId: string, now = new Date()): Promise<{ items: CruisingFavoriteView[] }> {
+  /**
+   * My favourites whose spot is LIVE, newest first, with how many are there now: a page of
+   * `FAVORITES_PAGE`, and `nextCursor` (to send back as `after`) while there are more.
+   */
+  async favorites(
+    userId: string,
+    after?: string,
+    now = new Date(),
+  ): Promise<{ items: CruisingFavoriteView[]; nextCursor: string | null }> {
     await this.entered(userId);
-    const rows = await this.repository.favorites(userId, MAX_FAVORITES);
+    const start = after ? parsePageCursor(after) : undefined;
+    if (start === null) throw new BadRequestException('Invalid page');
+    const found = await this.repository.favorites(userId, FAVORITES_PAGE + 1, start);
+    const rows = found.slice(0, FAVORITES_PAGE);
+    const last = rows.at(-1);
+    const nextCursor =
+      found.length > FAVORITES_PAGE && last ? pageCursor(last.createdAt, last.spot.id) : null;
     const hidden = await this.repository.hiddenIds(userId);
     const here = await this.repository.hereAt(
       rows.map((row) => row.spot.id),
@@ -829,18 +824,22 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
         here: here.get(row.spot.id) ?? 0,
         savedAt: row.createdAt.toISOString(),
       })),
+      nextCursor,
     };
   }
 
-  /** Saves a LIVE spot (up to 100); saving one already saved changes nothing. */
+  /** Whether `spotId` is one of my favourites: one indexed read, whatever the length of the list. */
+  async isFavorite(userId: string, spotId: string): Promise<{ saved: boolean }> {
+    await this.entered(userId);
+    return { saved: await this.repository.isFavorite(userId, spotId) };
+  }
+
+  /** Saves a LIVE spot ; saving one already saved changes nothing. */
   async saveFavorite(userId: string, spotId: string, now = new Date()): Promise<void> {
     await this.entered(userId);
     const spot = await this.repository.findSpot(spotId);
     if (!spot || spot.status !== 'LIVE') throw new NotFoundException('Spot not found');
     if (await this.repository.isFavorite(userId, spot.id)) return;
-    if ((await this.repository.countFavorites(userId)) >= MAX_FAVORITES) {
-      throw new ConflictException(`You can save up to ${MAX_FAVORITES} favourite spots`);
-    }
     await this.repository.addFavorite(userId, spot.id, now);
   }
 

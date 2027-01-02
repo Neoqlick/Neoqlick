@@ -6,12 +6,15 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import card from '@/components/cruising/CruisingCard.module.css';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { getCruisingStatus, listCruisingFavorites } from '@/lib/api/cruising';
+import { getCruisingStatus, listCruisingFavoritesPage } from '@/lib/api/cruising';
+import { cleanCursor } from '@/lib/api/paging';
 import { requireUser } from '@/lib/auth/session';
-import { formatRating, spotHref } from '@/lib/cruising';
+import { FAVORITES_HREF, formatRating, spotHref } from '@/lib/cruising';
 import { meHref } from '@/lib/cruising-profile';
 import { formatDate } from '@/lib/format';
 import adult from '@/components/adult/adult.module.css';
+import { PagedLinks } from '@/components/cruising/PagedLinks';
+import { pagedHref } from '@/lib/cruising-community';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { favoriteAction } from '../actions';
@@ -22,11 +25,16 @@ import { Icon } from '@/components/ui/Icon';
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-type PageProps = { params: Promise<{ locale: string }> };
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ after?: string | string[] }>;
+};
 
 /** My favourite spots: the LIVE ones, newest first, with "N here now". */
-export default async function CruisingFavoritesPage({ params }: PageProps) {
+export default async function CruisingFavoritesPage({ params, searchParams }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
+  const { after: rawAfter } = await searchParams;
+  const after = cleanCursor(rawAfter);
   await requireUser(locale, `/${locale}/cruising/favorites`);
   const status = await getCruisingStatus();
   const gate = await CruisingGate({ locale, status });
@@ -34,7 +42,7 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'Cruising.favorites' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const ts = await getTranslations({ locale, namespace: 'Cruising.spot' });
-  const favorites = await listCruisingFavorites();
+  const { items: favorites, nextCursor } = await listCruisingFavoritesPage(after);
 
   return (
     <Page width="default" className={adult.flow}>
@@ -90,6 +98,11 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
           ))}
         </ul>
       )}
+      <PagedLinks
+        locale={locale}
+        nextHref={nextCursor ? pagedHref(FAVORITES_HREF, { after: nextCursor }) : null}
+        firstHref={after ? FAVORITES_HREF : null}
+      />
     </Page>
   );
 }

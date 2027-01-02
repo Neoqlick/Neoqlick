@@ -19,6 +19,11 @@ export type RoomMessageRow = Prisma.CruisingRoomMessageGetPayload<{
   include: { user: { select: typeof authorSelect } };
 }>;
 
+/** Cities the list of my rooms holds at most (each city is still open by its address). */
+const MY_ROOMS_MAX = 500;
+/** Rooms whose latest message and count one query asks for. */
+const ROOM_STATS_BATCH = 200;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Cruising's city chat rooms. */
@@ -85,7 +90,7 @@ export class CruisingRoomsRepository {
     return last.toReversed();
   }
 
-  /** Messages a member posted since `since` (any room, hidden ones too). */
+  /** Messages a member posted since `since` (any room, hidden ones too), for the per-minute brake. */
   countPostedSince(userId: string, since: Date): Promise<number> {
     return this.prisma.cruisingRoomMessage.count({ where: { userId, createdAt: { gte: since } } });
   }
@@ -129,23 +134,31 @@ export class CruisingRoomsRepository {
 
   // ---- My rooms ----------------------------------------------------------------------------------
 
-  /** The cities of my favourite LIVE spots. */
-  async favoriteCities(userId: string): Promise<(RoomKey & { city: string })[]> {
-    const rows = await this.prisma.cruisingFavorite.findMany({
-      where: { userId, spot: { status: 'LIVE' } },
-      select: { spot: { select: { countryCode: true, citySlug: true, city: true } } },
-      take: 200,
-    });
-    return rows.map((row) => row.spot);
+  /**
+   * The cities of my favourite LIVE spots, each once, however many spots I saved there. The list
+   * of rooms shows at most `MY_ROOMS_MAX` cities (each is still open by its address).
+   */
+  favoriteCities(userId: string): Promise<(RoomKey & { city: string })[]> {
+    // DISTINCT ON in the database: Prisma's `distinct` reads every row and cuts in memory.
+    return this.prisma.$queryRaw<(RoomKey & { city: string })[]>`
+      SELECT DISTINCT ON (spot.country_code, spot.city_slug)
+        spot.country_code AS "countryCode", spot.city_slug AS "citySlug", spot.city
+      FROM cruising_favorites AS favorite
+      JOIN cruising_spots AS spot ON spot.id = favorite.spot_id
+      WHERE favorite.user_id = ${userId}::uuid AND spot.status = 'LIVE'
+      ORDER BY spot.country_code, spot.city_slug, spot.id
+      LIMIT ${MY_ROOMS_MAX}`;
   }
 
   /** The cities of my trips that haven't ended. */
   async tripCities(userId: string, today: Date): Promise<(RoomKey & { city: string })[]> {
-    return this.prisma.cruisingTrip.findMany({
-      where: { userId, endsOn: { gte: today } },
-      select: { countryCode: true, citySlug: true, city: true },
-      take: 50,
-    });
+    return this.prisma.$queryRaw<(RoomKey & { city: string })[]>`
+      SELECT DISTINCT ON (trip.country_code, trip.city_slug)
+        trip.country_code AS "countryCode", trip.city_slug AS "citySlug", trip.city
+      FROM cruising_trips AS trip
+      WHERE trip.user_id = ${userId}::uuid AND trip.ends_on >= ${today}::date
+      ORDER BY trip.country_code, trip.city_slug, trip.id
+      LIMIT ${MY_ROOMS_MAX}`;
   }
 
   /** Of these cities, those with LIVE spots (`CC/slug` keys). */
@@ -213,8 +226,22 @@ export class CruisingRoomsRepository {
     return new Map(rows.map((row) => [`${row.countryCode}/${row.citySlug}`, row.city]));
   }
 
-  /** Each room's latest visible message and how many it had in the last day. */
+  /**
+   * Each room's latest visible message and how many it had in the last day, for any number of
+   * rooms: asked 200 at a time, so the query never grows with the list.
+   */
   async roomStats(rooms: (RoomKey & { city: string })[], now: Date): Promise<RoomListEntry[]> {
+    const all: RoomListEntry[] = [];
+    for (let from = 0; from < rooms.length; from += ROOM_STATS_BATCH) {
+      all.push(...(await this.roomStatsOf(rooms.slice(from, from + ROOM_STATS_BATCH), now)));
+    }
+    return all;
+  }
+
+  private async roomStatsOf(
+    rooms: (RoomKey & { city: string })[],
+    now: Date,
+  ): Promise<RoomListEntry[]> {
     if (rooms.length === 0) return [];
     const scope = rooms.map((room) => ({
       countryCode: room.countryCode,

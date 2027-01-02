@@ -11,7 +11,6 @@ import {
   proxiedStatus,
   type MediaAlbum,
   type MediaKind,
-  type MediaLimits,
   type MediaStatus,
   type MyMedia,
   type VerificationStatus,
@@ -37,6 +36,7 @@ import type { MemberHealth as MemberHealthView } from '@/lib/cruising-safety';
 import type { AlsoReportedData } from '@/lib/adult';
 import type { AppLocale } from '@/i18n/routing';
 import { apiFetch } from './client';
+import { pageOrFirst, toPage, type Page } from './paging';
 import { isApiError } from './errors';
 import type { Paginated } from './types';
 
@@ -586,14 +586,37 @@ export function endCruisingCheckIn() {
 
 export type CruisingFavorite = { spot: CruisingSpotSummary; here: number; savedAt: string };
 
-/** My favourites whose spot is LIVE, newest first, with "N here now". */
-export async function listCruisingFavorites(): Promise<CruisingFavorite[]> {
-  return (
-    await apiFetch<{ items: CruisingFavorite[] }>('/cruising/favorites', { auth: 'required' })
-  ).items;
+export type CruisingFavoritesPage = Page<CruisingFavorite>;
+
+/** A page of my favourites whose spot is LIVE, newest first, with "N here now". */
+export function listCruisingFavoritesPage(after?: string): Promise<CruisingFavoritesPage> {
+  return pageOrFirst(
+    async (cursor) =>
+      toPage(
+        await apiFetch<{ items: CruisingFavorite[]; nextCursor?: string | null }>(
+          '/cruising/favorites',
+          { query: { after: cursor }, auth: 'required' },
+        ),
+      ),
+    after,
+  );
 }
 
-/** Saves a LIVE spot (`409` past 100) or removes it; both idempotent. */
+/** The newest page of my favourites (what a suggestion list needs to leave out the saved ones). */
+export async function listCruisingFavorites(): Promise<CruisingFavorite[]> {
+  return (await listCruisingFavoritesPage()).items;
+}
+
+/** Whether a spot is one of my favourites, however many I have: one read of that spot. */
+export async function isCruisingFavorite(spotId: string): Promise<boolean> {
+  const answer = await apiFetch<{ saved: boolean }>(
+    `/cruising/favorites/${encodeURIComponent(spotId)}`,
+    { auth: 'required' },
+  );
+  return answer.saved;
+}
+
+/** Saves a LIVE spot or removes it; both idempotent. */
 export function setCruisingFavorite(spotId: string, on: boolean) {
   return apiFetch<void>(`/cruising/favorites/${encodeURIComponent(spotId)}`, {
     method: on ? 'PUT' : 'DELETE',
@@ -949,7 +972,6 @@ export function liftCruisingSuspension(userId: string) {
 export type MyMediaList = {
   items: MyMedia[];
   verification: CruisingVerification;
-  limits: MediaLimits;
 };
 
 export function getMyCruisingMedia() {

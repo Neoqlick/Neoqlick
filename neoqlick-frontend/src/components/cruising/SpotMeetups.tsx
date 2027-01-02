@@ -81,7 +81,6 @@ export async function SpotMeetups({ locale, spot, status }: SpotMeetupsProps) {
               type="number"
               inputMode="numeric"
               min={MEETUP_LIMITS.minCapacity}
-              max={MEETUP_LIMITS.maxCapacity}
               label={t('capacity')}
               hint={t('capacityHint')}
               optionalLabel={t('optional')}
