@@ -16,15 +16,23 @@ async function open(
   extra: {
     askBlocked?: ComponentProps<typeof StickerTray>['askBlocked'];
     bakedStopped?: boolean;
+    placeBlocked?: 'room' | null;
   } = {},
 ) {
-  const calls = { onEmoji: vi.fn(), onTime: vi.fn(), onAsk: vi.fn(), onClose: vi.fn() };
+  const calls = {
+    onEmoji: vi.fn(),
+    onTime: vi.fn(),
+    onAsk: vi.fn(),
+    onPlace: vi.fn(),
+    onClose: vi.fn(),
+  };
   await act(async () =>
     state.root.render(
       <StickerTray
         measure={measure}
         askBlocked={extra.askBlocked ?? {}}
         bakedStopped={extra.bakedStopped ?? false}
+        placeBlocked={extra.placeBlocked ?? null}
         {...calls}
       />,
     ),
@@ -38,6 +46,23 @@ const tab = (name: string) =>
   )!;
 
 describe('the sticker tray', () => {
+  it('disables Location with its note when there is no room, and sends nothing', async () => {
+    const { onPlace } = await open(null, { placeBlocked: 'room', bakedStopped: true });
+    const location = tab('place');
+    expect(location.getAttribute('aria-disabled')).toBe('true');
+    expect(location.getAttribute('aria-describedby')).toBe('place-blocked');
+    expect(state.container.querySelector('#place-blocked')!.textContent).toBe(T('stickers.noRoom'));
+    await click(location);
+    expect(onPlace).not.toHaveBeenCalled();
+  });
+
+  it('sends the tap on Location when there is room', async () => {
+    const { onPlace } = await open();
+    expect(tab('place').getAttribute('aria-disabled')).toBeNull();
+    await click(tab('place'));
+    expect(onPlace).toHaveBeenCalledTimes(1);
+  });
+
   it('opens on the faces with the first emoji focused, fifteen of them', async () => {
     await open();
     const faces = [...state.container.querySelectorAll('fieldset')[1]!.querySelectorAll('button')];

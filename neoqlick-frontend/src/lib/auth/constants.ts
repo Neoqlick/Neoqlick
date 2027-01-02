@@ -20,7 +20,7 @@ export const TWO_FACTOR_MAX_AGE = 5 * 60;
  * `auth/authorize` only refreshes one.
  */
 export const PROTECTED_PATH = new RegExp(
-  `^/(${LOCALE_PATTERN})/(admin|videochat\\/(?:room|contacts|me|notifications)|swipe\\/(?:deck|photos|me|matches|img|people|create|my-flashes|flash|flash-file|archive|archive-file|highlight|highlight-file|highlight-cover|now|notices|notifications|recordings|recording)|cruising\\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\\/export(?:\\/|$)))(\\/|$)`,
+  `^/(${LOCALE_PATTERN})/(admin|videochat\\/(?:room|contacts|me|notifications)|swipe\\/(?:deck|photos|me|matches|img|people|create|my-flashes|flash|flash-file|archive|archive-file|highlight|highlight-file|highlight-cover|place|place-tile|now|notices|notifications|recordings|recording)|cruising\\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\\/export(?:\\/|$)))(\\/|$)`,
 );
 
 /**

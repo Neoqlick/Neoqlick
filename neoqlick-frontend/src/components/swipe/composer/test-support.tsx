@@ -39,3 +39,9 @@ export const click = (target: Element) =>
   act(async () => {
     (target as HTMLElement).click();
   });
+
+/** The Location sticker's lookups for a test that does not use them: nothing is found. */
+export const NO_PLACES = {
+  nearby: async () => ({ ok: true as const, items: [] }),
+  search: async () => ({ ok: true as const, items: [] }),
+};

@@ -100,6 +100,8 @@ test('the text layer, the tray and Adjust fit the phone in every language', asyn
   const context = await browser.newContext({ baseURL: base });
   try {
     const page = await context.newPage();
+    // A control that is not there fails in seconds, not at the end of the test's fifteen minutes.
+    page.setDefaultTimeout(20_000);
     await signIn(page, user, '/es/swipe/deck');
     await page.goto('/es/create');
     await page.getByLabel(/Tengo 18 años o más/).check();
@@ -143,16 +145,27 @@ test('the text layer, the tray and Adjust fit the phone in every language', asyn
         await page.keyboard.press('Escape');
         await expect(page.locator('dialog[open] textarea')).toBeHidden();
 
-        // The tray, on the faces and then on the time.
+        // The tray: on the faces, on the time and on what asks (the chips are the ones pressed or not).
+        const tray = page.locator('dialog[open] section[class*="tray"]');
+        const row = tray.locator('fieldset').first().locator('button');
+        const tabs = tray.locator('fieldset').first().locator('button[aria-pressed]');
         await tools.nth(1).click();
-        await expect(page.locator('dialog[open] section[class*="tray"]')).toBeVisible();
+        await expect(tray).toBeVisible();
         await check(`${where} tray`);
-        const tabs = page
-          .locator('dialog[open] section[class*="tray"] fieldset')
-          .first()
-          .locator('button');
-        await tabs.last().click();
+        await tabs.nth(-2).click();
         await check(`${where} tray time`);
+        await tabs.last().click();
+        await check(`${where} tray ask`);
+
+        // Location, the row's first button: its own sheet, with one long word typed.
+        await row.first().click();
+        const search = page.locator('dialog[open] input[type="search"]');
+        await search.fill('Neoqlick'.repeat(5));
+        await expect(tray.getByRole('button', { name: /NeoqlickNeoqlick/ })).toBeVisible();
+        await check(`${where} location`);
+        await tray.locator('button').first().click();
+        await expect(search).toBeHidden();
+        await tools.nth(1).click();
         await tabs.first().click();
         await page
           .locator('dialog[open] section[class*="tray"] fieldset')

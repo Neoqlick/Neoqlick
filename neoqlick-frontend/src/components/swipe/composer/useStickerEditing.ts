@@ -19,7 +19,8 @@ import {
   type AskingDraft,
 } from '@/lib/flash-composer/stickers';
 
-export type EditorPanel = 'none' | 'sticker' | 'mention' | 'stickers' | 'text' | 'adjust' | 'draw';
+export type EditorPanel =
+  'none' | 'sticker' | 'mention' | 'place' | 'stickers' | 'text' | 'adjust' | 'draw';
 
 type Options = {
   elements: readonly FlashElement[];

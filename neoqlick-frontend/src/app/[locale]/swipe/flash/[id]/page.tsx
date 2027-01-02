@@ -15,6 +15,7 @@ import {
 import { requireUser } from '@/lib/auth/session';
 import type { SeqPerson } from '@/lib/flash-viewer-machine';
 import { isLive, ownAgeHours } from '@/lib/swipe-flash';
+import { parseFlashPlace, type FlashPlace } from '@/lib/swipe-places';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../../Gate';
 
@@ -104,8 +105,9 @@ export default async function SwipeFlashPage({
               id: flash.id,
               expiresAt: flash.expiresAt as string | null,
               once: flash.viewMode === 'ONCE',
+              place: parseFlashPlace(flash.place) as FlashPlace | null,
             }))
-          : [{ id, expiresAt: null as string | null, once: closed.once }];
+          : [{ id, expiresAt: null as string | null, once: closed.once, place: null }];
         people = [
           {
             key: 'mine',
@@ -123,6 +125,7 @@ export default async function SwipeFlashPage({
               once: flash.once,
               seen: true,
               ageHours: flash.expiresAt ? ownAgeHours(flash.expiresAt, now) : null,
+              place: flash.place,
             })),
           },
         ];

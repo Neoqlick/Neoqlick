@@ -115,6 +115,7 @@ vi.mock('./FlashPreview', () => ({
 }));
 
 import { FlashComposer } from './FlashComposer';
+import { NO_PLACES } from './test-support';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -133,6 +134,7 @@ async function toShare() {
         completeHref="/es/swipe/deck"
         listMine={listMine}
         listMatches={async () => []}
+        places={NO_PLACES}
       />,
     ),
   );
@@ -179,6 +181,7 @@ describe('the layer', () => {
     completeHref: '/es/swipe/deck',
     listMine,
     listMatches: async () => [],
+    places: NO_PLACES,
   };
 
   it('is a modal dialog, so the page under it is out of reach of a screen reader', async () => {
@@ -493,6 +496,7 @@ describe('the leaving of the page', () => {
           completeHref="/es/swipe/deck"
           listMine={listMine}
           listMatches={async () => []}
+          places={NO_PLACES}
         />,
       ),
     );
@@ -941,6 +945,7 @@ it('a photo that is ready after the page is gone adds no step to its history', a
         completeHref="/es/swipe/deck"
         listMine={listMine}
         listMatches={async () => []}
+        places={NO_PLACES}
       />,
     ),
   );

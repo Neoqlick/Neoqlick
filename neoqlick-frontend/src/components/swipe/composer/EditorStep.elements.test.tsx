@@ -25,7 +25,7 @@ import { DEFAULT_TEXT_STYLE } from '@/lib/flash-composer/elements';
 import { DEFAULT_BRUSH } from '@/lib/flash-composer/strokes';
 import { MAX_ELEMENTS, MAX_TEXT_BOXES } from '@/lib/flash-composer/limits';
 import { EditorStep } from './EditorStep';
-import { click, key, mounted } from './test-support';
+import { click, key, mounted, NO_PLACES } from './test-support';
 import { useElementHistory } from './useElementHistory';
 
 const state = mounted();
@@ -60,6 +60,7 @@ function Harness({
       note={null}
       escapeRef={{ current: null }}
       listMatches={async () => []}
+      places={NO_PLACES}
     />
   );
 }

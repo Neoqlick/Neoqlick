@@ -1,0 +1,87 @@
+/* A place's map: a fixed 3 by 3 grid of tiles, a marker on the place, nothing to pan. */
+
+.map {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin: 0 0 var(--space-4);
+}
+
+.frame {
+  position: relative;
+  margin: 0;
+  width: min(100%, 24rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+}
+
+.tile {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--surface-soft);
+  user-select: none;
+}
+
+.tile[data-failed='true'] {
+  background: var(--line);
+}
+
+.marker {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--color-white);
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: var(--shadow-marker);
+  pointer-events: none;
+}
+
+.layers {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.layer {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.layer[aria-pressed='true'] {
+  border-color: var(--color-brand);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.map output {
+  font-size: var(--text-sm);
+}
+
+.attribution {
+  margin: 0;
+  font-size: var(--text-xs);
+}

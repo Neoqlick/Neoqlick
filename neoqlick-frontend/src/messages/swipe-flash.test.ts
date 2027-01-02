@@ -176,6 +176,7 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
   it('the viewer uses every text of Swipe.flash.viewer and no text that is missing', () => {
     const sources = [
       '../components/swipe/FlashViewer.tsx',
+      '../components/swipe/PlaceTarget.tsx',
       '../app/[locale]/swipe/flash/[id]/actions.ts',
       '../app/[locale]/swipe/flash/[id]/page.tsx',
     ].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'));

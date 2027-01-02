@@ -28,7 +28,7 @@ import { DEFAULT_TEXT_STYLE, type FlashElement } from '@/lib/flash-composer/elem
 import { MAX_INTERACTIVE } from '@/lib/flash-composer/limits';
 import { DEFAULT_BRUSH } from '@/lib/flash-composer/strokes';
 import { EditorStep } from './EditorStep';
-import { click, key, mounted } from './test-support';
+import { click, key, mounted, NO_PLACES } from './test-support';
 import { useElementHistory } from './useElementHistory';
 
 const state = mounted();
@@ -61,6 +61,7 @@ function Harness({ initial = [] as FlashElement[] }) {
       note={null}
       escapeRef={spies.escape}
       listMatches={() => matches()}
+      places={NO_PLACES}
     />
   );
 }

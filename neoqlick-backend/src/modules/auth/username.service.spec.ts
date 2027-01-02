@@ -53,7 +53,15 @@ describe('UsernameService', () => {
     });
 
     it("refuses the platform's and Cruising's reserved words, except to admins", async () => {
-      for (const word of ['admin', 'neoqlick', 'swipe', 'member', 'nickname', 'ne_oqlick']) {
+      for (const word of [
+        'admin',
+        'neoqlick',
+        'swipe',
+        'member',
+        'nickname',
+        'ne_oqlick',
+        'place',
+      ]) {
         expect(await service.problem(ME, word, NOW)).toBe('reserved');
         expect(await service.problem(null, word, NOW)).toBe('reserved');
       }

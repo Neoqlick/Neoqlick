@@ -2,6 +2,7 @@ import {
   colorValue,
   type BakedElement,
   type EmojiElement,
+  type PlaceElement,
   type TextAlign,
   type TextElement,
   type TextFont,
@@ -206,10 +207,28 @@ function timeBlock(element: TimeElement, measure: Measurer): Block {
   return make(lines, look.font, look.color, look.background, 'center', pad, measure);
 }
 
+/** The Location sticker: the name on a white pill, at the size of the time's pill. */
+const PLACE_FONT: FontSpec = { role: 'display', weight: 700, px: 56 };
+
+function placeBlock(element: PlaceElement, measure: Measurer): Block {
+  const lines = wrap(element.name, PLACE_FONT, MAX_LINE - PLACE_FONT.px * 1.2, measure);
+  const pad = { x: PLACE_FONT.px * 0.6, y: PLACE_FONT.px * 0.3 };
+  return make(
+    lines,
+    PLACE_FONT,
+    INK,
+    { color: WHITE, alpha: 1, radius: PLACE_FONT.px * 0.8 },
+    'center',
+    pad,
+    measure,
+  );
+}
+
 /** The layout of any element. */
 export function blockOf(element: BakedElement, measure: Measurer): Block {
   if (element.kind === 'text') return textBlock(element, measure);
   if (element.kind === 'emoji') return emojiBlock(element, measure);
+  if (element.kind === 'place') return placeBlock(element, measure);
   return timeBlock(element, measure);
 }
 

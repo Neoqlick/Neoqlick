@@ -105,7 +105,7 @@ export type HighlightView = {
   id: string;
   title: string;
   nickname: string | null;
-  items: { id: string; ref: string; ageDays: number }[];
+  items: { id: string; ref: string; ageDays: number; place?: unknown }[];
 };
 
 export function getHighlight(id: string) {

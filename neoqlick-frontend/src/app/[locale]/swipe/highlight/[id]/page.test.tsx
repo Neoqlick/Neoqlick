@@ -64,11 +64,38 @@ describe('the Destacado’s viewer page (/swipe/highlight/[id])', () => {
       source: { kind: 'highlight', highlightId: H },
     });
     expect(props.people[0].flashes).toEqual([
-      { id: F1, once: false, seen: true, ageHours: null, ageDays: 3, ref: 'F-one' },
-      { id: F2, once: false, seen: true, ageHours: null, ageDays: 5, ref: 'F-two' },
+      { id: F1, once: false, seen: true, ageHours: null, ageDays: 3, ref: 'F-one', place: null },
+      { id: F2, once: false, seen: true, ageHours: null, ageDays: 5, ref: 'F-two', place: null },
     ]);
     expect(props.start).toEqual({ person: 0, flash: 0 });
     expect(props.blur).toBe(true);
+  });
+
+  it('carries each item’s Location sticker to the viewer, and nothing for an API from before it', async () => {
+    const place = {
+      key: 'N1',
+      name: 'Cafe',
+      kind: 'cafe',
+      x: 0.5,
+      y: 0.7,
+      w: 0.3,
+      h: 0.05,
+      rot: 0,
+    };
+    getHighlight.mockResolvedValue({
+      id: H,
+      title: 'Trip',
+      nickname: 'ana_88',
+      items: [
+        { id: F1, ref: 'F-one', ageDays: 3, place },
+        { id: F2, ref: 'F-two', ageDays: 5 },
+      ],
+    });
+    const { props } = await render(H);
+    expect(props.people[0].flashes.map((flash: { place: unknown }) => flash.place)).toEqual([
+      { key: 'N1', name: 'Cafe', kind: 'cafe', x: 0.5, y: 0.7, w: 0.3, h: 0.05, rot: 0 },
+      null,
+    ]);
   });
 
   it('leaves the address alone while it plays: it is the Destacado’s, not a Flash’s', async () => {

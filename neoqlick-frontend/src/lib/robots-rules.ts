@@ -52,6 +52,9 @@ export const APP_PRIVATE_SEGMENTS: Record<Webapp, readonly string[]> = {
     'highlight-cover',
     'archive',
     'archive-file',
+    // A place's page and its map tiles, from a Flash the person opened.
+    'place',
+    'place-tile',
     'create',
     'my-flashes',
     'now',

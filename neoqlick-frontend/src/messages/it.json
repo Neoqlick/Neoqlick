@@ -1913,7 +1913,8 @@
         "textsInvalid": "Un testo è troppo lungo, oppure sono troppi.",
         "altTextInvalid": "La descrizione può avere fino a 200 caratteri e non può contenere a capo.",
         "contactSharing": "Un Flash non può contenere un numero di telefono, un link, un nome utente o il nome di un’altra app, né nel testo, né in uno sticker, né nella descrizione. Cambialo e riprova.",
-        "mentionInvalid": "Non puoi più menzionare una di quelle persone. Rimuovi la menzione e condividi di nuovo."
+        "mentionInvalid": "Non puoi più menzionare una di quelle persone. Rimuovi la menzione e condividi di nuovo.",
+        "placeInvalid": "Questo luogo non è più valido. Torna indietro, toglilo e sceglilo di nuovo."
       },
       "mine": {
         "title": "I miei Flash",
@@ -2068,7 +2069,8 @@
         "announceCard": "Flash di {nickname}. Premi Apri per iniziare.",
         "announceGate": "Puoi aprirlo una sola volta. Premi Apri, oppure salta.",
         "reference": "Riferimento di questo Flash: {ref}",
-        "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova."
+        "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova.",
+        "placeLink": "Luogo: {name}"
       },
       "stickers": {
         "notice": "{name} vedrà la tua risposta",
@@ -2552,6 +2554,15 @@
       "deleteCancel": "Conserva",
       "deleting": "Eliminazione…",
       "deleteError": "Non è stato possibile eliminare la registrazione. Riprova."
+    },
+    "place": {
+      "title": "Luogo",
+      "back": "Indietro",
+      "mapLabel": "Mappa di {name}",
+      "noMap": "La mappa non è disponibile al momento.",
+      "tileError": "Una parte della mappa non si è caricata. Ricarica la pagina.",
+      "people": "Flash qui",
+      "nobody": "Al momento non ci sono altri Flash qui."
     }
   },
   "Cruising": {
@@ -4303,7 +4314,8 @@
         "poll": "Sondaggio: {prompt}",
         "question": "Domanda: {prompt}",
         "slider": "Cursore: {prompt}",
-        "mention": "Menzione: @{name}"
+        "mention": "Menzione: @{name}",
+        "place": "Luogo: {name}"
       },
       "announce": {
         "textAdded": "Testo aggiunto.",
@@ -4324,7 +4336,8 @@
         "smallest": "Dimensione minima.",
         "stickerAdded": "Sticker aggiunto.",
         "stickerChanged": "Sticker modificato.",
-        "mentionAdded": "Menzione aggiunta."
+        "mentionAdded": "Menzione aggiunta.",
+        "placeAdded": "Luogo aggiunto"
       },
       "overlay": {
         "over": "Copri troppo. Riduci o rimuovi qualcosa per continuare.",
@@ -4426,7 +4439,8 @@
         "party": "Festa",
         "nature": "Natura e cibo",
         "time": "Ora",
-        "ask": "Chiedi"
+        "ask": "Chiedi",
+        "place": "Luogo"
       },
       "timeChoice": "Ora, {style}: {time}",
       "ask": {
@@ -4521,6 +4535,39 @@
       "allMentioned": "Hai già menzionato tutti i tuoi match.",
       "search": "Cerca tra i tuoi match",
       "noResults": "Nessuno trovato."
+    },
+    "place": {
+      "title": "Luogo",
+      "search": "Cerca un luogo",
+      "nearby": "Vicino a te",
+      "results": "Risultati",
+      "looking": "Cerco luoghi vicino a te…",
+      "searching": "Ricerca in corso…",
+      "off": "La tua posizione è disattivata. Puoi comunque cercare.",
+      "empty": "Nessun risultato. Prova un altro nome o usa un’etichetta.",
+      "unavailable": "I luoghi non sono disponibili al momento. Puoi comunque usare un’etichetta.",
+      "useLabel": "Usa «{text}» come etichetta",
+      "attribution": "© <link>OpenStreetMap contributors</link>",
+      "found": "{count, plural, one {# luogo trovato} other {# luoghi trovati}}",
+      "kinds": {
+        "bar": "Bar",
+        "pub": "Pub",
+        "restaurant": "Ristorante",
+        "cafe": "Caffè",
+        "nightclub": "Discoteca",
+        "hotel": "Hotel",
+        "park": "Parco",
+        "beach": "Spiaggia",
+        "museum": "Museo",
+        "cinema": "Cinema",
+        "theatre": "Teatro",
+        "stadium": "Stadio",
+        "city": "Città",
+        "town": "Cittadina",
+        "village": "Villaggio",
+        "suburb": "Zona",
+        "neighbourhood": "Quartiere"
+      }
     }
   },
   "Verification": {
