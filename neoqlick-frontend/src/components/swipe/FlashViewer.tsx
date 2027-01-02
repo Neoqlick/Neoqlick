@@ -1098,7 +1098,7 @@ function Stage({
               before the interactive stickers, so one drawn over the pill is above it. */}
           {state.phase === 'playing' && currentUrl && flash && panel === 'none' && shownPlace ? (
             <PlaceTarget
-              key={flash.id}
+              key={`place-${flash.id}`}
               place={shownPlace}
               href={placeHref(
                 base,
@@ -1121,7 +1121,7 @@ function Stage({
               author's own route, a Destacado and the archive send none. */}
           {state.phase === 'playing' && currentUrl && flash && !person?.mine && !source ? (
             <FlashStickers
-              key={flash.id}
+              key={`stickers-${flash.id}`}
               flashId={flash.id}
               stickers={stickersBy[flash.id] ?? []}
               authorName={authorName}

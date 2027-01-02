@@ -59,7 +59,7 @@ Neoqlick shares nothing with any other project: no database, API, accounts, toke
 | App | What had a cap | Now | Status |
 |---|---|---|---|
 | Swipe | 3 super likes a day; 3 starts of Now a day and 30 people said yes to in one availability; 10 public and 5 album photos, 10 uploads a day; 3 live Flashes and 5 a day; 30 Flash openings a minute and 60 an hour; 10 Destacados, 30 Flashes in each, 60 in all | none | Shipped |
-| Cruising | a day: 10 new conversations, 5 proposed spots, 10 reviews, 10 check-ins, 30 winks, 20 uploads, 200 room messages; 12 photos and 4 videos an album; 100 favourites; 3 upcoming trips; 3 meetups a week; 50 places in a meetup | none | This delivery |
+| Cruising | a day: 10 new conversations, 5 proposed spots, 10 reviews, 10 check-ins, 30 winks, 20 uploads, 200 room messages; 12 photos and 4 videos an album; 100 favourites; 3 upcoming trips; 3 meetups a week; 50 places in a meetup | none | Shipped |
 | Calls | 2 hours a call; 20 calls a day and 5 an hour | none; the brake on calls to the same person counts only the ones nobody answered | Planned, third |
 
 **How a count is taken out.** The check, its constant, its error code, its text in the seven languages and the number on the screen go together: nothing keeps saying "3 of 10". What only fed a count (the columns `uploads_today`, `uploads_since`, `now_started_today` and `now_count_since`, Cruising's `uploads` and `uploads_since`, and the table `CruisingConversationStart`) is no longer read or written and is dropped by a later migration, once no running version reads it. A list that relied on the cap to be short gets pages or a bounded query of its own. Until its delivery is out, the number written in an app's section is what runs.

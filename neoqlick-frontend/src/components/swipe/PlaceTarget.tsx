@@ -35,7 +35,6 @@ export function PlaceTarget({ place, href, onHold }: PlaceTargetProps) {
   // starts one, and when a press or a focus ends. Nothing is remembered of what was said last, so
   // a press after the limit holds again.
   const pressed = useRef(false);
-  const lifted = useRef(false);
   const focused = useRef(false);
   const say = () => onHold(pressed.current || focused.current);
   // A link that goes away while it holds sends no blur or release: the Flash must not stay waiting.
@@ -62,23 +61,18 @@ export function PlaceTarget({ place, href, onHold }: PlaceTargetProps) {
       data-place-target
       aria-label={t('placeLink', { name: place.name })}
       onPointerDown={(event) => {
-        lifted.current = false;
         if (!opensHere(event)) return;
         pressed.current = true;
         say();
       }}
-      onPointerUp={() => {
-        lifted.current = true;
-      }}
-      // WebKit sends a leave after the lift and before the click, and no focus: a leave after a lift
-      // is the end of a tap, not a finger sliding off.
+      // Every leave releases: a touch stays captured by the link, so a finger that slides off and
+      // lifts gives a leave and no click, and then no visit follows. WebKit sends its leave right
+      // before the click of a tap (about 1 ms): the click takes the hold again.
       onPointerLeave={() => {
-        if (lifted.current) return;
         pressed.current = false;
         say();
       }}
       onPointerCancel={() => {
-        lifted.current = false;
         pressed.current = false;
         say();
       }}

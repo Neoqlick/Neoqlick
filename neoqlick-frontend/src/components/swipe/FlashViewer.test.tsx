@@ -2115,7 +2115,7 @@ describe('the Location sticker in the viewer', () => {
     expect(viewed()).toEqual(['a1']);
   });
 
-  it('keeps the hold through the leave WebKit sends between the lift and the click', async () => {
+  it('keeps the hold through the leave WebKit sends right before the click', async () => {
     withPlace(cafe);
     await render([ANA]);
     await pressOpen();
@@ -2123,10 +2123,61 @@ describe('the Location sticker in the viewer', () => {
     await press('pointerdown');
     await press('pointerup');
     await press('pointerout', { relatedTarget: null });
-    await wait(7000);
     await press('click');
     await wait(10_000);
     expect(viewed()).toEqual(['a1']);
+  });
+
+  it('lets the Flash go on when a finger slides off the link and lifts, with no click', async () => {
+    withPlace(cafe);
+    await render([person('p', ['p1', 'p2'])]);
+    await pressOpen();
+    // The touch stays captured by the link: down, up, leave, and no click, so no visit.
+    await press('pointerdown');
+    await press('pointerup');
+    await press('pointerout', { relatedTarget: null });
+    await wait(7000);
+    expect(viewed()).toContain('p2');
+  });
+
+  const placesBy = (byId: Record<string, unknown>) =>
+    openFlashMock.mockImplementation(async (_locale: string, id: string) => ({
+      status: 'showing',
+      opened: {
+        token: `tok-${id}`.padEnd(32, 'x'),
+        ref: `F-${id}`,
+        expiresIn: 60,
+        width: 1080,
+        height: 1920,
+        once: false,
+        myReaction: null,
+        altText: null,
+        place: byId[id] ?? null,
+      },
+    }));
+  const links = () => container.querySelectorAll('a[data-place-target]');
+
+  it('leaves no link of an earlier Flash on the page, and no duplicate-key error', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      placesBy({ p1: cafe, p2: { ...cafe, key: 'N456', name: 'Bar' }, p3: null });
+      await render([person('q', ['p1', 'p2', 'p3'])]);
+      await pressOpen();
+      expect(links()).toHaveLength(1);
+      expect(links()[0]!.getAttribute('href')).toContain('/place/N123');
+      await wait(7000);
+      expect(viewed()).toContain('p2');
+      expect(links()).toHaveLength(1);
+      expect(links()[0]!.getAttribute('href')).toContain('/place/N456');
+      await wait(7000);
+      expect(viewed()).toContain('p3');
+      expect(links()).toHaveLength(0);
+      expect(errors.mock.calls.filter((call) => String(call[0]).includes('same key'))).toHaveLength(
+        0,
+      );
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it('holds again on a second press after the 30 s limit ended the first hold', async () => {

@@ -155,6 +155,38 @@ describe('the place sheet', () => {
     expect(search).toHaveBeenCalledTimes(2);
   });
 
+  it('answers A, B, A typed quickly with the answer to A, asking once for it', async () => {
+    const resolvers: Array<(answer: PlacesAnswer) => void> = [];
+    search.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    await open();
+    await type('cafe');
+    await wait(400);
+    await type('bars');
+    await wait(100);
+    await type('cafe');
+    // The answer to the first "cafe" is what the person wants again: nothing else is asked.
+    await act(async () => resolvers[0]!({ ok: true, items: [ITEM(5)] }));
+    await wait(1000);
+    expect(search.mock.calls.map((call) => call[0])).toEqual(['cafe']);
+    expect(items()[0]).toContain('Place 5');
+  });
+
+  it('asks again for A when B was sent in between (A, B, A with B in flight)', async () => {
+    const resolvers: Array<(answer: PlacesAnswer) => void> = [];
+    search.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    await open();
+    await type('cafe');
+    await wait(400);
+    await type('bars');
+    await act(async () => resolvers[0]!({ ok: true, items: [ITEM(5)] }));
+    expect(search.mock.calls.map((call) => call[0])).toEqual(['cafe', 'bars']);
+    await type('cafe');
+    await act(async () => resolvers[1]!({ ok: true, items: [ITEM(6)] }));
+    expect(search.mock.calls.map((call) => call[0])).toEqual(['cafe', 'bars', 'cafe']);
+    await act(async () => resolvers[2]!({ ok: true, items: [ITEM(7)] }));
+    expect(items()[0]).toContain('Place 7');
+  });
+
   it('shows that it is looking or searching, in words, while a list loads', async () => {
     nearby.mockImplementation(() => new Promise(() => {}));
     await open();
