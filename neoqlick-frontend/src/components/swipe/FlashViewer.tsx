@@ -37,6 +37,7 @@ import {
   currentFlash,
   currentPerson,
   fill,
+  barDensity,
   CLOSE_PX,
   GUARD_MS,
   HOLD_MS,
@@ -1158,9 +1159,12 @@ function Stage({
           {state.phase === 'limit' ? (
             <div className={styles.card}>
               <p className={styles.errorText} role="alert">
-                {message ?? t('tooManyOpens')}
+                {message ?? t('waitAMinute')}
               </p>
-              <Button href={backHref} external onDark>
+              <Button onDark onClick={() => dispatch({ t: 'retry' })}>
+                {t('retry')}
+              </Button>
+              <Button href={backHref} external variant="secondary" onDark>
                 {t('backHome')}
               </Button>
             </div>
@@ -1172,7 +1176,13 @@ function Stage({
       <div ref={chromeRef} className={styles.chrome}>
         <div className={styles.top}>
           {person && state.phase !== 'limit' ? (
-            <div className={styles.bars} aria-hidden="true">
+            <div
+              className={styles.bars}
+              data-density={barDensity(
+                person.flashes.filter((f) => !state.removed.includes(f.id)).length,
+              )}
+              aria-hidden="true"
+            >
               {person.flashes.map((entry, index) =>
                 state.removed.includes(entry.id) ? null : (
                   <span key={entry.id} className={styles.bar}>

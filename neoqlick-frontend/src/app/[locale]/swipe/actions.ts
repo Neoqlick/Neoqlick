@@ -219,7 +219,6 @@ async function upload(
   locale: AppLocale,
   formData: FormData,
   send: (file: File, crop?: string) => Promise<unknown>,
-  fullMessage: 'tooMany' | 'albumFull' = 'tooMany',
   /** A replacement: a 404 or a 409 is about the photo being replaced, not about room. */
   replacing = false,
 ): Promise<UploadResult> {
@@ -255,12 +254,17 @@ async function upload(
     // inactive account, no disk). An API from before the change also sends it for a person who
     // is not verified: the same text.
     if (status === 403) return { ok: false, message: t('cannotAdd') };
-    // A 409 is either the rules that changed since the page was loaded or a full gallery.
+    // A 409 is the rules that changed since the page was loaded.
     if (status === 409) {
       const rules = isApiError(error) && /accept the rules/i.test(error.detail ?? '');
-      return { ok: false, message: t(rules ? 'rulesChanged' : fullMessage) };
+      if (rules) return { ok: false, message: t('rulesChanged') };
     }
-    if (status === 429) return { ok: false, message: t('tooManyToday') };
+    // The server is preparing other photos: the chosen one stays in the form to send again.
+    if (status === 503 && isApiError(error) && error.code === 'PHOTO_BUSY') {
+      return { ok: false, message: t('busy') };
+    }
+    // A plain 429 is the per-minute throttle.
+    if (status === 429) return { ok: false, message: t('waitAMinute') };
     return { ok: false, message: t('error') };
   }
   refreshMe(locale);
@@ -311,7 +315,7 @@ export async function uploadAlbumPhotoAction(
   locale: AppLocale,
   formData: FormData,
 ): Promise<UploadResult> {
-  return upload(locale, formData, (file, crop) => uploadSwipePhoto(file, true, crop), 'albumFull');
+  return upload(locale, formData, (file, crop) => uploadSwipePhoto(file, true, crop));
 }
 
 /**
@@ -325,13 +329,7 @@ export async function replacePhotoAction(
 ): Promise<UploadResult> {
   const t = await getTranslations({ locale, namespace: 'Swipe.upload' });
   if (!UUID.test(id)) return { ok: false, message: t('replaceGone') };
-  return upload(
-    locale,
-    formData,
-    (file, crop) => uploadSwipePhoto(file, false, crop, id),
-    'tooMany',
-    true,
-  );
+  return upload(locale, formData, (file, crop) => uploadSwipePhoto(file, false, crop, id), true);
 }
 
 /** Moves one of my photos into (`album`) or out of the private album. */
@@ -346,9 +344,8 @@ export async function movePhotoAction(
   if (!UUID.test(id)) return { status: 'error', message: t('moveError') };
   try {
     await moveSwipePhoto(id, album);
-  } catch (error) {
-    const full = isApiError(error) && error.status === 409;
-    return { status: 'error', message: full ? t(album ? 'full' : 'publicFull') : t('moveError') };
+  } catch {
+    return { status: 'error', message: t('moveError') };
   }
   refreshMe(locale);
   return { status: 'success', message: t(album ? 'moved' : 'madePublic') };
@@ -408,9 +405,10 @@ export type VoteResult =
     }
   | {
       ok: false;
-      noLovesLeft?: boolean;
       /** 404: the photo or the person is gone; the card is dropped and the deck goes on. */
       gone?: boolean;
+      /** 429: only the per-minute throttle. The vote was not recorded: the card goes back. */
+      throttled?: boolean;
     };
 
 export async function voteAction(
@@ -429,8 +427,8 @@ export async function voteAction(
   } catch (error) {
     return {
       ok: false,
-      noLovesLeft: isApiError(error) && error.status === 429,
       gone: isApiError(error) && error.status === 404,
+      throttled: isApiError(error) && error.status === 429,
     };
   }
 }

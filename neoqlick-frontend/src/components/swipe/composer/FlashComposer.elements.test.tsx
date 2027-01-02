@@ -144,7 +144,6 @@ async function toEditor() {
     root.render(
       <FlashComposer
         uploadPath="/es/swipe/api/flash"
-        liveCount={0}
         deckHref="/es/swipe/deck"
         viewerBase="/es/swipe/flash"
         completeHref="/es/swipe/deck"

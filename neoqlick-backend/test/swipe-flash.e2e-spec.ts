@@ -64,7 +64,7 @@ describe('Flash: publishing (e2e)', () => {
   let prisma: PrismaService;
   let storage: FlashStorage;
   let admin: Person;
-  let limits: { live: number; perDay: number; serverCap: number };
+  let limits: { serverCap: number };
   let counter = 0;
 
   const server = () => app.getHttpServer();
@@ -219,21 +219,6 @@ describe('Flash: publishing (e2e)', () => {
   }
 
   /** Like `refusedAfter`, for a change that adds rows of the person's own: no new file. */
-  async function refusedAfterKeepingRows(
-    who: Person,
-    status: number,
-    change: () => Promise<unknown>,
-  ) {
-    const before = await flashFiles();
-    const rows = (await rowsOf(who)).length;
-    beforeInsert(change);
-    const res = await publish(who, { file: await jpeg(31) });
-    expect([res.status, res.body.detail]).toEqual([status, res.body.detail]);
-    expect(await flashFiles()).toEqual(before);
-    expect((await rowsOf(who)).length).toBeGreaterThanOrEqual(rows);
-    return res;
-  }
-
   const rowsOf = (who: Person) => prisma.swipeFlash.findMany({ where: { ownerId: who.id } });
 
   /** A publish that must change nothing: no new row, no new file. */
@@ -571,48 +556,27 @@ describe('Flash: publishing (e2e)', () => {
     });
   });
 
-  describe('the limits', () => {
-    it('allows 3 live Flashes, refusing the 4th with 409', async () => {
+  describe('no limit per author, and the server ceiling', () => {
+    it('has no limit per author: past the old 3 live and 5 a day, every publish is accepted', async () => {
       const ana = await member();
-      for (let i = 0; i < 3; i += 1) {
-        expect((await publish(ana, { file: await jpeg(11) })).status).toBe(201);
-      }
-      const before = await flashFiles();
-      const res = await publish(ana, { file: await jpeg(11) });
-      expect(res.status).toBe(409);
-      expect(await rowsOf(ana)).toHaveLength(3);
-      expect(await flashFiles()).toEqual(before);
-    });
-
-    it('counts a Flash that has ended no more as live, but still toward the 5 a day', async () => {
-      const ana = await member();
-      const old = (hours: number, status: 'LIVE' | 'EXPIRED') => ({
-        ref: `FY${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
-        ownerId: ana.id,
-        width: 1,
-        height: 1,
-        hash: FAR_HASH,
-        viewMode: 'WINDOW' as const,
-        audience: 'DECK' as const,
-        status,
-        createdAt: new Date(Date.now() - hours * HOUR),
-        expiresAt: new Date(Date.now() + (24 - hours) * HOUR),
-      });
-      // Three that lapsed (LIVE but past their time) and one 25 hours old do not count as live.
+      // Six live ones straight in (the old limits were 3 live and 5 in a day), then two through the route.
       await prisma.swipeFlash.createMany({
-        data: [
-          { ...old(23, 'LIVE'), expiresAt: new Date(Date.now() - HOUR) },
-          { ...old(22, 'LIVE'), expiresAt: new Date(Date.now() - HOUR) },
-          { ...old(30, 'EXPIRED') },
-          { ...old(5, 'EXPIRED') },
-        ],
+        data: Array.from({ length: 6 }, (_, i) => ({
+          ref: `FY${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+          ownerId: ana.id,
+          width: 1,
+          height: 1,
+          hash: FAR_HASH,
+          viewMode: 'WINDOW' as const,
+          audience: 'DECK' as const,
+          status: 'LIVE' as const,
+          createdAt: new Date(Date.now() - (i + 1) * HOUR),
+          expiresAt: new Date(Date.now() + (24 - i - 1) * HOUR),
+        })),
       });
+      expect((await publish(ana, { file: await jpeg(11) })).status).toBe(201);
       expect((await publish(ana, { file: await jpeg(12) })).status).toBe(201);
-      // Now 3 rows in the day plus this one is 4; one more fits, the next is the 6th.
-      expect((await publish(ana, { file: await jpeg(12) })).status).toBe(201);
-      const res = await publish(ana, { file: await jpeg(12) });
-      expect(res.status).toBe(429);
-      expect(res.body.detail).toMatch(/today/);
+      expect(await rowsOf(ana)).toHaveLength(8);
     });
 
     it('answers 429 when the server has as many live Flashes as it takes', async () => {
@@ -628,43 +592,29 @@ describe('Flash: publishing (e2e)', () => {
       expect(await flashFiles()).toEqual(before);
     });
 
-    it('holds under 5 publishes at the same time: 3 pass, 2 do not, 3 files remain', async () => {
-      for (let round = 0; round < 3; round += 1) {
-        const ana = await member();
-        const before = await flashFiles();
-        const file = await jpeg(14 + round);
-        const results = await Promise.all(Array.from({ length: 5 }, () => publish(ana, { file })));
-        const statuses = results.map((res) => res.status).toSorted();
-        expect(statuses).toEqual([201, 201, 201, 409, 409]);
-        const rows = await rowsOf(ana);
-        expect(rows).toHaveLength(3);
-        const added = [...(await flashFiles())].filter((key) => !before.has(key)).toSorted();
-        expect(added).toEqual(rows.map((row) => row.storageKey!).toSorted());
-      }
+    it('5 publishes at the same time all pass, with one file each', async () => {
+      const ana = await member();
+      const before = await flashFiles();
+      const file = await jpeg(14);
+      const results = await Promise.all(Array.from({ length: 5 }, () => publish(ana, { file })));
+      expect(results.map((res) => res.status)).toEqual([201, 201, 201, 201, 201]);
+      const rows = await rowsOf(ana);
+      expect(rows).toHaveLength(5);
+      const added = [...(await flashFiles())].filter((key) => !before.has(key)).toSorted();
+      expect(added).toEqual(rows.map((row) => row.storageKey!).toSorted());
     });
 
-    it('holds the 5 a day under simultaneous publishes', async () => {
+    it('holds the server ceiling under simultaneous publishes', async () => {
       const ana = await member();
-      limits.live = 100;
-      await prisma.swipeFlash.createMany({
-        data: Array.from({ length: 3 }, (_, i) => ({
-          ref: `FZ${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
-          ownerId: ana.id,
-          width: 1,
-          height: 1,
-          hash: FAR_HASH,
-          viewMode: 'WINDOW' as const,
-          audience: 'DECK' as const,
-          status: 'EXPIRED' as const,
-          createdAt: new Date(Date.now() - (i + 1) * HOUR),
-          expiresAt: new Date(Date.now() - HOUR),
-        })),
-      });
+      limits.serverCap =
+        (await prisma.swipeFlash.count({
+          where: { status: 'LIVE', expiresAt: { gt: new Date() } },
+        })) + 2;
       const before = await flashFiles();
       const file = await jpeg(20);
       const results = await Promise.all(Array.from({ length: 4 }, () => publish(ana, { file })));
       expect(results.map((res) => res.status).toSorted()).toEqual([201, 201, 429, 429]);
-      expect(await prisma.swipeFlash.count({ where: { ownerId: ana.id } })).toBe(5);
+      expect(await prisma.swipeFlash.count({ where: { ownerId: ana.id } })).toBe(2);
       expect([...(await flashFiles())].filter((key) => !before.has(key))).toHaveLength(2);
     });
   });
@@ -887,10 +837,7 @@ describe('Flash: publishing (e2e)', () => {
       expect(res.body.detail).toBe('Publishing is not available');
     });
 
-    it('counts the limits again inside the lock: the author, the day and the server', async () => {
-      const filled = await member();
-      const live = await refusedAfterKeepingRows(filled, 409, () => insert(filled, 3, 'LIVE'));
-      expect(live.body.detail).toMatch(/most Flashes/);
+    it('counts the server ceiling again inside the lock, and nothing that changes per author', async () => {
       const busy = await member();
       const res = await refusedAfter(busy, 429, async () => {
         limits.serverCap = await prisma.swipeFlash.count({
@@ -899,9 +846,10 @@ describe('Flash: publishing (e2e)', () => {
       });
       expect(res.body.detail).toMatch(/busy/);
       limits.serverCap = DEFAULT_FLASH_LIMITS.serverCap;
-      const tired = await member();
-      const day = await refusedAfterKeepingRows(tired, 429, () => insert(tired, 5, 'EXPIRED'));
-      expect(day.body.detail).toMatch(/today/);
+      // Many Flashes of the author that land in the meantime refuse nothing.
+      const filled = await member();
+      beforeInsert(() => insert(filled, 6, 'LIVE'));
+      expect((await publish(filled, { file: await jpeg(64) })).status).toBe(201);
     });
 
     it('does not wait on an account deletion in the opposite order: a clean refusal, no deadlock', async () => {

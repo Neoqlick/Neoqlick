@@ -350,20 +350,27 @@ export class SwipeRepository implements AdultAppStore {
   async cardsOf(ownerIds: string[]): Promise<PersonCard[]> {
     if (ownerIds.length === 0) return [];
     const [photos, owners] = await Promise.all([
-      this.prisma.swipePhoto.findMany({
-        where: { ownerId: { in: ownerIds }, status: 'LIVE', inAlbum: false },
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        select: { id: true, ref: true, width: true, height: true, ownerId: true },
-      }),
+      // The 10 newest of each person, cut in the query: a person with hundreds of photos does not
+      // make the deck read them all.
+      this.prisma.$queryRaw<
+        { id: string; ref: string; width: number; height: number; owner_id: string }[]
+      >`SELECT id, ref, width, height, owner_id FROM (
+          SELECT id, ref, width, height, owner_id,
+            row_number() OVER (PARTITION BY owner_id ORDER BY created_at DESC, id ASC) AS place
+          FROM swipe_photos
+          WHERE owner_id = ANY(${ownerIds}::uuid[]) AND status = 'LIVE' AND in_album = false
+        ) AS newest
+        WHERE place <= ${CARD_PHOTOS}::int
+        ORDER BY owner_id, place`,
       this.prisma.user.findMany({
         where: { id: { in: ownerIds } },
         select: { id: true, swipeProfile: { select: cardProfileSelect }, ...verifiedSelect },
       }),
     ]);
     const byOwner = new Map<string, PersonCard['photos']>();
-    for (const { ownerId, ...photo } of photos) {
+    for (const { owner_id: ownerId, ...photo } of photos) {
       const list = byOwner.get(ownerId) ?? [];
-      if (list.length < CARD_PHOTOS) list.push(photo);
+      list.push(photo);
       byOwner.set(ownerId, list);
     }
     const cards: PersonCard[] = [];
@@ -448,13 +455,11 @@ export class SwipeRepository implements AdultAppStore {
         this.prisma.swipePhoto.findMany({
           where: { ownerId, status: 'LIVE', inAlbum: false, deletedAt: null },
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: CARD_PHOTOS,
           select: { id: true, ref: true, width: true, height: true },
         }),
         this.prisma.swipePhoto.findMany({
           where: { ownerId, status: 'LIVE', inAlbum: true, highlight: true, deletedAt: null },
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: CARD_PHOTOS,
           select: { id: true, ref: true, width: true, height: true },
         }),
       ]);
@@ -550,11 +555,9 @@ export class SwipeRepository implements AdultAppStore {
 
   /**
    * One vote, in one transaction, in the order: the pair's lock, the two
-   * accounts (`FOR KEY SHARE`), the voter's profile (`FOR UPDATE`, for a love: the daily limit is
-   * counted under it), then the rows. Everything it decides on is read again inside: the blocks, the
-   * owner's standing, the photo, the match, the existing vote (before the limit, so a repeat with
-   * no loves left is `recorded: false` and never a refusal) and the other person's like. The match
-   * is made in the same transaction. Nothing it refuses has written anything.
+   * accounts (`FOR KEY SHARE`), then the rows. Everything it decides on is read again inside: the
+   * blocks, the owner's standing, the photo, the match, the existing vote and the other person's
+   * like. The match is made in the same transaction. Nothing it refuses has written anything.
    */
   castVote(input: {
     voterId: string;
@@ -562,7 +565,6 @@ export class SwipeRepository implements AdultAppStore {
     like: boolean;
     love: boolean;
     now: Date;
-    lovesPerDay: number;
   }): Promise<CastVote> {
     const { voterId, like, love, now } = input;
     return this.prisma.$transaction(async (tx): Promise<CastVote> => {
@@ -575,9 +577,6 @@ export class SwipeRepository implements AdultAppStore {
       const ownerId = found.ownerId;
       await lockPair(tx, voterId, ownerId);
       if (!(await lockAccounts(tx, voterId, ownerId))) return { kind: 'gone' };
-      if (love) {
-        await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${voterId}::uuid FOR UPDATE`;
-      }
       const voter = await tx.swipeProfile.findUnique({ where: { userId: voterId } });
       if (!voter || voter.termsVersion !== SWIPE_TERMS_VERSION || isSuspended(voter, now)) {
         return { kind: 'not-allowed', profile: voter };
@@ -615,15 +614,6 @@ export class SwipeRepository implements AdultAppStore {
         where: { voterId_ownerId: { voterId, ownerId } },
       });
       if (existing && countsAsVoteRow(existing, now)) return done(false);
-      if (
-        love &&
-        like &&
-        (await tx.swipePersonVote.count({
-          where: { voterId, superLike: true, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
-        })) >= input.lovesPerDay
-      ) {
-        return { kind: 'limit' };
-      }
       const data = {
         like,
         superLike: like && love,
@@ -707,13 +697,6 @@ export class SwipeRepository implements AdultAppStore {
       }),
     ]);
     return { views, likes, loves, matches };
-  }
-
-  /** Loves given since `since`: to people, not to photos. */
-  countSuperLikesSince(voterId: string, since: Date): Promise<number> {
-    return this.prisma.swipePersonVote.count({
-      where: { voterId, superLike: true, createdAt: { gt: since } },
-    });
   }
 
   /** My last real vote: never a row made for a report or a match. */
@@ -1306,14 +1289,13 @@ export class SwipeRepository implements AdultAppStore {
   /** The first live photo of each person, for the matches list. */
   async firstLivePhotos(ownerIds: string[]): Promise<Map<string, string>> {
     if (ownerIds.length === 0) return new Map();
-    const photos = await this.prisma.swipePhoto.findMany({
-      where: { ownerId: { in: ownerIds }, status: 'LIVE', inAlbum: false },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, ownerId: true },
-    });
-    const first = new Map<string, string>();
-    for (const photo of photos) if (!first.has(photo.ownerId)) first.set(photo.ownerId, photo.id);
-    return first;
+    // One row per person, never every photo.
+    const photos = await this.prisma.$queryRaw<{ id: string; ownerId: string }[]>`
+      SELECT DISTINCT ON (owner_id) id, owner_id AS "ownerId"
+      FROM swipe_photos
+      WHERE owner_id = ANY(${ownerIds}::uuid[]) AND status = 'LIVE' AND in_album = false
+      ORDER BY owner_id, created_at ASC, id ASC`;
+    return new Map(photos.map((photo) => [photo.ownerId, photo.id]));
   }
 
   // ---- Reports, removal requests, blocked images --------------------------------------------------

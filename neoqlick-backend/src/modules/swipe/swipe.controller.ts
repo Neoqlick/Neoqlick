@@ -314,7 +314,7 @@ export class SwipeController {
 
   /**
    * The tray: the Flashes the caller may open, never the file, grouped per person (`people`, at most
-   * 30 people of 3 Flashes) with the caller's own circle (`mine`). 409 or 403 without the entry
+   * 30 people, each with all their Flashes) with the caller's own circle (`mine`). 409 or 403 without the entry
    * (the same as the deck).
    */
   @Get('flashes')
@@ -354,7 +354,7 @@ export class SwipeController {
    */
   @Post('flashes/:id/view')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   openFlash(
     @CurrentUser() user: AuthUser,
     @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
@@ -563,9 +563,10 @@ export class SwipeController {
     return this.swipe.blockPerson(user.id, body);
   }
 
+  /** 120 a minute only stops scripts: there is no count of votes by the hour or the day. */
   @Post('votes')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 300, ttl: 60 * 60_000 } })
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   vote(
     @CurrentUser() user: AuthUser,
     @Body({ schema: voteSchema }) body: VoteInput,

@@ -432,19 +432,17 @@ describe('Swipe, My profile: the home', () => {
     expect(await home('highlights')).toContain('data-photos="p1"');
   });
 
-  it('does not offer a new photo past the limits, or without permission, and says why', async () => {
-    state.photos = Array.from({ length: 10 }, (_, i) => photo(`p${i}`));
+  it('always offers a new photo (even with many), and without permission says why', async () => {
+    // The add tile is there whatever the number of photos, in both tabs: nothing is full.
+    state.photos = Array.from({ length: 30 }, (_, i) => photo(`p${i}`));
     let out = await home();
-    expect(out).toContain('data-can-add="false"');
-    expect(out).toContain('Swipe.me.photos.full');
-    // Rejected ones do not count against the limit.
-    state.photos = [...state.photos.slice(0, 9), photo('x', { status: 'REJECTED' })];
-    expect(await home()).toContain('data-can-add="true"');
+    expect(out).toContain('data-can-add="true"');
+    expect(out).not.toContain('photos.full');
 
-    state.photos = Array.from({ length: 5 }, (_, i) => photo(`a${i}`, { inAlbum: true }));
+    state.photos = Array.from({ length: 12 }, (_, i) => photo(`a${i}`, { inAlbum: true }));
     out = await home('album');
-    expect(out).toContain('data-can-add="false"');
-    expect(out).toContain('Swipe.me.photos.albumFull');
+    expect(out).toContain('data-can-add="true"');
+    expect(out).not.toContain('photos.albumFull');
 
     state.canUpload = false;
     out = await home();

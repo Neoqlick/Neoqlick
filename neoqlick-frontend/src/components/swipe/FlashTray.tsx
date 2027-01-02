@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { FlashTrayData, LiveCard, TrayPerson } from '@/lib/api/swipe-social';
-import { MAX_LIVE_FLASHES } from '@/lib/swipe-flash';
 import styles from './Flash.module.css';
 import { PhotoAvatar } from './PhotoAvatar';
 
@@ -159,7 +158,7 @@ export function FlashTray({
               <span className={styles.circleMeta}>{hasOwn ? t('live') : t('add')}</span>
             )}
           </a>
-          {hasOwn && mine.live < MAX_LIVE_FLASHES ? (
+          {hasOwn ? (
             <a href={createHref} className={styles.circlePlus} aria-label={t('add')}>
               <span className={styles.circlePlusMark} aria-hidden="true">
                 +

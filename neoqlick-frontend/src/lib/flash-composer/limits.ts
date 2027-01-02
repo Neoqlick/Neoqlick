@@ -18,8 +18,6 @@ export const FLASH_MIN_HEIGHT = 544;
 export const JPEG_QUALITIES = [0.92, 0.86, 0.8] as const;
 /** The alt text: up to this many characters (code points). */
 export const ALT_TEXT_MAX = 200;
-/** Flashes live at once (the API's limit). */
-export const MAX_LIVE_FLASHES = 3;
 /** A photo file above this is refused before it is read (a panorama of a phone is far smaller). */
 export const PICK_MAX_BYTES = 40_000_000;
 /** The camera gives up waiting for the first frame after this long. */

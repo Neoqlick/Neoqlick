@@ -10,8 +10,6 @@ import {
   type ChangeEvent,
 } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Link } from '@/i18n/navigation';
-import { MAX_LIVE_FLASHES } from '@/lib/flash-composer/limits';
 import type { PhotoFailure } from '@/lib/flash-composer/photo-io';
 import styles from './Composer.module.css';
 import { useCamera } from './useCamera';
@@ -19,7 +17,6 @@ import { Icon } from '@/components/ui/Icon';
 
 type CameraStepProps = {
   active: boolean;
-  liveCount: number;
   /** A photo came from the camera (already a JPEG) or the gallery (any file). */
   onCaptured: (blob: Blob) => void;
   onPicked: (file: File) => void;
@@ -31,7 +28,6 @@ type CameraStepProps = {
 /** The viewfinder: the camera, the shutter, the flip, the flash light and the gallery. */
 export function CameraStep({
   active,
-  liveCount,
   onCaptured,
   onPicked,
   onClose,
@@ -51,7 +47,7 @@ export function CameraStep({
     toggleTorch,
     capture,
     restart,
-  } = useCamera(active && liveCount < MAX_LIVE_FLASHES);
+  } = useCamera(active);
   const shutter = useRef<HTMLButtonElement>(null);
   const gallery = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -62,11 +58,9 @@ export function CameraStep({
     () => true,
     () => false,
   );
-  const full = liveCount >= MAX_LIVE_FLASHES;
-  const live = state.phase === 'live' && !full;
-  const message = full
-    ? t('camera.liveFull', { count: MAX_LIVE_FLASHES })
-    : state.phase === 'error'
+  const live = state.phase === 'live';
+  const message =
+    state.phase === 'error'
       ? t(`camera.${state.reason}`)
       : state.phase === 'stopped'
         ? t('camera.stopped')
@@ -157,17 +151,12 @@ export function CameraStep({
         ) : null}
       </div>
 
-      {(state.phase === 'starting' || state.phase === 'asking') && !full ? (
+      {state.phase === 'starting' || state.phase === 'asking' ? (
         <output className={styles.note}>{t('camera.starting')}</output>
       ) : null}
       {shown ? (
         <p className={styles.note} role={failure ? 'alert' : 'status'}>
-          {shown}{' '}
-          {full ? (
-            <Link href="/swipe/my-flashes" className={styles.noteLink}>
-              {t('camera.myFlashes')}
-            </Link>
-          ) : null}
+          {shown}
         </p>
       ) : null}
       {torchFailed ? <output className={styles.note}>{t('camera.torchFailed')}</output> : null}

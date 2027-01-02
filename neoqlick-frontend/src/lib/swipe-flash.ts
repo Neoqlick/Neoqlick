@@ -28,9 +28,7 @@ export type PublishRefusal =
   | 'cannotPublish'
   | 'suspended'
   | 'accountIncomplete'
-  | 'liveFull'
   | 'rulesChanged'
-  | 'dayFull'
   | 'busy'
   | 'flashBusy'
   | 'slowDown'
@@ -53,8 +51,6 @@ const BY_CODE: Record<string, PublishRefusal> = {
   ACCOUNT_INCOMPLETE: 'accountIncomplete',
   ACCOUNT_SUSPENDED: 'suspended',
   TERMS_NOT_ACCEPTED: 'rulesChanged',
-  FLASH_LIVE_FULL: 'liveFull',
-  FLASH_DAY_FULL: 'dayFull',
   FLASH_SERVER_FULL: 'busy',
   FLASH_BUSY: 'flashBusy',
   OVERLAY_INVALID: 'overlayInvalid',
@@ -101,9 +97,6 @@ export function shownStatus(
 
 /** How often the page asks the server again while a Flash is live and the page is visible. */
 export const REFRESH_EVERY_MS = 15_000;
-
-/** The most LIVE Flashes one author may have: at it, the tray draws no + badge. */
-export const MAX_LIVE_FLASHES = 3;
 
 /** The nearest time one of the live Flashes ends, in milliseconds, or null when none is live. */
 export function nextEnd(

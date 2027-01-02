@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SwipeProfile } from '../../generated/prisma/client.js';
 import type { SwipeFlashLifeRepository } from './swipe-flash-life.repository.js';
 import type { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
-import { hashToken, newFlashToken, OPENS_PER_HOUR } from './swipe-flash-view.rules.js';
+import { hashToken, newFlashToken } from './swipe-flash-view.rules.js';
 import { SwipeFlashViewService } from './swipe-flash-view.service.js';
 import type { SwipeRepository } from './swipe.repository.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
@@ -134,30 +134,20 @@ describe('SwipeFlashViewService.open: the order of the answers', () => {
     expect((await rejects(own.service.open(ME, id, true, NOW))).status).toBe(200);
   });
 
-  it('answers 400 unless ackListed is exactly true, and a refusal costs no open and writes nothing', async () => {
+  it('answers 400 unless ackListed is exactly true, and a refusal writes nothing', async () => {
     const { service, views } = build();
     for (const body of [undefined, null, false, 'true', 1, {}, [true]]) {
       expect((await rejects(service.open(ME, id, body, NOW))).status).toBe(400);
     }
     expect(views.open).not.toHaveBeenCalled();
-    // None of the refusals counted: all 60 opens are still there.
-    for (let i = 0; i < OPENS_PER_HOUR; i += 1) {
-      expect((await rejects(service.open(ME, id, true, NOW))).status).toBe(404);
-    }
   });
 
-  it('answers 429 from the 61st open of the hour, a garbage id and a missing Flash costing the same', async () => {
+  it('has no count of opens: far past the old 60 an hour, every open reaches the database', async () => {
     const { service, views } = build();
-    for (let i = 0; i < OPENS_PER_HOUR; i += 1) {
-      const target = i % 2 === 0 ? id : 'garbage';
-      expect((await rejects(service.open(ME, target, true, NOW))).status).toBe(404);
+    for (let i = 0; i < 200; i += 1) {
+      expect((await rejects(service.open(ME, id, true, NOW))).status).toBe(404);
     }
-    expect((await rejects(service.open(ME, id, true, NOW))).status).toBe(429);
-    expect((await rejects(service.open(ME, 'garbage', true, NOW))).status).toBe(429);
-    // The garbage ones never reached the database; the others did, and the 429 stopped the rest.
-    expect(views.open).toHaveBeenCalledTimes(OPENS_PER_HOUR / 2);
-    // The window is the member's own.
-    expect((await rejects(service.open('u-2', id, true, NOW))).status).toBe(404);
+    expect(views.open).toHaveBeenCalledTimes(200);
   });
 
   it('answers a token, the sizes, `once` and the reaction the person already gave', async () => {

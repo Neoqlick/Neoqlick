@@ -19,7 +19,7 @@ const seen = (res: { status: number; body: { code?: string; detail?: string } })
 describe('Flash publish: a code on every refusal, the message unchanged (e2e)', () => {
   let h: FlashHarness;
   const blocked: string[] = [];
-  const limits = () => h.app.get<{ live: number; perDay: number; serverCap: number }>(FLASH_LIMITS);
+  const limits = () => h.app.get<{ serverCap: number }>(FLASH_LIMITS);
 
   beforeAll(async () => {
     h = await bootFlash();
@@ -77,21 +77,9 @@ describe('Flash publish: a code on every refusal, the message unchanged (e2e)', 
     ]);
   });
 
-  it('says FLASH_LIVE_FULL, FLASH_DAY_FULL and FLASH_SERVER_FULL for the three limits', async () => {
+  it('says FLASH_SERVER_FULL when the server has no room, the one limit left', async () => {
     const who = await h.member();
     const photo = await smoothJpeg(5);
-    limits().live = 0;
-    expect(seen(await publish(who, photo))).toEqual([
-      409,
-      'FLASH_LIVE_FULL',
-      'You already have the most Flashes you can have live',
-    ]);
-    Object.assign(limits(), DEFAULT_FLASH_LIMITS, { perDay: 0 });
-    expect(seen(await publish(who, photo))).toEqual([
-      429,
-      'FLASH_DAY_FULL',
-      'Too many Flashes today: try again tomorrow',
-    ]);
     Object.assign(limits(), DEFAULT_FLASH_LIMITS, { serverCap: 0 });
     expect(seen(await publish(who, photo))).toEqual([
       429,

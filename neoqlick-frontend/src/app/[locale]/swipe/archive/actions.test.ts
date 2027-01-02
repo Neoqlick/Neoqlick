@@ -40,25 +40,30 @@ describe('deleteArchivedAction', () => {
     expect(api.revalidated).toEqual(['/en/swipe/archive', '/en/swipe/me']);
   });
 
-  it('refuses none, more than 50 and a malformed id without asking the API', async () => {
+  it('refuses none and a malformed id without asking the API', async () => {
     const failure = { ok: false, message: 'Swipe.archive.deleteError' };
     expect(await deleteArchivedAction('en', [])).toEqual(failure);
-    expect(
-      await deleteArchivedAction(
-        'en',
-        Array.from({ length: 51 }, (_, n) => id(n)),
-      ),
-    ).toEqual(failure);
     expect(await deleteArchivedAction('en', ['nope'])).toEqual(failure);
     expect(api.deleteArchived).not.toHaveBeenCalled();
-    // Exactly 50 is allowed.
-    api.deleteArchived.mockResolvedValue({ deleted: 50 });
-    expect(
-      await deleteArchivedAction(
-        'en',
-        Array.from({ length: 50 }, (_, n) => id(n)),
-      ),
-    ).toMatchObject({ ok: true, deleted: 50 });
+  });
+
+  it('sends a selection past what one request takes (50) in several, and adds up what went', async () => {
+    api.deleteArchived.mockImplementation(async (ids: string[]) => ({ deleted: ids.length }));
+    const ids = Array.from({ length: 120 }, (_, n) => id(n));
+    expect(await deleteArchivedAction('en', ids)).toEqual({ ok: true, deleted: 120, more: false });
+    expect(api.deleteArchived.mock.calls.map((call) => (call[0] as string[]).length)).toEqual([
+      50, 50, 20,
+    ]);
+  });
+
+  it('says a failure of a later run, and still refreshes what the first ones deleted', async () => {
+    api.deleteArchived.mockResolvedValueOnce({ deleted: 50 }).mockRejectedValueOnce(new Error('x'));
+    const result = await deleteArchivedAction(
+      'en',
+      Array.from({ length: 60 }, (_, n) => id(n)),
+    );
+    expect(result).toEqual({ ok: false, message: 'Swipe.archive.deleteError' });
+    expect(api.revalidated).toEqual(['/en/swipe/archive', '/en/swipe/me']);
   });
 
   it('returns the error, never a throw, for anything that is not an array of ids', async () => {

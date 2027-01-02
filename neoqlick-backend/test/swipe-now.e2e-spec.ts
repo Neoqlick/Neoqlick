@@ -480,29 +480,54 @@ describe('Now: availability and list (e2e)', () => {
       expect((await start(ana)).status).toBe(409);
     });
 
-    it('allows 3 starts a day: the 4th answers 429, and the counter forgets after 24 hours', async () => {
+    it('has no count of starts a day: six in a row all answer 200 and write no counter', async () => {
       const ana = await person();
       const statuses: number[] = [];
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < 6; i += 1) {
         statuses.push((await start(ana)).status);
         await stop(ana);
       }
-      const fourth = await start(ana);
-      expect([...statuses, fourth.status]).toEqual([200, 200, 200, 429]);
-      expect(await prisma.swipeAvailability.count({ where: { userId: ana.id } })).toBe(0);
-      const before = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
-      expect(before.nowStartedToday).toBe(3);
-      // Without the job: a count older than a day is no count when a start reads it.
+      expect(statuses).toEqual([200, 200, 200, 200, 200, 200]);
+      const row = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
+      expect([row.nowStartedToday, row.nowCountSince]).toEqual([null, null]);
+    });
+
+    it('starts past an old counter at the old limit: nothing reads it', async () => {
+      const ana = await person();
       await prisma.swipeProfile.update({
         where: { userId: ana.id },
-        data: { nowCountSince: new Date(Date.now() - 25 * HOUR) },
+        data: { nowStartedToday: 3, nowCountSince: new Date() },
       });
       expect((await start(ana)).status).toBe(200);
-      expect(
-        (await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } }))
-          .nowStartedToday,
-      ).toBe(1);
     });
+
+    it('records more than the old 30 answers in one availability', async () => {
+      const { viewer, others } = await crowd(33);
+      const mine = await prisma.swipeAvailability.findUniqueOrThrow({
+        where: { userId: viewer.id },
+      });
+      const rows = await prisma.swipeAvailability.findMany({
+        where: { userId: { in: others.map((other) => other.id) } },
+      });
+      // The first 30 straight in; the 31st and the 32nd through the route.
+      await prisma.swipeNowChoice.createMany({
+        data: rows.slice(0, 30).map((row) => ({
+          viewerAvailabilityId: mine.id,
+          targetAvailabilityId: row.id,
+          interested: false,
+        })),
+      });
+      for (const row of rows.slice(30, 32)) {
+        const res = await api(app)
+          .post(`/v1/swipe/now/${row.id}/interest`)
+          .set(viewer.auth)
+          .send({ interested: false });
+        expect(res.status).toBe(200);
+      }
+      expect(await prisma.swipeNowChoice.count({ where: { viewerAvailabilityId: mine.id } })).toBe(
+        32,
+      );
+    }, 60_000);
 
     it('stops cleanly when the expiry job deletes the row in between', async () => {
       const ana = await person();
@@ -544,7 +569,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(rows.map((row) => row.id)).toEqual([res.body.id]);
     });
 
-    it('lets a start and the counter job meet on an old counter: the start counts from one', async () => {
+    it('lets a start and the counter job meet on an old counter: the start writes none', async () => {
       const ana = await person();
       await prisma.swipeProfile.update({
         where: { userId: ana.id },
@@ -552,9 +577,9 @@ describe('Now: availability and list (e2e)', () => {
       });
       const [res] = await Promise.all([start(ana), app.get(SwipeNowService).tidy()]);
       expect(res.status).toBe(200);
-      const counted = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
-      expect(counted.nowStartedToday).toBe(1);
-      expect(counted.nowCountSince).not.toBeNull();
+      const after = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
+      // The job nulls the old value or has not yet; the start never counts (it would say 1).
+      expect([3, null]).toContain(after.nowStartedToday);
     });
 
     it('clears old counters and ended rows when the job runs, and only those', async () => {
@@ -589,15 +614,11 @@ describe('Now: availability and list (e2e)', () => {
       expect(await prisma.swipeAvailability.count({ where: { userId: live.id } })).toBe(1);
     });
 
-    it('lets one of five parallel starts through, and counts it once', async () => {
+    it('lets one of five parallel starts through', async () => {
       const ana = await person();
       const results = await Promise.all(Array.from({ length: 5 }, () => start(ana)));
       expect(results.map((res) => res.status).toSorted()).toEqual([200, 409, 409, 409, 409]);
       expect(await prisma.swipeAvailability.count({ where: { userId: ana.id } })).toBe(1);
-      expect(
-        (await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } }))
-          .nowStartedToday,
-      ).toBe(1);
     });
   });
 
@@ -1066,38 +1087,16 @@ describe('Now: availability and list (e2e)', () => {
       const fixed = new Date('2026-01-01T00:00:00.000Z');
       await prisma.$executeRaw`UPDATE swipe_profiles SET updated_at = ${fixed}::timestamptz WHERE user_id = ${ana.id}::uuid`;
       expect((await start(ana)).status).toBe(200);
-      const counted = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
-      expect([counted.nowStartedToday, counted.nowCountSince === null]).toEqual([1, false]);
       expect(await stamp(ana)).toBe(fixed.getTime());
       expect((await stop(ana)).status).toBe(204);
       expect(await stamp(ana)).toBe(fixed.getTime());
       const old = new Date(Date.now() - 25 * HOUR);
-      await prisma.$executeRaw`UPDATE swipe_profiles SET now_count_since = ${old}::timestamptz WHERE user_id = ${ana.id}::uuid`;
+      await prisma.$executeRaw`UPDATE swipe_profiles SET now_started_today = 2, now_count_since = ${old}::timestamptz WHERE user_id = ${ana.id}::uuid`;
       await app.get(SwipeNowService).tidy();
       const cleared = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
       expect([cleared.nowStartedToday, cleared.nowCountSince]).toEqual([null, null]);
       expect(await stamp(ana)).toBe(fixed.getTime());
     });
-
-    it('a counter job that meets a start that is counting leaves the fresh count', async () => {
-      const ana = await person();
-      await prisma.swipeProfile.update({
-        where: { userId: ana.id },
-        data: { nowStartedToday: 3, nowCountSince: new Date(Date.now() - 25 * HOUR) },
-      });
-      const counting = prisma.$transaction(
-        async (tx) => {
-          await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${ana.id}::uuid FOR UPDATE`;
-          await wait(1200);
-          await tx.$executeRaw`UPDATE swipe_profiles SET now_started_today = 1, now_count_since = now() WHERE user_id = ${ana.id}::uuid`;
-        },
-        { timeout: 20_000 },
-      );
-      await wait(300);
-      await Promise.all([counting, app.get(SwipeNowService).tidy()]);
-      const kept = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
-      expect([kept.nowStartedToday, kept.nowCountSince === null]).toEqual([1, false]);
-    }, 30_000);
 
     it('a start waits for the writer of the profile and judges it again: a suspension that commits first refuses', async () => {
       const ana = await person();
@@ -1248,23 +1247,20 @@ describe('Now: availability and list (e2e)', () => {
       expect([res.body.waiting, res.body.items.length]).toEqual([false, 5]);
     });
 
-    it('exports only an availability that is still on, and the two counters', async () => {
+    it('exports only an availability that is still on, and none of the retired counters', async () => {
       const ana = await person();
       await prisma.swipeAvailability.create({
         data: { userId: ana.id, cityId, intention: 'CHAT', expiresAt: new Date(Date.now() - 1000) },
       });
-      const since = new Date(Date.now() - HOUR);
       await prisma.swipeProfile.update({
         where: { userId: ana.id },
-        data: { nowStartedToday: 2, nowCountSince: since },
+        data: { nowStartedToday: 2, nowCountSince: new Date(Date.now() - HOUR) },
       });
       const res = await api(app).get('/v1/auth/me/export').set(ana.auth);
       expect(res.status).toBe(200);
       expect(res.body.swipe.availability).toBeNull();
-      expect(res.body.swipe.profile).toMatchObject({
-        nowStartedToday: 2,
-        nowCountSince: since.toISOString(),
-      });
+      expect(res.body.swipe.profile).not.toHaveProperty('nowStartedToday');
+      expect(res.body.swipe.profile).not.toHaveProperty('nowCountSince');
     });
 
     it('a person with a MINOR report open is not listed to others, or counted', async () => {

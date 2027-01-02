@@ -20,6 +20,7 @@ vi.mock('next-intl/server', () => ({
       `${namespace}.${key}`,
 }));
 
+import { ApiError } from '@/lib/api/errors';
 import { nowInterestAction, reportNowAction, startNowAction } from './actions';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -83,6 +84,32 @@ describe('Now Server Actions never trust the shape of their input', () => {
     api.reportSwipe.mockResolvedValueOnce(undefined);
     expect(await reportNowAction('en', { availabilityId: ID, reason: 'SPAM' })).toEqual({
       ok: true,
+    });
+  });
+});
+
+describe('Now has no daily or per-session limit: a plain 429 is only the throttle', () => {
+  it('starting again and again is never refused for how many starts there were', async () => {
+    api.startNow.mockResolvedValue({ id: ID });
+    api.getNowList.mockResolvedValue({ items: [] });
+    for (let i = 0; i < 5; i += 1) {
+      expect(await startNowAction('en', good), `start ${i + 1}`).toMatchObject({ ok: true });
+    }
+  });
+
+  it('says to wait a minute when a start is throttled, and never a daily limit', async () => {
+    api.startNow.mockRejectedValue(new ApiError(429));
+    expect(await startNowAction('en', good)).toEqual({
+      ok: false,
+      message: 'Swipe.now.errors.waitAMinute',
+    });
+  });
+
+  it('says to wait a minute when saying yes is throttled, with nothing about a maximum of choices', async () => {
+    api.sendNowInterest.mockRejectedValue(new ApiError(429));
+    expect(await nowInterestAction('en', ID, true)).toEqual({
+      ok: false,
+      message: 'Swipe.now.errors.waitAMinute',
     });
   });
 });

@@ -10,10 +10,6 @@ export const NOW_MINUTES = [60, 120] as const;
 export const NOW_MIN_PEOPLE = 5;
 /** Cards returned at most, with no paging. */
 export const NOW_LIST_MAX = 30;
-/** Starts a person can make in a day. */
-export const NOW_STARTS_PER_DAY = 3;
-/** Choices (interested or not) a person can record per availability. */
-export const NOW_CHOICES_MAX = 30;
 /** How long the Now safety advice card stays visible on a match created from Now. */
 export const NOW_SAFETY_MS = 48 * 60 * 60 * 1000;
 /** How long a reported Now card snapshot stays after the report is decided. */
@@ -25,7 +21,6 @@ export const NOW_LINE_MAX = 80;
  */
 export const NOW_CITY_READ_MAX = 5000;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_AGE_FILTER = 18;
 const MAX_AGE_FILTER = 99;
 
@@ -58,18 +53,6 @@ export function filtersAccept(viewer: NowFilters, other: NowFilters, now: Date):
 /** Both ways: each one's gender, age and country fit the other's filters. */
 export function fitsBothWays(a: NowFilters, b: NowFilters, now: Date): boolean {
   return filtersAccept(a, b, now) && filtersAccept(b, a, now);
-}
-
-/** Starts counted today: a count older than 24 hours is as good as none. */
-export function startsToday(
-  count: number | null,
-  since: Date | null,
-  now: Date,
-): { count: number; since: Date | null } {
-  if (count === null || since === null || now.getTime() - since.getTime() >= DAY_MS) {
-    return { count: 0, since: null };
-  }
-  return { count, since };
 }
 
 /** What a person's account and Swipe profile say now, read under the lock of the filters. */

@@ -108,14 +108,13 @@ describe('the composer page', () => {
     });
   });
 
-  it('hands the composer the upload folder address, the live count and the six languages’ words', async () => {
+  it('hands the composer the upload folder address and the words, whatever the person has live', async () => {
     state.mine = [flash('LIVE'), flash('LIVE'), flash('LIVE', past), flash('EXPIRED')];
     const html = await render('es');
     expect(html).toContain('data-extra="FlashComposer,Swipe.upload"');
-    expect(composer(html)).toMatchObject({
-      uploadPath: '/es/swipe/api/flash',
-      liveCount: 2,
-    });
+    expect(composer(html)).toMatchObject({ uploadPath: '/es/swipe/api/flash' });
+    // Three or more live Flashes change nothing: there is no count to hand over.
+    expect(composer(html)).not.toHaveProperty('liveCount');
   });
 
   it('hands the browser only what can cross from the server: text, numbers and the one server action', async () => {
@@ -173,8 +172,8 @@ describe('the composer page', () => {
     expect(html).not.toContain('data-testid="composer"');
   });
 
-  it('still opens the composer when the list of Flashes cannot be read', async () => {
+  it('opens the composer without reading the list of Flashes', async () => {
     state.mine = new Error('down');
-    expect(composer(await render())).toMatchObject({ liveCount: 0 });
+    expect(composer(await render())).not.toHaveProperty('liveCount');
   });
 });

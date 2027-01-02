@@ -29,12 +29,6 @@ export { SWIPE_TERMS_VERSION } from '../../common/terms-versions.js';
  */
 export const AGE_SHOWN_SINCE = '2026-12-01.2';
 
-/** Photos a person can have that aren't rejected or removed (live, or old ones still pending). */
-export const MAX_PHOTOS = 10;
-/** Photos in the private album (only matches see them), on top of `MAX_PHOTOS`. */
-export const MAX_ALBUM_PHOTOS = 5;
-/** Uploads (photos and verification photos) per account and day. */
-export const UPLOADS_PER_DAY = 10;
 /** Reports per account and day. */
 export const REPORTS_PER_DAY = 20;
 /** Profile pages a member may open per minute and per day (against going through names). */
@@ -48,13 +42,11 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const DECK_SIZE = 10;
 /** Messages of a match's chat kept with a report about it. */
 export const TRANSCRIPT_LINES = 30;
-/** "Love" votes per account and day. */
-export const SUPER_LIKES_PER_DAY = 3;
 /** A vote can be undone this long after it was made (and only when it made no match). */
 export const UNDO_WINDOW_MS = 10 * 60 * 1000;
 /** A pass brings the person back to the deck after this long. */
 export const PASS_RETURNS_MS = 30 * 24 * 60 * 60 * 1000;
-/** Photos shown on a card: a person never has more public ones (MAX_PHOTOS). */
+/** Photos shown on a card: the 10 newest public ones. The person's page shows all of them. */
 export const CARD_PHOTOS = 10;
 /** Contact details are refused in a chat until each person has sent this many messages. */
 export const SAFE_CHAT_MESSAGES = 5;

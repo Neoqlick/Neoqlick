@@ -1299,7 +1299,7 @@
       "how2Title": "Scorri",
       "how2": "A destra o ♥ per mettere Mi piace alla persona, a sinistra o ✕ per passare; su un computer, con i tasti freccia. Ogni scheda mostra tutte le sue foto: usa ‹ e › per vederle.",
       "how3Title": "Condividi le tue, se vuoi",
-      "how3": "Carica fino a 10 foto: sono visibili non appena le carichi. Se vuoi, puoi anche inviare una foto che vede solo il team per ottenere il badge «Verificato».",
+      "how3": "Carica le tue foto: sono visibili non appena le carichi. Se vuoi, puoi anche inviare una foto che vede solo il team per ottenere il badge «Verificato».",
       "safetyTitle": "Sicurezza",
       "safety1": "Nulla viene guardato prima di essere pubblicato. Ciò che viene segnalato lo esamina una persona. Nella foto può comparire solo chi la carica, e deve essere chiaramente maggiorenne.",
       "safety2": "Qualsiasi foto può essere segnalata. Una foto segnalata come di un minore, senza consenso o rubata viene nascosta subito e una persona la esamina.",
@@ -1353,7 +1353,7 @@
         },
         {
           "q": "Devo caricare delle foto?",
-          "a": "No. Puoi anche solo scorrere. Se vuoi condividere le tue, carica fino a 10 foto: sono visibili non appena le carichi. Il badge Verificato è facoltativo."
+          "a": "No. Puoi anche solo scorrere. Se vuoi condividere le tue, carica le tue foto: sono visibili non appena le carichi. Il badge Verificato è facoltativo."
         },
         {
           "q": "Quali foto sono consentite?",
@@ -1429,10 +1429,10 @@
       "matchKeep": "Continua a scorrere",
       "undo": "Annulla",
       "undoError": "Non si può più annullare.",
-      "love": "{count, plural, =0 {Nessun «Adoro» rimasto oggi} one {Adoro (# rimasto oggi)} other {Adoro (# rimasti oggi)}}",
-      "noLovesLeft": "Hai usato gli «Adoro» di oggi. Ne avrai altri domani.",
+      "love": "Adoro",
       "lovesYou": "Ti adora",
-      "reveal": "Mostra la foto"
+      "reveal": "Mostra la foto",
+      "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova."
     },
     "report": {
       "title": "Perché la segnali?",
@@ -1521,14 +1521,12 @@
         "tabsLabel": "Tipi di foto",
         "tabPhotos": "Foto",
         "tabAlbum": "Album",
-        "lead": "{count} di {max} foto pubbliche. Sono visibili non appena le carichi.",
-        "albumLead": "{count} di {max} foto nel tuo album privato. Le vedono solo le persone con cui hai fatto match; non compaiono mai come schede. Sono visibili non appena le carichi, come quelle pubbliche.",
+        "lead": "{count, plural, one {# foto pubblica} other {# foto pubbliche}}. Sono visibili non appena le carichi.",
+        "albumLead": "{count, plural, one {# foto} other {# foto}} nel tuo album privato. Le vedono solo le persone con cui hai fatto match; non compaiono mai come schede. Sono visibili non appena le carichi, come quelle pubbliche.",
         "rules": "Puoi comparire solo tu, nessun altro. Nessun minore, nessuno che dorme o ignaro della foto, nessuna violenza, nessun dato di contatto né pubblicità. Nulla viene guardato prima di essere pubblicato: ciò che viene segnalato lo esamina una persona, e le foto segnalate come di un minore, senza consenso o rubate vengono nascoste subito.",
         "loadError": "Non siamo riusciti a caricare le tue foto. Ricarica la pagina tra un momento.",
         "cannotAdd": "Al momento non puoi aggiungere foto.",
         "nicknameFirst": "Prima scegli il tuo nome utente nel <link>profilo del tuo account</link>.",
-        "full": "Hai già 10 foto. Eliminane una per aggiungerne un’altra.",
-        "albumFull": "Il tuo album privato ha già 5 foto. Eliminane una o spostala fuori per aggiungerne un’altra.",
         "count": "{count, plural, =0 {Ancora nessuna foto qui} one {# foto} other {# foto}}",
         "photoAlt": "Foto {number}, {status}",
         "status": {
@@ -1678,15 +1676,14 @@
       "notImage": "Sono accettate solo foto JPEG, PNG o WebP.",
       "blocked": "Questa immagine è stata rimossa da Swipe e non può essere caricata di nuovo.",
       "cannotAdd": "Al momento non puoi aggiungere foto.",
-      "tooMany": "Hai già il numero massimo di foto consentite.",
-      "tooManyToday": "Hai caricato troppe foto oggi. Torna domani.",
       "error": "Non siamo riusciti a inviarla. Riprova.",
-      "albumFull": "Il tuo album privato ha già 5 foto. Eliminane una o spostala fuori per caricarne un’altra.",
       "rulesChanged": "Le regole sono cambiate: ricarica la pagina e accettale.",
       "declaration": "Caricando confermi la dichiarazione contenuta nelle <link>condizioni d’uso</link>.",
       "replaceGone": "Quella foto non c’è più. Ricarica la pagina.",
       "replaceChanged": "Quella foto nel frattempo è cambiata. Ricarica la pagina per vederla com’è ora.",
-      "chooseButton": "Scegli una foto"
+      "chooseButton": "Scegli una foto",
+      "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova.",
+      "busy": "Le foto sono occupate per un momento. Riprova tra qualche secondo."
     },
     "matches": {
       "title": "Match",
@@ -1814,8 +1811,6 @@
       "previous": "{count} la settimana prima"
     },
     "album": {
-      "full": "Il tuo album privato ha già 5 foto.",
-      "publicFull": "Hai già 10 foto pubbliche.",
       "moved": "Foto spostata nell’album privato.",
       "madePublic": "Ora la foto compare sulla tua scheda.",
       "moveError": "Non siamo riusciti a spostarla.",
@@ -1904,9 +1899,7 @@
         "removedImage": "Questa immagine è stata rimossa da Swipe e non può essere caricata di nuovo.",
         "cannotPublish": "Al momento non puoi pubblicare un Flash.",
         "suspended": "Il tuo account è sospeso, quindi non puoi pubblicare un Flash.",
-        "liveFull": "Hai già il numero massimo di Flash visibili contemporaneamente. Aspetta che uno termini o eliminane uno, poi riprova.",
         "rulesChanged": "Le regole sono cambiate. Accettale in una nuova scheda, poi torna qui e premi di nuovo Condividi.",
-        "dayFull": "Hai raggiunto il limite di Flash di oggi. Riprova domani.",
         "busy": "Flash è molto affollato in questo momento. Riprova più tardi.",
         "slowDown": "Troppi tentativi. Aspetta un minuto e riprova.",
         "diskFull": "Al momento non possiamo accettare nuovi Flash. Riprova più tardi.",
@@ -1992,7 +1985,11 @@
         "more": "Vedi altro",
         "moreLabel": "Vedi altre persone dell’elenco",
         "loadError": "Non siamo riusciti a caricare l’elenco. Ricarica la pagina tra un momento.",
-        "cancel": "Annulla"
+        "cancel": "Annulla",
+        "show": "Vedi chi lo ha aperto",
+        "showLabel": "Vedi chi ha aperto questo Flash",
+        "hide": "Nascondi l’elenco",
+        "hideLabel": "Nascondi l’elenco delle persone"
       },
       "tray": {
         "label": "Flash",
@@ -2020,7 +2017,6 @@
         "onceWarning": "Puoi aprirlo una sola volta.",
         "open": "Apri",
         "openError": "Non siamo riusciti ad aprire questo Flash. Riprova.",
-        "tooManyOpens": "Hai aperto troppi Flash nell’ultima ora. Riprova più tardi.",
         "imageError": "Non è stato possibile caricare l’immagine. Riprova.",
         "retry": "Riprova",
         "imageAlt": "Flash di {nickname}",
@@ -2071,7 +2067,8 @@
         "announceSkipped": "Saltato. Resta non aperto.",
         "announceCard": "Flash di {nickname}. Premi Apri per iniziare.",
         "announceGate": "Puoi aprirlo una sola volta. Premi Apri, oppure salta.",
-        "reference": "Riferimento di questo Flash: {ref}"
+        "reference": "Riferimento di questo Flash: {ref}",
+        "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova."
       },
       "stickers": {
         "notice": "{name} vedrà che hai risposto",
@@ -2214,10 +2211,9 @@
         "cannotStart": "Al momento non puoi avviare «Adesso». Assicurati che il tuo profilo abbia una foto pubblica visibile.",
         "alreadyOn": "«Adesso» è già attivo sul tuo account.",
         "hidden": "La tua disponibilità in «Adesso» è stata terminata dal team. Riprova dopo la scadenza.",
-        "dailyLimit": "Hai raggiunto il limite giornaliero di avvii di «Adesso».",
-        "choiceLimit": "Hai raggiunto il massimo di scelte per questa sessione di «Adesso».",
         "gone": "Quella persona non è più attiva in «Adesso».",
-        "generic": "Qualcosa è andato storto. Riprova."
+        "generic": "Qualcosa è andato storto. Riprova.",
+        "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova."
       },
       "emptyTitle": "Per ora hai visto tutti",
       "noCitiesTitle": "Nessuna città ancora aperta per «Adesso»"
@@ -2484,7 +2480,6 @@
       "deleteArchiveConfirm": "Eliminare questo Flash dal tuo archivio e da ogni raccolta in evidenza? Non si può annullare.",
       "errors": {
         "terms": "Le regole sono cambiate: ricarica la pagina e accettale per usare le raccolte in evidenza.",
-        "limit": "Hai raggiunto il limite di raccolte in evidenza. Eliminane una per crearne un’altra.",
         "once": "Un Flash che si può aprire una sola volta non può stare in una raccolta in evidenza.",
         "video": "Un Flash video non può stare in una raccolta in evidenza.",
         "notKept": "In una raccolta in evidenza possono stare solo un Flash visibile o uno nel tuo archivio.",
@@ -2497,7 +2492,8 @@
         "load": "Non siamo riusciti a caricare le tue raccolte in evidenza.",
         "picture": "Non siamo riusciti a caricare l’immagine."
       },
-      "noneTitle": "Ancora nessuna raccolta in evidenza"
+      "noneTitle": "Ancora nessuna raccolta in evidenza",
+      "createdPartly": "{title} è stato creato con una parte dei Flash. Aggiungi il resto a quello."
     },
     "archive": {
       "title": "Archivio",
@@ -2512,7 +2508,6 @@
       "deleteAll": "Elimina l’intero archivio",
       "empty": "I Flash che terminano vengono salvati qui.",
       "firstPage": "Torna alla prima pagina.",
-      "highlightMax": "Puoi mettere fino a {max} Flash alla volta in una raccolta in evidenza.",
       "onceNoHighlight": "Un Flash che si poteva aprire una sola volta non può essere messo in una raccolta in evidenza. Deselezionalo per continuare.",
       "selectLabel": "Seleziona il Flash del {date}",
       "openLabel": "Apri il Flash del {date}",
@@ -4265,9 +4260,7 @@
       "torch": "Luce del flash",
       "torchFailed": "La luce del flash non è disponibile.",
       "shutter": "Scatta la foto",
-      "gallery": "Galleria",
-      "liveFull": "Hai {count} Flash attivi, il massimo contemporaneamente. Aspetta che uno finisca oppure eliminane uno.",
-      "myFlashes": "I miei Flash"
+      "gallery": "Galleria"
     },
     "photo": {
       "preparing": "Preparazione della foto…",

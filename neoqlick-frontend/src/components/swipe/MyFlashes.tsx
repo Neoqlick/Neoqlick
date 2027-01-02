@@ -20,7 +20,9 @@ import styles from './Flash.module.css';
 /** One of my Flashes as the page hands it over: live is judged by the server, at the moment it read. */
 export type FlashRow = MyFlash & {
   live: boolean;
-  /** The list of a live one (the pages of it the page read), or null when it could not be read. */
+  /** Whether the person opened this Flash's list: only then is it read. */
+  open: boolean;
+  /** The list of the open one (the pages of it the page read), or null when it could not be read. */
   viewers: FlashViewers | null;
 };
 
@@ -39,10 +41,11 @@ type MyFlashesProps = {
 
 /**
  * My Flashes: each one named by when it ends, with its state and, while it
- * is live, who has opened it by name with their reaction and a Block button. Ending one asks first.
- * The page asks the server again every 15 seconds while a Flash is live with its list shown and the
- * page is visible, once more when the nearest one ends, and not at all after that: an ended Flash
- * shows no list and no number.
+ * is live, how many people opened it and, when the person opens the list of one, who by name with
+ * their reaction and a Block button. Ending one asks first. The page asks the server again every 15
+ * seconds while a Flash is live and the page is visible (it reads the list of the open one only),
+ * once more when the nearest one ends, and not at all after that: an ended Flash shows no list and
+ * no number.
  */
 export function MyFlashes({
   locale,
@@ -52,7 +55,7 @@ export function MyFlashes({
   viewBaseHref,
 }: MyFlashesProps) {
   const [announcement, setAnnouncement] = useState('');
-  // Space out auto-refresh when a list is expanded past page 1 so polling stays well under the API's 30/min limit.
+  // Space out auto-refresh when the open list is past page 1 so polling stays well under the API's 30/min limit.
   const maxPages = Math.max(1, ...flashes.map((flash) => flash.viewers?.pages ?? 1));
   return (
     <>
@@ -208,6 +211,35 @@ function Viewers({
   }, [viewerItems, announce, t]);
 
   const total = flash.viewers?.total ?? 0;
+  const itemAnchor = `flash-${flash.id}`;
+
+  if (!flash.open) {
+    // The number comes with the list of Flashes; the people are read when the person asks.
+    return (
+      <section aria-labelledby={`viewers-${flash.id}`} className={styles.viewers}>
+        <h3 id={`viewers-${flash.id}`} ref={heading} tabIndex={-1} className={styles.viewersTitle}>
+          {t('title')}
+        </h3>
+        {flash.views === null ? null : (
+          <p className={styles.count}>{t('count', { count: flash.views })}</p>
+        )}
+        {flash.views === 0 ? (
+          <p className={styles.hint}>{t('empty')}</p>
+        ) : (
+          <p className={styles.more}>
+            <a
+              href={`?more=${encodeURIComponent(flash.id)}#viewers-${flash.id}`}
+              className={styles.moreLink}
+              aria-label={t('showLabel')}
+            >
+              {t('show')}
+            </a>
+          </p>
+        )}
+      </section>
+    );
+  }
+
   const moreHref = `?more=${encodeURIComponent(flash.id)}&pages=${pages + 1}#${moreAnchor(flash.id)}`;
 
   return (
@@ -259,6 +291,11 @@ function Viewers({
           </ul>
         </>
       )}
+      <p className={styles.more}>
+        <a href={`?#${itemAnchor}`} className={styles.moreLink} aria-label={t('hideLabel')}>
+          {t('hide')}
+        </a>
+      </p>
       {flash.viewers && total > items.length ? (
         <p className={styles.more}>
           <span className={styles.hint}>{t('shown', { shown: items.length, total })}</span>

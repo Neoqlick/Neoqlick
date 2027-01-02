@@ -223,8 +223,23 @@
   gap: 3px;
 }
 
+/* Many Flashes of one person (they are not capped): the gap shrinks, then goes, so the segments
+   always fit the width instead of overflowing it. */
+.bars[data-density='tight'] {
+  gap: 2px;
+}
+
+.bars[data-density='dense'] {
+  gap: 1px;
+}
+
+.bars[data-density='packed'] {
+  gap: 0;
+}
+
 .bar {
   flex: 1 1 0;
+  min-width: 0;
   height: 2px;
   overflow: hidden;
   border-radius: var(--radius-xs);

@@ -66,7 +66,6 @@ export default async function SwipeDeckPage({ params }: PageProps) {
           reportAction={reportAction}
           blockAction={blockPersonAction}
           hasPhotos={photos === null || hasLivePhoto(photos)}
-          superLikesLeft={status.superLikesLeft}
           blur={status.profile?.blurPhotos ?? false}
         />
         <AdZone app="swipe" zone="deck" />

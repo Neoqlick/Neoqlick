@@ -49,7 +49,6 @@ async function render(props: Partial<Parameters<typeof CameraStep>[0]> = {}) {
     root.render(
       <CameraStep
         active
-        liveCount={0}
         failure={null}
         busy={false}
         onClose={() => {}}
@@ -129,12 +128,13 @@ describe('the camera step', () => {
     expect(picked).toEqual([file]);
   });
 
-  it('does not open the camera at all at three live Flashes, and points to My Flashes', async () => {
-    await render({ liveCount: 3 });
-    expect(getUserMedia).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('FlashComposer.camera.liveFull {"count":3}');
-    expect(container.querySelector('a[href="/swipe/my-flashes"]')).not.toBeNull();
-    expect(shutter().disabled).toBe(true);
+  it('opens the camera whatever the number of live Flashes: there is no full state', async () => {
+    getUserMedia.mockResolvedValue(stream());
+    await render();
+    expect(getUserMedia).toHaveBeenCalled();
+    expect(container.textContent).not.toContain('liveFull');
+    expect(container.querySelector('a[href="/swipe/my-flashes"]')).toBeNull();
+    expect(shutter().disabled).toBe(false);
   });
 
   it('stops every track when the step ends', async () => {

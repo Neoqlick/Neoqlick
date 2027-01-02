@@ -11,7 +11,6 @@ import { getSwipeStatus } from '@/lib/api/swipe';
 import { listMyFlashes } from '@/lib/api/swipe-social';
 import { requireUser } from '@/lib/auth/session';
 import { flashUploadPath } from '@/lib/flash-composer/upload-path';
-import { isLive } from '@/lib/swipe-flash';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../Gate';
 import { listMatchNamesAction, listMineAction } from '../my-flashes/actions';
@@ -74,17 +73,12 @@ export default async function SwipeCreatePage({ params }: { params: Promise<{ lo
     );
   }
 
-  // The live count decides the camera before it starts: three live Flashes, nothing to take.
-  const now = Date.now();
-  const mine = await listMyFlashes().catch(() => []);
-  const liveCount = mine.filter((flash) => isLive(flash, now)).length;
   const prefix = onSwipeHost ? `/${locale}` : `/${locale}/swipe`;
 
   return (
     <ClientMessages extra={APP_NAMESPACES.swipeCompose}>
       <FlashComposer
         uploadPath={flashUploadPath(locale)}
-        liveCount={liveCount}
         deckHref={`${prefix}/deck`}
         viewerBase={`${prefix}/flash`}
         completeHref={accountUrl(locale, '/profile')}

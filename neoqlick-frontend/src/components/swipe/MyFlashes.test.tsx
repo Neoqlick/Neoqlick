@@ -68,6 +68,7 @@ const row = (id: string, status: FlashRow['status'], extra: Partial<FlashRow> = 
   expiresAt: FAR,
   views: null,
   live: false,
+  open: false,
   viewers: null,
   ...extra,
 });
@@ -80,6 +81,7 @@ const person = (nickname: string, reaction: 'HEART' | 'FIRE' | null = null) => (
 const live = (id: string, people: ReturnType<typeof person>[], extra: Partial<FlashRow> = {}) =>
   row(id, 'LIVE', {
     live: true,
+    open: true,
     views: people.length,
     viewers: { items: people, total: people.length, pages: 1 },
     ...extra,
@@ -224,6 +226,31 @@ describe('My Flashes', () => {
       await render([row('m', 'EXPIRED', { audience: 'MATCHES', viewMode: 'ONCE' })]);
       expect(text(item('m'))).toContain('mine.audience.MATCHES');
       expect(text(item('m'))).toContain('mine.mode.ONCE');
+    });
+  });
+
+  describe('the list of who opened it, closed until the person asks', () => {
+    it('shows the number and a plain link that opens this Flash’s list only', async () => {
+      await render([
+        row('a', 'LIVE', { live: true, views: 3 }),
+        row('b', 'LIVE', { live: true, views: 1 }),
+      ]);
+      const a = item('a');
+      expect(text(a)).toContain('viewers.count {"count":3}');
+      expect(a.querySelector('section li')).toBeNull();
+      const show = a.querySelector<HTMLAnchorElement>('a[href*="more="]');
+      expect(show?.getAttribute('href')).toBe('?more=a#viewers-a');
+      expect(show?.getAttribute('aria-label')).toBe('Swipe.flash.viewers.showLabel');
+      expect(show?.textContent).toBe('Swipe.flash.viewers.show');
+      expect(button(a, 'viewers.block')).toBeUndefined();
+    });
+
+    it('offers nothing to open when nobody has, and a way back when it is open', async () => {
+      await render([row('a', 'LIVE', { live: true, views: 0 }), live('b', [person('ana_88')])]);
+      expect(text(item('a'))).toContain('viewers.empty');
+      expect(item('a').querySelector('a[href*="more="]')).toBeNull();
+      const hide = item('b').querySelector<HTMLAnchorElement>('a[href^="?#flash-b"]');
+      expect(hide?.textContent).toBe('Swipe.flash.viewers.hide');
     });
   });
 

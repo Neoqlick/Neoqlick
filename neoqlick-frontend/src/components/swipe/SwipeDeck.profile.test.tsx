@@ -82,7 +82,6 @@ describe('SwipeDeck: a person’s profile in a dialog, from the card', () => {
           reportAction={reportAction}
           blockAction={blockAction}
           hasPhotos
-          superLikesLeft={3}
           blur={false}
           {...props}
         />,

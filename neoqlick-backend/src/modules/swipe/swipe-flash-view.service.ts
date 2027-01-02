@@ -2,8 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -16,7 +14,6 @@ import {
   hashToken,
   isTokenShaped,
   isUuid,
-  OpenCounter,
   REACTION_KINDS,
   TOKEN_EXPIRES_IN,
   type ReactionKind,
@@ -47,7 +44,6 @@ export interface OpenView {
  */
 @Injectable()
 export class SwipeFlashViewService {
-  private readonly opens = new OpenCounter();
   private readonly logger = new Logger(SwipeFlashViewService.name);
 
   constructor(
@@ -94,21 +90,14 @@ export class SwipeFlashViewService {
 
   /**
    * `POST /swipe/flashes/:id/view`: the order of the answers is: the gate (409,
-   * 403), the body (400: the person must have said they know they will be listed), the 60 opens an
-   * hour (429, counted for any open that gets this far, so a "no" costs what a "yes" does), then
-   * the one 404.
+   * 403), the body (400: the person must have said they know they will be listed), then the one
+   * 404. There is no count of opens: the route's own throttle, 120 a minute, is the only brake.
    */
   async open(userId: string, id: string, ackListed: unknown, now = new Date()): Promise<OpenView> {
     const profile = await this.gate(userId, now);
     await this.needsName(profile, userId, id, now);
     if (ackListed !== true) {
       throw new BadRequestException('Confirm that the author will see that you opened it');
-    }
-    if (!this.opens.take(userId, now)) {
-      throw new HttpException(
-        'Too many Flashes opened: try again later',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
     }
     if (!isUuid(id)) throw new NotFoundException();
     const opened = await this.views.open(userId, id);
@@ -150,7 +139,7 @@ export class SwipeFlashViewService {
 
   /**
    * `GET /swipe/flashes/:id/file`: the author looks at their own Flash. Not a view: no token, no
-   * `SwipeFlashView` row, no list entry, no `ackListed`, no count of the 60 opens an hour, nothing
+   * `SwipeFlashView` row, no list entry, no `ackListed`, no count of opens, nothing
    * spent (an `ONCE` Flash stays unspent for others), and it works every time while the Flash is
    * `LIVE` and in time. The entry gate applies (409, 403) as for every use of Flash; a username is
    * not needed. Everything else (not theirs, ended, hidden, held, removed, no file, a garbage id, a

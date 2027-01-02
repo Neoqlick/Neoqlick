@@ -276,11 +276,11 @@ describe('selecting, Delete and Highlight', () => {
     expect(checkboxes()[0]!.checked).toBe(true);
   });
 
-  it('never lets more than 50 be chosen, the most one deletion takes', async () => {
+  it('lets every Flash of the page be chosen: there is no most', async () => {
     await render({ items: items(60) });
     await click(button('Swipe.archive.select'));
     for (const box of checkboxes()) await click(box);
-    expect(container.textContent).toContain('Swipe.archive.selected {"count":50}');
+    expect(container.textContent).toContain('Swipe.archive.selected {"count":60}');
   });
 
   it('Highlight opens the picker with the chosen Flashes, and tells what it did', async () => {
@@ -316,13 +316,12 @@ describe('selecting, Delete and Highlight', () => {
     expect(container.textContent).not.toContain('Swipe.archive.onceNoHighlight');
   });
 
-  it('Highlight takes at most 30 Flashes at once, and asks to accept the rules on 409 ARCHIVE_TERMS', async () => {
+  it('Highlight takes any number of Flashes, and asks to accept the rules on 409 ARCHIVE_TERMS', async () => {
     await render({ items: items(40) });
     await click(button('Swipe.archive.select'));
     for (const box of checkboxes().slice(0, 31)) await click(box);
-    expect(button('Swipe.highlights.button')!.disabled).toBe(true);
-    expect(container.textContent).toContain('Swipe.archive.highlightMax {"max":30}');
-    await click(checkboxes()[30]);
+    expect(button('Swipe.highlights.button')!.disabled).toBe(false);
+    expect(container.textContent).not.toContain('highlightMax');
     await click(button('Swipe.highlights.button'));
     await click(button('terms'));
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(

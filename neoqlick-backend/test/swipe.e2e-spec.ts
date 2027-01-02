@@ -725,7 +725,7 @@ describe('Swipe (e2e)', () => {
       emailAlerts: true,
       blurPhotos: true,
     });
-    expect(saved.body.superLikesLeft).toBe(3);
+    expect(saved.body).not.toHaveProperty('superLikesLeft');
     await request(server())
       .put('/v1/swipe/profile')
       .set(fran.auth)
@@ -775,8 +775,6 @@ describe('Swipe (e2e)', () => {
     await vi.waitFor(() =>
       expect(sent.map((mail) => mail.subject)).toContain('Someone loves you — Swipe'),
     );
-    const me = await request(server()).get('/v1/swipe/me').set(eva.auth).expect(200);
-    expect(me.body.superLikesLeft).toBe(2);
     await request(server())
       .put('/v1/swipe/profile')
       .set(fran.auth)

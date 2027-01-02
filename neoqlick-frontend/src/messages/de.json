@@ -1299,7 +1299,7 @@
       "how2Title": "Swipen",
       "how2": "Nach rechts oder ♥, um die Person zu liken, nach links oder ✕, um sie zu überspringen; am Computer mit den Pfeiltasten. Jede Karte zeigt alle ihre Fotos: Mit ‹ und › siehst du sie dir an.",
       "how3Title": "Teile deine, wenn du möchtest",
-      "how3": "Lade bis zu 10 Fotos hoch: Sie sind sofort online, sobald du sie hochlädst. Wenn du möchtest, kannst du außerdem ein Foto schicken, das nur das Team sieht, um das Abzeichen „Verifiziert“ zu bekommen.",
+      "how3": "Lade deine Fotos hoch: Sie sind sofort online, sobald du sie hochlädst. Wenn du möchtest, kannst du außerdem ein Foto schicken, das nur das Team sieht, um das Abzeichen „Verifiziert“ zu bekommen.",
       "safetyTitle": "Sicherheit",
       "safety1": "Nichts wird vor der Veröffentlichung angesehen. Was gemeldet wird, sieht sich ein Mensch an. Nur die Person, die ein Foto hochlädt, darf darauf zu sehen sein, und sie muss eindeutig erwachsen sein.",
       "safety2": "Jedes Foto kann gemeldet werden. Ein Foto, das als minderjährig, ohne Einwilligung oder gestohlen gemeldet wird, wird sofort ausgeblendet, und ein Mensch sieht es sich an.",
@@ -1353,7 +1353,7 @@
         },
         {
           "q": "Muss ich Fotos hochladen?",
-          "a": "Nein. Du kannst einfach nur swipen. Wenn du deine teilen möchtest, lade bis zu 10 Fotos hoch: Sie sind sofort online, sobald du sie hochlädst. Das Abzeichen „Verifiziert“ ist optional."
+          "a": "Nein. Du kannst einfach nur swipen. Wenn du deine teilen möchtest, lade deine Fotos hoch: Sie sind sofort online, sobald du sie hochlädst. Das Abzeichen „Verifiziert“ ist optional."
         },
         {
           "q": "Welche Fotos sind erlaubt?",
@@ -1429,10 +1429,10 @@
       "matchKeep": "Weiter swipen",
       "undo": "Rückgängig",
       "undoError": "Das kann nicht mehr rückgängig gemacht werden.",
-      "love": "{count, plural, =0 {Heute keine Loves mehr} one {Love (# heute übrig)} other {Love (# heute übrig)}}",
-      "noLovesLeft": "Du hast die Loves von heute aufgebraucht. Morgen hast du wieder welche.",
+      "love": "Love",
       "lovesYou": "Liebt dich",
-      "reveal": "Foto anzeigen"
+      "reveal": "Foto anzeigen",
+      "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal."
     },
     "report": {
       "title": "Warum meldest du es?",
@@ -1521,14 +1521,12 @@
         "tabsLabel": "Arten von Fotos",
         "tabPhotos": "Fotos",
         "tabAlbum": "Album",
-        "lead": "{count} von {max} öffentlichen Fotos. Sie sind sofort online, sobald du sie hochlädst.",
-        "albumLead": "{count} von {max} Fotos in deinem privaten Album. Nur die Personen, mit denen du ein Match hast, sehen sie; sie erscheinen nie als Karten. Sie sind sofort online, sobald du sie hochlädst, genau wie die öffentlichen.",
+        "lead": "{count, plural, one {# öffentliches Foto} other {# öffentliche Fotos}}. Sie sind sofort online, sobald du sie hochlädst.",
+        "albumLead": "{count, plural, one {# Foto} other {# Fotos}} in deinem privaten Album. Nur die Personen, mit denen du ein Match hast, sehen sie; sie erscheinen nie als Karten. Sie sind sofort online, sobald du sie hochlädst, genau wie die öffentlichen.",
         "rules": "Nur du darfst zu sehen sein, sonst niemand. Keine Minderjährigen, niemand, der schläft oder vom Foto nichts weiß, keine Gewalt, keine Kontaktdaten oder Werbung. Nichts wird vor der Veröffentlichung angesehen: Was gemeldet wird, sieht sich ein Mensch an, und Fotos, die als minderjährig, ohne Einwilligung oder gestohlen gemeldet werden, werden sofort ausgeblendet.",
         "loadError": "Wir konnten deine Fotos nicht laden. Lade die Seite gleich neu.",
         "cannotAdd": "Du kannst gerade keine Fotos hinzufügen.",
         "nicknameFirst": "Wähle zuerst deinen Benutzernamen im <link>Profil deines Kontos</link>.",
-        "full": "Du hast schon 10 Fotos. Lösche eines, um ein weiteres hinzuzufügen.",
-        "albumFull": "Dein privates Album hat schon 5 Fotos. Lösche eines oder verschiebe es heraus, um ein weiteres hinzuzufügen.",
         "count": "{count, plural, =0 {Noch keine Fotos hier} one {# Foto} other {# Fotos}}",
         "photoAlt": "Foto {number}, {status}",
         "status": {
@@ -1678,15 +1676,14 @@
       "notImage": "Nur Fotos als JPEG, PNG oder WebP werden akzeptiert.",
       "blocked": "Dieses Bild wurde aus Swipe entfernt und kann nicht erneut hochgeladen werden.",
       "cannotAdd": "Du kannst gerade keine Fotos hinzufügen.",
-      "tooMany": "Du hast schon die maximal erlaubte Zahl an Fotos.",
-      "tooManyToday": "Du hast heute zu viele Fotos hochgeladen. Komm morgen wieder.",
       "error": "Wir konnten es nicht senden. Versuch es noch einmal.",
-      "albumFull": "Dein privates Album hat schon 5 Fotos. Lösche eines oder verschiebe es heraus, um ein weiteres hochzuladen.",
       "rulesChanged": "Die Regeln haben sich geändert: Lade die Seite neu und akzeptiere sie.",
       "declaration": "Mit dem Hochladen bestätigst du die Erklärung in <link>den Nutzungsbedingungen</link>.",
       "replaceGone": "Dieses Foto ist nicht mehr da. Lade die Seite neu.",
       "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um es so zu sehen, wie es jetzt ist.",
-      "chooseButton": "Foto auswählen"
+      "chooseButton": "Foto auswählen",
+      "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
+      "busy": "Fotos sind kurz ausgelastet. Versuch es in ein paar Sekunden noch einmal."
     },
     "matches": {
       "title": "Matches",
@@ -1814,8 +1811,6 @@
       "previous": "{count} in der Woche davor"
     },
     "album": {
-      "full": "Dein privates Album hat schon 5 Fotos.",
-      "publicFull": "Du hast schon 10 öffentliche Fotos.",
       "moved": "Foto ins private Album verschoben.",
       "madePublic": "Das Foto wird jetzt auf deiner Karte angezeigt.",
       "moveError": "Wir konnten es nicht verschieben.",
@@ -1904,9 +1899,7 @@
         "removedImage": "Dieses Bild wurde aus Swipe entfernt und kann nicht erneut hochgeladen werden.",
         "cannotPublish": "Du kannst gerade keinen Flash veröffentlichen.",
         "suspended": "Dein Konto ist gesperrt, deshalb kannst du keinen Flash veröffentlichen.",
-        "liveFull": "Du hast schon die maximale Zahl gleichzeitig laufender Flashes. Warte, bis einer endet, oder lösche einen, und versuch es dann noch einmal.",
         "rulesChanged": "Die Regeln haben sich geändert. Akzeptiere sie in einem neuen Tab, komm zurück und tippe noch einmal auf Teilen.",
-        "dayFull": "Du hast das heutige Limit für Flashes erreicht. Versuch es morgen noch einmal.",
         "busy": "Bei Flash ist gerade sehr viel los. Versuch es später noch einmal.",
         "slowDown": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
         "diskFull": "Wir können gerade keine neuen Flashes annehmen. Versuch es später noch einmal.",
@@ -1992,7 +1985,11 @@
         "more": "Mehr anzeigen",
         "moreLabel": "Mehr Personen in der Liste anzeigen",
         "loadError": "Wir konnten die Liste nicht laden. Lade die Seite gleich neu.",
-        "cancel": "Abbrechen"
+        "cancel": "Abbrechen",
+        "show": "Anzeigen, wer ihn geöffnet hat",
+        "showLabel": "Anzeigen, wer diesen Flash geöffnet hat",
+        "hide": "Liste ausblenden",
+        "hideLabel": "Liste der Personen ausblenden"
       },
       "tray": {
         "label": "Flashes",
@@ -2020,7 +2017,6 @@
         "onceWarning": "Du kannst diesen einmal öffnen.",
         "open": "Öffnen",
         "openError": "Wir konnten diesen Flash nicht öffnen. Versuch es noch einmal.",
-        "tooManyOpens": "Du hast in der letzten Stunde zu viele Flashes geöffnet. Versuch es später noch einmal.",
         "imageError": "Das Bild konnte nicht geladen werden. Versuch es noch einmal.",
         "retry": "Erneut versuchen",
         "imageAlt": "Flash von {nickname}",
@@ -2071,7 +2067,8 @@
         "announceSkipped": "Übersprungen. Er bleibt ungeöffnet.",
         "announceCard": "Flashes von {nickname}. Drücke Öffnen, um zu starten.",
         "announceGate": "Du kannst diesen einmal öffnen. Drücke Öffnen oder überspringe ihn.",
-        "reference": "Referenz dieses Flashs: {ref}"
+        "reference": "Referenz dieses Flashs: {ref}",
+        "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal."
       },
       "stickers": {
         "notice": "{name} sieht, dass du geantwortet hast",
@@ -2214,10 +2211,9 @@
         "cannotStart": "Du kannst Jetzt gerade nicht starten. Stelle sicher, dass dein Profil ein online veröffentlichtes öffentliches Foto hat.",
         "alreadyOn": "Jetzt ist in deinem Konto schon aktiv.",
         "hidden": "Deine Verfügbarkeit in Jetzt wurde vom Team beendet. Versuch es noch einmal, wenn sie abgelaufen ist.",
-        "dailyLimit": "Du hast das tägliche Limit für Starts von Jetzt erreicht.",
-        "choiceLimit": "Du hast die maximale Zahl an Entscheidungen für diese Sitzung von Jetzt erreicht.",
         "gone": "Diese Person ist in Jetzt nicht mehr aktiv.",
-        "generic": "Etwas ist schiefgelaufen. Versuch es noch einmal."
+        "generic": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
+        "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal."
       },
       "emptyTitle": "Du hast vorerst alle gesehen",
       "noCitiesTitle": "Noch keine Stadt für „Jetzt“ geöffnet"
@@ -2484,7 +2480,6 @@
       "deleteArchiveConfirm": "Diesen Flash aus deinem Archiv und aus allen Highlights löschen? Das lässt sich nicht rückgängig machen.",
       "errors": {
         "terms": "Die Regeln haben sich geändert: Lade die Seite neu und akzeptiere sie, um Highlights zu nutzen.",
-        "limit": "Du hast das Limit für Highlights erreicht. Lösche eines, um ein weiteres zu erstellen.",
         "once": "Ein Flash, der nur einmal geöffnet werden kann, kann nicht in einem Highlight sein.",
         "video": "Ein Video-Flash kann nicht in einem Highlight sein.",
         "notKept": "Nur ein Flash, der online ist, oder einer in deinem Archiv kann in einem Highlight sein.",
@@ -2497,7 +2492,8 @@
         "load": "Wir konnten deine Highlights nicht laden.",
         "picture": "Wir konnten das Bild nicht laden."
       },
-      "noneTitle": "Noch keine Highlights"
+      "noneTitle": "Noch keine Highlights",
+      "createdPartly": "{title} wurde mit einem Teil der Flashes erstellt. Füge den Rest dort hinzu."
     },
     "archive": {
       "title": "Archiv",
@@ -2512,7 +2508,6 @@
       "deleteAll": "Ganzes Archiv löschen",
       "empty": "Flashes, die enden, werden hier gespeichert.",
       "firstPage": "Zurück zur ersten Seite.",
-      "highlightMax": "Du kannst bis zu {max} Flashes auf einmal in ein Highlight legen.",
       "onceNoHighlight": "Ein Flash, der nur einmal geöffnet werden konnte, kann nicht in ein Highlight gelegt werden. Hebe die Auswahl auf, um fortzufahren.",
       "selectLabel": "Den Flash vom {date} auswählen",
       "openLabel": "Den Flash vom {date} öffnen",
@@ -4265,9 +4260,7 @@
       "torch": "Blitzlicht",
       "torchFailed": "Das Blitzlicht ist nicht verfügbar.",
       "shutter": "Foto aufnehmen",
-      "gallery": "Galerie",
-      "liveFull": "Du hast {count} aktive Flashes, mehr sind nicht gleichzeitig möglich. Warte, bis einer endet, oder lösche einen.",
-      "myFlashes": "Meine Flashes"
+      "gallery": "Galerie"
     },
     "photo": {
       "preparing": "Foto wird vorbereitet …",

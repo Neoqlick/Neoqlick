@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isBlockedImage } from './swipe-image.js';
-import {
-  COPY_REASONS,
-  hidesCopies,
-  isSameImage,
-  KEPT_PHOTO_MS,
-  uploadsToday,
-} from './swipe-photo.rules.js';
+import { COPY_REASONS, hidesCopies, isSameImage, KEPT_PHOTO_MS } from './swipe-photo.rules.js';
 
 const A = '0000000000000000';
 /** 6 bits away from A: the same image; 7: another one. */
@@ -42,22 +36,5 @@ describe('hidesCopies', () => {
 describe('KEPT_PHOTO_MS', () => {
   it('is 30 days', () => {
     expect(KEPT_PHOTO_MS).toBe(30 * 24 * 60 * 60 * 1000);
-  });
-});
-
-describe('uploadsToday (the 10 a day counter)', () => {
-  const NOW = new Date('2026-12-01T12:00:00Z');
-  const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 60 * 60 * 1000);
-
-  it('counts what is inside the 24 hours and keeps when the window started', () => {
-    expect(uploadsToday(4, hoursAgo(5), NOW)).toEqual({ count: 4, since: hoursAgo(5) });
-    expect(uploadsToday(4, new Date(NOW.getTime() - 24 * 60 * 60 * 1000 + 1), NOW).count).toBe(4);
-  });
-
-  it('is nothing at 24 hours exactly, and nothing without a counter', () => {
-    expect(uploadsToday(9, hoursAgo(24), NOW)).toEqual({ count: 0, since: null });
-    expect(uploadsToday(9, hoursAgo(30), NOW)).toEqual({ count: 0, since: null });
-    expect(uploadsToday(null, null, NOW)).toEqual({ count: 0, since: null });
-    expect(uploadsToday(3, null, NOW)).toEqual({ count: 0, since: null });
   });
 });

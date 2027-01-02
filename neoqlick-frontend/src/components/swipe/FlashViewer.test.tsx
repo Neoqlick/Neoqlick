@@ -593,14 +593,18 @@ describe('failures', () => {
     expect(phase()).toBe('playing');
   });
 
-  it('a 429 stops the sequence with its text', async () => {
-    openFlashMock.mockResolvedValueOnce({ status: 'limit', message: 'Too many' });
+  it('a 429 stops the sequence with its text and a retry that asks for the same Flash again', async () => {
+    openFlashMock.mockResolvedValueOnce({ status: 'limit', message: 'Wait a minute' });
     await render([ANA, BEN]);
     await pressOpen();
     expect(phase()).toBe('limit');
-    expect(text()).toContain('Too many');
+    expect(text()).toContain('Wait a minute');
     await swipe(300, 100);
     expect(phase()).toBe('limit');
+    await act(async () => button('Swipe.flash.viewer.retry')!.click());
+    await wait(0);
+    expect(viewed()).toEqual(['a1', 'a1']);
+    expect(phase()).toBe('playing');
   });
 
   it('a file that fails to download is an error with a retry', async () => {

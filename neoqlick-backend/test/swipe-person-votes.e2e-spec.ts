@@ -416,7 +416,7 @@ describe('Swipe person votes (e2e)', () => {
   });
 
   describe('a vote that already counts changes nothing', () => {
-    it('a like again, with a love or on another photo: recorded false, no love spent', async () => {
+    it('a like again, with a love or on another photo: recorded false, nothing changes', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
       const one = await h.photo(bea.id);
@@ -426,8 +426,6 @@ describe('Swipe person votes (e2e)', () => {
       const again = await h.vote(viewer, two.id, true, true).expect(200);
       expect(again.body).toEqual({ match: null, recorded: false });
       expect(await h.row(viewer.id, bea.id)).toEqual(before);
-      const me = await request(h.server()).get('/v1/swipe/me').set(viewer.auth).expect(200);
-      expect(me.body.superLikesLeft).toBe(3);
     });
 
     it('a like on a pass that has not come back: the pass stays', async () => {
@@ -440,24 +438,9 @@ describe('Swipe person votes (e2e)', () => {
       expect(res.body.recorded).toBe(false);
       expect(await h.row(viewer.id, bea.id)).toEqual(before);
     });
-
-    it('a repeat with no loves left is recorded false, never a 429; a new person is the 429', async () => {
-      const { viewer, owner } = await scene();
-      const people = [];
-      for (const label of ['Ana', 'Bea', 'Cai', 'Dan']) {
-        const person = await owner(label);
-        people.push({ person, photo: await h.photo(person.id) });
-      }
-      for (const { photo } of people.slice(0, 3))
-        await h.vote(viewer, photo.id, true, true).expect(200);
-      const repeat = await h.vote(viewer, people[0]!.photo.id, true, true).expect(200);
-      expect(repeat.body.recorded).toBe(false);
-      await h.vote(viewer, people[3]!.photo.id, true, true).expect(429);
-      expect(await h.row(viewer.id, people[3]!.person.id)).toBeNull();
-    });
   });
 
-  describe('a love, 3 a day over people', () => {
+  describe('a love, counted over people', () => {
     it('is counted over people (another photo of the same person spends nothing), tells the owner once, comes first', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -470,7 +453,7 @@ describe('Swipe person votes (e2e)', () => {
       await h.vote(viewer, two.id, true, true).expect(200);
       expect(told()).toBe(1);
       const me = await request(h.server()).get('/v1/swipe/me').set(viewer.auth).expect(200);
-      expect(me.body.superLikesLeft).toBe(2);
+      expect(me.body).not.toHaveProperty('superLikesLeft');
     });
 
     it('the loved person sees whoever loved them first, with lovesYou', async () => {
@@ -495,34 +478,24 @@ describe('Swipe person votes (e2e)', () => {
       });
     });
 
-    it('allows 3 a day, the fourth is a 429 with nothing written, the next day it is allowed', async () => {
+    it('has no count: the fourth, the twentieth and a love in the same minute are all taken', async () => {
       const { viewer, owner } = await scene();
-      const photos = [];
-      for (const label of ['Ana', 'Bea', 'Cai', 'Dan']) {
-        const person = await owner(label);
-        photos.push({ person, photo: await h.photo(person.id) });
-      }
       const t0 = new Date();
-      for (const { photo } of photos.slice(0, 3)) {
+      // 25 people, the first three through the service as before, the rest straight in.
+      for (let i = 0; i < 25; i += 1) {
+        const person = await owner(`Lov${i}`);
+        const photo = await h.photo(person.id);
         await h.swipe.vote(viewer.id, photo.id, true, true, t0);
+        expect(await h.row(viewer.id, person.id)).toMatchObject({ like: true, superLike: true });
       }
-      await expect(
-        h.swipe.vote(viewer.id, photos[3]!.photo.id, true, true, t0),
-      ).rejects.toMatchObject({ status: 429 });
-      expect(await h.row(viewer.id, photos[3]!.person.id)).toBeNull();
-      // A plain like is still allowed.
-      await h.swipe.vote(viewer.id, photos[3]!.photo.id, true, false, t0);
-      // Not the next minute, but 25 hours later (the window is 24 hours).
-      const next = await owner('Eli');
-      const nextPhoto = await h.photo(next.id);
-      const tomorrow = new Date(t0.getTime() + 25 * 60 * MINUTE);
-      await h.swipe.vote(viewer.id, nextPhoto.id, true, true, tomorrow);
-      expect(await h.row(viewer.id, next.id)).toMatchObject({ superLike: true });
+      expect(
+        await h.prisma.swipePersonVote.count({ where: { voterId: viewer.id, superLike: true } }),
+      ).toBe(25);
     });
   });
 
   describe('undo within 10 minutes', () => {
-    it('removes the row, brings the card back with its photos and gives the love back', async () => {
+    it('removes the row, brings the card back with its photos', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
       const one = await h.photo(bea.id, { age: DAY });
@@ -544,8 +517,6 @@ describe('Swipe person votes (e2e)', () => {
       ]);
       expect(await h.row(viewer.id, bea.id)).toBeNull();
       expect(await h.inDeck(viewer, bea)).toBe(true);
-      const me = await request(h.server()).get('/v1/swipe/me').set(viewer.auth).expect(200);
-      expect(me.body.superLikesLeft).toBe(3);
       // Nothing left to undo.
       await request(h.server()).post('/v1/swipe/votes/undo').set(viewer.auth).expect(404);
     });
@@ -684,10 +655,8 @@ describe('Swipe person votes (e2e)', () => {
         .expect(204);
       const after = await h.row(viewer.id, bea.id);
       expect(after?.reportedAt).not.toBeNull();
-      // Like, love and date stay: the numbers, "loves you" and the love limit do not move.
+      // Like, love and date stay: the numbers and "loves you" do not move.
       expect({ ...after, reportedAt: null }).toEqual({ ...before, reportedAt: null });
-      const me = await request(h.server()).get('/v1/swipe/me').set(viewer.auth).expect(200);
-      expect(me.body.superLikesLeft).toBe(2);
       expect(await h.inDeck(viewer, bea)).toBe(false);
       // Never undone, never voted again.
       await request(h.server()).post('/v1/swipe/votes/undo').set(viewer.auth).expect(404);
@@ -822,8 +791,6 @@ describe('Swipe person votes (e2e)', () => {
       const told = noticesTo(bea.id, 'loved');
       await h.vote(viewer, beaPhoto.id, true, true).expect(404);
       expect(await h.row(viewer.id, bea.id)).toBeNull();
-      const me = await request(h.server()).get('/v1/swipe/me').set(viewer.auth).expect(200);
-      expect(me.body.superLikesLeft).toBe(3);
       expect(told()).toBe(0);
     });
 
