@@ -87,8 +87,8 @@ describe('Swipe: replacing a photo with the old watermark (e2e)', () => {
     expect(rows.find((one) => one.id === old.id)).toBeUndefined();
     expect(await fileOf(old.storageKey)).toBe(false);
     expect(await fileOf(rows.find((one) => one.id === res.body.id)!.storageKey)).toBe(true);
-    // It is one upload of the day.
-    expect((await counterOf(owner.id)).uploadsToday).toBe((before.uploadsToday ?? 0) + 1);
+    // No upload is counted any more.
+    expect((await counterOf(owner.id)).uploadsToday).toBe(before.uploadsToday);
   });
 
   it('takes the album of the old photo, whatever album the request says', async () => {
@@ -116,7 +116,7 @@ describe('Swipe: replacing a photo with the old watermark (e2e)', () => {
     expect((await counterOf(owner.id)).uploadsToday ?? 0).toBe(0);
   });
 
-  it('keeps the old photo when the day is over', async () => {
+  it('replaces past the old counter of the day: nothing reads it', async () => {
     const owner = await h.uploader('rp5');
     const old = await marked(owner);
     await h.prisma.swipeProfile.update({
@@ -124,8 +124,8 @@ describe('Swipe: replacing a photo with the old watermark (e2e)', () => {
       data: { uploadsToday: 10, uploadsSince: new Date() },
     });
     const res = await post(owner, image(), { replaces: old.id });
-    expect(res.status).toBe(429);
-    expect(await h.prisma.swipePhoto.findUnique({ where: { id: old.id } })).not.toBeNull();
+    expect(res.status).toBe(201);
+    expect(await h.prisma.swipePhoto.findUnique({ where: { id: old.id } })).toBeNull();
   });
 
   it('carries the pinned state to the new photo', async () => {
@@ -255,6 +255,6 @@ describe('Swipe: replacing a photo with the old watermark (e2e)', () => {
     expect(rows[0]!.id).toBe(results.find((one) => typeof one === 'string'));
     expect(await fileOf(old.storageKey)).toBe(false);
     expect((await h.storage.list()).length).toBe(before);
-    expect((await counterOf(owner.id)).uploadsToday).toBe(1);
+    expect((await counterOf(owner.id)).uploadsToday).toBeNull();
   });
 });

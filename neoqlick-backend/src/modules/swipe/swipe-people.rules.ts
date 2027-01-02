@@ -42,9 +42,9 @@ export interface PersonFacts {
   myVote: VoteFacts | null;
   /** The two were matched, and the match may be over (`matchedAt` on either row). */
   matched: boolean;
-  /** Their live public photos, newest first, at most 10. */
+  /** All their live public photos, newest first (a deck card shows the 10 newest). */
   photos: { id: string; ref: string; width: number; height: number }[];
-  /** Their live highlighted album photos (Destacadas). */
+  /** All their live highlighted album photos (Destacadas). */
   highlights?: { id: string; ref: string; width: number; height: number }[];
 }
 

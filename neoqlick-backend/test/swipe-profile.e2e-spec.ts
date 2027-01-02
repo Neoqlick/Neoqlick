@@ -172,7 +172,7 @@ describe('Swipe: a person page (e2e)', () => {
       expect(res.headers['cache-control']).toBe('no-store, private');
     });
 
-    it('at most their ten newest live public photos, newest first', async () => {
+    it('all their live public photos, past ten, newest first (the deck card keeps to the ten newest)', async () => {
       const viewer = await member('v');
       const person = await member('ten');
       const ids: string[] = [];
@@ -180,9 +180,21 @@ describe('Swipe: a person page (e2e)', () => {
         ids.push((await h.photo(person.id, { age: index * 1000 })).id);
       }
       const res = await page(viewer, person.nickname).expect(200);
-      expect((res.body.photos as Array<{ id: string }>).map((photo) => photo.id)).toEqual(
-        ids.slice(0, 10),
-      );
+      expect((res.body.photos as Array<{ id: string }>).map((photo) => photo.id)).toEqual(ids);
+    });
+
+    it('all their highlighted album photos, past ten', async () => {
+      const viewer = await member('v');
+      const person = await member('hl');
+      await h.photo(person.id);
+      const ids: string[] = [];
+      for (let index = 0; index < 12; index += 1) {
+        const photo = await h.photo(person.id, { inAlbum: true, age: index * 1000 });
+        await h.prisma.swipePhoto.update({ where: { id: photo.id }, data: { highlight: true } });
+        ids.push(photo.id);
+      }
+      const res = await page(viewer, person.nickname).expect(200);
+      expect((res.body.highlights as Array<{ id: string }>).map((photo) => photo.id)).toEqual(ids);
     });
 
     it('the age is the birth year and nothing without one; the country and gender may be none', async () => {

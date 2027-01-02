@@ -706,10 +706,10 @@ model SwipeProfile {
   suspensionReason   String?                 @map("suspension_reason")
   /// the category the team chose; null when older.
   suspensionCategory String?                 @map("suspension_category") @db.VarChar(20)
-  /// Now: starts counted since `nowCountSince`; both are nulled after 24 hours.
+  /// Retired (no usage limits): nothing reads or writes these four columns now. The running version of a deploy still does, so they stay until a later migration drops them; the hourly job nulls their old values. Were Now starts counted since `nowCountSince`.
   nowStartedToday    Int?                    @map("now_started_today")
   nowCountSince      DateTime?               @map("now_count_since") @db.Timestamptz(3)
-  /// Photo uploads counted since `uploadsSince` (the 10 a day); both are nulled after 24 hours.
+  /// Retired, see above: photo uploads counted since `uploadsSince`.
   uploadsToday       Int?                    @map("uploads_today")
   uploadsSince       DateTime?               @map("uploads_since") @db.Timestamptz(3)
   /// Profile lookups by name that found nobody, since `profileMissesSince` (the 20 a day); both are nulled after 24 hours.

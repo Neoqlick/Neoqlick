@@ -148,49 +148,40 @@ describe('Swipe: photos published at once, races (e2e)', () => {
     }
   });
 
-  describe('two uploads for the tenth place of the day', () => {
-    it('one is accepted and one is a 429, in the order they queued, with one file and the counter at 10', async () => {
-      for (const label of ['t1', 't2']) {
-        const owner = await h.member(label);
-        const now = new Date();
-        await h.prisma.swipeProfile.update({
-          where: { userId: owner.id },
-          data: { uploadsToday: 9, uploadsSince: new Date(now.getTime() - HOUR) },
-        });
-        const before = await files();
-        const first = image();
-        const second = image();
-        const results = await raceUnder(owner, [
-          () => upload(owner, first, now),
-          () => upload(owner, second, now),
-        ]);
-        expect(results).toEqual([200, 429]);
-        expect(await counter(owner.id)).toBe(10);
-        expect(await h.prisma.swipePhoto.count({ where: { ownerId: owner.id } })).toBe(1);
-        // The refused one removed the file it had written.
-        expect(await files()).toBe(before + 1);
-      }
+  describe('two uploads at once, past the old tenth place of the day', () => {
+    it('both are accepted, with two files and no counter written', async () => {
+      const owner = await h.member('t1');
+      const now = new Date();
+      // The old counter at the old limit: nothing reads it any more.
+      await h.prisma.swipeProfile.update({
+        where: { userId: owner.id },
+        data: { uploadsToday: 10, uploadsSince: new Date(now.getTime() - HOUR) },
+      });
+      const before = await files();
+      const results = await raceUnder(owner, [
+        () => upload(owner, image(), now),
+        () => upload(owner, image(), now),
+      ]);
+      expect(results).toEqual([200, 200]);
+      expect(await counter(owner.id)).toBe(10);
+      expect(await h.prisma.swipePhoto.count({ where: { ownerId: owner.id } })).toBe(2);
+      expect(await files()).toBe(before + 2);
     });
   });
 
-  describe('a delete and an upload again', () => {
+  describe('a delete and an upload at once', () => {
     for (const deleteFirst of [false, true]) {
-      it(`${deleteFirst ? 'delete' : 'upload'} first: the upload counts, the delete gives nothing back`, async () => {
+      it(`${deleteFirst ? 'delete' : 'upload'} first: both go through and the counter is not written`, async () => {
         const owner = await h.member('dl');
         const now = new Date();
-        await h.prisma.swipeProfile.update({
-          where: { userId: owner.id },
-          data: { uploadsToday: 9, uploadsSince: new Date(now.getTime() - HOUR) },
-        });
         const existing = await h.mk(owner.id, { hash: image().hash });
         const del = () => h.swipe.deletePhoto(owner.id, existing.id).then(() => ({ status: 204 }));
         const upl = () => upload(owner, image(), now);
         const results = await raceUnder(owner, deleteFirst ? [del, upl] : [upl, del]);
         expect(results.toSorted()).toEqual([200, 204]);
-        expect(await counter(owner.id)).toBe(10);
-        // The day is spent: deleting the photo gave the place back to nobody.
-        await expect(upload(owner, image(), now)).rejects.toMatchObject({ status: 429 });
-        expect(await counter(owner.id)).toBe(10);
+        expect(await counter(owner.id)).toBeNull();
+        await expect(upload(owner, image(), now)).resolves.toMatchObject({ status: 'LIVE' });
+        expect(await counter(owner.id)).toBeNull();
       });
     }
   });

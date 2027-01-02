@@ -410,39 +410,60 @@ describe('Swipe: photos published at once (e2e)', () => {
     });
   });
 
-  describe('the 10 a day', () => {
-    it('is written by each upload without touching updated_at, and counts what is deleted', async () => {
+  describe('no count of photos or of uploads', () => {
+    it('an upload writes no counter and does not touch updated_at, and a delete gives nothing back', async () => {
       const owner = await h.member('cn');
       const before = await updatedAt(owner.id);
-      const now = new Date();
-      const first = await upload(owner, image(), now);
-      expect(await counterOf(owner.id)).toMatchObject({ uploadsToday: 1, uploadsSince: now });
-      expect(await updatedAt(owner.id)).toBe(before);
+      const first = await upload(owner, image(), new Date());
+      expect(await counterOf(owner.id)).toEqual({ uploadsToday: null, uploadsSince: null });
       await h.ownerDelete(owner, first.id).expect(204);
-      await upload(owner, image(), new Date(now.getTime() + 1000));
-      expect(await counterOf(owner.id)).toMatchObject({ uploadsToday: 2, uploadsSince: now });
+      await upload(owner, image(), new Date());
+      expect(await counterOf(owner.id)).toEqual({ uploadsToday: null, uploadsSince: null });
       expect(await updatedAt(owner.id)).toBe(before);
     });
 
-    it('the tenth is accepted, the eleventh is a 429 even after deleting what was uploaded', async () => {
+    it('goes past the old 10 public photos, the old 5 album photos and the old 10 uploads a day', async () => {
       const owner = await h.member('ct');
+      // Rows straight in for the first ones: 12 public and 7 album, so the upload is the 13th / 8th.
+      for (let i = 0; i < 12; i += 1) await h.mk(owner.id, { status: 'LIVE', file: false });
+      for (let i = 0; i < 7; i += 1) {
+        await h.mk(owner.id, { status: 'LIVE', inAlbum: true, file: false });
+      }
       const now = new Date();
+      // The old counter, as the version that ran before left it: at the old limit, not read any more.
       await h.prisma.swipeProfile.update({
         where: { userId: owner.id },
-        data: { uploadsToday: 9, uploadsSince: new Date(now.getTime() - HOUR) },
+        data: { uploadsToday: 10, uploadsSince: new Date(now.getTime() - HOUR) },
       });
-      const tenth = await upload(owner, image(), now);
-      await h.ownerDelete(owner, tenth.id).expect(204);
-      expect(await h.prisma.swipePhoto.count({ where: { ownerId: owner.id } })).toBe(0);
-      await expect(upload(owner, image(), now)).rejects.toMatchObject({ status: 429 });
-      expect((await counterOf(owner.id)).uploadsToday).toBe(10);
-      // 24 hours after the first of the day, the window is over.
-      await expect(upload(owner, image(), new Date(now.getTime() + DAY))).resolves.toMatchObject({
-        status: 'LIVE',
-      });
+      await expect(upload(owner, image(), now)).resolves.toMatchObject({ status: 'LIVE' });
+      const album = await h.swipe.uploadPhoto(owner.id, await jpeg(image().seed), now, true);
+      expect(album).toMatchObject({ status: 'LIVE', inAlbum: true });
+      expect(
+        await h.prisma.swipePhoto.count({ where: { ownerId: owner.id, inAlbum: false } }),
+      ).toBe(13);
+      expect(await h.prisma.swipePhoto.count({ where: { ownerId: owner.id, inAlbum: true } })).toBe(
+        8,
+      );
     });
 
-    it('the job clears the counters older than 24 hours and only those, without touching updated_at', async () => {
+    it('moves a photo between the public photos and the album with no room check', async () => {
+      const owner = await h.member('cm');
+      for (let i = 0; i < 10; i += 1) await h.mk(owner.id, { status: 'LIVE', file: false });
+      for (let i = 0; i < 5; i += 1) {
+        await h.mk(owner.id, { status: 'LIVE', inAlbum: true, file: false });
+      }
+      const extra = await h.mk(owner.id, { status: 'LIVE', file: false });
+      await request(h.server())
+        .patch(`/v1/swipe/photos/${extra.id}`)
+        .set(owner.auth)
+        .send({ album: true })
+        .expect(200);
+      expect(
+        (await h.prisma.swipePhoto.findUniqueOrThrow({ where: { id: extra.id } })).inAlbum,
+      ).toBe(true);
+    });
+
+    it('the job clears the old counters older than 24 hours and only those, without touching updated_at', async () => {
       const stale = await h.member('cs');
       const fresh = await h.member('cf');
       const now = new Date();
@@ -465,18 +486,17 @@ describe('Swipe: photos published at once (e2e)', () => {
       ]);
     });
 
-    it('is in the export of the account', async () => {
+    it('is not in the export of the account', async () => {
       const owner = await h.member('ce');
-      const since = new Date(Date.now() - HOUR);
       await h.prisma.swipeProfile.update({
         where: { userId: owner.id },
-        data: { uploadsToday: 3, uploadsSince: since },
+        data: { uploadsToday: 3, uploadsSince: new Date(Date.now() - HOUR) },
       });
       const res = await request(h.server()).get('/v1/auth/me/export').set(owner.auth).expect(200);
-      expect(res.body.swipe.profile).toMatchObject({
-        uploadsToday: 3,
-        uploadsSince: since.toISOString(),
-      });
+      expect(res.body.swipe.profile).not.toHaveProperty('uploadsToday');
+      expect(res.body.swipe.profile).not.toHaveProperty('uploadsSince');
+      expect(res.body.swipe.profile).not.toHaveProperty('nowStartedToday');
+      expect(res.body.swipe.profile).not.toHaveProperty('nowCountSince');
     });
   });
 

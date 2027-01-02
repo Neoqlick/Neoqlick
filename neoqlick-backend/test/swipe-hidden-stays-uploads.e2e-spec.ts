@@ -345,44 +345,40 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await expect(upload(unverified, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });
 
-    it('the room: the eleventh public photo is refused, hidden ones take none', async () => {
+    it('no room check: past the old 10 public photos the upload goes through, hidden ones or not', async () => {
       const who = await h.uploader('ro');
       const old = new Date(Date.now() - 3 * DAY);
-      for (let i = 0; i < 9; i += 1) {
-        await h.mk(who.id, { status: i % 2 ? 'PENDING' : 'LIVE', createdAt: old });
+      for (let i = 0; i < 12; i += 1) {
+        await h.mk(who.id, { status: i % 2 ? 'PENDING' : 'LIVE', createdAt: old, file: false });
       }
-      for (let i = 0; i < 3; i += 1) await h.mk(who.id, { status: 'HIDDEN', createdAt: old });
+      for (let i = 0; i < 3; i += 1) {
+        await h.mk(who.id, { status: 'HIDDEN', createdAt: old, file: false });
+      }
       await expect(upload(who, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
-      await expect(upload(who, B.seed)).rejects.toBeInstanceOf(ConflictException);
+      await expect(upload(who, B.seed)).resolves.toMatchObject({ status: 'LIVE' });
+      expect(await h.prisma.swipePhoto.count({ where: { ownerId: who.id, inAlbum: false } })).toBe(
+        17,
+      );
     });
 
-    it('the day: the eleventh upload in a day is refused, whatever became of the others', async () => {
+    it('no count of the day: an old counter at ten does not refuse, and nothing is written to it', async () => {
       const who = await h.uploader('da');
       await counted(who.id, 10);
-      await expect(upload(who, A.seed)).rejects.toMatchObject({ status: 429 });
-      // A day later they no longer count.
-      await expect(upload(who, A.seed, new Date(Date.now() + DAY + HOUR))).resolves.toMatchObject({
-        status: 'LIVE',
-      });
-    });
-
-    it('the day is the counter, not the rows: ten photos of today with no counter do not refuse', async () => {
-      const who = await h.uploader('dr');
-      for (let i = 0; i < 10; i += 1) {
-        await h.mk(who.id, { status: i % 2 ? 'HIDDEN' : 'REJECTED', file: false });
-      }
       await expect(upload(who, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
+      expect(
+        (await h.prisma.swipeProfile.findUniqueOrThrow({ where: { userId: who.id } })).uploadsToday,
+      ).toBe(10);
     });
 
     describe('the transaction decides, whatever the early read said', () => {
-      it('the room, the day and an open MINOR report each refuse', async () => {
+      it('an open MINOR report refuses, and a person with many photos and an old counter does not', async () => {
         const old = new Date(Date.now() - 3 * DAY);
         const full = await h.uploader('tf');
-        for (let i = 0; i < 10; i += 1) await h.mk(full.id, { createdAt: old });
-        expect(await raw(full.id)).toMatchObject({ kind: 'full', limit: 10 });
+        for (let i = 0; i < 10; i += 1) await h.mk(full.id, { createdAt: old, file: false });
+        expect(await raw(full.id)).toMatchObject({ kind: 'done' });
         const busy = await h.uploader('tb');
         await counted(busy.id, 10);
-        expect(await raw(busy.id)).toMatchObject({ kind: 'limit' });
+        expect(await raw(busy.id)).toMatchObject({ kind: 'done' });
         const minor = await h.uploader('tm');
         await h.prisma.swipeReport.create({
           data: { reporterId: full.id, reportedId: minor.id, reason: 'MINOR' },
@@ -395,26 +391,18 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
 
     it('what refuses an upload is read before the image is processed', async () => {
       const full = await h.uploader('pf');
-      const old = new Date(Date.now() - 3 * DAY);
-      for (let i = 0; i < 10; i += 1) await h.mk(full.id, { createdAt: old });
-      // Not an image, yet the answer is the room's: nothing was decoded.
-      await expect(
-        h.swipe.uploadPhoto(full.id, Buffer.from('<svg/>'), new Date()),
-      ).rejects.toBeInstanceOf(ConflictException);
       const minor = await h.uploader('pm');
       await h.prisma.swipeReport.create({
         data: { reporterId: full.id, reportedId: minor.id, reason: 'MINOR' },
       });
+      // Not an image, yet the answer is the report's: nothing was decoded.
       await expect(
         h.swipe.uploadPhoto(minor.id, Buffer.from('<svg/>'), new Date()),
       ).rejects.toBeInstanceOf(ForbiddenException);
-      const busy = await h.uploader('pd');
-      await counted(busy.id, 10);
+      // Without the report the same bytes are simply not an image.
       await expect(
-        h.swipe.uploadPhoto(busy.id, Buffer.from('<svg/>'), new Date()),
-      ).rejects.toMatchObject({
-        status: 429,
-      });
+        h.swipe.uploadPhoto(full.id, Buffer.from('<svg/>'), new Date()),
+      ).rejects.toMatchObject({ status: 400 });
     });
 
     it('a failure of the transaction removes the file it wrote', async () => {

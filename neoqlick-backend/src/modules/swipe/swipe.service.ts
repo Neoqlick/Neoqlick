@@ -77,7 +77,6 @@ import {
   PROFILE_MISSES_PER_DAY,
   type BlockPersonInput,
   SAFE_CHAT_MESSAGES,
-  SUPER_LIKES_PER_DAY,
   UNDO_WINDOW_MS,
   DECK_SIZE,
   HIDE_AT_ONCE,
@@ -211,8 +210,6 @@ export interface SwipeStatus {
   };
   /** May upload photos: entered, not suspended, with a nickname. Never the verification. */
   canUpload: boolean;
-  /** "Love" left today. */
-  superLikesLeft: number;
 }
 
 export interface MyPhotoView {
@@ -249,7 +246,7 @@ export interface CardPhoto {
 }
 
 /**
- * A card is a person with all their live public photos, newest first (at most 10). `id`, `ref`,
+ * A card is a person with their live public photos, newest first (the 10 newest). `id`, `ref`,
  * `width` and `height` are the first photo's, as before, for pages that do not know `photos`; a
  * card never carries the person's id.
  */
@@ -555,7 +552,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     }
   }
 
-  /** Clears the upload counters that are over 24 hours old (a counter, not a history). */
+  /** Clears the old values of the retired upload counters and the lookups that found nobody. */
   async clearUploadCounters(now = new Date()): Promise<number> {
     try {
       const before = new Date(now.getTime() - DAY_MS);
@@ -591,14 +588,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (username) profile = await this.repository.updateProfile(userId, { nickname: username });
     }
     return this.statusOf(userId, profile, now);
-  }
-
-  private async superLikesLeft(userId: string, now: Date): Promise<number> {
-    const used = await this.repository.countSuperLikesSince(
-      userId,
-      new Date(now.getTime() - DAY_MS),
-    );
-    return Math.max(0, SUPER_LIKES_PER_DAY - used);
   }
 
   private async statusOf(
@@ -650,7 +639,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         hasPhoto: verification.hasPhoto,
       },
       canUpload: onboarded && !suspended && !!profile?.nickname,
-      superLikesLeft: profile ? await this.superLikesLeft(profile.userId, now) : 0,
     };
   }
 
@@ -793,33 +781,14 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     }
   }
 
-  private roomError(inAlbum: boolean, limit: number): ConflictException {
-    return new ConflictException(
-      inAlbum
-        ? `Your private album holds up to ${limit} photos: delete or move one first`
-        : `You can have up to ${limit} photos: delete one first`,
-    );
-  }
-
   /** The answer to an upload the transaction refused. */
-  private uploadRefusal(
-    result: Exclude<UploadResult, { kind: 'done' }>,
-    inAlbum: boolean,
-    now: Date,
-  ): HttpException {
+  private uploadRefusal(result: Exclude<UploadResult, { kind: 'done' }>, now: Date): HttpException {
     switch (result.kind) {
       case 'not-allowed':
         assertAllowedProfile(result.profile, now);
         return new ForbiddenException(CANNOT_ADD_PHOTOS);
       case 'blocked':
         return new ForbiddenException(CANNOT_ADD_PHOTOS);
-      case 'full':
-        return this.roomError(result.inAlbum, result.limit);
-      case 'limit':
-        return new HttpException(
-          'Too many uploads today: try again tomorrow',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
       case 'image':
         return new BadRequestException({
           message: 'This image was removed from Swipe and cannot be uploaded',
@@ -850,10 +819,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     // What can refuse it is read first, cheaply: nothing is processed for an upload that cannot go on.
     const [full, early] = await Promise.all([
       this.diskFull(),
-      this.photoStore.refusalBefore(userId, inAlbum, now, replaces),
+      this.photoStore.refusalBefore(userId, now),
     ]);
     if (full) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
-    if (early) throw this.uploadRefusal(early, inAlbum, now);
+    if (early) throw this.uploadRefusal(early, now);
     const image = await this.processUpload(data, crop);
     const ref = newRef();
     // No mark is burned in; the hash is of the whole upload.
@@ -878,7 +847,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         },
         now,
       );
-      if (result.kind !== 'done') throw this.uploadRefusal(result, inAlbum, now);
+      if (result.kind !== 'done') throw this.uploadRefusal(result, now);
       // The replaced photo's row went in the transaction: its file goes now.
       if (result.removedKey) await this.dropFiles([result.removedKey]);
       return this.myPhotoView(result.photo);
@@ -919,7 +888,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     await this.allowedProfile(userId, now);
     const result = await this.photoStore.movePhoto(userId, photoId, input);
     if (result.kind === 'gone') throw new NotFoundException('Photo not found');
-    if (result.kind === 'full') throw this.roomError(result.inAlbum, result.limit);
     if (result.kind === 'highlight-not-allowed') {
       throw new ConflictException('Only live album photos can be highlighted');
     }
@@ -1246,19 +1214,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       like,
       love: like && superLike,
       now,
-      lovesPerDay: SUPER_LIKES_PER_DAY,
     });
     if (result.kind === 'not-allowed') {
       assertAllowedProfile(result.profile, now);
       throw new NotFoundException('Photo not found');
     }
     if (result.kind === 'gone') throw new NotFoundException('Photo not found');
-    if (result.kind === 'limit') {
-      throw new HttpException(
-        `You can give ${SUPER_LIKES_PER_DAY} loves a day: try again tomorrow`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     // After the commit: the mail and the push never decide anything.
     if (result.match) {
       void this.notifyUser(result.ownerId, 'match', null, now, {
