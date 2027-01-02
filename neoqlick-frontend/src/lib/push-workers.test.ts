@@ -232,3 +232,34 @@ describe('the app host’s worker, which the three apps share', () => {
     expect(worker.opened).toEqual([`${origin}/es/chats`]);
   });
 });
+
+describe.each([
+  ['Swipe', 'swipe-sw-source.js', 'matches'],
+  ['Cruising', 'cruising-sw-source.js', 'messages'],
+] as const)('the %s worker and a window that is in a call', (_name, file, folder) => {
+  const origin = 'https://swipe.neoqlick.com';
+  const call = `${origin}/es/${folder}/3f2b8c1e-9d4a-4b7e-8a61-5c0d2e9f7a10/call`;
+
+  it('never takes the window of a call away: another is used, or a new one opened', async () => {
+    const worker = load(file, origin);
+    await worker.click('/es/notifications', [{ url: call }]);
+    expect(worker.navigated).toEqual([]);
+    expect(worker.opened).toEqual([`${origin}/es/notifications`]);
+    await worker.click('/es/notifications', [{ url: call }, { url: `${origin}/es/deck` }]);
+    expect(worker.navigated).toEqual([`${origin}/es/notifications`]);
+  });
+
+  it('only shows the window of the call the push is about', async () => {
+    const worker = load(file, origin);
+    await worker.click(new URL(call).pathname, [{ url: `${origin}/es/deck` }, { url: call }]);
+    expect(worker.focused).toEqual([call]);
+    expect([...worker.navigated, ...worker.opened]).toEqual([]);
+  });
+
+  it('opens a window when the one there is not its own yet', async () => {
+    const worker = load(file, origin);
+    worker.loseControl();
+    await worker.click('/es/notifications', [{ url: `${origin}/es/deck` }]);
+    expect(worker.opened).toEqual([`${origin}/es/notifications`]);
+  });
+});

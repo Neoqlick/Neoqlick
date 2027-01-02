@@ -1,0 +1,144 @@
+/*
+ * The call page of a conversation. The picture, the top, the self view and the buttons come from
+ * the video chat's own look (VideochatRoom.module.css, its immersive layer); what is here is only
+ * what a call from a chat adds: a strip for notices under the picture (never over it), the hang-up
+ * button, the name tile and the card of a call that is over.
+ */
+
+/* The picture and the notice strip under it: one column, in portrait and on a phone's side. */
+.picture {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.picture > :first-child {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.hidden {
+  visibility: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.center {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 22rem;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: color-mix(in srgb, var(--color-white) 82%, transparent);
+}
+
+.ringName {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-title);
+  color: var(--color-white);
+  overflow-wrap: anywhere;
+}
+
+/* Accept and Decline size to their text: never edge to edge. */
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* The other person's camera is off: their initial on the dark, so the screen is never empty. */
+.tile {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-grape);
+}
+
+.initial {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: var(--color-white);
+  font-family: var(--font-family-display);
+  font-size: var(--text-glyph);
+}
+
+/* Notices (no camera, a blocked sound, a microphone to allow) sit under the picture. */
+.notice {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) calc(var(--space-3) + env(safe-area-inset-right, 0px)) var(--space-2)
+    calc(var(--space-3) + env(safe-area-inset-left, 0px));
+  font-size: var(--text-sm);
+  color: var(--color-white);
+  background: var(--color-night);
+}
+
+/* Hang up: the one filled button, round and a little bigger, the danger colour. */
+.hangUp.hangUp {
+  width: 56px;
+  min-width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.endedWrap {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.ended {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  text-align: center;
+  max-width: 26rem;
+  color: var(--color-white);
+}
+
+.endedTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-title-lg);
+  font-weight: 600;
+}
+
+.endedActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.reasons {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  .notice {
+    padding-block: var(--space-1);
+  }
+}

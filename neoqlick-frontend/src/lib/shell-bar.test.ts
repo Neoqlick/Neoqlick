@@ -63,8 +63,10 @@ const MARKED: Record<string, string[]> = {
     '/chats',
     '/cruising/messages',
     '/cruising/messages/[id]',
+    '/cruising/messages/[id]/call',
     '/swipe/matches',
     '/swipe/matches/[id]',
+    '/swipe/matches/[id]/call',
   ],
   // A person's own profile, the settings, the rules and the legal pages, the notifications.
   none: [

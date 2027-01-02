@@ -143,6 +143,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+/** The call page of this app: a window there has its camera and microphone on. */
+const KEPT = /^\/[a-z-]+\/messages\/[^/]+\/call\/?$/;
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   // Checked again here: the notification's own data is not trusted either.
@@ -152,9 +155,19 @@ self.addEventListener('notificationclick', (event) => {
   ).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      const open = windows.find((client) => client.url.startsWith(self.location.origin));
-      if (open) return open.navigate(url).then((client) => (client ?? open).focus());
-      return self.clients.openWindow(url);
+      const own = windows.filter((client) => client.url.startsWith(self.location.origin));
+      const kept = (client) => KEPT.test(new URL(client.url).pathname);
+      // The very page the push is about, already open (a call): only shown.
+      const same = own.find((client) => client.url === url && kept(client));
+      if (same) return same.focus();
+      // A window in a call is never taken away (its camera and microphone are on): another is used.
+      const open = own.find((client) => !kept(client));
+      if (!open) return self.clients.openWindow(url);
+      // A window this worker does not control yet cannot be sent anywhere.
+      return open.navigate(url).then(
+        (client) => (client ?? open).focus(),
+        () => self.clients.openWindow(url),
+      );
     }),
   );
 });

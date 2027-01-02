@@ -4615,5 +4615,112 @@
   },
   "AdultReasons": {
     "ADULT_UNCONFIRMED": "Das Team konnte nicht bestätigen, dass die Person auf deinem Verifizierungsfoto volljährig ist."
+  },
+  "Calls": {
+    "button": {
+      "label": "Videoanruf mit {name}"
+    },
+    "ring": {
+      "title": "{name} ruft an",
+      "someone": "Jemand",
+      "inApp": "In {app}",
+      "left": "{seconds, plural, one {# Sekunde} other {# Sekunden}}",
+      "answering": "Verbinde…",
+      "failed": "Annehmen nicht möglich. Versuche es noch einmal.",
+      "accept": "Annehmen",
+      "decline": "Ablehnen"
+    },
+    "screen": {
+      "stage": "Videoanruf",
+      "starting": "{name} wird angerufen…",
+      "calling": "{name} wird angerufen…",
+      "connecting": "Verbinde…",
+      "away": "{name} ist weg. Warte…",
+      "reconnecting": "Verbinde neu…",
+      "ringing": "{name} ruft an",
+      "left": "{seconds, plural, one {# Sekunde} other {# Sekunden}}",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "noRecording": "Niemand nimmt auf. Bitte nimm diesen Anruf nicht auf.",
+      "you": "Du",
+      "mute": "Stummschalten",
+      "unmute": "Ton einschalten",
+      "cameraOff": "Kamera ausschalten",
+      "cameraOn": "Kamera einschalten",
+      "hangUp": "Auflegen",
+      "tapToHear": "Tippen zum Hören",
+      "micBlocked": "Erlaube das Mikrofon, um anzurufen.",
+      "retry": "Nochmal versuchen",
+      "noCamera": "Keine Kamera: Man hört dich, sieht dich aber nicht.",
+      "cameraStopped": "Deine Kamera wurde angehalten.",
+      "retryCamera": "Kamera nutzen",
+      "back": "Zurück zum Chat",
+      "tryAgain": "Erneut anrufen",
+      "goToCall": "Zu deinem Anruf",
+      "elsewhere": "Dieser Anruf läuft auf einem anderen Gerät.",
+      "joinHere": "Hier beitreten",
+      "micStopped": "Dein Mikrofon wurde gestoppt.",
+      "hangingUp": "Auflegen…"
+    },
+    "ended": {
+      "noAnswer": "{name} hat nicht geantwortet.",
+      "missed": "Du hast diesen Anruf verpasst.",
+      "cancelled": "Der Anruf wurde abgebrochen.",
+      "ended": "Der Anruf ist beendet.",
+      "failed": "Der Anruf konnte nicht verbunden werden.",
+      "gone": "Dieser Anruf ist beendet.",
+      "replaced": "Dieser Anruf ist in einem anderen Fenster offen.",
+      "busy": "Du bist schon in einem Anruf.",
+      "later": "Versuche es später noch einmal.",
+      "unavailable": "Anrufe sind gerade nicht verfügbar.",
+      "notAllowed": "Du kannst diese Person nicht anrufen."
+    },
+    "menu": {
+      "title": "Mehr",
+      "close": "Schließen",
+      "report": "Melden",
+      "block": "Blockieren",
+      "switchCamera": "Kamera wechseln",
+      "cameraSelect": "Kamera",
+      "micSelect": "Mikrofon",
+      "cameraOption": "Kamera {number}",
+      "micOption": "Mikrofon {number}"
+    },
+    "report": {
+      "title": "Melden",
+      "reason": "Grund",
+      "reasons": {
+        "MINOR": "Wirkt jünger als 18",
+        "NON_CONSENSUAL": "Ohne Einwilligung, oder ich werde aufgenommen",
+        "ILLEGAL": "Illegale Inhalte",
+        "DANGER": "Gefährlicher Ort oder gefährliche Lage",
+        "HARASSMENT": "Belästigung oder Drohungen",
+        "SPAM": "Spam, Betrug oder Werbung",
+        "OTHER": "Etwas anderes"
+      },
+      "details": "Details (optional)",
+      "alsoBlock": "{name} auch blockieren",
+      "cancel": "Abbrechen",
+      "send": "Meldung senden",
+      "sending": "Sende…",
+      "sent": "Meldung gesendet. Wir prüfen sie.",
+      "close": "Schließen",
+      "hangUp": "Auflegen",
+      "error": "Senden nicht möglich. Versuche es noch einmal."
+    },
+    "block": {
+      "title": "{name} blockieren?",
+      "body": "Der Anruf endet. Die Person kann dich nicht mehr anrufen oder dir schreiben.",
+      "cancel": "Abbrechen",
+      "confirm": "Blockieren",
+      "error": "Blockieren nicht möglich. Versuche es noch einmal."
+    },
+    "settings": {
+      "title": "Videoanrufe",
+      "callsOn": "Personen, mit denen ich geschrieben habe, dürfen mich anrufen",
+      "hint": "Nur Personen, die dir geschrieben haben und denen du geschrieben hast. Wenn du nicht antwortest, erfahren sie den Grund nicht.",
+      "saved": "Gespeichert.",
+      "error": "Speichern nicht möglich. Versuche es noch einmal."
+    }
   }
 }

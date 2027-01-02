@@ -4615,5 +4615,112 @@
   },
   "AdultReasons": {
     "ADULT_UNCONFIRMED": "L'équipe n'a pas pu confirmer que la personne sur votre photo de vérification est majeure."
+  },
+  "Calls": {
+    "button": {
+      "label": "Appel vidéo avec {name}"
+    },
+    "ring": {
+      "title": "{name} vous appelle",
+      "someone": "Quelqu’un",
+      "inApp": "Sur {app}",
+      "left": "{seconds, plural, one {# seconde} other {# secondes}}",
+      "answering": "Connexion…",
+      "failed": "Impossible de répondre. Réessayez.",
+      "accept": "Accepter",
+      "decline": "Refuser"
+    },
+    "screen": {
+      "stage": "Appel vidéo",
+      "starting": "Appel de {name}…",
+      "calling": "Appel de {name}…",
+      "connecting": "Connexion…",
+      "away": "{name} est absent. En attente…",
+      "reconnecting": "Reconnexion…",
+      "ringing": "{name} vous appelle",
+      "left": "{seconds, plural, one {# seconde} other {# secondes}}",
+      "accept": "Accepter",
+      "decline": "Refuser",
+      "noRecording": "Personne n’enregistre. Merci de ne pas enregistrer cet appel.",
+      "you": "Vous",
+      "mute": "Couper le micro",
+      "unmute": "Réactiver le micro",
+      "cameraOff": "Éteindre la caméra",
+      "cameraOn": "Allumer la caméra",
+      "hangUp": "Raccrocher",
+      "tapToHear": "Touchez pour entendre",
+      "micBlocked": "Autorisez le micro pour appeler.",
+      "retry": "Réessayer",
+      "noCamera": "Pas de caméra : on vous entend, on ne vous voit pas.",
+      "cameraStopped": "Votre caméra s’est arrêtée.",
+      "retryCamera": "Utiliser la caméra",
+      "back": "Retour à la conversation",
+      "tryAgain": "Rappeler",
+      "goToCall": "Aller à votre appel",
+      "elsewhere": "Cet appel est sur un autre appareil.",
+      "joinHere": "Rejoindre ici",
+      "micStopped": "Ton micro s’est arrêté.",
+      "hangingUp": "Raccrochage…"
+    },
+    "ended": {
+      "noAnswer": "{name} n’a pas répondu.",
+      "missed": "Vous avez manqué cet appel.",
+      "cancelled": "L’appel a été annulé.",
+      "ended": "L’appel est terminé.",
+      "failed": "L’appel n’a pas pu se connecter.",
+      "gone": "Cet appel est terminé.",
+      "replaced": "Cet appel est ouvert dans une autre fenêtre.",
+      "busy": "Vous êtes déjà en appel.",
+      "later": "Réessayez plus tard.",
+      "unavailable": "Les appels ne sont pas disponibles pour le moment.",
+      "notAllowed": "Vous ne pouvez pas appeler cette personne."
+    },
+    "menu": {
+      "title": "Plus",
+      "close": "Fermer",
+      "report": "Signaler",
+      "block": "Bloquer",
+      "switchCamera": "Changer de caméra",
+      "cameraSelect": "Caméra",
+      "micSelect": "Micro",
+      "cameraOption": "Caméra {number}",
+      "micOption": "Micro {number}"
+    },
+    "report": {
+      "title": "Signaler",
+      "reason": "Motif",
+      "reasons": {
+        "MINOR": "Semble avoir moins de 18 ans",
+        "NON_CONSENSUAL": "Sans consentement, ou on m’enregistre",
+        "ILLEGAL": "Contenu illégal",
+        "DANGER": "Lieu ou situation dangereuse",
+        "HARASSMENT": "Harcèlement ou menaces",
+        "SPAM": "Spam, arnaque ou publicité",
+        "OTHER": "Autre chose"
+      },
+      "details": "Détails (facultatif)",
+      "alsoBlock": "Bloquer aussi {name}",
+      "cancel": "Annuler",
+      "send": "Envoyer le signalement",
+      "sending": "Envoi…",
+      "sent": "Signalement envoyé. Nous allons l’examiner.",
+      "close": "Fermer",
+      "hangUp": "Raccrocher",
+      "error": "Envoi impossible. Réessayez."
+    },
+    "block": {
+      "title": "Bloquer {name} ?",
+      "body": "L’appel se termine. Cette personne ne pourra plus vous appeler ni vous écrire.",
+      "cancel": "Annuler",
+      "confirm": "Bloquer",
+      "error": "Blocage impossible. Réessayez."
+    },
+    "settings": {
+      "title": "Appels vidéo",
+      "callsOn": "Laisser m’appeler les personnes avec qui j’ai discuté",
+      "hint": "Seulement les personnes qui vous ont écrit et à qui vous avez écrit. Si vous ne répondez pas, elles ne savent pas pourquoi.",
+      "saved": "Enregistré.",
+      "error": "Enregistrement impossible. Réessayez."
+    }
   }
 }

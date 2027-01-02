@@ -34,7 +34,7 @@ import { SHELL_LABEL, classifyHost, isShellHost } from './lib/hosts';
 import { negotiateLocale } from './lib/locale-negotiation';
 import { hostApp, LOCALE_PATTERN, localeOf, localeRedirect, requestLocales } from './lib/locales';
 import { routeProfile, type ProfileRoute } from './lib/profile-address';
-import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
+import { cspHeaders, isCruisingCallPath, makeNonce, type CspContext } from './lib/security-headers';
 import { isShellPage, routeShell, shellApp } from './lib/shell-host';
 import { SSO_COOKIE_MAX_AGE, routeSignIn, ssoClientForHost, startSso } from './lib/sso';
 import {
@@ -166,6 +166,7 @@ function cspContext(request: NextRequest): CspContext {
     ].map((name) => `${protocol}//${name}`),
     sockets,
     media,
+    call: isCruisingCallPath(request.nextUrl.pathname),
   };
 }
 

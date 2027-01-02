@@ -97,6 +97,10 @@ const literalWidths = css.flatMap((path) =>
 
 /** Blocks inside a page, never the page itself; the reason is the comment above each group. */
 const ALLOWED = new Set<string>([
+  // The call page and the ring: text blocks and a card inside a full-screen layer or a corner.
+  'components/calls/Call.module.css | .center | 22rem',
+  'components/calls/Call.module.css | .ended | 26rem',
+  'components/calls/IncomingCall.module.css | .ring | 26rem',
   // Forms, fields and list items inside a page.
   'components/adult/AdultBlocks.module.css | .item | 36rem',
   'components/app/app.module.css | .formNarrow | 34rem',

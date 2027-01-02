@@ -14,6 +14,7 @@ import type {
   SwipeTakedownStatus,
 } from '../../generated/prisma/client.js';
 import { isUniqueViolation } from '../../common/unique-violation.js';
+import { writtenByBoth } from '../../common/written-by-both.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { EntryData } from '../auth/account-profile.service.js';
 import type {
@@ -872,6 +873,19 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeMessage.count({
       where: { matchId, senderId, ...(since ? { createdAt: { gt: since } } : {}) },
     });
+  }
+
+  /**
+   * Which of these matches both people have written in (a shared Live is a card, not something
+   * written): the ones a video call may start from.
+   */
+  async bothWrote(matchIds: string[]): Promise<Set<string>> {
+    if (matchIds.length === 0) return new Set();
+    const rows = await this.prisma.swipeMessage.groupBy({
+      by: ['matchId', 'senderId'],
+      where: { matchId: { in: matchIds }, liveShare: false },
+    });
+    return writtenByBoth(rows.map((row) => ({ tie: row.matchId, sender: row.senderId })));
   }
 
   /** The last 100 messages, or those after `after`, oldest first. */

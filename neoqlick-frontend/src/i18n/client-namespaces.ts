@@ -43,6 +43,7 @@ export const SHELL_NAMESPACES = [
 export const APP_NAMESPACES = {
   admin: ['CruisingSpotImport'],
   cruising: [
+    'Calls',
     'Cruising.chat',
     'Cruising.install',
     'Cruising.map',
@@ -59,7 +60,7 @@ export const APP_NAMESPACES = {
     'Notifications',
   ],
   // The deck and the profiles show the interests of the video chat; the rest of it is its own.
-  swipe: ['Swipe', 'Videochat.interests', 'Notifications'],
+  swipe: ['Calls', 'Swipe', 'Videochat.interests', 'Notifications'],
   /** The composer's page hands the composer alone its words, and the parts of Swipe's it reuses. */
   swipeCompose: ['FlashComposer', 'Swipe.flash.errors', 'Swipe.flash.form', 'Swipe.upload'],
   videochat: ['Videochat', 'Notifications'],

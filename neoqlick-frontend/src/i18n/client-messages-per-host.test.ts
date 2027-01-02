@@ -31,7 +31,8 @@ const SCOPES: Record<string, Scope> = {
     roots: (path) =>
       !['admin', 'cruising', 'swipe', 'videochat'].includes(path.split(/[\\/]/)[0]!) ||
       /^admin[\\/](?!cruising[\\/](page|health[\\/]page|SpotImport[^\\/]*)\.tsx$)/.test(path),
-    handed: [],
+    // The layout of the pages of none (Chats, Create) hands the ring of a call its own words.
+    handed: ['Calls.ring'],
   },
   // Only the two admin pages that wrap the spot import.
   adminCruising: {
@@ -234,6 +235,16 @@ describe('client messages of the app host’s frame', () => {
     expect(keys).toContain('Notifications.bellUnread');
     expect(keys.filter((key) => !covers(handed, key))).toEqual([]);
     expect(SHELL_NAMESPACES.filter((h) => !keys.some((k) => covers([h], k)))).toEqual([]);
+  });
+
+  it('the layout of Chats hands the ring its own words and not the base of the site, which names the apps', () => {
+    const layout = read(join(LOCALE_DIR, '(shell)', 'layout.tsx'));
+    expect(layout.match(/<ClientMessages[^>]*>/g)).toEqual([
+      "<ClientMessages base={['Calls.ring']}>",
+    ]);
+    const words = JSON.stringify(pickMessages(en, ['Calls.ring']));
+    expect(words).toContain('is calling');
+    expect(words).not.toMatch(/cruising|swipe|videochat/i);
   });
 
   it('names no app: these messages are in the HTML of Chats', () => {

@@ -5877,5 +5877,112 @@
       "pickFields": "Tick at least one value to take."
     },
     "nothingToSave": "Nothing to save: no field was changed."
+  },
+  "Calls": {
+    "button": {
+      "label": "Video call with {name}"
+    },
+    "ring": {
+      "title": "{name} is calling",
+      "someone": "Someone",
+      "inApp": "On {app}",
+      "left": "{seconds, plural, one {# second left} other {# seconds left}}",
+      "answering": "Connecting…",
+      "failed": "Could not answer. Try again.",
+      "accept": "Accept",
+      "decline": "Decline"
+    },
+    "screen": {
+      "stage": "Video call",
+      "starting": "Calling {name}…",
+      "calling": "Calling {name}…",
+      "connecting": "Connecting…",
+      "away": "{name} is away. Waiting…",
+      "reconnecting": "Reconnecting…",
+      "ringing": "{name} is calling",
+      "left": "{seconds, plural, one {# second left} other {# seconds left}}",
+      "accept": "Accept",
+      "decline": "Decline",
+      "noRecording": "No one is recording. Please do not record this call.",
+      "you": "You",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "cameraOff": "Turn camera off",
+      "cameraOn": "Turn camera on",
+      "hangUp": "Hang up",
+      "tapToHear": "Tap to hear",
+      "micBlocked": "Allow the microphone to call.",
+      "retry": "Try again",
+      "noCamera": "No camera: you can be heard, not seen.",
+      "cameraStopped": "Your camera stopped.",
+      "retryCamera": "Use camera",
+      "back": "Back to chat",
+      "tryAgain": "Call again",
+      "goToCall": "Go to your call",
+      "elsewhere": "This call is on another device.",
+      "joinHere": "Join here",
+      "micStopped": "Your microphone stopped.",
+      "hangingUp": "Hanging up…"
+    },
+    "ended": {
+      "noAnswer": "{name} did not answer.",
+      "missed": "You missed this call.",
+      "cancelled": "The call was cancelled.",
+      "ended": "The call has ended.",
+      "failed": "The call could not connect.",
+      "gone": "This call has ended.",
+      "replaced": "This call is open in another window.",
+      "busy": "You are already in a call.",
+      "later": "Try again later.",
+      "unavailable": "Calls are not available right now.",
+      "notAllowed": "You cannot call this person."
+    },
+    "menu": {
+      "title": "More",
+      "close": "Close",
+      "report": "Report",
+      "block": "Block",
+      "switchCamera": "Switch camera",
+      "cameraSelect": "Camera",
+      "micSelect": "Microphone",
+      "cameraOption": "Camera {number}",
+      "micOption": "Microphone {number}"
+    },
+    "report": {
+      "title": "Report",
+      "reason": "Reason",
+      "reasons": {
+        "MINOR": "Looks under 18",
+        "NON_CONSENSUAL": "No consent, or recording me",
+        "ILLEGAL": "Illegal content",
+        "DANGER": "Dangerous place or situation",
+        "HARASSMENT": "Harassment or threats",
+        "SPAM": "Spam, scam or advertising",
+        "OTHER": "Something else"
+      },
+      "details": "Details (optional)",
+      "alsoBlock": "Also block {name}",
+      "cancel": "Cancel",
+      "send": "Send report",
+      "sending": "Sending…",
+      "sent": "Report sent. We will review it.",
+      "close": "Close",
+      "hangUp": "Hang up",
+      "error": "Could not send. Try again."
+    },
+    "block": {
+      "title": "Block {name}?",
+      "body": "The call ends. They cannot call or write to you again.",
+      "cancel": "Cancel",
+      "confirm": "Block",
+      "error": "Could not block. Try again."
+    },
+    "settings": {
+      "title": "Video calls",
+      "callsOn": "Let people I have chatted with call me",
+      "hint": "Only people who have written to you and whom you have written to. If you do not answer, they are not told why.",
+      "saved": "Saved.",
+      "error": "Could not save. Try again."
+    }
   }
 }

@@ -293,6 +293,39 @@ describe('proxy: Content Security Policy', () => {
     expect(/img-src ([^;]+)/.exec(policy)?.[1]).not.toContain('https:');
   });
 
+  describe('the media server of a Cruising conversation call', () => {
+    const connect = async (host: string, path: string) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('CSP_ENFORCE', 'true');
+      vi.stubEnv('LIVEKIT_PUBLIC_URL', 'wss://rtc.neoqlick.com');
+      const response = await page(host, path);
+      const policy = response.headers.get('content-security-policy')!;
+      return /connect-src ([^;]+)/.exec(policy)?.[1] ?? '';
+    };
+
+    it('reaches the SFU on the call page of its own host and of the app host', async () => {
+      for (const [host, path] of [
+        ['cruising.neoqlick.com', '/en/messages/7b2f6f39-7a43-4f0d-9e2c-5d3b1a9c1e11/call'],
+        ['app.neoqlick.com', '/en/cruising/messages/7b2f6f39-7a43-4f0d-9e2c-5d3b1a9c1e11/call'],
+      ] as const) {
+        const sources = await connect(host, path);
+        expect(sources, host).toContain('wss://rtc.neoqlick.com');
+        expect(sources, host).toContain('https://rtc.neoqlick.com');
+      }
+    });
+
+    it('does not reach it on any other Cruising path', async () => {
+      for (const [host, path] of [
+        ['cruising.neoqlick.com', '/en/messages/7b2f6f39-7a43-4f0d-9e2c-5d3b1a9c1e11'],
+        ['cruising.neoqlick.com', '/en/map'],
+        ['cruising.neoqlick.com', '/en/messages'],
+        ['app.neoqlick.com', '/en/cruising/messages/7b2f6f39-7a43-4f0d-9e2c-5d3b1a9c1e11'],
+      ] as const) {
+        expect(await connect(host, path), `${host}${path}`).not.toContain('rtc.');
+      }
+    });
+  });
+
   it('makes a new nonce for every response', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const nonces = await Promise.all(

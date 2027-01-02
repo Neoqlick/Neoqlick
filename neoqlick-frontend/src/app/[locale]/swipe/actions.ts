@@ -201,6 +201,10 @@ export async function privacySectionAction(
   if (formData.get('keepArchiveShown') === '1') {
     body.keepArchive = formData.get('keepArchive') === 'on';
   }
+  // Same for video calls: a form loaded before this release has no switch and must not turn them off.
+  if (formData.get('callsOnShown') === '1') {
+    body.callsOn = formData.get('callsOn') === 'on';
+  }
   return saveSection(locale, formData, body);
 }
 

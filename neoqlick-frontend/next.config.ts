@@ -72,6 +72,19 @@ const nextConfig: NextConfig = {
         has: [{ type: 'host' as const, value: appHost(SHELL_LABEL) }],
         headers: [{ key: 'Permissions-Policy', value: permissionsPolicy(app) }],
       })),
+      // The one page of Cruising that may use the camera and the microphone: the call of a
+      // conversation. After the rules above, so its policy is the one that stays (the last rule
+      // that sets a header wins); every other Cruising path keeps both off.
+      {
+        source: '/:locale/messages/:id/call',
+        has: [{ type: 'host' as const, value: appHost('cruising') }],
+        headers: [{ key: 'Permissions-Policy', value: permissionsPolicy('cruising', true) }],
+      },
+      {
+        source: '/:locale/cruising/messages/:id/call',
+        has: [{ type: 'host' as const, value: appHost(SHELL_LABEL) }],
+        headers: [{ key: 'Permissions-Policy', value: permissionsPolicy('cruising', true) }],
+      },
       {
         source: PAGES,
         has: [{ type: 'host' as const, value: appHost(SHELL_LABEL) }],

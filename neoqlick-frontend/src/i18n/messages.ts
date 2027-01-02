@@ -27,6 +27,8 @@ export const TRANSLATED_NAMESPACES = [
   'Install',
   // The notification centre: the bell, the page of every app and the account host's settings.
   'Notifications',
+  // The 1:1 video calls of Swipe and Cruising: the button, the ring, the call page, its settings.
+  'Calls',
   'LocaleSwitcher',
   'Login',
   'TwoFactorLogin',

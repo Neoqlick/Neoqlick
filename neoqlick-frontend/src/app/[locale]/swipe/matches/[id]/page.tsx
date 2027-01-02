@@ -71,6 +71,7 @@ export default async function SwipeChatPage({ params }: PageProps) {
       <SwipeChat
         locale={locale}
         matchId={id}
+        canCall={match.canCall === true}
         nickname={match.partner.nickname}
         bio={match.partner.bio}
         verified={match.partner.verified}

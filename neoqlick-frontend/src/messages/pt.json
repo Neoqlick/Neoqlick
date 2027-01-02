@@ -4615,5 +4615,112 @@
   },
   "AdultReasons": {
     "ADULT_UNCONFIRMED": "A equipa não conseguiu confirmar que a pessoa na tua foto de verificação é maior de idade."
+  },
+  "Calls": {
+    "button": {
+      "label": "Videochamada com {name}"
+    },
+    "ring": {
+      "title": "{name} está a ligar",
+      "someone": "Alguém",
+      "inApp": "No {app}",
+      "left": "{seconds, plural, one {# segundo} other {# segundos}}",
+      "answering": "A ligar…",
+      "failed": "Não foi possível atender. Tenta outra vez.",
+      "accept": "Aceitar",
+      "decline": "Recusar"
+    },
+    "screen": {
+      "stage": "Videochamada",
+      "starting": "A chamar {name}…",
+      "calling": "A chamar {name}…",
+      "connecting": "A ligar…",
+      "away": "{name} saiu. A aguardar…",
+      "reconnecting": "A religar…",
+      "ringing": "{name} está a ligar",
+      "left": "{seconds, plural, one {# segundo} other {# segundos}}",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "noRecording": "Ninguém está a gravar. Não graves esta chamada, por favor.",
+      "you": "Tu",
+      "mute": "Silenciar",
+      "unmute": "Ativar o som",
+      "cameraOff": "Desligar a câmara",
+      "cameraOn": "Ligar a câmara",
+      "hangUp": "Desligar",
+      "tapToHear": "Toca para ouvir",
+      "micBlocked": "Permite o microfone para ligar.",
+      "retry": "Tentar outra vez",
+      "noCamera": "Sem câmara: ouvem-te, mas não te veem.",
+      "cameraStopped": "A tua câmara parou.",
+      "retryCamera": "Usar a câmara",
+      "back": "Voltar à conversa",
+      "tryAgain": "Ligar outra vez",
+      "goToCall": "Ir para a tua chamada",
+      "elsewhere": "Esta chamada está noutro dispositivo.",
+      "joinHere": "Juntar-me aqui",
+      "micStopped": "O teu microfone parou.",
+      "hangingUp": "A desligar…"
+    },
+    "ended": {
+      "noAnswer": "{name} não atendeu.",
+      "missed": "Perdeste esta chamada.",
+      "cancelled": "A chamada foi cancelada.",
+      "ended": "A chamada terminou.",
+      "failed": "Não foi possível ligar a chamada.",
+      "gone": "Esta chamada terminou.",
+      "replaced": "Esta chamada está aberta noutra janela.",
+      "busy": "Já estás numa chamada.",
+      "later": "Tenta mais tarde.",
+      "unavailable": "As chamadas não estão disponíveis neste momento.",
+      "notAllowed": "Não podes ligar a esta pessoa."
+    },
+    "menu": {
+      "title": "Mais",
+      "close": "Fechar",
+      "report": "Denunciar",
+      "block": "Bloquear",
+      "switchCamera": "Trocar de câmara",
+      "cameraSelect": "Câmara",
+      "micSelect": "Microfone",
+      "cameraOption": "Câmara {number}",
+      "micOption": "Microfone {number}"
+    },
+    "report": {
+      "title": "Denunciar",
+      "reason": "Motivo",
+      "reasons": {
+        "MINOR": "Parece ter menos de 18 anos",
+        "NON_CONSENSUAL": "Sem consentimento, ou a gravar-me",
+        "ILLEGAL": "Conteúdo ilegal",
+        "DANGER": "Local ou situação perigosa",
+        "HARASSMENT": "Assédio ou ameaças",
+        "SPAM": "Spam, burla ou publicidade",
+        "OTHER": "Outro motivo"
+      },
+      "details": "Detalhes (opcional)",
+      "alsoBlock": "Bloquear também {name}",
+      "cancel": "Cancelar",
+      "send": "Enviar denúncia",
+      "sending": "A enviar…",
+      "sent": "Denúncia enviada. Vamos analisá-la.",
+      "close": "Fechar",
+      "hangUp": "Desligar",
+      "error": "Não foi possível enviar. Tenta outra vez."
+    },
+    "block": {
+      "title": "Bloquear {name}?",
+      "body": "A chamada termina. A pessoa não poderá voltar a ligar-te nem a escrever-te.",
+      "cancel": "Cancelar",
+      "confirm": "Bloquear",
+      "error": "Não foi possível bloquear. Tenta outra vez."
+    },
+    "settings": {
+      "title": "Videochamadas",
+      "callsOn": "Deixar que as pessoas com quem conversei me liguem",
+      "hint": "Só pessoas que te escreveram e a quem escreveste. Se não atenderes, não lhes dizemos porquê.",
+      "saved": "Guardado.",
+      "error": "Não foi possível guardar. Tenta outra vez."
+    }
   }
 }

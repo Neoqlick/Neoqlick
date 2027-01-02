@@ -13,11 +13,15 @@ import { LiveShareCard } from './LiveShareCard';
 import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES, shareCardsOf } from './logic';
 import { ReportForm } from './ReportForm';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { CallButton } from '@/components/calls/CallButton';
+import { callPageHref } from '@/lib/calls';
 import styles from './Swipe.module.css';
 
 type SwipeChatProps = {
   locale: string;
   matchId: string;
+  /** The server says a video call may start here: both people have written. */
+  canCall?: boolean;
   nickname: string;
   /** The partner's sentence, under their name. */
   bio: string | null;
@@ -64,6 +68,7 @@ type PendingMessage = {
 export function SwipeChat({
   locale,
   matchId,
+  canCall = false,
   nickname,
   bio,
   verified,
@@ -230,6 +235,12 @@ export function SwipeChat({
           </div>
         </div>
         <div className={styles.matchActions}>
+          {canCall ? (
+            <CallButton
+              href={callPageHref('swipe', locale, matchId, ownHost, { start: true })}
+              name={nickname}
+            />
+          ) : null}
           <Button
             variant="secondary"
             size="sm"

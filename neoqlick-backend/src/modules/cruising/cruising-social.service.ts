@@ -142,6 +142,8 @@ export interface CruisingConversationView {
   partner: { nickname: string } & MemberBadge;
   lastMessage: { text: string; mine: boolean; at: string } | null;
   unread: number;
+  /** Both people have written here, so a video call may start from it (the caller's side only). */
+  canCall: boolean;
   createdAt: string;
 }
 
@@ -598,6 +600,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     const badges = await this.mediaRepository.badges(
       rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId)),
     );
+    const written = await this.repository.bothWrote(rows.map((row) => row.id));
     return Promise.all(
       rows.map(async (row): Promise<CruisingConversationView> => {
         const isA = row.userAId === userId;
@@ -618,6 +621,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
             partnerId,
             isA ? row.readAAt : row.readBAt,
           ),
+          canCall: written.has(row.id),
           createdAt: row.createdAt.toISOString(),
         };
       }),

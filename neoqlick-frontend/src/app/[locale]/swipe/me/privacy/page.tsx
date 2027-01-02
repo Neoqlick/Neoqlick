@@ -35,6 +35,7 @@ export default async function SwipeMePrivacyPage({
   if (!context.ok) return context.gate;
   const { locale, status } = context;
   const t = await getTranslations({ locale, namespace: 'Swipe.me' });
+  const tc = await getTranslations({ locale, namespace: 'Calls' });
   const hidden = await readHiddenWords();
 
   return (
@@ -61,6 +62,14 @@ export default async function SwipeMePrivacyPage({
             label={t('privacy.keepArchive')}
             hint={t('privacy.keepArchiveHint')}
             defaultChecked={status.profile.keepArchive ?? true}
+          />
+          {/* Video calls from a match: on unless the API says it is off (same marker as above). */}
+          <input type="hidden" name="callsOnShown" value="1" />
+          <FormCheckbox
+            name="callsOn"
+            label={tc('settings.callsOn')}
+            hint={tc('settings.hint')}
+            defaultChecked={status.profile.callsOn ?? true}
           />
           <SubmitButton pendingLabel={t('save.saving')}>{t('save.button')}</SubmitButton>
         </ActionForm>

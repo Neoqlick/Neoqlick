@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ActionForm } from '@/components/app/ActionForm';
 import { AlbumShare } from '@/components/cruising/AlbumShare';
+import { CallButton } from '@/components/calls/CallButton';
 import { CruisingChat } from '@/components/cruising/CruisingChat';
 import styles from '@/components/cruising/Cruising.module.css';
 import { MemberGallery } from '@/components/cruising/MemberGallery';
@@ -21,6 +22,7 @@ import {
 } from '@/lib/api/cruising';
 import { getCruisingAlbumGrants } from '@/lib/api/cruising-rooms';
 import { requireUser } from '@/lib/auth/session';
+import { callPageHref } from '@/lib/calls';
 import { messagesEndpoint } from '@/lib/cruising';
 import { hasGiven, hasReceived, NO_GRANTS } from '@/lib/cruising-rooms';
 import { appPath, requestWebapp } from '@/lib/webapp-request';
@@ -85,6 +87,14 @@ export default async function CruisingChatPage({ params }: PageProps) {
           </MemberLink>
         </MemberName>
       </h1>
+      {conversation.canCall ? (
+        <div className={styles.callRow}>
+          <CallButton
+            href={callPageHref('cruising', locale, id, onHost, { start: true })}
+            name={partner}
+          />
+        </div>
+      ) : null}
       <CruisingChat
         locale={locale}
         conversationId={id}

@@ -177,7 +177,8 @@
   --edge-bottom: inset 0 -3px 0 var(--link);
 
   /* Layers, from the bottom: a map's own stack, a raised child, a toolbar over a map, a sticky
-     bar, a menu, the tab bar, the tour, a drawer, a popover, then full-screen layers. */
+     bar, a menu, the tab bar, the tour, a drawer, a popover, then full-screen layers (Flash, Lives)
+     and, above them, the ring of an incoming call. */
   --z-under: 0;
   --z-raised: 1;
   --z-float: 2;
@@ -189,6 +190,7 @@
   --z-drawer: 20;
   --z-popover: 30;
   --z-overlay: 100;
+  --z-call: 110;
 
   /* Motion */
   --duration-slow: 0.3s;

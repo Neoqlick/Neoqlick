@@ -30,7 +30,7 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
       const document = cruisingLegalDocument(page, OWNER, locale);
       const kind = page === 'cruising-terms' ? 'terms' : 'privacy';
       expect(document.markdown.endsWith(callsAndSafetySections(kind, locale, LINK))).toBe(true);
-      expect(document.updated).toMatch(/^\d{1,2}[^0-9].*2026$/);
+      expect(document.updated).toMatch(/^\d{1,2}[^0-9].*202[67]$/);
       // Only a proposed place is reviewed first: reviews, photos and videos go up at once.
       if (page === 'cruising-terms') {
         expect(document.markdown).not.toMatch(

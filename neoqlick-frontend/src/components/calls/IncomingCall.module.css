@@ -1,0 +1,78 @@
+/*
+ * The ring: a card at the top of the screen, under the phone's clock and notch, that covers the
+ * page as little as it can. The buttons size to their text; on a phone they are the small ones.
+ */
+.ring {
+  position: fixed;
+  z-index: var(--z-call);
+  top: max(var(--space-3), env(safe-area-inset-top, 0px));
+  left: max(var(--space-3), env(safe-area-inset-left, 0px));
+  right: max(var(--space-3), env(safe-area-inset-right, 0px));
+  margin-inline: auto;
+  box-sizing: border-box;
+  max-width: 26rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px solid var(--link);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  animation: ringIn 0.25s ease-out;
+}
+
+@keyframes ringIn {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation: none;
+  }
+}
+
+.text {
+  min-width: 0;
+  display: grid;
+  gap: 0.125rem;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-h3);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.app,
+.left {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* Said to a screen reader and seen by nobody: the ring, announced while the person is typing. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

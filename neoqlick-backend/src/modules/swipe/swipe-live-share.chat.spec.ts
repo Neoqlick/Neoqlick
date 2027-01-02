@@ -264,9 +264,12 @@ describe('sharing a Live in a chat: what is written about a share', () => {
       firstLivePhotos: vi.fn(async () => new Map()),
       albumCounts: vi.fn(async () => new Map()),
       countMessagesFrom: vi.fn(async () => 1),
+      // A shared Live is a card, not something written: the repository does not count it.
+      bothWrote: vi.fn(async () => new Set<string>()),
     });
     (t.live as Record<string, unknown>).liveIdsFor = vi.fn(async () => new Map());
     const [match] = await t.service.matches(ME, NOW);
+    expect(match!.canCall).toBe(false);
     expect(match!.lastMessage).toEqual({
       text: '',
       mine: false,
@@ -274,5 +277,37 @@ describe('sharing a Live in a chat: what is written about a share', () => {
       liveShare: true,
     });
     expect(match!.unread).toBe(1);
+  });
+});
+
+describe('a match and a video call', () => {
+  it('can be called from only once both people have written in it', async () => {
+    const t = setup();
+    (t.repository as Record<string, unknown>).matchesOf = vi.fn(async () => [
+      {
+        id: MATCH,
+        userAId: ME,
+        userBId: PARTNER,
+        userA: { id: ME, swipeProfile: null, adultVerification: null },
+        userB: { id: PARTNER, swipeProfile: { nickname: 'p' }, adultVerification: null },
+        messages: [],
+        readAAt: null,
+        readBAt: null,
+        safetyUntil: null,
+        createdAt: NOW,
+      },
+    ]) as never;
+    const bothWrote = vi.fn(async () => new Set([MATCH]));
+    Object.assign(t.repository, {
+      blockedPeople: vi.fn(async () => new Set()),
+      firstLivePhotos: vi.fn(async () => new Map()),
+      albumCounts: vi.fn(async () => new Map()),
+      countMessagesFrom: vi.fn(async () => 0),
+      bothWrote,
+    });
+    (t.live as Record<string, unknown>).liveIdsFor = vi.fn(async () => new Map());
+    const [match] = await t.service.matches(ME, NOW);
+    expect(bothWrote).toHaveBeenCalledWith([MATCH]);
+    expect(match!.canCall).toBe(true);
   });
 });
