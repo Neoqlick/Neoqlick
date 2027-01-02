@@ -50,48 +50,12 @@ describe('Swipe terms version', () => {
     expect(es).not.toContain('casilla de consentimiento al subir');
   });
 
-  it('is of the day of the texts, which changed with the recording of Lives: everyone accepts them again', () => {
-    const [year, month, day] = SWIPE_TERMS_VERSION.split('.')[0]!.split('-').map(Number);
-    const months = {
-      en: [
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-      ],
-      es: [
-        'enero',
-        'febrero',
-        'marzo',
-        'abril',
-        'mayo',
-        'junio',
-        'julio',
-        'agosto',
-        'septiembre',
-        'octubre',
-        'noviembre',
-        'diciembre',
-      ],
-    } as const;
-    // Who accepted before had read that Lives are not recorded, so the version moved with the texts.
-    expect(`${day} ${months.en[month! - 1]} ${year}`).toBe('27 December 2026');
-    expect(`${day} de ${months.es[month! - 1]} de ${year}`).toBe('27 de diciembre de 2026');
-    for (const locale of ['en', 'es'] as const) {
-      expect(swipeLegalDocument('swipe-terms', OWNER, locale).updated).toBe(
-        locale === 'en' ? '27 December 2026' : '27 de diciembre de 2026',
-      );
-      expect(swipeLegalDocument('swipe-privacy', OWNER, locale).updated).toBe(
-        locale === 'en' ? '27 December 2026' : '27 de diciembre de 2026',
-      );
+  it('is of the day of the last change to accept: the texts may be newer when they only give more', () => {
+    // The recording of Lives moved the version; taking limits off the calls moved only the date.
+    expect(SWIPE_TERMS_VERSION.startsWith('2026-12-27')).toBe(true);
+    for (const page of ['swipe-terms', 'swipe-privacy'] as const) {
+      expect(swipeLegalDocument(page, OWNER, 'en').updated).toBe('2 January 2027');
+      expect(swipeLegalDocument(page, OWNER, 'es').updated).toBe('2 de enero de 2027');
     }
   });
 });

@@ -52,7 +52,9 @@ describe('the "Video calls" section of Swipe and Cruising', () => {
       expect(privacy).toMatch(/6\D{0,12}1\D{0,12}b/);
       const terms = callsSection('terms', locale);
       expect(terms).toContain('30');
-      expect(terms).toMatch(/\b2\b/);
+      // No longest length and no count of calls: only the wait after three that nobody answered.
+      expect(terms).toMatch(/\b3\b/);
+      expect(terms).not.toMatch(/\b2\b/);
     },
   );
 });

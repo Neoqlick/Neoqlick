@@ -48,7 +48,6 @@ import {
   CALL_APPS,
   CONNECT_SECONDS,
   REJOIN_SECONDS,
-  MAX_CALL_HOURS,
   buildCallInfo,
   callerGate,
   callerView,
@@ -73,7 +72,6 @@ import { CALL_REPORT_REASONS, type CallReportInput, type StartCallInput } from '
 const GATE_MESSAGE = 'Confirm your age and accept the rules first';
 
 const SECOND = 1000;
-const HOUR = 60 * 60 * SECOND;
 /** Added to a timer so it never fires before the instant it waits for. */
 const TIMER_MARGIN_MS = 20;
 /** How many rows one sweep handles of each kind. */
@@ -137,7 +135,6 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
   private readonly ringTimers = new Map<string, NodeJS.Timeout>();
   private readonly connectTimers = new Map<string, NodeJS.Timeout>();
   private readonly dropTimers = new Map<string, NodeJS.Timeout>();
-  private readonly limitTimers = new Map<string, NodeJS.Timeout>();
   private readonly ringCallers = new Map<string, { callerId: string; app: CallApp }>();
   private readonly gone = new SfuRoomGoneTracker();
   /** Sweep: since when a running call's room had fewer than two people (in memory only). */
@@ -187,7 +184,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     clearInterval(this.sweepTimer);
     clearInterval(this.streamTimer);
     for (const subscription of this.subscriptions) subscription.unsubscribe();
-    for (const timers of [this.ringTimers, this.connectTimers, this.dropTimers, this.limitTimers]) {
+    for (const timers of [this.ringTimers, this.connectTimers, this.dropTimers]) {
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
     }
@@ -199,7 +196,6 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
   async boot(now = new Date()): Promise<void> {
     try {
       for (const row of await this.repo.ringsRunning(now)) this.armRing(row);
-      for (const row of await this.repo.activeCalls(SWEEP_BATCH * 2)) this.armLimit(row);
     } catch (error) {
       this.logger.error(`Ring timers not armed again: ${String(error)}`);
     }
@@ -272,34 +268,6 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
       this.logger.error(`Ring timer of ${callId} failed: ${String(error)}`);
       this.ringCallers.delete(callId);
       return null;
-    }
-  }
-
-  /** The longest a call lasts: its own timer, with the sweep as the backstop after a restart. */
-  limitTimerArmed(callId: string): boolean {
-    return this.limitTimers.has(callId);
-  }
-
-  private armLimit(call: { id: string; answeredAt: Date | null }): void {
-    if (!call.answeredAt) return;
-    clearTimeout(this.limitTimers.get(call.id));
-    const delay = Math.max(
-      0,
-      call.answeredAt.getTime() + MAX_CALL_HOURS * HOUR - Date.now() + TIMER_MARGIN_MS,
-    );
-    const timer = setTimeout(() => {
-      this.limitTimers.delete(call.id);
-      void this.onLimitTimer(call.id);
-    }, delay);
-    timer.unref();
-    this.limitTimers.set(call.id, timer);
-  }
-
-  async onLimitTimer(callId: string, now = new Date()): Promise<void> {
-    try {
-      await this.transition(callId, { type: 'LIMIT' }, null, now);
-    } catch (error) {
-      this.logger.error(`Limit timer of ${callId} failed: ${String(error)}`);
     }
   }
 
@@ -907,13 +875,10 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     const after = { ...call, ...patch };
     if (effects.openRoom) {
       this.armConnect(call);
-      this.armLimit(after);
     }
     if (patch.state === 'ENDED') {
       clearTimeout(this.connectTimers.get(call.id));
       this.connectTimers.delete(call.id);
-      clearTimeout(this.limitTimers.get(call.id));
-      this.limitTimers.delete(call.id);
       this.cancelDrops(call.id);
       this.lowSince.delete(roomOf(call.id));
     }
@@ -998,15 +963,24 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /**
    * Every minute, and once at boot. Rings that are over end MISSED (and the hidden ones close for
-   * their caller), running calls past 2 hours end LIMIT, and those whose room has been gone for more
+   * their caller), every running call keeps its seats, and those whose room has been gone for more
    * than 60 seconds (from when it was found gone) or that have fewer than two in the room for a
    * while end FAILED. It also deletes rooms of `ac_` that no running call owns. Never throws.
    */
   async sweep(now = new Date()): Promise<void> {
     try {
       for (const row of await this.repo.ringOverBefore(now, SWEEP_BATCH)) {
-        await this.transition(row.id, { type: 'TIMEOUT' }, null, now);
+        try {
+          await this.transition(row.id, { type: 'TIMEOUT' }, null, now);
+        } catch (error) {
+          this.logger.error(`The ring of ${row.id} was not ended: ${String(error)}`);
+        }
       }
+    } catch (error) {
+      this.logger.error(`Rings not swept: ${String(error)}`);
+    }
+    // On its own: the seats of the running calls depend on it, whatever happens to the rings.
+    try {
       await this.sweepActive(now);
     } catch (error) {
       this.logger.error(`Calls sweep failed: ${String(error)}`);
@@ -1014,13 +988,23 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   private async sweepActive(now: Date): Promise<void> {
-    const rows = await this.repo.activeCalls(SWEEP_BATCH * 2);
+    // Every running call, in batches: a call may last for days, so the oldest must not hide the rest.
     const running: CallRecord[] = [];
-    for (const row of rows) {
-      if (row.answeredAt && now.getTime() - row.answeredAt.getTime() >= MAX_CALL_HOURS * HOUR) {
-        await this.transition(row.id, { type: 'LIMIT' }, null, now);
-      } else {
-        running.push(row);
+    for (;;) {
+      const batch = await this.repo.activeCalls(SWEEP_BATCH, running.at(-1)?.id);
+      running.push(...batch);
+      if (batch.length < SWEEP_BATCH) break;
+    }
+    for (const row of running) {
+      try {
+        const taken = await this.media.renewSeats(row, now);
+        // It ended meanwhile: the end writes the row before it releases, so either this sees it or
+        // its own release comes after these seats.
+        if (taken && (await this.repo.find(row.id))?.state !== 'ACTIVE') {
+          await this.media.releaseSeats(roomOf(row.id), now);
+        }
+      } catch (error) {
+        this.logger.warn(`Seats of ${roomOf(row.id)} not renewed: ${String(error)}`);
       }
     }
     if (!this.rooms.available) return;
@@ -1070,7 +1054,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
       const callId = callIdOfRoom(room.name);
       if (callId === null) continue;
       if (now.getTime() - Number(room.creationTime) * SECOND < ORPHAN_ROOM_GRACE_MS) continue;
-      // Read per room: the running list above is a batch and not every call that is running.
+      // Read again per room: a call may have been accepted since the list above was read.
       if ((await this.repo.find(callId))?.state === 'ACTIVE') continue;
       await this.media.dropRoom(room.name, now);
     }

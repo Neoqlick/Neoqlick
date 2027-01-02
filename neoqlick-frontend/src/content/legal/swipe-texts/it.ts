@@ -2,7 +2,7 @@ import type { SwipeLegalTexts } from '../swipe';
 
 /** Swipe's terms of use and privacy policy in Italian (a translation of the English text). */
 export const it: SwipeLegalTexts = {
-  updated: { terms: '27 dicembre 2026', privacy: '27 dicembre 2026' },
+  updated: { terms: '2 gennaio 2027', privacy: '2 gennaio 2027' },
   terms: {
     title: 'Condizioni d’uso di Swipe',
     description: 'Chi può usare Swipe, cosa si può caricare, come moderiamo e come andartene.',

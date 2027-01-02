@@ -74,7 +74,7 @@ describe("Swipe's legal texts in the translated languages", () => {
       }
       expect(title.length).toBeGreaterThan(5);
       expect(description.length).toBeGreaterThan(20);
-      expect(updated).toMatch(/2026$/);
+      expect(updated).toMatch(/2027$/);
       expect(markdown).not.toContain('${');
     });
 

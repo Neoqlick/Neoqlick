@@ -14,6 +14,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { AdultEvents } from '../src/modules/adult/adult-events.js';
 import { AdultCallsCleanupService } from '../src/modules/calls/calls-cleanup.service.js';
 import { roomOf } from '../src/modules/calls/calls-media.service.js';
+import { CallsRepository } from '../src/modules/calls/calls.repository.js';
 import { CallsService } from '../src/modules/calls/calls.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
@@ -318,7 +319,12 @@ describe('video calls (e2e)', () => {
     rooms.removeParticipant.mockResolvedValue(undefined);
     rooms.listRooms.mockResolvedValue([]);
     rooms.listParticipants.mockResolvedValue([]);
-    // The budget is global: the calls of the tests before this one must not hold seats.
+    // The budget is global: the calls of the tests before this one must not hold seats, nor take
+    // them again in a sweep, as a running call does.
+    await prisma.adultCall.updateMany({
+      where: { state: 'ACTIVE' },
+      data: { state: 'ENDED', endReason: 'HANGUP', endedBy: 'CALLER', endedAt: new Date() },
+    });
     await prisma.sfuSeat.deleteMany({ where: { room: { startsWith: 'ac_' } } });
   });
 
@@ -418,6 +424,20 @@ describe('video calls (e2e)', () => {
         await post(a, `/calls/${next.body.id}/cancel`).expect(204);
       }
       await startSwipe(a, matchId).expect(429);
+    });
+
+    it('counts the calls that never rang too, so the wait does not tell that calls are off', async () => {
+      const t = await ringing({ calleeCallsOn: false });
+      await post(t.a, `/calls/${t.id}/cancel`).expect(204);
+      for (let i = 0; i < 2; i += 1) {
+        const next = await startSwipe(t.a, t.matchId).expect(201);
+        await post(t.a, `/calls/${next.body.id}/cancel`).expect(204);
+      }
+      await calls.flush();
+      expect(
+        await prisma.adultCall.count({ where: { calleeId: t.b.id, endReason: 'NOT_RUNG' } }),
+      ).toBe(3);
+      await startSwipe(t.a, t.matchId).expect(429);
     });
   });
 
@@ -623,12 +643,7 @@ describe('video calls (e2e)', () => {
       }
     });
 
-    it('ends a call at the 2 hour limit and the sweep ends a lost room', async () => {
-      const t = await active();
-      await calls.sweep(new Date(Date.now() + 2 * 60 * 60 * SECOND + SECOND));
-      await calls.flush();
-      expect((await row(t.id)).endReason).toBe('LIMIT');
-
+    it('ends a call whose room is lost, on the sweep after a minute', async () => {
       const lost = await active();
       rooms.listRooms.mockResolvedValue([]);
       const t0 = new Date(Date.now() + 60 * SECOND);
@@ -1439,17 +1454,6 @@ describe('video calls (e2e)', () => {
           'DROPPED',
         ],
         [
-          'LIMIT',
-          async (t) =>
-            void (await calls.transition(
-              t.id,
-              { type: 'LIMIT' },
-              null,
-              new Date(Date.now() + 2 * 60 * 60 * SECOND + SECOND),
-            )),
-          'LIMIT',
-        ],
-        [
           'FAILED (room lost)',
           async (t) => {
             await calls.transition(
@@ -1753,7 +1757,7 @@ describe('video calls (e2e)', () => {
   });
 
   describe('the seats, the room and the clocks of an accepted call', () => {
-    it('keeps both seats until the longest end of the call, so a rejoin is never refused', async () => {
+    it('keeps both seats while the call runs, so a rejoin is never refused', async () => {
       const t = await active();
       const stored = await row(t.id);
       for (const seat of await seats(t.id)) {
@@ -1766,15 +1770,98 @@ describe('video calls (e2e)', () => {
       expect(full.body.code).toBe('CALL_CAPACITY');
     });
 
-    it('arms the 2 hour limit at the accept and drops it at the end', async () => {
+    it('goes on for as long as they want: each round keeps both seats, also while the SFU is silent', async () => {
       const t = await active();
-      expect(calls.limitTimerArmed(t.id)).toBe(true);
-      await post(t.a, `/calls/${t.id}/end`).expect(204);
+      const answeredAt = (await row(t.id)).answeredAt!.getTime();
+      const hours = (n: number) => new Date(answeredAt + n * 60 * 60 * SECOND);
+      rooms.listRooms.mockRejectedValue(new Error('down'));
+      for (const hour of [1, 2, 3, 4, 5, 6]) await calls.sweep(hours(hour));
       await calls.flush();
-      expect(calls.limitTimerArmed(t.id)).toBe(false);
-      const second = await active();
-      await calls.onLimitTimer(second.id, new Date(Date.now() + 2 * 60 * 60 * SECOND + SECOND));
-      expect((await row(second.id)).endReason).toBe('LIMIT');
+      expect((await row(t.id)).state).toBe('ACTIVE');
+      for (const seat of await seats(t.id)) {
+        expect(seat.releasedAt).toBeNull();
+        expect(seat.expiresAt).toEqual(hours(8));
+      }
+    });
+
+    it('takes the seats again when an outage outlived them, joined only for who is in the room', async () => {
+      const t = await active();
+      const mine = claims(
+        (await post(t.a, `/calls/${t.id}/token`).expect(200)).body.media.token,
+      ).sub;
+      await prisma.sfuSeat.deleteMany({ where: { room: roomOf(t.id) } });
+      rooms.listParticipants.mockResolvedValue([{ identity: mine }]);
+      const now = new Date();
+      await calls.sweep(now);
+      const held = await seats(t.id);
+      expect(held).toHaveLength(2);
+      for (const seat of held) {
+        expect(seat.releasedAt).toBeNull();
+        expect(seat.expiresAt).toEqual(new Date(now.getTime() + 2 * 60 * 60 * SECOND));
+        expect(seat.joinedAt !== null).toBe(seat.identity === mine);
+      }
+    });
+
+    it('leaves no seat taken again for a call that ended meanwhile', async () => {
+      const t = await active();
+      await prisma.sfuSeat.deleteMany({ where: { room: roomOf(t.id) } });
+      rooms.listParticipants.mockImplementation(async () => {
+        await prisma.adultCall.update({
+          where: { id: t.id },
+          data: { state: 'ENDED', endReason: 'HANGUP', endedBy: 'CALLER', endedAt: new Date() },
+        });
+        return [];
+      });
+      await calls.sweep(new Date());
+      const held = await seats(t.id);
+      expect(held).toHaveLength(2);
+      for (const seat of held) expect(seat.releasedAt).not.toBeNull();
+    });
+
+    it('renews the seats even when the rings cannot be read', async () => {
+      const t = await active();
+      const spy = vi
+        .spyOn(app.get(CallsRepository), 'ringOverBefore')
+        .mockRejectedValueOnce(new Error('down'));
+      const later = new Date(Date.now() + 60 * 60 * SECOND);
+      await calls.sweep(later);
+      expect(spy).toHaveBeenCalled();
+      spy.mockRestore();
+      for (const seat of await seats(t.id)) {
+        expect(seat.expiresAt).toEqual(new Date(later.getTime() + 2 * 60 * 60 * SECOND));
+      }
+    });
+
+    it('makes a caller wait only after three calls the other did not answer', async () => {
+      const a = await member();
+      const b = await member();
+      const matchId = await swipeTie(a, b);
+      const at = new Date(Date.now() - 10 * 60 * SECOND);
+      const past = (answered: boolean, endReason: 'HANGUP' | 'DECLINED' | 'FAILED') =>
+        prisma.adultCall.create({
+          data: {
+            app: 'SWIPE',
+            callerId: a.id,
+            calleeId: b.id,
+            tieId: matchId,
+            state: 'ENDED',
+            createdAt: at,
+            ringExpiresAt: new Date(at.getTime() + 30 * SECOND),
+            expiresAt: new Date(at.getTime() + 30 * 24 * 60 * 60 * SECOND),
+            answeredAt: answered ? at : null,
+            endedAt: at,
+            endReason,
+            endedBy: 'SYSTEM',
+            callerClosedAt: at,
+          },
+        });
+      for (let i = 0; i < 25; i += 1) await past(true, 'HANGUP');
+      await past(false, 'FAILED');
+      await past(false, 'DECLINED');
+      await past(false, 'DECLINED');
+      const third = await startSwipe(a, matchId).expect(201);
+      await post(a, `/calls/${third.body.id}/cancel`).expect(204);
+      expect((await startSwipe(a, matchId)).status).toBe(429);
     });
 
     it('does not starve the connection pool when many accepts run at once', async () => {

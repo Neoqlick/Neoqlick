@@ -42,7 +42,6 @@ import type {
  * | T10 | ACTIVE, 30 s, < 2 in | NOT_CONNECTED (system)            | ENDED FAILED; room deleted                        |
  * | T11 | ACTIVE               | DROPPED (system, after 20 s)      | ENDED DROPPED; room deleted                       |
  * | T19 | ACTIVE               | ROOM_FINISHED (system)            | ENDED DROPPED if both had joined, else FAILED     |
- * | T12 | ACTIVE, 2 hours      | LIMIT (system)                    | ENDED LIMIT; room deleted                         |
  * | T13 | ACTIVE, room 60 s gone| ROOM_LOST (system)               | ENDED FAILED; room deleted                        |
  * | T14 | ENDED DECLINED or    | CANCEL (caller), in time          | only the caller's view closes (callerClosedAt)    |
  * |     | NOT_RUNG             | TIMEOUT (system), past expiry     | only the caller's view closes (callerClosedAt)    |
@@ -84,8 +83,11 @@ export const CONNECT_SECONDS = 30;
 export const REJOIN_SECONDS = 20;
 /** How long the room may be missing from the SFU before the call ends FAILED. */
 export const ROOM_LOST_SECONDS = 60;
-/** The longest a call lasts. */
-export const MAX_CALL_HOURS = 2;
+/**
+ * How long a seat counts without being renewed. A call has no longest length: the minute sweep renews
+ * both seats while it runs, so this only bounds what a stopped API leaves behind.
+ */
+export const CALL_SEAT_HOURS = 2;
 /** How long the log of a call is kept: nothing about a call outlives this. */
 export const CALL_LOG_RETENTION_DAYS = 30;
 
@@ -210,7 +212,6 @@ export type CallEvent =
   | { type: 'DROPPED' }
   /** The room was finished by the SFU; `joined`: how many of the two ever joined it. */
   | { type: 'ROOM_FINISHED'; joined: number }
-  | { type: 'LIMIT' }
   /** A token is asked for (the first join or a rejoin). */
   | { type: 'TOKEN' }
   /** `goneSince`: when the room was first found missing from the SFU. */
@@ -490,13 +491,6 @@ export function decideTransition(
       return end(call, event.joined >= 2 ? 'DROPPED' : 'FAILED', 'SYSTEM', now, {
         deleteRoom: true,
       });
-    case 'LIMIT': {
-      if (!active || !call.answeredAt) return lost(event);
-      if (now.getTime() - call.answeredAt.getTime() < MAX_CALL_HOURS * HOUR) {
-        return { outcome: 'noop' };
-      }
-      return end(call, 'LIMIT', 'SYSTEM', now, { deleteRoom: true });
-    }
     case 'START_FAILED':
       // Taken in the same transaction as the accept, so the row is still RINGING and in time.
       if (!ringing) return { outcome: 'conflict' };
@@ -514,14 +508,12 @@ export function decideTransition(
 
 // --- Who may call whom ---------------------------------------------------------------------
 
-/** The limits of a caller. The first is the route's own throttle (10 starts a minute). */
-export const CALL_LIMITS = {
-  startsPerMinute: 10,
-  perDay: 20,
-  perHour: 5,
-  /** Three to one person in an hour: this also covers a callee who never answers, so no rule of its own. */
-  perHourToSamePerson: 3,
-} as const;
+/**
+ * Protection of the person who is called, not a limit on use: after three calls in an hour that the
+ * same person did not answer, the next one waits. Answered calls never count. The route has its own
+ * throttle (10 starts a minute).
+ */
+export const UNANSWERED_PER_HOUR_TO_SAME_PERSON = 3;
 
 /** Everything `decideStart` reads, taken by the service under the locks. */
 export interface StartFacts {
@@ -535,10 +527,8 @@ export interface StartFacts {
   bothHaveWritten: boolean;
   /** The caller has a call open as the caller sees it (`countsAsOpen`). */
   callerHasOpenCall: boolean;
-  /** Calls the caller started in the last 24 hours, in the last hour, and in the last hour to this person. */
-  startedDay: number;
-  startedHour: number;
-  startedHourToCallee: number;
+  /** Calls of the last hour from the caller to this person that were not answered. */
+  unansweredHourToCallee: number;
 }
 
 export type StartDecision =
@@ -584,13 +574,7 @@ export function decideStart(facts: StartFacts): StartDecision {
   if (!facts.tieLiving || facts.blocked) return 'NOT_FOUND';
   if (!facts.bothHaveWritten) return 'NOT_AVAILABLE';
   if (facts.callerHasOpenCall) return 'IN_PROGRESS';
-  if (
-    facts.startedDay >= CALL_LIMITS.perDay ||
-    facts.startedHour >= CALL_LIMITS.perHour ||
-    facts.startedHourToCallee >= CALL_LIMITS.perHourToSamePerson
-  ) {
-    return 'RATE_LIMITED';
-  }
+  if (facts.unansweredHourToCallee >= UNANSWERED_PER_HOUR_TO_SAME_PERSON) return 'RATE_LIMITED';
   return 'OK';
 }
 
