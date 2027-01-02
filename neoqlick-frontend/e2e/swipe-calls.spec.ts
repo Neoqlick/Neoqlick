@@ -59,6 +59,8 @@ test('a call from a match: the button, the ring, a decline the caller never hear
   request,
   baseURL,
 }) => {
+  // A decline keeps the ring going: the caller reads "no answer" only when its 30 seconds are up.
+  test.setTimeout(120_000);
   const base = neoqlickUrl('swipe', baseURL);
   const [ana, bea] = [await account(request, 'ana'), await account(request, 'bea')];
   try {
@@ -97,7 +99,9 @@ test('a call from a match: the button, the ring, a decline the caller never hear
     await test.step('a decline looks, to the caller, like nobody answering', async () => {
       await calleePage.getByRole('alertdialog').getByRole('button', { name: 'Rechazar' }).click();
       await expect(calleePage.getByRole('alertdialog')).toBeHidden();
-      await expect(callerPage.getByText(`${bea.username} no ha contestado.`)).toBeVisible();
+      await expect(callerPage.getByText(`${bea.username} no ha contestado.`)).toBeVisible({
+        timeout: 45_000,
+      });
       await expect(callerPage.getByText(/rechaz/i)).toHaveCount(0);
       await expect(callerPage.getByRole('link', { name: 'Volver al chat' })).toHaveAttribute(
         'href',
@@ -110,6 +114,70 @@ test('a call from a match: the button, the ring, a decline the caller never hear
       await expect(calleePage.getByText('Esta llamada ha terminado.')).toBeVisible();
       await expect(calleePage.getByRole('link', { name: 'Volver al chat' })).toBeVisible();
     });
+  } finally {
+    await deleteNeoqlickUser(request, ana);
+    await deleteNeoqlickUser(request, bea);
+  }
+});
+
+/** Ana calls Bea, who has a match page open: the call is rung, and Bea's own page is ready to answer. */
+async function ringing(request: APIRequestContext, browser: Browser, base: string) {
+  const [ana, bea] = [await account(request, 'ana'), await account(request, 'bea')];
+  const matchId = await matchUp(request, ana, bea);
+  await bothWrite(request, matchId, ana, bea);
+  const callerPage = await pageOf(browser, base, ana);
+  await callerPage.goto(`/es/matches/${matchId}/call?new=1`);
+  await expect(callerPage.getByText(`Llamando a ${bea.username}`)).toBeVisible();
+  return { ana, bea, matchId, callerPage };
+}
+
+test('answering on the call page itself (a push opened it) goes on with the call', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const base = neoqlickUrl('swipe', baseURL);
+  const { ana, bea, matchId, callerPage } = await ringing(request, browser, base);
+  try {
+    const calleePage = await pageOf(browser, base, bea);
+    await calleePage.goto(`/es/matches/${matchId}/call`);
+    await expect(calleePage.getByText(`${ana.username} te llama`)).toBeVisible();
+    await calleePage.getByRole('button', { name: 'Aceptar' }).click();
+    // The API tells every stream of the person that the call ended, this page's own included: the
+    // page asks the server and goes on, so the call is neither "over" here nor for the caller.
+    await expect(calleePage.getByText('Conectando…')).toBeVisible();
+    await calleePage.waitForTimeout(3_000);
+    await expect(calleePage.getByText('La llamada ha terminado.')).toHaveCount(0);
+    await expect(callerPage.getByText('La llamada ha terminado.')).toHaveCount(0);
+  } finally {
+    await deleteNeoqlickUser(request, ana);
+    await deleteNeoqlickUser(request, bea);
+  }
+});
+
+test('a second tab that did not answer opens no camera and offers to join', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const base = neoqlickUrl('swipe', baseURL);
+  const { ana, bea, matchId, callerPage } = await ringing(request, browser, base);
+  try {
+    const first = await pageOf(browser, base, bea);
+    await first.goto(`/es/matches/${matchId}/call`);
+    await first.getByRole('button', { name: 'Aceptar' }).click();
+    await expect(first.getByText('Conectando…')).toBeVisible();
+    // Another tab of the same person: it did not answer.
+    const second = await first.context().newPage();
+    await second.goto(`/es/matches/${matchId}/call`);
+    await expect(second.getByText('Esta llamada está en otro dispositivo.')).toBeVisible();
+    await expect(second.getByRole('button', { name: 'Unirme aquí' })).toBeVisible();
+    await expect(second.getByRole('button', { name: 'Colgar' })).toHaveCount(0);
+    const lit = await second.evaluate(
+      () => [...document.querySelectorAll('video')].filter((video) => video.srcObject).length,
+    );
+    expect(lit).toBe(0);
+    await expect(callerPage.getByText('La llamada ha terminado.')).toHaveCount(0);
   } finally {
     await deleteNeoqlickUser(request, ana);
     await deleteNeoqlickUser(request, bea);
