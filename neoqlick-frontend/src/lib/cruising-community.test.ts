@@ -55,9 +55,11 @@ describe('the meetup form', () => {
       'description',
     );
     expect(parseMeetupForm(form({ capacity: '1' }), NOW).errors.capacity).toBe('capacity');
-    expect(parseMeetupForm(form({ capacity: '51' }), NOW).errors.capacity).toBe('capacity');
     expect(parseMeetupForm(form({ capacity: '2.5' }), NOW).errors.capacity).toBe('capacity');
+    // No highest number of places: a big meetup is as good as a small one.
     expect(parseMeetupForm(form({ capacity: '50' }), NOW).value?.capacity).toBe(50);
+    expect(parseMeetupForm(form({ capacity: '51' }), NOW).value?.capacity).toBe(51);
+    expect(parseMeetupForm(form({ capacity: '5000' }), NOW).errors.capacity).toBeUndefined();
   });
 });
 

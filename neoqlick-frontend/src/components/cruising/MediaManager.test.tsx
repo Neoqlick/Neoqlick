@@ -31,8 +31,6 @@ vi.mock('./upload', () => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const limits = { photos: 12, videos: 4, perDay: 20 };
-
 const item = (id: string, extra: Partial<MyMedia> = {}): MyMedia => ({
   id,
   ref: `REF-${id}`,
@@ -69,9 +67,7 @@ describe('MediaManager and the old mark', () => {
   const fileInput = () => container.querySelector<HTMLInputElement>('input[type="file"]')!;
 
   async function render(items: MyMedia[]) {
-    await act(async () =>
-      root.render(<MediaManager locale="en" onHost={false} items={items} limits={limits} />),
-    );
+    await act(async () => root.render(<MediaManager locale="en" onHost={false} items={items} />));
   }
 
   async function choose(file: File) {
@@ -174,7 +170,6 @@ describe('MediaManager and the old mark', () => {
       upload.status = status;
       await act(async () => button('Cruising.media.sendReplace')!.click());
       expect(text(container)).toContain(`Cruising.media.errors.${key}`);
-      expect(text(container)).not.toContain('Cruising.media.errors.limit');
       expect(upload.refresh).toHaveBeenCalledTimes(1);
       // Back to a plain upload form with nothing ticked or chosen: it cannot be sent by accident.
       expect(container.querySelector('[class*="replaceBar"]')).toBeNull();
@@ -201,14 +196,38 @@ describe('MediaManager and the old mark', () => {
     expect(document.activeElement).toBe(buttons('Cruising.media.replace')[1]);
   });
 
-  it('a replacement works when the album is full (it takes the old photo’s place)', async () => {
-    const full = Array.from({ length: 12 }, (_, index) => item(`p${index}`));
-    await render([marked('a'), ...full]);
+  it.each([
+    ['a photo', new File(['x'], 'new.jpg', { type: 'image/jpeg' })],
+    ['a video', new File(['x'], 'new.mp4', { type: 'video/mp4' })],
+  ])(
+    'uploads %s into an album that already holds many, with no count of a cap',
+    async (_name, file) => {
+      const many = [
+        ...Array.from({ length: 40 }, (_, index) => item(`p${index}`)),
+        ...Array.from({ length: 12 }, (_, index) =>
+          item(`v${index}`, { kind: 'VIDEO', durationSeconds: 5 }),
+        ),
+      ];
+      await render(many);
+      await choose(file);
+      expect(button('Cruising.media.send')!.disabled).toBe(false);
+      expect(text(container)).not.toContain('"max"');
+      expect(text(container)).not.toContain('Cruising.media.perDay');
+      expect(text(container)).not.toContain('Cruising.media.perAlbum');
+      expect(text(container)).toContain('Cruising.media.photosCount {"count":40}');
+      expect(text(container)).toContain('Cruising.media.videosCount {"count":12}');
+      expect(container.querySelectorAll('li[class*="item"] img[loading="lazy"]')).toHaveLength(52);
+    },
+  );
+
+  it.each([
+    [429, 'waitAMinute'],
+    [409, 'error'],
+  ])('reads a %i of an upload as %s, never as a full album or a day', async (status, key) => {
+    await render([item('a')]);
     await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
-    expect(button('Cruising.media.send')!.disabled).toBe(true);
-    await act(async () => buttons('Cruising.media.replace')[0]!.click());
-    await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
-    expect(button('Cruising.media.sendReplace')!.disabled).toBe(false);
-    expect(text(container)).not.toContain('Cruising.media.errors.limit');
+    upload.status = status;
+    await act(async () => button('Cruising.media.send')!.click());
+    expect(text(container)).toContain(`Cruising.media.errors.${key}`);
   });
 });

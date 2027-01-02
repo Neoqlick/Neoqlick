@@ -11,7 +11,6 @@ import {
   proxiedStatus,
   type MediaAlbum,
   type MediaKind,
-  type MediaLimits,
   type MediaStatus,
   type MyMedia,
   type VerificationStatus,
@@ -580,14 +579,34 @@ export function endCruisingCheckIn() {
 
 export type CruisingFavorite = { spot: CruisingSpotSummary; here: number; savedAt: string };
 
-/** My favourites whose spot is LIVE, newest first, with "N here now". */
-export async function listCruisingFavorites(): Promise<CruisingFavorite[]> {
-  return (
-    await apiFetch<{ items: CruisingFavorite[] }>('/cruising/favorites', { auth: 'required' })
-  ).items;
+export type CruisingFavoritesPage = { items: CruisingFavorite[]; nextCursor: string | null };
+
+/** A page of my favourites whose spot is LIVE, newest first, with "N here now". */
+export async function listCruisingFavoritesPage(after?: string): Promise<CruisingFavoritesPage> {
+  const page = await apiFetch<{ items: CruisingFavorite[]; nextCursor?: string | null }>(
+    `/cruising/favorites${after ? `?after=${encodeURIComponent(after)}` : ''}`,
+    { auth: 'required' },
+  );
+  return { items: page.items, nextCursor: page.nextCursor ?? null };
 }
 
-/** Saves a LIVE spot (`409` past 100) or removes it; both idempotent. */
+/** The newest page of my favourites (what a suggestion list needs to leave out the saved ones). */
+export async function listCruisingFavorites(): Promise<CruisingFavorite[]> {
+  return (await listCruisingFavoritesPage()).items;
+}
+
+/** Whether a spot is one of my favourites, however many I have: follows the pages until found. */
+export async function isCruisingFavorite(spotId: string): Promise<boolean> {
+  let after: string | undefined;
+  do {
+    const page = await listCruisingFavoritesPage(after);
+    if (page.items.some((favorite) => favorite.spot.id === spotId)) return true;
+    after = page.nextCursor ?? undefined;
+  } while (after);
+  return false;
+}
+
+/** Saves a LIVE spot or removes it; both idempotent. */
 export function setCruisingFavorite(spotId: string, on: boolean) {
   return apiFetch<void>(`/cruising/favorites/${encodeURIComponent(spotId)}`, {
     method: on ? 'PUT' : 'DELETE',
@@ -943,7 +962,6 @@ export function liftCruisingSuspension(userId: string) {
 export type MyMediaList = {
   items: MyMedia[];
   verification: CruisingVerification;
-  limits: MediaLimits;
 };
 
 export function getMyCruisingMedia() {

@@ -16,10 +16,6 @@ export function isMediaAlbum(value: unknown): value is MediaAlbum {
   return value === 'PUBLIC' || value === 'PRIVATE';
 }
 
-/** The API's limits per album (they come back in `GET /cruising/media`; these are the fallback). */
-export const MEDIA_LIMITS = { photos: 12, videos: 4, perDay: 20 } as const;
-export type MediaLimits = { photos: number; videos: number; perDay: number };
-
 /** Bytes the API accepts per upload. */
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -67,8 +63,8 @@ export function mediaKindOf(file: { type: string }): MediaKind | null {
 export type MediaCounts = { photos: number; videos: number };
 
 /**
- * What holds a place against the limits, as the API counts it: a FAILED item doesn't. The limits
- * are per album: pass `album` to count one of them (items without an album count as PUBLIC).
+ * How many photos and videos an album holds, as the API counts them: a FAILED item doesn't. Pass
+ * `album` to count one of them (items without an album count as PUBLIC). Only shown, never a cap.
  */
 export function mediaCounts(
   items: readonly (Pick<MyMedia, 'kind' | 'status'> & { album?: MediaAlbum })[],
@@ -83,15 +79,6 @@ export function mediaCounts(
     else videos += 1;
   }
   return { photos, videos };
-}
-
-/** Whether one more of a kind fits in the limits. */
-export function canAddMedia(
-  kind: MediaKind,
-  counts: MediaCounts,
-  limits: Pick<MediaLimits, 'photos' | 'videos'>,
-): boolean {
-  return kind === 'PHOTO' ? counts.photos < limits.photos : counts.videos < limits.videos;
 }
 
 /** Whether any item is still being processed (the page then asks again every few seconds). */
@@ -124,15 +111,17 @@ export type MediaErrorKey =
   | 'invalid'
   | 'session'
   | 'notVerified'
-  | 'limit'
   | 'tooLarge'
-  | 'tooManyToday'
+  | 'waitAMinute'
   | 'diskFull'
   | 'replaceGone'
   | 'replaceChanged'
   | 'error';
 
-/** The friendly message for the API's status on an upload or a change (400/403/409/413/429/507). */
+/**
+ * The friendly message for the API's status on an upload or a change (400/403/413/429/507). A 429
+ * is a per-minute brake; a 409 that an older API sent for a full album reads as a plain error.
+ */
 export function mediaErrorKey(status: number, replacing = false): MediaErrorKey {
   // A replacement: 404 is a photo that is not mine or is gone, 409 one that is no longer a live
   // photo with the old mark (not a full album).
@@ -145,12 +134,10 @@ export function mediaErrorKey(status: number, replacing = false): MediaErrorKey 
       return 'session';
     case 403:
       return 'notVerified';
-    case 409:
-      return 'limit';
     case 413:
       return 'tooLarge';
     case 429:
-      return 'tooManyToday';
+      return 'waitAMinute';
     case 507:
       return 'diskFull';
     default:

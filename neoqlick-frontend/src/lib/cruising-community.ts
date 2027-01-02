@@ -24,7 +24,7 @@ export function isSafetyKind(value: unknown): value is SafetyKind {
 
 /** How long a meetup can last, in hours. */
 export const MEETUP_HOURS = [1, 2, 3, 4] as const;
-export const MEETUP_LIMITS = { title: 80, description: 500, minCapacity: 2, maxCapacity: 50 };
+export const MEETUP_LIMITS = { title: 80, description: 500, minCapacity: 2 };
 /** The longest note on a safety alert. */
 export const SAFETY_NOTE_MAX = 200;
 /** A trip starts at most this many days ahead and lasts at most this many days. */
@@ -84,12 +84,7 @@ export function parseMeetupForm(
   if (description.length > MEETUP_LIMITS.description) errors.description = 'description';
   const capacityText = text(values.capacity);
   const capacity = capacityText === '' ? null : Number(capacityText);
-  if (
-    capacity !== null &&
-    (!Number.isInteger(capacity) ||
-      capacity < MEETUP_LIMITS.minCapacity ||
-      capacity > MEETUP_LIMITS.maxCapacity)
-  ) {
+  if (capacity !== null && (!Number.isInteger(capacity) || capacity < MEETUP_LIMITS.minCapacity)) {
     errors.capacity = 'capacity';
   }
   if (Object.keys(errors).length > 0) return { value: null, errors };

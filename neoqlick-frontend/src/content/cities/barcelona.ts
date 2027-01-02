@@ -31,7 +31,7 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: 'Can I suggest a place in Barcelona that is missing?',
-          a: "Yes, once you have an account and have entered Cruising: you can propose up to five places a day. Each waits for the team's review before it appears, and places near schools, playgrounds or anywhere children go must not be proposed: the team rejects a spot whenever it has a doubt.",
+          a: "Yes, once you have an account and have entered Cruising: you can propose a place. Each waits for the team's review before it appears, and places near schools, playgrounds or anywhere children go must not be proposed: the team rejects a spot whenever it has a doubt.",
         },
         {
           q: 'Does Neoqlick know where I am when I use the map?',
@@ -79,7 +79,7 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: '¿Puedo proponer un lugar de Barcelona que falta?',
-          a: 'Sí, cuando tengas una cuenta y hayas entrado en Cruising: puedes proponer hasta cinco lugares al día. Cada uno espera la revisión del equipo antes de aparecer, y no deben proponerse lugares cercanos a colegios, parques infantiles o sitios a los que van niños: ante la duda, el equipo rechaza el lugar.',
+          a: 'Sí, cuando tengas una cuenta y hayas entrado en Cruising: puedes proponer un lugar. Cada uno espera la revisión del equipo antes de aparecer, y no deben proponerse lugares cercanos a colegios, parques infantiles o sitios a los que van niños: ante la duda, el equipo rechaza el lugar.',
         },
         {
           q: '¿Sabe Neoqlick dónde estoy cuando uso el mapa?',
@@ -127,7 +127,7 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: 'Puis-je proposer un lieu de Barcelone qui manque ?',
-          a: 'Oui, une fois que tu as un compte et que tu es entré dans Cruising : tu peux proposer jusqu’à cinq lieux par jour. Chacun attend la vérification de l’équipe avant d’apparaître, et il ne faut pas proposer de lieu proche d’une école, d’une aire de jeux ou d’un endroit fréquenté par des enfants : l’équipe refuse un lieu dès qu’elle a un doute.',
+          a: 'Oui, une fois que tu as un compte et que tu es entré dans Cruising : tu peux proposer un lieu. Chacun attend la vérification de l’équipe avant d’apparaître, et il ne faut pas proposer de lieu proche d’une école, d’une aire de jeux ou d’un endroit fréquenté par des enfants : l’équipe refuse un lieu dès qu’elle a un doute.',
         },
         {
           q: 'Neoqlick sait-il où je suis quand j’utilise la carte ?',
@@ -175,7 +175,7 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: 'Kann ich einen fehlenden Ort in Barcelona vorschlagen?',
-          a: 'Ja, sobald du ein Konto hast und Cruising betreten hast: Du kannst bis zu fünf Orte pro Tag vorschlagen. Jeder wartet auf die Prüfung durch das Team, bevor er erscheint, und Orte nahe bei Schulen, Spielplätzen oder anderen Plätzen, an denen sich Kinder aufhalten, dürfen nicht vorgeschlagen werden: Hat das Team Zweifel, lehnt es den Ort ab.',
+          a: 'Ja, sobald du ein Konto hast und Cruising betreten hast: Du kannst einen Ort vorschlagen. Jeder wartet auf die Prüfung durch das Team, bevor er erscheint, und Orte nahe bei Schulen, Spielplätzen oder anderen Plätzen, an denen sich Kinder aufhalten, dürfen nicht vorgeschlagen werden: Hat das Team Zweifel, lehnt es den Ort ab.',
         },
         {
           q: 'Weiß Neoqlick, wo ich bin, wenn ich die Karte nutze?',
@@ -223,7 +223,7 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: 'Posso proporre un luogo di Barcellona che manca?',
-          a: 'Sì, quando hai un account e sei entrato in Cruising: puoi proporre fino a cinque luoghi al giorno. Ognuno attende il controllo del team prima di comparire, e non vanno proposti luoghi vicino a scuole, aree giochi o posti frequentati da bambini: nel dubbio, il team rifiuta il luogo.',
+          a: 'Sì, quando hai un account e sei entrato in Cruising: puoi proporre un luogo. Ognuno attende il controllo del team prima di comparire, e non vanno proposti luoghi vicino a scuole, aree giochi o posti frequentati da bambini: nel dubbio, il team rifiuta il luogo.',
         },
         {
           q: 'Neoqlick sa dove mi trovo quando uso la mappa?',
@@ -271,7 +271,7 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: 'Posso propor um local de Barcelona que falta?',
-          a: 'Sim, quando tiveres uma conta e entrares no Cruising: podes propor até cinco locais por dia. Cada um aguarda a revisão da equipa antes de aparecer, e não se devem propor locais perto de escolas, parques infantis ou sítios frequentados por crianças: na dúvida, a equipa recusa o local.',
+          a: 'Sim, quando tiveres uma conta e entrares no Cruising: podes propor um local. Cada um aguarda a revisão da equipa antes de aparecer, e não se devem propor locais perto de escolas, parques infantis ou sítios frequentados por crianças: na dúvida, a equipa recusa o local.',
         },
         {
           q: 'A Neoqlick sabe onde estou quando uso o mapa?',
@@ -319,7 +319,7 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: 'Posso sugerir um lugar de Barcelona que está faltando?',
-          a: 'Sim, assim que você tiver uma conta e entrar no Cruising: você pode sugerir até cinco lugares por dia. Cada um aguarda a análise da equipe antes de aparecer, e lugares perto de escolas, playgrounds ou qualquer lugar aonde crianças vão não devem ser sugeridos: a equipe rejeita um local sempre que tem dúvida.',
+          a: 'Sim, assim que você tiver uma conta e entrar no Cruising: você pode sugerir um lugar. Cada um aguarda a análise da equipe antes de aparecer, e lugares perto de escolas, playgrounds ou qualquer lugar aonde crianças vão não devem ser sugeridos: a equipe rejeita um local sempre que tem dúvida.',
         },
         {
           q: 'A Neoqlick sabe onde estou quando uso o mapa?',
