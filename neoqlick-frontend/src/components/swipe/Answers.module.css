@@ -1,0 +1,109 @@
+/*
+ * The Answers of the author's activity sheet: one block per poll, question and slider, each with
+ * its tally and the people by name. It sits on the sheet's night ground, under who opened the Flash.
+ */
+.section {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid color-mix(in srgb, var(--color-white) 18%, transparent);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-h3);
+  font-weight: 700;
+}
+
+.block {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.prompt {
+  margin: 0;
+  font-size: var(--text-ui);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tally {
+  margin: 0;
+  color: var(--color-muted-on-ink);
+  font-size: var(--text-sm);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-muted-on-ink);
+  font-size: var(--text-sm);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.people {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 3rem;
+}
+
+.who {
+  display: grid;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-ui);
+  font-weight: 700;
+}
+
+.said {
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.step {
+  flex: 1 0 100%;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-grape);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The report form is made for a light ground: it gets one inside the night sheet. */
+.light {
+  background: var(--surface-raised);
+  color: var(--text);
+}

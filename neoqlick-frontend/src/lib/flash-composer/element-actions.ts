@@ -1,5 +1,5 @@
 import { applyAction, type KeyAction } from './transform';
-import type { FlashElement, Placement } from './elements';
+import { isAsking, type FlashElement, type Placement } from './elements';
 
 /** What a key (or a button of the Adjust panel) did to an element. */
 export type ActionResult =
@@ -26,7 +26,10 @@ export function actOnElement(
     const after = next[Math.min(at, next.length - 1)];
     return { kind: 'removed', next, focus: after?.id ?? null };
   }
-  if (action.kind === 'edit') return element.kind === 'text' ? { kind: 'edit' } : { kind: 'none' };
+  // A text and a poll, a question or a slider are edited; a mention has nothing to edit.
+  if (action.kind === 'edit') {
+    return element.kind === 'text' || isAsking(element) ? { kind: 'edit' } : { kind: 'none' };
+  }
   const moved = applyAction(element, action);
   if (same(moved, element)) {
     if (action.kind === 'move') return { kind: 'none', limit: 'edge' };

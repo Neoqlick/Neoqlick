@@ -38,6 +38,7 @@ export type PublishRefusal =
   | 'overlayInvalid'
   | 'filterInvalid'
   | 'stickersInvalid'
+  | 'mentionInvalid'
   | 'textsInvalid'
   | 'altTextInvalid'
   | 'contactSharing'
@@ -59,6 +60,7 @@ const BY_CODE: Record<string, PublishRefusal> = {
   OVERLAY_INVALID: 'overlayInvalid',
   FILTER_INVALID: 'filterInvalid',
   STICKERS_INVALID: 'stickersInvalid',
+  MENTION_INVALID: 'mentionInvalid',
   TEXTS_INVALID: 'textsInvalid',
   ALT_TEXT_INVALID: 'altTextInvalid',
   CONTACT_SHARING: 'contactSharing',

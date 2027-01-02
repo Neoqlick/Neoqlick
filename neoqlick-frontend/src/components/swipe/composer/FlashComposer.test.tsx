@@ -133,6 +133,7 @@ async function toShare() {
         viewerBase="/es/swipe/flash"
         completeHref="/es/swipe/deck"
         listMine={listMine}
+        listMatches={async () => []}
       />,
     ),
   );
@@ -179,6 +180,7 @@ describe('the layer', () => {
     viewerBase: '/es/swipe/flash',
     completeHref: '/es/swipe/deck',
     listMine,
+    listMatches: async () => [],
   };
 
   it('is a modal dialog, so the page under it is out of reach of a screen reader', async () => {
@@ -493,6 +495,7 @@ describe('the leaving of the page', () => {
           viewerBase="/es/swipe/flash"
           completeHref="/es/swipe/deck"
           listMine={listMine}
+          listMatches={async () => []}
         />,
       ),
     );
@@ -941,6 +944,7 @@ it('a photo that is ready after the page is gone adds no step to its history', a
         viewerBase="/es/swipe/flash"
         completeHref="/es/swipe/deck"
         listMine={listMine}
+        listMatches={async () => []}
       />,
     ),
   );

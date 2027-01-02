@@ -58,6 +58,9 @@ import {
   type ReactionKind,
 } from '@/lib/swipe-flash';
 import { canHighlight } from '@/lib/swipe-highlights';
+import { parseViewStickers, type ViewSticker } from '@/lib/flash-stickers';
+import { AnswersSection } from './AnswersSection';
+import { FlashStickers } from './FlashStickers';
 import { Icon } from '@/components/ui/Icon';
 import { HighlightPicker } from './HighlightPicker';
 import { PhotoAvatar } from './PhotoAvatar';
@@ -209,6 +212,11 @@ function Stage({
   const [refs, setRefs] = useState<Record<string, string>>({});
   // The author's description of each opened Flash's picture, by Flash id (the image's `alt`).
   const [alts, setAlts] = useState<Record<string, string>>({});
+  // The interactive stickers of each opened Flash, by Flash id, as the API sent them to this viewer.
+  const [stickersBy, setStickersBy] = useState<Record<string, ViewSticker[]>>({});
+  // A sticker is in use (a question's box is open, a slider moved, a press or a keyboard focus on
+  // it): the Flash waits like it does for a sheet.
+  const [stickerHold, setStickerHold] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // What the person is told about one Flash (a reaction sent, a reply sent, a failure): it belongs
   // to that Flash and is not shown on another.
@@ -452,6 +460,8 @@ function Stage({
           dispatch({ t: 'viewed', id: ask.id });
           setReactions((previous) => ({ ...previous, [ask.id]: opened.opened.myReaction }));
           setRefs((previous) => ({ ...previous, [ask.id]: opened.opened.ref }));
+          const found = parseViewStickers(opened.opened.stickers);
+          setStickersBy((previous) => ({ ...previous, [ask.id]: found }));
           if (opened.opened.altText) {
             const described = opened.opened.altText;
             setAlts((previous) => ({ ...previous, [ask.id]: described }));
@@ -585,7 +595,7 @@ function Stage({
   }, []);
 
   // A sheet, the menu or the reply box in use stops the timer.
-  const sheetOpen = panel !== 'none' || replyFocused;
+  const sheetOpen = panel !== 'none' || replyFocused || stickerHold;
   useEffect(() => {
     dispatch({ t: 'sheet', open: sheetOpen });
   }, [sheetOpen]);
@@ -689,10 +699,11 @@ function Stage({
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    // A press on a control belongs to the control.
+    // A press on a control, or on a sticker, belongs to it: it never goes to the next Flash and
+    // holding on it never hides the controls.
     if (
       event.target instanceof HTMLElement &&
-      event.target.closest('button, a, input, textarea, label, select')
+      event.target.closest('button, a, input, textarea, label, select, [data-sticker]')
     ) {
       return;
     }
@@ -1047,6 +1058,21 @@ function Stage({
               }
               className={styles.image}
               draggable={false}
+            />
+          ) : null}
+
+          {/* The stickers exist only for a Flash this viewer opened (its view sent them): the
+              author's own route, a Destacado and the archive send none. */}
+          {state.phase === 'playing' && currentUrl && flash && !person?.mine && !source ? (
+            <FlashStickers
+              key={flash.id}
+              flashId={flash.id}
+              stickers={stickersBy[flash.id] ?? []}
+              authorName={authorName}
+              chatHref={(matchId) => `${base}/matches/${encodeURIComponent(matchId)}`}
+              onHold={setStickerHold}
+              onGone={() => dispatch({ t: 'gone', id: flash.id })}
+              announce={setStatus}
             />
           ) : null}
 
@@ -1665,6 +1691,16 @@ function Stage({
                 >
                   {tw('more')}
                 </Button>
+              ) : null}
+              {ownFlashId ? (
+                <AnswersSection
+                  key={ownFlashId}
+                  locale={locale}
+                  flashId={ownFlashId}
+                  hidden={state.hidden}
+                  onBlocked={() => void loadViewers(ownFlashId, 1)}
+                  announce={setStatus}
+                />
               ) : null}
             </dialog>
           ) : null}

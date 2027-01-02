@@ -117,8 +117,11 @@ export function addBlock(
 ): 'textBoxes' | 'elements' | 'asking' | 'mentions' | null {
   if (elements.length >= MAX_ELEMENTS) return 'elements';
   if (kind === 'text' && textBoxCount(elements) >= MAX_TEXT_BOXES) return 'textBoxes';
-  if ((kind === 'poll' || kind === 'question' || kind === 'slider') &&
-    askingCount(elements) >= MAX_INTERACTIVE) return 'asking';
+  if (
+    (kind === 'poll' || kind === 'question' || kind === 'slider') &&
+    askingCount(elements) >= MAX_INTERACTIVE
+  )
+    return 'asking';
   if (kind === 'mention' && mentionCount(elements) >= MAX_MENTIONS) return 'mentions';
   return null;
 }

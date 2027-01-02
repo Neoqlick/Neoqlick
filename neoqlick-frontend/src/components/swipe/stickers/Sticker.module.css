@@ -1,28 +1,30 @@
 /*
- * The interactive stickers of a Flash, in the editor and in the viewer. They are laid out in
- * container units of the 9:16 frame they sit in (the composer's stage and the viewer's frame are
- * both size containers), so a sticker is the same share of the picture in both. Light card, ink
- * text and violet controls: readable over any photo, and no coral (coral is for publishing).
+ * The interactive stickers of a Flash, in the editor, in the preview and in the viewer. They are
+ * laid out in container units of the 9:16 frame they sit in (the composer's stage and the viewer's
+ * frame are both inline-size containers), so a sticker is the same share of the picture in all of
+ * them. A light card, ink text and violet controls: readable over any photo, no coral (coral is
+ * for publishing). Small on purpose: a sticker covers no more of the photo than it must.
  */
 .card {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 2cqw;
-  width: 70cqw;
-  padding: 3cqw;
-  border-radius: 4cqw;
+  width: 54cqw;
+  padding: 2.6cqw;
+  border-radius: var(--sticker-radius-lg);
   background: var(--color-blush);
   color: var(--color-ink);
   font-family: var(--font-family-body);
   text-align: center;
-  box-shadow: 0 0.6cqw 2cqw color-mix(in srgb, var(--color-ink) 35%, transparent);
+  box-shadow: var(--sticker-shadow);
 }
 
 .prompt {
+  display: block;
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 4.4cqw;
+  font-size: var(--sticker-text-lg);
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -31,7 +33,7 @@
 .options {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2cqw;
+  gap: 1.6cqw;
 }
 
 .option {
@@ -40,15 +42,16 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  min-width: 0;
   min-height: 44px;
-  padding: 1.5cqw 2cqw;
+  padding: 1.2cqw 1.6cqw;
   overflow: hidden;
   border: 2px solid var(--color-brand);
-  border-radius: 3cqw;
+  border-radius: var(--sticker-radius-md);
   background: var(--color-white);
   color: var(--color-ink);
   font: inherit;
-  font-size: 3.8cqw;
+  font-size: var(--sticker-text-md);
   font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -60,12 +63,35 @@ button.option {
 
 button.option:disabled {
   cursor: default;
+  color: var(--color-ink);
 }
 
-/* The option the viewer chose: filled violet, white text (5.7:1). */
+/* The option the viewer chose: filled violet, white text. */
 .option[data-chosen='true'] {
   background: var(--color-brand);
   color: var(--color-white);
+}
+
+button.option:disabled[data-chosen='true'] {
+  color: var(--color-white);
+}
+
+/* The layer the viewer lays over the picture: it takes no press itself, its stickers do. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.item {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: default;
+}
+
+.item:focus {
+  outline: none;
 }
 
 /* A result: the share of people behind the label, as a bar under the text. */
@@ -83,32 +109,47 @@ button.option:disabled {
 .optionText {
   position: relative;
   display: flex;
-  gap: 1.5cqw;
-  align-items: baseline;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
 
 .percent {
   font-family: var(--font-family-mono);
-  font-size: 3.2cqw;
+  font-size: var(--sticker-text-sm);
 }
 
 .box {
+  display: block;
   box-sizing: border-box;
-  min-height: 44px;
-  padding: 1.5cqw 2.5cqw;
-  border: 2px solid var(--color-brand);
-  border-radius: 3cqw;
+  padding: 2cqw 2.4cqw;
+  border: 2px dashed var(--color-brand);
+  border-radius: var(--sticker-radius-md);
   background: var(--color-white);
   color: var(--text-muted);
-  font-size: 3.6cqw;
+  font-size: var(--sticker-text-md);
   text-align: start;
 }
 
-.track {
+button.box {
+  align-self: center;
+  min-height: 44px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sliderWrap {
   position: relative;
-  height: 2.4cqw;
-  margin: 3cqw 3cqw 2cqw;
+  display: block;
+  height: 44px;
+  margin: 0 1cqw;
+}
+
+.track {
+  position: absolute;
+  inset: 50% 0 auto;
+  display: block;
+  height: 2cqw;
+  transform: translateY(-50%);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-brand) 30%, var(--color-white));
 }
@@ -116,10 +157,29 @@ button.option:disabled {
 .thumb {
   position: absolute;
   top: 50%;
-  left: 50%;
+  display: block;
   transform: translate(-50%, -50%);
-  font-size: 8cqw;
+  font-size: var(--sticker-glyph);
   line-height: 1;
+  pointer-events: none;
+}
+
+/* The real control: a range laid over the track, unseen; its focus shows on the wrapper. */
+.range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.sliderWrap:has(.range:focus-visible) {
+  outline: 3px solid var(--color-brand-dark);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
 }
 
 .mention {
@@ -127,38 +187,50 @@ button.option:disabled {
   align-items: center;
   box-sizing: border-box;
   min-height: 44px;
-  padding: 1.5cqw 4cqw;
+  padding: 1.2cqw 3.6cqw;
   border-radius: var(--radius-pill);
   background: var(--color-blush);
   color: var(--color-ink);
   font-family: var(--font-family-display);
-  font-size: 4.4cqw;
+  font-size: var(--sticker-text-lg);
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 0.6cqw 2cqw color-mix(in srgb, var(--color-ink) 35%, transparent);
+  box-shadow: var(--sticker-shadow);
 }
 
 a.mention:focus-visible,
 .option:focus-visible,
 .action:focus-visible,
-.range:focus-visible,
+.box:focus-visible,
 .answerBox:focus-visible {
   outline: 3px solid var(--color-brand-dark);
   outline-offset: 2px;
 }
 
-/* ---- The viewer's own controls ---- */
+/* ---- The viewer's own lines ---- */
 
 .notice {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 80cqw;
   margin: 0;
-  color: var(--color-slate);
-  font-size: 3.2cqw;
+  padding: 1.2cqw 3cqw;
+  transform: translateX(-50%);
+  border-radius: var(--radius-pill);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  font-size: var(--sticker-text-md);
   line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
 }
 
 .status {
   margin: 0;
-  font-size: 3.4cqw;
+  font-size: var(--sticker-text-md);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -166,7 +238,7 @@ a.mention:focus-visible,
 .error {
   margin: 0;
   color: var(--color-danger);
-  font-size: 3.4cqw;
+  font-size: var(--sticker-text-md);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -174,20 +246,20 @@ a.mention:focus-visible,
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 2cqw;
+  gap: 1.6cqw;
   justify-content: center;
 }
 
 .action {
   box-sizing: border-box;
   min-height: 44px;
-  padding: 1cqw 4cqw;
+  padding: 0.6cqw 3.6cqw;
   border: 2px solid var(--color-brand);
   border-radius: var(--radius-pill);
   background: var(--color-white);
   color: var(--color-ink);
   font: inherit;
-  font-size: 3.6cqw;
+  font-size: var(--sticker-text-md);
   font-weight: 600;
   cursor: pointer;
 }
@@ -202,29 +274,17 @@ a.mention:focus-visible,
   opacity: 0.6;
 }
 
-.range {
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  accent-color: var(--color-brand);
-}
-
-.sliderValue {
-  font-family: var(--font-family-mono);
-  font-size: 3.4cqw;
-}
-
 .answerBox {
   box-sizing: border-box;
   width: 100%;
-  min-height: 18cqw;
-  padding: 2cqw 2.5cqw;
+  min-height: 16cqw;
+  padding: 1.6cqw 2.2cqw;
   border: 2px solid var(--color-brand);
-  border-radius: 3cqw;
+  border-radius: var(--sticker-radius-md);
   background: var(--color-white);
   color: var(--color-ink);
   font: inherit;
-  font-size: max(16px, 3.8cqw);
+  font-size: var(--sticker-field-md);
   resize: none;
 }
 
@@ -232,6 +292,148 @@ a.mention:focus-visible,
   margin: 0;
   color: var(--color-slate);
   font-family: var(--font-family-mono);
-  font-size: 3cqw;
+  font-size: var(--sticker-text-sm);
   text-align: end;
+}
+
+/* ---- The editor's layer: the sticker itself is the form ---- */
+
+.layerCard {
+  width: 86cqw;
+}
+
+.promptInput,
+.optionInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: center;
+}
+
+.promptInput {
+  min-height: 44px;
+  border-bottom: 2px dashed var(--color-brand);
+  font-family: var(--font-family-display);
+  font-size: var(--sticker-field-lg);
+  font-weight: 700;
+}
+
+.optionInput {
+  min-height: 40px;
+  font-size: var(--sticker-field-md);
+  font-weight: 600;
+}
+
+.promptInput::placeholder,
+.optionInput::placeholder {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.promptInput:focus-visible {
+  outline: 3px solid var(--color-brand-dark);
+  outline-offset: 2px;
+}
+
+/* The option is the box; its field shows the focus on it (the box clips what is inside). */
+.optionInput:focus-visible {
+  outline: none;
+}
+
+.option:has(.optionInput:focus-visible) {
+  outline: 3px solid var(--color-brand-dark);
+  outline-offset: 2px;
+}
+
+.emojiRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.emojiPick {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: var(--text-title-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emojiPick[aria-pressed='true'] {
+  border-color: var(--color-white);
+  background: color-mix(in srgb, var(--color-white) 18%, transparent);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.missing {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---- The picker of people to mention ---- */
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-white) 30%, transparent);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-white);
+  font: inherit;
+  cursor: pointer;
+}
+
+.person:hover {
+  background: color-mix(in srgb, var(--color-white) 14%, transparent);
+}
+
+.search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-white) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-white);
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .option,
+  .action {
+    transition: background-color var(--transition-fast);
+  }
 }

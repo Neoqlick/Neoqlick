@@ -31,6 +31,20 @@ describe('actOnElement', () => {
     expect(actOnElement(list, 'b', { kind: 'edit' })).toEqual({ kind: 'none' });
   });
 
+  it('edits a poll, a question and a slider, but never a mention: that one is deleted and made again', () => {
+    const at = { x: 0.5, y: 0.5, scale: 1, rotation: 0 };
+    const asking = [
+      { id: 'p', kind: 'poll', prompt: 'Q', options: ['a', 'b'], ...at },
+      { id: 'q', kind: 'question', prompt: 'Q', ...at },
+      { id: 's', kind: 'slider', prompt: 'Q', emoji: '🔥', ...at },
+      { id: 'm', kind: 'mention', nickname: 'ana', ...at },
+    ] as Parameters<typeof actOnElement>[0];
+    for (const id of ['p', 'q', 's']) {
+      expect(actOnElement(asking, id, { kind: 'edit' })).toEqual({ kind: 'edit' });
+    }
+    expect(actOnElement(asking, 'm', { kind: 'edit' })).toEqual({ kind: 'none' });
+  });
+
   it('says which limit stopped it', () => {
     const edge = [textBox({ x: 1 })];
     expect(actOnElement(edge, 't1', { kind: 'move', dx: 0.01, dy: 0 })).toEqual({

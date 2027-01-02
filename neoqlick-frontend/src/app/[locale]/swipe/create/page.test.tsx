@@ -55,7 +55,10 @@ vi.mock('@/lib/api/swipe-social', () => ({
 }));
 vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => state.webapp }));
 vi.mock('../Gate', () => ({ SwipeGate: async () => state.gate }));
-vi.mock('../my-flashes/actions', () => ({ listMineAction: async () => [] }));
+vi.mock('../my-flashes/actions', () => ({
+  listMineAction: async () => [],
+  listMatchNamesAction: async () => ['ana'],
+}));
 vi.mock('@/components/app/MeShell', () => ({
   MeShell: ({ title, children }: { title: string; children: ReactNode }) => (
     <main data-title={title}>{children}</main>
@@ -118,9 +121,15 @@ describe('the composer page', () => {
   it('hands the browser only what can cross from the server: text, numbers and the one server action', async () => {
     await render('es');
     for (const [name, value] of Object.entries(state.props!)) {
-      if (name === 'listMine') continue;
+      if (name === 'listMine' || name === 'listMatches') continue;
       expect(['string', 'number'], name).toContain(typeof value);
     }
+  });
+
+  it('hands the composer the server action that lists the names a mention can use, and only that', async () => {
+    await render('es');
+    expect(typeof state.props!.listMatches).toBe('function');
+    expect(await (state.props!.listMatches as () => Promise<string[]>)()).toEqual(['ana']);
   });
 
   it('sends a person whose account is incomplete to the account host to finish it', async () => {

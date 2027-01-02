@@ -52,6 +52,8 @@
   border-radius: var(--radius-sm);
   background: var(--color-ink);
   overflow: hidden;
+  /* The interactive stickers are laid out in units of the frame's width, as the editor's are. */
+  container-type: inline-size;
 }
 
 /* Never cropped or stretched. A long press on a phone must not offer the image's menu. */
@@ -600,6 +602,11 @@
   background: var(--color-night);
   color: var(--color-white);
   box-shadow: var(--shadow-sheet);
+}
+
+/* Under the list of people come the answers: the sheet scrolls, the list keeps some room. */
+.activitySheet .rows {
+  min-height: min(9rem, 40%);
 }
 
 .grab {

@@ -20,6 +20,10 @@ const listMineMock = vi.hoisted(() => vi.fn());
 const addToMock = vi.hoisted(() => vi.fn());
 const createHighlightMock = vi.hoisted(() => vi.fn());
 const deleteArchivedMock = vi.hoisted(() => vi.fn());
+const answersMock = vi.hoisted(() => vi.fn());
+const answerStickerMock = vi.hoisted(() => vi.fn());
+const reportAnswerMock = vi.hoisted(() => vi.fn());
+const withdrawMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/app/[locale]/swipe/highlight/actions', () => ({
   reportHighlightItemAction: reportItemMock,
@@ -45,6 +49,10 @@ vi.mock('@/app/[locale]/swipe/flash/[id]/actions', () => ({
   listViewersAction: viewersMock,
   blockViewerFromSheetAction: blockViewerMock,
   deleteOwnFlashAction: deleteOwnMock,
+  listAnswersAction: answersMock,
+  answerStickerAction: answerStickerMock,
+  withdrawAnswerAction: withdrawMock,
+  reportAnswerAction: reportAnswerMock,
 }));
 
 import { FlashViewer } from './FlashViewer';
@@ -208,6 +216,8 @@ beforeEach(() => {
   addToMock.mockResolvedValue({ ok: true });
   createHighlightMock.mockResolvedValue({ ok: true, id: 'new', title: 'T' });
   deleteArchivedMock.mockResolvedValue({ ok: true, deleted: 1, more: false });
+  answersMock.mockResolvedValue({ ok: true, stickers: [] });
+  answerStickerMock.mockResolvedValue({ ok: true, myAnswer: { choice: 0 }, results: null });
   fetchMock = vi.fn(async () => new Response(new Blob(['x']), { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
   let counter = 0;
@@ -1846,5 +1856,114 @@ describe('the keyboard and the bar at the bottom', () => {
     expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
     expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function));
     Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true });
+  });
+});
+
+describe('the interactive stickers in the viewer', () => {
+  const place = { x: 0.5, y: 0.5, scale: 1, rotation: 0 };
+  const stickers = [
+    { id: 'st-q', type: 'QUESTION', prompt: 'Ask me', ...place },
+    { id: 'st-p', type: 'POLL', prompt: 'Tea?', options: ['Tea', 'Coffee'], ...place, y: 0.7 },
+  ];
+  const withStickers = (list: object[]) =>
+    openFlashMock.mockImplementation(async (_locale: string, id: string) => ({
+      status: 'showing',
+      opened: {
+        token: `tok-${id}`.padEnd(32, 'x'),
+        ref: `F-${id}`,
+        expiresIn: 60,
+        width: 1080,
+        height: 1920,
+        once: false,
+        myReaction: null,
+        altText: null,
+        stickers: list,
+      },
+    }));
+  const groups = () => [...container.querySelectorAll<HTMLElement>('[data-sticker]')];
+
+  it('draws the stickers the view sent over the picture, and none on a Flash that had none', async () => {
+    withStickers(stickers);
+    await render([ANA]);
+    await pressOpen();
+    expect(groups().map((group) => group.dataset.sticker)).toEqual(['QUESTION', 'POLL']);
+    expect(container.querySelector('[class*="frame"]')!.contains(groups()[0]!)).toBe(true);
+  });
+
+  it('draws none on the person card, before the Flash is opened', async () => {
+    withStickers(stickers);
+    await render([ANA]);
+    expect(groups()).toHaveLength(0);
+  });
+
+  it('never draws or reads them on one’s own Flash', async () => {
+    withStickers(stickers);
+    const own = person('mine', ['o1'], { mine: true, nickname: 'me' });
+    await render([own]);
+    await wait(0);
+    expect(groups()).toHaveLength(0);
+  });
+
+  it('does not take the tap of a press on a sticker as a tap to the next Flash', async () => {
+    withStickers(stickers);
+    await render([ANA]);
+    await pressOpen();
+    const target = groups()[1]!.querySelector('p')!;
+    await act(async () => {
+      const event = new Event('pointerdown', { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        clientX: 300,
+        clientY: 400,
+        pointerId: 1,
+        pointerType: 'touch',
+        button: 0,
+      });
+      target.dispatchEvent(event);
+      const up = new Event('pointerup', { bubbles: true, cancelable: true });
+      Object.assign(up, {
+        clientX: 300,
+        clientY: 400,
+        pointerId: 1,
+        pointerType: 'touch',
+        button: 0,
+      });
+      target.dispatchEvent(up);
+    });
+    await wait(0);
+    expect(viewed()).toEqual(['a1']);
+  });
+
+  it('waits while a question is being answered, and goes on once it is sent', async () => {
+    withStickers(stickers);
+    await render([ANA]);
+    await pressOpen();
+    await act(async () => groups()[0]!.querySelector<HTMLButtonElement>('button')!.click());
+    await wait(30_000);
+    expect(viewed()).toEqual(['a1']);
+    const box = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'hi');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    answerStickerMock.mockResolvedValue({ ok: true, myAnswer: { text: 'hi' }, results: null });
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((one) => one.textContent === 'Swipe.flash.stickers.send')!
+        .click(),
+    );
+    await wait(0);
+    expect(answerStickerMock).toHaveBeenCalledWith('a1', 'st-q', { text: 'hi' });
+    await wait(5100);
+    expect(viewed()).toEqual(['a1', 'a2']);
+  });
+
+  it('skips the Flash when the API says it is gone', async () => {
+    withStickers(stickers);
+    answerStickerMock.mockResolvedValue({ ok: false, why: 'gone' });
+    await render([ANA]);
+    await pressOpen();
+    await act(async () => groups()[1]!.querySelector('button')!.click());
+    await wait(0);
+    expect(viewed()).toEqual(['a1', 'a2']);
   });
 });

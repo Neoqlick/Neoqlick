@@ -28,21 +28,65 @@ export const trimmedStickerText = (raw: string, max: number): string =>
 /** What is missing from a poll, question or slider, or null when it can be added. */
 export type StickerProblem = 'prompt' | 'option1' | 'option2' | 'sameOptions' | 'emoji';
 
-export function stickerProblem(sticker: AskingElement): StickerProblem | null {
-  const prompt = trimmedStickerText(sticker.prompt, PROMPT_MAX);
+/** The fields of a poll, question or slider while they are being typed. */
+export type AskingDraft = {
+  kind: AskingElement['kind'];
+  prompt: string;
+  options: [string, string];
+  emoji: string;
+};
+
+export const blankDraft = (kind: AskingDraft['kind']): AskingDraft => ({
+  kind,
+  prompt: '',
+  options: ['', ''],
+  emoji: SLIDER_EMOJI[0],
+});
+
+export const draftOf = (element: AskingElement): AskingDraft => ({
+  kind: element.kind,
+  prompt: element.prompt,
+  options: element.kind === 'poll' ? element.options : ['', ''],
+  emoji: element.kind === 'slider' ? element.emoji : SLIDER_EMOJI[0],
+});
+
+/** The sticker a draft makes, at a place; the fields are kept as typed and trimmed when sent. */
+export function elementOf(id: string, draft: AskingDraft, place: Placement): AskingElement {
+  const prompt = trimmedStickerText(draft.prompt, PROMPT_MAX);
+  if (draft.kind === 'poll') {
+    return {
+      ...place,
+      id,
+      kind: 'poll',
+      prompt,
+      options: [
+        trimmedStickerText(draft.options[0], OPTION_MAX),
+        trimmedStickerText(draft.options[1], OPTION_MAX),
+      ],
+    };
+  }
+  if (draft.kind === 'slider') return { ...place, id, kind: 'slider', prompt, emoji: draft.emoji };
+  return { ...place, id, kind: 'question', prompt };
+}
+
+export function draftProblem(draft: AskingDraft): StickerProblem | null {
+  const prompt = trimmedStickerText(draft.prompt, PROMPT_MAX);
   if (prompt === '') return 'prompt';
-  if (sticker.kind === 'poll') {
-    const first = trimmedStickerText(sticker.options[0], OPTION_MAX);
-    const second = trimmedStickerText(sticker.options[1], OPTION_MAX);
+  if (draft.kind === 'poll') {
+    const first = trimmedStickerText(draft.options[0], OPTION_MAX);
+    const second = trimmedStickerText(draft.options[1], OPTION_MAX);
     if (first === '') return 'option1';
     if (second === '') return 'option2';
     if (first.toLowerCase() === second.toLowerCase()) return 'sameOptions';
   }
-  if (sticker.kind === 'slider' && !(SLIDER_EMOJI as readonly string[]).includes(sticker.emoji)) {
+  if (draft.kind === 'slider' && !(SLIDER_EMOJI as readonly string[]).includes(draft.emoji)) {
     return 'emoji';
   }
   return null;
 }
+
+export const stickerProblem = (sticker: AskingElement): StickerProblem | null =>
+  draftProblem(draftOf(sticker));
 
 /** Where a new sticker lands, so the ones before it are not hidden. */
 export function stickerPlace(
@@ -74,7 +118,13 @@ export const mentionName = (nickname: string): string =>
   nickname.trim().replace(/^@/, '').toLowerCase();
 
 /** One entry of the `stickers` part, as the API's schema takes it. */
-export type StickerPayload = { id: string; x: number; y: number; scale: number; rotation: number } & (
+export type StickerPayload = {
+  id: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+} & (
   | { type: 'POLL'; prompt: string; options: [string, string] }
   | { type: 'QUESTION'; prompt: string }
   | { type: 'SLIDER'; prompt: string; emoji: string }

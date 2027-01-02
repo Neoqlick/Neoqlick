@@ -19,6 +19,10 @@ export interface AnswerSheetSticker {
   id: string;
   type: 'POLL' | 'QUESTION' | 'SLIDER';
   prompt: string;
+  /** A poll's two options (the author reads the counts by their words). */
+  options?: [string, string];
+  /** A slider's emoji. */
+  emoji?: string;
   tally: { options: [number, number] } | { average: number; count: number } | { count: number };
   items: { ref: string; nickname: string; choice?: number; text?: string }[];
   page: number;
@@ -194,6 +198,8 @@ export class SwipeFlashAnswerRepository {
             id: sticker.id,
             type: sticker.type,
             prompt: sticker.prompt,
+            ...(sticker.type === 'POLL' ? { options: sticker.options } : {}),
+            ...(sticker.type === 'SLIDER' ? { emoji: sticker.emoji } : {}),
             tally,
             items,
             page,
