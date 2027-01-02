@@ -218,6 +218,16 @@ export class SfuSeatRepository {
     });
   }
 
+  /** The rooms with a seat of these kinds that still counts. */
+  async roomsHeld(kinds: SfuSeatKind[], now: Date): Promise<string[]> {
+    const rows = await this.prisma.sfuSeat.findMany({
+      where: { kind: { in: kinds }, releasedAt: null, expiresAt: { gt: now } },
+      distinct: ['room'],
+      select: { room: true },
+    });
+    return rows.map((row) => row.room);
+  }
+
   /** Seats of the room past their expiry whose identity is not in the SFU's list of participants. */
   async releaseAbsent(room: string, present: string[], now: Date): Promise<number> {
     const result = await this.prisma.sfuSeat.updateMany({

@@ -963,7 +963,7 @@ export class SwipeLiveRepository {
             input.reporterId,
             input.reason,
           );
-          ending = shouldEndLiveOnReport(stream, input.reason, history);
+          ending = shouldEndLiveOnReport(stream, input.reason, history, now);
         }
 
         const snapshot: LiveReportSnapshot = {
