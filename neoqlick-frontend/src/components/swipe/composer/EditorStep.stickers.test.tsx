@@ -274,7 +274,7 @@ describe('mentioning a person', () => {
     expect(people.map((button) => button.textContent)).toEqual(['@ana', '@bea']);
     await click(people[1]!);
     expect(names()).toEqual([`${T('editor.element.mention')} {"name":"bea"}`]);
-    expect(elementButtons()[0]!.style.top).toBe('25%');
+    expect(elementButtons()[0]!.style.top).toBe('20%');
     expect(spies.said).toContain(T('editor.announce.mentionAdded'));
   });
 

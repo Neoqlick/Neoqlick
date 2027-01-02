@@ -34,7 +34,11 @@ const question = {
   type: 'QUESTION',
   prompt: 'Ask me',
   tally: { count: 40 },
-  items: [person(3, { text: 'Hello there' })],
+  // A full page of the 40 who answered.
+  items: [
+    person(3, { text: 'Hello there' }),
+    ...Array.from({ length: 19 }, (_, at) => person(100 + at, { text: `Filler ${at}` })),
+  ],
   page: 1,
   totalPages: 2,
 };
@@ -112,7 +116,16 @@ describe('what the author reads of the answers', () => {
     await show();
     actions.list.mockResolvedValue({
       ok: true,
-      stickers: [{ ...question, items: [person(5, { text: 'Second page' })], page: 2 }],
+      stickers: [
+        {
+          ...question,
+          items: [
+            person(5, { text: 'Second page' }),
+            ...Array.from({ length: 19 }, (_, at) => person(200 + at, { text: `Later ${at}` })),
+          ],
+          page: 2,
+        },
+      ],
     });
     await click(byLabel(`${T('moreLabel')} {"prompt":"Ask me"}`));
     expect(actions.list).toHaveBeenLastCalledWith('f1', 2);
@@ -140,6 +153,67 @@ describe('what the author reads of the answers', () => {
   });
 });
 
+const offline = async () => {
+  throw new Error('Failed to fetch');
+};
+
+describe('a call that is rejected (offline, a page from before a deploy)', () => {
+  it('is a failed first read: the title with its error, not a silent empty sheet', async () => {
+    actions.list.mockImplementation(offline);
+    await show();
+    expect(state.container.querySelector('[role="alert"]')!.textContent).toBe(T('loadError'));
+  });
+
+  it('keeps what is held with a note, and the 15 seconds go on, when a refresh is rejected', async () => {
+    await show();
+    actions.list.mockImplementation(offline);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+    expect(state.container.querySelector('output')!.textContent).toBe(T('loadError'));
+    expect(text()).toContain('Hello there');
+    const reads = actions.list.mock.calls.length;
+    actions.list.mockResolvedValue({ ok: true, stickers: [poll, question, slider] });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)));
+    expect(actions.list.mock.calls.length).toBeGreaterThan(reads);
+    expect(state.container.querySelector('output')).toBeNull();
+  });
+
+  it('keeps what is held with a note when See more is rejected', async () => {
+    await show();
+    actions.list.mockImplementation(offline);
+    await click(byLabel(`${T('moreLabel')} {"prompt":"Ask me"}`));
+    expect(state.container.querySelector('output')!.textContent).toBe(T('loadError'));
+    expect(text()).toContain('Hello there');
+  });
+
+  it('says a rejected block by its row, and can be tried again', async () => {
+    actions.block.mockImplementationOnce(offline).mockResolvedValueOnce({ ok: true });
+    await show();
+    await click(byLabel(`${T('rowMore')} {"name":"user1"}`));
+    await click(byLabel(`${W('blockLabel')} {"name":"user1"}`));
+    await click(byLabel(W('blockYes')));
+    expect(state.container.querySelector('[role="alert"]')!.textContent).toBe(T('reportError'));
+    expect(byLabel(W('blockYes')).hasAttribute('disabled')).toBe(false);
+    await click(byLabel(W('blockYes')));
+    expect(spies.blocked).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a rejected report beside its form, and keeps the form', async () => {
+    actions.report.mockImplementation(offline);
+    await show();
+    await click(byLabel(`${T('rowMore')} {"name":"user3"}`));
+    await click(byLabel(`${T('reportLabel')} {"name":"user3"}`));
+    await click(state.container.querySelector<HTMLInputElement>('input[type="radio"]')!);
+    await act(async () => {
+      state.container.querySelector('form')!.requestSubmit();
+    });
+    await act(async () => void (await Promise.resolve()));
+    const alert = state.container.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toBe(T('reportError'));
+    expect(alert.parentElement).toBe(state.container.querySelector('form')!.parentElement);
+    expect(state.container.querySelector('form')).not.toBeNull();
+  });
+});
+
 describe('blocking and reporting a person from an answer', () => {
   const rowMore = (n: number) => byLabel(`${T('rowMore')} {"name":"user${n}"}`);
 
@@ -154,6 +228,53 @@ describe('blocking and reporting a person from an answer', () => {
     expect(actions.block).toHaveBeenCalledWith('en', 'f1', 'r1');
     expect(spies.blocked).toHaveBeenCalledTimes(1);
     expect(spies.said).toHaveBeenCalledWith(`${W('blocked')} {"name":"user1"}`);
+  });
+
+  it('takes a blocked person’s answer off the list at once, and See more asks for the page after the people held', async () => {
+    actions.block.mockResolvedValue({ ok: true });
+    await show();
+    // The refresh after the block has not come back with anything new.
+    actions.list.mockImplementation(offline);
+    await click(rowMore(3));
+    await click(byLabel(`${W('blockLabel')} {"name":"user3"}`));
+    await click(byLabel(W('blockYes')));
+    expect(text()).not.toContain('Hello there');
+    expect(text()).toContain('Filler 0');
+    await click(byLabel(`${T('moreLabel')} {"prompt":"Ask me"}`));
+    expect(actions.list).toHaveBeenLastCalledWith('f1', 1);
+  });
+
+  it('puts the focus back where the person is: on the menu, then on the row’s button, then on the title', async () => {
+    actions.block.mockResolvedValue({ ok: true });
+    await show();
+    await click(rowMore(1));
+    expect(document.activeElement).toBe(byLabel(`${W('blockLabel')} {"name":"user1"}`));
+    await click(byLabel(W('cancel')));
+    expect(document.activeElement).toBe(rowMore(1));
+    await click(rowMore(1));
+    await click(byLabel(`${W('blockLabel')} {"name":"user1"}`));
+    expect(document.activeElement).toBe(byLabel(W('blockYes')));
+    await click(byLabel(W('blockYes')));
+    expect(document.activeElement).toBe(state.container.querySelector('h3'));
+  });
+
+  it('says "Reported" on the row, offers no second report, and keeps the focus on the row', async () => {
+    actions.report.mockResolvedValue({ ok: true });
+    await show();
+    await click(rowMore(3));
+    await click(byLabel(`${T('reportLabel')} {"name":"user3"}`));
+    await click(state.container.querySelector<HTMLInputElement>('input[type="radio"]')!);
+    await act(async () => {
+      state.container.querySelector('form')!.requestSubmit();
+    });
+    await act(async () => void (await Promise.resolve()));
+    const row = [...state.container.querySelectorAll('li')].find((li) =>
+      li.textContent!.includes('@user3'),
+    )!;
+    expect(row.textContent).toContain(T('reported'));
+    expect(document.activeElement).toBe(rowMore(3));
+    await click(rowMore(3));
+    expect(byLabel(`${T('reportLabel')} {"name":"user3"}`)).toBeUndefined();
   });
 
   it('offers Report only on a question’s answer, never on a poll’s or a slider’s', async () => {

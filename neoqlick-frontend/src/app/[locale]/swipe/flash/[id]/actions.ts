@@ -7,6 +7,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { redirectToCompletion } from '@/lib/account-complete';
 import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
 import { SWIPE_REPORT_REASONS, type SwipeReportReason } from '@/lib/api/swipe';
+import { ANSWER_MAX } from '@/lib/flash-composer/limits';
 import {
   blockFlashAuthor,
   blockFlashViewer,
@@ -27,7 +28,6 @@ import {
 } from '@/lib/api/swipe-social';
 import {
   answerFailure,
-  ANSWER_MAX,
   type AnswerFailure,
   type StickerAnswer,
   type StickerResults,

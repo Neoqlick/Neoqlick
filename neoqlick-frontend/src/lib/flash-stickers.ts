@@ -1,3 +1,5 @@
+import { ANSWER_MAX } from './flash-composer/limits';
+
 /**
  * The interactive stickers of a Flash as the viewer has them: what the API sends with the view, and
  * the small state machine of one sticker while its viewer answers. Pure: no network, no DOM. The
@@ -125,13 +127,6 @@ export function parseViewStickers(value: unknown): ViewSticker[] {
   return out;
 }
 
-export const isAskingSticker = (
-  sticker: ViewSticker,
-): sticker is Exclude<ViewSticker, { type: 'MENTION' }> => sticker.type !== 'MENTION';
-
-/** The most characters of a question's answer (the API's). */
-export const ANSWER_MAX = 200;
-
 /** A line of an answer as it is kept while typing: no control character or override, at most 200. */
 export function cleanAnswerText(raw: string): string {
   // oxlint-disable-next-line no-control-regex
@@ -150,7 +145,11 @@ export function answerFailure(status: number, code: string | undefined): AnswerF
   return 'failed';
 }
 
-/** What one sticker is doing while the viewer answers it. */
+/**
+ * What one sticker is doing while its viewer answers: the states of the table "The states of one
+ * sticker" in the spec. `drafting` is "open" (and "failed" when it carries an error); a withdrawal
+ * that did not go through is `answered` with `withdrawFailed`.
+ */
 export type StickerState =
   | { phase: 'idle'; error: AnswerFailure | null }
   /** A question's box is open, or a slider has been moved and not sent: the draft is the person's. */
@@ -162,7 +161,11 @@ export type StickerState =
       results: StickerResults;
       /** `already`: a stale page pressed and the API said it was answered; `withdrawn`: a tombstone. */
       note: 'already' | 'withdrawn' | null;
-    };
+      /** The last withdrawal did not go through: the answer stays, with a line that says so. */
+      withdrawFailed?: boolean;
+    }
+  /** A question's answer is being taken back. */
+  | { phase: 'withdrawing'; answer: StickerAnswer };
 
 export type StickerEvent =
   | { t: 'draft'; text?: string; value?: number }
@@ -171,6 +174,8 @@ export type StickerEvent =
   | { t: 'sent'; answer: StickerAnswer; results: StickerResults }
   /** `draft`: there is something written or moved to keep (a question, a slider), not a poll. */
   | { t: 'failed'; why: AnswerFailure; text: string; value: number; draft: boolean }
+  | { t: 'withdrawStart' }
+  | { t: 'withdrawFailed' }
   | { t: 'withdrawn' };
 
 /** The state a sticker starts in, from the view: answered before, or waiting. */
@@ -214,6 +219,20 @@ export function reduceSticker(state: StickerState, event: StickerEvent): Sticker
       if (!event.draft) return { phase: 'idle', error: event.why };
       // The draft stays with its error, so what was written is not lost.
       return { phase: 'drafting', text: event.text, value: event.value, error: event.why };
+    case 'withdrawStart':
+      return state.phase === 'answered' && state.note === null
+        ? { phase: 'withdrawing', answer: state.answer }
+        : state;
+    case 'withdrawFailed':
+      return state.phase === 'withdrawing'
+        ? {
+            phase: 'answered',
+            answer: state.answer,
+            results: null,
+            note: null,
+            withdrawFailed: true,
+          }
+        : state;
     case 'withdrawn':
       return { phase: 'answered', answer: null, results: null, note: 'withdrawn' };
   }
@@ -229,6 +248,8 @@ export function holdsViewer(
   touch: { pointerDown: boolean; focusInside: boolean },
 ): boolean {
   if (state.phase === 'answered') return false;
-  if (state.phase === 'drafting' || state.phase === 'sending') return true;
+  if (state.phase === 'drafting' || state.phase === 'sending' || state.phase === 'withdrawing') {
+    return true;
+  }
   return touch.pointerDown || touch.focusInside;
 }

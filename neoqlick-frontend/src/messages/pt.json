@@ -1912,7 +1912,7 @@
         "stickersInvalid": "Algo nos teus autocolantes não é válido.",
         "textsInvalid": "Um texto é demasiado longo ou há demasiados.",
         "altTextInvalid": "A descrição pode ter até 200 carateres e não pode ter quebras de linha.",
-        "contactSharing": "Um Flash não pode incluir um número de telefone, uma ligação, um nome de utilizador nem o nome de outra aplicação. Altera o texto ou a descrição e tenta de novo.",
+        "contactSharing": "Um Flash não pode incluir um número de telefone, uma ligação, um nome de utilizador nem o nome de outra aplicação, nem no texto, nem num autocolante, nem na descrição. Altera-o e tenta de novo.",
         "mentionInvalid": "Já não podes mencionar uma dessas pessoas. Retira a menção e partilha de novo.",
         "placeInvalid": "Esse local já não é válido. Volta atrás, remove-o e escolhe-o de novo."
       },
@@ -2073,11 +2073,9 @@
         "placeLink": "Local: {name}"
       },
       "stickers": {
-        "notice": "{name} vai ver que respondeste",
+        "notice": "{name} vai ver a tua resposta",
         "thanks": "Obrigado",
         "answerSent": "Resposta enviada",
-        "yourChoice": "A tua resposta: {choice}",
-        "yourValue": "A tua resposta: {value} de 100",
         "open": "Responder",
         "boxLabel": "A tua resposta a «{prompt}»",
         "remaining": "Restam {count}",
@@ -2090,6 +2088,7 @@
         "percent": "{percent} %",
         "withdraw": "Retirar resposta",
         "withdrawn": "Resposta retirada. Já não podes responder a esta pergunta.",
+        "withdrawFailed": "Não foi possível retirar a tua resposta. Tenta de novo.",
         "already": "Já respondeste a isto.",
         "errors": {
           "failed": "Não conseguimos enviar a tua resposta. Tenta de novo.",

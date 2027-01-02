@@ -1912,7 +1912,7 @@
         "stickersInvalid": "Qualcosa nei tuoi sticker non è valido.",
         "textsInvalid": "Un testo è troppo lungo, oppure sono troppi.",
         "altTextInvalid": "La descrizione può avere fino a 200 caratteri e non può contenere a capo.",
-        "contactSharing": "Un Flash non può contenere un numero di telefono, un link, un nome utente o il nome di un’altra app. Cambia il testo o la descrizione e riprova.",
+        "contactSharing": "Un Flash non può contenere un numero di telefono, un link, un nome utente o il nome di un’altra app, né nel testo, né in uno sticker, né nella descrizione. Cambialo e riprova.",
         "mentionInvalid": "Non puoi più menzionare una di quelle persone. Rimuovi la menzione e condividi di nuovo.",
         "placeInvalid": "Questo luogo non è più valido. Torna indietro, toglilo e sceglilo di nuovo."
       },
@@ -2073,11 +2073,9 @@
         "placeLink": "Luogo: {name}"
       },
       "stickers": {
-        "notice": "{name} vedrà che hai risposto",
+        "notice": "{name} vedrà la tua risposta",
         "thanks": "Grazie",
         "answerSent": "Risposta inviata",
-        "yourChoice": "La tua risposta: {choice}",
-        "yourValue": "La tua risposta: {value} su 100",
         "open": "Rispondi",
         "boxLabel": "La tua risposta a «{prompt}»",
         "remaining": "Ne restano {count}",
@@ -2090,6 +2088,7 @@
         "percent": "{percent} %",
         "withdraw": "Ritira la risposta",
         "withdrawn": "Risposta ritirata. A questa domanda non si può più rispondere.",
+        "withdrawFailed": "Non è stato possibile ritirare la risposta. Riprova.",
         "already": "Hai già risposto.",
         "errors": {
           "failed": "Non siamo riusciti a inviare la risposta. Riprova.",

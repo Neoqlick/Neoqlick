@@ -1961,6 +1961,28 @@ describe('the interactive stickers in the viewer', () => {
     expect(viewed()).toEqual(['a1', 'a2']);
   });
 
+  it('shows a sticker answered, not blank, when one goes on to the next Flash and comes back', async () => {
+    withStickers([stickers[1]!]);
+    answerStickerMock.mockResolvedValue({ ok: true, myAnswer: { choice: 1 }, results: null });
+    await render([ANA]);
+    await pressOpen();
+    await act(async () =>
+      [...groups()[0]!.querySelectorAll('button')]
+        .find((one) => one.textContent === 'Coffee')!
+        .click(),
+    );
+    await wait(0);
+    await tap(300);
+    expect(viewed()).toEqual(['a1', 'a2']);
+    await tap(100);
+    const coffee = [...groups()[0]!.querySelectorAll('button')].find(
+      (one) => one.textContent === 'Coffee',
+    )!;
+    expect(coffee.getAttribute('aria-pressed')).toBe('true');
+    expect(coffee.hasAttribute('disabled')).toBe(true);
+    expect(answerStickerMock).toHaveBeenCalledTimes(1);
+  });
+
   it('skips the Flash when the API says it is gone', async () => {
     withStickers(stickers);
     answerStickerMock.mockResolvedValue({ ok: false, why: 'gone' });
@@ -2070,6 +2092,18 @@ describe('the Location sticker in the viewer', () => {
     await wait(8000);
     expect(viewed()).toEqual(['a1']);
     await act(async () => target()!.blur());
+    await wait(6000);
+    expect(viewed()).toContain('a2');
+  });
+
+  it('stops holding the Flash after 30 s of focus, whatever has the focus', async () => {
+    withPlace(cafe);
+    await render([ANA]);
+    await pressOpen();
+    await act(async () => target()!.focus());
+    await wait(29_000);
+    expect(viewed()).toEqual(['a1']);
+    await wait(1500);
     await wait(6000);
     expect(viewed()).toContain('a2');
   });

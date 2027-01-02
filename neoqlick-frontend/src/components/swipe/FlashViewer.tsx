@@ -59,7 +59,7 @@ import {
   type ReactionKind,
 } from '@/lib/swipe-flash';
 import { canHighlight } from '@/lib/swipe-highlights';
-import { parseViewStickers, type ViewSticker } from '@/lib/flash-stickers';
+import { parseViewStickers, type StickerState, type ViewSticker } from '@/lib/flash-stickers';
 import { AnswersSection } from './AnswersSection';
 import { parseFlashPlace, placeHref, type FlashPlace } from '@/lib/swipe-places';
 import { FlashStickers } from './FlashStickers';
@@ -90,6 +90,7 @@ const REPORT_REASONS = [
 ] as const;
 
 /** The clock's resolution, and the longest step it counts (a throttled tab must not jump). */
+const NO_OUTCOMES: Readonly<Record<string, StickerState>> = {};
 const TICK_MS = 100;
 const MAX_STEP_MS = 250;
 /** Taken off a token's life: the server started its 60 s before the answer reached us. */
@@ -147,6 +148,9 @@ function noteOf(id: string, patch: Partial<Omit<Note, 'id'>>): Note {
  * this component feeds it the clock, the pointer, the keys and the server's answers, and fetches
  * only what the machine asks for (`request`): the Flash that is on screen, never the next.
  */
+/** The keyboard focus on a place link holds the Flash this long at most. */
+const PLACE_HOLD_MS = 30_000;
+
 export function FlashViewer(props: FlashViewerProps) {
   if (props.people.length === 0) return <Gone backHref={props.backHref} />;
   return <Stage {...props} />;
@@ -224,6 +228,16 @@ function Stage({
   const [placesBy, setPlacesBy] = useState<Record<string, FlashPlace | null>>({});
   // The link over the sticker has the keyboard focus: the Flash waits, like for a sticker.
   const [placeFocus, setPlaceFocus] = useState(false);
+  // What was answered on each Flash's stickers, by Flash id and sticker id: going on and coming
+  // back (Back, or the next one and back) shows the outcome, with its Withdraw, not a blank sticker.
+  const [outcomes, setOutcomes] = useState<Record<string, Record<string, StickerState>>>({});
+  const keepOutcome = useCallback((flashId: string, stickerId: string, outcome: StickerState) => {
+    setOutcomes((now) =>
+      now[flashId]?.[stickerId] === outcome
+        ? now
+        : { ...now, [flashId]: { ...now[flashId], [stickerId]: outcome } },
+    );
+  }, []);
   const [message, setMessage] = useState<string | null>(null);
   // What the person is told about one Flash (a reaction sent, a reply sent, a failure): it belongs
   // to that Flash and is not shown on another.
@@ -606,6 +620,12 @@ function Stage({
   }, []);
 
   // A sheet, the menu or the reply box in use stops the timer.
+  // A focus left on the place link never holds the Flash for ever: it goes on after a while.
+  useEffect(() => {
+    if (!placeFocus) return undefined;
+    const timer = setTimeout(() => setPlaceFocus(false), PLACE_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [placeFocus]);
   const sheetOpen = panel !== 'none' || replyFocused || stickerHold || placeFocus;
   useEffect(() => {
     dispatch({ t: 'sheet', open: sheetOpen });
@@ -1082,6 +1102,8 @@ function Stage({
               authorName={authorName}
               chatHref={(matchId) => `${base}/matches/${encodeURIComponent(matchId)}`}
               onHold={setStickerHold}
+              outcomes={outcomes[flash.id] ?? NO_OUTCOMES}
+              onOutcome={keepOutcome}
               onGone={() => dispatch({ t: 'gone', id: flash.id })}
               announce={setStatus}
             />

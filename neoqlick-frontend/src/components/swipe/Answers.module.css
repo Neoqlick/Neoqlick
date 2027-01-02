@@ -107,3 +107,11 @@
   background: var(--surface-raised);
   color: var(--text);
 }
+
+/* A refused report, beside its form, on the form's own light ground. */
+.stepError {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { ANSWER_MAX } from './flash-composer/limits';
 import {
-  ANSWER_MAX,
   answerFailure,
   cleanAnswerText,
   holdsViewer,
@@ -140,6 +140,42 @@ describe('one sticker while its viewer answers', () => {
     const done = reduceSticker(idle, { t: 'sent', answer: { choice: 0 }, results: null });
     expect(reduceSticker(done, { t: 'cancel' })).toBe(done);
     expect(reduceSticker(done, { t: 'withdrawn' })).toMatchObject({ note: 'withdrawn' });
+  });
+});
+
+describe('taking an answer back', () => {
+  const answered: StickerState = {
+    phase: 'answered',
+    answer: { text: 'hi' },
+    results: null,
+    note: null,
+  };
+
+  it('is sent first, and holds the Flash while it is on its way', () => {
+    const going = reduceSticker(answered, { t: 'withdrawStart' });
+    expect(going).toEqual({ phase: 'withdrawing', answer: { text: 'hi' } });
+    expect(holdsViewer(going, { pointerDown: false, focusInside: false })).toBe(true);
+  });
+
+  it('keeps the answer and flags the failure when it does not go through, and can be tried again', () => {
+    const failed = reduceSticker(reduceSticker(answered, { t: 'withdrawStart' }), {
+      t: 'withdrawFailed',
+    });
+    expect(failed).toMatchObject({
+      phase: 'answered',
+      answer: { text: 'hi' },
+      withdrawFailed: true,
+    });
+    expect(holdsViewer(failed, { pointerDown: true, focusInside: true })).toBe(false);
+    expect(reduceSticker(failed, { t: 'withdrawStart' }).phase).toBe('withdrawing');
+  });
+
+  it('ignores a withdrawal of what is not answered, or already taken back', () => {
+    const idle: StickerState = { phase: 'idle', error: null };
+    expect(reduceSticker(idle, { t: 'withdrawStart' })).toBe(idle);
+    expect(reduceSticker(idle, { t: 'withdrawFailed' })).toBe(idle);
+    const taken = reduceSticker(answered, { t: 'withdrawn' });
+    expect(reduceSticker(taken, { t: 'withdrawStart' })).toBe(taken);
   });
 });
 

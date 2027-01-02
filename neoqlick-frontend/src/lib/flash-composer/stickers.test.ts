@@ -114,12 +114,12 @@ describe('when a poll, question or slider can be added', () => {
 describe('where a new one lands', () => {
   it('puts each further interactive sticker 12 % lower, cycling after four, and a mention at 25 %', () => {
     const list = (count: number) => Array.from({ length: count }, (_, n) => question(`q${n}`));
-    expect(stickerPlace([], 'poll')).toEqual({ x: 0.5, y: 0.5 });
-    expect(stickerPlace(list(1), 'poll').y).toBeCloseTo(0.62);
-    expect(stickerPlace(list(3), 'poll').y).toBeCloseTo(0.86);
-    expect(stickerPlace(list(4), 'poll').y).toBeCloseTo(0.5);
-    expect(stickerPlace([], 'mention')).toEqual({ x: 0.5, y: 0.25 });
-    expect(stickerPlace([mention('m1')], 'mention').y).toBeCloseTo(0.33);
+    expect(stickerPlace([], 'poll')).toEqual({ x: 0.5, y: 0.34 });
+    expect(stickerPlace(list(1), 'poll').y).toBeCloseTo(0.5);
+    expect(stickerPlace(list(3), 'poll').y).toBeCloseTo(0.82);
+    expect(stickerPlace(list(4), 'poll').y).toBeCloseTo(0.34);
+    expect(stickerPlace([], 'mention')).toEqual({ x: 0.5, y: 0.2 });
+    expect(stickerPlace([mention('m1')], 'mention').y).toBeCloseTo(0.26);
   });
 });
 

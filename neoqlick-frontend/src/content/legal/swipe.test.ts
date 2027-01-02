@@ -374,7 +374,8 @@ describe('What Swipe’s texts say about the answers of a Flash', () => {
         'those views, reactions and answers are always deleted',
         'views, reactions and answers are always deleted when the Flash ends (',
       ],
-      report: 'the report keeps the question and the text',
+      report:
+        'the report keeps every question that person answered on that Flash, and their texts, for the same time as any other report',
       backup: 'reactions and answers, and who watched a Live, are excluded from backups',
     },
     es: {
@@ -384,7 +385,8 @@ describe('What Swipe’s texts say about the answers of a Flash', () => {
         'esas vistas, reacciones y respuestas se borran siempre',
         'reacciones y respuestas de un Flash se eliminan siempre',
       ],
-      report: 'la denuncia conserva la pregunta y el texto',
+      report:
+        'la denuncia conserva cada pregunta que esa persona respondió en ese Flash, y sus textos, durante el mismo tiempo que cualquier otra denuncia',
       backup: 'respuestas de Flash, y quién vio un Directo, no se incluyen en copias de seguridad',
     },
     fr: {
@@ -394,7 +396,8 @@ describe('What Swipe’s texts say about the answers of a Flash', () => {
         'ces vues, réactions et réponses sont toujours supprimées',
         'réactions et réponses d’un Flash sont toujours supprimées',
       ],
-      report: 'le signalement conserve la question et le texte',
+      report:
+        'le signalement conserve chaque question à laquelle cette personne a répondu sur ce Flash, et ses textes, pendant la même durée que tout autre signalement',
       backup: 'réponses des Flashes, et qui a regardé un Direct, ne sont pas incluses',
     },
     de: {
@@ -404,7 +407,8 @@ describe('What Swipe’s texts say about the answers of a Flash', () => {
         'diese Aufrufe, Reaktionen und Antworten werden immer gelöscht',
         'Reaktionen und Antworten eines Flashs werden immer gelöscht',
       ],
-      report: 'Die Meldung bewahrt die Frage und den Text',
+      report:
+        'Die Meldung bewahrt jede Frage, die diese Person bei diesem Flash beantwortet hat, und ihre Texte genauso lange auf wie jede andere Meldung',
       backup:
         'Antworten von Flashes sowie wer eine Live-Übertragung gesehen hat, sind von Backups ausgenommen',
     },
@@ -415,7 +419,8 @@ describe('What Swipe’s texts say about the answers of a Flash', () => {
         'queste visualizzazioni, reazioni e risposte vengono sempre eliminate',
         'reazioni e le risposte di un Flash vengono sempre eliminate',
       ],
-      report: 'la segnalazione conserva la domanda e il testo',
+      report:
+        'la segnalazione conserva ogni domanda a cui quella persona ha risposto su quel Flash, e i suoi testi, per lo stesso tempo di qualsiasi altra segnalazione',
       backup: 'risposte dei Flash, e chi ha guardato una Diretta, sono escluse dai backup',
     },
     pt: {
@@ -425,17 +430,19 @@ describe('What Swipe’s texts say about the answers of a Flash', () => {
         'essas visualizações, reações e respostas são sempre eliminadas',
         'reações e respostas de um Flash são sempre eliminadas',
       ],
-      report: 'a denúncia guarda a pergunta e o texto',
+      report:
+        'a denúncia guarda cada pergunta que essa pessoa respondeu nesse Flash, e os seus textos, durante o mesmo tempo que qualquer outra denúncia',
       backup: 'respostas de Flash, e quem viu uma transmissão em direto, não estão incluídas',
     },
     'pt-br': {
-      poll: 'enquete, uma pergunta ou um controle deslizante',
+      poll: 'enquete, uma pergunta ou um slider',
       name: 'com o nome',
       end: [
         'essas visualizações, reações e respostas são sempre excluídas',
         'reações e respostas de um Flash são sempre excluídas',
       ],
-      report: 'a denúncia guarda a pergunta e o texto',
+      report:
+        'a denúncia guarda cada pergunta que essa pessoa respondeu nesse Flash, e os textos dela, pelo mesmo tempo que qualquer outra denúncia',
       backup: 'respostas de Flashes, e quem assistiu a uma transmissão ao vivo, ficam fora',
     },
   } as const;

@@ -57,6 +57,8 @@ async function inSwipe(browser: Browser, baseURL: string | undefined, who: Membe
   const context = await browser.newContext({
     baseURL: base,
     viewport: { width: 390, height: 844 },
+    // Nothing advances by itself while the test reads or answers.
+    reducedMotion: 'reduce',
   });
   const page = await context.newPage();
   await signIn(page, who.user, '/es/swipe/deck');
@@ -117,7 +119,7 @@ test('a Flash with a poll, a question and a mention: answered, read by name, men
     await page.getByRole('button', { name: 'Hecho' }).click();
 
     await tray('Pregunta');
-    await page.getByLabel('Tu pregunta').fill(`Pregúntame ${tag}`);
+    await page.getByRole('textbox', { name: 'Tu pregunta', exact: true }).fill(`Pregúntame ${tag}`);
     await page.getByRole('button', { name: 'Hecho' }).click();
 
     await tray('Mención');
@@ -146,9 +148,9 @@ test('a Flash with a poll, a question and a mention: answered, read by name, men
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', /\/matches\/[0-9a-f-]{36}$/);
     // Said once, before the first tap, that the author sees who answers.
-    await expect(
-      mentioned.page.getByText(`${author.user.nickname} verá que has respondido`),
-    ).toHaveCount(1);
+    await expect(mentioned.page.getByText(`${author.user.nickname} verá tu respuesta`)).toHaveCount(
+      1,
+    );
     await mentioned.page.getByRole('button', { name: 'Café', exact: true }).click();
     await expect(mentioned.page.getByRole('button', { name: 'Café', exact: true })).toBeDisabled();
 
@@ -160,6 +162,15 @@ test('a Flash with a poll, a question and a mention: answered, read by name, men
     await expect(other.getByRole('group', { name: `Té o café ${tag}` })).toBeVisible();
     await expect(other.getByRole('link', { name: /mencionado/ })).toHaveCount(0);
     await expect(other.getByText(new RegExp(`@?${friend.user.nickname}`))).toHaveCount(0);
+    const asked = other.getByRole('group', { name: `Pregúntame ${tag}` });
+    await asked.getByRole('button', { name: 'Responder', exact: true }).click();
+    // The open box is the same group, drawn upright on the screen.
+    const box = other.getByRole('group', { name: `Pregúntame ${tag}` });
+    await box.getByLabel(/Tu respuesta a/).fill(`Una respuesta ${tag}`);
+    await box.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(box.getByText('Respuesta enviada')).toBeVisible();
+
+    // What the API sent this viewer (read once the page has done its own view and the answer).
     const api = await request.post(`${API_URL}/swipe/flashes/${flashId}/view`, {
       headers: bearer(viewer.token),
       data: { ackListed: true },
@@ -167,18 +178,18 @@ test('a Flash with a poll, a question and a mention: answered, read by name, men
     const sent = (await api.json()) as { stickers: Array<{ type: string }> };
     expect(sent.stickers.map((sticker) => sticker.type).sort()).toEqual(['POLL', 'QUESTION']);
 
-    await other.getByRole('button', { name: 'Responder', exact: true }).click();
-    await other.getByLabel(/Tu respuesta a/).fill(`Una respuesta ${tag}`);
-    await other.getByRole('button', { name: 'Enviar', exact: true }).click();
-    await expect(other.getByText('Respuesta enviada')).toBeVisible();
-
     // --- The author reads who answered, by name, in the activity sheet. ------------------------
     await page.goto(`/es/flash/${flashId}`);
     await page.getByRole('button', { name: /^Actividad/ }).click();
     const sheet = page.locator('dialog[data-panel="activity"]');
     await expect(sheet.getByRole('heading', { name: 'Respuestas' })).toBeVisible();
-    await expect(sheet.getByText(`@${friend.user.nickname}`).first()).toBeVisible();
-    await expect(sheet.getByText('Café').first()).toBeVisible();
+    // The friend's own row says what the friend chose.
+    await expect(
+      sheet
+        .getByRole('listitem')
+        .filter({ hasText: `@${friend.user.nickname}` })
+        .filter({ hasText: 'Café' }),
+    ).toBeVisible();
     await expect(sheet.getByText(`Una respuesta ${tag}`)).toBeVisible();
     await expect(sheet.getByText(`@${viewer.user.nickname}`).first()).toBeVisible();
   } finally {

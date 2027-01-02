@@ -15,7 +15,7 @@ export const SLIDER_EMOJI = ['😍', '🔥', '😂', '😮', '❤️', '🥺', '
 
 /** The API refuses control characters and the bidirectional overrides: none is ever kept. */
 // oxlint-disable-next-line no-control-regex
-const INVISIBLE = /[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g;
+const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
 
 /** A line of a sticker as it is kept while typing: one line, nothing invisible, at most `max` code points. */
 export function cleanStickerText(raw: string, max: number): string {
@@ -86,9 +86,6 @@ export function draftProblem(draft: AskingDraft): StickerProblem | null {
   return null;
 }
 
-export const stickerProblem = (sticker: AskingElement): StickerProblem | null =>
-  draftProblem(draftOf(sticker));
-
 /** Where a new sticker lands, so the ones before it are not hidden. */
 export function stickerPlace(
   elements: readonly FlashElement[],
@@ -96,9 +93,9 @@ export function stickerPlace(
 ): Pick<Placement, 'x' | 'y'> {
   if (kind === 'mention') {
     const mentions = elements.filter((element) => element.kind === 'mention').length;
-    return { x: 0.5, y: 0.25 + (mentions % MAX_MENTIONS) * 0.08 };
+    return { x: 0.5, y: 0.2 + (mentions % MAX_MENTIONS) * 0.06 };
   }
-  return { x: 0.5, y: 0.5 + (askingCount(elements) % MAX_INTERACTIVE) * 0.12 };
+  return { x: 0.5, y: 0.34 + (askingCount(elements) % MAX_INTERACTIVE) * 0.16 };
 }
 
 /** A UUID for a sticker: the API takes only a real one. */
