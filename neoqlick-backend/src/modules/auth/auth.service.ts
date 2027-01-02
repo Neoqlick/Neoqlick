@@ -195,7 +195,7 @@ export class AuthService {
       // Signed out (logout, password change, or from the sessions list): not a stolen token.
       throw new UnauthorizedException('Session ended');
     }
-    if (session.revokedAt) return this.replay(session, refreshToken);
+    if (session.revokedAt) return this.replay(session, refreshToken, client);
     if (session.expiresAt.getTime() <= Date.now()) {
       throw new UnauthorizedException('Refresh token expired');
     }
@@ -218,18 +218,22 @@ export class AuthService {
       if (!current?.revokedAt || !current.replacedById) {
         throw new UnauthorizedException('Session ended');
       }
-      return this.replay(current, refreshToken);
+      return this.replay(current, refreshToken, client);
     }
     return this.issueTokens(session.user, nextToken, session.familyId);
   }
 
   /**
    * An already-rotated token came back. Within `REFRESH_REPLAY_MS` of its rotation, and while its
-   * replacement has not been used, it gets that same replacement: everybody who holds the old token
-   * ends with one and the same new one, so a copy is still found out at the next rotation. Anything
-   * else is taken for a theft and ends the family.
+   * replacement has not been used, the browser that got it gets that same replacement again: there is
+   * never a second live token, so a copy is found out as soon as the two rotate apart. Anything else
+   * is taken for a theft and ends the family.
    */
-  private async replay(old: SessionWithUser, refreshToken: string): Promise<AuthTokens> {
+  private async replay(
+    old: SessionWithUser,
+    refreshToken: string,
+    client: ClientInfo,
+  ): Promise<AuthTokens> {
     const nextToken = this.successorOf(refreshToken);
     const age = Date.now() - (old.revokedAt?.getTime() ?? 0);
     const next =
@@ -239,7 +243,9 @@ export class AuthService {
     if (next && next.id === old.replacedById) {
       // Signed out, or the account disabled, since the rotation: an end, not a theft.
       if (next.revokedAt && !next.replacedById) throw new UnauthorizedException('Session ended');
-      if (!next.revokedAt && next.user.isActive) {
+      const sameDevice = deviceKey(next.userAgent) === deviceKey(client.userAgent ?? null);
+      if (!next.revokedAt && next.user.isActive && sameDevice) {
+        this.logger.log(`Refresh repeated within a minute for family ${next.familyId}`);
         return this.issueTokens(next.user, nextToken, next.familyId);
       }
     }

@@ -355,6 +355,16 @@ describe('AuthService', () => {
       expect(repository.revokeFamily).not.toHaveBeenCalled();
     });
 
+    it('revokes the whole family when another device brings the old token back', async () => {
+      const { session } = await rotated(5_000, {
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      });
+      await expect(service.refresh('old-token', { userAgent: 'curl/8.5.0' })).rejects.toThrow(
+        'reuse',
+      );
+      expect(repository.revokeFamily).toHaveBeenCalledWith(session.familyId);
+    });
+
     it('gives the loser of a race the replacement of the winner', async () => {
       const { first, session, old, replacement } = await rotated(0);
       repository.rotateSession.mockResolvedValue(false);

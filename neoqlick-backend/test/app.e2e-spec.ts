@@ -241,18 +241,16 @@ describe('Neoqlick API (e2e)', () => {
       .send({ email: clientEmail, password: 'client-password-1234' })
       .expect(401);
 
-    const refreshed = await request(server)
-      .post('/v1/auth/refresh')
-      .send({ refreshToken: login.body.refreshToken })
-      .expect(200);
+    // Two tabs renew at once, and a third a moment later: one replacement for all.
+    const renew = () =>
+      request(server)
+        .post('/v1/auth/refresh')
+        .send({ refreshToken: login.body.refreshToken })
+        .expect(200);
+    const [refreshed, other] = await Promise.all([renew(), renew()]);
     expect(refreshed.body.refreshToken).not.toBe(login.body.refreshToken);
-
-    // Two tabs renew at once: the same token again, at once, gets the same replacement.
-    const again = await request(server)
-      .post('/v1/auth/refresh')
-      .send({ refreshToken: login.body.refreshToken })
-      .expect(200);
-    expect(again.body.refreshToken).toBe(refreshed.body.refreshToken);
+    expect(other.body.refreshToken).toBe(refreshed.body.refreshToken);
+    expect((await renew()).body.refreshToken).toBe(refreshed.body.refreshToken);
 
     // Later, the rotated token revokes the whole family, including the new token.
     await prisma.session.update({
