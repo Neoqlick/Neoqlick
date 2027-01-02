@@ -148,6 +148,8 @@ test('answering on the call page itself (a push opened it) goes on with the call
     await expect(calleePage.getByText('Conectando…')).toBeVisible();
     await calleePage.waitForTimeout(3_000);
     await expect(calleePage.getByText('La llamada ha terminado.')).toHaveCount(0);
+    // Still connecting after the settle time: it was neither ended nor given up on.
+    await expect(calleePage.getByText('Conectando…')).toBeVisible();
     await expect(callerPage.getByText('La llamada ha terminado.')).toHaveCount(0);
   } finally {
     await deleteNeoqlickUser(request, ana);
