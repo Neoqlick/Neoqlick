@@ -17,6 +17,7 @@ import {
   mergeCards,
   photoKeyStep,
   restoreCard,
+  returnCard,
   sameCard,
   stepPhoto,
   TAP_SLOP,
@@ -222,12 +223,12 @@ export function SwipeDeck({
           return;
         }
         if (!result.ok) {
-          // Nothing was recorded (a throttle, the network): the card comes back, as it was, to be
-          // voted on again, and the person is told.
+          // Nothing was recorded (a throttle, the network): the card comes back behind
+          // the one in front, to be voted on again, and the person is told.
           setCanUndo(false);
           for (const other of cardPhotoIds(voted)) seen.current.delete(other);
           setExhausted(false);
-          setCards((current) => restoreCard(current, voted));
+          setCards((current) => returnCard(current, voted));
           setNotice(t(result.throttled ? 'waitAMinute' : 'voteError'));
           return;
         }
