@@ -340,6 +340,11 @@ export interface MatchView {
   unread: number;
   /** Present while the 48-hour safety advice banner applies (matches created from Now). */
   safetyUntil: string | null;
+  /**
+   * Both people have written here, so a video call may start from it. Only the caller's side: it
+   * says nothing of the other person's switch, so it never tells why a call is not answered.
+   */
+  canCall: boolean;
   createdAt: string;
 }
 
@@ -1290,10 +1295,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
     const partners = matches.map((match) => (match.userAId === userId ? match.userB : match.userA));
     const partnerIds = partners.map((partner) => partner.id);
-    const [photos, albums, lives] = await Promise.all([
+    const [photos, albums, lives, written] = await Promise.all([
       this.repository.firstLivePhotos(partnerIds),
       this.repository.albumCounts(partnerIds),
       this.liveService.liveIdsFor(userId, partnerIds, now),
+      this.repository.bothWrote(matches.map((match) => match.id)),
     ]);
     return Promise.all(
       matches.map(async (match, index): Promise<MatchView> => {
@@ -1323,6 +1329,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           unread: await this.repository.countMessagesFrom(match.id, partner.id, readAt),
           safetyUntil:
             match.safetyUntil && match.safetyUntil > now ? match.safetyUntil.toISOString() : null,
+          canCall: written.has(match.id),
           createdAt: match.createdAt.toISOString(),
         };
       }),
