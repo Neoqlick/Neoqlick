@@ -40,6 +40,7 @@ import {
   type VoteDone,
 } from './swipe-vote.rules.js';
 import { CARD_PHOTOS, PASS_RETURNS_MS, SWIPE_TERMS_VERSION } from './swipe.schemas.js';
+import { photoFiles } from './swipe-photo.rules.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -221,7 +222,10 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   findPhotoByRef(ref: string): Promise<SwipePhoto | null> {
-    return this.prisma.swipePhoto.findUnique({ where: { ref } });
+    // A video still in processing, or failed, is nobody's to report: a request about it matches nothing.
+    return this.prisma.swipePhoto.findFirst({
+      where: { ref, status: { notIn: ['PROCESSING', 'FAILED'] } },
+    });
   }
 
   /** The owner's photos; one they deleted and the team keeps is not theirs to see. */
@@ -277,14 +281,14 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   /**
-   * Every storage key still in use (photos and verification photos). A rejected photo has no file:
+   * Every storage key still in use (photos, the covers of videos, and verification photos). A rejected photo has no file:
    * one it still has (its removal failed after the commit) is an orphan like any other.
    */
   async storageKeys(): Promise<Set<string>> {
     const [photos, profiles] = await Promise.all([
       this.prisma.swipePhoto.findMany({
         where: { status: { not: 'REJECTED' } },
-        select: { storageKey: true },
+        select: { storageKey: true, posterKey: true },
       }),
       this.prisma.swipeProfile.findMany({
         where: { verificationKey: { not: null } },
@@ -292,7 +296,7 @@ export class SwipeRepository implements AdultAppStore {
       }),
     ]);
     return new Set([
-      ...photos.map((photo) => photo.storageKey),
+      ...photos.flatMap((photo) => photoFiles(photo)),
       ...profiles.map((profile) => profile.verificationKey as string),
     ]);
   }

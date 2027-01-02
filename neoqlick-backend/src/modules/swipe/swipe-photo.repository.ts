@@ -23,6 +23,7 @@ import {
   isSameImage,
   KEPT_REJECT_REASON,
   REFUSED_PENDING_REASON,
+  photoFiles,
 } from './swipe-photo.rules.js';
 import { HIDE_AT_ONCE, SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
@@ -50,8 +51,8 @@ export type CaseOutcome =
   | { kind: 'remove'; reason: string; blockReason: SwipeReportReason | null };
 
 export type UploadResult =
-  /** `removedKey`: the file of the photo this one replaced, to remove after the commit (null: it is kept for the team). */
-  | { kind: 'done'; photo: SwipePhoto; removedKey: string | null }
+  /** `removedKeys`: the files of the photo this one replaced, to remove after the commit (none: it is kept for the team). */
+  | { kind: 'done'; photo: SwipePhoto; removedKeys: string[] }
   | { kind: 'not-allowed'; profile: SwipeProfile | null }
   | { kind: 'blocked' }
   | { kind: 'image' }
@@ -63,7 +64,9 @@ export type UploadResult =
 export type MoveResult =
   { kind: 'done'; photo: SwipePhoto } | { kind: 'gone' } | { kind: 'highlight-not-allowed' };
 
-export type DeleteResult = { kind: 'gone' } | { kind: 'kept' } | { kind: 'deleted'; key: string };
+/** `keys`: the files to remove after the commit (a video has its MP4 and its cover; a row still in processing, none). */
+export type DeleteResult =
+  { kind: 'gone' } | { kind: 'kept' } | { kind: 'deleted'; keys: string[] };
 
 export type PublishResult = 'published' | 'changed' | 'case' | 'deleted' | 'gone';
 
@@ -75,6 +78,11 @@ export interface PendingSettled {
   storageKeys: string[];
   /** The owners of the rows it rejected (to tell). */
   rejectedOwners: string[];
+}
+
+/** A video that is not converted yet, or could not be: no case, no decision and no hide can reach it. */
+function notReady(photo: Pick<SwipePhoto, 'status'>): boolean {
+  return photo.status === 'PROCESSING' || photo.status === 'FAILED';
 }
 
 /** The owner's account rows and profile, then the photo: the standard lock order. */
@@ -93,15 +101,16 @@ async function lockPhoto(tx: Db, photoId: string, ownerId: string): Promise<Swip
 
 /**
  * The owner's deletion of one of their locked photos: a PENDING or LIVE one with no open case goes
- * at once (its file's key is returned, to remove after the commit); one that is HIDDEN or REJECTED,
- * or has an open case, is kept for the team (null) and taken away from everybody else.
+ * at once (its files' keys are returned, to remove after the commit), and so does one still in
+ * processing or failed; one that is HIDDEN or REJECTED, or has an open case, is kept for the team
+ * (null) and taken away from everybody else.
  */
-async function dropOwnPhoto(tx: Db, photo: SwipePhoto, now: Date): Promise<string | null> {
+async function dropOwnPhoto(tx: Db, photo: SwipePhoto, now: Date): Promise<string[] | null> {
   const keep =
     photo.status === 'HIDDEN' || photo.status === 'REJECTED' || (await hasOpenCase(tx, [photo.id]));
   if (!keep) {
     await tx.swipePhoto.delete({ where: { id: photo.id } });
-    return photo.storageKey;
+    return photoFiles(photo);
   }
   await tx.swipePhoto.update({
     where: { id: photo.id },
@@ -178,14 +187,18 @@ async function hideForCase(tx: Db, photo: SwipePhoto, withCopies: boolean): Prom
   await tx.swipePhoto.updateMany({ where: { id: { in: ids } }, data: { status: 'HIDDEN' } });
 }
 
-/** Rejects a photo for good; its file is the caller's to delete once the transaction commits. */
+/**
+ * Rejects a photo for good; its files are the caller's to delete once the transaction commits
+ * (none when it was already rejected, or is a video that is not ready: nothing is decided about it).
+ */
 async function rejectRow(
   tx: Db,
   photo: SwipePhoto,
   reason: string,
   byId: string | null,
   now: Date,
-): Promise<string | null> {
+): Promise<string[]> {
+  if (notReady(photo)) return [];
   if (photo.status === 'REJECTED') {
     // The job ended its file already: a person's decision makes the row one that stays.
     if (byId && photo.rejectReason === KEPT_REJECT_REASON) {
@@ -194,7 +207,7 @@ async function rejectRow(
         data: { rejectReason: reason, reviewedById: byId, reviewedAt: now },
       });
     }
-    return null;
+    return [];
   }
   await tx.swipePhoto.update({
     where: { id: photo.id },
@@ -204,7 +217,7 @@ async function rejectRow(
       ...(byId ? { reviewedById: byId, reviewedAt: now } : {}),
     },
   });
-  return photo.storageKey;
+  return photoFiles(photo);
 }
 
 /**
@@ -244,7 +257,7 @@ async function restore(
     if ((!kept30 && !comesBack) || (await heldByCase(tx, one))) continue;
     if (one.deletedAt) {
       await tx.swipePhoto.delete({ where: { id: one.id } });
-      settled.storageKeys.push(one.storageKey);
+      settled.storageKeys.push(...photoFiles(one));
     } else {
       await tx.swipePhoto.update({ where: { id: one.id }, data: { status: 'LIVE' } });
     }
@@ -332,9 +345,9 @@ async function settle(
   if (outcome.kind === 'remove' || photo.deletedAt) {
     // Removed by the decision, or deleted by its owner while a decision was waiting: it goes.
     const reason = outcome.kind === 'remove' ? outcome.reason : 'Deleted by its owner';
-    const key = await rejectRow(tx, photo, reason, byId, now);
-    if (key) {
-      settled.storageKeys.push(key);
+    const files = await rejectRow(tx, photo, reason, byId, now);
+    if (files.length > 0) {
+      settled.storageKeys.push(...files);
       settled.rejected = outcome.kind === 'remove';
     }
     if (blockReason) {
@@ -440,8 +453,8 @@ export class SwipePhotoRepository {
           highlight: old?.highlight ?? false,
         },
       });
-      const removedKey = old ? await dropOwnPhoto(tx, old, now) : null;
-      return { kind: 'done', photo, removedKey };
+      const removedKeys = old ? await dropOwnPhoto(tx, old, now) : null;
+      return { kind: 'done', photo, removedKeys: removedKeys ?? [] };
     });
   }
 
@@ -487,8 +500,8 @@ export class SwipePhotoRepository {
             return { kind: 'hidden' as const };
           }
           if (await refusedImage(tx, ownerId, photo.hash)) {
-            const key = await rejectRow(tx, photo, REFUSED_PENDING_REASON, null, now);
-            return { kind: 'rejected' as const, key };
+            const files = await rejectRow(tx, photo, REFUSED_PENDING_REASON, null, now);
+            return { kind: 'rejected' as const, files };
           }
           await tx.swipePhoto.updateMany({
             where: { id, status: 'PENDING' },
@@ -499,7 +512,7 @@ export class SwipePhotoRepository {
         if (outcome?.kind === 'live') result.live += 1;
         if (outcome?.kind === 'hidden') result.hidden += 1;
         if (outcome?.kind === 'rejected') {
-          if (outcome.key) result.storageKeys.push(outcome.key);
+          result.storageKeys.push(...outcome.files);
           result.rejectedOwners.push(ownerId);
         }
       } catch (error) {
@@ -554,8 +567,8 @@ export class SwipePhotoRepository {
       if (!(await lockOwner(tx, ownerId))) return { kind: 'gone' };
       const photo = await lockPhoto(tx, photoId, ownerId);
       if (!photo || photo.deletedAt) return { kind: 'gone' };
-      const key = await dropOwnPhoto(tx, photo, now);
-      return key === null ? { kind: 'kept' } : { kind: 'deleted', key };
+      const keys = await dropOwnPhoto(tx, photo, now);
+      return keys === null ? { kind: 'kept' } : { kind: 'deleted', keys };
     });
   }
 
@@ -573,13 +586,13 @@ export class SwipePhotoRepository {
     const keys: string[] = [];
     for (const { id, ownerId } of due) {
       try {
-        const key = await this.prisma.$transaction(async (tx) => {
-          if (!(await lockOwner(tx, ownerId))) return null;
+        const files = await this.prisma.$transaction(async (tx) => {
+          if (!(await lockOwner(tx, ownerId))) return [];
           const photo = await lockPhoto(tx, id, ownerId);
-          if (!photo?.deletedAt || photo.deletedAt > before) return null;
+          if (!photo?.deletedAt || photo.deletedAt > before) return [];
           return rejectRow(tx, photo, KEPT_REJECT_REASON, null, now);
         });
-        if (key) keys.push(key);
+        keys.push(...files);
       } catch (error) {
         // One row that fails never stops the others: the next run takes it again.
         this.logger.error(`Swipe kept photo ${id} not ended: ${String(error)}`);
@@ -715,7 +728,7 @@ export class SwipePhotoRepository {
     return this.prisma.$transaction(async (tx) => {
       if (!(await lockOwner(tx, found.ownerId))) return gone;
       const photo = await lockPhoto(tx, photoId, found.ownerId);
-      return photo ? work(tx, photo) : gone;
+      return photo && !notReady(photo) ? work(tx, photo) : gone;
     });
   }
 
@@ -792,9 +805,9 @@ export class SwipePhotoRepository {
     return this.underLock<Settled | null>(photoId, null, async (tx, photo) => {
       const settled: Settled = { storageKeys: [], rejected: false, blockedHash: null };
       const block = blockReason ?? (await graveReason(tx, photo.id));
-      const key = await rejectRow(tx, photo, reason, byId, now);
-      if (key) {
-        settled.storageKeys.push(key);
+      const files = await rejectRow(tx, photo, reason, byId, now);
+      if (files.length > 0) {
+        settled.storageKeys.push(...files);
         settled.rejected = true;
       }
       if (block) {

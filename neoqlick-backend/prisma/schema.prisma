@@ -625,6 +625,16 @@ enum SwipePhotoStatus {
   REJECTED
   /// Taken down after a report or a removal request, or by the team.
   HIDDEN
+  /// A video received and waiting to be converted: only its owner sees it, and it has no file yet.
+  PROCESSING
+  /// A video that could not be converted: its owner is told why, and the row goes after 24 hours.
+  FAILED
+}
+
+/// What a photo or Flash row holds: a picture, or a video (its MP4 is `storageKey`, its cover `posterKey`).
+enum SwipeMediaKind {
+  PHOTO
+  VIDEO
 }
 
 enum SwipeReportReason {
@@ -730,12 +740,24 @@ model SwipePhoto {
   /// Short public reference shown on the card, for reports and removal requests.
   ref          String           @unique @db.VarChar(12)
   ownerId      String           @map("owner_id") @db.Uuid
-  storageKey   String           @unique @map("storage_key")
+  /// The file: a WebP, or a video's MP4. Null only while a video is PROCESSING or FAILED (a check says so).
+  storageKey   String?          @unique @map("storage_key")
   width        Int
   height       Int
   /// Perceptual hash (dHash, 16 hex digits): re-uploads of a removed image are refused.
   hash         String           @db.VarChar(16)
   status       SwipePhotoStatus @default(LIVE)
+  kind         SwipeMediaKind   @default(PHOTO)
+  /// A video's cover (a WebP); null for a photo.
+  posterKey    String?          @unique @map("poster_key")
+  durationSeconds Int?          @map("duration_seconds")
+  hasAudio     Boolean          @default(false) @map("has_audio")
+  /// Why a video is FAILED: unreadable, busy or interrupted.
+  failure      String?          @db.VarChar(20)
+  /// The MP4 and its cover together; while PROCESSING, what the disk limit reserves for it.
+  sizeBytes    Int?             @map("size_bytes")
+  /// How many times a conversion of this row was started.
+  attempts     Int              @default(0) @db.SmallInt
   rejectReason String?          @map("reject_reason")
   likes        Int              @default(0)
   /// The stored file carries the old burnt-in watermark (nickname · ref · swipe.neoqlick.com). New photos write false.
@@ -762,6 +784,7 @@ model SwipePhoto {
 
   @@index([status, createdAt])
   @@index([ownerId, createdAt])
+  @@index([kind, status])
   @@map("swipe_photos")
 }
 
@@ -992,12 +1015,23 @@ model SwipeFlash {
   /// `F` and 9 characters: 10 long, so it never equals a photo's 8.
   ref           String                 @unique @db.VarChar(12)
   ownerId       String                 @map("owner_id") @db.Uuid
-  /// Null once the file is deleted.
+  /// Null once the file is deleted, and while a video is PROCESSING or FAILED.
   storageKey    String?                @unique @map("storage_key")
   width         Int
   height        Int
   /// dHash of the clean image, kept for the row's 30 days.
   hash          String                 @db.VarChar(16)
+  kind          SwipeMediaKind         @default(PHOTO)
+  /// A video's cover (a WebP); null for a photo.
+  posterKey     String?                @unique @map("poster_key")
+  durationSeconds Int?                 @map("duration_seconds")
+  hasAudio      Boolean                @default(false) @map("has_audio")
+  /// Why a video is FAILED: unreadable, busy or interrupted.
+  failure       String?                @db.VarChar(20)
+  /// The MP4 and its cover together; while PROCESSING, what the disk limit reserves for it.
+  sizeBytes     Int?                   @map("size_bytes")
+  /// How many times a conversion of this row was started.
+  attempts      Int                    @default(0) @db.SmallInt
   viewMode      SwipeFlashViewMode     @map("view_mode")
   audience      SwipeFlashAudience
   status        SwipeFlashStatus       @default(LIVE)
@@ -1193,6 +1227,10 @@ enum SwipeFlashStatus {
   HIDDEN
   REMOVED
   HELD
+  /// A video received and waiting to be converted: only its author sees it.
+  PROCESSING
+  /// A video that could not be converted: its author is told why, and the row goes after 24 hours.
+  FAILED
 }
 
 enum SwipeFlashHiddenCause {
@@ -1639,6 +1677,10 @@ model SwipeHeldCase {
   kind           SwipeHeldCaseKind
   flashRef       String?                @map("flash_ref") @db.VarChar(12)
   storageKey     String?                @map("storage_key")
+  mediaKind      SwipeMediaKind         @default(PHOTO) @map("media_kind")
+  /// A held video's cover.
+  posterKey      String?                @map("poster_key")
+  sizeBytes      Int?                   @map("size_bytes")
   hash           String?                @db.VarChar(16)
   category       SwipeReportReason
   reports        Json

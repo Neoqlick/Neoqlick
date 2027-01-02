@@ -61,7 +61,9 @@ export const FAILED_ROW_ASIDE_MS = HOUR_MS;
 /** Stray files one run of the orphan sweep deletes at most. */
 export const ORPHAN_MAX_PER_RUN = 1000;
 
-export type FlashStatus = 'LIVE' | 'EXPIRED' | 'HIDDEN' | 'REMOVED' | 'HELD';
+/** `PROCESSING` and `FAILED` are a video that is not converted yet, or could not be: the rules below leave them alone. */
+export type FlashStatus =
+  'LIVE' | 'EXPIRED' | 'HIDDEN' | 'REMOVED' | 'HELD' | 'PROCESSING' | 'FAILED';
 export type FlashHiddenCause = 'REPORT' | 'TAKEDOWN' | 'TEAM' | 'SUSPENSION';
 export type FlashEndReason = 'TIME' | 'AUTHOR' | 'TEAM' | 'STANDING';
 

@@ -404,7 +404,10 @@ export class SwipeFlashModRepository {
   }
 
   findFlashByRef(ref: string) {
-    return this.prisma.swipeFlash.findUnique({ where: { ref } });
+    // A video still in processing, or failed, is nobody's to report: a request about it matches nothing.
+    return this.prisma.swipeFlash.findFirst({
+      where: { ref, status: { notIn: ['PROCESSING', 'FAILED'] } },
+    });
   }
 
   // ---- Member report & anonymous takedown ---------------------------------------------------
@@ -912,7 +915,10 @@ export class SwipeFlashModRepository {
       const { flash, otherFlashes, photos } = includeGroup
         ? await lockOwnerGroup(tx, found.ownerId, flashId, true)
         : { flash: await lockFlash(tx, flashId), otherFlashes: [], photos: [] };
-      if (!flash) return { ok: false, code: 'NOT_FOUND', message: 'Flash not found' };
+      // A video still in processing, or failed, is nobody's to decide about: no one else can see it.
+      if (!flash || flash.status === 'PROCESSING' || flash.status === 'FAILED') {
+        return { ok: false, code: 'NOT_FOUND', message: 'Flash not found' };
+      }
       return work(tx, flash, otherFlashes, photos);
     });
   }

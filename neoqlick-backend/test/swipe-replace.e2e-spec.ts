@@ -85,8 +85,8 @@ describe('Swipe: replacing a photo with the old watermark (e2e)', () => {
     const rows = await rowsOf(owner.id);
     expect(rows).toHaveLength(10);
     expect(rows.find((one) => one.id === old.id)).toBeUndefined();
-    expect(await fileOf(old.storageKey)).toBe(false);
-    expect(await fileOf(rows.find((one) => one.id === res.body.id)!.storageKey)).toBe(true);
+    expect(await fileOf(old.storageKey!)).toBe(false);
+    expect(await fileOf(rows.find((one) => one.id === res.body.id)!.storageKey!)).toBe(true);
     // No upload is counted any more.
     expect((await counterOf(owner.id)).uploadsToday).toBe(before.uploadsToday);
   });
@@ -111,7 +111,7 @@ describe('Swipe: replacing a photo with the old watermark (e2e)', () => {
     const res = await post(owner, one, { replaces: old.id });
     expect(res.status).toBe(400);
     expect(await h.prisma.swipePhoto.findUnique({ where: { id: old.id } })).not.toBeNull();
-    expect(await fileOf(old.storageKey)).toBe(true);
+    expect(await fileOf(old.storageKey!)).toBe(true);
     expect((await h.storage.list()).length).toBe(files);
     expect((await counterOf(owner.id)).uploadsToday ?? 0).toBe(0);
   });
@@ -253,7 +253,7 @@ describe('Swipe: replacing a photo with the old watermark (e2e)', () => {
     const rows = await rowsOf(owner.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.id).toBe(results.find((one) => typeof one === 'string'));
-    expect(await fileOf(old.storageKey)).toBe(false);
+    expect(await fileOf(old.storageKey!)).toBe(false);
     expect((await h.storage.list()).length).toBe(before);
     expect((await counterOf(owner.id)).uploadsToday).toBeNull();
   });

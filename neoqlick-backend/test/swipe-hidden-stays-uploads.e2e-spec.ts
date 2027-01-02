@@ -599,7 +599,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
         expect(await h.look(photo.id)).toBeNull();
         expect(await h.prisma.swipeReport.count({ where: { photoId: photo.id } })).toBe(0);
         await h.swipe.cleanupFiles(new Date(Date.now() + 2 * HOUR));
-        expect(await h.storage.size(photo.storageKey)).toBeUndefined();
+        expect(await h.storage.size(photo.storageKey!)).toBeUndefined();
       });
     }
 
