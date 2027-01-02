@@ -1,13 +1,13 @@
 /** Pure rules of Cruising's profile photos and videos. */
 
 /**
- * Photos and videos a member can have at once in each album (PROCESSING, LIVE and HIDDEN count;
- * FAILED doesn't): the public profile and, since, the private album.
+ * What `GET /cruising/media` answers in `limits` while the running website still reads it: a number
+ * nobody reaches, since there is no highest number of photos, videos or uploads. Removed once the
+ * website that ignores `limits` is deployed.
  */
-export const MAX_PHOTOS = 12;
-export const MAX_VIDEOS = 4;
-/** Uploads a member can make a day (deleting one doesn't give it back). */
-export const UPLOADS_PER_DAY = 20;
+export const OLD_WEBSITE_LIMIT = 1_000_000;
+/** Videos waiting for the transcoder, across everyone: past it an upload says the service is busy. */
+export const VIDEO_QUEUE_MAX = 100;
 /** Verification photos a member can send a day. */
 export const VERIFICATIONS_PER_DAY = 5;
 /** Largest photo, and largest video (the request's own limit). */
@@ -24,8 +24,6 @@ export type MediaStatus = 'PROCESSING' | 'LIVE' | 'HIDDEN' | 'FAILED';
 export type VideoContainer = 'mp4' | 'mov' | 'webm';
 /** Why a video FAILED: codes the web turns into words. */
 export type MediaFailure = 'unreadable' | 'too-long' | 'blocked' | 'interrupted';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function startsWith(data: Uint8Array, bytes: number[], offset = 0): boolean {
   return bytes.every((byte, index) => data[offset + index] === byte);
@@ -295,26 +293,6 @@ export function reorder(ids: readonly string[], id: string, index: number): stri
   const rest = ids.filter((other) => other !== id);
   const to = Math.max(0, Math.min(index, rest.length));
   return [...rest.slice(0, to), id, ...rest.slice(to)];
-}
-
-/**
- * A daily allowance counted from the first use of the day: the new count and window start when one
- * more is allowed, or null when `limit` is reached. A window older than a day starts again.
- */
-export function useDailyAllowance(
-  count: number,
-  since: Date | null,
-  limit: number,
-  now: Date,
-): { count: number; since: Date } | null {
-  if (!since || now.getTime() - since.getTime() >= DAY_MS) return { count: 1, since: now };
-  if (count >= limit) return null;
-  return { count: count + 1, since };
-}
-
-/** Whether there is room for another item of `kind`, given the active ones of the same album. */
-export function hasRoom(kind: MediaKind, activePhotos: number, activeVideos: number): boolean {
-  return kind === 'PHOTO' ? activePhotos < MAX_PHOTOS : activeVideos < MAX_VIDEOS;
 }
 
 const REF = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;

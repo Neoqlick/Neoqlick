@@ -69,7 +69,6 @@ async function setup() {
   vi.spyOn(storage, 'diskLow').mockResolvedValue(false);
   const created: Record<string, unknown>[] = [];
   const media = {
-    countActive: vi.fn().mockResolvedValue({ photos: 0, videos: 0 }),
     nextPosition: vi.fn().mockResolvedValue(0),
     refTaken: vi.fn().mockResolvedValue(false),
     blockedHashes: vi.fn().mockResolvedValue([]),
@@ -228,22 +227,44 @@ describe('CruisingMediaService', () => {
       expect(await t.workFiles()).toEqual([]);
     });
 
-    it('refuse while the disk is low (HTTP 507), past the limits (HTTP 409) and past 20 a day (HTTP 429)', async () => {
+    it('refuse while the disk is low (HTTP 507) and nothing else about how many', async () => {
       vi.spyOn(t.storage, 'diskLow').mockResolvedValueOnce(true);
       expect(
         await status(t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW)),
       ).toBe(507);
-      t.media.countActive.mockResolvedValueOnce({ photos: 12, videos: 0 });
-      expect(
-        await status(t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW)),
-      ).toBe(409);
-      t.media.countActive.mockResolvedValueOnce({ photos: 0, videos: 4 });
-      expect(await status(t.service.upload(ME, await t.received(mp4Head), 'true', NOW))).toBe(409);
-      t.repo.findProfile.mockResolvedValue(profile({ uploads: 20, uploadsSince: NOW }));
-      expect(
-        await status(t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW)),
-      ).toBe(429);
       expect(await t.workFiles()).toEqual([]);
+    });
+
+    it('take a photo past the old 12 photos and 20 uploads a day', async () => {
+      // The profile still says it uploaded 20 today: nothing reads it any more.
+      t.repo.findProfile.mockResolvedValue(profile({ uploads: 20, uploadsSince: NOW }));
+      for (let index = 0; index < 3; index += 1) {
+        await expect(
+          t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW),
+        ).resolves.toMatchObject({ status: 'LIVE' });
+      }
+      expect(t.media.createMedia).toHaveBeenCalledTimes(3);
+      expect(t.repo.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('say a video waits its turn, with 503, only when the whole queue is long', async () => {
+      const queue = (t.service as unknown as { queue: string[] }).queue;
+      queue.push(...Array.from({ length: 100 }, (_, index) => `queued-${index}`));
+      expect(await status(t.service.upload(ME, await t.received(mp4Head), 'true', NOW))).toBe(503);
+      // A photo does not wait for the transcoder.
+      await expect(
+        t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW),
+      ).resolves.toMatchObject({ kind: 'PHOTO' });
+      expect(await t.workFiles()).toEqual([]);
+      queue.length = 0;
+    });
+
+    it('keeps a number in `limits` that nobody reaches, for the website that still reads it', async () => {
+      t.media.mediaOf.mockResolvedValue([]);
+      const view = await t.service.myMedia(ME);
+      expect(view.limits.photos).toBeGreaterThanOrEqual(1_000_000);
+      expect(view.limits.videos).toBeGreaterThanOrEqual(1_000_000);
+      expect(view.limits.perDay).toBeGreaterThanOrEqual(1_000_000);
     });
 
     it('refuse what is neither a photo nor a video (HTTP 400)', async () => {
@@ -271,10 +292,10 @@ describe('CruisingMediaService', () => {
       expect(t.media.createMedia).toHaveBeenCalledWith(
         expect.not.objectContaining({ watermarked: true }),
       );
-      expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { uploads: 1, uploadsSince: NOW });
+      expect(t.repo.updateProfile).not.toHaveBeenCalled();
     });
 
-    it('go into the private album with its own limits', async () => {
+    it('go into the private album', async () => {
       const view = await t.service.upload(
         ME,
         await t.received(await png('#a00')),
@@ -283,13 +304,6 @@ describe('CruisingMediaService', () => {
         'PRIVATE',
       );
       expect(view).toMatchObject({ album: 'PRIVATE', cover: false });
-      expect(t.media.countActive).toHaveBeenCalledWith(ME, 'PRIVATE');
-      t.media.countActive.mockResolvedValueOnce({ photos: 12, videos: 0 });
-      expect(
-        await status(
-          t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW, 'PRIVATE'),
-        ),
-      ).toBe(409);
     });
 
     it('refuse an image removed before (blocked hash)', async () => {
@@ -319,9 +333,8 @@ describe('CruisingMediaService', () => {
     const upload = async () =>
       t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW, 'PUBLIC', OLD);
 
-    it('takes the old place with every slot full, and removes the old file', async () => {
+    it('takes the old place and removes the old file', async () => {
       t.media.findMedia.mockResolvedValue(old());
-      t.media.countActive.mockResolvedValue({ photos: 12, videos: 4 });
       t.media.replaceMedia.mockImplementation((_id: string, _owner: string, data) =>
         replaced(data),
       );
@@ -334,10 +347,7 @@ describe('CruisingMediaService', () => {
         expect.not.objectContaining({ watermarked: true }),
       );
       expect(t.media.createMedia).not.toHaveBeenCalled();
-      expect(t.media.countActive).not.toHaveBeenCalled();
       expect(remove).toHaveBeenCalledWith('old.webp');
-      // It counts as one upload of the day.
-      expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { uploads: 1, uploadsSince: NOW });
     });
 
     it.each([
@@ -515,7 +525,7 @@ describe('CruisingMediaService', () => {
       owner,
     });
 
-    it('moves an item into the other album when it has room; the cover stays public', async () => {
+    it('moves an item into the other album; the cover stays public', async () => {
       t.media.findMedia.mockResolvedValue({ ...item('PUBLIC'), ownerId: ME });
       await t.service.updateMedia(ME, MEDIA_ID, { album: 'PRIVATE' });
       expect(t.media.updateMedia).toHaveBeenCalledWith(MEDIA_ID, {
@@ -525,8 +535,9 @@ describe('CruisingMediaService', () => {
       await expect(
         t.service.updateMedia(ME, MEDIA_ID, { album: 'PRIVATE', cover: true }),
       ).rejects.toMatchObject({ status: 409 });
-      t.media.countActive.mockResolvedValueOnce({ photos: 12, videos: 0 });
-      expect(await status(t.service.updateMedia(ME, MEDIA_ID, { album: 'PRIVATE' }))).toBe(409);
+      // No count of what the other album holds.
+      await t.service.updateMedia(ME, MEDIA_ID, { album: 'PRIVATE' });
+      expect(t.media.updateMedia).toHaveBeenCalledTimes(2);
     });
 
     it('lets only grantees, the owner and the team see a private item', async () => {

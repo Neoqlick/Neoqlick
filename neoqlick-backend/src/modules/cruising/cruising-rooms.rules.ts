@@ -3,9 +3,8 @@ import { sharesContact } from '../swipe/swipe-chat-guard.js';
 
 /** Longest room message. */
 export const ROOM_MESSAGE_MAX = 500;
-/** Messages a member can post a minute, and a day (across rooms). */
+/** Messages a member can post a minute (across rooms): a brake on scripts, not a daily allowance. */
 export const ROOM_PER_MINUTE = 10;
-export const ROOM_PER_DAY = 200;
 /** Messages a room shows at once. */
 export const ROOM_PAGE = 100;
 /** Messages are deleted once they are this old. */
@@ -91,9 +90,9 @@ export function roomPostingBlock(poster: RoomPoster, now: Date): RoomPostingBloc
   return null;
 }
 
-/** Whether another message fits the rates, given those I posted in the last minute and day. */
-export function roomRateAllows(lastMinute: number, lastDay: number): boolean {
-  return lastMinute < ROOM_PER_MINUTE && lastDay < ROOM_PER_DAY;
+/** Whether another message fits the rate, given those I posted in the last minute. */
+export function roomRateAllows(lastMinute: number): boolean {
+  return lastMinute < ROOM_PER_MINUTE;
 }
 
 export interface RoomListEntry {

@@ -17,6 +17,7 @@ import { MailService } from '../mail/mail.service.js';
 import { sharesContact } from '../swipe/swipe-chat-guard.js';
 import {
   CruisingCommunityRepository,
+  type AttendanceFacts,
   type MeetupRow,
   type MeetupScope,
 } from './cruising-community.repository.js';
@@ -25,9 +26,7 @@ import {
   confirmedExpiry,
   formatDay,
   goneEnds,
-  MAX_UPCOMING_TRIPS,
   MEETUP_KEEP_MS,
-  MEETUPS_PER_WEEK,
   meetupEnd,
   meetupIsOver,
   meetupTimeProblem,
@@ -40,7 +39,6 @@ import {
   tripsOverBefore,
   utcDay,
   VISITORS_WINDOW_DAYS,
-  WEEK_MS,
   type SafetyKind,
 } from './cruising-community.rules.js';
 import {
@@ -55,7 +53,7 @@ import { cruisingNoticeEmail } from './cruising-emails.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
 import { CruisingPushService } from './cruising-push.service.js';
 import { cruisingKindPush, hasCruisingPush } from './cruising-push-state.js';
-import { isSuspended, type Bbox } from './cruising.rules.js';
+import { isSuspended, pageCursor, parsePageCursor, type Bbox } from './cruising.rules.js';
 import { CruisingRepository } from './cruising.repository.js';
 import { MAX_ACTIVE_IN_BOX, MAX_SPOTS_IN_CITY } from './cruising.schemas.js';
 import { spotSummary, type CruisingSpotSummary } from './cruising.service.js';
@@ -69,6 +67,11 @@ const CLEANUP_EVERY_MS = 60 * 60 * 1000;
 const TRIP_SPOTS = 5;
 /** The meetups a trip card shows. */
 const TRIP_MEETUPS = 10;
+/** Trips, and people going to a meetup, one page of a list holds. */
+const TRIPS_PAGE = 20;
+const ATTENDEES_PAGE = 100;
+/** What a meetup shows of the people going without asking for a page. */
+const NO_FACTS: AttendanceFacts = { hidden: 0, mine: null };
 
 /** A member as lists name them. */
 type ProfileBits = {
@@ -255,18 +258,24 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
 
   // ---- Meetups ---------------------------------------------------------------------
 
+  /**
+   * A meetup as `viewerId` sees it. The counts (`going`, `full`, `attending`) come from the whole
+   * attendance (`facts`), never from the attendees embedded here, which are only the first
+   * `EMBEDDED_ATTENDEES` to join: the rest is `attendees(meetupId, after)`.
+   */
   private meetupView(
     row: MeetupRow,
     viewerId: string,
     hidden: ReadonlySet<string>,
     now: Date,
+    facts: AttendanceFacts = NO_FACTS,
   ): CruisingMeetupView {
     const visible = row.attendees.filter(
       (attendee) =>
         attendee.userId === viewerId ||
         (!hidden.has(attendee.userId) && !isSuspended(attendee.user.cruisingProfile, now)),
     );
-    const mine = row.attendees.find((attendee) => attendee.userId === viewerId);
+    const total = row._count.attendees;
     const host = row.host.cruisingProfile;
     return {
       id: row.id,
@@ -283,10 +292,10 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
       title: row.title,
       description: row.description,
       capacity: row.capacity,
-      going: visible.length,
-      full: row.capacity !== null && row.attendees.length >= row.capacity,
+      going: Math.max(0, total - facts.hidden),
+      full: row.capacity !== null && total >= row.capacity,
       mine: row.hostId === viewerId,
-      attending: mine ? { anonymous: mine.anonymous } : null,
+      attending: facts.mine,
       host: {
         nickname: host?.nickname ?? '—',
         verified: host?.user.adultVerification?.status === 'APPROVED',
@@ -333,22 +342,29 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     else if (query.countryCode) {
       scope = { countryCode: query.countryCode, citySlug: query.citySlug };
     } else {
-      const [favorites, tripCountries] = await Promise.all([
-        this.community.favoriteSpotIds(userId),
-        this.community.tripCountries(userId, utcDay(now)),
-      ]);
+      const tripCountries = await this.community.tripCountries(userId, utcDay(now));
       scope = {
-        spotIds: favorites,
+        favoriteOf: userId,
         countries: [...new Set([...(me.country ? [me.country] : []), ...tripCountries])],
         memberId: userId,
       };
     }
     const rows = await this.community.upcomingMeetups(scope, now, hidden, MAX_MEETUPS_LISTED);
     const hiddenSet = new Set(hidden);
-    return { items: rows.map((row) => this.meetupView(row, userId, hiddenSet, now)) };
+    const facts = await this.community.attendanceFacts(
+      rows.map((row) => row.id),
+      userId,
+      hidden,
+      now,
+    );
+    return {
+      items: rows.map((row) =>
+        this.meetupView(row, userId, hiddenSet, now, facts.get(row.id) ?? NO_FACTS),
+      ),
+    };
   }
 
-  /** Plans a meetup at a LIVE spot (3 a week); the members who saved the spot are told. */
+  /** Plans a meetup at a LIVE spot; the members who saved the spot are told. */
   async createMeetup(
     userId: string,
     input: MeetupInput,
@@ -367,13 +383,6 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     }
     if (problem) throw new BadRequestException('A meetup lasts 1 to 4 hours');
     this.checkText(input.title, input.description);
-    const week = await this.community.countMeetupsSince(userId, new Date(now.getTime() - WEEK_MS));
-    if (week >= MEETUPS_PER_WEEK) {
-      throw new HttpException(
-        `You can plan ${MEETUPS_PER_WEEK} meetups a week`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     const row = await this.community.createMeetup({
       spotId: spot.id,
       hostId: userId,
@@ -386,6 +395,49 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     });
     this.later(() => this.social.alertFavorites(spot.id, userId, now, 'meetup'), 'meetup alerts');
     return this.meetupView(row, userId, new Set(), now);
+  }
+
+  /**
+   * The people going to a meetup who are named (not anonymous, not hidden from me, not
+   * suspended), in the order they joined, a page of `ATTENDEES_PAGE`; `nextCursor` goes back as
+   * `after` for the next one. This is how a meetup with more people than the card embeds stays
+   * reachable.
+   */
+  async attendees(
+    userId: string,
+    meetupId: string,
+    after: string | undefined,
+    now = new Date(),
+  ): Promise<{ items: { nickname: string; verified: boolean }[]; nextCursor: string | null }> {
+    await this.entered(userId);
+    await this.visibleMeetup(userId, meetupId, now);
+    const start = after ? parsePageCursor(after) : undefined;
+    if (start === null) throw new BadRequestException('Invalid page');
+    const hidden = await this.repository.hiddenIds(userId);
+    const found = await this.community.namedAttendees(
+      meetupId,
+      hidden,
+      now,
+      ATTENDEES_PAGE + 1,
+      start,
+    );
+    const rows = found.slice(0, ATTENDEES_PAGE);
+    const last = rows.at(-1);
+    return {
+      items: rows.flatMap((row) => {
+        const profile = row.user.cruisingProfile;
+        return named(profile, now)
+          ? [
+              {
+                nickname: profile.nickname,
+                verified: profile.user.adultVerification?.status === 'APPROVED',
+              },
+            ]
+          : [];
+      }),
+      nextCursor:
+        found.length > ATTENDEES_PAGE && last ? pageCursor(last.createdAt, last.userId) : null,
+    };
   }
 
   /** A meetup I can see: LIVE, at a LIVE spot, its host not hidden from me nor suspended. */
@@ -498,59 +550,96 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
 
   // ---- Trips -----------------------------------------------------------------------
 
-  /** My trips that haven't ended, each with the city's busiest spots and its meetups then. */
-  async trips(userId: string, now = new Date()): Promise<{ items: CruisingTripView[] }> {
+  /**
+   * My trips that haven't ended, each with the city's busiest spots and its meetups then: a page
+   * of `TRIPS_PAGE`, with `nextCursor` (sent back as `after`) while there are more. Trips to
+   * the same city share one look at the city.
+   */
+  async trips(
+    userId: string,
+    after?: string,
+    now = new Date(),
+  ): Promise<{ items: CruisingTripView[]; nextCursor: string | null }> {
     await this.entered(userId);
-    const rows = await this.community.myTrips(userId, utcDay(now));
+    const start = after ? parsePageCursor(after) : undefined;
+    if (start === null) throw new BadRequestException('Invalid page');
+    const found = await this.community.myTrips(userId, utcDay(now), TRIPS_PAGE + 1, start);
+    const rows = found.slice(0, TRIPS_PAGE);
+    const last = rows.at(-1);
+    const nextCursor =
+      found.length > TRIPS_PAGE && last ? pageCursor(last.startsOn, last.id) : null;
     const hidden = await this.repository.hiddenIds(userId);
     const hiddenSet = new Set(hidden);
-    const items = await Promise.all(
-      rows.map(async (trip): Promise<CruisingTripView> => {
-        const spots = await this.repository.citySpots(
-          trip.countryCode,
-          trip.citySlug,
-          MAX_SPOTS_IN_CITY,
-        );
-        const here = await this.repository.hereAt(
-          spots.map((spot) => spot.id),
-          now,
-          hidden,
-        );
-        const busiest = spots
-          .map((spot) => ({ ...spotSummary(spot), here: here.get(spot.id) ?? 0 }))
-          .toSorted((a, b) => b.here - a.here)
-          .slice(0, TRIP_SPOTS);
-        const meetups = await this.community.upcomingMeetups(
-          { countryCode: trip.countryCode, citySlug: trip.citySlug },
-          now,
-          hidden,
-          MAX_MEETUPS_LISTED,
-        );
-        const tripEnd = addDays(trip.endsOn, 1).getTime();
-        return {
-          id: trip.id,
-          countryCode: trip.countryCode,
-          citySlug: trip.citySlug,
-          city: trip.city,
-          from: formatDay(trip.startsOn),
-          to: formatDay(trip.endsOn),
-          listed: trip.listed,
-          spots: busiest,
-          meetups: meetups
-            .filter(
-              (meetup) =>
-                meetup.startsAt.getTime() < tripEnd &&
-                meetup.endsAt.getTime() > trip.startsOn.getTime(),
-            )
-            .slice(0, TRIP_MEETUPS)
-            .map((meetup) => this.meetupView(meetup, userId, hiddenSet, now)),
-        };
-      }),
+    // One look at each city, however many trips go there.
+    const cities = new Map<
+      string,
+      Promise<{ busiest: CruisingTripView['spots']; meetups: MeetupRow[] }>
+    >();
+    const lookAt = (trip: { countryCode: string; citySlug: string }) => {
+      const key = `${trip.countryCode}/${trip.citySlug}`;
+      let look = cities.get(key);
+      if (!look) {
+        look = (async () => {
+          const spots = await this.repository.citySpots(
+            trip.countryCode,
+            trip.citySlug,
+            MAX_SPOTS_IN_CITY,
+          );
+          const here = await this.repository.hereAt(
+            spots.map((spot) => spot.id),
+            now,
+            hidden,
+          );
+          const busiest = spots
+            .map((spot) => ({ ...spotSummary(spot), here: here.get(spot.id) ?? 0 }))
+            .toSorted((x, y) => y.here - x.here)
+            .slice(0, TRIP_SPOTS);
+          const meetups = await this.community.upcomingMeetups(
+            { countryCode: trip.countryCode, citySlug: trip.citySlug },
+            now,
+            hidden,
+            MAX_MEETUPS_LISTED,
+          );
+          return { busiest, meetups };
+        })();
+        cities.set(key, look);
+      }
+      return look;
+    };
+    const looks = await Promise.all(rows.map((trip) => lookAt(trip)));
+    const shown = rows.map((trip, index) => {
+      const tripEnd = addDays(trip.endsOn, 1).getTime();
+      return (looks[index]?.meetups ?? [])
+        .filter(
+          (meetup) =>
+            meetup.startsAt.getTime() < tripEnd &&
+            meetup.endsAt.getTime() > trip.startsOn.getTime(),
+        )
+        .slice(0, TRIP_MEETUPS);
+    });
+    const facts = await this.community.attendanceFacts(
+      [...new Set(shown.flat().map((meetup) => meetup.id))],
+      userId,
+      hidden,
+      now,
     );
-    return { items };
+    const items = rows.map((trip, index): CruisingTripView => ({
+      id: trip.id,
+      countryCode: trip.countryCode,
+      citySlug: trip.citySlug,
+      city: trip.city,
+      from: formatDay(trip.startsOn),
+      to: formatDay(trip.endsOn),
+      listed: trip.listed,
+      spots: looks[index]?.busiest ?? [],
+      meetups: (shown[index] ?? []).map((meetup) =>
+        this.meetupView(meetup, userId, hiddenSet, now, facts.get(meetup.id) ?? NO_FACTS),
+      ),
+    }));
+    return { items, nextCursor };
   }
 
-  /** Announces a trip to a city with LIVE spots (up to 3 upcoming). */
+  /** Announces a trip to a city with LIVE spots. */
   async createTrip(
     userId: string,
     input: TripInput,
@@ -569,9 +658,6 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     }
     if (problem === 'order') throw new BadRequestException('A trip ends on or after its start');
     if (problem) throw new BadRequestException('A trip lasts at most 14 days');
-    if ((await this.community.countUpcomingTrips(userId, utcDay(now))) >= MAX_UPCOMING_TRIPS) {
-      throw new ConflictException(`You can have ${MAX_UPCOMING_TRIPS} upcoming trips`);
-    }
     const trip = await this.community.createTrip({
       userId,
       countryCode: input.countryCode,

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { slugSchema } from '../../common/schemas/common.schemas.js';
 import {
-  MEETUP_MAX_CAPACITY,
+  MEETUP_CAPACITY_COLUMN_MAX,
   MEETUP_MAX_HOURS,
   MEETUP_MIN_CAPACITY,
   MEETUP_MIN_HOURS,
@@ -47,7 +47,7 @@ export const meetupSchema = z.object({
     .max(500)
     .nullish()
     .transform((value) => value ?? ''),
-  capacity: z.number().int().min(MEETUP_MIN_CAPACITY).max(MEETUP_MAX_CAPACITY).nullish(),
+  capacity: z.number().int().min(MEETUP_MIN_CAPACITY).max(MEETUP_CAPACITY_COLUMN_MAX).nullish(),
 });
 export type MeetupInput = z.infer<typeof meetupSchema>;
 

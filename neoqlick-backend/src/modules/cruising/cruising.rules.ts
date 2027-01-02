@@ -273,8 +273,24 @@ export { isUniqueViolation } from '../../common/unique-violation.js';
 
 // ---- Favourites and alerts ----------------------------------------------
 
-/** Favourites a member can save. */
-export const MAX_FAVORITES = 100;
+/** Favourites one page of the list shows (there is no highest number a member can save). */
+export const FAVORITES_PAGE = 100;
+
+/**
+ * Where the next page of a list starts: the last row's time and id, in one string (favourites by
+ * save time and spot, trips by start and id, a meetup's attendees by joining time and member).
+ */
+export function pageCursor(at: Date, id: string): string {
+  return `${at.toISOString()}_${id}`;
+}
+
+/** Reads `pageCursor`'s string back; null when it is not one (a hand-made value). */
+export function parsePageCursor(value: string): { at: Date; id: string } | null {
+  const match = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)_([0-9a-f-]{36})$/i.exec(value);
+  if (!match) return null;
+  const at = new Date(match[1] as string);
+  return Number.isNaN(at.getTime()) ? null : { at, id: match[2] as string };
+}
 /** A member hears about the same favourite spot at most once in this time… */
 export const ALERT_SPOT_GAP_MS = 3 * 60 * 60 * 1000;
 /** …at most this many times a day in all… */

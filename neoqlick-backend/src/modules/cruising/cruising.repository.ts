@@ -381,12 +381,6 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  countSpotsSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingSpot.count({
-      where: { createdById: userId, createdAt: { gte: since } },
-    });
-  }
-
   mySpots(userId: string) {
     return this.prisma.cruisingSpot.findMany({
       where: { createdById: userId },
@@ -653,11 +647,6 @@ export class CruisingRepository implements AdultAppStore {
       helpfulMine: votes.length > 0,
     }));
     return { items, total };
-  }
-
-  /** Reviews the member created or edited since `since` (editing counts toward the daily limit). */
-  countReviewsTouchedSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingReview.count({ where: { userId, updatedAt: { gte: since } } });
   }
 
   /** Creates or replaces a member's review and recomputes the spot's rating, in one transaction. */
@@ -1389,10 +1378,6 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  countCheckInsSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingCheckIn.count({ where: { userId, createdAt: { gte: since } } });
-  }
-
   /**
    * The active check-ins at a spot, oldest first, without the people hidden from the viewer and
    * without suspended ones; each with the nickname.
@@ -1459,10 +1444,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  /**
-   * Opens a conversation and records the start (which outlives the conversation), together; null
-   * when one blocked the other. Under the pair's lock, so it never outlives a block.
-   */
+  /** Opens a conversation; null when one blocked the other. Under the pair's lock. */
   async createConversation(
     starterId: string,
     partnerId: string,
@@ -1474,19 +1456,11 @@ export class CruisingRepository implements AdultAppStore {
       const conversation = await tx.cruisingConversation.create({
         data: { userAId, userBId, starterId },
       });
-      await tx.cruisingConversationStart.create({ data: { userId: starterId } });
       return conversation;
     });
   }
 
-  /** Conversations I opened since `since`, even those deleted since (leaving doesn't refund). */
-  countConversationsStartedSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingConversationStart.count({
-      where: { userId, createdAt: { gte: since } },
-    });
-  }
-
-  /** Starts older than `before` no longer count toward any day's limit. */
+  /** Old rows of a table nothing reads now (the running version of a deploy still writes it). */
   async deleteConversationStartsBefore(before: Date): Promise<number> {
     const { count } = await this.prisma.cruisingConversationStart.deleteMany({
       where: { createdAt: { lt: before } },
@@ -1628,10 +1602,22 @@ export class CruisingRepository implements AdultAppStore {
 
   // ---- Favourites ---------------------------------------------------------
 
-  /** My favourites whose spot is LIVE, newest first, each with the spot's summary. */
-  favorites(userId: string, take: number) {
+  /** A page of my favourites whose spot is LIVE, newest first, each with the spot's summary. */
+  favorites(userId: string, take: number, after?: { at: Date; id: string }) {
     return this.prisma.cruisingFavorite.findMany({
-      where: { userId, spot: { status: 'LIVE' } },
+      where: {
+        userId,
+        spot: { status: 'LIVE' },
+        // The order is (saved, spot): the next page starts right after the last one shown.
+        ...(after
+          ? {
+              OR: [
+                { createdAt: { lt: after.at } },
+                { createdAt: after.at, spotId: { gt: after.id } },
+              ],
+            }
+          : {}),
+      },
       orderBy: [{ createdAt: 'desc' }, { spotId: 'asc' }],
       take,
       select: { createdAt: true, spot: { select: spotSummarySelect } },
@@ -1656,10 +1642,6 @@ export class CruisingRepository implements AdultAppStore {
       select: { spotId: true },
     });
     return row !== null;
-  }
-
-  countFavorites(userId: string): Promise<number> {
-    return this.prisma.cruisingFavorite.count({ where: { userId } });
   }
 
   /** Saves a favourite; saving it again changes nothing. */

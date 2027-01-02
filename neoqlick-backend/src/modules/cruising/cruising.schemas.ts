@@ -16,10 +16,6 @@ import { parseBbox } from './cruising.rules.js';
 export { COUNTRIES, SAFE_CHAT_MESSAGES, SUSPENSION_DURATIONS, TRANSCRIPT_LINES };
 export { suspensionEnd, type SuspensionDuration } from '../videochat/videochat.schemas.js';
 
-/** Spots a member can propose per day. */
-export const SPOTS_PER_DAY = 5;
-/** Reviews a member can write or edit per day. */
-export const REVIEWS_PER_DAY = 10;
 /** Reports per account and day. */
 export const REPORTS_PER_DAY = 20;
 /** Spots the map returns for one box. */
@@ -28,10 +24,6 @@ export const MAX_SPOTS_IN_BOX = 500;
 export const MAX_SPOTS_IN_CITY = 200;
 /** Rows of the team's lists. */
 export const ADMIN_LIST_LIMIT = 200;
-/** Check-ins a member can make per day. */
-export const CHECK_INS_PER_DAY = 10;
-/** New conversations a member can open per day. */
-export const CONVERSATIONS_PER_DAY = 10;
 /** Longest message. */
 export const MAX_MESSAGE_LENGTH = 1000;
 /** Messages a conversation shows at once. */
@@ -336,6 +328,18 @@ export type MessageInput = z.infer<typeof messageSchema>;
 export const messagesQuerySchema = z.object({ after: z.iso.datetime({ offset: true }).optional() });
 export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 
+/** A page of a list: `after` is the `nextCursor` of the previous one. */
+/** The highest place an item can be moved to: a technical bound, an album has no highest size. */
+export const MEDIA_POSITION_MAX = 100_000;
+
+export const pageQuerySchema = z.object({
+  after: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z_[0-9a-f-]{36}$/i)
+    .optional(),
+});
+export type PageQuery = z.infer<typeof pageQuerySchema>;
+
 export const blockSchema = z.object({ nickname: nicknameLookupSchema });
 export type BlockInput = z.infer<typeof blockSchema>;
 
@@ -453,7 +457,7 @@ export const mediaPatchSchema = z
   .object({
     cover: z.literal(true).optional(),
     /** The item's new index in my list (0 = first). */
-    position: z.number().int().min(0).max(100).optional(),
+    position: z.number().int().min(0).max(MEDIA_POSITION_MAX).optional(),
     /** Moves the item into the other album. */
     album: z.enum(MEDIA_ALBUMS).optional(),
   })

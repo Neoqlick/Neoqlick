@@ -15,6 +15,8 @@ import {
   spotSlugBase,
   summarizeRatings,
   uniqueSlug,
+  pageCursor,
+  parsePageCursor,
 } from './cruising.rules.js';
 
 describe('slugs', () => {
@@ -216,5 +218,16 @@ describe('search', () => {
     expect(placeBbox({ minLng: '-3.71', minLat: '40.4', maxLng: -3.6, maxLat: 40.45 })).toEqual([
       -3.71, 40.4, -3.6, 40.45,
     ]);
+  });
+});
+
+describe('page cursors', () => {
+  it('reads back what it wrote, and refuses anything made by hand', () => {
+    const at = new Date('2027-01-02T10:00:00.123Z');
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(parsePageCursor(pageCursor(at, id))).toEqual({ at, id });
+    expect(parsePageCursor('2027-13-45T99:00:00Z_' + id)).toBeNull();
+    expect(parsePageCursor('nonsense')).toBeNull();
+    expect(parsePageCursor(`2027-01-02T10:00:00Z_${id};drop`)).toBeNull();
   });
 });

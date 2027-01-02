@@ -37,7 +37,12 @@ import {
   type CruisingTripView,
   type CruisingVisitorView,
 } from './cruising-community.service.js';
-import { placeParamsSchema, type PlaceParams } from './cruising.schemas.js';
+import {
+  pageQuerySchema,
+  placeParamsSchema,
+  type PageQuery,
+  type PlaceParams,
+} from './cruising.schemas.js';
 
 /**
  * Cruising: meetups, trips and safety
@@ -68,6 +73,16 @@ export class CruisingCommunityController {
     @Body({ schema: meetupSchema }) body: MeetupInput,
   ): Promise<CruisingMeetupView> {
     return this.community.createMeetup(user.id, body);
+  }
+
+  @Get('meetups/:id/attendees')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  attendees(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Query({ schema: pageQuerySchema }) query: PageQuery,
+  ): Promise<{ items: { nickname: string; verified: boolean }[]; nextCursor: string | null }> {
+    return this.community.attendees(user.id, params.id, query.after);
   }
 
   @Put('meetups/:id/attendance')
@@ -105,8 +120,11 @@ export class CruisingCommunityController {
 
   @Get('trips')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  trips(@CurrentUser() user: AuthUser): Promise<{ items: CruisingTripView[] }> {
-    return this.community.trips(user.id);
+  trips(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: pageQuerySchema }) query: PageQuery,
+  ): Promise<{ items: CruisingTripView[]; nextCursor: string | null }> {
+    return this.community.trips(user.id, query.after);
   }
 
   @Post('trips')

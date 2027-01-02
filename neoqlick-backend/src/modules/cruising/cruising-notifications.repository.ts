@@ -29,10 +29,6 @@ export class CruisingNotificationsRepository {
 
   // ---- Winks -------------------------------------------------------------------------------------
 
-  countWinksSince(senderId: string, since: Date) {
-    return this.prisma.cruisingWink.count({ where: { senderId, createdAt: { gt: since } } });
-  }
-
   async winkedSince(senderId: string, recipientId: string, since: Date): Promise<boolean> {
     return (
       (await this.prisma.cruisingWink.count({
@@ -50,11 +46,15 @@ export class CruisingNotificationsRepository {
     });
   }
 
-  /** The winks a member received since `since`, newest first, not from `excludeIds`. */
+  /**
+   * The latest wink from each member who winked at a member since `since`, newest first, not from
+   * `excludeIds`: one row per sender, so a sender who winks a lot never crowds out the others.
+   */
   winksReceived(recipientId: string, since: Date, excludeIds: string[], take: number) {
     return this.prisma.cruisingWink.findMany({
       where: { recipientId, createdAt: { gt: since }, senderId: { notIn: excludeIds } },
       orderBy: { createdAt: 'desc' },
+      distinct: ['senderId'],
       take,
       select: { senderId: true, createdAt: true, sender: { select: personSelect } },
     });

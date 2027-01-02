@@ -3,7 +3,6 @@ import {
   canSeeMedia,
   coverOf,
   detectVideoType,
-  hasRoom,
   mediaHidesAtOnce,
   normalizeMediaRef,
   parseProbe,
@@ -13,7 +12,6 @@ import {
   reasonAllowedOn,
   reorder,
   transcodeArgs,
-  useDailyAllowance,
   videoLengthAllowed,
   type MediaAccess,
 } from './cruising-media.rules.js';
@@ -201,7 +199,7 @@ describe('Cruising media rules', () => {
     });
   });
 
-  describe('cover, order and limits', () => {
+  describe('cover and order', () => {
     it('takes the chosen LIVE photo, else the first LIVE photo, never a video', () => {
       expect(
         coverOf([item('v', 'VIDEO'), item('a', 'PHOTO'), item('b', 'PHOTO', 'LIVE', true)]),
@@ -224,23 +222,6 @@ describe('Cruising media rules', () => {
       expect(reorder(['a', 'b', 'c'], 'a', 1)).toEqual(['b', 'a', 'c']);
       expect(reorder(['a', 'b', 'c'], 'a', 99)).toEqual(['b', 'c', 'a']);
       expect(reorder(['a', 'b'], 'x', 0)).toEqual(['a', 'b']);
-    });
-
-    it('allows 12 photos and 4 videos', () => {
-      expect(hasRoom('PHOTO', 11, 4)).toBe(true);
-      expect(hasRoom('PHOTO', 12, 0)).toBe(false);
-      expect(hasRoom('VIDEO', 12, 3)).toBe(true);
-      expect(hasRoom('VIDEO', 0, 4)).toBe(false);
-    });
-
-    it('counts a daily allowance from the first use of the day', () => {
-      const now = new Date('2026-11-16T12:00:00Z');
-      const earlier = new Date('2026-11-16T08:00:00Z');
-      expect(useDailyAllowance(0, null, 20, now)).toEqual({ count: 1, since: now });
-      expect(useDailyAllowance(5, earlier, 20, now)).toEqual({ count: 6, since: earlier });
-      expect(useDailyAllowance(20, earlier, 20, now)).toBeNull();
-      const yesterday = new Date('2026-11-15T11:00:00Z');
-      expect(useDailyAllowance(20, yesterday, 20, now)).toEqual({ count: 1, since: now });
     });
   });
 

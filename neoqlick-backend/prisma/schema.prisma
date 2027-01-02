@@ -1850,7 +1850,7 @@ model CruisingProfile {
   /// Verification photos sent in the day that began at verificationTriesSince (5 a day).
   verificationTries      Int                        @default(0) @map("verification_tries")
   verificationTriesSince DateTime?                  @map("verification_tries_since") @db.Timestamptz(3)
-  /// Media uploads in the day that began at uploadsSince (20 a day; deleting one doesn't refund it).
+  /// Nothing reads or writes `uploads` or `uploadsSince` any more (no limit on uploads); the running version of a deploy may still write them, so a later migration drops the columns.
   uploads                Int                        @default(0)
   uploadsSince           DateTime?                  @map("uploads_since") @db.Timestamptz(3)
   /// Push alerts when someone checks in at a favourite spot.
@@ -2153,8 +2153,9 @@ model CruisingNicknameChange {
   @@map("cruising_nickname_changes")
 }
 
-/// Each conversation a member opened, kept apart from the conversation (which leaving or blocking
-/// deletes) so the 10 new conversations a day can't be got round. Older than a day: deleted hourly.
+/// Nothing reads or writes this any more (there is no cap on new conversations). The running
+/// version of a deploy still writes it, so the hourly job keeps deleting rows older than a day
+/// until a later migration drops the table.
 model CruisingConversationStart {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid

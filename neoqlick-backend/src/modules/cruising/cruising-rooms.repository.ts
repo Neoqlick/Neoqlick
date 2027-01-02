@@ -19,6 +19,9 @@ export type RoomMessageRow = Prisma.CruisingRoomMessageGetPayload<{
   include: { user: { select: typeof authorSelect } };
 }>;
 
+/** Cities the list of my rooms holds at most (each city is still open by its address). */
+const MY_ROOMS_MAX = 500;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Cruising's city chat rooms. */
@@ -85,7 +88,7 @@ export class CruisingRoomsRepository {
     return last.toReversed();
   }
 
-  /** Messages a member posted since `since` (any room, hidden ones too). */
+  /** Messages a member posted since `since` (any room, hidden ones too), for the per-minute brake. */
   countPostedSince(userId: string, since: Date): Promise<number> {
     return this.prisma.cruisingRoomMessage.count({ where: { userId, createdAt: { gte: since } } });
   }
@@ -129,14 +132,18 @@ export class CruisingRoomsRepository {
 
   // ---- My rooms ----------------------------------------------------------------------------------
 
-  /** The cities of my favourite LIVE spots. */
-  async favoriteCities(userId: string): Promise<(RoomKey & { city: string })[]> {
-    const rows = await this.prisma.cruisingFavorite.findMany({
-      where: { userId, spot: { status: 'LIVE' } },
-      select: { spot: { select: { countryCode: true, citySlug: true, city: true } } },
-      take: 200,
+  /**
+   * The cities of my favourite LIVE spots, each once, however many spots I saved there. The list
+   * of rooms shows at most `MY_ROOMS_MAX` cities (each is still open by its address).
+   */
+  favoriteCities(userId: string): Promise<(RoomKey & { city: string })[]> {
+    return this.prisma.cruisingSpot.findMany({
+      where: { status: 'LIVE', favorites: { some: { userId } } },
+      select: { countryCode: true, citySlug: true, city: true },
+      distinct: ['countryCode', 'citySlug'],
+      orderBy: [{ countryCode: 'asc' }, { citySlug: 'asc' }],
+      take: MY_ROOMS_MAX,
     });
-    return rows.map((row) => row.spot);
   }
 
   /** The cities of my trips that haven't ended. */
@@ -144,7 +151,9 @@ export class CruisingRoomsRepository {
     return this.prisma.cruisingTrip.findMany({
       where: { userId, endsOn: { gte: today } },
       select: { countryCode: true, citySlug: true, city: true },
-      take: 50,
+      distinct: ['countryCode', 'citySlug'],
+      orderBy: [{ countryCode: 'asc' }, { citySlug: 'asc' }],
+      take: MY_ROOMS_MAX,
     });
   }
 

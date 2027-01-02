@@ -32,15 +32,12 @@ import {
   canSeeMedia,
   coverOf,
   detectVideoType,
-  hasRoom,
   MAX_PHOTO_BYTES,
-  MAX_PHOTOS,
-  MAX_VIDEOS,
+  OLD_WEBSITE_LIMIT,
   parseRange,
   posterTime,
   reorder,
-  UPLOADS_PER_DAY,
-  useDailyAllowance,
+  VIDEO_QUEUE_MAX,
   videoLengthAllowed,
   type ByteRange,
   type MediaAlbum,
@@ -394,7 +391,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     return {
       items: items.map((item) => this.myView(item, coverId)),
       verification: verificationState(await this.verification.view(userId)),
-      limits: { photos: MAX_PHOTOS, videos: MAX_VIDEOS, perDay: UPLOADS_PER_DAY },
+      // Only for the website that still reads it; there is no limit.
+      limits: { photos: OLD_WEBSITE_LIMIT, videos: OLD_WEBSITE_LIMIT, perDay: OLD_WEBSITE_LIMIT },
     };
   }
 
@@ -407,7 +405,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
 
   /**
    * An upload (a photo or a video), with the member's explicit consent, into the public profile or
-   * the private album (each with its own limits). Photos are re-encoded and LIVE at once; videos
+   * the private album (no limit on how many). Photos are re-encoded and LIVE at once; videos
    * wait for the transcoder (PROCESSING). The received file is always deleted or moved into the
    * queue.
    */
@@ -447,45 +445,22 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       }
       // A replacement takes the place (album, position, cover) of its old photo: no room is needed.
       const old = replaces ? await this.replaceable(userId, replaces, kind) : null;
-      if (!old) await this.needRoom(userId, kind, album);
-      const allowance = useDailyAllowance(
-        profile.uploads,
-        profile.uploadsSince,
-        UPLOADS_PER_DAY,
-        now,
-      );
-      if (!allowance) {
+      // Across everyone, not per person: a long queue delays every video.
+      if (kind === 'VIDEO' && this.queue.length >= VIDEO_QUEUE_MAX) {
         throw new HttpException(
-          'Too many uploads today: try again tomorrow',
-          HttpStatus.TOO_MANY_REQUESTS,
+          'Videos are being processed: try again in a little while',
+          HttpStatus.SERVICE_UNAVAILABLE,
         );
       }
       const item =
         kind === 'PHOTO'
           ? await this.savePhoto(userId, file, now, album, old)
           : await this.queueVideo(userId, file, now, album);
-      await this.repository.updateProfile(userId, {
-        uploads: allowance.count,
-        uploadsSince: allowance.since,
-      });
       const coverId = coverOf(await this.media.mediaOf(userId));
       return this.myView(item, coverId);
     } finally {
       // A video was moved into the queue already; anything else goes.
       await this.storage.removePath(file?.path);
-    }
-  }
-
-  /** 409 when the album has no room for another item of `kind`. */
-  private async needRoom(userId: string, kind: MediaKind, album: MediaAlbum): Promise<void> {
-    const active = await this.media.countActive(userId, album);
-    if (!hasRoom(kind, active.photos, active.videos)) {
-      const where = album === 'PRIVATE' ? ' in your private album' : '';
-      throw new ConflictException(
-        kind === 'PHOTO'
-          ? `You can have up to ${MAX_PHOTOS} photos${where}: delete one first`
-          : `You can have up to ${MAX_VIDEOS} videos${where}: delete one first`,
-      );
     }
   }
 
@@ -621,7 +596,6 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       throw new ConflictException('Only a live photo of your profile can be the cover');
     }
     if (album !== item.album) {
-      await this.needRoom(userId, item.kind, album);
       await this.media.updateMedia(item.id, {
         album,
         ...(album === 'PRIVATE' ? { cover: false } : {}),

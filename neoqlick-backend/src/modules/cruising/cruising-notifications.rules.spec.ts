@@ -8,7 +8,6 @@ import {
   recordsVisit,
   utcDay,
   winkOutcome,
-  WINKS_PER_DAY,
 } from './cruising-notifications.rules.js';
 import { alertAllowed } from './cruising.rules.js';
 
@@ -25,12 +24,9 @@ describe('Cruising social & notification rules', () => {
   });
 
   describe('winks', () => {
-    it('sends one per pair a day, and 30 a day', () => {
-      expect(winkOutcome(0, false)).toBe('send');
-      expect(winkOutcome(WINKS_PER_DAY - 1, false)).toBe('send');
-      expect(winkOutcome(WINKS_PER_DAY, false)).toBe('limit');
-      expect(winkOutcome(0, true)).toBe('already');
-      expect(winkOutcome(WINKS_PER_DAY, true)).toBe('already');
+    it('sends one per pair a day and has no other count', () => {
+      expect(winkOutcome(false)).toBe('send');
+      expect(winkOutcome(true)).toBe('already');
     });
   });
 

@@ -72,6 +72,7 @@ const meetupRow = (over: Record<string, unknown> = {}) => ({
   },
   host: member('the_host', { verificationStatus: 'APPROVED' }),
   attendees: [],
+  _count: { attendees: 0 },
   ...over,
 });
 
@@ -102,7 +103,8 @@ function build() {
   const community = {
     findMeetup: vi.fn().mockResolvedValue(meetupRow()),
     upcomingMeetups: vi.fn().mockResolvedValue([]),
-    countMeetupsSince: vi.fn().mockResolvedValue(0),
+    attendanceFacts: vi.fn().mockResolvedValue(new Map()),
+    namedAttendees: vi.fn().mockResolvedValue([]),
     createMeetup: vi
       .fn()
       .mockImplementation((data: Record<string, unknown>) =>
@@ -112,10 +114,8 @@ function build() {
     leave: vi.fn().mockResolvedValue(undefined),
     setMeetupStatus: vi.fn().mockResolvedValue(undefined),
     attendeeRecipients: vi.fn().mockResolvedValue([]),
-    favoriteSpotIds: vi.fn().mockResolvedValue([SPOT]),
     tripCountries: vi.fn().mockResolvedValue(['PT']),
     liveCity: vi.fn().mockResolvedValue('Madrid'),
-    countUpcomingTrips: vi.fn().mockResolvedValue(0),
     createTrip: vi
       .fn()
       .mockImplementation((data: Record<string, unknown>) =>
@@ -207,7 +207,7 @@ describe('CruisingCommunityService: meetups', () => {
     );
   });
 
-  it('refuses times out of range, shared contacts and a fourth in a week', async () => {
+  it('refuses times out of range and shared contacts', async () => {
     const { service, community } = build();
     await expect(
       service.createMeetup(ME, newMeetup({ startsAt: hours(0.25).toISOString() }), NOW),
@@ -218,9 +218,18 @@ describe('CruisingCommunityService: meetups', () => {
     await expect(
       service.createMeetup(ME, newMeetup({ description: 'text me on +34 600 123 456' }), NOW),
     ).rejects.toBeInstanceOf(BadRequestException);
-    community.countMeetupsSince.mockResolvedValueOnce(3);
-    await expect(service.createMeetup(ME, newMeetup(), NOW)).rejects.toBeInstanceOf(HttpException);
     expect(community.createMeetup).not.toHaveBeenCalled();
+  });
+
+  it('plans any number of meetups, with any capacity the column holds', async () => {
+    const { service, community } = build();
+    for (let index = 0; index < 5; index += 1) {
+      await service.createMeetup(ME, newMeetup({ capacity: 2_000_000_000 }), NOW);
+    }
+    expect(community.createMeetup).toHaveBeenCalledTimes(5);
+    expect(community.createMeetup).toHaveBeenLastCalledWith(
+      expect.objectContaining({ capacity: 2_000_000_000 }),
+    );
   });
 
   it('plans one and alerts the members who saved the spot, after answering', async () => {
@@ -237,9 +246,13 @@ describe('CruisingCommunityService: meetups', () => {
   it('counts attendees but names only the non-anonymous, never the hidden or suspended', async () => {
     const { service, community, repo } = build();
     repo.hiddenIds.mockResolvedValue([OTHER]);
+    community.attendanceFacts.mockResolvedValue(
+      new Map([[MEETUP, { hidden: 2, mine: { anonymous: true } }]]),
+    );
     community.upcomingMeetups.mockResolvedValue([
       meetupRow({
         capacity: 4,
+        _count: { attendees: 5 },
         attendees: [
           { userId: 'a', anonymous: false, user: member('named_one') },
           { userId: 'b', anonymous: true, user: member('secret_one') },
@@ -266,11 +279,60 @@ describe('CruisingCommunityService: meetups', () => {
     expect(JSON.stringify(items)).not.toContain('secret_one');
   });
 
+  it('counts the whole attendance, not the embedded first ones, and finds me beyond them', async () => {
+    const { service, community } = build();
+    // 300 people go and only three are embedded: the count, `full` and my place do not come
+    // from the cut list.
+    community.attendanceFacts.mockResolvedValue(
+      new Map([[MEETUP, { hidden: 20, mine: { anonymous: false } }]]),
+    );
+    community.upcomingMeetups.mockResolvedValue([
+      meetupRow({
+        capacity: 300,
+        _count: { attendees: 300 },
+        attendees: [
+          { userId: 'a', anonymous: false, user: member('named_one') },
+          { userId: 'b', anonymous: false, user: member('named_two') },
+          { userId: 'c', anonymous: false, user: member('named_three') },
+        ],
+      }),
+    ]);
+    const { items } = await service.meetups(ME, { spotId: SPOT }, NOW);
+    expect(items[0]).toMatchObject({ going: 280, full: true, attending: { anonymous: false } });
+    expect(community.attendanceFacts).toHaveBeenCalledTimes(1);
+    expect(community.attendanceFacts).toHaveBeenCalledWith([MEETUP], ME, [], NOW);
+  });
+
+  it('pages the named attendees, a hidden member never among them', async () => {
+    const { service, community, repo } = build();
+    repo.hiddenIds.mockResolvedValue([OTHER]);
+    const rows = Array.from({ length: 101 }, (_, index) => ({
+      userId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      createdAt: new Date(NOW.getTime() + index),
+      user: member(`person_${index}`),
+    }));
+    community.namedAttendees.mockResolvedValue(rows);
+    const page = await service.attendees(ME, MEETUP, undefined, NOW);
+    expect(page.items).toHaveLength(100);
+    expect(page.nextCursor).toBe(`${rows[99]?.createdAt.toISOString()}_${rows[99]?.userId}`);
+    expect(community.namedAttendees).toHaveBeenCalledWith(MEETUP, [OTHER], NOW, 101, undefined);
+    community.namedAttendees.mockResolvedValue(rows.slice(0, 5));
+    const last = await service.attendees(ME, MEETUP, page.nextCursor ?? undefined, NOW);
+    expect(last.nextCursor).toBeNull();
+    expect(community.namedAttendees).toHaveBeenLastCalledWith(MEETUP, [OTHER], NOW, 101, {
+      at: rows[99]?.createdAt,
+      id: rows[99]?.userId,
+    });
+    await expect(
+      service.attendees(ME, MEETUP, 'nonsense-2026-99-99T00:00:00Z_x', NOW),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('lists, with no filter, my favourites, my countries and the ones I am in', async () => {
     const { service, community } = build();
     await service.meetups(ME, {}, NOW);
     expect(community.upcomingMeetups).toHaveBeenCalledWith(
-      { spotIds: [SPOT], countries: ['ES', 'PT'], memberId: ME },
+      { favoriteOf: ME, countries: ['ES', 'PT'], memberId: ME },
       NOW,
       [],
       100,
@@ -375,7 +437,7 @@ describe('CruisingCommunityService: meetups', () => {
 describe('CruisingCommunityService: trips', () => {
   const trip = { countryCode: 'ES' as const, citySlug: 'madrid', listed: true };
 
-  it('needs a city with LIVE spots, dates in range and at most 3 upcoming', async () => {
+  it('needs a city with LIVE spots and dates in range, and has no highest number of trips', async () => {
     const { service, community } = build();
     community.liveCity.mockResolvedValueOnce(null);
     await expect(
@@ -387,16 +449,15 @@ describe('CruisingCommunityService: trips', () => {
     await expect(
       service.createTrip(ME, { ...trip, from: '2026-11-20', to: '2026-12-10' }, NOW),
     ).rejects.toBeInstanceOf(BadRequestException);
-    community.countUpcomingTrips.mockResolvedValueOnce(3);
-    await expect(
-      service.createTrip(ME, { ...trip, from: '2026-11-20', to: '2026-11-22' }, NOW),
-    ).rejects.toBeInstanceOf(ConflictException);
-    const created = await service.createTrip(
-      ME,
-      { ...trip, from: '2026-11-20', to: '2026-11-22' },
-      NOW,
-    );
-    expect(created).toMatchObject({ city: 'Madrid', from: '2026-11-20', to: '2026-11-22' });
+    for (let index = 0; index < 5; index += 1) {
+      const created = await service.createTrip(
+        ME,
+        { ...trip, from: '2026-11-20', to: '2026-11-22' },
+        NOW,
+      );
+      expect(created).toMatchObject({ city: 'Madrid', from: '2026-11-20', to: '2026-11-22' });
+    }
+    expect(community.createTrip).toHaveBeenCalledTimes(5);
   });
 
   it('lists visitors without me or the hidden, with their badge', async () => {
@@ -440,13 +501,40 @@ describe('CruisingCommunityService: trips', () => {
       meetupRow(),
       meetupRow({ id: 'later', startsAt: hours(24 * 10), endsAt: hours(24 * 10 + 2) }),
     ]);
-    const { items } = await service.trips(ME, NOW);
+    const { items } = await service.trips(ME, undefined, NOW);
     expect(items[0]?.spots.map((item) => [item.id, item.here])).toEqual([
       ['busy', 4],
       ['quiet', 0],
     ]);
     // Only the meetups during the trip.
     expect(items[0]?.meetups.map((item) => item.id)).toEqual([]);
+  });
+
+  it('pages the trips and looks at each city once however many go there', async () => {
+    const { service, community, repo } = build();
+    const trips = Array.from({ length: 21 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      countryCode: 'ES',
+      citySlug: 'madrid',
+      city: 'Madrid',
+      startsOn: new Date(`2026-11-${String(17 + (index % 10)).padStart(2, '0')}T00:00:00Z`),
+      endsOn: new Date('2026-12-20T00:00:00Z'),
+      listed: true,
+    }));
+    community.myTrips.mockResolvedValue(trips);
+    const page = await service.trips(ME, undefined, NOW);
+    expect(community.myTrips).toHaveBeenCalledWith(ME, expect.any(Date), 21, undefined);
+    expect(page.items).toHaveLength(20);
+    expect(page.nextCursor).toBe(`${trips[19]?.startsOn.toISOString()}_${trips[19]?.id}`);
+    // Twenty trips to the same city: one look at its spots and one at its meetups.
+    expect(repo.citySpots).toHaveBeenCalledTimes(1);
+    expect(community.upcomingMeetups).toHaveBeenCalledTimes(1);
+    community.myTrips.mockResolvedValue(trips.slice(0, 2));
+    expect((await service.trips(ME, page.nextCursor ?? undefined, NOW)).nextCursor).toBeNull();
+    expect(community.myTrips).toHaveBeenLastCalledWith(ME, expect.any(Date), 21, {
+      at: trips[19]?.startsOn,
+      id: trips[19]?.id,
+    });
   });
 
   it('deletes only my trips', async () => {

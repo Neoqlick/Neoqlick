@@ -34,8 +34,6 @@ export const WINK_KEEP_MS = 30 * DAY_MS;
 export const VISIT_KEEP_MS = 30 * DAY_MS;
 /** …and a member keeps at most this many notifications (the oldest go first). */
 export const MAX_NOTIFICATIONS = 200;
-/** Winks a member sends in 24 hours; one per pair in that time. */
-export const WINKS_PER_DAY = 30;
 /** The visitors and winks shown. */
 export const MAX_VISITORS = 100;
 export const MAX_WINKS_SHOWN = 100;
@@ -91,15 +89,11 @@ export function notificationsOver(total: number, max = MAX_NOTIFICATIONS): numbe
   return Math.max(0, total - max);
 }
 
-export type WinkOutcome = 'send' | 'already' | 'limit';
+export type WinkOutcome = 'send' | 'already';
 
-/**
- * Whether a wink goes: one per pair a day (a second one changes nothing) and
- * `WINKS_PER_DAY` in 24 hours.
- */
-export function winkOutcome(sentToday: number, alreadyWinkedToday: boolean): WinkOutcome {
-  if (alreadyWinkedToday) return 'already';
-  return sentToday >= WINKS_PER_DAY ? 'limit' : 'send';
+/** Whether a wink goes: one per pair a day, a second one changes nothing (no count of winks). */
+export function winkOutcome(alreadyWinkedToday: boolean): WinkOutcome {
+  return alreadyWinkedToday ? 'already' : 'send';
 }
 
 /**

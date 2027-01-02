@@ -61,7 +61,7 @@ describe('Cruising (e2e)', () => {
     return { id: user.id, email, auth: { Authorization: `Bearer ${token}` } };
   }
 
-  /** A member who has entered, set up straight in the database (entering has its own limit). */
+  /** A member who has entered, set up straight in the database (entering has its own throttle). */
   async function member(name: string): Promise<Person> {
     const who = await person(name);
     await prisma.cruisingProfile.create({
@@ -89,7 +89,7 @@ describe('Cruising (e2e)', () => {
     request(server()).post(`/v1/admin/cruising/spots/${id}/approve`).set(admin.auth).expect(204);
 
   /**
-   * A LIVE spot set up straight in the database (proposing has its own limit, 5 a day): by a new
+   * A LIVE spot set up straight in the database (proposing has its own throttle): by a new
    * member, or by `owner`. Returns the spot and who proposed it.
    */
   let seeded = 0;
@@ -457,14 +457,11 @@ describe('Cruising (e2e)', () => {
     }
   });
 
-  it('allows 5 proposals a day', async () => {
+  it('has no highest number of proposals a day', async () => {
     const frank = await member('Frank');
-    for (let n = 0; n < 5; n += 1) await propose(frank, `Many ${n}`, 20 + n);
-    const sixth = await request(server())
-      .post('/v1/cruising/spots')
-      .set(frank.auth)
-      .send(spotBody('Many 5', 30));
-    expect(sixth.status).toBe(429);
+    // Past the old 5 a day (the per-minute throttle is 20).
+    for (let n = 0; n < 8; n += 1) await propose(frank, `Many ${n}`, 20 + n);
+    expect(await prisma.cruisingSpot.count({ where: { createdById: frank.id } })).toBe(8);
   });
 
   it('counts only indexable spots per city, with the description length on the city list', async () => {
@@ -731,25 +728,23 @@ describe('Cruising (e2e)', () => {
     expect([dayBefore, dayAfter]).toContain((await item()).updatedAt);
   });
 
-  it('limits reviews to 10 a day, creating or editing', async () => {
+  it('has no highest number of reviews a day, creating or editing', async () => {
     const gina = await member('Gina');
     const spots = [];
-    for (let n = 0; n < 11; n += 1) spots.push(await liveSpot(`Many reviews ${n}`, 40 + n));
-    // Ten reviews written today (set up in the database: the route is limited per minute too).
+    for (let n = 0; n < 12; n += 1) spots.push(await liveSpot(`Many reviews ${n}`, 40 + n));
+    // Ten reviews already written today (set up in the database)…
     await prisma.cruisingReview.createMany({
       data: spots.slice(0, 10).map((spot) => ({ spotId: spot.id, userId: gina.id, rating: 3 })),
     });
-    // Editing one of today's doesn't count again; a new one does.
-    await request(server())
-      .put(`/v1/cruising/spots/${spots[0]?.id}/review`)
-      .set(gina.auth)
-      .send({ rating: 4 })
-      .expect(200);
-    const eleventh = await request(server())
-      .put(`/v1/cruising/spots/${spots[10]?.id}/review`)
-      .set(gina.auth)
-      .send({ rating: 3 });
-    expect(eleventh.status).toBe(429);
+    // …and editing one, an eleventh and a twelfth spot all go through.
+    for (const index of [0, 10, 11]) {
+      await request(server())
+        .put(`/v1/cruising/spots/${spots[index]?.id}/review`)
+        .set(gina.auth)
+        .send({ rating: 4 })
+        .expect(200);
+    }
+    expect(await prisma.cruisingReview.count({ where: { userId: gina.id } })).toBe(12);
   });
 
   it('hides a spot reported as MINOR at once, emails the team and restores it when dismissed', async () => {

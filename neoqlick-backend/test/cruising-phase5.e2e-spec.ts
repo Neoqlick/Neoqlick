@@ -151,7 +151,7 @@ describe('Cruising community (e2e)', () => {
 
   // ---- Meetups -----------------------------------------------------------------------------------
 
-  it('plans meetups within the limits', async () => {
+  it('plans meetups within the shape limits, and any number of them', async () => {
     const spot = await liveSpot();
     const host = await member('Host');
     const nameless = await member('Nameless', false);
@@ -181,9 +181,112 @@ describe('Cruising community (e2e)', () => {
     expect(new Date(first.body.endsAt).getTime() - new Date(first.body.startsAt).getTime()).toBe(
       2 * HOUR,
     );
-    expect((await plan(host, meetupBody(spot.id))).status).toBe(201);
-    expect((await plan(host, meetupBody(spot.id))).status).toBe(201);
-    expect((await plan(host, meetupBody(spot.id))).status).toBe(429);
+    // Past the old 3 a week, and a capacity past the old 50 (up to the column's 32 bits).
+    for (let n = 0; n < 4; n += 1) {
+      expect((await plan(host, meetupBody(spot.id))).status).toBe(201);
+    }
+    const big = await plan(host, meetupBody(spot.id, { capacity: 2_147_483_647 }));
+    expect(big.status).toBe(201);
+    expect(big.body.capacity).toBe(2_147_483_647);
+    expect((await plan(host, meetupBody(spot.id, { capacity: 2_147_483_648 }))).status).toBe(400);
+  });
+
+  it('counts a meetup of hundreds from the whole attendance and pages the people going', async () => {
+    const spot = await liveSpot();
+    const [host, viewer, blocked] = await Promise.all(
+      ['BHost', 'BView', 'BBlk'].map((name) => member(name)),
+    );
+    const created = await plan(host, meetupBody(spot.id, { capacity: 215 }));
+    const id = created.body.id as string;
+    // 212 more people going, set up in bulk: the first 200 to join are the ones a card embeds.
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    const crowd = Array.from({ length: 212 }, (_, i) => ({
+      id: randomUUID(),
+      email: `e2e-cruising-p5-crowd${i}-${tag}@neoqlick.test`,
+      nick: `crowd${i}_${tag.slice(0, 6)}`,
+    }));
+    await prisma.user.createMany({
+      data: crowd.map((row) => ({
+        id: row.id,
+        email: row.email,
+        name: 'Crowd',
+        passwordHash,
+      })),
+    });
+    await prisma.cruisingProfile.createMany({
+      data: crowd.map((row) => ({
+        userId: row.id,
+        birthYear: 1990,
+        termsVersion: version,
+        acceptedAt: new Date(),
+        nickname: row.nick,
+      })),
+    });
+    const start = Date.now();
+    await prisma.cruisingMeetupAttendee.createMany({
+      data: [
+        // Anonymous ones among them: counted, never named.
+        ...crowd.map((row, i) => ({
+          meetupId: id,
+          userId: row.id,
+          anonymous: i % 10 === 0,
+          createdAt: new Date(start + i),
+        })),
+        // The viewer is the last to join: beyond the first 200.
+        { meetupId: id, userId: viewer.id, anonymous: false, createdAt: new Date(start + 500) },
+      ],
+    });
+    await prisma.cruisingBlock.create({
+      data: { blockerId: viewer.id, blockedId: crowd[1]?.id as string },
+    });
+    await prisma.cruisingMeetupAttendee.create({
+      data: {
+        meetupId: id,
+        userId: blocked.id,
+        anonymous: false,
+        createdAt: new Date(start + 501),
+      },
+    });
+
+    const list = await request(server())
+      .get('/v1/cruising/meetups')
+      .query({ spotId: spot.id })
+      .set(viewer.auth)
+      .expect(200);
+    const card = list.body.items[0];
+    // 212 + the viewer + one more = 214 going; one of the crowd is hidden from the viewer.
+    expect(card).toMatchObject({ going: 213, full: false, attending: { anonymous: false } });
+    expect(card.attendees.length).toBeLessThanOrEqual(200);
+
+    // The whole list of names is reachable by pages: anonymous and hidden ones never appear.
+    const names: string[] = [];
+    let after: string | undefined;
+    let pages = 0;
+    do {
+      const page = await request(server())
+        .get(`/v1/cruising/meetups/${id}/attendees`)
+        .query(after ? { after } : {})
+        .set(viewer.auth)
+        .expect(200);
+      expect(page.body.items.length).toBeLessThanOrEqual(100);
+      names.push(...page.body.items.map((item: { nickname: string }) => item.nickname));
+      after = page.body.nextCursor ?? undefined;
+      pages += 1;
+    } while (after);
+    const anonymous = crowd.filter((_, i) => i % 10 === 0).length;
+    // The crowd without the anonymous ones and the blocked one, plus the viewer and the last to join.
+    expect(names).toHaveLength(212 - anonymous - 1 + 2);
+    expect(pages).toBe(2);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain(crowd[1]?.nick);
+    expect(names).not.toContain(crowd[10]?.nick);
+    expect(names).toContain(viewer.nick);
+    await request(server()).get(`/v1/cruising/meetups/${id}/attendees`).expect(401);
+    await request(server())
+      .get(`/v1/cruising/meetups/${id}/attendees`)
+      .query({ after: 'not-a-cursor' })
+      .set(viewer.auth)
+      .expect(400);
   });
 
   it('counts attendees, names the non-anonymous, fills up and hides blocked people', async () => {
@@ -403,7 +506,7 @@ describe('Cruising community (e2e)', () => {
 
   // ---- Trips -------------------------------------------------------------------------------------
 
-  it('announces trips within the limits and lists visitors to the city', async () => {
+  it('announces any number of trips and lists visitors to the city', async () => {
     await liveSpot();
     const [traveller, local, blocked, suspended, privateOne] = await Promise.all(
       ['TTrav', 'TLocal', 'TBlkd', 'TSusp', 'TPriv'].map((name) => member(name)),
@@ -430,7 +533,8 @@ describe('Cruising community (e2e)', () => {
     expect(announced.body).toMatchObject({ from: day(3), to: day(5), listed: true });
     await trip(traveller, day(10), day(11)).expect(201);
     await trip(traveller, day(20), day(21)).expect(201);
-    expect((await trip(traveller, day(30), day(31))).status).toBe(409);
+    // A fourth, fifth and sixth upcoming trip (the old limit was 3).
+    for (const from of [30, 35, 40]) await trip(traveller, day(from), day(from + 1)).expect(201);
 
     for (const who of [blocked, suspended]) await trip(who, day(2), day(4)).expect(201);
     await trip(privateOne, day(2), day(4), false).expect(201);

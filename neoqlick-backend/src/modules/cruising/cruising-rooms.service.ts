@@ -166,11 +166,11 @@ export class CruisingRoomsService {
         'For everyone’s safety, phone numbers, emails, handles and other apps are never allowed in city rooms',
       );
     }
-    const [lastMinute, lastDay] = await Promise.all([
-      this.rooms.countPostedSince(userId, new Date(now.getTime() - MINUTE_MS)),
-      this.rooms.countPostedSince(userId, new Date(now.getTime() - DAY_MS)),
-    ]);
-    if (!roomRateAllows(lastMinute, lastDay)) {
+    const lastMinute = await this.rooms.countPostedSince(
+      userId,
+      new Date(now.getTime() - MINUTE_MS),
+    );
+    if (!roomRateAllows(lastMinute)) {
       throw new HttpException(
         'Too many messages: wait a little before posting again',
         HttpStatus.TOO_MANY_REQUESTS,

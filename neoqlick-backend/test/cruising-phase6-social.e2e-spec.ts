@@ -195,14 +195,18 @@ describe('Cruising: winks, visits and notifications (e2e)', () => {
     expect((await openProfile(ana, bea.nick)).body.winked).toBe(true);
   });
 
-  it('stops at 30 winks a day and hides blocked members', async () => {
+  it('has no highest number of winks a day, one per person, and hides blocked members', async () => {
     const sender = await member('WMany');
     const others = await Promise.all(Array.from({ length: 30 }, (_, i) => member(`WTo${i}`)));
     await prisma.cruisingWink.createMany({
       data: others.map((other) => ({ senderId: sender.id, recipientId: other.id })),
     });
+    // A thirty-first person the same day (the old limit was 30), and a second wink at one of the
+    // first thirty is not a 429 either: it changes nothing.
     const last = await member('WLast');
-    expect((await wink(sender, last.nick)).status).toBe(429);
+    expect((await wink(sender, last.nick)).status).toBe(204);
+    expect((await wink(sender, others[0]?.nick as string)).status).toBe(204);
+    expect(await prisma.cruisingWink.count({ where: { senderId: sender.id } })).toBe(31);
 
     const [cara, dani] = await Promise.all([member('WCara'), member('WDani')]);
     expect((await wink(cara, dani.nick)).status).toBe(204);
