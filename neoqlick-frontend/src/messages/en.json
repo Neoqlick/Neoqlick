@@ -897,11 +897,16 @@
       "trackLostVideo": "Your camera stopped. The call goes on without video.",
       "trackLostAudio": "Your microphone stopped. The call goes on without sound.",
       "trackRetry": "Try again",
-      "videoPaused": "Video paused"
+      "videoPaused": "Video paused",
+      "groupEnded": "The group call ended.",
+      "groupConnectionLost": "The connection to the group call was lost.",
+      "mediaBusy": "The video chat is busy right now. Try again in a moment.",
+      "upgradeRequired": "Reload the page to update.",
+      "tapToHear": "Tap to hear"
     },
     "rules": {
       "title": "Video chat rules",
-      "updated": "Version of 4 December 2026",
+      "updated": "Version of 2 January 2027",
       "intro": "Neoqlick's video chat is an adult service. By entering you accept these rules. If you break them, we suspend your access.",
       "sections": [
         {
@@ -922,7 +927,7 @@
         },
         {
           "title": "5. Privacy",
-          "body": "Video and audio always go through Neoqlick's relay server, encrypted, so the other person never sees your IP address, and they are never recorded. Nobody sees your real name or email. The people you talk to, whom you don't know, and your contacts see your username, the same one you have in Cruising and Swipe, so they could look for you there. You can hide it whenever you like in Privacy, inside My profile: it counts from the next time you enter the room. If you had already entered before this version of the rules, your username stays hidden or shown as you had it. They also see your gender, language and interests if you give them, and your Verified badge. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account. The people you talk to see the country you connect from, deduced from your connection and not stored. The optional verification photo (full body, without clothes) is handled as explained in \"Safety across Neoqlick's 18+ apps\".",
+          "body": "Video and audio go through Neoqlick's own media server, which only forwards them. They are encrypted between your device and that server, not end to end, so the other person never sees your IP address, and they are never recorded. Nobody sees your real name or email. The people you talk to, whom you don't know, and your contacts see your username, the same one you have in Cruising and Swipe, so they could look for you there. You can hide it whenever you like in Privacy, inside My profile: it counts from the next time you enter the room. If you had already entered before this version of the rules, your username stays hidden or shown as you had it. They also see your gender, language and interests if you give them, and your Verified badge. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account. The people you talk to see the country you connect from, deduced from your connection and not stored. The optional verification photo (full body, without clothes) is handled as explained in \"Safety across Neoqlick's 18+ apps\".",
           "link": "Show or hide my username in Privacy"
         },
         {

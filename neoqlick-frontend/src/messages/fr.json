@@ -778,11 +778,16 @@
       "trackLostVideo": "Ta caméra s’est arrêtée. L’appel continue sans vidéo.",
       "trackLostAudio": "Ton micro s’est arrêté. L’appel continue sans son.",
       "trackRetry": "Réessayer",
-      "videoPaused": "Vidéo en pause"
+      "videoPaused": "Vidéo en pause",
+      "groupEnded": "L’appel de groupe est terminé.",
+      "groupConnectionLost": "La connexion à l’appel de groupe a été perdue.",
+      "mediaBusy": "Le chat vidéo est très sollicité en ce moment. Réessaie dans un instant.",
+      "upgradeRequired": "Recharge la page pour mettre à jour.",
+      "tapToHear": "Touchez pour entendre"
     },
     "rules": {
       "title": "Règles du chat vidéo",
-      "updated": "Version du 4 décembre 2026",
+      "updated": "Version du 2 janvier 2027",
       "intro": "Le chat vidéo de Neoqlick est un service pour adultes. En entrant, tu acceptes ces règles. Si tu les enfreins, nous suspendons ton accès. Ce texte est une traduction de l’anglais : en cas de différence, le texte anglais fait foi.",
       "sections": [
         {
@@ -803,7 +808,7 @@
         },
         {
           "title": "5. Confidentialité",
-          "body": "La vidéo et le son passent toujours par le serveur relais de Neoqlick, chiffrés, de sorte que l’autre personne ne voit jamais ton adresse IP, et ils ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé. La photo de vérification facultative (en pied, sans vêtements) est traitée comme expliqué dans « Sécurité entre les applications 18+ de Neoqlick ».",
+          "body": "La vidéo et le son passent par le serveur média propre à Neoqlick, qui ne fait que les transmettre. Ils sont chiffrés entre ton appareil et ce serveur, pas de bout en bout, de sorte que l’autre personne ne voit jamais ton adresse IP, et ils ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé. La photo de vérification facultative (en pied, sans vêtements) est traitée comme expliqué dans « Sécurité entre les applications 18+ de Neoqlick ».",
           "link": "Afficher ou masquer mon nom d’utilisateur dans Confidentialité"
         },
         {

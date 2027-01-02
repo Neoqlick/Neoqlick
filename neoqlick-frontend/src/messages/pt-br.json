@@ -778,11 +778,16 @@
       "trackLostVideo": "Sua câmera parou. A chamada continua sem vídeo.",
       "trackLostAudio": "Seu microfone parou. A chamada continua sem som.",
       "trackRetry": "Tentar de novo",
-      "videoPaused": "Vídeo pausado"
+      "videoPaused": "Vídeo pausado",
+      "groupEnded": "A chamada em grupo terminou.",
+      "groupConnectionLost": "A conexão com a chamada em grupo caiu.",
+      "mediaBusy": "O videochat está muito ocupado agora. Tente de novo em instantes.",
+      "upgradeRequired": "Recarregue a página para atualizar.",
+      "tapToHear": "Toque para ouvir"
     },
     "rules": {
       "title": "Regras do videochat",
-      "updated": "Versão de 4 de dezembro de 2026",
+      "updated": "Versão de 2 de janeiro de 2027",
       "intro": "O videochat da Neoqlick é um serviço para adultos. Ao entrar, você aceita estas regras. Se você as descumprir, suspendemos seu acesso. Este texto é uma tradução do inglês: onde houver diferença, vale o texto em inglês.",
       "sections": [
         {
@@ -803,7 +808,7 @@
         },
         {
           "title": "5. Privacidade",
-          "body": "O vídeo e o áudio passam sempre pelo servidor de retransmissão da Neoqlick, criptografados, de modo que a outra pessoa nunca vê seu endereço IP, e nunca são gravados. Ninguém vê seu nome real nem seu e-mail. As pessoas com quem você conversa, que você não conhece, e seus contatos veem seu nome de usuário, o mesmo que você tem no Cruising e no Swipe, então poderiam procurar você lá. Você pode ocultá-lo quando quiser em Privacidade, dentro de Meu perfil: vale a partir da próxima vez que você entrar na sala. Se você já tinha entrado antes desta versão das regras, seu nome de usuário continua oculto ou visível como estava. Elas também veem seu gênero, idioma e interesses, se você os informar, e seu selo de Verificado. Guardamos sua conta, quando você confirmou sua idade e aceitou estas regras, seus bloqueios e as denúncias, que incluem as últimas mensagens de texto daquela chamada. Sua data de nascimento não é armazenada: só o ano fica na sua conta. As pessoas com quem você conversa veem o país de onde você se conecta, deduzido da sua conexão e não armazenado. A foto de verificação opcional (de corpo inteiro, sem roupa) é tratada como explicado em “Segurança nos apps 18+ da Neoqlick”.",
+          "body": "O vídeo e o áudio passam pelo servidor de mídia próprio da Neoqlick, que apenas os encaminha. Eles são criptografados entre seu dispositivo e esse servidor, não de ponta a ponta, de modo que a outra pessoa nunca vê seu endereço IP, e nunca são gravados. Ninguém vê seu nome real nem seu e-mail. As pessoas com quem você conversa, que você não conhece, e seus contatos veem seu nome de usuário, o mesmo que você tem no Cruising e no Swipe, então poderiam procurar você lá. Você pode ocultá-lo quando quiser em Privacidade, dentro de Meu perfil: vale a partir da próxima vez que você entrar na sala. Se você já tinha entrado antes desta versão das regras, seu nome de usuário continua oculto ou visível como estava. Elas também veem seu gênero, idioma e interesses, se você os informar, e seu selo de Verificado. Guardamos sua conta, quando você confirmou sua idade e aceitou estas regras, seus bloqueios e as denúncias, que incluem as últimas mensagens de texto daquela chamada. Sua data de nascimento não é armazenada: só o ano fica na sua conta. As pessoas com quem você conversa veem o país de onde você se conecta, deduzido da sua conexão e não armazenado. A foto de verificação opcional (de corpo inteiro, sem roupa) é tratada como explicado em “Segurança nos apps 18+ da Neoqlick”.",
           "link": "Mostrar ou ocultar meu nome de usuário em Privacidade"
         },
         {

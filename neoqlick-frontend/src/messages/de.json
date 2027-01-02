@@ -778,11 +778,16 @@
       "trackLostVideo": "Deine Kamera hat angehalten. Der Anruf läuft ohne Video weiter.",
       "trackLostAudio": "Dein Mikrofon hat angehalten. Der Anruf läuft ohne Ton weiter.",
       "trackRetry": "Noch einmal versuchen",
-      "videoPaused": "Video pausiert"
+      "videoPaused": "Video pausiert",
+      "groupEnded": "Der Gruppenanruf ist beendet.",
+      "groupConnectionLost": "Die Verbindung zum Gruppenanruf ist abgebrochen.",
+      "mediaBusy": "Der Videochat ist gerade ausgelastet. Versuche es gleich noch einmal.",
+      "upgradeRequired": "Lade die Seite neu, um zu aktualisieren.",
+      "tapToHear": "Tippen zum Hören"
     },
     "rules": {
       "title": "Regeln des Videochats",
-      "updated": "Fassung vom 4. Dezember 2026",
+      "updated": "Fassung vom 2. Januar 2027",
       "intro": "Der Videochat von Neoqlick ist ein Dienst für Erwachsene. Mit dem Eintreten akzeptierst du diese Regeln. Wenn du gegen sie verstößt, sperren wir deinen Zugang. Dieser Text ist eine Übersetzung aus dem Englischen: Wo er abweicht, gilt der englische Text.",
       "sections": [
         {
@@ -803,7 +808,7 @@
         },
         {
           "title": "5. Privatsphäre",
-          "body": "Video und Ton laufen immer verschlüsselt über den Relay-Server von Neoqlick, sodass die andere Person nie deine IP-Adresse sieht, und sie werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Blockierungen und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert. Das optionale Verifizierungsfoto (Ganzkörper, ohne Kleidung) wird so behandelt, wie es in „Sicherheit über die 18+-Apps von Neoqlick hinweg“ erklärt ist.",
+          "body": "Video und Ton laufen über den eigenen Medienserver von Neoqlick, der sie nur weiterleitet. Sie sind zwischen deinem Gerät und diesem Server verschlüsselt, nicht Ende-zu-Ende, sodass die andere Person nie deine IP-Adresse sieht, und sie werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Blockierungen und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert. Das optionale Verifizierungsfoto (Ganzkörper, ohne Kleidung) wird so behandelt, wie es in „Sicherheit über die 18+-Apps von Neoqlick hinweg“ erklärt ist.",
           "link": "Meinen Benutzernamen unter Privatsphäre anzeigen oder verbergen"
         },
         {
