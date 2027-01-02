@@ -4460,5 +4460,112 @@
   },
   "AdultReasons": {
     "ADULT_UNCONFIRMED": "A equipe não conseguiu confirmar que a pessoa da sua foto de verificação é adulta."
+  },
+  "Calls": {
+    "button": {
+      "label": "Chamada de vídeo com {name}"
+    },
+    "ring": {
+      "title": "{name} está ligando",
+      "someone": "Alguém",
+      "inApp": "No {app}",
+      "left": "{seconds, plural, one {# segundo} other {# segundos}}",
+      "answering": "Conectando…",
+      "failed": "Não deu para atender. Tente de novo.",
+      "accept": "Aceitar",
+      "decline": "Recusar"
+    },
+    "screen": {
+      "stage": "Chamada de vídeo",
+      "starting": "Chamando {name}…",
+      "calling": "Chamando {name}…",
+      "connecting": "Conectando…",
+      "away": "{name} saiu. Aguardando…",
+      "reconnecting": "Reconectando…",
+      "ringing": "{name} está ligando",
+      "left": "{seconds, plural, one {# segundo} other {# segundos}}",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "noRecording": "Ninguém está gravando. Não grave esta chamada, por favor.",
+      "you": "Você",
+      "mute": "Silenciar",
+      "unmute": "Ativar o som",
+      "cameraOff": "Desligar a câmera",
+      "cameraOn": "Ligar a câmera",
+      "hangUp": "Desligar",
+      "tapToHear": "Toque para ouvir",
+      "micBlocked": "Permita o microfone para ligar.",
+      "retry": "Tentar de novo",
+      "noCamera": "Sem câmera: ouvem você, mas não veem.",
+      "cameraStopped": "Sua câmera parou.",
+      "retryCamera": "Usar a câmera",
+      "back": "Voltar à conversa",
+      "tryAgain": "Ligar de novo",
+      "goToCall": "Ir para sua chamada",
+      "elsewhere": "Esta chamada está em outro dispositivo.",
+      "joinHere": "Entrar aqui",
+      "micStopped": "Seu microfone parou.",
+      "hangingUp": "Desligando…"
+    },
+    "ended": {
+      "noAnswer": "{name} não atendeu.",
+      "missed": "Você perdeu esta chamada.",
+      "cancelled": "A chamada foi cancelada.",
+      "ended": "A chamada terminou.",
+      "failed": "Não foi possível conectar a chamada.",
+      "gone": "Esta chamada terminou.",
+      "replaced": "Esta chamada está aberta em outra janela.",
+      "busy": "Você já está em uma chamada.",
+      "later": "Tente de novo mais tarde.",
+      "unavailable": "As chamadas não estão disponíveis no momento.",
+      "notAllowed": "Você não pode ligar para esta pessoa."
+    },
+    "menu": {
+      "title": "Mais",
+      "close": "Fechar",
+      "report": "Denunciar",
+      "block": "Bloquear",
+      "switchCamera": "Trocar de câmera",
+      "cameraSelect": "Câmera",
+      "micSelect": "Microfone",
+      "cameraOption": "Câmera {number}",
+      "micOption": "Microfone {number}"
+    },
+    "report": {
+      "title": "Denunciar",
+      "reason": "Motivo",
+      "reasons": {
+        "MINOR": "Parece ter menos de 18 anos",
+        "NON_CONSENSUAL": "Sem consentimento, ou me gravando",
+        "ILLEGAL": "Conteúdo ilegal",
+        "DANGER": "Lugar ou situação perigosa",
+        "HARASSMENT": "Assédio ou ameaças",
+        "SPAM": "Spam, golpe ou publicidade",
+        "OTHER": "Outro motivo"
+      },
+      "details": "Detalhes (opcional)",
+      "alsoBlock": "Bloquear também {name}",
+      "cancel": "Cancelar",
+      "send": "Enviar denúncia",
+      "sending": "Enviando…",
+      "sent": "Denúncia enviada. Vamos analisar.",
+      "close": "Fechar",
+      "hangUp": "Desligar",
+      "error": "Não foi possível enviar. Tente de novo."
+    },
+    "block": {
+      "title": "Bloquear {name}?",
+      "body": "A chamada termina. A pessoa não poderá mais ligar nem escrever para você.",
+      "cancel": "Cancelar",
+      "confirm": "Bloquear",
+      "error": "Não foi possível bloquear. Tente de novo."
+    },
+    "settings": {
+      "title": "Chamadas de vídeo",
+      "callsOn": "Deixar que pessoas com quem conversei me liguem",
+      "hint": "Só pessoas que escreveram para você e para quem você escreveu. Se você não atender, elas não sabem o motivo.",
+      "saved": "Salvo.",
+      "error": "Não foi possível salvar. Tente de novo."
+    }
   }
 }

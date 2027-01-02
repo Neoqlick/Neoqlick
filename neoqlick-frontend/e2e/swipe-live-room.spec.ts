@@ -14,7 +14,7 @@ import {
   type SocketBridge,
 } from '../e2e-rt/rt';
 import { API_URL, createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag } from './helpers';
-import { testPng } from './images';
+import { matchUp } from './match-up';
 import { behindTheLayer, ONLY_NIGHT } from './night-layer';
 
 /*
@@ -61,44 +61,6 @@ async function account(request: APIRequestContext, name: string): Promise<Accoun
   const token = await createNeoqlickUser(request, user);
   await onboardSwipe(request, token);
   return { ...user, token };
-}
-
-/** Two people with a photo each who like each other: a match, and its id for the first of them. */
-async function matchUp(request: APIRequestContext, first: Account, second: Account) {
-  const photos: string[] = [];
-  const seed = Math.floor(Math.random() * 1_000_000);
-  for (const [index, who] of [first, second].entries()) {
-    const headers = { Authorization: `Bearer ${who.token}` };
-    const profile = await request.patch(`${API_URL}/swipe/profile`, { headers, data: {} });
-    expect(profile.ok(), await profile.text()).toBe(true);
-    const sent = await request.post(`${API_URL}/swipe/photos`, {
-      headers,
-      multipart: {
-        file: {
-          name: 'photo.png',
-          mimeType: 'image/png',
-          buffer: testPng(seed + index, 720, 1280),
-        },
-      },
-    });
-    expect(sent.ok(), await sent.text()).toBe(true);
-    photos.push(((await sent.json()) as { id: string }).id);
-  }
-  for (const [who, photoId] of [
-    [first, photos[1]!],
-    [second, photos[0]!],
-  ] as const) {
-    const vote = await request.post(`${API_URL}/swipe/votes`, {
-      headers: { Authorization: `Bearer ${who.token}` },
-      data: { photoId, like: true },
-    });
-    expect(vote.ok(), await vote.text()).toBe(true);
-  }
-  const listed = await request.get(`${API_URL}/swipe/matches`, {
-    headers: { Authorization: `Bearer ${first.token}` },
-  });
-  const body = (await listed.json()) as { items?: { id: string }[] } | { id: string }[];
-  return (Array.isArray(body) ? body : body.items!)[0]!.id;
 }
 
 async function swipePage(browser: Browser, base: string, who: Account, size: Size): Promise<Page> {

@@ -4460,5 +4460,112 @@
   },
   "AdultReasons": {
     "ADULT_UNCONFIRMED": "Il team non ha potuto confermare che la persona nella tua foto di verifica sia maggiorenne."
+  },
+  "Calls": {
+    "button": {
+      "label": "Videochiamata con {name}"
+    },
+    "ring": {
+      "title": "{name} ti sta chiamando",
+      "someone": "Qualcuno",
+      "inApp": "Su {app}",
+      "left": "{seconds, plural, one {# secondo} other {# secondi}}",
+      "answering": "Connessione…",
+      "failed": "Impossibile rispondere. Riprova.",
+      "accept": "Accetta",
+      "decline": "Rifiuta"
+    },
+    "screen": {
+      "stage": "Videochiamata",
+      "starting": "Chiamo {name}…",
+      "calling": "Chiamo {name}…",
+      "connecting": "Connessione…",
+      "away": "{name} non c’è. In attesa…",
+      "reconnecting": "Riconnessione…",
+      "ringing": "{name} ti sta chiamando",
+      "left": "{seconds, plural, one {# secondo} other {# secondi}}",
+      "accept": "Accetta",
+      "decline": "Rifiuta",
+      "noRecording": "Nessuno registra. Per favore, non registrare questa chiamata.",
+      "you": "Tu",
+      "mute": "Disattiva il microfono",
+      "unmute": "Attiva il microfono",
+      "cameraOff": "Spegni la fotocamera",
+      "cameraOn": "Accendi la fotocamera",
+      "hangUp": "Riaggancia",
+      "tapToHear": "Tocca per ascoltare",
+      "micBlocked": "Consenti il microfono per chiamare.",
+      "retry": "Riprova",
+      "noCamera": "Nessuna fotocamera: ti sentono, non ti vedono.",
+      "cameraStopped": "La tua fotocamera si è fermata.",
+      "retryCamera": "Usa la fotocamera",
+      "back": "Torna alla chat",
+      "tryAgain": "Richiama",
+      "goToCall": "Vai alla tua chiamata",
+      "elsewhere": "Questa chiamata è su un altro dispositivo.",
+      "joinHere": "Unisciti qui",
+      "micStopped": "Il tuo microfono si è fermato.",
+      "hangingUp": "Chiusura della chiamata…"
+    },
+    "ended": {
+      "noAnswer": "{name} non ha risposto.",
+      "missed": "Hai perso questa chiamata.",
+      "cancelled": "La chiamata è stata annullata.",
+      "ended": "La chiamata è terminata.",
+      "failed": "Non è stato possibile collegare la chiamata.",
+      "gone": "Questa chiamata è terminata.",
+      "replaced": "Questa chiamata è aperta in un’altra finestra.",
+      "busy": "Sei già in una chiamata.",
+      "later": "Riprova più tardi.",
+      "unavailable": "Le chiamate non sono disponibili al momento.",
+      "notAllowed": "Non puoi chiamare questa persona."
+    },
+    "menu": {
+      "title": "Altro",
+      "close": "Chiudi",
+      "report": "Segnala",
+      "block": "Blocca",
+      "switchCamera": "Cambia fotocamera",
+      "cameraSelect": "Fotocamera",
+      "micSelect": "Microfono",
+      "cameraOption": "Fotocamera {number}",
+      "micOption": "Microfono {number}"
+    },
+    "report": {
+      "title": "Segnala",
+      "reason": "Motivo",
+      "reasons": {
+        "MINOR": "Sembra minorenne",
+        "NON_CONSENSUAL": "Senza consenso, o mi registra",
+        "ILLEGAL": "Contenuto illegale",
+        "DANGER": "Luogo o situazione pericolosa",
+        "HARASSMENT": "Molestie o minacce",
+        "SPAM": "Spam, truffa o pubblicità",
+        "OTHER": "Altro"
+      },
+      "details": "Dettagli (facoltativo)",
+      "alsoBlock": "Blocca anche {name}",
+      "cancel": "Annulla",
+      "send": "Invia segnalazione",
+      "sending": "Invio…",
+      "sent": "Segnalazione inviata. La esamineremo.",
+      "close": "Chiudi",
+      "hangUp": "Riaggancia",
+      "error": "Invio non riuscito. Riprova."
+    },
+    "block": {
+      "title": "Bloccare {name}?",
+      "body": "La chiamata termina. Non potrà più chiamarti né scriverti.",
+      "cancel": "Annulla",
+      "confirm": "Blocca",
+      "error": "Blocco non riuscito. Riprova."
+    },
+    "settings": {
+      "title": "Videochiamate",
+      "callsOn": "Lascia che mi chiamino le persone con cui ho chattato",
+      "hint": "Solo persone che ti hanno scritto e a cui hai scritto. Se non rispondi, non sanno perché.",
+      "saved": "Salvato.",
+      "error": "Salvataggio non riuscito. Riprova."
+    }
   }
 }

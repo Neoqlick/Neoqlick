@@ -5722,5 +5722,112 @@
       "pickFields": "Marca al menos un valor que tomar."
     },
     "nothingToSave": "Nada que guardar: no se cambió ningún campo."
+  },
+  "Calls": {
+    "button": {
+      "label": "Videollamada con {name}"
+    },
+    "ring": {
+      "title": "{name} te llama",
+      "someone": "Alguien",
+      "inApp": "En {app}",
+      "left": "{seconds, plural, one {# segundo} other {# segundos}}",
+      "answering": "Conectando…",
+      "failed": "No se pudo contestar. Inténtalo otra vez.",
+      "accept": "Aceptar",
+      "decline": "Rechazar"
+    },
+    "screen": {
+      "stage": "Videollamada",
+      "starting": "Llamando a {name}…",
+      "calling": "Llamando a {name}…",
+      "connecting": "Conectando…",
+      "away": "{name} no está. Esperando…",
+      "reconnecting": "Reconectando…",
+      "ringing": "{name} te llama",
+      "left": "{seconds, plural, one {# segundo} other {# segundos}}",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "noRecording": "Nadie graba. Por favor, no grabes esta llamada.",
+      "you": "Tú",
+      "mute": "Silenciar",
+      "unmute": "Activar el sonido",
+      "cameraOff": "Apagar la cámara",
+      "cameraOn": "Encender la cámara",
+      "hangUp": "Colgar",
+      "tapToHear": "Toca para oír",
+      "micBlocked": "Permite el micrófono para llamar.",
+      "retry": "Reintentar",
+      "noCamera": "Sin cámara: te oyen, no te ven.",
+      "cameraStopped": "Tu cámara se ha detenido.",
+      "retryCamera": "Usar la cámara",
+      "back": "Volver al chat",
+      "tryAgain": "Volver a llamar",
+      "goToCall": "Ir a tu llamada",
+      "elsewhere": "Esta llamada está en otro dispositivo.",
+      "joinHere": "Unirme aquí",
+      "micStopped": "Tu micrófono se ha detenido.",
+      "hangingUp": "Colgando…"
+    },
+    "ended": {
+      "noAnswer": "{name} no ha contestado.",
+      "missed": "Perdiste esta llamada.",
+      "cancelled": "Se canceló la llamada.",
+      "ended": "La llamada ha terminado.",
+      "failed": "No se pudo conectar la llamada.",
+      "gone": "Esta llamada ha terminado.",
+      "replaced": "Esta llamada está abierta en otra ventana.",
+      "busy": "Ya estás en una llamada.",
+      "later": "Inténtalo más tarde.",
+      "unavailable": "Las llamadas no están disponibles ahora.",
+      "notAllowed": "No puedes llamar a esta persona."
+    },
+    "menu": {
+      "title": "Más",
+      "close": "Cerrar",
+      "report": "Denunciar",
+      "block": "Bloquear",
+      "switchCamera": "Cambiar de cámara",
+      "cameraSelect": "Cámara",
+      "micSelect": "Micrófono",
+      "cameraOption": "Cámara {number}",
+      "micOption": "Micrófono {number}"
+    },
+    "report": {
+      "title": "Denunciar",
+      "reason": "Motivo",
+      "reasons": {
+        "MINOR": "Parece menor de 18",
+        "NON_CONSENSUAL": "Sin consentimiento o me está grabando",
+        "ILLEGAL": "Contenido ilegal",
+        "DANGER": "Lugar o situación peligrosa",
+        "HARASSMENT": "Acoso o amenazas",
+        "SPAM": "Spam, estafa o publicidad",
+        "OTHER": "Otro motivo"
+      },
+      "details": "Detalles (opcional)",
+      "alsoBlock": "Bloquear también a {name}",
+      "cancel": "Cancelar",
+      "send": "Enviar denuncia",
+      "sending": "Enviando…",
+      "sent": "Denuncia enviada. La revisaremos.",
+      "close": "Cerrar",
+      "hangUp": "Colgar",
+      "error": "No se pudo enviar. Inténtalo otra vez."
+    },
+    "block": {
+      "title": "¿Bloquear a {name}?",
+      "body": "La llamada termina. No podrá volver a llamarte ni escribirte.",
+      "cancel": "Cancelar",
+      "confirm": "Bloquear",
+      "error": "No se pudo bloquear. Inténtalo otra vez."
+    },
+    "settings": {
+      "title": "Videollamadas",
+      "callsOn": "Permitir que me llamen las personas con las que he chateado",
+      "hint": "Solo personas que te han escrito y a las que has escrito. Si no contestas, no se les dice por qué.",
+      "saved": "Guardado.",
+      "error": "No se pudo guardar. Inténtalo otra vez."
+    }
   }
 }

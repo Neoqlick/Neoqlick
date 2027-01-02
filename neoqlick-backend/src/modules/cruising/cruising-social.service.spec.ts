@@ -112,6 +112,7 @@ function build() {
     countConversationsStartedSince: vi.fn().mockResolvedValue(0),
     conversationsOf: vi.fn().mockResolvedValue([]),
     countMessagesFrom: vi.fn().mockResolvedValue(0),
+    bothWrote: vi.fn().mockResolvedValue(new Set<string>()),
     messages: vi.fn().mockResolvedValue([]),
     markRead: vi.fn().mockResolvedValue(undefined),
     messageCounts: vi.fn().mockResolvedValue(new Map()),
@@ -675,6 +676,7 @@ describe('CruisingSocialService', () => {
           partner: { nickname: SECRET_NICKNAME, verified: false, coverId: null },
           lastMessage: { text: 'Hi', mine: false, at: NOW.toISOString() },
           unread: 2,
+          canCall: false,
           createdAt: NOW.toISOString(),
         },
         {
@@ -682,8 +684,33 @@ describe('CruisingSocialService', () => {
           partner: { nickname: 'third_one', verified: false, coverId: null },
           lastMessage: null,
           unread: 0,
+          canCall: false,
           createdAt: NOW.toISOString(),
         },
+      ]);
+    });
+
+    it('says a video call may start only where both people have written', async () => {
+      t.repo.conversationsOf.mockResolvedValue([
+        {
+          ...conversation(),
+          userA: { cruisingProfile: { nickname: 'me_myself' } },
+          userB: { cruisingProfile: { nickname: SECRET_NICKNAME } },
+          messages: [],
+        },
+        {
+          ...conversation({ id: 'second', userAId: OTHER, userBId: ME }),
+          userA: { cruisingProfile: { nickname: 'third_one' } },
+          userB: { cruisingProfile: { nickname: 'me_myself' } },
+          messages: [],
+        },
+      ]);
+      t.repo.bothWrote.mockResolvedValue(new Set(['second']));
+      const items = await t.service.conversations(ME);
+      expect(t.repo.bothWrote).toHaveBeenCalledWith([CONVERSATION, 'second']);
+      expect(items.map((item) => [item.id, item.canCall])).toEqual([
+        [CONVERSATION, false],
+        ['second', true],
       ]);
     });
   });

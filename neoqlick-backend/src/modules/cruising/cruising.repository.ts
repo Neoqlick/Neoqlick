@@ -11,6 +11,7 @@ import type {
   Locale,
   Prisma,
 } from '../../generated/prisma/client.js';
+import { writtenByBoth } from '../../common/written-by-both.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { EntryData } from '../auth/account-profile.service.js';
 import type {
@@ -1518,6 +1519,16 @@ export class CruisingRepository implements AdultAppStore {
     return this.prisma.cruisingMessage.count({
       where: { conversationId, senderId, ...(since ? { createdAt: { gt: since } } : {}) },
     });
+  }
+
+  /** Which of these conversations both people have written in: the ones a video call may start from. */
+  async bothWrote(conversationIds: string[]): Promise<Set<string>> {
+    if (conversationIds.length === 0) return new Set();
+    const rows = await this.prisma.cruisingMessage.groupBy({
+      by: ['conversationId', 'senderId'],
+      where: { conversationId: { in: conversationIds } },
+    });
+    return writtenByBoth(rows.map((row) => ({ tie: row.conversationId, sender: row.senderId })));
   }
 
   /** The last 100 messages, or those after `after`, oldest first. */

@@ -4,14 +4,8 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode, RefObject } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { CallMenuView, type Devices } from './CallMenuView';
 import styles from './VideochatRoom.module.css';
-
-/** What a row of the menu or a picker of devices needs to know. */
-type Devices = {
-  items: MediaDeviceInfo[];
-  selected: string;
-  onSelect: (id: string) => void;
-};
 
 type CallTopProps = {
   /** Paused: the X leaves the room instead of ending the call. */
@@ -221,105 +215,27 @@ type CallMenuProps = {
 };
 
 /** Behind "More": report and block, and which camera and microphone. */
-export function CallMenu({
-  dialog,
-  canReport,
-  onReport,
-  onBlock,
-  onSwitchCamera,
-  busy,
-  cameras,
-  microphones,
-}: CallMenuProps) {
+export function CallMenu(props: CallMenuProps) {
   const t = useTranslations('Videochat.room');
-  const close = () => dialog.current?.close();
-  /** One press, and the menu is out of the way of what comes next. */
-  const choose = (action: () => void) => () => {
-    close();
-    action();
-  };
-  const picker = (
-    id: string,
-    label: string,
-    devices: Devices,
-    unnamed: 'cameraOption' | 'micOption',
-  ) =>
-    devices.items.length > 1 ? (
-      <div className={styles.deviceField}>
-        <label htmlFor={id}>{label}</label>
-        <select
-          id={id}
-          className={styles.select}
-          value={devices.selected}
-          onChange={(event) => devices.onSelect(event.target.value)}
-          disabled={busy}
-        >
-          {devices.items.map((device, index) => (
-            <option key={device.deviceId || index} value={device.deviceId}>
-              {device.label || t(unnamed, { number: index + 1 })}
-            </option>
-          ))}
-        </select>
-      </div>
-    ) : null;
-
   return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a press outside closes it; Escape and the button do the same
-    <dialog
-      ref={dialog}
-      className={styles.menu}
-      aria-labelledby="videochat-menu-title"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) close();
+    <CallMenuView
+      {...props}
+      ids={{
+        title: 'videochat-menu-title',
+        camera: 'videochat-live-camera',
+        mic: 'videochat-live-mic',
       }}
-    >
-      <div className={styles.menuBody}>
-        <div className={styles.menuHead}>
-          <h2 id="videochat-menu-title" className={styles.menuTitle}>
-            {t('moreActions')}
-          </h2>
-          <Button
-            variant="ghost"
-            iconOnly
-            onClick={close}
-            aria-label={t('closePanel')}
-            title={t('closePanel')}
-          >
-            <Icon name="close" size="lg" />
-          </Button>
-        </div>
-        <Button
-          variant="ghost"
-          menuRow
-          className={styles.menuRow}
-          onClick={choose(onReport)}
-          disabled={!canReport}
-        >
-          <Icon name="flag" /> {t('report')}
-        </Button>
-        <Button
-          variant="ghost"
-          menuRow
-          className={styles.menuRow}
-          onClick={choose(onBlock)}
-          disabled={!canReport}
-        >
-          <Icon name="block" /> {t('block')}
-        </Button>
-        {onSwitchCamera ? (
-          <Button
-            variant="ghost"
-            menuRow
-            className={styles.menuRow}
-            onClick={choose(onSwitchCamera)}
-            disabled={busy}
-          >
-            <Icon name="flip" /> {t('switchCamera')}
-          </Button>
-        ) : null}
-        {picker('videochat-live-camera', t('cameraSelect'), cameras, 'cameraOption')}
-        {picker('videochat-live-mic', t('micSelect'), microphones, 'micOption')}
-      </div>
-    </dialog>
+      text={{
+        title: t('moreActions'),
+        close: t('closePanel'),
+        report: t('report'),
+        block: t('block'),
+        switchCamera: t('switchCamera'),
+        cameraSelect: t('cameraSelect'),
+        micSelect: t('micSelect'),
+        cameraOption: (number) => t('cameraOption', { number }),
+        micOption: (number) => t('micOption', { number }),
+      }}
+    />
   );
 }

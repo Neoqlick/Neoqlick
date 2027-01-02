@@ -53,6 +53,8 @@ export type SwipeProfile = {
   blurPhotos: boolean;
   /** Save my ended Flashes to a private archive (absent from an older API). */
   keepArchive?: boolean;
+  /** Let the people I talk to call me (absent from an older API: on). */
+  callsOn?: boolean;
 };
 
 /**
@@ -71,6 +73,7 @@ export type SwipeProfilePatch = {
   emailAlerts?: boolean;
   blurPhotos?: boolean;
   keepArchive?: boolean;
+  callsOn?: boolean;
 };
 
 export type SwipeStatus = {
@@ -186,6 +189,8 @@ export type SwipeMatch = {
   unread: number;
   /** Present and in the future for 48 hours on matches created from Now. */
   safetyUntil?: string | null;
+  /** Both have written here, so a video call may start (absent from an older API: no button). */
+  canCall?: boolean;
   createdAt: string;
 };
 
