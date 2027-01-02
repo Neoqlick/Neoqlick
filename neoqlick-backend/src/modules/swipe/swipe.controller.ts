@@ -563,9 +563,10 @@ export class SwipeController {
     return this.swipe.blockPerson(user.id, body);
   }
 
+  /** 120 a minute only stops scripts: there is no count of votes by the hour or the day. */
   @Post('votes')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 300, ttl: 60 * 60_000 } })
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   vote(
     @CurrentUser() user: AuthUser,
     @Body({ schema: voteSchema }) body: VoteInput,

@@ -555,11 +555,9 @@ export class SwipeRepository implements AdultAppStore {
 
   /**
    * One vote, in one transaction, in the order: the pair's lock, the two
-   * accounts (`FOR KEY SHARE`), the voter's profile (`FOR UPDATE`, for a love: the daily limit is
-   * counted under it), then the rows. Everything it decides on is read again inside: the blocks, the
-   * owner's standing, the photo, the match, the existing vote (before the limit, so a repeat with
-   * no loves left is `recorded: false` and never a refusal) and the other person's like. The match
-   * is made in the same transaction. Nothing it refuses has written anything.
+   * accounts (`FOR KEY SHARE`), then the rows. Everything it decides on is read again inside: the
+   * blocks, the owner's standing, the photo, the match, the existing vote and the other person's
+   * like. The match is made in the same transaction. Nothing it refuses has written anything.
    */
   castVote(input: {
     voterId: string;
@@ -1291,14 +1289,13 @@ export class SwipeRepository implements AdultAppStore {
   /** The first live photo of each person, for the matches list. */
   async firstLivePhotos(ownerIds: string[]): Promise<Map<string, string>> {
     if (ownerIds.length === 0) return new Map();
-    const photos = await this.prisma.swipePhoto.findMany({
-      where: { ownerId: { in: ownerIds }, status: 'LIVE', inAlbum: false },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, ownerId: true },
-    });
-    const first = new Map<string, string>();
-    for (const photo of photos) if (!first.has(photo.ownerId)) first.set(photo.ownerId, photo.id);
-    return first;
+    // One row per person, never every photo.
+    const photos = await this.prisma.$queryRaw<{ id: string; ownerId: string }[]>`
+      SELECT DISTINCT ON (owner_id) id, owner_id AS "ownerId"
+      FROM swipe_photos
+      WHERE owner_id = ANY(${ownerIds}::uuid[]) AND status = 'LIVE' AND in_album = false
+      ORDER BY owner_id, created_at ASC, id ASC`;
+    return new Map(photos.map((photo) => [photo.ownerId, photo.id]));
   }
 
   // ---- Reports, removal requests, blocked images --------------------------------------------------

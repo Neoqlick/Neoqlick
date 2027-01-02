@@ -17,6 +17,16 @@ export class FlashBusyException extends HttpException {
   }
 }
 
+/** A profile photo is queued on its own, so a run of uploads never holds a Flash back. */
+export class PhotoBusyException extends HttpException {
+  constructor() {
+    super(
+      { message: 'Photos are busy right now: try again in a moment', code: 'PHOTO_BUSY' },
+      HttpStatus.SERVICE_UNAVAILABLE,
+    );
+  }
+}
+
 /**
  * A small in-process queue for the memory-heavy image work: a few at a time, a short line, a short
  * wait. A request that cannot get in is refused before it has written anything.
@@ -29,6 +39,7 @@ export class WorkQueue {
     private readonly concurrency = FLASH_WORK_CONCURRENCY,
     private readonly capacity = FLASH_WORK_QUEUE,
     private readonly waitMs = FLASH_WORK_WAIT_MS,
+    private readonly busy: () => HttpException = () => new FlashBusyException(),
   ) {}
 
   /** Work running now and waiting, for the tests. */
@@ -50,7 +61,7 @@ export class WorkQueue {
       this.running += 1;
       return Promise.resolve();
     }
-    if (this.waiting.length >= this.capacity) return Promise.reject(new FlashBusyException());
+    if (this.waiting.length >= this.capacity) return Promise.reject(this.busy());
     return new Promise<void>((resolve, reject) => {
       const entry = {
         start: () => {
@@ -61,7 +72,7 @@ export class WorkQueue {
         timer: setTimeout(() => {
           const at = this.waiting.indexOf(entry);
           if (at !== -1) this.waiting.splice(at, 1);
-          reject(new FlashBusyException());
+          reject(this.busy());
         }, this.waitMs),
       };
       entry.timer.unref();
