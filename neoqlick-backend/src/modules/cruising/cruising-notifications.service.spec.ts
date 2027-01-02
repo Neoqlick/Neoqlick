@@ -45,7 +45,6 @@ const person = (nickname: string | null, over: Record<string, unknown> = {}) => 
 function build() {
   const store = {
     spotsByIds: vi.fn().mockResolvedValue([]),
-    countWinksSince: vi.fn().mockResolvedValue(0),
     winkedSince: vi.fn().mockResolvedValue(false),
     createWink: vi.fn().mockResolvedValue({}),
     winksReceived: vi.fn().mockResolvedValue([]),
@@ -253,16 +252,15 @@ describe('Cruising winks, visits and notifications', () => {
 
     it('changes nothing on a second wink the same day', async () => {
       t.store.winkedSince.mockResolvedValue(true);
-      await t.winks.wink(ME, 'pier_fan', NOW);
+      // Not a 429: the answer is the same as for the first one.
+      await expect(t.winks.wink(ME, 'pier_fan', NOW)).resolves.toBeUndefined();
       expect(t.store.createWink).not.toHaveBeenCalled();
       expect(t.push.notify).not.toHaveBeenCalled();
     });
 
-    it('stops at 30 a day', async () => {
-      t.store.countWinksSince.mockResolvedValue(30);
-      const error = await t.winks.wink(ME, 'pier_fan', NOW).catch((e: unknown) => e);
-      expect(status(error)).toBe(429);
-      expect(t.store.createWink).not.toHaveBeenCalled();
+    it('has no highest number a day, each person once', async () => {
+      for (let index = 0; index < 35; index += 1) await t.winks.wink(ME, 'pier_fan', NOW);
+      expect(t.store.createWink).toHaveBeenCalledTimes(35);
     });
 
     it('needs a nickname, a visible member and someone else', async () => {

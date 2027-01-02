@@ -2,8 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -20,7 +18,6 @@ import {
   utcDay,
   VISIT_KEEP_MS,
   WINK_KEEP_MS,
-  WINKS_PER_DAY,
   winkOutcome,
 } from './cruising-notifications.rules.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
@@ -84,7 +81,7 @@ export class CruisingWinksService {
 
   // ---- Winks -------------------------------------------------------------------------------------
 
-  /** Winks at a member: one per pair a day (a second changes nothing), 30 a day. */
+  /** Winks at a member: one per pair a day (a second changes nothing). */
   async wink(userId: string, nickname: string, now = new Date()): Promise<void> {
     const me = await this.entered(userId);
     if (isSuspended(me, now)) throw new ForbiddenException('Your account is suspended');
@@ -97,16 +94,9 @@ export class CruisingWinksService {
     }
     const since = new Date(now.getTime() - DAY_MS);
     const outcome = winkOutcome(
-      await this.winksRepository.countWinksSince(userId, since),
       await this.winksRepository.winkedSince(userId, target.userId, since),
     );
     if (outcome === 'already') return;
-    if (outcome === 'limit') {
-      throw new HttpException(
-        `You can wink ${WINKS_PER_DAY} times a day`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     if (!(await this.winksRepository.createWink(userId, target.userId, now))) {
       throw new NotFoundException('Member not found');
     }

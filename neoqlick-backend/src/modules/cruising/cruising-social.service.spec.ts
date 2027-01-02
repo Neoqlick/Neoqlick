@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,7 +82,6 @@ function build() {
       lng: -3.7,
       timeZone: 'Europe/Madrid',
     }),
-    countCheckInsSince: vi.fn().mockResolvedValue(0),
     createCheckIn: vi.fn().mockImplementation((_user, _spot, anonymous: boolean, expiresAt: Date) =>
       Promise.resolve({
         anonymous,
@@ -103,7 +101,6 @@ function build() {
     favorites: vi.fn().mockResolvedValue([]),
     hereAt: vi.fn().mockResolvedValue(new Map()),
     isFavorite: vi.fn().mockResolvedValue(false),
-    countFavorites: vi.fn().mockResolvedValue(0),
     addFavorite: vi.fn().mockResolvedValue(undefined),
     removeFavorite: vi.fn().mockResolvedValue(undefined),
     favoriteAlertCandidates: vi.fn().mockResolvedValue([]),
@@ -189,7 +186,6 @@ function build() {
 }
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
-const status = (error: unknown) => (error as HttpException).getStatus();
 
 /**
  * A member who saved the spot. `favoriteAlerts: false` is the choice of the three favourite kinds
@@ -496,20 +492,13 @@ describe('CruisingSocialService', () => {
       expect(t.repo.createCheckIn).not.toHaveBeenCalled();
     });
 
-    it('allow 10 a day and refuse the eleventh with 429', async () => {
-      t.repo.countCheckInsSince.mockResolvedValue(9);
-      await expect(
-        t.service.checkIn(ME, { spotId: SPOT, hours: 1, anonymous: false }, NOW),
-      ).resolves.toBeDefined();
-      t.repo.countCheckInsSince.mockResolvedValue(10);
-      const error = await t.service
-        .checkIn(ME, { spotId: SPOT, hours: 1, anonymous: false }, NOW)
-        .catch((e: unknown) => e);
-      expect(status(error)).toBe(429);
-      expect(t.repo.countCheckInsSince).toHaveBeenLastCalledWith(
-        ME,
-        new Date(NOW.getTime() - 24 * 3600_000),
-      );
+    it('have no highest number a day', async () => {
+      for (let index = 0; index < 12; index += 1) {
+        await expect(
+          t.service.checkIn(ME, { spotId: SPOT, hours: 1, anonymous: false }, NOW),
+        ).resolves.toBeDefined();
+      }
+      expect(t.repo.createCheckIn).toHaveBeenCalledTimes(12);
     });
 
     it('show my active check-in, or null', async () => {
@@ -612,16 +601,13 @@ describe('CruisingSocialService', () => {
       expect(t.repo.createConversation).not.toHaveBeenCalled();
     });
 
-    it('allows 10 new a day and refuses the eleventh with 429', async () => {
-      t.repo.countConversationsStartedSince.mockResolvedValue(10);
-      const error = await t.service
-        .openConversation(ME, SECRET_NICKNAME, NOW)
-        .catch((e: unknown) => e);
-      expect(status(error)).toBe(429);
-      expect(t.repo.countConversationsStartedSince).toHaveBeenCalledWith(
-        ME,
-        new Date(NOW.getTime() - 24 * 3600_000),
-      );
+    it('opens as many new ones as the person wants in a day', async () => {
+      for (let index = 0; index < 12; index += 1) {
+        await expect(t.service.openConversation(ME, SECRET_NICKNAME, NOW)).resolves.toMatchObject({
+          created: true,
+        });
+      }
+      expect(t.repo.createConversation).toHaveBeenCalledTimes(12);
     });
 
     it('answers 404 for an unknown, blocked or suspended person, and 400 for myself', async () => {
@@ -944,7 +930,7 @@ describe('CruisingSocialService', () => {
       );
     });
 
-    it('drops conversation starts older than a day in the hourly cleanup', async () => {
+    it('still drops old conversation starts in the hourly cleanup (the running version writes them)', async () => {
       await t.service.cleanupCheckIns(NOW);
       expect(t.repo.deleteConversationStartsBefore).toHaveBeenCalledWith(
         new Date(NOW.getTime() - 24 * 3600_000),
@@ -1052,7 +1038,8 @@ describe('CruisingSocialService', () => {
       t.repo.favorites.mockResolvedValue([{ createdAt: NOW, spot: spotRow }]);
       t.repo.hereAt.mockResolvedValue(new Map([[SPOT, 3]]));
       t.repo.hiddenIds.mockResolvedValue([OTHER]);
-      expect(await t.service.favorites(ME, NOW)).toEqual({
+      expect(await t.service.favorites(ME, undefined, NOW)).toEqual({
+        nextCursor: null,
         items: [
           {
             spot: {
@@ -1073,7 +1060,41 @@ describe('CruisingSocialService', () => {
       expect(t.repo.hereAt).toHaveBeenCalledWith([SPOT], NOW, [OTHER]);
     });
 
-    it('saves LIVE spots only, up to 100, and saving again is fine', async () => {
+    it('pages the list: a hundred at a time, the cursor leads to the rest', async () => {
+      const rows = Array.from({ length: 101 }, (_, index) => ({
+        createdAt: new Date(NOW.getTime() - index * 1000),
+        spot: { ...spotRow, id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` },
+      }));
+      t.repo.favorites.mockResolvedValue(rows);
+      const page = await t.service.favorites(ME, undefined, NOW);
+      expect(page.items).toHaveLength(100);
+      expect(page.nextCursor).toBe(`${rows[99]?.createdAt.toISOString()}_${rows[99]?.spot.id}`);
+      expect(t.repo.favorites).toHaveBeenCalledWith(ME, 101, undefined);
+      // One query for the counts of the whole page, not one per spot.
+      expect(t.repo.hereAt).toHaveBeenCalledTimes(1);
+      t.repo.favorites.mockResolvedValue(rows.slice(100));
+      const last = await t.service.favorites(ME, page.nextCursor ?? undefined, NOW);
+      expect(last.nextCursor).toBeNull();
+      expect(t.repo.favorites).toHaveBeenLastCalledWith(ME, 101, {
+        at: rows[99]?.createdAt,
+        id: rows[99]?.spot.id,
+      });
+      await expect(
+        t.service.favorites(ME, '2026-13-45T00:00:00Z_' + SPOT, NOW),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('says whether one spot is saved with one read, not by walking the list', async () => {
+      t.repo.isFavorite.mockResolvedValueOnce(true);
+      expect(await t.service.isFavorite(ME, SPOT)).toEqual({ saved: true });
+      t.repo.isFavorite.mockResolvedValueOnce(false);
+      expect(await t.service.isFavorite(ME, SPOT)).toEqual({ saved: false });
+      expect(t.repo.favorites).not.toHaveBeenCalled();
+      t.repo.findProfile.mockResolvedValue(null);
+      await expect(t.service.isFavorite(ME, SPOT)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('saves LIVE spots only, as many as the person wants, and saving again is fine', async () => {
       await t.service.saveFavorite(ME, SPOT, NOW);
       expect(t.repo.addFavorite).toHaveBeenCalledWith(ME, SPOT, NOW);
 
@@ -1081,16 +1102,17 @@ describe('CruisingSocialService', () => {
       await expect(t.service.saveFavorite(ME, SPOT, NOW)).rejects.toBeInstanceOf(NotFoundException);
 
       t.repo.findSpot.mockResolvedValue({ id: SPOT, status: 'LIVE' });
-      t.repo.countFavorites.mockResolvedValue(100);
-      await expect(t.service.saveFavorite(ME, SPOT, NOW)).rejects.toBeInstanceOf(ConflictException);
-      // One already saved is not a new one: no 409 at the cap.
+      for (let index = 0; index < 150; index += 1) await t.service.saveFavorite(ME, SPOT, NOW);
+      expect(t.repo.addFavorite).toHaveBeenCalledTimes(151);
       t.repo.isFavorite.mockResolvedValue(true);
       await expect(t.service.saveFavorite(ME, SPOT, NOW)).resolves.toBeUndefined();
     });
 
     it('need entry', async () => {
       t.repo.findProfile.mockResolvedValue(null);
-      await expect(t.service.favorites(ME, NOW)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(t.service.favorites(ME, undefined, NOW)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
       await expect(t.service.saveFavorite(ME, SPOT, NOW)).rejects.toBeInstanceOf(
         ForbiddenException,
       );

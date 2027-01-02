@@ -8,7 +8,6 @@ import { compressPhoto } from '@/components/swipe/compress';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { FilePicker } from '@/components/ui/FilePicker';
 import {
-  canAddMedia,
   hasOldMark,
   hasProcessing,
   MAX_PHOTO_BYTES,
@@ -25,7 +24,6 @@ import {
   MEDIA_ALBUMS,
   movedPosition,
   type MediaAlbum,
-  type MediaLimits,
   type MyMedia,
 } from '@/lib/cruising-media';
 import type { AppLocale } from '@/i18n/routing';
@@ -36,18 +34,17 @@ type MediaManagerProps = {
   locale: AppLocale;
   onHost: boolean;
   items: MyMedia[];
-  limits: MediaLimits;
 };
 
 /**
  * My photos and videos in their two albums (the public profile and the private one shared from a
  * conversation): upload to one (with the consent each time and a progress bar), status, order,
- * cover, move to the other album and delete. The limits are per album. While something is
+ * cover, move to the other album and delete. While something is
  * processing the page asks again every few seconds. A live photo that still carries the mark an
  * earlier version burned in says so and can be replaced by a new upload (a video is deleted and
  * uploaded again).
  */
-export function MediaManager({ locale, onHost, items, limits }: MediaManagerProps) {
+export function MediaManager({ locale, onHost, items }: MediaManagerProps) {
   const t = useTranslations('Cruising.media');
   const router = useRouter();
   const fileId = useId();
@@ -68,12 +65,9 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
   const marked = items.filter(hasOldMark);
   // Only while that photo is still a live, marked one (a refresh may have changed it).
   const target = replacing ? (marked.find((item) => item.id === replacing) ?? null) : null;
-  const counts = mediaCounts(items, album);
   const processing = hasProcessing(items);
   const uploading = progress !== null;
   const kind = file ? mediaKindOf(file) : null;
-  // A replacement takes the place of its photo, so the limits do not apply to it.
-  const full = !target && kind !== null && !canAddMedia(kind, counts, limits);
 
   useEffect(() => {
     if (!processing) return;
@@ -187,11 +181,6 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
 
   return (
     <div className={styles.state}>
-      <p className={styles.counts}>
-        <span>{t('perDay', { max: limits.perDay })}</span>
-        <span>{t('perAlbum')}</span>
-      </p>
-
       <div className={styles.upload}>
         {target ? (
           <div className={styles.replaceBar}>
@@ -249,12 +238,11 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
           required
           label={t('consent')}
         />
-        {full ? <p className={styles.error}>{t('errors.limit')}</p> : null}
         <button
           type="button"
           className={styles.send}
           onClick={() => void upload()}
-          disabled={!file || !consent || uploading || full}
+          disabled={!file || !consent || uploading}
         >
           {uploading ? t('sending') : target ? t('sendReplace') : t('send')}
         </button>
@@ -285,8 +273,8 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
           <div key={each} className={styles.albumGroup}>
             <h3 className={styles.albumTitle}>{t(`album.${each}`)}</h3>
             <p className={styles.counts}>
-              <span>{t('photosCount', { count: albumCounts.photos, max: limits.photos })}</span>
-              <span>{t('videosCount', { count: albumCounts.videos, max: limits.videos })}</span>
+              <span>{t('photosCount', { count: albumCounts.photos })}</span>
+              <span>{t('videosCount', { count: albumCounts.videos })}</span>
             </p>
             {albumItems.length === 0 ? <p className={styles.empty}>{t('albumEmpty')}</p> : null}
             <ul className={styles.items} aria-label={t(`listLabel.${each}`)}>

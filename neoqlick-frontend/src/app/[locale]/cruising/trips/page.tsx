@@ -9,11 +9,13 @@ import card from '@/components/cruising/CruisingCard.module.css';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getCruisingStatus } from '@/lib/api/cruising';
-import { listCruisingTrips } from '@/lib/api/cruising-community';
+import { listCruisingTripsPage } from '@/lib/api/cruising-community';
+import { cleanCursor } from '@/lib/api/paging';
 import { requireUser } from '@/lib/auth/session';
 import { countryName, placeHref, spotHref } from '@/lib/cruising';
-import { formatTripDay } from '@/lib/cruising-community';
+import { formatTripDay, pagedHref, TRIPS_HREF } from '@/lib/cruising-community';
 import adult from '@/components/adult/adult.module.css';
+import { PagedLinks } from '@/components/cruising/PagedLinks';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { deleteTripAction } from '../community-actions';
@@ -23,20 +25,24 @@ import { Page } from '@/components/ui/Page';
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-type PageProps = { params: Promise<{ locale: string }> };
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ after?: string | string[] }>;
+};
 
 /**
  * My trips: each card shows the city's busiest spots now and its meetups during the
  * trip. A trip is announced from its city's page.
  */
-export default async function CruisingTripsPage({ params }: PageProps) {
+export default async function CruisingTripsPage({ params, searchParams }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
+  const after = cleanCursor((await searchParams).after);
   await requireUser(locale, `/${locale}/cruising/trips`);
   const status = await getCruisingStatus();
   const gate = await CruisingGate({ locale, status });
   if (gate) return gate;
   const t = await getTranslations({ locale, namespace: 'Cruising.trips' });
-  const trips = await listCruisingTrips();
+  const { items: trips, nextCursor } = await listCruisingTripsPage(after);
   const canAct = status.allowed && status.profile !== null;
 
   return (
@@ -128,6 +134,11 @@ export default async function CruisingTripsPage({ params }: PageProps) {
           ))}
         </ul>
       )}
+      <PagedLinks
+        locale={locale}
+        nextHref={nextCursor ? pagedHref(TRIPS_HREF, { after: nextCursor }) : null}
+        firstHref={after ? TRIPS_HREF : null}
+      />
     </Page>
   );
 }

@@ -60,8 +60,10 @@ describe('meetup times', () => {
     expect(meetupSchema.safeParse({ ...base, title: 'x'.repeat(81) }).success).toBe(false);
     expect(meetupSchema.safeParse({ ...base, description: 'x'.repeat(501) }).success).toBe(false);
     expect(meetupSchema.safeParse({ ...base, capacity: 1 }).success).toBe(false);
-    expect(meetupSchema.safeParse({ ...base, capacity: 51 }).success).toBe(false);
-    expect(meetupSchema.safeParse({ ...base, capacity: 50 }).success).toBe(true);
+    // No product limit: any integer the column holds.
+    expect(meetupSchema.safeParse({ ...base, capacity: 51 }).success).toBe(true);
+    expect(meetupSchema.safeParse({ ...base, capacity: 2_147_483_647 }).success).toBe(true);
+    expect(meetupSchema.safeParse({ ...base, capacity: 2_147_483_648 }).success).toBe(false);
     expect(meetupSchema.safeParse({ ...base, hours: 5 }).success).toBe(false);
   });
 });

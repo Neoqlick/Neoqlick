@@ -117,12 +117,8 @@ describe('Cruising: replacing a photo with the old mark (e2e)', () => {
     prisma.cruisingMedia.findMany({ where: { ownerId }, orderBy: { createdAt: 'asc' } });
   const exists = async (key: string | null) => !!key && (await storage.size(key)) !== undefined;
 
-  const unchanged = async (ownerId: string, files: number) => {
+  const unchanged = async (files: number) => {
     expect((await storage.listStrict()).length).toBe(files);
-    const profile = await prisma.cruisingProfile.findUniqueOrThrow({
-      where: { userId: ownerId },
-    });
-    expect(profile.uploads).toBe(0);
   };
 
   beforeAll(async () => {
@@ -162,7 +158,7 @@ describe('Cruising: replacing a photo with the old mark (e2e)', () => {
     expect(mine.body.items[0]).toMatchObject({ watermarked: false });
   });
 
-  it('replaces a marked photo with every slot full: place, album, position and cover carry over', async () => {
+  it('replaces a marked photo among twelve: place, album, position and cover carry over', async () => {
     const ana = await member('bea');
     const old = await row(ana, { position: 5, cover: true });
     for (let i = 0; i < 11; i += 1) await row(ana, { marked: false, position: 10 + i });
@@ -182,9 +178,6 @@ describe('Cruising: replacing a photo with the old mark (e2e)', () => {
     expect(added.ref).not.toBe(old.ref);
     expect(await exists(old.storageKey)).toBe(false);
     expect(await exists(added.storageKey)).toBe(true);
-    // It is one upload of the day.
-    const profile = await prisma.cruisingProfile.findUniqueOrThrow({ where: { userId: ana.id } });
-    expect(profile.uploads).toBe(1);
   });
 
   it('replaces a private-album photo in the private album', async () => {
@@ -234,7 +227,7 @@ describe('Cruising: replacing a photo with the old mark (e2e)', () => {
       const files = (await storage.listStrict()).length;
       const res = await post(ana, fresh(), { replaces: id });
       expect(res.status).toBe(code);
-      await unchanged(ana.id, files);
+      await unchanged(files);
     });
 
     it('a blocked image keeps the old photo', async () => {
@@ -249,7 +242,7 @@ describe('Cruising: replacing a photo with the old mark (e2e)', () => {
       const res = await post(ana, seed, { replaces: old.id });
       expect(res.status).toBe(400);
       expect(await prisma.cruisingMedia.findUnique({ where: { id: old.id } })).not.toBeNull();
-      await unchanged(ana.id, files);
+      await unchanged(files);
     });
 
     it('a malformed id is a 400', async () => {

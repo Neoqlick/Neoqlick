@@ -3,9 +3,8 @@ import { sharesContact } from '../swipe/swipe-chat-guard.js';
 
 /** Longest room message. */
 export const ROOM_MESSAGE_MAX = 500;
-/** Messages a member can post a minute, and a day (across rooms). */
+/** Messages a member can post a minute (across rooms): a brake on scripts, not a daily allowance. */
 export const ROOM_PER_MINUTE = 10;
-export const ROOM_PER_DAY = 200;
 /** Messages a room shows at once. */
 export const ROOM_PAGE = 100;
 /** Messages are deleted once they are this old. */
@@ -14,8 +13,6 @@ export const ROOM_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const ROOM_MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
 /** Rooms of my country's busiest that `/rooms` lists. */
 export const ROOM_BUSIEST = 5;
-/** Rooms `/rooms` lists at most. */
-export const MAX_ROOMS = 30;
 
 /** A permanent mute: a date nobody reaches. */
 export const PERMANENT_MUTE = new Date('9999-12-31T00:00:00.000Z');
@@ -91,9 +88,9 @@ export function roomPostingBlock(poster: RoomPoster, now: Date): RoomPostingBloc
   return null;
 }
 
-/** Whether another message fits the rates, given those I posted in the last minute and day. */
-export function roomRateAllows(lastMinute: number, lastDay: number): boolean {
-  return lastMinute < ROOM_PER_MINUTE && lastDay < ROOM_PER_DAY;
+/** Whether another message fits the rate, given those I posted in the last minute. */
+export function roomRateAllows(lastMinute: number): boolean {
+  return lastMinute < ROOM_PER_MINUTE;
 }
 
 export interface RoomListEntry {
@@ -106,8 +103,7 @@ export interface RoomListEntry {
 
 /**
  * My rooms: the cities of my favourites, of my trips and my country's busiest, each once (in that
- * order of preference), sorted by the latest message (rooms without one last, by name), at most
- * `MAX_ROOMS`.
+ * order of preference), sorted by the latest message (rooms without one last, by name), all of them.
  */
 export function mergeRooms(...groups: readonly (readonly RoomListEntry[])[]): RoomListEntry[] {
   const seen = new Map<string, RoomListEntry>();
@@ -117,10 +113,8 @@ export function mergeRooms(...groups: readonly (readonly RoomListEntry[])[]): Ro
       if (!seen.has(key)) seen.set(key, room);
     }
   }
-  return [...seen.values()]
-    .toSorted((a, b) => {
-      const at = (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0);
-      return at !== 0 ? at : a.city.localeCompare(b.city);
-    })
-    .slice(0, MAX_ROOMS);
+  return [...seen.values()].toSorted((a, b) => {
+    const at = (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0);
+    return at !== 0 ? at : a.city.localeCompare(b.city);
+  });
 }

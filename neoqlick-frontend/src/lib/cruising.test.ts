@@ -14,7 +14,6 @@ import {
   searchText,
   CHECK_IN_HOURS,
   conversationHref,
-  isFavorite,
   isLookingFor,
   isNickname,
   isUnread,
@@ -745,13 +744,6 @@ describe('search, the rating filter and active now', () => {
 });
 
 describe('favourites', () => {
-  it('tells whether a spot is saved', () => {
-    const saved = [{ spot: { id: 'a' } }, { spot: { id: 'b' } }];
-    expect(isFavorite(saved, 'b')).toBe(true);
-    expect(isFavorite(saved, 'c')).toBe(false);
-    expect(isFavorite([], 'a')).toBe(false);
-  });
-
   it('count who is here in both languages', () => {
     expect(en.Cruising.favorites.here).toContain('{count, plural,');
     expect(es.Cruising.favorites.here).toContain('{count, plural,');

@@ -84,7 +84,7 @@ export async function planMeetupAction(
     const status = statusOf(error);
     if (status === 400) return { status: 'error', message: t('refused'), values };
     if (status === 409) return { status: 'error', message: t('needNickname'), values };
-    if (status === 429) return { status: 'error', message: t('tooManyThisWeek'), values };
+    if (status === 429) return { status: 'error', message: t('waitAMinute'), values };
     if (status === 403) return { status: 'error', message: t('notAllowed'), values };
     if (status === 404) return { status: 'error', message: t('spotGone'), values };
     return { status: 'error', message: t('error'), values };
@@ -166,7 +166,6 @@ export async function createTripAction(
     await createCruisingTrip({ ...place, from, to, listed });
   } catch (error) {
     const status = statusOf(error);
-    if (status === 409) return { status: 'error', message: t('tooMany'), values };
     if (status === 404) return { status: 'error', message: t('cityGone'), values };
     if (status === 403) return { status: 'error', message: t('notAllowed'), values };
     if (status === 400) return { status: 'error', message: t('errors.dates'), values };
