@@ -14,6 +14,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { AdultEvents } from '../src/modules/adult/adult-events.js';
 import { AdultCallsCleanupService } from '../src/modules/calls/calls-cleanup.service.js';
 import { roomOf } from '../src/modules/calls/calls-media.service.js';
+import { CallsRepository } from '../src/modules/calls/calls.repository.js';
 import { CallsService } from '../src/modules/calls/calls.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
@@ -433,7 +434,9 @@ describe('video calls (e2e)', () => {
         await post(t.a, `/calls/${next.body.id}/cancel`).expect(204);
       }
       await calls.flush();
-      expect(await prisma.adultCall.count({ where: { calleeId: t.b.id, notRung: true } })).toBe(3);
+      expect(
+        await prisma.adultCall.count({ where: { calleeId: t.b.id, endReason: 'NOT_RUNG' } }),
+      ).toBe(3);
       await startSwipe(t.a, t.matchId).expect(429);
     });
   });
@@ -1796,6 +1799,36 @@ describe('video calls (e2e)', () => {
         expect(seat.releasedAt).toBeNull();
         expect(seat.expiresAt).toEqual(new Date(now.getTime() + 2 * 60 * 60 * SECOND));
         expect(seat.joinedAt !== null).toBe(seat.identity === mine);
+      }
+    });
+
+    it('leaves no seat taken again for a call that ended meanwhile', async () => {
+      const t = await active();
+      await prisma.sfuSeat.deleteMany({ where: { room: roomOf(t.id) } });
+      rooms.listParticipants.mockImplementation(async () => {
+        await prisma.adultCall.update({
+          where: { id: t.id },
+          data: { state: 'ENDED', endReason: 'HANGUP', endedBy: 'CALLER', endedAt: new Date() },
+        });
+        return [];
+      });
+      await calls.sweep(new Date());
+      const held = await seats(t.id);
+      expect(held).toHaveLength(2);
+      for (const seat of held) expect(seat.releasedAt).not.toBeNull();
+    });
+
+    it('renews the seats even when the rings cannot be read', async () => {
+      const t = await active();
+      const spy = vi
+        .spyOn(app.get(CallsRepository), 'ringOverBefore')
+        .mockRejectedValueOnce(new Error('down'));
+      const later = new Date(Date.now() + 60 * 60 * SECOND);
+      await calls.sweep(later);
+      expect(spy).toHaveBeenCalled();
+      spy.mockRestore();
+      for (const seat of await seats(t.id)) {
+        expect(seat.expiresAt).toEqual(new Date(later.getTime() + 2 * 60 * 60 * SECOND));
       }
     });
 
