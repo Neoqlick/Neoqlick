@@ -69,6 +69,8 @@ describe('errors and failures', () => {
     expect(mediaErrorKey(409)).toBe('error');
     expect(mediaErrorKey(413)).toBe('tooLarge');
     expect(mediaErrorKey(429)).toBe('waitAMinute');
+    // The video queue is full (its own code) or the service is busy: a few minutes.
+    expect(mediaErrorKey(503)).toBe('videoQueueBusy');
     expect(mediaErrorKey(507)).toBe('diskFull');
     expect(mediaErrorKey(0)).toBe('error');
     expect(mediaErrorKey(500)).toBe('error');

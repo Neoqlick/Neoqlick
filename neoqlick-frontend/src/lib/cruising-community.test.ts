@@ -60,6 +60,9 @@ describe('the meetup form', () => {
     expect(parseMeetupForm(form({ capacity: '50' }), NOW).value?.capacity).toBe(50);
     expect(parseMeetupForm(form({ capacity: '51' }), NOW).value?.capacity).toBe(51);
     expect(parseMeetupForm(form({ capacity: '5000' }), NOW).errors.capacity).toBeUndefined();
+    // The end of the API's field is the field's own error, never a "refused" after the send.
+    expect(parseMeetupForm(form({ capacity: '2147483647' }), NOW).value?.capacity).toBe(2147483647);
+    expect(parseMeetupForm(form({ capacity: '2147483648' }), NOW).errors.capacity).toBe('capacity');
   });
 });
 

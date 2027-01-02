@@ -20,6 +20,14 @@ vi.mock('../actions', () => ({ favoriteAction: vi.fn() }));
 vi.mock('@/components/app/ActionForm', () => ({
   ActionForm: ({ children }: { children: React.ReactNode }) => <form>{children}</form>,
 }));
+vi.mock('@/components/cruising/PagedLinks', () => ({
+  PagedLinks: ({ nextHref, firstHref }: { nextHref: string | null; firstHref: string | null }) => (
+    <p>
+      {nextHref ? <a href={nextHref}>Cruising.paging.more</a> : null}
+      {firstHref ? <a href={firstHref}>Cruising.paging.first</a> : null}
+    </p>
+  ),
+}));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -67,18 +75,18 @@ describe('the favourites page with many spots', () => {
     listCruisingFavoritesPage.mockResolvedValue({ items: [favorite(1)], nextCursor: CURSOR });
     const first = await render();
     expect(first).toContain(`/cruising/favorites?after=${encodeURIComponent(CURSOR)}`);
-    expect(first).toContain('more');
-    expect(first).not.toContain('>first<');
+    expect(first).toContain('Cruising.paging.more');
+    expect(first).not.toContain('Cruising.paging.first');
     listCruisingFavoritesPage.mockResolvedValue({ items: [favorite(2)], nextCursor: null });
     const last = await render({ after: CURSOR });
     expect(listCruisingFavoritesPage).toHaveBeenLastCalledWith(CURSOR);
-    expect(last).not.toContain('more');
-    expect(last).toContain('first');
+    expect(last).not.toContain('Cruising.paging.more');
+    expect(last).toContain('Cruising.paging.first');
   });
 
   it('starts over when the cursor is not one the API wrote', async () => {
     listCruisingFavoritesPage.mockResolvedValue({ items: [favorite(1)], nextCursor: null });
-    await render({ after: 'not-a-cursor' });
+    await render({ after: '<script>alert(1)</script>' });
     expect(listCruisingFavoritesPage).toHaveBeenCalledWith(undefined);
   });
 });

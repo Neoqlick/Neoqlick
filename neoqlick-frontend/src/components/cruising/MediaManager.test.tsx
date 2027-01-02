@@ -223,6 +223,7 @@ describe('MediaManager and the old mark', () => {
   it.each([
     [429, 'waitAMinute'],
     [409, 'error'],
+    [503, 'videoQueueBusy'],
   ])('reads a %i of an upload as %s, never as a full album or a day', async (status, key) => {
     await render([item('a')]);
     await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));

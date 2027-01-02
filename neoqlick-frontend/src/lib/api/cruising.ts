@@ -36,6 +36,7 @@ import type { MemberHealth as MemberHealthView } from '@/lib/cruising-safety';
 import type { AlsoReportedData } from '@/lib/adult';
 import type { AppLocale } from '@/i18n/routing';
 import { apiFetch } from './client';
+import { pageOrFirst, toPage, type Page } from './paging';
 import { isApiError } from './errors';
 import type { Paginated } from './types';
 
@@ -579,15 +580,20 @@ export function endCruisingCheckIn() {
 
 export type CruisingFavorite = { spot: CruisingSpotSummary; here: number; savedAt: string };
 
-export type CruisingFavoritesPage = { items: CruisingFavorite[]; nextCursor: string | null };
+export type CruisingFavoritesPage = Page<CruisingFavorite>;
 
 /** A page of my favourites whose spot is LIVE, newest first, with "N here now". */
-export async function listCruisingFavoritesPage(after?: string): Promise<CruisingFavoritesPage> {
-  const page = await apiFetch<{ items: CruisingFavorite[]; nextCursor?: string | null }>(
-    `/cruising/favorites${after ? `?after=${encodeURIComponent(after)}` : ''}`,
-    { auth: 'required' },
+export function listCruisingFavoritesPage(after?: string): Promise<CruisingFavoritesPage> {
+  return pageOrFirst(
+    async (cursor) =>
+      toPage(
+        await apiFetch<{ items: CruisingFavorite[]; nextCursor?: string | null }>(
+          '/cruising/favorites',
+          { query: { after: cursor }, auth: 'required' },
+        ),
+      ),
+    after,
   );
-  return { items: page.items, nextCursor: page.nextCursor ?? null };
 }
 
 /** The newest page of my favourites (what a suggestion list needs to leave out the saved ones). */

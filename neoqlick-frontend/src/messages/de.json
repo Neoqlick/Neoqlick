@@ -3259,7 +3259,8 @@
         "coverNotLive": "Nur ein Foto, das online ist, kann Titelbild sein.",
         "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
         "replaceGone": "Dieses Foto gibt es nicht mehr. Lade die Seite neu.",
-        "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um den aktuellen Stand zu sehen."
+        "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um den aktuellen Stand zu sehen.",
+        "videoQueueBusy": "Viele Videos warten. Versuch es in ein paar Minuten noch einmal."
       },
       "albumLabel": "Album für den Upload",
       "album": {
@@ -3306,9 +3307,7 @@
       "gone": "Dieser Ort ist nicht mehr verfügbar.",
       "notAllowed": "Um Lieblingsorte zu speichern, musst du Cruising betreten haben.",
       "error": "Das hat nicht geklappt. Versuch es noch einmal.",
-      "removeButton": "Aus Favoriten entfernen",
-      "more": "Mehr anzeigen",
-      "first": "Zurück zu den neuesten"
+      "removeButton": "Aus Favoriten entfernen"
     },
     "push": {
       "title": "Benachrichtigungen",
@@ -3395,7 +3394,9 @@
         "title": "Schreib einen Titel mit 3 bis 80 Zeichen.",
         "description": "Die Details dürfen bis zu 500 Zeichen lang sein.",
         "capacity": "Plätze: eine ganze Zahl, 2 oder mehr."
-      }
+      },
+      "seeAll": "Alle Teilnehmenden ansehen",
+      "allGoingTitle": "Alle, die hingehen"
     },
     "trips": {
       "pageTitle": "Meine Reisen",
@@ -3673,6 +3674,10 @@
       "dataFile": "Offene Datendatei der OpenStreetMap-Orte",
       "noticeLabel": "Datenquelle",
       "footerNote": "Von OpenStreetMap übernommene Orte werden als offene Datei unter der ODbL veröffentlicht."
+    },
+    "paging": {
+      "more": "Mehr anzeigen",
+      "first": "Zurück zu den neuesten"
     }
   },
   "CruisingSafety": {

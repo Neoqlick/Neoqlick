@@ -149,9 +149,18 @@ describe.each(LANGUAGES)('Cruising speaks of no cap on use, in %s', (locale) => 
     expect(text('Cruising.safety.tooManyToday')).toBeTruthy();
   });
 
-  it('has the paging of favourites', () => {
-    expect(text('Cruising.favorites.more')).toBeTruthy();
-    expect(text('Cruising.favorites.first')).toBeTruthy();
+  it('has the paging of the lists, the way to everyone going and the busy video queue', () => {
+    for (const key of [
+      'Cruising.paging.more',
+      'Cruising.paging.first',
+      'Cruising.meetups.seeAll',
+      'Cruising.meetups.allGoingTitle',
+      'Cruising.media.errors.videoQueueBusy',
+    ]) {
+      expect(text(key), key).toBeTruthy();
+    }
+    // The queue is busy for a few minutes: no allowance, no "today".
+    expect(text('Cruising.media.errors.videoQueueBusy')).not.toMatch(COMES_BACK);
   });
 });
 

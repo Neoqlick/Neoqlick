@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { cache } from 'react';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
+import { cleanCursor } from '@/lib/api/paging';
 import { CityCommunity } from '@/components/cruising/CityCommunity';
 import { CityMap } from '@/components/cruising/CityMap';
 import {
@@ -82,7 +83,11 @@ import { Icon } from '@/components/ui/Icon';
 
 type PageProps = {
   params: Promise<{ locale: string; country: string; city: string }>;
-  searchParams: Promise<{ type?: string | string[] }>;
+  searchParams: Promise<{
+    type?: string | string[];
+    meetups?: string | string[];
+    visitors?: string | string[];
+  }>;
 };
 
 const loadCity = cache(async (countryParam: string, citySlug: string) => {
@@ -115,10 +120,22 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       t('cityMetaDescription', values),
       t('cityMetaDescriptionShort', values),
     ]),
-    ...cityRobots((await searchParams).type, city),
+    ...cityRobots(pagedOrType(await searchParams), city),
     // A member who has entered also sees meetups and visitors here: for them the label stays.
     memberContent: (await entryStatus())?.onboarded === true,
   });
+}
+
+/**
+ * What makes the page not the plain one: a type filter, or a later page of the meetups or of the
+ * visitors (the same page, not indexed).
+ */
+function pagedOrType(search: {
+  type?: string | string[];
+  meetups?: string | string[];
+  visitors?: string | string[];
+}): string | string[] | undefined {
+  return search.type ?? (search.meetups || search.visitors ? 'page' : undefined);
 }
 
 /** Cruising's state of the signed-in person, or null (signed out, or it can't be read). */
@@ -229,7 +246,8 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const locale = resolveCruisingLocale(rawLocale);
   const city = await loadCity(countryParam, citySlug);
   if (!city) notFound();
-  const typeParam = (await searchParams).type;
+  const search = await searchParams;
+  const typeParam = search.type;
   const type = cityTypeFilter(typeParam);
   const spots = type ? city.items.filter((spot) => spot.type === type) : city.items;
   const unrated = spots.filter((spot) => spot.ratingCount === 0);
@@ -362,6 +380,9 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
           citySlug={city.citySlug}
           city={city.city}
           status={status}
+          type={typeof typeParam === 'string' ? typeParam : undefined}
+          meetupsAfter={cleanCursor(search.meetups)}
+          visitorsAfter={cleanCursor(search.visitors)}
         />
       ) : null}
       {types.length > 1 ? (

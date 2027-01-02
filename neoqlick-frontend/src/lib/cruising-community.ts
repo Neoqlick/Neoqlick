@@ -25,6 +25,8 @@ export function isSafetyKind(value: unknown): value is SafetyKind {
 /** How long a meetup can last, in hours. */
 export const MEETUP_HOURS = [1, 2, 3, 4] as const;
 export const MEETUP_LIMITS = { title: 80, description: 500, minCapacity: 2 };
+/** The largest number the API's column holds: not a cap on meetups, the end of the field. */
+export const MEETUP_CAPACITY_COLUMN_MAX = 2_147_483_647;
 /** The longest note on a safety alert. */
 export const SAFETY_NOTE_MAX = 200;
 /** A trip starts at most this many days ahead and lasts at most this many days. */
@@ -84,7 +86,12 @@ export function parseMeetupForm(
   if (description.length > MEETUP_LIMITS.description) errors.description = 'description';
   const capacityText = text(values.capacity);
   const capacity = capacityText === '' ? null : Number(capacityText);
-  if (capacity !== null && (!Number.isInteger(capacity) || capacity < MEETUP_LIMITS.minCapacity)) {
+  if (
+    capacity !== null &&
+    (!Number.isInteger(capacity) ||
+      capacity < MEETUP_LIMITS.minCapacity ||
+      capacity > MEETUP_CAPACITY_COLUMN_MAX)
+  ) {
     errors.capacity = 'capacity';
   }
   if (Object.keys(errors).length > 0) return { value: null, errors };
@@ -184,3 +191,23 @@ export function reportedCommunityTarget(target: unknown): {
     spotSlug: text(spot?.slug),
   };
 }
+
+/** A path with the query of the paged lists it shows (empty values dropped) and an anchor. */
+export function pagedHref(
+  path: string,
+  query: Record<string, string | undefined>,
+  hash?: string,
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+  const qs = params.toString();
+  return `${path}${qs ? `?${qs}` : ''}${hash ? `#${hash}` : ''}`;
+}
+
+/** Where a meetup's whole list of people going is, when its card carries only the first ones. */
+export function meetupPeopleHref(meetupId: string): string {
+  return `${MEETUPS_HREF}/${encodeURIComponent(meetupId)}`;
+}
+
+/** What a meetup's card embeds (the API's own number): when it holds this many, there may be more. */
+export const MEETUP_EMBEDDED_ATTENDEES = 200;

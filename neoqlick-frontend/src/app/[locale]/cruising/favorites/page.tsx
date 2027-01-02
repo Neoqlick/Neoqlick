@@ -7,11 +7,14 @@ import card from '@/components/cruising/CruisingCard.module.css';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getCruisingStatus, listCruisingFavoritesPage } from '@/lib/api/cruising';
+import { cleanCursor } from '@/lib/api/paging';
 import { requireUser } from '@/lib/auth/session';
-import { formatRating, spotHref } from '@/lib/cruising';
+import { FAVORITES_HREF, formatRating, spotHref } from '@/lib/cruising';
 import { meHref } from '@/lib/cruising-profile';
 import { formatDate } from '@/lib/format';
 import adult from '@/components/adult/adult.module.css';
+import { PagedLinks } from '@/components/cruising/PagedLinks';
+import { pagedHref } from '@/lib/cruising-community';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { favoriteAction } from '../actions';
@@ -27,14 +30,11 @@ type PageProps = {
   searchParams: Promise<{ after?: string | string[] }>;
 };
 
-/** A page cursor as the API writes it (`<instant>_<spot id>`); anything else starts over. */
-const CURSOR = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z_[0-9a-f-]{36}$/i;
-
 /** My favourite spots: the LIVE ones, newest first, with "N here now". */
 export default async function CruisingFavoritesPage({ params, searchParams }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
   const { after: rawAfter } = await searchParams;
-  const after = typeof rawAfter === 'string' && CURSOR.test(rawAfter) ? rawAfter : undefined;
+  const after = cleanCursor(rawAfter);
   await requireUser(locale, `/${locale}/cruising/favorites`);
   const status = await getCruisingStatus();
   const gate = await CruisingGate({ locale, status });
@@ -98,23 +98,11 @@ export default async function CruisingFavoritesPage({ params, searchParams }: Pa
           ))}
         </ul>
       )}
-      {nextCursor ? (
-        <p>
-          <Button
-            href={`/cruising/favorites?after=${encodeURIComponent(nextCursor)}`}
-            variant="secondary"
-          >
-            {t('more')}
-          </Button>
-        </p>
-      ) : null}
-      {after ? (
-        <p>
-          <Button href="/cruising/favorites" variant="link">
-            {t('first')}
-          </Button>
-        </p>
-      ) : null}
+      <PagedLinks
+        locale={locale}
+        nextHref={nextCursor ? pagedHref(FAVORITES_HREF, { after: nextCursor }) : null}
+        firstHref={after ? FAVORITES_HREF : null}
+      />
     </Page>
   );
 }

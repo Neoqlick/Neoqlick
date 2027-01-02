@@ -114,12 +114,13 @@ export type MediaErrorKey =
   | 'tooLarge'
   | 'waitAMinute'
   | 'diskFull'
+  | 'videoQueueBusy'
   | 'replaceGone'
   | 'replaceChanged'
   | 'error';
 
 /**
- * The friendly message for the API's status on an upload or a change (400/403/413/429/507). A 429
+ * The friendly message for the API's status on an upload or a change (400/403/413/429/503/507). A 429
  * is a per-minute brake; a 409 that an older API sent for a full album reads as a plain error.
  */
 export function mediaErrorKey(status: number, replacing = false): MediaErrorKey {
@@ -138,6 +139,9 @@ export function mediaErrorKey(status: number, replacing = false): MediaErrorKey 
       return 'tooLarge';
     case 429:
       return 'waitAMinute';
+    case 503:
+      // The video queue is full (VIDEO_QUEUE_BUSY) or the service is busy: wait a few minutes.
+      return 'videoQueueBusy';
     case 507:
       return 'diskFull';
     default:

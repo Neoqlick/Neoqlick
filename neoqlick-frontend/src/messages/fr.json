@@ -3259,7 +3259,8 @@
         "coverNotLive": "Seule une photo en ligne peut servir de couverture.",
         "error": "Une erreur s’est produite. Réessaie.",
         "replaceGone": "Cette photo n’existe plus. Recharge la page.",
-        "replaceChanged": "Cette photo a changé entre-temps. Recharge la page pour la voir telle qu’elle est maintenant."
+        "replaceChanged": "Cette photo a changé entre-temps. Recharge la page pour la voir telle qu’elle est maintenant.",
+        "videoQueueBusy": "Beaucoup de vidéos attendent. Réessaie dans quelques minutes."
       },
       "albumLabel": "Album de destination",
       "album": {
@@ -3306,9 +3307,7 @@
       "gone": "Ce lieu n’est plus disponible.",
       "notAllowed": "Tu dois être entré dans Cruising pour enregistrer des lieux favoris.",
       "error": "Ça n’a pas marché. Réessaie.",
-      "removeButton": "Retirer des favoris",
-      "more": "Voir plus",
-      "first": "Revenir aux plus récents"
+      "removeButton": "Retirer des favoris"
     },
     "push": {
       "title": "Notifications",
@@ -3395,7 +3394,9 @@
         "title": "Écris un titre de 3 à 80 caractères.",
         "description": "Les détails peuvent faire jusqu’à 500 caractères.",
         "capacity": "Le nombre de places est un entier, 2 ou plus."
-      }
+      },
+      "seeAll": "Voir tout le monde",
+      "allGoingTitle": "Tous ceux qui y vont"
     },
     "trips": {
       "pageTitle": "Mes voyages",
@@ -3673,6 +3674,10 @@
       "dataFile": "Fichier de données ouvert des lieux d’OpenStreetMap",
       "noticeLabel": "Source des données",
       "footerNote": "Les lieux issus d’OpenStreetMap sont publiés en fichier ouvert sous la licence ODbL."
+    },
+    "paging": {
+      "more": "Voir plus",
+      "first": "Revenir aux plus récents"
     }
   },
   "CruisingSafety": {
