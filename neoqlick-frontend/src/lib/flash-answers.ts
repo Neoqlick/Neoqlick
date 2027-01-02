@@ -71,10 +71,6 @@ export function mergePages(pages: readonly (readonly ApiBlock[])[]): AnswersStat
   return { blocks, loaded: true, failed: false, refreshFailed: false };
 }
 
-/** Page 1 alone, read again (the sheet's first read, and the refresh of a block read once). */
-export const mergeFirstPage = (_previous: AnswersState, read: readonly ApiBlock[]): AnswersState =>
-  mergePages([read]);
-
 /** How many pages the author has open: the most of any block, at least the first. */
 export function pagesHeld(state: AnswersState): number {
   const most = Math.max(
@@ -91,13 +87,19 @@ export function addsNobody(block: AnswerBlock, read: readonly ApiBlock[]): boole
   return !next || next.items.every((item) => seen.has(item.ref));
 }
 
-/** A block cut back to its first page: what is beyond it may have shifted, so it is read again. */
-export function cutToFirstPage(previous: AnswersState, blockId: string): AnswersState {
+/** One block read again from its first page alone (the others keep what they hold). */
+export function restartBlock(
+  previous: AnswersState,
+  blockId: string,
+  read: readonly ApiBlock[],
+): AnswersState {
+  const first = read.find((one) => one.id === blockId);
+  if (!first) return previous;
+  const { page: _page, ...rest } = first;
   return {
     ...previous,
-    blocks: previous.blocks.map((block) =>
-      block.id === blockId ? { ...block, items: block.items.slice(0, SHEET_PAGE_SIZE) } : block,
-    ),
+    refreshFailed: false,
+    blocks: previous.blocks.map((block) => (block.id === blockId ? rest : block)),
   };
 }
 

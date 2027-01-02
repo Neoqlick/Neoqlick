@@ -243,7 +243,7 @@ describe('the pages the author has open', () => {
       }),
     });
     actions.list.mockClear();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
     expect(actions.list.mock.calls.map((call) => call[1])).toEqual([1, 2]);
     expect(text()).toContain('Text 900');
     expect(text()).not.toContain('Text 21');
@@ -266,6 +266,34 @@ describe('the pages the author has open', () => {
     actions.list.mockClear();
     await click(moreOf());
     expect(actions.list.mock.calls.map((call) => call[1])).toEqual([2]);
+  });
+
+  it('waits longer between refreshes the more pages are open', async () => {
+    byPage({ 1: full(1, 1), 2: full(2, 21) });
+    await show();
+    await click(moreOf());
+    actions.list.mockClear();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(29_000)));
+    expect(actions.list).not.toHaveBeenCalled();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
+    expect(actions.list.mock.calls.map((call) => call[1])).toEqual([1, 2]);
+  });
+
+  it('does not put a blocked person back when a refresh begun before the block comes back after it', async () => {
+    actions.block.mockResolvedValue({ ok: true });
+    await show();
+    const resolvers: Array<(value: unknown) => void> = [];
+    actions.list.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+    expect(resolvers).toHaveLength(1);
+    await click(byLabel(`${T('rowMore')} {"name":"user1"}`));
+    await click(byLabel(`${W('blockLabel')} {"name":"user1"}`));
+    await click(byLabel(W('blockYes')));
+    expect(resolvers).toHaveLength(2);
+    const without = { ...poll, items: [poll.items[1]] };
+    await act(async () => resolvers[1]!({ ok: true, stickers: [without, question, slider] }));
+    await act(async () => resolvers[0]!({ ok: true, stickers: [poll, question, slider] }));
+    expect(text()).not.toMatch(/@user1(?!\d)/);
   });
 
   it('leaves the focus with somebody who is writing a report when a read comes back', async () => {

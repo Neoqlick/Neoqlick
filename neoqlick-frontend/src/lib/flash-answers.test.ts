@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   addsNobody,
   appendPage,
-  cutToFirstPage,
+  restartBlock,
   choiceLabel,
   emptyAnswers,
   hasMorePages,
-  mergeFirstPage,
   mergePages,
   nextPage,
   pagesHeld,
@@ -43,18 +42,17 @@ const page = (n: 1 | 2, patch: Partial<ApiBlock> = {}) =>
 describe('the answers held by the sheet', () => {
   it('holds nothing until the first read, and a Flash with no sticker stays empty', () => {
     expect(emptyAnswers.loaded).toBe(false);
-    const none = mergeFirstPage(emptyAnswers, []);
+    const none = mergePages([[]]);
     expect(none).toMatchObject({ loaded: true, blocks: [], failed: false });
   });
 
   it('drops a block of a type it does not know', () => {
-    const read = mergeFirstPage(emptyAnswers, [block({ type: 'GAME' as never })]);
+    const read = mergePages([[block({ type: 'GAME' as never })]]);
     expect(read.blocks).toEqual([]);
   });
 
   it('replaces a block that was read once, so a person who left is gone', () => {
-    const first = mergeFirstPage(emptyAnswers, [block()]);
-    const again = mergeFirstPage(first, [block({ items: [person(2)] })]);
+    const again = mergePages([[block({ items: [person(2)] })]]);
     expect(again.blocks[0]!.items.map((one) => one.ref)).toEqual(['r2']);
   });
 
@@ -85,27 +83,27 @@ describe('the answers held by the sheet', () => {
     const held = mergePages([[page(1)], [page(2)]]).blocks[0]!;
     expect(addsNobody(held, [page(2)])).toBe(true);
     expect(addsNobody(held, [page(2, { items: [person(77)] })])).toBe(false);
-    const cut = cutToFirstPage({ ...emptyAnswers, blocks: [held] }, 'q1').blocks[0]!;
+    const cut = restartBlock({ ...emptyAnswers, blocks: [held] }, 'q1', [page(1)]).blocks[0]!;
     expect(cut.items).toHaveLength(SHEET_PAGE_SIZE);
     expect(nextPage(cut)).toBe(2);
   });
 
   it('asks for the page after the people it holds, not after the pages it read', () => {
-    const held = mergeFirstPage(emptyAnswers, [page(1)]).blocks[0]!;
+    const held = mergePages([[page(1)]]).blocks[0]!;
     expect(nextPage(held)).toBe(2);
     // One of them was blocked: 19 are held, and page 1 is read again (nobody is skipped).
     expect(nextPage(removePerson({ ...emptyAnswers, blocks: [held] }, 'r3').blocks[0]!)).toBe(1);
   });
 
   it('takes a blocked person out of every block, and leaves the other ones alone', () => {
-    const two = mergeFirstPage(emptyAnswers, [block(), block({ id: 'q2', items: [person(7)] })]);
+    const two = mergePages([[block(), block({ id: 'q2', items: [person(7)] })]]);
     const without = removePerson(two, 'r1');
     expect(without.blocks[0]!.items.map((one) => one.ref)).toEqual(['r2']);
     expect(without.blocks[1]).toBe(two.blocks[1]);
   });
 
   it('never repeats a person when a page is read twice, and leaves the other blocks alone', () => {
-    const two = mergeFirstPage(emptyAnswers, [block(), block({ id: 'q2', items: [person(7)] })]);
+    const two = mergePages([[block(), block({ id: 'q2', items: [person(7)] })]]);
     const more = appendPage(two, 'q1', [block({ items: [person(2), person(3)], page: 2 })]);
     expect(more.blocks[0]!.items.map((one) => one.ref)).toEqual(['r1', 'r2', 'r3']);
     expect(more.blocks[1]).toBe(two.blocks[1]);
@@ -113,16 +111,15 @@ describe('the answers held by the sheet', () => {
 
   it('says a failed first read as failed, and a later one as a note that keeps what is held', () => {
     expect(readFailed(emptyAnswers)).toMatchObject({ failed: true, loaded: true });
-    const held = mergeFirstPage(emptyAnswers, [block()]);
+    const held = mergePages([[block()]]);
     const later = readFailed(held);
     expect(later.refreshFailed).toBe(true);
     expect(later.blocks).toBe(held.blocks);
-    expect(mergeFirstPage(later, [block()]).refreshFailed).toBe(false);
+    expect(mergePages([[block()]]).refreshFailed).toBe(false);
   });
 
   it('offers more people only while there are some and under the sheet’s own limit', () => {
-    const held = mergeFirstPage(emptyAnswers, [page(1, { totalPages: SHEET_MAX_PAGES + 5 })])
-      .blocks[0]!;
+    const held = mergePages([[page(1, { totalPages: SHEET_MAX_PAGES + 5 })]]).blocks[0]!;
     expect(hasMorePages(held)).toBe(true);
     const all = {
       ...held,

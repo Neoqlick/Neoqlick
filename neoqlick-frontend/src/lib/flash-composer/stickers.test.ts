@@ -119,7 +119,8 @@ describe('where a new one lands', () => {
     expect(stickerPlace(list(3), 'poll').y).toBeCloseTo(0.86);
     expect(stickerPlace(list(4), 'poll').y).toBeCloseTo(0.38);
     expect(stickerPlace([], 'mention')).toEqual({ x: 0.5, y: 0.25 });
-    expect(stickerPlace([mention('m1')], 'mention').y).toBeCloseTo(0.32);
+    expect(stickerPlace([mention('m1')], 'mention').y).toBeCloseTo(0.72);
+    expect(stickerPlace([mention('m1'), mention('m2')], 'mention').y).toBeCloseTo(0.81);
   });
 });
 

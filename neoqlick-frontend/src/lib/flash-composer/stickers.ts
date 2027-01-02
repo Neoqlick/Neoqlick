@@ -85,6 +85,13 @@ export function draftProblem(draft: AskingDraft): StickerProblem | null {
   return null;
 }
 
+/**
+ * Where the first, second and third mention land: the first under the viewer's notice, the others
+ * below the first two asking stickers (which take 38 to 54 % of a 320 px-wide phone's frame), so no
+ * mention sits under a poll by default.
+ */
+const MENTION_Y = [0.25, 0.72, 0.81] as const;
+
 /** Where a new sticker lands, so the ones before it are not hidden. */
 export function stickerPlace(
   elements: readonly FlashElement[],
@@ -92,7 +99,7 @@ export function stickerPlace(
 ): Pick<Placement, 'x' | 'y'> {
   if (kind === 'mention') {
     const mentions = elements.filter((element) => element.kind === 'mention').length;
-    return { x: 0.5, y: 0.25 + (mentions % MAX_MENTIONS) * 0.07 };
+    return { x: 0.5, y: MENTION_Y[mentions % MAX_MENTIONS]! };
   }
   return { x: 0.5, y: 0.38 + (askingCount(elements) % MAX_INTERACTIVE) * 0.16 };
 }

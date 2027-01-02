@@ -15,11 +15,11 @@ import {
   choiceLabel,
   emptyAnswers,
   addsNobody,
-  cutToFirstPage,
   hasMorePages,
   mergePages,
   nextPage,
   pagesHeld,
+  restartBlock,
   readFailed,
   removePerson,
   type AnswerBlock,
@@ -80,8 +80,9 @@ export function AnswersSection({
 
   // How many pages the author has open: a refresh reads them all again.
   const pages = useRef(1);
+  const openPages = pagesHeld(state);
   useEffect(() => {
-    pages.current = pagesHeld(state);
+    pages.current = openPages;
   });
   useEffect(() => {
     const keys = wanted.current;
@@ -108,23 +109,27 @@ export function AnswersSection({
     wanted.current = keys;
   };
 
+  // Each read of the list is numbered: only the latest counts, so a refresh begun before a block
+  // or a "See more" never puts back what they changed.
+  const reads = useRef(0);
   const readFirst = useCallback(async (): Promise<boolean> => {
-    // A rejected call (offline, a page from before a deploy) is a failed read like any other.
-    // The pages the author has open are read again, so what is shown is what they say now.
+    const mine = ++reads.current;
+    const upTo = pages.current;
     const read: ApiBlock[][] = [];
     let ok = true;
-    for (let at = 1; ok && at <= pages.current; at += 1) {
+    for (let at = 1; ok && at <= upTo; at += 1) {
+      // A rejected call (offline, a page from before a deploy) is a failed read like any other.
       const result = await listAnswersAction(flashId, at).catch(() => null);
       if (result?.ok) read.push(result.stickers);
       else ok = false;
     }
-    if (current.current !== flashId) return true;
+    if (current.current !== flashId || reads.current !== mine) return true;
     setState((now) => (ok ? mergePages(read) : readFailed(now)));
     return ok;
   }, [flashId]);
 
-  // The sheet opening is the first read; then page 1 again every 15 seconds while the tab shows,
-  // waiting longer after each failure.
+  // The sheet opening is the first read; then the pages held again every 15 seconds per page while
+  // the tab shows (so never many reads a minute), waiting longer after each failure.
   useEffect(() => {
     void readFirst();
   }, [readFirst]);
@@ -134,29 +139,34 @@ export function AnswersSection({
       failures: 0,
       stopped: false,
     };
+    const every = () => REFRESH_EVERY_MS * Math.max(1, pages.current);
     const tick = async () => {
       const ok = await readFirst();
       if (run.stopped) return;
       run.failures = ok ? 0 : run.failures + 1;
-      run.timer = setTimeout(tick, refreshDelay(REFRESH_EVERY_MS, run.failures));
+      run.timer = setTimeout(tick, refreshDelay(every(), run.failures));
     };
-    run.timer = setTimeout(tick, REFRESH_EVERY_MS);
+    run.timer = setTimeout(tick, every());
     return () => {
       run.stopped = true;
       if (run.timer) clearTimeout(run.timer);
     };
-  }, [hidden, readFirst]);
+  }, [hidden, readFirst, openPages]);
 
   async function more(block: AnswerBlock) {
     const page = nextPage(block);
     const result = await listAnswersAction(flashId, page).catch(() => null);
     if (current.current !== flashId) return;
+    reads.current += 1;
     if (result?.ok && addsNobody(block, result.stickers) && hasMorePages(block)) {
       // The page held nobody new while people are missing: the order shifted under the reading.
-      // Start again from the first page instead of asking for the same one for ever.
-      pages.current = 1;
-      setState((now) => cutToFirstPage(now, block.id));
-      void readFirst();
+      // Read that block's first page alone and start again from it, instead of asking for the same
+      // page for ever (nor reading again every page held).
+      const first = await listAnswersAction(flashId, 1).catch(() => null);
+      if (current.current !== flashId) return;
+      setState((now) =>
+        first?.ok ? restartBlock(now, block.id, first.stickers) : readFailed(now),
+      );
       return;
     }
     setState((now) => (result?.ok ? appendPage(now, block.id, result.stickers) : readFailed(now)));

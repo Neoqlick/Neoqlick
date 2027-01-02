@@ -232,6 +232,38 @@ describe('Escape inside an open sticker', () => {
     await act(async () => finish({ ok: true, myAnswer: { text: 'hi' }, results: null }));
   });
 
+  it('finds the focus in the sticker, not on the page, when Send starts, so Escape is still kept', async () => {
+    actions.answer.mockImplementation(() => new Promise(() => {}));
+    await show([question]);
+    await click(button(T('open')));
+    await typeInto(state.container.querySelector('textarea')!, 'hi');
+    await act(async () => button(T('send')).focus());
+    await click(button(T('send')));
+    const at = document.activeElement!;
+    expect(at).not.toBe(document.body);
+    expect(state.container.contains(at)).toBe(true);
+    // A disabled control does not keep the focus in a browser: the sticker itself does.
+    expect(at).toBe(state.container.querySelector('[data-sticker]'));
+    await escape(at);
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  it('finds the focus in the sticker when a withdrawal starts, so Escape is still kept', async () => {
+    actions.answer.mockResolvedValue({ ok: true, myAnswer: { text: 'hi' }, results: null });
+    actions.withdraw.mockImplementation(() => new Promise(() => {}));
+    await show([question]);
+    await click(button(T('open')));
+    await typeInto(state.container.querySelector('textarea')!, 'hi');
+    await click(button(T('send')));
+    await act(async () => button(T('withdraw')).focus());
+    await click(button(T('withdraw')));
+    const at = document.activeElement!;
+    expect(at).not.toBe(document.body);
+    expect(state.container.contains(at)).toBe(true);
+    await escape(at);
+    expect(outer).not.toHaveBeenCalled();
+  });
+
   it('on a sticker with nothing open is left to the viewer', async () => {
     await show([poll]);
     await escape(button('Tea'));

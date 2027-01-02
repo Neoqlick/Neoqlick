@@ -345,8 +345,18 @@ function AskingSticker({
     return mine && 'text' in mine ? t('answerSent') : t('thanks');
   }
 
+  /**
+   * The control in use is about to be disabled or taken away: the focus goes to the sticker itself
+   * now, so the page (and Escape) never falls to the body. Says whether the focus was inside.
+   */
+  function keepFocus(): boolean {
+    const inside = group.current?.contains(document.activeElement) ?? false;
+    if (inside) group.current?.focus({ preventScroll: true });
+    return inside;
+  }
+
   async function send(input: { choice: number } | { text: string }, draftText: string, at: number) {
-    refocus.current = group.current?.contains(document.activeElement) ?? false;
+    refocus.current = keepFocus();
     dispatch({ t: 'send', text: draftText, value: at });
     // A rejected call (offline, a page from before a deploy) is a failure like any other.
     const result = await answerStickerAction(flashId, sticker.id, input).catch(
@@ -379,6 +389,7 @@ function AskingSticker({
 
   async function withdraw() {
     refocus.current = true;
+    keepFocus();
     dispatch({ t: 'withdrawStart' });
     const done = await withdrawAnswerAction(flashId, sticker.id).catch(() => false);
     if (done) {
