@@ -4,9 +4,6 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   ARCHIVE_PAGE_SIZE,
-  HIGHLIGHT_DISTINCT_MAX,
-  HIGHLIGHT_ITEMS_MAX,
-  HIGHLIGHTS_MAX,
   highlightRefusal,
   nextPosition,
   orderIsComplete,
@@ -24,16 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What a mutation of a Destacado refuses, as the service turns it into a 404, 409 or 507. */
 export type HighlightProblem =
-  | 'NOT_FOUND'
-  | 'TERMS'
-  | 'LIMIT'
-  | 'ONCE'
-  | 'VIDEO'
-  | 'NOT_KEPT'
-  | 'NOT_OWN'
-  | 'COVER'
-  | 'ORDER'
-  | 'FULL';
+  'NOT_FOUND' | 'TERMS' | 'ONCE' | 'VIDEO' | 'NOT_KEPT' | 'NOT_OWN' | 'COVER' | 'ORDER' | 'FULL';
 
 export interface ArchiveRow {
   id: string;
@@ -400,7 +388,7 @@ export class SwipeHighlightRepository {
 
   /**
    * Adds Flashes to a Destacado inside a locked transaction: each is the author's own, not `ONCE`,
-   * live or ended with its file kept, within the limits and the capacity. Flashes already in it stay.
+   * live or ended with its file kept, within the capacity (there is no count of them). Flashes already in it stay.
    */
   private async addItems(
     tx: Tx,
@@ -418,7 +406,6 @@ export class SwipeHighlightRepository {
     const haveIds = new Set(have.map((row) => row.flashId));
     const fresh = [...new Set(flashIds)].filter((id) => !haveIds.has(id));
     if (fresh.length === 0) return null;
-    if (haveIds.size + fresh.length > HIGHLIGHT_ITEMS_MAX) return 'LIMIT';
     const all = [...new Set([...haveIds, ...fresh])].toSorted();
     await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ANY(${all}::uuid[]) ORDER BY id FOR UPDATE`;
     const rows = await tx.swipeFlash.findMany({
@@ -452,24 +439,12 @@ export class SwipeHighlightRepository {
       if (refusal) return refusal;
       if (!kept) newBytes += row.fileBytes ?? 0;
     }
-    // At most 60 distinct Flashes across all of a person's Destacados.
-    const distinct = new Set(
-      (
-        await tx.swipeHighlightItem.findMany({
-          where: { highlight: { ownerId } },
-          select: { flashId: true },
-        })
-      ).map((row) => row.flashId),
-    );
-    for (const id of fresh) distinct.add(id);
-    if (distinct.size > HIGHLIGHT_DISTINCT_MAX) return 'LIMIT';
     if (!(await this.archive.fits(newBytes, tx))) return 'FULL';
     added.bytes += newBytes;
-    let position = nextPosition(have.map((row) => row.position));
-    for (const id of fresh) {
-      await tx.swipeHighlightItem.create({ data: { highlightId, flashId: id, position } });
-      position += 1;
-    }
+    const position = nextPosition(have.map((row) => row.position));
+    await tx.swipeHighlightItem.createMany({
+      data: fresh.map((flashId, index) => ({ highlightId, flashId, position: position + index })),
+    });
     return null;
   }
 
@@ -489,7 +464,6 @@ export class SwipeHighlightRepository {
             where: { ownerId },
             select: { position: true },
           });
-          if (existing.length >= HIGHLIGHTS_MAX) return { ok: false, problem: 'LIMIT' };
           const flashIds = [...new Set(input.flashIds)];
           const coverFlashId = input.cover?.flashId ?? flashIds[0]!;
           if (!flashIds.includes(coverFlashId)) return { ok: false, problem: 'COVER' };
@@ -569,12 +543,12 @@ export class SwipeHighlightRepository {
           const heldIds = items.map((row) => row.flashId);
           if (edit.order) {
             if (!orderIsComplete(edit.order, heldIds)) throw new Refused('ORDER');
-            for (const [index, flashId] of edit.order.entries()) {
-              await tx.swipeHighlightItem.update({
-                where: { highlightId_flashId: { highlightId, flashId } },
-                data: { position: index },
-              });
-            }
+            // One statement for any number of Flashes.
+            await tx.$executeRaw`UPDATE swipe_highlight_items AS item
+              SET position = moved.pos
+              FROM unnest(${edit.order}::uuid[], ${edit.order.map((_, index) => index)}::int[])
+                AS moved(flash_id, pos)
+              WHERE item.highlight_id = ${highlightId}::uuid AND item.flash_id = moved.flash_id`;
           }
 
           // Removing every Flash empties the Destacado: it goes, with its cover, as on every other path.
