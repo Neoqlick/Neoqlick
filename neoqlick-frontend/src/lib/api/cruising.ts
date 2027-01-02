@@ -595,15 +595,13 @@ export async function listCruisingFavorites(): Promise<CruisingFavorite[]> {
   return (await listCruisingFavoritesPage()).items;
 }
 
-/** Whether a spot is one of my favourites, however many I have: follows the pages until found. */
+/** Whether a spot is one of my favourites, however many I have: one read of that spot. */
 export async function isCruisingFavorite(spotId: string): Promise<boolean> {
-  let after: string | undefined;
-  do {
-    const page = await listCruisingFavoritesPage(after);
-    if (page.items.some((favorite) => favorite.spot.id === spotId)) return true;
-    after = page.nextCursor ?? undefined;
-  } while (after);
-  return false;
+  const answer = await apiFetch<{ saved: boolean }>(
+    `/cruising/favorites/${encodeURIComponent(spotId)}`,
+    { auth: 'required' },
+  );
+  return answer.saved;
 }
 
 /** Saves a LIVE spot or removes it; both idempotent. */

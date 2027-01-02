@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const sent = vi.hoisted(() => ({
   paths: [] as string[],
   pages: new Map<string, { items: { spot: { id: string } }[]; nextCursor?: string | null }>(),
+  answers: new Map<string, { saved: boolean }>(),
 }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => ({ value: 'token' }) }),
@@ -11,6 +12,8 @@ vi.mock('next/headers', () => ({
 vi.mock('./client', () => ({
   apiFetch: async (path: string) => {
     sent.paths.push(path);
+    const answer = sent.answers.get(path);
+    if (answer) return answer;
     const page = sent.pages.get(path);
     if (!page) throw new Error(`no page for ${path}`);
     return page;
@@ -25,6 +28,7 @@ const spots = (from: number, to: number) =>
 beforeEach(() => {
   sent.paths.length = 0;
   sent.pages.clear();
+  sent.answers.clear();
 });
 
 describe('favourites with no highest number', () => {
@@ -43,20 +47,11 @@ describe('favourites with no highest number', () => {
     expect((await listCruisingFavoritesPage()).nextCursor).toBeNull();
   });
 
-  it('finds a favourite on the third page, not only on the newest', async () => {
-    sent.pages.set('/cruising/favorites', { items: spots(0, 100) as never, nextCursor: 'p2' });
-    sent.pages.set('/cruising/favorites?after=p2', {
-      items: spots(100, 200) as never,
-      nextCursor: 'p3',
-    });
-    sent.pages.set('/cruising/favorites?after=p3', { items: spots(200, 250) as never });
+  it('asks whether one spot is saved with one read, however long the list is', async () => {
+    sent.answers.set('/cruising/favorites/spot-240', { saved: true });
+    sent.answers.set('/cruising/favorites/spot%2F999', { saved: false });
     expect(await isCruisingFavorite('spot-240')).toBe(true);
-    expect(sent.paths).toHaveLength(3);
-    sent.paths.length = 0;
-    expect(await isCruisingFavorite('spot-999')).toBe(false);
-    expect(sent.paths).toHaveLength(3);
-    sent.paths.length = 0;
-    expect(await isCruisingFavorite('spot-5')).toBe(true);
-    expect(sent.paths).toHaveLength(1);
+    expect(await isCruisingFavorite('spot/999')).toBe(false);
+    expect(sent.paths).toEqual(['/cruising/favorites/spot-240', '/cruising/favorites/spot%2F999']);
   });
 });
