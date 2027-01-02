@@ -15,6 +15,7 @@ import {
   RoomEvent,
   Track,
   VideoPreset,
+  type AudioPreset,
   type RemoteTrack,
   type RoomConnectOptions,
 } from 'livekit-client';
@@ -72,12 +73,15 @@ export const LIVE_GUEST_LAYERS = [
   { width: 270, height: 480, maxBitrate: 250_000, maxFramerate: 15 },
 ] as const;
 
-type Profile = {
+export type Profile = {
   /** The top layer is sent no taller than this: the sender scales the camera down. */
   topHeight?: number;
   encoding: { maxBitrate: number; maxFramerate: number };
   layers: readonly { width: number; height: number; maxBitrate: number; maxFramerate: number }[];
+  /** How the microphone is sent: a Live's is music-grade with redundancy; a call's is a voice. */
+  audio?: { preset: AudioPreset; dtx: boolean; red: boolean };
 };
+const LIVE_AUDIO = { preset: AudioPresets.music, dtx: true, red: true } as const;
 const HOST_PROFILE: Profile = { encoding: LIVE_ENCODING, layers: LIVE_LAYERS };
 const GUEST_PROFILE: Profile = {
   topHeight: LIVE_GUEST_TOP_HEIGHT,
@@ -141,7 +145,7 @@ export function liveVideoCodec(): 'h264' | 'vp8' {
  * Opens a room and reports its end once. Closing it from here is not a loss. The first connection
  * failing is one: the caller decides whether to try again.
  */
-function openRoom(
+export function openRoom(
   room: Room,
   access: LiveMediaAccess,
   events: LiveMediaEvents,
@@ -188,7 +192,7 @@ function openRoom(
     },
   };
 }
-type Session = ReturnType<typeof openRoom>;
+export type Session = ReturnType<typeof openRoom>;
 
 /** The identity of a Live's host begins so (the API gives it); nobody else's does. */
 const HOST_PREFIX = 'h_';
@@ -215,7 +219,18 @@ export type LiveView = {
  * picture a track brings and the sound of the same person, with the mute the page has chosen.
  * Anybody without a place is neither drawn nor heard.
  */
-function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
+export function playback(
+  room: Room,
+  view: LiveView,
+  events: LiveMediaEvents,
+  /** Who has a place: a Live has a host and guests; a call has its one other person. */
+  seatOf: (identity: string, metadata: string | undefined) => number | null = slotOf,
+  /**
+   * Whether a person with a voice and no picture is heard (a call with the camera denied). A Live
+   * plays nobody's sound without their picture, as it always has.
+   */
+  voices = false,
+) {
   /** The cameras that arrived, by identity: the place of a person can come after their picture. */
   const pictures = new Map<string, RemoteTrack>();
   const drawn = new Map<number, RemoteTrack>();
@@ -223,7 +238,7 @@ function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
 
   const people = () =>
     [...room.remoteParticipants].flatMap(([identity, participant]) => {
-      const slot = slotOf(identity, participant.metadata);
+      const slot = seatOf(identity, participant.metadata);
       return slot === null ? [] : [{ identity, participant, slot }];
     });
 
@@ -284,10 +299,14 @@ function playback(room: Room, view: LiveView, events: LiveMediaEvents) {
     for (const { identity, participant, slot } of now) {
       const picture = pictures.get(identity);
       const element = view.video(slot);
-      if (!element || !picture) continue;
+      if (!element || (!picture && !voices)) continue;
       const muted = element.muted;
-      picture.attach(element);
-      drawn.set(slot, picture);
+      if (picture) {
+        picture.attach(element);
+        drawn.set(slot, picture);
+      } else if (!(element.srcObject instanceof MediaStream)) {
+        element.srcObject = new MediaStream();
+      }
       seated.set(slot, identity);
       const stream = element.srcObject;
       if (stream instanceof MediaStream) {
@@ -370,7 +389,7 @@ export type LiveBroadcast = {
  * writes `enabled` by itself from its own mute each time it takes a track (a flip, a new room), so a
  * camera that only the page had turned off would go back on air.
  */
-function publisher(
+export function publisher(
   room: Room,
   session: Session,
   source: LiveSource,
@@ -448,9 +467,9 @@ function publisher(
     if (microphone && !session.over && !stopped) {
       await room.localParticipant.publishTrack(microphone, {
         source: Track.Source.Microphone,
-        audioPreset: AudioPresets.music,
-        dtx: true,
-        red: true,
+        audioPreset: (profile.audio ?? LIVE_AUDIO).preset,
+        dtx: (profile.audio ?? LIVE_AUDIO).dtx,
+        red: (profile.audio ?? LIVE_AUDIO).red,
       });
     }
     ready = true;
@@ -487,6 +506,12 @@ function publisher(
     },
     async applyOff() {
       if (ready && !healing) await mute();
+    },
+    /** Another microphone in the same publication (a call lets the person choose one). */
+    async replaceAudio(track: MediaStreamTrack) {
+      if (!microphone || !ready || healing || stopped) return;
+      await Promise.race([microphone.replaceTrack(track, true), session.ended]);
+      if (!session.over && !healing) await mute();
     },
     async checkSilence(): Promise<boolean | null> {
       const track = microphone;
