@@ -413,11 +413,26 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     expect((byLabel('Swipe.deck.love') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('any other failure still says so', async () => {
+  it('any other failure still says so, and the card comes back to be voted on again', async () => {
     voteAction.mockResolvedValueOnce({ ok: false });
     await render();
     await click(byLabel('Swipe.deck.like'));
     expect(container.textContent).toContain('Swipe.deck.voteError');
+    expect(shown()).toBe('a1');
+    voteAction.mockResolvedValueOnce(OK);
+    await click(byLabel('Swipe.deck.like'));
+    expect(voteAction).toHaveBeenLastCalledWith('a1', true, false);
+    expect(shown()).toBe('b1');
+  });
+
+  it('a throttled vote (429) says to wait a minute and does not lose the card', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false, throttled: true });
+    await render();
+    await click(byLabel('Swipe.deck.love'));
+    expect(container.textContent).toContain('Swipe.deck.waitAMinute');
+    expect(container.textContent).not.toContain('voteError');
+    expect(shown()).toBe('a1');
+    expect(undoDisabled()).toBe(true);
   });
 
   it('does not bring a person back through another of their photos', async () => {

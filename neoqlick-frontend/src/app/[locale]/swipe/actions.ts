@@ -259,6 +259,10 @@ async function upload(
       const rules = isApiError(error) && /accept the rules/i.test(error.detail ?? '');
       if (rules) return { ok: false, message: t('rulesChanged') };
     }
+    // The server is preparing other photos: the chosen one stays in the form to send again.
+    if (status === 503 && isApiError(error) && error.code === 'PHOTO_BUSY') {
+      return { ok: false, message: t('busy') };
+    }
     // A plain 429 is the per-minute throttle.
     if (status === 429) return { ok: false, message: t('waitAMinute') };
     return { ok: false, message: t('error') };
@@ -403,6 +407,8 @@ export type VoteResult =
       ok: false;
       /** 404: the photo or the person is gone; the card is dropped and the deck goes on. */
       gone?: boolean;
+      /** 429: only the per-minute throttle. The vote was not recorded: the card goes back. */
+      throttled?: boolean;
     };
 
 export async function voteAction(
@@ -422,6 +428,7 @@ export async function voteAction(
     return {
       ok: false,
       gone: isApiError(error) && error.status === 404,
+      throttled: isApiError(error) && error.status === 429,
     };
   }
 }

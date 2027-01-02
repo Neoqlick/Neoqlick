@@ -111,6 +111,7 @@ describe.each(SWIPE_LANGUAGES)('Swipe speaks of no cap on use, in %s', (locale) 
       'Swipe.upload.waitAMinute',
       'Swipe.now.errors.waitAMinute',
       'Swipe.flash.viewer.waitAMinute',
+      'Swipe.deck.waitAMinute',
     ]) {
       expect(leaves(messages).find(([k]) => k === key)?.[1], key).toBe(
         leaves(messages).find(([k]) => k === 'Swipe.flash.errors.slowDown')![1],

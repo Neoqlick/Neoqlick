@@ -75,9 +75,9 @@ describe('voting on the person whose photo is on screen', () => {
   });
 
   it.each([
-    [404, { ok: false, gone: true }],
-    [429, { ok: false, gone: false }],
-    [502, { ok: false, gone: false }],
+    [404, { ok: false, gone: true, throttled: false }],
+    [429, { ok: false, gone: false, throttled: true }],
+    [502, { ok: false, gone: false, throttled: false }],
   ])(
     'answers an API status %i as %j (404 gone, a 429 is only the throttle)',
     async (status, expected) => {
@@ -146,6 +146,15 @@ describe('replacing a photo that still has the old mark', () => {
     expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.notImage' });
     fail(429);
     expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.waitAMinute' });
+  });
+
+  it('says the server is busy for a moment on PHOTO_BUSY (503), for a replacement', async () => {
+    api.answer = async () => {
+      throw new ApiError(503, { code: 'PHOTO_BUSY' });
+    };
+    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.busy' });
+    fail(503);
+    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.error' });
   });
 
   it('a plain upload never sends one', async () => {
@@ -250,6 +259,13 @@ describe('uploading when the API answers 409', () => {
       throw new ApiError(409, { detail: 'Confirm your age and accept the rules first' });
     };
     expect(await upload()).toEqual({ ok: false, message: 'Swipe.upload.rulesChanged' });
+  });
+
+  it('says the server is busy for a moment on PHOTO_BUSY (503) for a new upload too', async () => {
+    api.answer = async () => {
+      throw new ApiError(503, { code: 'PHOTO_BUSY' });
+    };
+    expect(await upload()).toEqual({ ok: false, message: 'Swipe.upload.busy' });
   });
 
   it('has no text for a full gallery: there is no such answer, a 409 that is not the rules is a plain error', async () => {

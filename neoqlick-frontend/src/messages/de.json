@@ -1431,7 +1431,8 @@
       "undoError": "Das kann nicht mehr rückgängig gemacht werden.",
       "love": "Love",
       "lovesYou": "Liebt dich",
-      "reveal": "Foto anzeigen"
+      "reveal": "Foto anzeigen",
+      "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal."
     },
     "report": {
       "title": "Warum meldest du es?",
@@ -1681,7 +1682,8 @@
       "replaceGone": "Dieses Foto ist nicht mehr da. Lade die Seite neu.",
       "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um es so zu sehen, wie es jetzt ist.",
       "chooseButton": "Foto auswählen",
-      "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal."
+      "waitAMinute": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
+      "busy": "Fotos sind kurz ausgelastet. Versuch es in ein paar Sekunden noch einmal."
     },
     "matches": {
       "title": "Matches",
@@ -1982,7 +1984,11 @@
         "more": "Mehr anzeigen",
         "moreLabel": "Mehr Personen in der Liste anzeigen",
         "loadError": "Wir konnten die Liste nicht laden. Lade die Seite gleich neu.",
-        "cancel": "Abbrechen"
+        "cancel": "Abbrechen",
+        "show": "Anzeigen, wer ihn geöffnet hat",
+        "showLabel": "Anzeigen, wer diesen Flash geöffnet hat",
+        "hide": "Liste ausblenden",
+        "hideLabel": "Liste der Personen ausblenden"
       },
       "tray": {
         "label": "Flashes",
@@ -2439,7 +2445,8 @@
         "load": "Wir konnten deine Highlights nicht laden.",
         "picture": "Wir konnten das Bild nicht laden."
       },
-      "noneTitle": "Noch keine Highlights"
+      "noneTitle": "Noch keine Highlights",
+      "createdPartly": "{title} wurde mit einem Teil der Flashes erstellt. Füge den Rest dort hinzu."
     },
     "archive": {
       "title": "Archiv",

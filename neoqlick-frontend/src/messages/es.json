@@ -1995,7 +1995,8 @@
       "undoError": "Ya no se puede deshacer.",
       "love": "Me encanta",
       "lovesYou": "Le encantas",
-      "reveal": "Ver foto"
+      "reveal": "Ver foto",
+      "waitAMinute": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
     },
     "report": {
       "title": "¿Por qué la denuncias?",
@@ -2245,7 +2246,8 @@
       "replaceGone": "Esa foto ya no está. Recarga la página.",
       "replaceChanged": "Esa foto ha cambiado mientras tanto. Recarga la página para verla como está ahora.",
       "chooseButton": "Elegir foto",
-      "waitAMinute": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
+      "waitAMinute": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+      "busy": "Las fotos están ocupadas un momento. Inténtalo de nuevo en unos segundos."
     },
     "matches": {
       "title": "Matches",
@@ -2546,7 +2548,11 @@
         "more": "Ver más",
         "moreLabel": "Ver más personas de la lista",
         "loadError": "No hemos podido cargar la lista. Recarga la página en un momento.",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "show": "Ver quién lo ha abierto",
+        "showLabel": "Ver quién ha abierto este Flash",
+        "hide": "Ocultar la lista",
+        "hideLabel": "Ocultar la lista de personas"
       },
       "tray": {
         "label": "Flashes",
@@ -3003,7 +3009,8 @@
         "load": "No hemos podido cargar tus Destacados.",
         "picture": "No hemos podido cargar la imagen."
       },
-      "noneTitle": "Aún no tienes Destacados"
+      "noneTitle": "Aún no tienes Destacados",
+      "createdPartly": "{title} se ha creado con una parte de los Flashes. Añade el resto a ese Destacado."
     },
     "archive": {
       "title": "Archivo",

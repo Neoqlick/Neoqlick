@@ -246,6 +246,23 @@ describe('the picker: + New, its name and the cover crop', () => {
     expect(button('Swipe.highlights.create')!.disabled).toBe(true);
   });
 
+  it('when only a later run failed, leaves with the Destacado that exists and says to add the rest', async () => {
+    create.mockResolvedValueOnce({
+      ok: false,
+      refusal: 'full',
+      message: 'No room left.',
+      partial: { id: 'h9', title: 'Trip' },
+    });
+    await toTitle();
+    await next();
+    await click(button('Swipe.highlights.create'));
+    expect(onDone).toHaveBeenCalledWith('Swipe.highlights.createdPartly {"title":"Trip"}', {
+      id: 'h9',
+      title: 'Trip',
+    });
+    expect(alertText()).toBeFalsy();
+  });
+
   it('says a refusal of the creation (the cut was too small) and stays on the cover', async () => {
     create.mockResolvedValueOnce({
       ok: false,

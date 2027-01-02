@@ -48,7 +48,6 @@ type SwipeDeckProps = {
   blockAction: (input: { photoId: string }) => Promise<{ ok: boolean }>;
   /** They have a photo of their own on view; without one the empty deck offers to share. */
   hasPhotos: boolean;
-  /** "Love" left today. */
   /** Photos start blurred until tapped (profile setting). */
   blur: boolean;
 };
@@ -114,7 +113,6 @@ export function SwipeDeck({
   const deck = useRef<HTMLDivElement>(null);
   // Bumped by a report: a vote still in flight must not offer an undo afterwards.
   const undoEpoch = useRef(0);
-  // Whether the vote that can be undone was a love: undoing it gives it back.
   const card = cards[0];
   const photos = card ? cardPhotos(card) : [];
   const photoIndex = card && shown.card === card.id ? Math.min(shown.index, photos.length - 1) : 0;
@@ -224,8 +222,13 @@ export function SwipeDeck({
           return;
         }
         if (!result.ok) {
+          // Nothing was recorded (a throttle, the network): the card comes back, as it was, to be
+          // voted on again, and the person is told.
           setCanUndo(false);
-          setNotice(t('voteError'));
+          for (const other of cardPhotoIds(voted)) seen.current.delete(other);
+          setExhausted(false);
+          setCards((current) => restoreCard(current, voted));
+          setNotice(t(result.throttled ? 'waitAMinute' : 'voteError'));
           return;
         }
         setCanUndo(!result.match && epoch === undoEpoch.current);

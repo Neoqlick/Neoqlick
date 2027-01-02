@@ -248,6 +248,18 @@ describe('a Destacado has no highest number of Flashes', () => {
     expect([...sent, ...added].toSorted()).toEqual([...ids].toSorted());
   });
 
+  it('when a later run fails, gives back the Destacado that exists so a second is never made', async () => {
+    api.updateHighlight.mockImplementationOnce(async () => refuse(507, 'ARCHIVE_FULL'));
+    const ids = many(450);
+    const result = await createHighlightAction('en', {
+      title: 'Big',
+      flashIds: ids,
+      coverFlashId: ids[0]!,
+    });
+    expect(result).toMatchObject({ ok: false, refusal: 'full', partial: { id: H, title: 'Big' } });
+    expect(api.createHighlight).toHaveBeenCalledTimes(1);
+  });
+
   it('adds 450 to an existing one in three calls', async () => {
     expect(await addToHighlightAction('en', H, many(450))).toEqual({ ok: true });
     expect(api.updateHighlight).toHaveBeenCalledTimes(3);
