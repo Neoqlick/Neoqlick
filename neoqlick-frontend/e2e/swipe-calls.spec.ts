@@ -145,11 +145,11 @@ test('answering on the call page itself (a push opened it) goes on with the call
     await calleePage.getByRole('button', { name: 'Aceptar' }).click();
     // The API tells every stream of the person that the call ended, this page's own included: the
     // page asks the server and goes on, so the call is neither "over" here nor for the caller.
-    await expect(calleePage.getByText('Conectando…')).toBeVisible();
+    await expect(calleePage.getByRole('button', { name: 'Silenciar' })).toBeVisible();
     await calleePage.waitForTimeout(3_000);
     await expect(calleePage.getByText('La llamada ha terminado.')).toHaveCount(0);
-    // Still connecting after the settle time: it was neither ended nor given up on.
-    await expect(calleePage.getByText('Conectando…')).toBeVisible();
+    // Still in the call after the settle time, connecting or already live: neither ended nor given up.
+    await expect(calleePage.getByRole('button', { name: 'Silenciar' })).toBeVisible();
     await expect(callerPage.getByText('La llamada ha terminado.')).toHaveCount(0);
   } finally {
     await deleteNeoqlickUser(request, ana);
@@ -168,7 +168,7 @@ test('a second tab that did not answer opens no camera and offers to join', asyn
     const first = await pageOf(browser, base, bea);
     await first.goto(`/es/matches/${matchId}/call`);
     await first.getByRole('button', { name: 'Aceptar' }).click();
-    await expect(first.getByText('Conectando…')).toBeVisible();
+    await expect(first.getByRole('button', { name: 'Silenciar' })).toBeVisible();
     // Another tab of the same person: it did not answer.
     const second = await first.context().newPage();
     await second.goto(`/es/matches/${matchId}/call`);

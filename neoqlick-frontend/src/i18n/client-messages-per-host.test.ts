@@ -237,6 +237,16 @@ describe('client messages of the app host’s frame', () => {
     expect(SHELL_NAMESPACES.filter((h) => !keys.some((k) => covers([h], k)))).toEqual([]);
   });
 
+  it('the layout of Chats hands the ring its own words and not the base of the site, which names the apps', () => {
+    const layout = read(join(LOCALE_DIR, '(shell)', 'layout.tsx'));
+    expect(layout.match(/<ClientMessages[^>]*>/g)).toEqual([
+      "<ClientMessages base={['Calls.ring']}>",
+    ]);
+    const words = JSON.stringify(pickMessages(en, ['Calls.ring']));
+    expect(words).toContain('is calling');
+    expect(words).not.toMatch(/cruising|swipe|videochat/i);
+  });
+
   it('names no app: these messages are in the HTML of Chats', () => {
     const messages = JSON.stringify(pickMessages(en, handed));
     expect(messages).toContain('Discover');

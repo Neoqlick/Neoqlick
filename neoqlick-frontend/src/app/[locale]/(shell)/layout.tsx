@@ -58,7 +58,9 @@ export default async function ShellLayout({ children, params }: LayoutProps) {
         {children}
       </ShellFrame>
       {yours.includes('swipe') || yours.includes('cruising') ? (
-        <ClientMessages extra={['Calls.ring']}>
+        // The ring's words alone: the site's base names the three apps, and Chats never tells a
+        // person of one app about another.
+        <ClientMessages base={['Calls.ring']}>
           {yours.includes('swipe') ? (
             <IncomingCall
               app="swipe"
