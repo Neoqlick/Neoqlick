@@ -238,6 +238,45 @@ describe('the Location sticker in the editor', () => {
     expect(names().join()).toContain('Cafe Sol');
   });
 
+  it('gives the focus back to the sticker button when Location is closed on a full picture', async () => {
+    vi.useFakeTimers();
+    try {
+      const emoji = Array.from({ length: 29 }, (_, at) => ({
+        id: `t${at}`,
+        kind: 'emoji' as const,
+        glyph: '🔥',
+        x: 0.1 + at * 0.02,
+        y: 0.1,
+        scale: 1,
+        rotation: 0,
+      }));
+      const placed = {
+        id: 'pl',
+        kind: 'place' as const,
+        choice: { kind: 'label' as const, text: 'Home' },
+        name: 'Home',
+        x: 0.5,
+        y: 0.78,
+        scale: 1,
+        rotation: 0,
+      };
+      await show([...emoji, placed] as unknown as FlashElement[]);
+      const add = named(T('editor.addSticker'));
+      add.focus();
+      await click(add);
+      expect(state.container.querySelector('input[type="search"]')).not.toBeNull();
+      await act(async () => {
+        spies.escape.current?.();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(10);
+      });
+      expect(document.activeElement).toBe(named(T('editor.addSticker')));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('closes on Escape and forgets the position', async () => {
     await show();
     await openPlace();

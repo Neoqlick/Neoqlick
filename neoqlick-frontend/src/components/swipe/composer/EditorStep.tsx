@@ -751,7 +751,11 @@ export function EditorStep({
                 if (elements.length >= MAX_ELEMENTS) {
                   // Full, but with a place on the photo: the one thing that still fits is another
                   // place in its spot, so the button goes straight to Location.
-                  if (placeOf(elements)) return openPlace();
+                  if (placeOf(elements)) {
+                    // No tray in between: Location's sheet gives the focus back to this button.
+                    returnTo.current = document.activeElement as HTMLElement | null;
+                    return openPlace();
+                  }
                   return announce(t('editor.elementsLimit', { max: MAX_ELEMENTS }));
                 }
                 openPanel('stickers');

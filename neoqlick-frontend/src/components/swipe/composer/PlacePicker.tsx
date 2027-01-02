@@ -95,6 +95,8 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
   const asking = searchBody(text, bias)?.q ?? null;
   const wanted = useRef<string | null>(null);
   const inFlight = useRef(false);
+  // The text last sent: a pause timer that fires for it after its answer came has nothing to ask.
+  const sentText = useRef<string | null>(null);
   const open = useRef(true);
   const biasRef = useRef(bias);
   const lookupsRef = useRef(lookups);
@@ -113,11 +115,14 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
     if (asking === null) return undefined;
     const send = () => {
       const q = wanted.current;
-      if (q === null || inFlight.current) return;
+      if (q === null || inFlight.current || sentText.current === q) return;
       inFlight.current = true;
+      sentText.current = q;
       const done = (list: List) => {
         inFlight.current = false;
         if (!open.current) return;
+        // A failed one may be asked again by typing it again.
+        if (list.state === 'failed') sentText.current = null;
         setFoundNow({ at: q, list });
         // Typed while it was away: the newest text goes now, no other.
         if (wanted.current !== null && wanted.current !== q) send();

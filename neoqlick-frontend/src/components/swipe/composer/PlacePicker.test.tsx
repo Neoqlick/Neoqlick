@@ -138,6 +138,23 @@ describe('the place sheet', () => {
     expect(items()[0]).toContain('Place 6');
   });
 
+  it('does not send again the text whose answer came before its pause ended', async () => {
+    const resolvers: Array<(answer: PlacesAnswer) => void> = [];
+    search.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    await open();
+    await type('cafe');
+    await wait(400);
+    await type('cafes');
+    await wait(300);
+    // The first answer returns while the pause for "cafes" is still running: "cafes" goes at once.
+    await act(async () => resolvers[0]!({ ok: true, items: [ITEM(5)] }));
+    expect(search.mock.calls.map((call) => call[0])).toEqual(['cafe', 'cafes']);
+    await act(async () => resolvers[1]!({ ok: true, items: [ITEM(6)] }));
+    await wait(400);
+    // The timer finds its text already sent: no third request.
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
   it('shows that it is looking or searching, in words, while a list loads', async () => {
     nearby.mockImplementation(() => new Promise(() => {}));
     await open();

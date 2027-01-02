@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
 import type { FlashPlace } from '@/lib/swipe-places';
 import styles from './PlaceTarget.module.css';
 
@@ -31,16 +31,13 @@ const opensHere = (event: PointerEvent<HTMLAnchorElement>) =>
  */
 export function PlaceTarget({ place, href, onHold }: PlaceTargetProps) {
   const t = useTranslations('Swipe.flash.viewer');
-  const [pressed, setPressed] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const held = pressed || focused;
-  const last = useRef(false);
-  useEffect(() => {
-    if (last.current !== held) {
-      last.current = held;
-      onHold(held);
-    }
-  }, [held, onHold]);
+  // The viewer owns the hold and its 30 s limit: this link only says when a press, a focus or a tap
+  // starts one, and when a press or a focus ends. Nothing is remembered of what was said last, so
+  // a press after the limit holds again.
+  const pressed = useRef(false);
+  const lifted = useRef(false);
+  const focused = useRef(false);
+  const say = () => onHold(pressed.current || focused.current);
   // A link that goes away while it holds sends no blur or release: the Flash must not stay waiting.
   useEffect(() => () => onHold(false), [onHold]);
   if (!href) {
@@ -65,13 +62,48 @@ export function PlaceTarget({ place, href, onHold }: PlaceTargetProps) {
       data-place-target
       aria-label={t('placeLink', { name: place.name })}
       onPointerDown={(event) => {
-        if (opensHere(event)) setPressed(true);
+        lifted.current = false;
+        if (!opensHere(event)) return;
+        pressed.current = true;
+        say();
       }}
-      // Lifting on the link is a tap: the visit follows, so the hold stays until the page is gone.
-      onPointerLeave={() => setPressed(false)}
-      onPointerCancel={() => setPressed(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      onPointerUp={() => {
+        lifted.current = true;
+      }}
+      // WebKit sends a leave after the lift and before the click, and no focus: a leave after a lift
+      // is the end of a tap, not a finger sliding off.
+      onPointerLeave={() => {
+        if (lifted.current) return;
+        pressed.current = false;
+        say();
+      }}
+      onPointerCancel={() => {
+        lifted.current = false;
+        pressed.current = false;
+        say();
+      }}
+      // The tap itself: the page is loading, so the Flash waits (for the viewer's 30 s at most).
+      onClick={(event) => {
+        if (
+          event.button !== 0 ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+        pressed.current = false;
+        onHold(true);
+      }}
+      onFocus={() => {
+        focused.current = true;
+        say();
+      }}
+      onBlur={() => {
+        focused.current = false;
+        say();
+      }}
     />
   );
 }

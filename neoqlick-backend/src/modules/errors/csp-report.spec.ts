@@ -15,6 +15,19 @@ const pathFor = (page: string) =>
     }),
   )[0]!.path;
 
+const sampleOf = (file: string) =>
+  cspViolations(
+    parse({
+      'csp-report': {
+        'document-uri': 'https://swipe.neoqlick.com/en/deck',
+        'effective-directive': 'script-src',
+        'blocked-uri': 'https://evil.example/x.js',
+        'source-file': file,
+        'line-number': 3,
+      },
+    }),
+  )[0]!.sample;
+
 describe('blockedSource', () => {
   it('keeps only the origin of a URL, or the keyword', () => {
     expect(blockedSource('https://evil.example/x.js?token=secret#a')).toBe('https://evil.example');
@@ -98,6 +111,17 @@ describe('cspViolations', () => {
       userAgent: 'Chrome',
     });
     expect(violations[0]!.sample).toBe('disposition: enforce');
+  });
+
+  it('stores the shape of a private path in the source file too, never the key or the id', () => {
+    expect(sampleOf('https://swipe.neoqlick.com/en/place/N123?flash=abc')).toContain(
+      'source: https://swipe.neoqlick.com/en/place/[key]:3',
+    );
+    expect(sampleOf('https://swipe.neoqlick.com/en/place-tile/osm/15/1/2')).toContain(
+      '/en/place-tile/[tile]:3',
+    );
+    expect(sampleOf('https://swipe.neoqlick.com/en/flash/0b1f5c2e')).toContain('/en/flash/[id]:3');
+    expect(sampleOf('https://neoqlick.com/_next/static/a.js')).toContain('/_next/static/a.js:3');
   });
 
   it('stores the shape of the path of a place page, its tiles and a Flash, never the key or the id', () => {

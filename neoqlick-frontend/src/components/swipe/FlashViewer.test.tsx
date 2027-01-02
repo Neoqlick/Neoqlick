@@ -2109,9 +2109,42 @@ describe('the Location sticker in the viewer', () => {
     await pressOpen();
     await press('pointerdown');
     await press('pointerup');
+    await press('click');
     // The tap is over, the page is loading: the next Flash must not open and count a view.
     await wait(10_000);
     expect(viewed()).toEqual(['a1']);
+  });
+
+  it('keeps the hold through the leave WebKit sends between the lift and the click', async () => {
+    withPlace(cafe);
+    await render([ANA]);
+    await pressOpen();
+    // WebKit: pointerdown, pointerup, pointerleave, click, and no focus.
+    await press('pointerdown');
+    await press('pointerup');
+    await press('pointerout', { relatedTarget: null });
+    await wait(7000);
+    await press('click');
+    await wait(10_000);
+    expect(viewed()).toEqual(['a1']);
+  });
+
+  it('holds again on a second press after the 30 s limit ended the first hold', async () => {
+    withPlace(cafe);
+    await render([person('p', ['p1', 'p2', 'p3'])]);
+    await pressOpen();
+    await press('pointerdown');
+    await press('pointerup');
+    await press('click');
+    await wait(31_000);
+    await wait(6000);
+    expect(viewed()).toContain('p2');
+    await press('pointerdown');
+    await press('pointerup');
+    await press('click');
+    const seen = viewed().length;
+    await wait(8000);
+    expect(viewed()).toHaveLength(seen);
   });
 
   it.each(['pointercancel', 'pointerout'])(
@@ -2135,8 +2168,10 @@ describe('the Location sticker in the viewer', () => {
     await pressOpen();
     await press('pointerdown', { ctrlKey: true });
     await press('pointerup', { ctrlKey: true });
+    await press('click', { ctrlKey: true });
     await press('pointerdown', { button: 1 });
     await press('pointerup', { button: 1 });
+    await press('click', { button: 1 });
     await wait(6000);
     expect(viewed()).toContain('a2');
   });

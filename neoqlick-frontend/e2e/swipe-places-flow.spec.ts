@@ -213,11 +213,15 @@ test('a Flash with a place: picked nearby, opened by a match, its page, and nobo
     await expect(
       circle.getByRole('link', { name: new RegExp(author.user.nickname) }),
     ).toHaveAttribute('href', new RegExp(`/es/flash/${flashId}$`));
-    // Nothing of it is indexed, cached or passed on in a referrer.
+    // Nothing of it is indexed or cached; the page passes on only its origin in a referrer (as the
+    // Flash pages do) and its tiles pass on nothing.
     const headers = (await other.request.get(other.url())).headers();
     expect(headers['x-robots-tag']).toContain('noindex');
     expect(headers['cache-control']).toContain('no-store');
-    expect(headers['referrer-policy']).toBe('no-referrer');
+    expect(headers['referrer-policy']).toBe('strict-origin');
+    const firstTile = await tiles.first().getAttribute('src');
+    const tileHeaders = (await other.request.get(firstTile!)).headers();
+    expect(tileHeaders['referrer-policy']).toBe('no-referrer');
 
     // --- Somebody who may not see the Flash: the same not-found as for a place that is not. -----
     const outside = await inSwipe(browser, baseURL, stranger);
