@@ -709,6 +709,22 @@ export async function helpfulAction(
   return { status: 'success', message: on ? t('helpfulAdded') : t('helpfulRemoved') };
 }
 
+/** Video calls from a conversation: whether the people I have talked to may call me. */
+export async function callSettingsAction(
+  locale: AppLocale,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'Calls.settings' });
+  try {
+    await updateCruisingProfile({ callsOn: formData.get('callsOn') === 'on' });
+  } catch {
+    return { status: 'error', message: t('error') };
+  }
+  refreshAll(locale);
+  return { status: 'success', message: t('saved') };
+}
+
 /** Alerts for favourite spots: push on (default) and the daily email (default off). */
 export async function favoriteSettingsAction(
   locale: AppLocale,

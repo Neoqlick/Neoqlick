@@ -1,0 +1,207 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({ path: '/en/matches', ownHost: true }));
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}:${JSON.stringify(values)}` : key,
+}));
+vi.mock('next/navigation', () => ({ usePathname: () => state.path }));
+vi.mock('@/i18n/webapp-context', () => ({ useOwnHost: () => state.ownHost }));
+vi.mock('@/components/ui/Button', () => ({
+  Button: ({
+    children,
+    ...rest
+  }: { children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button type="button" {...rest}>
+      {children}
+    </button>
+  ),
+}));
+
+import { IncomingCall } from './IncomingCall';
+
+const CALL = '7b2f6f39-7a43-4f0d-9e2c-5d3b1a9c1e11';
+const TIE = '0f8f2d7a-3a0e-4d6b-8d0a-2c4f5a6b7c8d';
+
+/** The browser's EventSource, kept where the test can speak through it. */
+class FakeSource {
+  static all: FakeSource[] = [];
+  static readonly CLOSED = 2;
+  readyState = 1;
+  onerror: (() => void) | null = null;
+  listeners = new Map<string, (event: MessageEvent<string>) => void>();
+  constructor(public url: string) {
+    FakeSource.all.push(this);
+  }
+  addEventListener(name: string, listener: (event: MessageEvent<string>) => void) {
+    this.listeners.set(name, listener);
+  }
+  close() {
+    this.readyState = 2;
+  }
+  emit(name: string, data: unknown) {
+    this.listeners.get(name)?.({ data: JSON.stringify(data) } as MessageEvent<string>);
+  }
+}
+
+const ringing = (over: Record<string, unknown> = {}) => ({
+  call: {
+    id: CALL,
+    tieId: TIE,
+    role: 'CALLEE',
+    state: 'RINGING',
+    name: 'Ana',
+    ringExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+    answeredAt: null,
+    ...over,
+  },
+});
+
+describe('the ring of an incoming call', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  const accept = vi.fn();
+  const decline = vi.fn();
+  const assign = vi.fn();
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal('EventSource', FakeSource);
+    FakeSource.all = [];
+    state.path = '/en/matches';
+    state.ownHost = true;
+    accept.mockReset().mockResolvedValue({ ok: true });
+    decline.mockReset().mockResolvedValue({ ok: true });
+    assign.mockReset();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { assign, href: 'http://localhost/en/matches' },
+    });
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  });
+
+  const draw = () =>
+    act(async () =>
+      root.render(<IncomingCall app="swipe" locale="en" actions={{ accept, decline }} />),
+    );
+  const speak = (name: string, data: unknown) =>
+    act(async () => FakeSource.all.at(-1)!.emit(name, data));
+  const press = (label: string) =>
+    act(async () => {
+      [...host.querySelectorAll('button')].find((button) => button.textContent === label)!.click();
+    });
+
+  it('listens to the route of its own host, or of the app host', async () => {
+    await draw();
+    expect(FakeSource.all.at(-1)!.url).toBe('/en/api/calls/events');
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    state.ownHost = false;
+    await draw();
+    expect(FakeSource.all.at(-1)!.url).toBe('/en/swipe/api/calls/events');
+  });
+
+  it('rings for a call the snapshot says is ringing for this person, with Accept in focus', async () => {
+    await draw();
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    await speak('call.snapshot', ringing());
+    expect(host.querySelector('[role="alertdialog"]')!.textContent).toContain('Ana');
+    expect(document.activeElement?.textContent).toBe('accept');
+  });
+
+  it('does not ring for a call this person made, or one that is answered', async () => {
+    await draw();
+    await speak('call.snapshot', ringing({ role: 'CALLER' }));
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    await speak('call.snapshot', ringing({ state: 'ACTIVE' }));
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('rings for an event, and stops when that call ends or is answered elsewhere', async () => {
+    await draw();
+    await speak('call.ringing', {
+      id: CALL,
+      tieId: TIE,
+      name: 'Ana',
+      ringExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+    });
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await speak('call.ended', { id: '11111111-1111-4111-8111-111111111111', reason: 'ended' });
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await speak('call.ended', { id: CALL, reason: 'cancelled' });
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('accepts once however many times it is pressed, then loads the call page whole', async () => {
+    let finish!: (value: { ok: true }) => void;
+    accept.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await draw();
+    await speak('call.snapshot', ringing());
+    // Three taps before React draws the button as busy: a real double tap.
+    await act(async () => {
+      const button = [...host.querySelectorAll('button')].find((b) => b.textContent === 'accept')!;
+      button.click();
+      button.click();
+      button.click();
+    });
+    expect(accept).toHaveBeenCalledTimes(1);
+    expect(accept).toHaveBeenCalledWith({ id: CALL });
+    expect(assign).not.toHaveBeenCalled();
+    await act(async () => finish({ ok: true }));
+    expect(assign).toHaveBeenCalledWith(`/en/matches/${TIE}/call`);
+  });
+
+  it('goes to the call page of the app host inside the app folder', async () => {
+    state.ownHost = false;
+    await draw();
+    await speak('call.snapshot', ringing());
+    await press('accept');
+    expect(assign).toHaveBeenCalledWith(`/en/swipe/matches/${TIE}/call`);
+  });
+
+  it('drops a ring that was answered or cancelled meanwhile, and lets a failed one be tried again', async () => {
+    await draw();
+    await speak('call.snapshot', ringing());
+    accept.mockResolvedValueOnce({ ok: false, error: 'failed' });
+    await press('accept');
+    expect(host.textContent).toContain('failed');
+    expect(assign).not.toHaveBeenCalled();
+    accept.mockResolvedValueOnce({ ok: false, error: 'ended' });
+    await press('accept');
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('declines, and the ring goes', async () => {
+    await draw();
+    await speak('call.snapshot', ringing());
+    await press('decline');
+    expect(decline).toHaveBeenCalledWith({ id: CALL });
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('stays out of a call page: the page has its own ring and stream', async () => {
+    state.path = `/en/matches/${TIE}/call`;
+    await draw();
+    expect(FakeSource.all).toHaveLength(0);
+    expect(host.innerHTML).toBe('');
+  });
+
+  it('shows no ring whose time is up by the clock', async () => {
+    await draw();
+    await speak(
+      'call.snapshot',
+      ringing({ ringExpiresAt: new Date(Date.now() - 1000).toISOString() }),
+    );
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+});

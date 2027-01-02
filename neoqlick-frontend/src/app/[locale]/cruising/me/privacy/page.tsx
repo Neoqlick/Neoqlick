@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { AdultBlocksList } from '@/components/adult/AdultBlocksList';
-import { ActionForm } from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
+import adult from '@/components/adult/adult.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
 import styles from '@/components/cruising/CruisingProfile.module.css';
 import { SafetyPanels } from '@/components/cruising/SafetyPanels';
@@ -9,7 +10,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { accountUrl } from '@/lib/account-links';
 import { listAdultBlocks } from '@/lib/api/adult';
 import { firstParam, formatDateTime } from '@/lib/format';
-import { unblockAction } from '../../actions';
+import { callSettingsAction, unblockAction } from '../../actions';
 import { loadMe, MeFrame, meMetadata } from '../shell';
 
 export const generateMetadata = ({ params }: { params: Promise<{ locale: string }> }) =>
@@ -28,6 +29,8 @@ export default async function CruisingMePrivacyPage({ params, searchParams }: Pa
   const query = await searchParams;
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
   const tl = await getTranslations({ locale, namespace: 'LinkedProfiles.settings' });
+  const tc = await getTranslations({ locale, namespace: 'Calls' });
+  const tcm = await getTranslations({ locale, namespace: 'Common' });
   const profile = status.profile;
   const blocks = await listAdultBlocks('CRUISING').catch(() => []);
   const panel = `${card.card} ${card.panel}`;
@@ -69,6 +72,23 @@ export default async function CruisingMePrivacyPage({ params, searchParams }: Pa
               />
             </>
           )}
+        </section>
+      ) : null}
+
+      {profile ? (
+        <section id="me-calls" className={panel} aria-labelledby="me-calls-title">
+          <h2 id="me-calls-title" className={card.title}>
+            {tc('settings.title')}
+          </h2>
+          <ActionForm action={callSettingsAction.bind(null, locale)} className={adult.form}>
+            <FormCheckbox
+              name="callsOn"
+              label={tc('settings.callsOn')}
+              hint={tc('settings.hint')}
+              defaultChecked={status.callsOn ?? true}
+            />
+            <SubmitButton pendingLabel={tcm('saving')}>{tcm('save')}</SubmitButton>
+          </ActionForm>
         </section>
       ) : null}
 

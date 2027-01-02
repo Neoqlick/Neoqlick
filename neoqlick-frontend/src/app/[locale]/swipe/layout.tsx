@@ -18,6 +18,8 @@ import { appLocales } from '@/lib/locales';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getCurrentUser } from '@/lib/auth/session';
 import { swipePushUnsubscribeAction } from './push-actions';
+import { IncomingCall } from '@/components/calls/IncomingCall';
+import { acceptCallAction, declineCallAction } from './call-actions';
 import { OldAppSlot } from '@/components/install/OldAppSlot';
 import { ShellFrame } from '@/components/shell/ShellFrame';
 import { installName, onShellHost } from '@/lib/shell-request';
@@ -26,6 +28,9 @@ import { BRAND } from '@/lib/brand';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
+
+/** The two answers a ring has: the app is this folder's, so the browser cannot name another. */
+const ringActions = { accept: acceptCallAction, decline: declineCallAction };
 
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
@@ -78,6 +83,7 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
           <ShellFrame app="swipe" locale={locale} user={user} entered={entered} verified={verified}>
             {children}
           </ShellFrame>
+          {entered ? <IncomingCall app="swipe" locale={locale} actions={ringActions} /> : null}
         </WebappProvider>
       </ClientMessages>
     );
@@ -92,6 +98,7 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
         {/* The offline page, on the app's own host only. */}
         {webapp ? <AppServiceWorker script="/swipe-sw.js" /> : null}
         {webapp && user ? <PushSignOut unsubscribeAction={swipePushUnsubscribeAction} /> : null}
+        {entered ? <IncomingCall app="swipe" locale={locale} actions={ringActions} /> : null}
         <AppFrame
           header={
             <AppHeader

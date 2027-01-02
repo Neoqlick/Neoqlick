@@ -21,11 +21,16 @@ import { cruisingPushUnsubscribeAction } from './push-actions';
 import { BRAND } from '@/lib/brand';
 import { OldAppSlot } from '@/components/install/OldAppSlot';
 import { ShellFrame } from '@/components/shell/ShellFrame';
+import { IncomingCall } from '@/components/calls/IncomingCall';
+import { acceptCallAction, declineCallAction } from './call-actions';
 import { installName, onShellHost } from '@/lib/shell-request';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
+
+/** The two answers a ring has: the app is this folder's, so the browser cannot name another. */
+const ringActions = { accept: acceptCallAction, decline: declineCallAction };
 
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
@@ -85,6 +90,7 @@ export default async function CruisingLayout({ children, params }: LayoutProps) 
           >
             {children}
           </ShellFrame>
+          {entered ? <IncomingCall app="cruising" locale={locale} actions={ringActions} /> : null}
         </WebappProvider>
       </ClientMessages>
     );
@@ -97,6 +103,7 @@ export default async function CruisingLayout({ children, params }: LayoutProps) 
         {/* The offline page and the app shell, on Cruising's own host only. */}
         {webapp ? <CruisingServiceWorker /> : null}
         {webapp && user ? <PushSignOut unsubscribeAction={cruisingPushUnsubscribeAction} /> : null}
+        {entered ? <IncomingCall app="cruising" locale={locale} actions={ringActions} /> : null}
         <AppFrame
           header={
             <AppHeader
