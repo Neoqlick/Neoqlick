@@ -1,3 +1,4 @@
+import { WorkQueue as SharedWorkQueue } from '../../common/media/work-queue.js';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 /** The image work of a publish is queued: this many at once... */
@@ -28,60 +29,16 @@ export class PhotoBusyException extends HttpException {
 }
 
 /**
- * A small in-process queue for the memory-heavy image work: a few at a time, a short line, a short
- * wait. A request that cannot get in is refused before it has written anything.
+ * The work queue of the image work: two at once, a short line, a short wait, and the Flash's own
+ * answer when it is full.
  */
-export class WorkQueue {
-  private running = 0;
-  private readonly waiting: { start: () => void; timer: ReturnType<typeof setTimeout> }[] = [];
-
+export class WorkQueue extends SharedWorkQueue {
   constructor(
-    private readonly concurrency = FLASH_WORK_CONCURRENCY,
-    private readonly capacity = FLASH_WORK_QUEUE,
-    private readonly waitMs = FLASH_WORK_WAIT_MS,
-    private readonly busy: () => HttpException = () => new FlashBusyException(),
-  ) {}
-
-  /** Work running now and waiting, for the tests. */
-  get load(): { running: number; waiting: number } {
-    return { running: this.running, waiting: this.waiting.length };
-  }
-
-  async run<T>(work: () => Promise<T>): Promise<T> {
-    await this.enter();
-    try {
-      return await work();
-    } finally {
-      this.leave();
-    }
-  }
-
-  private enter(): Promise<void> {
-    if (this.running < this.concurrency) {
-      this.running += 1;
-      return Promise.resolve();
-    }
-    if (this.waiting.length >= this.capacity) return Promise.reject(this.busy());
-    return new Promise<void>((resolve, reject) => {
-      const entry = {
-        start: () => {
-          clearTimeout(entry.timer);
-          this.running += 1;
-          resolve();
-        },
-        timer: setTimeout(() => {
-          const at = this.waiting.indexOf(entry);
-          if (at !== -1) this.waiting.splice(at, 1);
-          reject(this.busy());
-        }, this.waitMs),
-      };
-      entry.timer.unref();
-      this.waiting.push(entry);
-    });
-  }
-
-  private leave(): void {
-    this.running -= 1;
-    this.waiting.shift()?.start();
+    concurrency = FLASH_WORK_CONCURRENCY,
+    capacity = FLASH_WORK_QUEUE,
+    waitMs = FLASH_WORK_WAIT_MS,
+    busy: () => Error = () => new FlashBusyException(),
+  ) {
+    super(concurrency, capacity, waitMs, busy);
   }
 }

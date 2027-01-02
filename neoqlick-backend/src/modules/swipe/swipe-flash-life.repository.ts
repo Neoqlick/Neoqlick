@@ -642,13 +642,17 @@ export class SwipeFlashLifeRepository {
         AND a.sticker_id = due.sticker_id`;
   }
 
-  /** Which of these keys a Flash row or a detached held case still points to (single MVCC snapshot). */
+  /** Which of these keys (a file or a video's cover) a Flash row or a detached held case still points to (single MVCC snapshot). */
   async referencedKeys(keys: string[]): Promise<Set<string>> {
     if (keys.length === 0) return new Set();
     const rows = await this.prisma.$queryRaw<{ storageKey: string }[]>`
       SELECT storage_key AS "storageKey" FROM swipe_flashes WHERE storage_key = ANY(${keys}::text[])
       UNION
+      SELECT poster_key AS "storageKey" FROM swipe_flashes WHERE poster_key = ANY(${keys}::text[])
+      UNION
       SELECT storage_key AS "storageKey" FROM swipe_held_cases WHERE storage_key = ANY(${keys}::text[])
+      UNION
+      SELECT poster_key AS "storageKey" FROM swipe_held_cases WHERE poster_key = ANY(${keys}::text[])
       UNION
       SELECT cover_key AS "storageKey" FROM swipe_highlights WHERE cover_key = ANY(${keys}::text[])`;
     return new Set(rows.map((row) => row.storageKey));

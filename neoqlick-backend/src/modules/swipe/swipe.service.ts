@@ -13,7 +13,12 @@ import {
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
-import type { Prisma, SwipePhoto, SwipeProfile } from '../../generated/prisma/client.js';
+import type {
+  Prisma,
+  SwipePhoto,
+  SwipePhotoStatus,
+  SwipeProfile,
+} from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { readDiskSpace } from '../../common/disk-space.js';
 import { toApiLocale, toDbLocale } from '../../common/schemas/common.schemas.js';
@@ -216,7 +221,7 @@ export interface SwipeStatus {
 export interface MyPhotoView {
   id: string;
   ref: string;
-  status: 'PENDING' | 'LIVE' | 'REJECTED' | 'HIDDEN';
+  status: SwipePhotoStatus;
   rejectReason: string | null;
   likes: number;
   width: number;
@@ -858,7 +863,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       );
       if (result.kind !== 'done') throw this.uploadRefusal(result, now);
       // The replaced photo's row went in the transaction: its file goes now.
-      if (result.removedKey) await this.dropFiles([result.removedKey]);
+      await this.dropFiles(result.removedKeys);
       return this.myPhotoView(result.photo);
     } catch (error) {
       // A refused upload answers its own error: a file that cannot be removed is logged (the orphan
@@ -929,7 +934,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   async deletePhoto(userId: string, photoId: string, now = new Date()): Promise<void> {
     const result = await this.photoStore.deletePhoto(userId, photoId, now);
     if (result.kind === 'gone') throw new NotFoundException('Photo not found');
-    if (result.kind === 'deleted') await this.dropFiles([result.key]);
+    if (result.kind === 'deleted') await this.dropFiles(result.keys);
   }
 
   /** A photo's file, for its owner, the team, or someone allowed to see it on a card. */
@@ -957,6 +962,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           (await this.repository.hasMatch(viewer.id, photo.ownerId)));
       if (!visible) throw new NotFoundException('Photo not found');
     }
+    // The MP4 of a profile video is served by its own route; a row without a file (a video still in
+    // processing, or failed) has nothing to serve.
+    if (photo.kind !== 'PHOTO' || photo.storageKey === null)
+      throw new NotFoundException('Photo not found');
     return this.openFile(photo.storageKey);
   }
 

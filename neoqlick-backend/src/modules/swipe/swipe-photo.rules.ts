@@ -22,3 +22,14 @@ export function hidesCopies(reason: SwipeReportReason): boolean {
 
 /** What the old PENDING photos are told when the job rejects one whose image is refused. */
 export const REFUSED_PENDING_REASON = 'This image was removed from Swipe and cannot be uploaded';
+
+/**
+ * The files a photo row holds: its file and, for a video, its cover. A video still in processing
+ * or failed has no file, and the cover is made at the end.
+ */
+export function photoFiles(photo: {
+  storageKey: string | null;
+  posterKey: string | null;
+}): string[] {
+  return [photo.storageKey, photo.posterKey].filter((key): key is string => key !== null);
+}

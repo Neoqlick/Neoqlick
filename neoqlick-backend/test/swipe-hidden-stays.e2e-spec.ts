@@ -131,7 +131,7 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
         await h.adm(`reports/${report.id}/dismiss`).expect(204);
         // Its owner had deleted it while the case was open: the row and the file go.
         expect((await h.look(photo.id))?.status ?? null).toBe(expected[state]);
-        expect((await h.storage.size(photo.storageKey)) !== undefined).toBe(
+        expect((await h.storage.size(photo.storageKey!)) !== undefined).toBe(
           hadFile === true && expected[state] !== null,
         );
       });
@@ -701,7 +701,7 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
         const photo = await h.build(state, owner, reporter);
         await h.ownerDelete(owner, photo.id).expect(204);
         expect(await h.look(photo.id)).toBeNull();
-        expect(await h.storage.size(photo.storageKey)).toBeUndefined();
+        expect(await h.storage.size(photo.storageKey!)).toBeUndefined();
       });
       it(`${state} with a case open: kept, hidden, with its file`, async () => {
         const { owner, reporter } = await h.people('dc');

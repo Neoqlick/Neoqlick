@@ -149,7 +149,7 @@ export async function bootHidden() {
       status: row.status,
       hiddenByTeam: row.hiddenByTeam,
       kept: row.deletedAt !== null,
-      file: (await h.storage.size(row.storageKey)) !== undefined,
+      file: (await h.storage.size(row.storageKey!)) !== undefined,
       reviewed: row.reviewedAt !== null,
     };
   }

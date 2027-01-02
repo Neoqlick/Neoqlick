@@ -18,6 +18,7 @@ import {
   newFlashRef,
   type FlashLimitReached,
   type FlashLimits,
+  type FlashStatus,
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
 import { composeFlash } from './swipe-flash-compose.js';
@@ -40,7 +41,7 @@ import { FlashStorage } from './swipe.storage.js';
 export interface MyFlashView {
   id: string;
   ref: string;
-  status: 'LIVE' | 'EXPIRED' | 'HIDDEN' | 'REMOVED' | 'HELD';
+  status: FlashStatus;
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
   expiresAt: string;
