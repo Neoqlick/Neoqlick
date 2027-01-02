@@ -13,18 +13,13 @@ export const FLASH_LIFETIME_MS = 24 * HOUR_MS;
  */
 export const MINOR_BLOCK_MS = 24 * HOUR_MS;
 
+/** The capacity of the server: there is no limit per author ("No usage limits"). */
 export interface FlashLimits {
-  /** Live Flashes per author. */
-  live: number;
-  /** Flashes per author in the last 24 hours, whatever became of them. */
-  perDay: number;
   /** Live Flashes on the whole server. */
   serverCap: number;
 }
 
 export const DEFAULT_FLASH_LIMITS: Readonly<FlashLimits> = {
-  live: 3,
-  perDay: 5,
   serverCap: 10_000,
 };
 
@@ -36,8 +31,8 @@ export function newFlashRef(): string {
   return `F${Array.from(bytes, (byte) => REF_ALPHABET[byte % REF_ALPHABET.length]).join('')}`;
 }
 
-/** Which limit a publish ran into. */
-export type FlashLimitReached = 'LIVE' | 'DAY' | 'SERVER';
+/** Which limit a publish ran into: only the server's. */
+export type FlashLimitReached = 'SERVER';
 
 // ---- Life of a Flash after it is published -------------------------
 
@@ -49,15 +44,14 @@ export const FLASH_HELD_TERM_MS = 30 * DAY_MS;
 export const FLASH_ROW_KEEP_MS = 30 * DAY_MS;
 /** A file in `flash/` that no row points to is deleted only when it is older than this. */
 export const FLASH_ORPHAN_MIN_AGE_MS = HOUR_MS;
-/** People in the tray (`people` of `GET /swipe/flashes`), and Flashes of each: the live limit. */
+/** People in the tray (`people` of `GET /swipe/flashes`); each one comes with all their viewable live Flashes. */
 export const TRAY_PEOPLE_MAX = 30;
-export const TRAY_FLASHES_MAX = 3;
 
 /** The whole hours since a Flash was published: 0 is under one hour, never negative, never exact. */
 export function ageHours(createdAt: Date, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - createdAt.getTime()) / HOUR_MS));
 }
-/** Rows of the author's own list: 5 a day for 30 days is 150, a screenful is enough. */
+/** Rows of the author's own list besides the live ones (which are all there): the newest others. */
 export const MINE_MAX = 100;
 /** One batch of a job, and how many batches one run takes at most. */
 export const JOB_BATCH = 200;

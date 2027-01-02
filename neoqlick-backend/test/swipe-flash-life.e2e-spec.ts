@@ -733,6 +733,32 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       expect(res.body.items[0].id).toBe(newest.id);
     });
 
+    it('returns every LIVE Flash whatever their number, past MINE_MAX, and the newest others fill what is left', async () => {
+      const ana = await member();
+      const live = await many(ana, MINE_MAX + 20);
+      await many(ana, 30, { status: 'EXPIRED', endedAt: new Date() });
+      const res = await mine(ana);
+      const items = res.body.items as { id: string; status: string }[];
+      expect(
+        items
+          .filter((item) => item.status === 'LIVE')
+          .map((item) => item.id)
+          .toSorted(),
+      ).toEqual(live.toSorted());
+      expect(items).toHaveLength(MINE_MAX + 20);
+      const fewer = await member();
+      const some = await many(fewer, 3);
+      await many(fewer, MINE_MAX + 50, { status: 'EXPIRED', endedAt: new Date() });
+      const partial = (await mine(fewer)).body.items as { id: string; status: string }[];
+      expect(partial).toHaveLength(MINE_MAX);
+      expect(
+        partial
+          .filter((item) => item.status === 'LIVE')
+          .map((item) => item.id)
+          .toSorted(),
+      ).toEqual(some.toSorted());
+    }, 60_000);
+
     it('answers nobody signed in 401, and a caller who never entered Swipe an empty list and a 404 on delete', async () => {
       expect((await request(server()).get('/v1/swipe/flashes/mine')).status).toBe(401);
       expect((await request(server()).delete(`/v1/swipe/flashes/${randomUUID()}`)).status).toBe(

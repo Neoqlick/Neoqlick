@@ -8,7 +8,7 @@ import {
 } from './swipe-flash.viewable.js';
 import { SwipeFlashLifeRepository, type TrayPersonRow } from './swipe-flash-life.repository.js';
 import { SwipeHighlightRepository } from './swipe-highlight.repository.js';
-import { TRAY_FLASHES_MAX, TRAY_PEOPLE_MAX } from './swipe-flash.rules.js';
+import { TRAY_PEOPLE_MAX } from './swipe-flash.rules.js';
 
 /** Where the viewer taps the sticker: the Flash and the way they reach it. */
 export type PlaceContext =
@@ -102,6 +102,6 @@ export class SwipePlacesRepository {
 
   /** The people at the place whose Flashes the viewer may open now: the tray's circles, one place. */
   circles(viewer: CircleViewer, key: string, now: Date): Promise<TrayPersonRow[]> {
-    return this.life.trayAt(viewer, now, key, TRAY_PEOPLE_MAX, TRAY_FLASHES_MAX);
+    return this.life.trayAt(viewer, now, key, TRAY_PEOPLE_MAX);
   }
 }

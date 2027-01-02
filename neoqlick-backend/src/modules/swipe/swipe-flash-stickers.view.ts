@@ -88,6 +88,31 @@ export function resultsOf(
 }
 
 /**
+ * The names of the mentioned people of a Flash's author that still hold (a match, no block either
+ * way, in standing), in one query for any number of ids.
+ */
+export async function mentionStanding(
+  db: Db,
+  ownerId: string,
+  ids: string[],
+  now: Date,
+): Promise<Map<string, string | null>> {
+  const standing = new Map<string, string | null>();
+  if (ids.length === 0) return standing;
+  const people = await db.user.findMany({
+    where: { id: { in: ids }, AND: [visibleOwner(ownerId, now), matchedWith(ownerId)] },
+    select: { id: true, username: true },
+  });
+  for (const person of people) standing.set(person.id, person.username);
+  return standing;
+}
+
+/** The ids of the people a Flash's stickers mention. */
+export function mentionedIds(stickers: unknown): string[] {
+  return readStored(stickers).flatMap((entry) => (entry.type === 'MENTION' ? [entry.userId] : []));
+}
+
+/**
  * The stickers as `viewerId` sees them on a Flash of `ownerId`. The author sees every mention (with
  * the name only while the match, no block either way and standing hold) and no answers here (they
  * have their own route). A viewer sees the interactive stickers with their own answer and, once
@@ -98,22 +123,14 @@ export async function stickersView(
   flash: { id: string; ownerId: string; stickers: unknown },
   viewerId: string,
   now: Date,
+  /** The standing of the mentioned people, when the caller read it for many Flashes at once. */
+  knownStanding?: Map<string, string | null>,
 ): Promise<StickerView[]> {
   const stored = readStored(flash.stickers);
   if (stored.length === 0) return [];
   const own = flash.ownerId === viewerId;
-  const mentionIds = stored.flatMap((entry) => (entry.type === 'MENTION' ? [entry.userId] : []));
-  const standing = new Map<string, string | null>();
-  if (mentionIds.length > 0) {
-    const people = await db.user.findMany({
-      where: {
-        id: { in: mentionIds },
-        AND: [visibleOwner(flash.ownerId, now), matchedWith(flash.ownerId)],
-      },
-      select: { id: true, username: true },
-    });
-    for (const person of people) standing.set(person.id, person.username);
-  }
+  const mentionIds = mentionedIds(flash.stickers);
+  const standing = knownStanding ?? (await mentionStanding(db, flash.ownerId, mentionIds, now));
   const mine = new Map<string, StickerAnswer>();
   const counts = new Map<string, { choice: number | null; n: number }[]>();
   if (!own && stored.some((entry) => entry.type !== 'MENTION')) {

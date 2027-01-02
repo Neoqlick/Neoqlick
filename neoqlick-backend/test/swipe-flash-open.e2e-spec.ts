@@ -4,11 +4,9 @@ import { mkdir, rm } from 'node:fs/promises';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { OPENS_PER_HOUR } from '../src/modules/swipe/swipe-flash-view.rules.js';
 import { SwipeFlashViewService } from '../src/modules/swipe/swipe-flash-view.service.js';
 import {
   bootFlash,
-  HOUR,
   same,
   times,
   trayFlashes,
@@ -586,13 +584,13 @@ describe('Flash: opening and serving (e2e)', () => {
       expect(await h.viewRow(flash.id, viewer.id)).toBeNull();
     });
 
-    it('answers 429 over 30 a minute per route before anything else, the 409 included', async () => {
+    it('answers 429 over 120 a minute per route before anything else, the 409 included', async () => {
       const viewer = await h.member({ terms: 'old' });
       const id = randomUUID();
       const statuses: number[] = [];
-      for (let i = 0; i < 31; i += 1) statuses.push((await h.open(viewer, id)).status);
-      expect(statuses.slice(0, 30)).toEqual(times(30, 409));
-      expect(statuses[30]).toBe(429);
+      for (let i = 0; i < 121; i += 1) statuses.push((await h.open(viewer, id)).status);
+      expect(statuses.slice(0, 120)).toEqual(times(120, 409));
+      expect(statuses[120]).toBe(429);
     });
 
     it('limits the closed view to 60 a minute and the file to 120', async () => {
@@ -609,23 +607,16 @@ describe('Flash: opening and serving (e2e)', () => {
       expect(files[120]).toBe(429);
     });
 
-    it('limits the opens to 60 an hour per member, counting every open that gets that far', async () => {
+    it('has no count of opens an hour per member: far past the old 60, each open still answers its 404', async () => {
       const viewer = await h.member();
       const service = h.app.get(SwipeFlashViewService);
       const at = new Date();
-      for (let i = 0; i < OPENS_PER_HOUR; i += 1) {
+      for (let i = 0; i < 150; i += 1) {
         await expect(service.open(viewer.id, randomUUID(), true, at)).rejects.toMatchObject({
           status: 404,
         });
       }
-      await expect(service.open(viewer.id, randomUUID(), true, at)).rejects.toMatchObject({
-        status: 429,
-      });
-      // The hour slides: a minute over the hour, one more is let in again.
-      await expect(
-        service.open(viewer.id, randomUUID(), true, new Date(at.getTime() + HOUR + 1000)),
-      ).rejects.toMatchObject({ status: 404 });
-    });
+    }, 60_000);
   });
 
   // ---- Opening: the token ------------------------------------------------------------------------------

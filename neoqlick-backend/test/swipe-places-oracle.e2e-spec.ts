@@ -545,7 +545,7 @@ describe('Places: the page of a place (e2e)', () => {
       expect(JSON.stringify(res.body.people)).not.toContain(own.id);
     });
 
-    it('lists at most 30 people and 3 Flashes each', async () => {
+    it('lists at most 30 people, each with all their Flashes', async () => {
       const country = await h.newCountry();
       const viewer = await h.member({ country });
       const first = await h.member({ country });
@@ -566,9 +566,10 @@ describe('Places: the page of a place (e2e)', () => {
       const res = await h.page(viewer, KEY, `flash=${own.id}`);
       expect(res.status).toBe(200);
       expect(res.body.people).toHaveLength(30);
-      for (const person of res.body.people as { flashes: unknown[] }[]) {
-        expect(person.flashes.length).toBeLessThanOrEqual(3);
-      }
+      const people = res.body.people as { nickname: string; flashes: unknown[] }[];
+      // The person with four (five) Flashes at the place is listed with all of them, past the old 3.
+      const many = people.find((person) => person.nickname === first.nickname);
+      expect(many?.flashes.length).toBeGreaterThanOrEqual(4);
     });
   });
 

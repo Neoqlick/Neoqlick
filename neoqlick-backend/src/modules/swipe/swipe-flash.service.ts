@@ -36,8 +36,6 @@ import { SwipePlacesService } from './swipe-places.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** The author's own Flash, as `POST /swipe/flashes` and `GET /swipe/flashes/mine` return it. */
 export interface MyFlashView {
   id: string;
@@ -49,16 +47,6 @@ export interface MyFlashView {
 }
 
 const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string, string]> = {
-  LIVE: [
-    HttpStatus.CONFLICT,
-    'You already have the most Flashes you can have live',
-    'FLASH_LIVE_FULL',
-  ],
-  DAY: [
-    HttpStatus.TOO_MANY_REQUESTS,
-    'Too many Flashes today: try again tomorrow',
-    'FLASH_DAY_FULL',
-  ],
   SERVER: [
     HttpStatus.TOO_MANY_REQUESTS,
     'Flash is busy right now: try again later',
@@ -229,10 +217,9 @@ export class SwipeFlashService {
       );
     }
     // An early refusal, before any image work; the insert counts again under the lock.
-    const counts = await this.repository.counts(userId, now, new Date(now.getTime() - DAY_MS));
-    if (counts.live >= this.limits.live) throw this.limitError('LIVE');
-    if (counts.day >= this.limits.perDay) throw this.limitError('DAY');
-    if (counts.server >= this.limits.serverCap) throw this.limitError('SERVER');
+    if ((await this.repository.liveOnServer(now)) >= this.limits.serverCap) {
+      throw this.limitError('SERVER');
+    }
 
     // One fingerprint: the whole uploaded image's, taken before the crop and any edit. The file is
     // 9:16. All of it, the original's decode included, waits its turn in the queue.

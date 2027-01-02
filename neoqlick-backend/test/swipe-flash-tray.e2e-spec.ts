@@ -245,38 +245,37 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       expect(nicknames(body)).toEqual(made.slice(0, 30).map((p) => p.nickname));
     });
 
-    it('lists at most 3 Flashes of a person: the newest 3, oldest first', async () => {
+    it('lists every live Flash of a person, far past the old 3, oldest first', async () => {
       const { viewer, author } = await world();
       const a = await author();
-      // The limit of 3 live Flashes is the publisher's rule; the database can hold more.
-      const four = [
-        await h.flash(a, { createdAt: ago(8) }),
-        await h.flash(a, { createdAt: ago(6) }),
-        await h.flash(a, { createdAt: ago(4) }),
-        await h.flash(a, { createdAt: ago(2) }),
-      ];
+      const made = [];
+      for (let hours = 20; hours >= 2; hours -= 2) {
+        made.push(await h.flash(a, { createdAt: ago(hours) }));
+      }
+      expect(made.length).toBeGreaterThan(3);
       const body = await tray(viewer);
       expect(body.people).toHaveLength(1);
-      expect(body.people[0]!.flashes.map((f) => f.id)).toEqual(four.slice(1).map((f) => f.id));
-      expect(body.people[0]!.unseen).toBe(3);
+      expect(body.people[0]!.flashes.map((f) => f.id)).toEqual(made.map((f) => f.id));
+      expect(body.people[0]!.unseen).toBe(made.length);
     });
   });
 
-  describe('the block follows the Flashes that are returned', () => {
-    it('puts an author with 4 live Flashes, the unseen one beyond the cap, in the seen block with unseen 0', async () => {
+  describe('the block follows the Flashes', () => {
+    it('keeps an author with 4 live Flashes, the oldest the only unseen, in the unseen block with every Flash', async () => {
       const { viewer, author } = await world();
       const racer = await author();
       const fresh = await author();
-      // The oldest is the only unseen one and falls outside the 3 returned.
       const oldest = await h.flash(racer, { createdAt: ago(9) });
       for (const hours of [4, 3, 2]) {
         await serveRow(viewer, (await h.flash(racer, { createdAt: ago(hours) })).id);
       }
       await h.flash(fresh, { createdAt: ago(30) });
       const body = await tray(viewer);
-      expect(nicknames(body)).toEqual([fresh.nickname, racer.nickname]);
-      expect(body.people.map((p) => p.unseen)).toEqual([1, 0]);
-      expect(flashIds(body)).not.toContain(oldest.id);
+      // Both have something unseen; the one with the newest Flash comes first.
+      expect(nicknames(body)).toEqual([racer.nickname, fresh.nickname]);
+      expect(body.people.map((p) => p.unseen)).toEqual([1, 1]);
+      expect(flashIds(body)).toContain(oldest.id);
+      expect(body.people[0]!.flashes).toHaveLength(4);
     });
 
     it('puts an author whose visible Flashes are all seen, with a newer HIDDEN or HELD one, in the seen block', async () => {

@@ -11,8 +11,8 @@ describe('Flash references', () => {
 });
 
 describe('Flash constants', () => {
-  it('are the spec: 3 live, 5 a day, 10,000 on the server, 24 hours', () => {
-    expect(DEFAULT_FLASH_LIMITS).toEqual({ live: 3, perDay: 5, serverCap: 10_000 });
+  it('are the spec: 10,000 on the server and no limit per author, 24 hours', () => {
+    expect(DEFAULT_FLASH_LIMITS).toEqual({ serverCap: 10_000 });
     expect(FLASH_LIFETIME_MS).toBe(24 * 3600_000);
   });
 });

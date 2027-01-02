@@ -27,7 +27,6 @@ import {
   JOB_MAX_BATCHES,
   MINE_MAX,
   ORPHAN_MAX_PER_RUN,
-  TRAY_FLASHES_MAX,
   TRAY_PEOPLE_MAX,
 } from './swipe-flash.rules.js';
 import type { MyFlashView } from './swipe-flash.service.js';
@@ -184,12 +183,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     }
     const viewer = circleViewerOf(userId, profile, now);
     // One snapshot: people and mine are read together and never disagree.
-    const { tray, own } = await this.repository.screen(
-      viewer,
-      now,
-      TRAY_PEOPLE_MAX,
-      TRAY_FLASHES_MAX,
-    );
+    const { tray, own } = await this.repository.screen(viewer, now, TRAY_PEOPLE_MAX);
     return {
       people: trayPeople(tray, now),
       mine: { photoId: own.photoId, nickname: profile.nickname, live: own.live },
