@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mounted } from './test-support';
 import { usePlacePosition, type PlacePosition } from './usePlacePosition';
@@ -9,8 +9,11 @@ type Api = ReturnType<typeof usePlacePosition>;
 let api: Api;
 
 function Probe() {
-  api = usePlacePosition();
-  return <output>{JSON.stringify(api.state)}</output>;
+  const hook = usePlacePosition();
+  useEffect(() => {
+    api = hook;
+  });
+  return <output>{JSON.stringify(hook.state)}</output>;
 }
 
 type Success = (position: { coords: { latitude: number; longitude: number } }) => void;

@@ -2076,7 +2076,7 @@ describe('the Location sticker in the viewer', () => {
 
   it('links from a Destacado with its id, from the place its items carry', async () => {
     const one = person('h', ['x1'], { source: { kind: 'highlight', highlightId: 'h1' } });
-    one.flashes[0]!.place = cafe;
+    Object.assign(one.flashes[0]!, { place: cafe });
     await render([one]);
     await wait(500);
     expect(target()?.getAttribute('href')).toBe('/en/place/N123?flash=x1&highlight=h1');
@@ -2084,7 +2084,7 @@ describe('the Location sticker in the viewer', () => {
 
   it('links from the archive as archived, from the place the archive carries', async () => {
     const one = person('a', ['y1'], { mine: true, source: { kind: 'archive' } });
-    one.flashes[0]!.place = cafe;
+    Object.assign(one.flashes[0]!, { place: cafe });
     await render([one]);
     await wait(500);
     expect(target()?.getAttribute('href')).toBe('/en/place/N123?flash=y1&archive=1');
@@ -2092,7 +2092,7 @@ describe('the Location sticker in the viewer', () => {
 
   it('takes the place of one’s own Flash from its sequence, with no view needed', async () => {
     const own = person('mine', ['o1'], { mine: true, nickname: 'me' });
-    own.flashes[0]!.place = cafe;
+    Object.assign(own.flashes[0]!, { place: cafe });
     await render([own]);
     await wait(500);
     expect(target()?.getAttribute('href')).toBe('/en/place/N123?flash=o1');
