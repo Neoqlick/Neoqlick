@@ -520,7 +520,7 @@
       "how3Title": "Sprich oder geh weiter",
       "how3": "Video-, Sprach- und Textchat. Mit „Weiter“ kommst du zu jemand anderem.",
       "safetyTitle": "Deine Sicherheit",
-      "safety1": "Das Video läuft über das Relay von Neoqlick, die andere Person sieht also nie deine Adresse, und wir zeichnen es nicht auf.",
+      "safety1": "Das Video läuft über den Server von Neoqlick, die andere Person sieht also nie deine Adresse, und wir zeichnen es nicht auf.",
       "safety2": "Blockiere, wen du willst, und ihr werdet nie wieder verbunden.",
       "safety3": "Melde alles, was gegen die Regeln verstößt: Das Team prüft es.",
       "safety4": "Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Person, mit der du sprichst, sieht deinen Benutzernamen, es sei denn, du verbirgst ihn.",
@@ -572,7 +572,7 @@
         },
         {
           "q": "Werden die Videoanrufe aufgezeichnet?",
-          "a": "Nein. Das Video läuft über das Relay von Neoqlick, die andere Person sieht also nie deine IP-Adresse, und wir zeichnen es weder auf noch speichern wir es. Jemanden ohne Erlaubnis aufzunehmen verstößt gegen die Regeln."
+          "a": "Nein. Das Video läuft über den Server von Neoqlick, die andere Person sieht also nie deine IP-Adresse, und wir zeichnen es weder auf noch speichern wir es. Jemanden ohne Erlaubnis aufzunehmen verstößt gegen die Regeln."
         },
         {
           "q": "Kann ich auswählen, mit wem ich spreche?",
@@ -1163,7 +1163,7 @@
       "safe": {
         "crumb": "Sicherheit",
         "metaTitle": "Sicherer Zufalls-Videochat: Melden und Blockieren (18+)",
-        "metaDescription": "Sicherheit im Zufalls-Videochat: Melden und Blockieren mit einem Druck, Relay verbirgt deine IP, nichts wird aufgezeichnet, nur Erwachsene.",
+        "metaDescription": "Sicherheit im Zufalls-Videochat: Melden und Blockieren mit einem Druck, ein Server verbirgt deine IP, nichts wird aufgezeichnet, nur Erwachsene.",
         "title": "Ist Zufalls-Videochat sicher? So schützt dich Neoqlick",
         "lead": "Kein Videochat mit Fremden kann versprechen, dass sich nie jemand schlecht benimmt. Was Neoqlick tun kann, und tut: Es macht es leicht, zu gehen, zu melden und zu blockieren, hält deine Adresse und deinen Namen von der anderen Person fern und lässt ein Team prüfen, was gemeldet wird. Hier steht genau, was das bedeutet.",
         "linkTitle": "Sicherheit im Zufalls-Videochat",
@@ -1183,7 +1183,7 @@
           },
           {
             "title": "Deine Adresse und dein Name bleiben privat",
-            "body": "Video und Audio laufen nie direkt zwischen dir und der anderen Person. Sie gehen verschlüsselt über Neoqlicks eigenen Relay-Server, sodass keiner von euch die IP-Adresse des anderen sieht. Anrufe werden nicht aufgezeichnet.\n\nNiemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die andere Person sieht deinen Benutzernamen, es sei denn, du verbirgst ihn, und das Land, aus dem du dich verbindest; das kann niemand verbergen, und es wird nicht gespeichert."
+            "body": "Video und Audio laufen nie direkt zwischen dir und der anderen Person. Sie gehen über Neoqlicks eigenen Server, der sie nur weiterleitet, verschlüsselt zwischen deinem Gerät und diesem Server, sodass keiner von euch die IP-Adresse des anderen sieht. Anrufe werden nicht aufgezeichnet.\n\nNiemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die andere Person sieht deinen Benutzernamen, es sei denn, du verbirgst ihn, und das Land, aus dem du dich verbindest; das kann niemand verbergen, und es wird nicht gespeichert."
           },
           {
             "title": "Was wir nicht verhindern können, und wie du vorsichtig bleibst",
@@ -1197,7 +1197,7 @@
           },
           {
             "q": "Kann die andere Person herausfinden, wo ich wohne?",
-            "a": "Nein. Sie erhält nie deine IP-Adresse, weil der Anruf über unser Relay läuft, und sieht nur das Land, aus dem du dich verbindest. Erzähl ihr nicht mehr, als sie wissen soll."
+            "a": "Nein. Sie erhält nie deine IP-Adresse, weil der Anruf über unseren Server läuft, und sieht nur das Land, aus dem du dich verbindest. Erzähl ihr nicht mehr, als sie wissen soll."
           },
           {
             "q": "Was, wenn jemand unter 18 zu sein scheint?",

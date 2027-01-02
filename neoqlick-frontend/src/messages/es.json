@@ -639,7 +639,7 @@
       "how3Title": "Habla o pasa",
       "how3": "Vídeo, voz y chat de texto. «Siguiente» te lleva a otra persona.",
       "safetyTitle": "Tu seguridad",
-      "safety1": "El vídeo pasa por el relé de Neoqlick, así que la otra persona nunca ve tu dirección, y no lo grabamos.",
+      "safety1": "El vídeo pasa por el servidor de Neoqlick, así que la otra persona nunca ve tu dirección, y no lo grabamos.",
       "safety2": "Bloquea a quien quieras y no volveréis a coincidir.",
       "safety3": "Reporta lo que incumpla las normas: el equipo lo revisa.",
       "safety4": "Nadie ve tu nombre real ni tu correo. La persona con la que hablas ve tu nombre de usuario, salvo que lo ocultes.",
@@ -691,7 +691,7 @@
         },
         {
           "q": "¿Se graban las videollamadas?",
-          "a": "No. El vídeo pasa por el relé de Neoqlick, así que la otra persona nunca ve tu dirección IP, y no lo grabamos ni lo guardamos. Grabar a alguien sin su permiso está prohibido por las normas."
+          "a": "No. El vídeo pasa por el servidor de Neoqlick, así que la otra persona nunca ve tu dirección IP, y no lo grabamos ni lo guardamos. Grabar a alguien sin su permiso está prohibido por las normas."
         },
         {
           "q": "¿Puedo elegir con quién hablar?",
@@ -1282,7 +1282,7 @@
       "safe": {
         "crumb": "Seguridad",
         "metaTitle": "Videochat aleatorio seguro: reportar y bloquear (+18)",
-        "metaDescription": "Seguridad en el videochat aleatorio: reportar y bloquear con un toque, conexión por relé que oculta tu IP, nada se graba y solo adultos.",
+        "metaDescription": "Seguridad en el videochat aleatorio: reportar y bloquear con un toque, conexión por nuestro servidor que oculta tu IP, nada se graba y solo adultos.",
         "title": "¿Es seguro el videochat aleatorio? Cómo te protege Neoqlick",
         "lead": "Ningún videochat con desconocidos puede prometer que nadie se portará mal. Lo que Neoqlick puede hacer, y hace, es que sea fácil irse, denunciar y bloquear, mantener tu dirección y tu nombre lejos de la otra persona y que un equipo revise lo que se denuncia. Esto es exactamente lo que significa.",
         "linkTitle": "Seguridad en el videochat aleatorio",
@@ -1302,7 +1302,7 @@
           },
           {
             "title": "Tu dirección y tu nombre siguen siendo privados",
-            "body": "El vídeo y el audio nunca viajan directamente entre tú y la otra persona. Pasan por el servidor de relé propio de Neoqlick, cifrados, de modo que ninguno de los dos ve la dirección IP del otro. Las llamadas no se graban.\n\nNadie ve tu nombre real ni tu correo. La otra persona ve tu nombre de usuario, salvo que lo ocultes, y el país desde el que te conectas, que nadie puede ocultar y que no se guarda."
+            "body": "El vídeo y el audio nunca viajan directamente entre tú y la otra persona. Pasan por el servidor propio de Neoqlick, que solo los reenvía, cifrados entre tu dispositivo y ese servidor, de modo que ninguno de los dos ve la dirección IP del otro. Las llamadas no se graban.\n\nNadie ve tu nombre real ni tu correo. La otra persona ve tu nombre de usuario, salvo que lo ocultes, y el país desde el que te conectas, que nadie puede ocultar y que no se guarda."
           },
           {
             "title": "Lo que no podemos impedir y cómo ir con cuidado",
@@ -1316,7 +1316,7 @@
           },
           {
             "q": "¿Puede la otra persona saber dónde vivo?",
-            "a": "No. Nunca recibe tu dirección IP, porque la llamada pasa por nuestro relé, y solo ve el país desde el que te conectas. No le cuentes más de lo que quieras que sepa."
+            "a": "No. Nunca recibe tu dirección IP, porque la llamada pasa por nuestro servidor, y solo ve el país desde el que te conectas. No le cuentes más de lo que quieras que sepa."
           },
           {
             "q": "¿Y si alguien parece menor de 18 años?",

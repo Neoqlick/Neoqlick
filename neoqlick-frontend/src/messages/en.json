@@ -639,7 +639,7 @@
       "how3Title": "Talk or skip",
       "how3": "Video, voice and text chat. “Next” takes you to someone else.",
       "safetyTitle": "Your safety",
-      "safety1": "Video goes through Neoqlick's relay, so the other person never sees your address, and we don't record it.",
+      "safety1": "Video goes through Neoqlick's own server, so the other person never sees your address, and we don't record it.",
       "safety2": "Block anyone and you'll never be paired again.",
       "safety3": "Report anything that breaks the rules: the team reviews it.",
       "safety4": "Nobody sees your real name or email. The person you talk to sees your username, unless you hide it.",
@@ -691,7 +691,7 @@
         },
         {
           "q": "Are the video calls recorded?",
-          "a": "No. The video passes through Neoqlick's relay, so the other person never sees your IP address, and we neither record nor keep it. Recording someone without their permission is against the rules."
+          "a": "No. The video passes through Neoqlick's own server, so the other person never sees your IP address, and we neither record nor keep it. Recording someone without their permission is against the rules."
         },
         {
           "q": "Can I choose who I talk to?",
@@ -1282,7 +1282,7 @@
       "safe": {
         "crumb": "Safety",
         "metaTitle": "Safe random video chat: report, block, privacy (18+)",
-        "metaDescription": "Stay safe in random video chat: report and block in one press, a relayed connection that hides your IP address, nothing recorded and adults only.",
+        "metaDescription": "Stay safe in random video chat: report and block in one press, a server that hides your IP address, nothing recorded and adults only.",
         "title": "Is random video chat safe? How Neoqlick protects you",
         "lead": "No video chat with strangers can promise that nobody will ever behave badly. What Neoqlick can do, and does, is make it easy to leave, report and block, keep your address and your name away from the other person, and have a team review what is reported. Here is exactly what that means.",
         "linkTitle": "Safety in random video chat",
@@ -1302,7 +1302,7 @@
           },
           {
             "title": "Your address and your name stay private",
-            "body": "Video and audio never travel straight between you and the other person. They pass through Neoqlick's own relay server, encrypted, so neither of you can see the other's IP address. Calls are not recorded.\n\nNobody sees your real name or your email. The other person sees your username unless you hide it, and the country you connect from, which nobody can hide and which is not stored."
+            "body": "Video and audio never travel straight between you and the other person. They pass through Neoqlick's own server, which only forwards them, encrypted between your device and that server, so neither of you can see the other's IP address. Calls are not recorded.\n\nNobody sees your real name or your email. The other person sees your username unless you hide it, and the country you connect from, which nobody can hide and which is not stored."
           },
           {
             "title": "What we cannot stop, and how to be careful",
@@ -1316,7 +1316,7 @@
           },
           {
             "q": "Can the other person find out where I live?",
-            "a": "No. They never receive your IP address, because the call goes through our relay, and they see only the country you connect from. Do not tell them more than you want them to know."
+            "a": "No. They never receive your IP address, because the call goes through our server, and they see only the country you connect from. Do not tell them more than you want them to know."
           },
           {
             "q": "What if someone looks under 18?",
