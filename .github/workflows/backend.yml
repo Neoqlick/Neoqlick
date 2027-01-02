@@ -78,13 +78,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Unit tests
-        run: npm test
-
-      - name: Apply migrations
-        run: npx prisma migrate deploy
-
-      # The tests of the recordings join real pieces: ffmpeg and ffprobe must be there, not skipped.
+      # The tests of the recordings and of the video library join real pieces: ffmpeg and ffprobe must
+      # be there, with the tone-map filters (zscale, from libzimg) and the HEVC encoder the HDR clips are
+      # made with, or the tests would be skipped and prove nothing.
       - name: Check ffmpeg
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
@@ -93,6 +89,17 @@ jobs:
           fi
           ffmpeg -version | head -1
           ffprobe -version | head -1
+          ffmpeg -hide_banner -filters | grep -E ' (zscale|tonemap) '
+          ffmpeg -hide_banner -encoders | grep -E ' (libx264|libx265) '
+
+      - name: Unit tests
+        run: npm test
+        env:
+          # The specs on real video files fail, and are not skipped, when ffmpeg is missing.
+          REQUIRE_FFMPEG: '1'
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
 
       - name: End-to-end tests
         run: npm run test:e2e
