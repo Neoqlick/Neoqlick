@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VideoQueue } from '../../common/media/video-queue.js';
 import { AdultEvents } from '../adult/adult-events.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
 import type { CruisingNotificationsService } from './cruising-notifications.service.js';
@@ -142,6 +143,7 @@ async function setup() {
     withdraw: vi.fn().mockResolvedValue(undefined),
   };
   const events = new AdultEvents();
+  const videos = new VideoQueue();
   const service = new CruisingMediaService(
     media as unknown as CruisingMediaRepository,
     repo as unknown as CruisingRepository,
@@ -153,6 +155,7 @@ async function setup() {
     notifications as unknown as CruisingNotificationsService,
     verification as unknown as AdultVerificationService,
     events,
+    videos,
   );
   /** A file as multer leaves it in the work folder. */
   const received = async (data: Buffer) => {
@@ -175,7 +178,17 @@ async function setup() {
     notifications,
     verification,
     events,
+    videos,
   };
+}
+
+/** A promise the test settles by hand. */
+function gate() {
+  let open!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { promise, open };
 }
 
 const mp4Head = Buffer.concat([
@@ -475,6 +488,29 @@ describe('CruisingMediaService', () => {
       });
       expect(await status(t.service.upload(ME, await t.received(mp4Head), 'true', NOW))).toBe(400);
       expect(t.media.createMedia).not.toHaveBeenCalled();
+    });
+
+    it('puts its videos in the queue it is given, where the other apps wait too', async () => {
+      const held = gate();
+      t.ffmpeg.transcode.mockImplementationOnce(async (_input: string, output: string) => {
+        await held.promise;
+        await writeFile(output, Buffer.from('fake mp4'));
+      });
+      t.media.findMedia.mockResolvedValue({
+        id: MEDIA_ID,
+        status: 'PROCESSING',
+        owner: { cruisingProfile: { nickname: 'pier_fan' } },
+      });
+      const other = '99999999-9999-4999-8999-999999999999';
+      await t.service.upload(ME, await t.received(mp4Head), 'true', NOW);
+      await t.service.upload(other, await t.received(mp4Head), 'true', NOW);
+      // The first runs and the second waits, in the queue the service was given.
+      expect(t.videos.running()).toMatchObject({ lane: 'cruising', ownerId: ME });
+      expect(t.videos.waitingCount()).toBe(1);
+      expect(t.videos.waitingOf(other)).toBe(1);
+      held.open();
+      await t.service.idle();
+      expect(t.videos.waitingCount()).toBe(0);
     });
 
     it('wait PROCESSING, then go LIVE with the MP4 and an unmarked poster', async () => {

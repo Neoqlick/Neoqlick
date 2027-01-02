@@ -148,7 +148,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     private readonly notifications: CruisingNotificationsService,
     private readonly verification: AdultVerificationService,
     private readonly events: AdultEvents,
-    private readonly videos: VideoQueue = new VideoQueue(),
+    private readonly videos: VideoQueue,
   ) {
     this.lane = this.videos.lane('cruising', (id) => this.transcode(id));
   }

@@ -64,6 +64,69 @@ describe('VideoQueue', () => {
     expect(seen).toEqual(['c0', 's2', 'c1', 's1']);
   });
 
+  it('serves the lanes in the order their videos arrived, not the order the lanes were made', async () => {
+    const first = gate();
+    const seen: string[] = [];
+    const handler: VideoHandler = async (id) => {
+      seen.push(id);
+      if (id === 'start') await first.promise;
+    };
+    const queue = new VideoQueue();
+    const cruising = queue.lane('cruising', handler);
+    const swipe = queue.lane('swipe', handler);
+    cruising.enqueue({ id: 'start', ownerId: 'z' });
+    // Swipe's people arrive first, Cruising's after them: none of them was served before.
+    swipe.enqueue({ id: 's-a', ownerId: 'a' });
+    swipe.enqueue({ id: 's-b', ownerId: 'b' });
+    cruising.enqueue({ id: 'c-c', ownerId: 'c' });
+    cruising.enqueue({ id: 'c-a', ownerId: 'a' });
+    first.open();
+    await queue.idle();
+    // a, b, c are served in arrival order, then a's second video (a was served before c).
+    expect(seen).toEqual(['start', 's-a', 's-b', 'c-c', 'c-a']);
+  });
+
+  it('keeps the videos of one person in arrival order across lanes', async () => {
+    const first = gate();
+    const seen: string[] = [];
+    const handler: VideoHandler = async (id) => {
+      seen.push(id);
+      if (id === 'start') await first.promise;
+    };
+    const queue = new VideoQueue();
+    const cruising = queue.lane('cruising', handler);
+    const swipe = queue.lane('swipe', handler);
+    cruising.enqueue({ id: 'start', ownerId: 'z' });
+    swipe.enqueue({ id: 'one', ownerId: 'p' });
+    cruising.enqueue({ id: 'two', ownerId: 'p' });
+    swipe.enqueue({ id: 'three', ownerId: 'p' });
+    first.open();
+    await queue.idle();
+    expect(seen).toEqual(['start', 'one', 'two', 'three']);
+  });
+
+  it.each([0, 1, 2, 3, 4, 5, 6, 8])(
+    'runs a video that arrives %i microtasks after the last one finished',
+    async (hops) => {
+      const seen: string[] = [];
+      let arrived: Promise<void> = Promise.resolve();
+      const queue = new VideoQueue();
+      const lane = queue.lane('cruising', async (id) => {
+        seen.push(id);
+        if (id !== 'a') return;
+        // Whatever the loop does next, this arrives a few steps after this job is over.
+        let chain: Promise<void> = Promise.resolve();
+        for (let hop = 0; hop < hops; hop += 1) chain = chain.then(() => undefined);
+        arrived = chain.then(() => lane.enqueue({ id: 'b', ownerId: 'q' }));
+      });
+      lane.enqueue({ id: 'a', ownerId: 'p' });
+      await queue.idle();
+      await arrived;
+      await queue.idle();
+      expect(seen).toEqual(['a', 'b']);
+    },
+  );
+
   it('never runs two at once, in one lane or in two', async () => {
     const work = recorder();
     const queue = new VideoQueue();

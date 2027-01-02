@@ -74,6 +74,7 @@ export class VideoLane {
 
   /** Puts a video at the end of the line and starts the queue if it was idle. */
   enqueue(video: QueuedVideo): void {
+    this.queue.arrive(video);
     this.waiting.push(video);
     this.queue.start();
   }
@@ -131,7 +132,12 @@ export class VideoLane {
 export class VideoQueue {
   private readonly logger = new Logger(VideoQueue.name);
   private readonly lanes: VideoLane[] = [];
-  private draining: Promise<void> | null = null;
+  /** Whether a loop is working through the line: cleared in the same tick the loop ends. */
+  private busy = false;
+  private loop: Promise<void> = Promise.resolve();
+  /** The order the videos arrived in, across every lane. */
+  private readonly arrivals = new WeakMap<QueuedVideo, number>();
+  private arrived = 0;
   private current: (RunningVideo & { controller: AbortController }) | null = null;
 
   lane(name: string, handler: VideoHandler): VideoLane {
@@ -167,24 +173,37 @@ export class VideoQueue {
     return true;
   }
 
+  /** Notes that a video arrived, so the lanes are served in the order their videos came. */
+  arrive(video: QueuedVideo): void {
+    this.arrivals.set(video, this.arrived++);
+  }
+
   /** Starts working through the line when nothing is. */
   start(): void {
-    if (this.draining) return;
-    this.draining = this.drain().finally(() => {
-      this.draining = null;
-    });
+    if (this.busy) return;
+    this.busy = true;
+    this.loop = this.drain();
   }
 
   /** Resolves once the queue is empty. */
   async idle(): Promise<void> {
-    while (this.draining) await this.draining;
+    let loop: Promise<void>;
+    do {
+      loop = this.loop;
+      await loop;
+    } while (this.busy || loop !== this.loop);
   }
 
   private async drain(): Promise<void> {
     // Lasts as long as the queue has something: an empty one forgets whose turn it was.
     const turns = new Map<string, number>();
     for (let turn = 0; ; turn += 1) {
-      const all = this.lanes.flatMap((lane) => lane.waiting.map((video) => ({ lane, video })));
+      const all = this.lanes
+        .flatMap((lane) => lane.waiting.map((video) => ({ lane, video })))
+        // A video put in a waiting list by hand has no number: it is older than any that has one, and
+        // the sort is stable, so those keep the order of their lane.
+        .map((entry) => ({ ...entry, arrival: this.arrivals.get(entry.video) ?? -1 }))
+        .toSorted((a, b) => a.arrival - b.arrival);
       const next =
         all[
           nextInTurn(
@@ -192,7 +211,11 @@ export class VideoQueue {
             turns,
           )
         ];
-      if (!next) break;
+      if (!next) {
+        // Cleared here, in the same tick as the last look, so a video that arrives now starts a new loop.
+        this.busy = false;
+        return;
+      }
       next.lane.waiting.splice(next.lane.waiting.indexOf(next.video), 1);
       turns.set(next.video.ownerId, turn);
       const controller = new AbortController();
