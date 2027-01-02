@@ -4,22 +4,23 @@ import { TranslatedText } from './TranslatedText';
 import type { ChatTranslation } from './translate';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { applySenderCaps, GROUP_CAPS, rtcConfiguration, type IceConfig } from '@/lib/relay-media';
+import { reportBrowserError } from '@/components/layout/ErrorReporter';
+import type { LiveMediaAccess, LiveSource } from '@/lib/live-media';
 import { countryFlag } from '@/lib/videochat-options';
+import { joinGroup, type GroupMedia } from '@/lib/videochat-media';
+import { createRun, type Run } from '@/lib/videochat-rejoin';
 import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
 import room from './VideochatRoom.module.css';
 import styles from './GroupCall.module.css';
 
 /**
- * A group call between mutual contacts: up to four people, everyone connected
- * to everyone browser to browser (a mesh), over the video chat's own socket. The newcomer makes
- * an offer to each person already inside.
+ * A group call between mutual contacts: up to four people in one room of the media server. Each
+ * person sends their picture and voice once, whatever the number of people, and the tile of each
+ * member draws the picture of the identity that the server's `group-state` says is theirs. The
+ * socket carries the invitations, the chat, and the reports and blocks, which name the member.
  */
 
 export const GROUP_MAX = 4;
-
-type SignalData =
-  { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
 
 export type GroupProfile = {
   nickname: string | null;
@@ -37,7 +38,15 @@ export type GroupPress = {
   details?: string;
 };
 export type GroupMember = { memberId: string; profile: GroupProfile };
-export type GroupState = { groupId: string; self: string; members: GroupMember[] };
+export type GroupState = {
+  groupId: string;
+  self: string;
+  members: GroupMember[];
+  /** The group's room and this person's token for it (from `group`). */
+  media: LiveMediaAccess | null;
+  /** Who is who in the room: the SFU identity of each member, from `group-state`. */
+  identities: Record<string, string>;
+};
 export type GroupContact = {
   contactId: string;
   nickname: string | null;
@@ -51,21 +60,13 @@ export type GroupEvent =
   /** A member's socket closed: they are kept for 30 seconds, then they leave. */
   | { type: 'group-reconnecting'; memberId: string }
   | { type: 'group-back'; memberId: string }
-  | { type: 'group-signal'; from: string; data: SignalData }
+  /** After a resume: who is in the group now (the others, with their profiles). */
+  | { type: 'group-roster'; groupId: string; self: string; members: GroupMember[] }
   | { type: 'group-chat'; from: string; text: string }
-  | { type: 'group-contacts'; items: GroupContact[] };
-
-interface Link {
-  pc: RTCPeerConnection;
-  pending: RTCIceCandidateInit[];
-  /** This side made the offer: the only one that restarts ICE. */
-  initiator: boolean;
-  /** ICE restarts since this link was last connected; past the limit the link is given up. */
-  restarts: number;
-}
-
-/** A link that fails this many restarts in a row stops trying (its credentials may have expired). */
-export const GROUP_LINK_RESTART_MAX = 2;
+  | { type: 'group-contacts'; items: GroupContact[] }
+  /** The answer to the token this screen asked for, or why there is none. */
+  | { type: 'media-token'; media: LiveMediaAccess }
+  | { type: 'error'; code: 'media-unavailable' | 'media-denied' };
 
 type Line = { id: number; from: string | 'me'; text: string; translated?: string };
 
@@ -86,13 +87,13 @@ export function GroupCall({
   onPress,
   subscribe,
   stream,
-  ice,
   translation,
   micOn,
   camOn,
   onToggleMic,
   onToggleCam,
   onLeave,
+  onGiveUp,
   mirror,
   reconnecting = false,
 }: {
@@ -103,14 +104,14 @@ export function GroupCall({
   /** Group messages from the socket; returns the unsubscribe. */
   subscribe: (handler: (event: GroupEvent) => void) => () => void;
   stream: MediaStream | null;
-  /** The newest ICE set (relay entries, policy, expiry): read when a link is made. */
-  ice: () => IceConfig;
   translation: ChatTranslation;
   micOn: boolean;
   camOn: boolean;
   onToggleMic: () => void;
   onToggleCam: () => void;
   onLeave: () => void;
+  /** The room could not be joined again: the group is left, and the person is told. */
+  onGiveUp: () => void;
   mirror: boolean;
   /** Our socket is down and the group is kept: chat, invitations, block and report wait. */
   reconnecting?: boolean;
@@ -118,7 +119,13 @@ export function GroupCall({
   const t = useTranslations('Videochat.group');
   const tr = useTranslations('Videochat.room');
   const [members, setMembers] = useState<GroupMember[]>(group.members);
+  /** The members that are in the room (by member id) and whether their picture arrives. */
+  const [present, setPresent] = useState<Record<string, { picture: boolean }>>({});
+  /** The stream each member's tile is drawing, for "Video paused". */
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
+  /** This page's own connection to the room is healing. */
+  const [healing, setHealing] = useState(false);
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState('');
   const [contacts, setContacts] = useState<GroupContact[] | null>(null);
@@ -126,7 +133,6 @@ export function GroupCall({
   const [reportError, setReportError] = useState(false);
   /** Members whose socket closed and who are expected back (by member id). */
   const [away, setAway] = useState<Record<string, true>>({});
-  const links = useRef(new Map<string, Link>());
   const lineId = useRef(0);
   const localVideo = useRef<HTMLVideoElement>(null);
   const reportDialog = useRef<HTMLDialogElement>(null);
@@ -136,22 +142,171 @@ export function GroupCall({
   const streamRef = useRef(stream);
   const camOnRef = useRef(camOn);
   const micOnRef = useRef(micOn);
+  const identitiesRef = useRef(group.identities);
+  const sendRef = useRef(send);
+  const giveUpRef = useRef(onGiveUp);
   useEffect(() => {
     membersRef.current = members;
     translationRef.current = translation;
     streamRef.current = stream;
     camOnRef.current = camOn;
     micOnRef.current = micOn;
-  }, [members, translation, stream, camOn, micOn]);
+    identitiesRef.current = group.identities;
+    sendRef.current = send;
+    giveUpRef.current = onGiveUp;
+  }, [members, translation, stream, camOn, micOn, group.identities, send, onGiveUp]);
 
   useEffect(() => {
     if (localVideo.current && stream) localVideo.current.srcObject = stream;
   }, [stream]);
 
-  // A camera or microphone that ends is reopened once and swapped into every link.
+  // --- The room: one per group, joined with the token of `group`, joined again with a new one ---
+  const media = useRef<GroupMedia | null>(null);
+  const run = useRef<Run | null>(null);
+  /** The place of each member on screen: a number that is theirs for as long as the screen is. */
+  const slots = useRef(new Map<string, number>());
+  const elements = useRef(new Map<number, HTMLVideoElement>());
+  const slotFor = useCallback((memberId: string) => {
+    let slot = slots.current.get(memberId);
+    if (slot === undefined) {
+      slot = slots.current.size;
+      slots.current.set(memberId, slot);
+    }
+    return slot;
+  }, []);
+  /** A stable function per member, so that React does not take the element away and give it back. */
+  const registers = useRef(new Map<string, (element: HTMLVideoElement | null) => void>());
+  const registerFor = useCallback(
+    (memberId: string) => {
+      let register = registers.current.get(memberId);
+      if (!register) {
+        register = (element) => {
+          const slot = slotFor(memberId);
+          if (element) elements.current.set(slot, element);
+          else elements.current.delete(slot);
+          media.current?.sync();
+        };
+        registers.current.set(memberId, register);
+      }
+      return register;
+    },
+    [slotFor],
+  );
+  const source = useRef<LiveSource>({
+    tracks: () =>
+      (streamRef.current?.getTracks() ?? []).filter((track) => track.readyState === 'live'),
+    isOff: (kind) => !(kind === 'video' ? camOnRef.current : micOnRef.current),
+  });
+
+  useEffect(() => {
+    const first = group.media;
+    if (!first) return;
+    const mine = createRun({
+      ask: () => sendRef.current({ type: 'media-token' }),
+      join: (token) => open(token),
+      giveUp: () => giveUpRef.current(),
+    });
+    run.current = mine;
+    let current: GroupMedia | null = null;
+    function open(token: LiveMediaAccess) {
+      if (!mine.alive) return;
+      current?.close();
+      let instance: GroupMedia | null = null;
+      const fresh = () => mine.alive && media.current === instance;
+      instance = joinGroup(
+        token,
+        {
+          video: (slot) => elements.current.get(slot) ?? null,
+          seatOf: (identity) => {
+            const member = identitiesRef.current[identity];
+            return member ? slotFor(member) : null;
+          },
+        },
+        source.current,
+        {
+          onState: (state) => {
+            if (!fresh()) return;
+            if (state === 'live') mine.connected();
+            setHealing(state === 'reconnecting');
+          },
+          onLost: (why) => {
+            if (!fresh()) return;
+            media.current?.close();
+            media.current = null;
+            current = null;
+            setPresent({});
+            setStreams({});
+            if (why === 'replaced') {
+              giveUpRef.current();
+              return;
+            }
+            setHealing(true);
+            mine.lost();
+          },
+          onPeople: (people) => {
+            if (!fresh()) return;
+            const byMember = new Map<number, string>();
+            for (const [member, slot] of slots.current) byMember.set(slot, member);
+            const next: Record<string, { picture: boolean }> = {};
+            const drawn: Record<string, MediaStream> = {};
+            for (const person of people) {
+              const member = byMember.get(person.slot);
+              if (!member) continue;
+              next[member] = { picture: person.picture };
+              const shown = person.picture ? elements.current.get(person.slot)?.srcObject : null;
+              if (shown && 'getTracks' in shown) drawn[member] = shown;
+            }
+            setPresent(next);
+            setStreams(drawn);
+          },
+          onSoundBlocked: () => {
+            if (fresh()) setSoundBlocked(true);
+          },
+        },
+        reportBrowserError,
+      );
+      media.current = instance;
+      current = instance;
+    }
+    open(first);
+    return () => {
+      // The screen is over: its room is left and nothing is asked for again. The camera stays the
+      // page's.
+      mine.stop();
+      run.current = null;
+      media.current?.close();
+      media.current = null;
+    };
+    // The room is made once for this group: a screen is keyed by the group.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The tiles or the identities changed: the room draws what is there now.
+  useEffect(() => {
+    media.current?.sync();
+  }, [members, group.identities]);
+
+  // What the person turned off is told to the room (a track only switched off would go back on).
+  useEffect(() => {
+    void media.current?.applyOff().catch(() => undefined);
+  }, [micOn, camOn]);
+
+  // The socket is back: a token that could not be asked for is asked for now.
+  const wasReconnecting = useRef(false);
+  useEffect(() => {
+    const back = wasReconnecting.current && !reconnecting;
+    wasReconnecting.current = reconnecting;
+    if (back) run.current?.socketBack();
+  }, [reconnecting]);
+
+  // A camera or microphone that ends is reopened once and handed to the room.
   const { lost: mediaLost, retry: retryMedia } = useLocalMediaRecovery({
     stream: () => streamRef.current,
-    senders: () => [...links.current.values()].flatMap((link) => link.pc.getSenders()),
+    replace: async (kind, track) => {
+      await (kind === 'video'
+        ? media.current?.replaceVideo(track)
+        : media.current?.replaceAudio(track));
+    },
     enabled: (kind) => (kind === 'video' ? camOnRef.current : micOnRef.current),
     // Safari keeps showing the dead track until the element gets the stream again.
     onRecovered: (kind) => {
@@ -163,134 +318,6 @@ export function GroupCall({
     },
     active: stream !== null,
   });
-
-  const closeLink = useCallback((id: string) => {
-    const link = links.current.get(id);
-    if (!link) return;
-    link.pc.ontrack = null;
-    link.pc.onicecandidate = null;
-    link.pc.onconnectionstatechange = null;
-    link.pc.close();
-    links.current.delete(id);
-    setStreams((current) => {
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
-  }, []);
-
-  /** A new offer over a fresh path, by whoever made this link's offer. */
-  const restartLink = useCallback(
-    (id: string, link: Link) => {
-      // Gives up after a few failed restarts in a row instead of offering for ever.
-      if (link.restarts >= GROUP_LINK_RESTART_MAX) return;
-      link.restarts += 1;
-      void link.pc
-        .createOffer({ iceRestart: true })
-        .then(async (offer) => {
-          await link.pc.setLocalDescription(offer);
-          void applySenderCaps(link.pc, GROUP_CAPS);
-          send({
-            type: 'group-signal',
-            to: id,
-            data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
-          });
-        })
-        .catch(() => undefined);
-    },
-    [send],
-  );
-
-  const createLink = useCallback(
-    (id: string, initiator: boolean): Link => {
-      closeLink(id);
-      // The newest credentials, only for a NEW connection: a live one is never reconfigured.
-      const pc = new RTCPeerConnection(rtcConfiguration(ice()));
-      const link: Link = { pc, pending: [], initiator, restarts: 0 };
-      links.current.set(id, link);
-      if (initiator && stream) {
-        for (const track of stream.getTracks()) pc.addTrack(track, stream);
-      }
-      pc.ontrack = (event) => {
-        const remote = event.streams[0] ?? new MediaStream([event.track]);
-        setStreams((current) => ({ ...current, [id]: remote }));
-      };
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          send({ type: 'group-signal', to: id, data: { candidate: event.candidate.toJSON() } });
-        }
-      };
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') link.restarts = 0;
-        // Whoever made the offer tries again over a fresh path (a relay, a new network).
-        if (pc.connectionState === 'failed' && initiator) restartLink(id, link);
-      };
-      return link;
-    },
-    [closeLink, ice, restartLink, send, stream],
-  );
-
-  const onSignal = useCallback(
-    async (from: string, data: SignalData) => {
-      let link = links.current.get(from);
-      if ('sdp' in data) {
-        if (data.sdp.type === 'offer') {
-          const fresh = !link;
-          link ??= createLink(from, false);
-          await link.pc.setRemoteDescription(data.sdp);
-          if (fresh && stream) {
-            for (const track of stream.getTracks()) link.pc.addTrack(track, stream);
-          }
-          const answer = await link.pc.createAnswer();
-          await link.pc.setLocalDescription(answer);
-          void applySenderCaps(link.pc, GROUP_CAPS);
-          send({
-            type: 'group-signal',
-            to: from,
-            data: { sdp: { type: 'answer', sdp: answer.sdp ?? '' } },
-          });
-        } else if (link) {
-          await link.pc.setRemoteDescription(data.sdp);
-          // Firefox reports no encodings before the answer: the caps go on again now.
-          void applySenderCaps(link.pc, GROUP_CAPS);
-        }
-        if (link) {
-          const queued = link.pending;
-          link.pending = [];
-          for (const candidate of queued) {
-            await link.pc.addIceCandidate(candidate).catch(() => undefined);
-          }
-        }
-      } else if (link?.pc.remoteDescription) {
-        await link.pc.addIceCandidate(data.candidate).catch(() => undefined);
-      } else if (link) {
-        link.pending.push(data.candidate);
-      }
-    },
-    [createLink, send, stream],
-  );
-
-  // On arrival, an offer to each person already inside.
-  const offered = useRef(false);
-  useEffect(() => {
-    if (offered.current) return;
-    offered.current = true;
-    for (const member of group.members) {
-      const link = createLink(member.memberId, true);
-      void link.pc
-        .createOffer()
-        .then(async (offer) => {
-          await link.pc.setLocalDescription(offer);
-          void applySenderCaps(link.pc, GROUP_CAPS);
-          send({
-            type: 'group-signal',
-            to: member.memberId,
-            data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
-          });
-        })
-        .catch(() => undefined);
-    }
-  }, [createLink, group.members, send]);
 
   const addLine = useCallback((from: string, text: string) => {
     lineId.current += 1;
@@ -307,17 +334,6 @@ export function GroupCall({
     }
   }, []);
 
-  // A link whose media failed while nothing could be negotiated (our socket or the member's was
-  // down) is renegotiated by whoever made its offer, once the signaling is back.
-  const restartIfFailed = useCallback(
-    (id: string, link: Link) => {
-      const state = link.pc.connectionState;
-      if (!link.initiator || (state !== 'failed' && state !== 'disconnected')) return;
-      restartLink(id, link);
-    },
-    [restartLink],
-  );
-
   useEffect(
     () =>
       subscribe((event) => {
@@ -328,13 +344,17 @@ export function GroupCall({
               event.member,
             ]);
             return;
+          case 'group-roster':
+            // Taken back after a lost socket: who is here now, as the server lists them.
+            setMembers(event.members);
+            setAway({});
+            return;
           case 'group-left':
             setAway((current) => {
               const next = { ...current };
               delete next[event.memberId];
               return next;
             });
-            closeLink(event.memberId);
             setMembers((current) => current.filter((member) => member.memberId !== event.memberId));
             return;
           case 'group-reconnecting':
@@ -346,13 +366,6 @@ export function GroupCall({
               delete next[event.memberId];
               return next;
             });
-            {
-              const link = links.current.get(event.memberId);
-              if (link) restartIfFailed(event.memberId, link);
-            }
-            return;
-          case 'group-signal':
-            void onSignal(event.from, event.data).catch(() => undefined);
             return;
           case 'group-chat':
             addLine(event.from, event.text);
@@ -360,30 +373,16 @@ export function GroupCall({
           case 'group-contacts':
             setContacts(event.items);
             return;
+          case 'media-token':
+            run.current?.token(event.media);
+            return;
+          case 'error':
+            if (event.code === 'media-unavailable') run.current?.unavailable();
+            else run.current?.denied();
+            return;
         }
       }),
-    [addLine, closeLink, onSignal, restartIfFailed, subscribe],
-  );
-
-  // Taken back after a lost socket: a link whose media failed while nothing could be negotiated
-  // is renegotiated by whoever made its offer.
-  const wasReconnecting = useRef(false);
-  useEffect(() => {
-    const back = wasReconnecting.current && !reconnecting;
-    wasReconnecting.current = reconnecting;
-    if (!back) return;
-    for (const [id, link] of links.current) restartIfFailed(id, link);
-  }, [reconnecting, restartIfFailed]);
-
-  // Leaving the group (or the page) closes every connection.
-  useEffect(
-    () => () => {
-      for (const link of links.current.values()) {
-        link.pc.close();
-      }
-      links.current.clear();
-    },
-    [],
+    [addLine, subscribe],
   );
 
   useEffect(() => {
@@ -450,6 +449,23 @@ export function GroupCall({
           </Button>
         </div>
       ) : null}
+      {healing && !reconnecting ? (
+        <output className={room.notice}>{tr('reconnecting')}</output>
+      ) : null}
+      {soundBlocked ? (
+        <div className={room.noticeLost}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              // Inside the tap: the browser lets the sound start only from a gesture.
+              media.current?.unmute();
+              setSoundBlocked(false);
+            }}
+          >
+            {tr('tapToHear')}
+          </Button>
+        </div>
+      ) : null}
       <div className={room.stage}>
         <p className={styles.header}>
           {t('title')} · {t('count', { count: members.length + 1, max: GROUP_MAX })}
@@ -468,8 +484,11 @@ export function GroupCall({
           </li>
           {members.map((member) => (
             <li key={member.memberId} className={styles.tile}>
-              <RemoteVideo stream={streams[member.memberId]} />
-              {!streams[member.memberId] ? (
+              <RemoteVideo
+                stream={streams[member.memberId]}
+                register={registerFor(member.memberId)}
+              />
+              {!present[member.memberId] ? (
                 <span className={styles.connecting}>{tr('connecting')}</span>
               ) : null}
               {away[member.memberId] ? (
@@ -656,17 +675,19 @@ export function GroupCall({
   );
 }
 
-function RemoteVideo({ stream }: { stream: MediaStream | undefined }) {
+function RemoteVideo({
+  stream,
+  register,
+}: {
+  stream: MediaStream | undefined;
+  register: (element: HTMLVideoElement | null) => void;
+}) {
   const tr = useTranslations('Videochat.room');
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    if (video.current) video.current.srcObject = stream ?? null;
-  }, [stream]);
   const paused = useRemoteVideoPaused(stream ?? null);
   return (
     <>
       {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a live call: no captions exist */}
-      <video ref={video} autoPlay playsInline className={room.video} />
+      <video ref={register} autoPlay playsInline className={room.video} />
       {paused ? <output className={room.paused}>{tr('videoPaused')}</output> : null}
     </>
   );

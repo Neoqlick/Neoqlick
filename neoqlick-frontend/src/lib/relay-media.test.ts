@@ -1,92 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  applySenderCaps,
-  callCaps,
-  GROUP_CAPS,
-  normalizeIce,
-  reacquireTrack,
-  REMOTE_MUTE_MS,
-  rtcConfiguration,
-  watchRemoteVideo,
-} from './relay-media';
+import { callCaps, reacquireTrack, REMOTE_MUTE_MS, watchRemoteVideo } from './relay-media';
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-describe('normalizeIce and rtcConfiguration', () => {
-  const stun = { urls: ['stun:t:3478'] };
-  const turn = {
-    urls: ['turn:t:3479', 'stun:t:3478'],
-    username: '1900000000:abc',
-    credential: 'x',
-  };
-
-  it('drops STUN and credential-less entries under the relay policy', () => {
-    const ice = normalizeIce([stun, turn], 'relay');
-    expect(ice.iceServers).toEqual([{ ...turn, urls: ['turn:t:3479'] }]);
-    expect(ice.iceTransportPolicy).toBe('relay');
-  });
-
-  it('keeps everything under "all" (development without TURN)', () => {
-    expect(normalizeIce([stun], 'all').iceServers).toEqual([stun]);
-  });
-
-  it('infers the policy when the server sent none', () => {
-    expect(normalizeIce([stun, turn]).iceTransportPolicy).toBe('relay');
-    expect(normalizeIce([stun]).iceTransportPolicy).toBe('all');
-  });
-
-  it('builds every connection with the policy and max-bundle', () => {
-    expect(rtcConfiguration(normalizeIce([turn], 'relay'))).toEqual({
-      iceServers: [{ ...turn, urls: ['turn:t:3479'] }],
-      iceTransportPolicy: 'relay',
-      bundlePolicy: 'max-bundle',
-    });
-  });
-});
-
-describe('sender caps', () => {
-  const sender = (kind: string, height = 720) => {
-    const state = { encodings: [] as Array<Record<string, number>> };
-    return {
-      state,
-      track: { kind, getSettings: () => ({ height }) },
-      getParameters: () => state,
-      setParameters: vi.fn(async () => undefined),
-    };
-  };
-  const connection = (...senders: ReturnType<typeof sender>[]) =>
-    ({ getSenders: () => senders }) as unknown as RTCPeerConnection;
-
-  it('caps a 1:1 video sender by pointer and leaves audio alone', async () => {
-    const video = sender('video');
-    const audio = sender('audio');
-    await applySenderCaps(connection(video, audio), callCaps(false));
-    expect(video.state.encodings[0]).toEqual({ maxBitrate: 800_000, maxFramerate: 24 });
-    expect(audio.state.encodings).toEqual([]);
-    const phone = sender('video');
-    await applySenderCaps(connection(phone), callCaps(true));
-    expect(phone.state.encodings[0]).toEqual({ maxBitrate: 500_000, maxFramerate: 24 });
-  });
-
-  it('scales a group link towards 360p and never up', async () => {
-    const big = sender('video', 720);
-    const small = sender('video', 240);
-    await applySenderCaps(connection(big, small), GROUP_CAPS);
-    expect(big.state.encodings[0]).toEqual({
-      maxBitrate: 300_000,
-      maxFramerate: 15,
-      scaleResolutionDownBy: 2,
-    });
-    expect(small.state.encodings[0]!.scaleResolutionDownBy).toBe(1);
-  });
-
-  it('ignores a browser that refuses the parameters', async () => {
-    const video = sender('video');
-    video.setParameters.mockRejectedValue(new Error('no'));
-    await expect(applySenderCaps(connection(video), callCaps(false))).resolves.toBeUndefined();
+describe('call caps', () => {
+  it('is 800 kbps on a desktop and 500 kbps on a phone, at 24 fps', () => {
+    expect(callCaps(false)).toEqual({ maxBitrate: 800_000, maxFramerate: 24 });
+    expect(callCaps(true)).toEqual({ maxBitrate: 500_000, maxFramerate: 24 });
   });
 });
 

@@ -15,6 +15,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('./AdZone', () => ({ AdZone: () => null }));
+vi.mock('@/lib/call-media', async () => import('./fake-call-media'));
 const group = vi.hoisted(() => ({ props: null as null | { onPress: (press: object) => boolean } }));
 vi.mock('./GroupCall', () => ({
   GroupCall: (props: { onPress: (press: object) => boolean }) => {
@@ -24,6 +25,7 @@ vi.mock('./GroupCall', () => ({
 }));
 
 import { VIDEO_CONSTRAINTS } from '@/lib/relay-media';
+import { calls, MEDIA, resetFakeMedia } from './fake-call-media';
 import { VideochatRoom } from './VideochatRoom';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -119,6 +121,9 @@ async function startRoom() {
 }
 
 beforeEach(() => {
+  resetFakeMedia();
+  // The browser can do WebRTC: the room joins the media server with it.
+  vi.stubGlobal('RTCPeerConnection', class {});
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   });
@@ -137,7 +142,6 @@ beforeEach(() => {
       enumerateDevices: vi.fn(async () => [{ kind: 'videoinput' }]),
     },
   });
-  vi.stubGlobal('RTCPeerConnection', class {});
   // happy-dom only takes a real MediaStream: keep whatever is assigned, as a browser does.
   Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
     configurable: true,
@@ -457,6 +461,7 @@ describe('a report, block or like names the call it is about', () => {
   const R2 = '22222222-2222-4222-8222-222222222222';
   const matched = (ref?: string) => ({
     type: 'matched',
+    media: MEDIA,
     initiator: false,
     partner: {
       nickname: null,
@@ -472,22 +477,6 @@ describe('a report, block or like names the call it is about', () => {
     FakeSocket.instances[0]!.sent.map(
       (line) => JSON.parse(line) as { type: string; ref?: string; reason?: string },
     ).filter((message) => message.type === type);
-
-  beforeEach(() => {
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-        async setRemoteDescription() {}
-        async addIceCandidate() {}
-      },
-    );
-  });
 
   const submitReport = async () => {
     await act(async () => {
@@ -591,6 +580,7 @@ describe('a report is never lost without a word', () => {
   const R2 = '22222222-2222-4222-8222-222222222222';
   const matched = (ref?: string) => ({
     type: 'matched',
+    media: MEDIA,
     initiator: false,
     partner: {
       nickname: null,
@@ -614,20 +604,6 @@ describe('a report is never lost without a word', () => {
         .querySelector('form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-
-  beforeEach(() => {
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-      },
-    );
-  });
 
   it('a reconnect does not turn the report into one about whoever comes next', async () => {
     await startRoom();
@@ -776,6 +752,7 @@ describe('the answer to another report does not close this one', () => {
   const R2 = '22222222-2222-4222-8222-222222222222';
   const matched = (ref: string) => ({
     type: 'matched',
+    media: MEDIA,
     initiator: false,
     partner: {
       nickname: null,
@@ -795,20 +772,6 @@ describe('the answer to another report does not close this one', () => {
         .querySelector('form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-
-  beforeEach(() => {
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-      },
-    );
-  });
 
   async function waiting() {
     await startRoom();
@@ -873,9 +836,10 @@ describe('the table: a press, where the person is, and the answer', () => {
   const R1 = '11111111-1111-4111-8111-111111111111';
   const M1 = '22222222-2222-4222-8222-222222222222';
   const CALL2 = '33333333-3333-4333-8333-333333333333';
-  const peers: Array<{ closed: boolean; senders: number }> = [];
+  const peers = calls;
   const matched = (ref?: string) => ({
     type: 'matched',
+    media: MEDIA,
     initiator: false,
     partner: {
       nickname: null,
@@ -901,27 +865,7 @@ describe('the table: a press, where the person is, and the answer', () => {
     });
 
   beforeEach(() => {
-    peers.length = 0;
     group.props = null;
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        state = { closed: false, senders: 0 };
-        constructor() {
-          peers.push(this.state);
-        }
-        addTrack() {
-          this.state.senders += 1;
-        }
-        close() {
-          this.state.closed = true;
-        }
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-      },
-    );
   });
 
   const WHERE = ['call', 'searching', 'ringing', 'stopped', 'group'] as const;
@@ -1168,6 +1112,7 @@ describe('answers that are not about the press in wait, and the late timer', () 
   const INVITE = '44444444-4444-4444-8444-444444444444';
   const matched = (ref: string) => ({
     type: 'matched',
+    media: MEDIA,
     initiator: false,
     partner: {
       nickname: null,
@@ -1184,20 +1129,6 @@ describe('answers that are not about the press in wait, and the late timer', () 
   const count = (type: string) => sentAll().filter((message) => message.type === type).length;
   const buttons = (label: string) =>
     [...host.querySelectorAll('button')].filter((item) => item.textContent === label).length;
-
-  beforeEach(() => {
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-      },
-    );
-  });
 
   async function saving(refs: boolean) {
     await startRoom();
@@ -1351,6 +1282,7 @@ describe('what the room may start by itself, and what a retry keeps until it is 
   const M1 = '55555555-5555-4555-8555-555555555555';
   const matched = (ref: string) => ({
     type: 'matched',
+    media: MEDIA,
     initiator: false,
     partner: {
       nickname: null,
@@ -1367,7 +1299,7 @@ describe('what the room may start by itself, and what a retry keeps until it is 
       (line) => JSON.parse(line) as { type: string; ref?: string; reason?: string },
     );
   const count = (type: string) => sentAll().filter((message) => message.type === type).length;
-  const peers: Array<{ closed: boolean }> = [];
+  const peers = calls;
   const dialog = () => host.querySelector('dialog[aria-labelledby="videochat-report-title"]')!;
   const submit = () =>
     act(async () => {
@@ -1380,25 +1312,7 @@ describe('what the room may start by itself, and what a retry keeps until it is 
   const ring = () => says({ type: 'incoming', callId: CALL, partner: { nickname: null } });
 
   beforeEach(() => {
-    peers.length = 0;
     group.props = null;
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        state = { closed: false };
-        constructor() {
-          peers.push(this.state);
-        }
-        addTrack() {}
-        close() {
-          this.state.closed = true;
-        }
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-      },
-    );
   });
 
   async function inCall(refs = true) {
@@ -1510,6 +1424,7 @@ describe('what the room may start by itself, and what a retry keeps until it is 
     await says({ type: 'ready' });
     await says({
       type: 'matched',
+      media: MEDIA,
       initiator: false,
       partner: {
         nickname: null,
@@ -1697,6 +1612,7 @@ describe('what the room shows when something ends or is being saved', () => {
   const CALL = '33333333-3333-4333-8333-333333333333';
   const matched = (ref: string) => ({
     type: 'matched',
+    media: MEDIA,
     initiator: false,
     partner: {
       nickname: null,
@@ -1712,20 +1628,6 @@ describe('what the room shows when something ends or is being saved', () => {
     FakeSocket.instances[0]!.sent.filter(
       (line) => (JSON.parse(line) as { type: string }).type === type,
     ).length;
-
-  beforeEach(() => {
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-      },
-    );
-  });
 
   const REASONS = ['declined', 'timeout', 'busy', 'offline', 'cancelled'] as const;
   const NOTICE: Record<(typeof REASONS)[number], string> = {
@@ -1796,127 +1698,6 @@ describe('what the room shows when something ends or is being saved', () => {
     expect(box.firstElementChild?.getAttribute('role')).toBe('alert');
     expect(box.querySelectorAll('[role="alert"]')).toHaveLength(1);
     expect(room.querySelector('button')?.textContent).toBe('retryBlock');
-  });
-});
-
-describe('ICE recovery: only the initiator restarts', () => {
-  type FakePc = {
-    connectionState: string;
-    signalingState: string;
-    onconnectionstatechange: (() => void) | null;
-    restarts: number;
-    offers: number;
-  };
-  let pcs: FakePc[];
-  const partner = {
-    nickname: null,
-    gender: null,
-    country: null,
-    language: null,
-    interests: [],
-    verified: false,
-  };
-  const says = async (message: object) =>
-    act(async () => FakeSocket.instances[0]!.serverSays(message));
-  const sentOffers = () =>
-    FakeSocket.instances[0]!.sent.map(
-      (line) => JSON.parse(line) as { type: string; data?: { sdp?: { type: string } } },
-    ).filter((message) => message.type === 'signal' && message.data?.sdp?.type === 'offer');
-  const nextsSent = () =>
-    FakeSocket.instances[0]!.sent.filter(
-      (line) => (JSON.parse(line) as { type: string }).type === 'next',
-    ).length;
-  const fail = async (state: string) => {
-    const pc = pcs[0]!;
-    await act(async () => {
-      pc.connectionState = state;
-      pc.onconnectionstatechange?.();
-    });
-  };
-  const advance = (ms: number) =>
-    act(async () => {
-      await vi.advanceTimersByTimeAsync(ms);
-    });
-
-  beforeEach(() => {
-    pcs = [];
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        connectionState = 'new';
-        signalingState = 'stable';
-        onconnectionstatechange: (() => void) | null = null;
-        restarts = 0;
-        offers = 0;
-        constructor() {
-          pcs.push(this);
-        }
-        addTrack() {}
-        close() {}
-        async getStats() {
-          return [];
-        }
-        restartIce() {
-          this.restarts += 1;
-        }
-        async createOffer() {
-          this.offers += 1;
-          return { sdp: 'offer' };
-        }
-        async setLocalDescription() {}
-        async setRemoteDescription() {}
-        async addIceCandidate() {}
-        get localDescription() {
-          return { sdp: 'offer' };
-        }
-      },
-    );
-  });
-
-  const callAs = async (initiator: boolean) => {
-    await startRoom();
-    await says({ type: 'ready' });
-    await says({ type: 'matched', initiator, partner });
-  };
-
-  it('the initiator restarts ICE once when the connection fails', async () => {
-    await callAs(true);
-    const before = sentOffers().length;
-    await fail('failed');
-    expect(pcs[0]!.restarts).toBe(1);
-    expect(sentOffers().length).toBe(before + 1);
-  });
-
-  it('the non-initiator neither restarts nor sends an offer: it waits, then moves on', async () => {
-    await callAs(false);
-    await fail('failed');
-    await advance(0);
-    expect(pcs[0]!.restarts).toBe(0);
-    expect(pcs[0]!.offers).toBe(0);
-    expect(sentOffers()).toHaveLength(0);
-    // The initiator's restart offer did not reach it: after the same window it looks again.
-    const before = nextsSent();
-    await advance(8_000);
-    expect(nextsSent()).toBe(before + 1);
-    expect(text()).toContain('callFailed');
-  });
-
-  it('the non-initiator that is only disconnected does not restart either', async () => {
-    await callAs(false);
-    await fail('disconnected');
-    await advance(5_500);
-    expect(pcs[0]!.restarts).toBe(0);
-    expect(sentOffers()).toHaveLength(0);
-  });
-
-  it('a connection that comes back while the non-initiator waits cancels the give-up', async () => {
-    await callAs(false);
-    await fail('failed');
-    await advance(4_000);
-    await fail('connected');
-    const before = nextsSent();
-    await advance(20_000);
-    expect(nextsSent()).toBe(before);
   });
 });
 
@@ -2036,14 +1817,6 @@ describe('picking a camera or microphone', () => {
 });
 
 describe('a lost socket keeps the call, and a deploy (1012) has its own retry schedule', () => {
-  type FakePc = {
-    closed: boolean;
-    connectionState: string;
-    signalingState: string;
-    onconnectionstatechange: (() => void) | null;
-    restarts: number;
-  };
-  let pcs: FakePc[];
   const partner = {
     nickname: null,
     gender: null,
@@ -2072,54 +1845,27 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
   const inCall = async (initiator = false, resume: string | null = 'tok1') => {
     await startRoom();
     await says(0, { type: 'ready', refs: true });
-    await says(0, { type: 'matched', initiator, partner, ref: REF, ...(resume ? { resume } : {}) });
+    await says(0, {
+      type: 'matched',
+      media: MEDIA,
+      initiator,
+      partner,
+      ref: REF,
+      ...(resume ? { resume } : {}),
+    });
   };
   const likeDisabled = () => (button('like') as HTMLButtonElement | undefined)?.disabled;
-
-  beforeEach(() => {
-    pcs = [];
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        closed = false;
-        connectionState = 'new';
-        signalingState = 'stable';
-        onconnectionstatechange: (() => void) | null = null;
-        restarts = 0;
-        constructor() {
-          pcs.push(this);
-        }
-        addTrack() {}
-        close() {
-          this.closed = true;
-        }
-        async getStats() {
-          return [];
-        }
-        restartIce() {
-          this.restarts += 1;
-        }
-        async createOffer() {
-          return { sdp: 'offer' };
-        }
-        async setLocalDescription() {}
-        get localDescription() {
-          return { sdp: 'offer' };
-        }
-      },
-    );
-  });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('keeps the peer connection and the screen, says reconnecting, and takes the call back', async () => {
+  it('keeps the room and the screen, says reconnecting, and takes the call back', async () => {
     await inCall();
     expect(likeDisabled()).toBe(false);
     await drop(0);
-    expect(pcs).toHaveLength(1);
-    expect(pcs[0]!.closed).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.closed).toBe(false);
     expect(text()).toContain('reconnecting');
     expect(controlsShown()).toBe(true);
     // Chat, like, block and report wait for the call to come back.
@@ -2132,8 +1878,8 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     expect(sentOn(1).map((message) => message.type)).toEqual(['resume']);
     expect(sentOn(1)[0]!.token).toBe('tok1');
     await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
-    expect(pcs).toHaveLength(1);
-    expect(pcs[0]!.closed).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.closed).toBe(false);
     expect(text()).not.toContain('reconnecting');
     expect(likeDisabled()).toBe(false);
   });
@@ -2180,7 +1926,7 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     await advance(1_100);
     await says(1, { type: 'ready', refs: true });
     await says(1, { type: 'resume-gone' });
-    expect(pcs[0]!.closed).toBe(true);
+    expect(calls[0]!.closed).toBe(true);
     expect(text()).toContain('partnerLeft');
     expect(sentOn(1).map((message) => message.type)).toEqual(['resume', 'join']);
   });
@@ -2191,7 +1937,7 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     expect(busy()).toBe(true);
     // The camera is off and the start panel is back: what steps aside for a call may return.
     await says(0, { type: 'suspended' });
-    expect(pcs[0]!.closed).toBe(true);
+    expect(calls[0]!.closed).toBe(true);
     expect(busy()).toBe(false);
   });
 
@@ -2200,159 +1946,25 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     async (code) => {
       await inCall();
       await drop(0, code);
-      expect(pcs[0]!.closed).toBe(true);
+      expect(calls[0]!.closed).toBe(true);
     },
   );
 
   it('an older server (no token) behaves as before: the call ends with the socket', async () => {
     await inCall(false, null);
     await drop(0);
-    expect(pcs[0]!.closed).toBe(true);
+    expect(calls[0]!.closed).toBe(true);
   });
 
   it('a call ended on this side while the socket was down is ended on the server when it is back', async () => {
     await inCall();
     await drop(0);
     await click('stop');
-    expect(pcs[0]!.closed).toBe(true);
+    expect(calls[0]!.closed).toBe(true);
     await advance(1_100);
     await says(1, { type: 'ready', refs: true });
     // Not resumed, and told to leave: the server does not keep it for 30 seconds more.
     expect(sentOn(1).map((message) => message.type)).toEqual(['leave']);
-  });
-
-  it('media that fails while there is no signaling is not given up on: the initiator restarts ICE after resumed', async () => {
-    await inCall(true);
-    await drop(0);
-    await act(async () => {
-      pcs[0]!.connectionState = 'failed';
-      pcs[0]!.onconnectionstatechange?.();
-    });
-    expect(pcs[0]!.restarts).toBe(0);
-    expect(pcs[0]!.closed).toBe(false);
-    await advance(1_100);
-    await says(1, { type: 'ready', refs: true });
-    expect(sentOn(1).filter((message) => message.data?.sdp)).toHaveLength(0);
-    await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
-    expect(pcs[0]!.restarts).toBe(1);
-    expect(sentOn(1).filter((message) => message.data?.sdp)).toHaveLength(1);
-  });
-
-  describe('both sockets dropped and the media failed', () => {
-    const failMedia = async (state = 'have-local-offer') => {
-      await drop(0);
-      await act(async () => {
-        pcs[0]!.signalingState = state;
-        pcs[0]!.connectionState = 'failed';
-        pcs[0]!.onconnectionstatechange?.();
-      });
-      await advance(1_100);
-      await says(1, { type: 'ready', refs: true });
-    };
-    const offers = () => sentOn(1).filter((message) => message.data?.sdp);
-    const nexts = () => sentOn(1).filter((message) => message.type === 'next');
-
-    it('resumed with the partner still away offers nothing; partner-back sends exactly one restart offer, also from have-local-offer', async () => {
-      await inCall(true);
-      await failMedia();
-      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
-      expect(offers()).toHaveLength(0);
-      expect(pcs[0]!.restarts).toBe(0);
-      expect(text()).toContain('partnerReconnecting');
-      expect(likeDisabled()).toBe(true);
-      // The pending restart survives the wait (more than the restart window).
-      await advance(20_000);
-      expect(offers()).toHaveLength(0);
-      expect(text()).not.toContain('callFailed');
-      await says(1, { type: 'partner-back' });
-      expect(offers()).toHaveLength(1);
-      expect(pcs[0]!.restarts).toBe(1);
-      expect(text()).not.toContain('partnerReconnecting');
-      // Nothing is left pending: another partner-back offers nothing more.
-      await says(1, { type: 'partner-back' });
-      expect(offers()).toHaveLength(1);
-    });
-
-    it('resumed, then partner-reconnecting, then partner-back: the offer comes only at the end', async () => {
-      await inCall(true);
-      await failMedia();
-      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
-      await says(1, { type: 'partner-reconnecting' });
-      expect(offers()).toHaveLength(0);
-      expect(text()).toContain('partnerReconnecting');
-      await says(1, { type: 'partner-back' });
-      expect(offers()).toHaveLength(1);
-    });
-
-    it('resumed with the partner present restarts at once, from have-local-offer too', async () => {
-      await inCall(true);
-      await failMedia();
-      await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
-      expect(offers()).toHaveLength(1);
-    });
-
-    it('the non-initiator never offers, and a call nobody restarts ends with callFailed after the window', async () => {
-      await inCall(false);
-      await failMedia('stable');
-      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
-      await advance(20_000);
-      expect(nexts()).toHaveLength(0);
-      await says(1, { type: 'partner-back' });
-      expect(offers()).toHaveLength(0);
-      expect(pcs[0]!.restarts).toBe(0);
-      expect(nexts()).toHaveLength(0);
-      // The initiator's window plus the margin of the side that waits.
-      await advance(9_900);
-      expect(nexts()).toHaveLength(0);
-      await advance(200);
-      expect(text()).toContain('callFailed');
-      expect(nexts()).toHaveLength(1);
-      expect(offers()).toHaveLength(0);
-    });
-
-    it('resumed with the partner away and a restart pending, then partner-left: no offer, the call ends', async () => {
-      await inCall(true);
-      await failMedia();
-      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
-      await says(1, { type: 'partner-left' });
-      expect(offers()).toHaveLength(0);
-      expect(pcs[0]!.restarts).toBe(0);
-      expect(pcs[0]!.closed).toBe(true);
-      // Nothing pending is left to fire later.
-      await advance(20_000);
-      expect(offers()).toHaveLength(0);
-    });
-
-    it('the non-initiator whose partner came back first also gets the give-up timer on resumed', async () => {
-      await inCall(false);
-      await failMedia('have-local-offer');
-      // The media timeout fires while our socket is down: the restart stays pending.
-      await advance(9_000);
-      expect(nexts()).toHaveLength(0);
-      await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
-      expect(offers()).toHaveLength(0);
-      // The initiator's window plus the margin of the side that waits.
-      await advance(9_900);
-      expect(nexts()).toHaveLength(0);
-      await advance(200);
-      expect(nexts()).toHaveLength(1);
-    });
-  });
-
-  it('the other side does not give the call up while signaling is down', async () => {
-    await inCall(false);
-    await drop(0);
-    await act(async () => {
-      pcs[0]!.connectionState = 'failed';
-      pcs[0]!.onconnectionstatechange?.();
-    });
-    await advance(20_000);
-    expect(pcs[0]!.closed).toBe(false);
-    expect(text()).not.toContain('callFailed');
-    const nexts = FakeSocket.instances.flatMap((socket) =>
-      socket.sent.filter((line) => (JSON.parse(line) as { type: string }).type === 'next'),
-    );
-    expect(nexts).toHaveLength(0);
   });
 
   it('the partner reconnecting is said, chat waits, and it clears when they are back', async () => {
@@ -2385,60 +1997,6 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     await drop(0);
     expect((button('block') as HTMLButtonElement).disabled).toBe(true);
     expect((button('report') as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('the initiator whose media fails while the partner is away waits, and restarts ICE when they are back', async () => {
-    await inCall(true);
-    await says(0, { type: 'partner-reconnecting' });
-    await act(async () => {
-      pcs[0]!.connectionState = 'failed';
-      pcs[0]!.onconnectionstatechange?.();
-    });
-    await advance(20_000);
-    expect(pcs[0]!.restarts).toBe(0);
-    expect(pcs[0]!.closed).toBe(false);
-    expect(text()).not.toContain('callFailed');
-    const types = () =>
-      FakeSocket.instances.flatMap((socket) =>
-        socket.sent.map((line) => (JSON.parse(line) as { type: string }).type),
-      );
-    expect(types()).not.toContain('next');
-    await says(0, { type: 'partner-back' });
-    expect(pcs[0]!.restarts).toBe(1);
-  });
-
-  it('the non-initiator does not give up while the partner is away, and never restarts ICE when they are back', async () => {
-    await inCall(false);
-    await says(0, { type: 'partner-reconnecting' });
-    await act(async () => {
-      pcs[0]!.connectionState = 'failed';
-      pcs[0]!.onconnectionstatechange?.();
-    });
-    await advance(20_000);
-    expect(pcs[0]!.closed).toBe(false);
-    expect(text()).not.toContain('callFailed');
-    const sent = () => FakeSocket.instances.flatMap((socket) => socket.sent);
-    expect(sent().some((line) => (JSON.parse(line) as { type: string }).type === 'next')).toBe(
-      false,
-    );
-    await says(0, { type: 'partner-back' });
-    expect(pcs[0]!.restarts).toBe(0);
-    expect(sent().some((line) => line.includes('"sdp"'))).toBe(false);
-  });
-
-  it('the non-initiator whose own socket was down does not restart ICE on resumed', async () => {
-    await inCall(false);
-    await drop(0);
-    await act(async () => {
-      pcs[0]!.connectionState = 'failed';
-      pcs[0]!.onconnectionstatechange?.();
-    });
-    // Long enough for the media timeout to fire while the socket is down.
-    await advance(20_000);
-    await says(1, { type: 'ready', refs: true });
-    await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
-    expect(pcs[0]!.restarts).toBe(0);
-    expect(sentOn(1).filter((message) => message.data?.sdp)).toHaveLength(0);
   });
 
   it('after a deploy (1012) the first retry waits 3 to 8 seconds, not the usual second', async () => {

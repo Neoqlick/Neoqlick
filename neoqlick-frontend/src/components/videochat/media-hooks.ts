@@ -18,7 +18,7 @@ type Kind = 'video' | 'audio';
 
 /**
  * A local track that ended (device unplugged, permission revoked, iOS backgrounding) is reopened
- * once from the same device and swapped into every sender with `replaceTrack` (no renegotiation).
+ * once from the same device and handed to the room with `replace` (nothing is negotiated again).
  * When that fails, `lost` names the medium so the room can show a notice with Retry; the call
  * goes on with the other track. Coming back to a visible page with a dead track tries the same.
  *
@@ -26,9 +26,10 @@ type Kind = 'video' | 'audio';
  */
 export function useLocalMediaRecovery(options: {
   stream: () => MediaStream | null;
-  senders: () => RTCRtpSender[];
+  /** Puts the reopened track into the room, when there is one (it is the page's stream's own). */
+  replace: (kind: Kind, track: MediaStreamTrack) => Promise<void>;
   enabled: (kind: Kind) => boolean;
-  /** The recovered track is already in the stream and the senders. */
+  /** The recovered track is already in the stream and the room. */
   onRecovered?: (kind: Kind, track: MediaStreamTrack) => void;
   /** True while the room itself is swapping a device (it stops the old track before the new one). */
   hold?: () => boolean;
@@ -81,12 +82,10 @@ export function useLocalMediaRecovery(options: {
         return;
       }
       track.enabled = latest.current.enabled(kind);
-      for (const sender of latest.current.senders()) {
-        if (sender.track?.kind === kind) await sender.replaceTrack(track).catch(() => undefined);
-        if (!applies()) {
-          track.stop();
-          return;
-        }
+      await latest.current.replace(kind, track).catch(() => undefined);
+      if (!applies()) {
+        track.stop();
+        return;
       }
       stream.removeTrack(dead);
       dead.stop();

@@ -8,7 +8,11 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
 }));
 
-import { GROUP_LINK_RESTART_MAX, GroupCall, type GroupEvent, type GroupPress } from './GroupCall';
+vi.mock('@/lib/videochat-media', async () => import('./fake-call-media'));
+vi.mock('@/components/layout/ErrorReporter', () => ({ reportBrowserError: () => undefined }));
+
+import { GroupCall, type GroupEvent, type GroupPress, type GroupState } from './GroupCall';
+import { groups, MEDIA, resetFakeMedia } from './fake-call-media';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,40 +29,50 @@ const noTranslation = {
   translate: async () => null,
 };
 
+const ANA = { nickname: 'Ana', gender: null, country: null, language: null } as const;
+const BO = { nickname: 'Bo', gender: null, country: null, language: null } as const;
+const state = (patch: Partial<GroupState> = {}): GroupState => ({
+  groupId: 'g',
+  self: 's',
+  members: [],
+  media: MEDIA,
+  identities: {},
+  ...patch,
+});
+const giveUp = vi.fn();
+
+function screen(group: GroupState, reconnecting = false, micOn = true) {
+  return (
+    <GroupCall
+      group={group}
+      send={send}
+      onPress={onPress}
+      subscribe={(next) => {
+        handler = next;
+        return () => {
+          handler = null;
+        };
+      }}
+      stream={null}
+      translation={noTranslation}
+      micOn={micOn}
+      camOn
+      onToggleMic={() => undefined}
+      onToggleCam={() => undefined}
+      onLeave={() => undefined}
+      onGiveUp={giveUp}
+      mirror={false}
+      reconnecting={reconnecting}
+    />
+  );
+}
+
 async function open(reconnecting = false) {
   await act(async () => {
-    root.render(
-      <GroupCall
-        group={{ groupId: 'g', self: 's', members: [] }}
-        send={send}
-        onPress={onPress}
-        subscribe={(next) => {
-          handler = next;
-          return () => {
-            handler = null;
-          };
-        }}
-        stream={null}
-        ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
-        translation={noTranslation}
-        micOn
-        camOn
-        onToggleMic={() => undefined}
-        onToggleCam={() => undefined}
-        onLeave={() => undefined}
-        mirror={false}
-        reconnecting={reconnecting}
-      />,
-    );
+    root.render(screen(state(), reconnecting));
   });
   await act(async () =>
-    handler?.({
-      type: 'group-joined',
-      member: {
-        memberId: 'm1',
-        profile: { nickname: 'Ana', gender: null, country: null, language: null },
-      },
-    }),
+    handler?.({ type: 'group-joined', member: { memberId: 'm1', profile: ANA } }),
   );
 }
 
@@ -77,6 +91,8 @@ const submit = () =>
 const text = () => host.querySelector('dialog')?.textContent ?? '';
 
 beforeEach(() => {
+  resetFakeMedia();
+  giveUp.mockReset();
   send.mockReset();
   onPress.mockReset();
   host = document.createElement('div');
@@ -134,179 +150,6 @@ describe('a lost socket keeps the group on screen', () => {
     expect(tile()).toContain('Ana');
   });
 
-  it('a link that keeps failing gives up after a few restarts, and a connected one starts over', async () => {
-    const created: Array<{
-      connectionState: string;
-      offers: number;
-      onconnectionstatechange: (() => void) | null;
-    }> = [];
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        connectionState = 'new';
-        offers = 0;
-        remoteDescription = null;
-        onconnectionstatechange: (() => void) | null = null;
-        constructor() {
-          created.push(this);
-        }
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          this.offers += 1;
-          return { type: 'offer', sdp: 'o' };
-        }
-        async setLocalDescription() {}
-      },
-    );
-    try {
-      await act(async () => {
-        root.render(
-          <GroupCall
-            group={{
-              groupId: 'g',
-              self: 's',
-              members: [
-                {
-                  memberId: 'm1',
-                  profile: { nickname: 'Ana', gender: null, country: null, language: null },
-                },
-              ],
-            }}
-            send={send}
-            onPress={onPress}
-            subscribe={(next) => {
-              handler = next;
-              return () => {
-                handler = null;
-              };
-            }}
-            stream={null}
-            ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
-            translation={noTranslation}
-            micOn
-            camOn
-            onToggleMic={() => undefined}
-            onToggleCam={() => undefined}
-            onLeave={() => undefined}
-            mirror={false}
-            reconnecting={false}
-          />,
-        );
-      });
-      const pc = created[0]!;
-      const fail = async () =>
-        act(async () => {
-          pc.connectionState = 'failed';
-          pc.onconnectionstatechange?.();
-        });
-      const first = pc.offers;
-      for (let i = 0; i < 5; i += 1) await fail();
-      expect(pc.offers - first).toBe(GROUP_LINK_RESTART_MAX);
-      // Back to connected: the count starts over.
-      await act(async () => {
-        pc.connectionState = 'connected';
-        pc.onconnectionstatechange?.();
-      });
-      await fail();
-      expect(pc.offers - first).toBe(GROUP_LINK_RESTART_MAX + 1);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('on group-back the member who made that link offers again; the other does not', async () => {
-    const created: Array<{ connectionState: string; offers: number }> = [];
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        connectionState = 'failed';
-        offers = 0;
-        remoteDescription = null;
-        constructor() {
-          created.push(this);
-        }
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          this.offers += 1;
-          return { type: 'offer', sdp: 'o' };
-        }
-        async setLocalDescription() {}
-      },
-    );
-    try {
-      // Arrival: an offer to each member inside (we made that link's offer).
-      await act(async () => {
-        root.render(
-          <GroupCall
-            group={{
-              groupId: 'g',
-              self: 's',
-              members: [
-                {
-                  memberId: 'm1',
-                  profile: { nickname: 'Ana', gender: null, country: null, language: null },
-                },
-              ],
-            }}
-            send={send}
-            onPress={onPress}
-            subscribe={(next) => {
-              handler = next;
-              return () => {
-                handler = null;
-              };
-            }}
-            stream={null}
-            ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
-            translation={noTranslation}
-            micOn
-            camOn
-            onToggleMic={() => undefined}
-            onToggleCam={() => undefined}
-            onLeave={() => undefined}
-            mirror={false}
-            reconnecting={false}
-          />,
-        );
-      });
-      // A member who joined after us made the offer to us: that link is not ours to offer on.
-      await act(async () =>
-        handler?.({
-          type: 'group-joined',
-          member: {
-            memberId: 'm2',
-            profile: { nickname: 'Bo', gender: null, country: null, language: null },
-          },
-        }),
-      );
-      await act(async () =>
-        handler?.({
-          type: 'group-signal',
-          from: 'm2',
-          data: { sdp: { type: 'offer', sdp: 'x' } },
-        }),
-      );
-      const before = created.map((pc) => pc.offers);
-      await act(async () => handler?.({ type: 'group-reconnecting', memberId: 'm1' }));
-      await act(async () => handler?.({ type: 'group-back', memberId: 'm1' }));
-      await act(async () => handler?.({ type: 'group-back', memberId: 'm2' }));
-      const after = created.map((pc) => pc.offers);
-      // The link of m1 (ours) offered once more; the link of m2 (theirs) did not.
-      expect(after[0]).toBe(before[0]! + 1);
-      expect(after.slice(1)).toEqual(before.slice(1));
-      expect(
-        send.mock.calls.filter(
-          ([m]) =>
-            (m as { type: string; to?: string }).to === 'm1' && JSON.stringify(m).includes('"sdp"'),
-        ).length,
-      ).toBeGreaterThanOrEqual(2);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
   it('a member who left is not shown as reconnecting any more', async () => {
     await open();
     await act(async () => handler?.({ type: 'group-reconnecting', memberId: 'm1' }));
@@ -337,5 +180,187 @@ describe('a lost socket keeps the group on screen', () => {
     await open(false);
     expect(button('block')!.disabled).toBe(false);
     expect(button('report')!.disabled).toBe(false);
+  });
+});
+
+describe("the group's room", () => {
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    send.mockReturnValue(true);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const tokenRequests = () =>
+    send.mock.calls.filter(([message]) => (message as { type: string }).type === 'media-token');
+
+  it('joins once with the token of `group`, and leaves it when the screen goes, never touching the camera', async () => {
+    await open();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.access).toEqual(MEDIA);
+    await act(async () => root.render(screen(state({ identities: { p_1: 'm1' } }))));
+    expect(groups).toHaveLength(1);
+    await act(async () => root.unmount());
+    expect(groups[0]!.closed).toBe(true);
+    // Unmounted once: the afterEach unmounts again.
+    root = createRoot(host);
+  });
+
+  it('a tile is the member whose identity the server named, and none of another', async () => {
+    await act(async () => {
+      root.render(
+        screen(
+          state({
+            members: [
+              { memberId: 'm1', profile: ANA },
+              { memberId: 'm2', profile: BO },
+            ],
+            identities: { p_ana: 'm1', p_bo: 'm2' },
+          }),
+        ),
+      );
+    });
+    const view = groups[0]!.view;
+    const ana = view.seatOf('p_ana');
+    const bo = view.seatOf('p_bo');
+    expect(ana).not.toBeNull();
+    expect(bo).not.toBeNull();
+    expect(ana).not.toBe(bo);
+    // Somebody the server has not named has no tile.
+    expect(view.seatOf('p_stranger')).toBeNull();
+    // Each tile's element is the one of its place.
+    const videos = host.querySelectorAll('li video');
+    expect(view.video(ana!)).not.toBeNull();
+    expect(view.video(bo!)).not.toBe(view.video(ana!));
+    expect(videos.length).toBeGreaterThanOrEqual(2);
+    // The tile of Ana says it is connecting until the room says she is there.
+    expect(host.textContent).toContain('connecting');
+    await act(async () => groups[0]!.events.onPeople([{ slot: ana!, picture: true }]));
+    expect(host.textContent?.match(/connecting/g)).toHaveLength(1);
+  });
+
+  it('a new identity list after the first render reaches the room (the members are mapped when it comes)', async () => {
+    await act(async () => {
+      root.render(screen(state({ members: [{ memberId: 'm1', profile: ANA }] })));
+    });
+    expect(groups[0]!.view.seatOf('p_ana')).toBeNull();
+    await act(async () => {
+      root.render(
+        screen(state({ members: [{ memberId: 'm1', profile: ANA }], identities: { p_ana: 'm1' } })),
+      );
+    });
+    expect(groups[0]!.view.seatOf('p_ana')).not.toBeNull();
+    expect(groups[0]!.sync).toHaveBeenCalled();
+  });
+
+  it('a lost room asks for a new token, joins with the answer, and the old room is left', async () => {
+    await open();
+    await act(async () => groups[0]!.events.onLost('dropped'));
+    expect(groups[0]!.closed).toBe(true);
+    await wait(0);
+    expect(tokenRequests()).toHaveLength(1);
+    await act(async () =>
+      handler?.({ type: 'media-token', media: { url: MEDIA.url, token: 'two' } }),
+    );
+    expect(groups).toHaveLength(2);
+    expect(groups[1]!.access.token).toBe('two');
+    // An answer nobody asked for joins nothing.
+    await act(async () =>
+      handler?.({ type: 'media-token', media: { url: MEDIA.url, token: 'late' } }),
+    );
+    expect(groups).toHaveLength(2);
+  });
+
+  it('events of a room that was left are not heard', async () => {
+    await open();
+    const old = groups[0]!;
+    await act(async () => old.events.onLost('dropped'));
+    await wait(0);
+    await act(async () =>
+      handler?.({ type: 'media-token', media: { url: MEDIA.url, token: 'two' } }),
+    );
+    await act(async () => old.events.onLost('dropped'));
+    await wait(10_000);
+    // Only the one request of the first loss: the old room's second word changed nothing.
+    expect(tokenRequests()).toHaveLength(1);
+  });
+
+  it('a token asked for while our own socket is down is asked for when it is back', async () => {
+    send.mockReturnValue(false);
+    await open(true);
+    await act(async () => groups[0]!.events.onLost('dropped'));
+    await wait(0);
+    expect(tokenRequests()).toHaveLength(1);
+    send.mockReturnValue(true);
+    await act(async () =>
+      root.render(screen(state({ members: [{ memberId: 'm1', profile: ANA }] }), false)),
+    );
+    expect(tokenRequests()).toHaveLength(2);
+  });
+
+  it('a token that is denied, a room that is replaced and waits that run out give the group up', async () => {
+    await open();
+    await act(async () => groups[0]!.events.onLost('dropped'));
+    await wait(0);
+    await act(async () => handler?.({ type: 'error', code: 'media-denied' }));
+    expect(giveUp).toHaveBeenCalledTimes(1);
+
+    giveUp.mockReset();
+    await act(async () => groups[0]!.events.onLost('replaced'));
+    // The first room was already lost above: a replaced one is heard only while it is the room.
+    expect(giveUp).not.toHaveBeenCalled();
+  });
+
+  it('a busy media server is tried again at the next wait, and the waits running out give up', async () => {
+    await open();
+    await act(async () => groups[0]!.events.onLost('dropped'));
+    await wait(0);
+    await act(async () => handler?.({ type: 'error', code: 'media-unavailable' }));
+    await wait(2_000);
+    expect(tokenRequests()).toHaveLength(2);
+    // Nobody answers the next tries: after the last wait the group is given up.
+    await wait(80_000);
+    expect(tokenRequests()).toHaveLength(5);
+    expect(giveUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('a room replaced by the same person elsewhere leaves the group', async () => {
+    await open();
+    await act(async () => groups[0]!.events.onLost('replaced'));
+    expect(giveUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('what the person turned off is told to the room when it changes', async () => {
+    await act(async () => root.render(screen(state(), false, true)));
+    groups[0]!.applyOff.mockClear();
+    await act(async () => root.render(screen(state(), false, false)));
+    expect(groups[0]!.applyOff).toHaveBeenCalled();
+  });
+
+  it('a browser that keeps the sound off gets a tap, which asks the room for it', async () => {
+    await open();
+    await act(async () => groups[0]!.events.onSoundBlocked());
+    await press('tapToHear');
+    expect(groups[0]!.unmute).toHaveBeenCalledTimes(1);
+    expect(host.textContent).not.toContain('tapToHear');
+  });
+
+  it('a roster after a resume replaces who is in the group', async () => {
+    await open();
+    expect(host.textContent).toContain('Ana');
+    await act(async () =>
+      handler?.({
+        type: 'group-roster',
+        groupId: 'g',
+        self: 's',
+        members: [{ memberId: 'm2', profile: BO }],
+      }),
+    );
+    expect(host.textContent).not.toContain('Ana');
+    expect(host.textContent).toContain('Bo');
   });
 });

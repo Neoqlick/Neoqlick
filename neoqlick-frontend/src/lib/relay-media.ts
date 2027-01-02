@@ -1,40 +1,8 @@
 /**
- * Videochat's media rules: every call is relayed, every
- * `RTCPeerConnection` is built the same way, and what a person sends is capped.
+ * Videochat's media rules that the page itself applies: what the camera is asked for, what a 1:1
+ * call sends, and how a device that ended is opened again. The connection is the media server's
+ * room ("lib/call-media", "lib/videochat-media"), not a peer connection of the page.
  */
-
-export type IceServer = { urls: string[]; username?: string; credential?: string };
-export type IceConfig = {
-  iceServers: IceServer[];
-  iceTransportPolicy: 'relay' | 'all';
-};
-
-/**
- * The ICE configuration to build a connection with. With the relay policy only TURN entries with
- * credentials stay (a `stun:` entry would let the browser learn an address outside the relay).
- * An API that sends no policy is treated as relay when it sent credentials, `all` otherwise.
- */
-export function normalizeIce(servers: IceServer[], policy?: 'relay' | 'all'): IceConfig {
-  const relays = servers.filter((server) => server.credential !== undefined);
-  const iceTransportPolicy = policy ?? (relays.length > 0 ? 'relay' : 'all');
-  const iceServers =
-    iceTransportPolicy === 'relay'
-      ? relays.map((server) => ({
-          ...server,
-          urls: server.urls.filter((u) => !/^stuns?:/.test(u)),
-        }))
-      : servers;
-  return { iceServers, iceTransportPolicy };
-}
-
-/** The one way every Videochat connection is configured. */
-export function rtcConfiguration(ice: IceConfig): RTCConfiguration {
-  return {
-    iceServers: ice.iceServers,
-    iceTransportPolicy: ice.iceTransportPolicy,
-    bundlePolicy: 'max-bundle',
-  };
-}
 
 /** 1:1 camera: 640x480 at 24 fps preferred, never more than 1280x720 at 30 fps. */
 export const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
@@ -50,51 +18,11 @@ export function isCoarsePointer(): boolean {
 export type SenderCaps = {
   maxBitrate: number;
   maxFramerate: number;
-  /** Group links: the video is scaled down towards this height. */
-  targetHeight?: number;
 };
 
 /** A 1:1 call: 800 kbps on a desktop, 500 kbps on a phone, 24 fps. */
 export function callCaps(coarse: boolean = isCoarsePointer()): SenderCaps {
   return { maxBitrate: coarse ? 500_000 : 800_000, maxFramerate: 24 };
-}
-
-/** A group link (a mesh: every person sends to up to three): about 360p, 15 fps, 300 kbps. */
-export const GROUP_CAPS: SenderCaps = { maxBitrate: 300_000, maxFramerate: 15, targetHeight: 360 };
-
-/**
- * Caps the video senders of a connection. Meant to run after `setLocalDescription` (the encodings
- * exist then). Audio is left alone. A browser that refuses is ignored: the caps are a limit, not
- * a requirement of the call.
- */
-export async function applySenderCaps(pc: RTCPeerConnection, caps: SenderCaps): Promise<void> {
-  let senders: RTCRtpSender[];
-  try {
-    senders = pc.getSenders();
-  } catch {
-    return;
-  }
-  for (const sender of senders) {
-    if (sender.track?.kind !== 'video') continue;
-    try {
-      const parameters = sender.getParameters();
-      if (!parameters.encodings || parameters.encodings.length === 0) parameters.encodings = [{}];
-      const height = sender.track.getSettings?.().height;
-      for (const encoding of parameters.encodings) {
-        encoding.maxBitrate = caps.maxBitrate;
-        encoding.maxFramerate = caps.maxFramerate;
-        if (caps.targetHeight) {
-          encoding.scaleResolutionDownBy = Math.max(
-            1,
-            (height ?? caps.targetHeight) / caps.targetHeight,
-          );
-        }
-      }
-      await sender.setParameters(parameters);
-    } catch {
-      // Not every browser accepts every field.
-    }
-  }
 }
 
 /**

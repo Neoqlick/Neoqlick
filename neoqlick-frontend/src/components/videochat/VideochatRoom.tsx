@@ -24,24 +24,16 @@ import {
   type GroupMember,
   type GroupState,
 } from './GroupCall';
-import {
-  decideIceRecovery,
-  ICE_RESTART_TIMEOUT_MS,
-  ICE_RESTART_WAIT_MARGIN_MS,
-} from './ice-recovery';
 import { roomView, type RoomPhase } from './room-view';
 import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
 import { useFullScreenLayer } from '@/lib/full-screen-layer';
 import { switchTrack } from '@/lib/media-switch';
-import {
-  applySenderCaps,
-  callCaps,
-  normalizeIce,
-  rtcConfiguration,
-  VIDEO_CONSTRAINTS,
-  type IceConfig,
-} from '@/lib/relay-media';
+import { reportBrowserError } from '@/components/layout/ErrorReporter';
+import { joinCall, type CallMedia } from '@/lib/call-media';
+import type { LiveMediaAccess, LiveSource } from '@/lib/live-media';
+import { VIDEO_CONSTRAINTS } from '@/lib/relay-media';
+import { createRun, PAIR_JOIN_MS, type Run } from '@/lib/videochat-rejoin';
 import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
 import { isInterest } from '@/lib/videochat-interests';
 import { keepsCallOnClose } from '@/lib/videochat-resume';
@@ -51,29 +43,16 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import styles from './VideochatRoom.module.css';
 
 /**
- * The video chat room. The browser keeps the camera stream, opens the
- * signaling WebSocket with a single-use ticket the server asked for (BFF: no token here), and
- * talks WebRTC with whoever the server pairs it with. Media goes browser to browser (or through
- * our TURN relay); only negotiation and text messages pass through the WebSocket.
+ * The video chat room. The browser keeps the camera stream, opens the control WebSocket with a
+ * single-use ticket the server asked for (BFF: no token here), and joins the media server's room
+ * that the server makes for each pairing (the token comes with `matched`). Picture and sound go
+ * through that room only, never browser to browser; chat, reactions, likes, reports and blocks are
+ * the WebSocket's.
  */
 
-type IceServer = { urls: string[]; username?: string; credential?: string };
 type TicketResult =
-  | {
-      ok: true;
-      ticket: {
-        ticket: string;
-        expiresIn: number;
-        iceServers: IceServer[];
-        iceTransportPolicy?: 'relay' | 'all';
-        expiresAt?: number;
-        now?: number;
-      };
-    }
+  | { ok: true; ticket: { ticket: string; expiresIn: number } }
   | { ok: false; reason: 'suspended' | 'signed-out' | 'unavailable' | 'error' };
-
-type SignalData =
-  { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
 
 type ServerMessage =
   | { type: 'ready'; refs?: boolean }
@@ -84,8 +63,8 @@ type ServerMessage =
       partner: PartnerProfile;
       ref?: string;
       resume?: string;
+      media?: LiveMediaAccess;
     }
-  | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
   | { type: 'react'; emoji: string }
@@ -103,15 +82,19 @@ type ServerMessage =
       reason: 'declined' | 'timeout' | 'busy' | 'offline' | 'cancelled';
     }
   | { type: 'online'; count: number }
-  | { type: 'group'; groupId: string; self: string; members: GroupMember[]; resume?: string }
-  | { type: 'resume-token'; token: string }
   | {
-      type: 'ice';
-      iceServers: IceServer[];
-      iceTransportPolicy: 'relay' | 'all';
-      expiresAt: number;
-      now?: number;
+      type: 'group';
+      groupId: string;
+      self: string;
+      members: GroupMember[];
+      resume?: string;
+      media?: LiveMediaAccess;
     }
+  | { type: 'group-roster'; groupId: string; self: string; members: GroupMember[] }
+  | { type: 'group-state'; members: Array<{ member: string; identity: string }> }
+  | { type: 'group-ended' }
+  | { type: 'media-token'; media: LiveMediaAccess }
+  | { type: 'resume-token'; token: string }
   | { type: 'resumed'; ref?: string; resume: string; partnerAway?: boolean }
   | { type: 'resume-gone' }
   | { type: 'partner-reconnecting' }
@@ -120,7 +103,6 @@ type ServerMessage =
   | { type: 'group-back'; memberId: string }
   | { type: 'group-joined'; member: GroupMember }
   | { type: 'group-left'; memberId: string }
-  | { type: 'group-signal'; from: string; data: SignalData }
   | { type: 'group-chat'; from: string; text: string }
   | { type: 'group-contacts'; items: GroupContact[] }
   | { type: 'group-invited'; groupId: string; from: PartnerProfile; size: number }
@@ -219,7 +201,14 @@ type NoticeKey =
   | 'groupReported'
   | 'groupBlocked'
   | 'groupInviteMissed'
+  | 'groupEnded'
+  | 'groupConnectionLost'
+  | 'mediaBusy'
+  | 'upgradeRequired'
   | `groupInvite_${GroupInviteEndReason}`;
+
+/** Every search says that this page speaks the media server's path, the only one it has. */
+const JOIN = { type: 'join', media: 'sfu' } as const;
 
 /** A message about a call carries the server's reference to it, when there is one. */
 const withRef = (message: object, ref: string | undefined) => ({
@@ -245,11 +234,6 @@ const REASONS = [
   'OTHER',
 ] as const;
 const CHAT_MAX = 500;
-/** How often a call's connection quality is checked, and the limits of a weak connection. */
-const QUALITY_EVERY_MS = 3_000;
-const WEAK_RTT_S = 0.6;
-const WEAK_LOSS = 0.08;
-const WEAK_FPS = 8;
 
 /** A short vibration where the phone supports it (a match, a contact's call). */
 function buzz(pattern: number | number[]): void {
@@ -260,8 +244,6 @@ function buzz(pattern: number | number[]): void {
   }
 }
 
-/** A call with no media after this long moves on to the next person. */
-const CALL_TIMEOUT_MS = 15_000;
 /** Waits between reconnection attempts (the last one repeats), and how many attempts. */
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 const RECONNECT_ATTEMPTS = 10;
@@ -387,7 +369,7 @@ export function VideochatRoom({
   /** The group call this person is in. */
   const [group, setGroup] = useState<GroupState | null>(null);
   const groupRef = useRef<GroupState | null>(null);
-  /** The camera and ICE servers the group call uses (taken when it starts). */
+  /** The camera the group call uses (taken when it starts). */
   const [groupMedia, setGroupMedia] = useState<{ stream: MediaStream | null }>({ stream: null });
   /** An invitation to a contact's group. */
   const [groupInvite, setGroupInvite] = useState<GroupInvitation | null>(null);
@@ -400,23 +382,22 @@ export function VideochatRoom({
   const restart = useRef(createRestartBackoff());
   /** The server's token to take the call (or the group) back on a new socket. */
   const resumeToken = useRef<string | null>(null);
-  /** The socket is gone but the call is kept (the peer connection and the media go on). */
+  /** The socket is gone but the call is kept (the media goes on). */
   const kept = useRef(false);
   /** `resume` is sent and its answer has not come: nothing else is sent meanwhile. */
   const resuming = useRef(false);
   /** The call was ended on this side while the socket was down: tell the server when it is back. */
   const abandoned = useRef(false);
-  /** The media failed while there was no signaling: the initiator restarts ICE after `resumed`. */
-  const iceRestartPending = useRef(false);
-  const restartIceNow = useRef<(() => void) | null>(null);
-  /** Starts the restart window's give-up timer (for the side that waits for the other's offer). */
-  const armIceGiveUp = useRef<(() => void) | null>(null);
   /** Chat, report, block and like wait for `resumed` (shown disabled). */
   const [held, setHeld] = useState(false);
   /** The partner's socket closed: their call is kept for 30 seconds, and nothing reaches them. */
   const [partnerAway, setPartnerAwayState] = useState(false);
-  /** The same, readable inside the peer's timers. */
+  /** The same, readable inside the room's events. */
   const partnerAwayRef = useRef(false);
+  /** The partner was in the room and is not now (their network dropped): the media waits for them. */
+  const [mediaWaiting, setMediaWaiting] = useState(false);
+  /** The browser would not start the other's sound by itself: one tap does. */
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const setPartnerAway = useCallback((value: boolean) => {
     partnerAwayRef.current = value;
     setPartnerAwayState(value);
@@ -500,7 +481,7 @@ export function VideochatRoom({
   const chatButton = useRef<HTMLButtonElement>(null);
   const chatClose = useRef<HTMLButtonElement>(null);
   const menuDialog = useRef<HTMLDialogElement>(null);
-  /** The call's connection is poor (see QUALITY_EVERY_MS). */
+  /** This page's own connection to the media server is poor or healing. */
   const [weak, setWeak] = useState(false);
   const roomRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -563,16 +544,33 @@ export function VideochatRoom({
   const chatEnd = useRef<HTMLDivElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const socket = useRef<WebSocket | null>(null);
-  const peer = useRef<RTCPeerConnection | null>(null);
-  /** The newest ICE set (the ticket's, then the server's `ice` messages): new connections use it. */
-  const iceConfig = useRef<IceConfig>({ iceServers: [], iceTransportPolicy: 'all' });
-  const getIce = useCallback(() => iceConfig.current, []);
+  /**
+   * The 1:1 call's media while the call lasts: its run (the token, the timers) and its room. One
+   * at a time: a new call, a `next` or the end of the page stops it before anything else.
+   */
+  const pair = useRef<{
+    run: Run;
+    media: CallMedia | null;
+    /** The other person has been in the room at least once. */
+    seen: boolean;
+    /** They were in it and are not now: their network dropped, and the media waits for them. */
+    waiting: boolean;
+  } | null>(null);
+  /** What the page sends: the camera stream as it is now, and what the person turned off. */
+  const mediaSource = useRef<LiveSource>({
+    tracks: () =>
+      (stream.current?.getTracks() ?? []).filter((track) => track.readyState === 'live'),
+    isOff: (kind) => !(kind === 'video' ? camOnRef.current : micOnRef.current),
+  });
   /** The remote stream, for the "Video paused" overlay. */
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const remotePaused = useRemoteVideoPaused(remoteStream);
   const { lost: mediaLost, retry: retryMedia } = useLocalMediaRecovery({
     stream: () => stream.current,
-    senders: () => peer.current?.getSenders() ?? [],
+    replace: async (kind, track) => {
+      const media = pair.current?.media;
+      await (kind === 'video' ? media?.replaceVideo(track) : media?.replaceAudio(track));
+    },
     enabled: (kind) => (kind === 'video' ? camOnRef.current : micOnRef.current),
     hold: () => switchingRef.current,
     // Safari keeps showing the dead track until the element gets the stream again.
@@ -587,15 +585,10 @@ export function VideochatRoom({
     },
     active: hasCamera && phase !== 'group',
   });
-  const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
   const closingOnPurpose = useRef(false);
   const lineId = useRef(0);
-  /** Gives up on a call that doesn't connect (see CALL_TIMEOUT_MS). */
+  /** Gives up on a call whose other person never comes into the room (see PAIR_JOIN_MS). */
   const callTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Schedules a one-shot ICE restart after transient disconnect or glare delay. */
-  const iceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const peerInitiator = useRef(false);
-  const iceRestarts = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttempt = useRef(0);
   /** The person pressed Stop: a reconnection doesn't start searching again by itself. */
@@ -646,9 +639,6 @@ export function VideochatRoom({
     if (kept.current) abandoned.current = true;
     resumeToken.current = null;
     setPartnerAway(false);
-    restartIceNow.current = null;
-    armIceGiveUp.current = null;
-    iceRestartPending.current = false;
     resuming.current = false;
     if (kept.current) {
       kept.current = false;
@@ -658,21 +648,19 @@ export function VideochatRoom({
     if (typingTimer.current) clearTimeout(typingTimer.current);
     if (partnerTypingTimer.current) clearTimeout(partnerTypingTimer.current);
     setPartnerTyping(false);
-    pendingCandidates.current = [];
     if (callTimer.current) clearTimeout(callTimer.current);
     callTimer.current = null;
-    if (iceTimer.current) clearTimeout(iceTimer.current);
-    iceTimer.current = null;
-    iceRestarts.current = 0;
-    setRemoteStream(null);
     setPartner(null);
-    if (peer.current) {
-      peer.current.ontrack = null;
-      peer.current.onicecandidate = null;
-      peer.current.onconnectionstatechange = null;
-      peer.current.close();
-      peer.current = null;
-    }
+    // The run first: what the old room says from now on finds nobody, and its picture goes off the
+    // screen before any next call can show it. The camera is the page's and stays.
+    const old = pair.current;
+    pair.current = null;
+    old?.run.stop();
+    old?.media?.close();
+    setRemoteStream(null);
+    setMediaWaiting(false);
+    setSoundBlocked(false);
+    setWeak(false);
     if (remoteVideo.current) remoteVideo.current.srcObject = null;
   }, [setPartnerAway]);
 
@@ -857,14 +845,6 @@ export function VideochatRoom({
     [closePeer, leaveSaving, releaseMedia],
   );
 
-  const flushCandidates = useCallback(async (connection: RTCPeerConnection) => {
-    const queued = pendingCandidates.current;
-    pendingCandidates.current = [];
-    for (const candidate of queued) {
-      await connection.addIceCandidate(candidate).catch(() => undefined);
-    }
-  }, []);
-
   /** Leaves the current call (or the wait) and looks for someone else. */
   const next = useCallback(() => {
     paused.current = false;
@@ -875,171 +855,108 @@ export function VideochatRoom({
     send(withRef({ type: 'next' }, callRef.current));
   }, [closePeer, leaveSaving, send]);
 
-  /** Media that failed while nothing could be negotiated: only the one who made the offer retries. */
-  const retryIceIfPending = useCallback(() => {
-    if (!iceRestartPending.current) return;
-    // Nobody can be reached yet (our socket is down, or the partner is still away): the restart
-    // stays pending until `resumed` without `partnerAway`, or `partner-back`.
-    if (kept.current || partnerAwayRef.current) return;
-    iceRestartPending.current = false;
-    // Only the initiator offers. The other side waits for that offer, with its own limit, so a
-    // call that nobody restarts still ends instead of hanging.
-    if (peerInitiator.current) restartIceNow.current?.();
-    else armIceGiveUp.current?.();
-  }, []);
-
-  const startPeer = useCallback(
-    async (initiator: boolean) => {
+  /**
+   * Joins the room of a pairing with the token `matched` carried. The room is the only path of the
+   * call: what it says (the other person here, gone, or the room lost) drives the screen, and a lost
+   * room is joined again with a new token that the socket is asked for.
+   */
+  const startPair = useCallback(
+    (access: LiveMediaAccess) => {
       closePeer();
-      // The newest credentials, only for a NEW connection: a live one is never reconfigured.
-      const connection = new RTCPeerConnection(rtcConfiguration(iceConfig.current));
-      peer.current = connection;
-      peerInitiator.current = initiator;
-      iceRestarts.current = 0;
-      for (const track of stream.current?.getTracks() ?? []) {
-        connection.addTrack(track, stream.current as MediaStream);
+      const run = createRun({
+        ask: () => send({ type: 'media-token' }),
+        join: (again) => open(again),
+        giveUp: () => {
+          if (pair.current?.run !== run) return;
+          setNotice({ key: 'callFailed', tone: 'info' });
+          next();
+        },
+      });
+      const current = { run, media: null as CallMedia | null, seen: false, waiting: false };
+      pair.current = current;
+      function open(token: LiveMediaAccess) {
+        if (pair.current !== current || !run.alive) return;
+        current.media?.close();
+        let instance: CallMedia | null = null;
+        /** What a room that was replaced by a newer one, or a call that ended, says is nothing. */
+        const fresh = () => run.alive && pair.current === current && current.media === instance;
+        instance = joinCall(
+          token,
+          { video: () => remoteVideo.current },
+          mediaSource.current,
+          {
+            onState: (state) => {
+              if (!fresh()) return;
+              if (state === 'live') {
+                run.connected();
+                current.seen = true;
+                current.waiting = false;
+                if (callTimer.current) clearTimeout(callTimer.current);
+                callTimer.current = null;
+                setMediaWaiting(false);
+                // What this page said about the media goes; what the socket said stays.
+                setNotice((notice) =>
+                  (notice?.key === 'reconnecting' && !kept.current) ||
+                  (notice?.key === 'partnerReconnecting' && !partnerAwayRef.current)
+                    ? null
+                    : notice,
+                );
+                setPhase('connected');
+              } else if (state === 'waiting') {
+                // Only an other person who was here and went is waited for: before, it is connecting.
+                if (!current.seen) return;
+                current.waiting = true;
+                setMediaWaiting(true);
+                setNotice({ key: 'partnerReconnecting', tone: 'info' });
+              } else if (!kept.current) {
+                setNotice({ key: 'reconnecting', tone: 'info' });
+              }
+            },
+            onLost: (why) => {
+              if (!fresh()) return;
+              current.media?.close();
+              current.media = null;
+              if (why === 'replaced') {
+                setNotice({ key: 'replaced', tone: 'error' });
+                shutdown('closed');
+                return;
+              }
+              setWeak(true);
+              if (!kept.current) setNotice({ key: 'reconnecting', tone: 'info' });
+              run.lost();
+            },
+            onRemote: ({ here, picture }) => {
+              if (!fresh()) return;
+              const shown = remoteVideo.current?.srcObject;
+              setRemoteStream(here && picture && shown && 'getTracks' in shown ? shown : null);
+            },
+            onSoundBlocked: () => {
+              if (fresh()) setSoundBlocked(true);
+            },
+            onQuality: (poor) => {
+              if (fresh()) setWeak(poor);
+            },
+          },
+          reportBrowserError,
+        );
+        current.media = instance;
       }
-      connection.ontrack = (event) => {
-        if (remoteVideo.current && event.streams[0]) {
-          remoteVideo.current.srcObject = event.streams[0];
-          setRemoteStream(event.streams[0]);
-        }
-      };
-      connection.onicecandidate = (event) => {
-        if (event.candidate)
-          send({ type: 'signal', data: { candidate: event.candidate.toJSON() } });
-      };
-      // No direct path and no relay, or nothing after a while: on to the next person.
-      const giveUp = () => {
-        if (peer.current !== connection) return;
-        // No signaling to renegotiate over (our socket is down, or the partner's): the call is
-        // kept, and the initiator tries ICE again as soon as the call is back (`resumed` or
-        // `partner-back`). If it never is, the server's 30 seconds end it.
-        if (kept.current || partnerAwayRef.current) {
-          iceRestartPending.current = true;
-          return;
-        }
+      open(access);
+      // Somebody who never comes into the room: on to the next person (the server ends it too).
+      callTimer.current = setTimeout(() => {
+        if (pair.current !== current || current.seen) return;
         setNotice({ key: 'callFailed', tone: 'info' });
         next();
-      };
-      const attemptIceRestart = async () => {
-        if (peer.current !== connection) return;
-        // Never two restart offers: only the initiator makes one.
-        if (!initiator) return;
-        if (kept.current || partnerAwayRef.current) {
-          iceRestartPending.current = true;
-          return;
-        }
-        iceRestarts.current += 1;
-        setWeak(true);
-        if (callTimer.current) clearTimeout(callTimer.current);
-        callTimer.current = setTimeout(giveUp, ICE_RESTART_TIMEOUT_MS);
-        try {
-          if (typeof connection.restartIce === 'function') connection.restartIce();
-          // From `have-local-offer` too (the first offer was lost with the signaling): a new
-          // restart offer replaces it. Never over an offer of the other side.
-          if (connection.signalingState === 'have-remote-offer') return;
-          const offer = await connection.createOffer({ iceRestart: true });
-          if (peer.current !== connection) return;
-          await connection.setLocalDescription(offer);
-          if (peer.current !== connection || !connection.localDescription) return;
-          void applySenderCaps(connection, callCaps());
-          send({
-            type: 'signal',
-            data: { sdp: { type: 'offer', sdp: connection.localDescription.sdp ?? '' } },
-          });
-        } catch {
-          giveUp();
-        }
-      };
-      callTimer.current = setTimeout(giveUp, CALL_TIMEOUT_MS);
-      restartIceNow.current = () => void attemptIceRestart();
-      armIceGiveUp.current = () => {
-        if (peer.current !== connection) return;
-        if (callTimer.current) clearTimeout(callTimer.current);
-        callTimer.current = setTimeout(giveUp, ICE_RESTART_TIMEOUT_MS + ICE_RESTART_WAIT_MARGIN_MS);
-      };
-      connection.onconnectionstatechange = () => {
-        if (peer.current !== connection) return;
-        const action = decideIceRecovery(
-          connection.connectionState,
-          iceRestarts.current,
-          initiator,
-        );
-        if (action.kind === 'connected') {
-          if (callTimer.current) clearTimeout(callTimer.current);
-          callTimer.current = null;
-          if (iceTimer.current) clearTimeout(iceTimer.current);
-          iceTimer.current = null;
-          setWeak(false);
-          setPhase('connected');
-        } else if (action.kind === 'restart') {
-          if (iceTimer.current) clearTimeout(iceTimer.current);
-          if (action.delayMs === 0) {
-            void attemptIceRestart();
-          } else {
-            iceTimer.current = setTimeout(() => {
-              iceTimer.current = null;
-              if (peer.current === connection && connection.connectionState !== 'connected') {
-                void attemptIceRestart();
-              }
-            }, action.delayMs);
-          }
-        } else if (action.kind === 'wait') {
-          if (iceTimer.current) clearTimeout(iceTimer.current);
-          iceTimer.current = setTimeout(() => {
-            iceTimer.current = null;
-            if (peer.current === connection && connection.connectionState !== 'connected') {
-              giveUp();
-            }
-          }, action.delayMs);
-        } else if (action.kind === 'give-up') {
-          giveUp();
-        }
-      };
-      if (initiator) {
-        const offer = await connection.createOffer();
-        await connection.setLocalDescription(offer);
-        void applySenderCaps(connection, callCaps());
-        send({ type: 'signal', data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } } });
-      }
+      }, PAIR_JOIN_MS);
     },
-    [closePeer, next, send],
-  );
-
-  const onSignal = useCallback(
-    async (data: SignalData) => {
-      const connection = peer.current;
-      if (!connection) return;
-      if ('sdp' in data) {
-        if (data.sdp.type === 'offer' && connection.signalingState !== 'stable') {
-          if (peerInitiator.current) return;
-          await connection.setLocalDescription({ type: 'rollback' }).catch(() => undefined);
-        }
-        await connection.setRemoteDescription(data.sdp);
-        // Firefox reports no encodings before the answer: the caps go on again now.
-        if (data.sdp.type === 'answer') void applySenderCaps(connection, callCaps());
-        if (data.sdp.type === 'offer') {
-          const answer = await connection.createAnswer();
-          await connection.setLocalDescription(answer);
-          void applySenderCaps(connection, callCaps());
-          send({ type: 'signal', data: { sdp: { type: 'answer', sdp: answer.sdp ?? '' } } });
-        }
-        await flushCandidates(connection);
-      } else if (connection.remoteDescription) {
-        await connection.addIceCandidate(data.candidate).catch(() => undefined);
-      } else {
-        pendingCandidates.current.push(data.candidate);
-      }
-    },
-    [flushCandidates, send],
+    [closePeer, next, send, shutdown],
   );
 
   const searchAgain = useCallback(() => {
     closePeer();
     setChat([]);
     setPhase('searching');
-    send({ type: 'join' });
+    send(JOIN);
   }, [closePeer, send]);
 
   /**
@@ -1055,7 +972,7 @@ export function VideochatRoom({
         groupInviteRef.current !== null ||
         groupRef.current !== null ||
         paused.current ||
-        (!callOver && peer.current !== null);
+        (!callOver && pair.current !== null);
       if (busy) {
         if (callOver) {
           closePeer();
@@ -1164,14 +1081,20 @@ export function VideochatRoom({
           setNotice(null);
           setHadPartner(true);
           setPhase('connecting');
-          void startPeer(message.initiator).then(() => setPartner(message.partner ?? null));
-          // After `startPeer` (which closes any earlier call, and forgets its token).
+          if (message.media) {
+            startPair(message.media);
+            setPartner(message.partner ?? null);
+          } else {
+            // This page only speaks the media server's path: a pairing with no room cannot be had.
+            closePeer();
+            setNotice({ key: 'callFailed', tone: 'info' });
+            next();
+            return;
+          }
+          // After `startPair` (which closes any earlier call, and forgets its token).
           resumeToken.current = message.resume ?? null;
           chime();
           flashTitle(t('matchedTitle'));
-          return;
-        case 'signal':
-          void onSignal(message.data).catch(() => undefined);
           return;
         case 'chat': {
           lineId.current += 1;
@@ -1207,11 +1130,15 @@ export function VideochatRoom({
           notify(t('messageTitle'));
           return;
         case 'resume-token':
-          if (peer.current || groupRef.current) resumeToken.current = message.token;
+          if (pair.current || groupRef.current) resumeToken.current = message.token;
           return;
-        case 'ice':
-          // Only a NEW connection uses these; a call in progress is never reconfigured.
-          iceConfig.current = normalizeIce(message.iceServers, message.iceTransportPolicy);
+        case 'media-token':
+          // For the room of the call or group that asked: nobody else takes it.
+          if (groupRef.current) {
+            for (const listener of groupListeners.current) listener(message);
+          } else {
+            pair.current?.run.token(message.media);
+          }
           return;
         case 'resumed':
           resuming.current = false;
@@ -1223,15 +1150,15 @@ export function VideochatRoom({
           }
           setNotice(null);
           if (message.partnerAway) {
-            // Taken back, but the partner is still away: nothing is restarted and a pending
-            // restart waits for `partner-back`.
+            // Taken back, but the partner is still away: the notice waits for `partner-back`.
             setPartnerAway(true);
             setNotice({ key: 'partnerReconnecting', tone: 'info' });
-            return;
+          } else {
+            // The server pairs us again: whoever we waited for is back.
+            setPartnerAway(false);
           }
-          // The server pairs us again: whoever we waited for is back.
-          setPartnerAway(false);
-          retryIceIfPending();
+          // The media never stopped. A token wanted while the socket was down is asked for now.
+          pair.current?.run.socketBack();
           return;
         case 'resume-gone':
           // Nothing to take back: the call is over, as if the partner had left.
@@ -1254,9 +1181,10 @@ export function VideochatRoom({
           setPartnerAway(true);
           return;
         case 'partner-back':
-          setNotice((current) => (current?.key === 'partnerReconnecting' ? null : current));
+          setNotice((current) =>
+            current?.key === 'partnerReconnecting' && !pair.current?.waiting ? null : current,
+          );
           setPartnerAway(false);
-          retryIceIfPending();
           return;
         case 'group-reconnecting':
         case 'group-back':
@@ -1330,7 +1258,13 @@ export function VideochatRoom({
           paused.current = true;
           setNotice(null);
           setGroupMedia({ stream: stream.current });
-          enterGroup({ groupId: message.groupId, self: message.self, members: message.members });
+          enterGroup({
+            groupId: message.groupId,
+            self: message.self,
+            members: message.members,
+            media: message.media ?? null,
+            identities: {},
+          });
           resumeToken.current = message.resume ?? null;
           setPhase('group');
           return;
@@ -1343,9 +1277,30 @@ export function VideochatRoom({
           for (const listener of groupListeners.current) listener(message);
           return;
         case 'group-left':
-        case 'group-signal':
+        case 'group-roster':
         case 'group-contacts':
           for (const listener of groupListeners.current) listener(message);
+          return;
+        case 'group-state': {
+          // Who is who in the room: kept here, so a screen that mounts later still has it.
+          const state = groupRef.current;
+          if (!state) return;
+          enterGroup({
+            ...state,
+            identities: Object.fromEntries(
+              message.members.map(({ member, identity }) => [identity, member]),
+            ),
+          });
+          return;
+        }
+        case 'group-ended':
+          // The group's room is gone (a deploy that did not bring the group back): it is over.
+          if (!groupRef.current) return;
+          leaveSaving();
+          enterGroup(null);
+          paused.current = true;
+          setPhase('stopped');
+          setNotice({ key: 'groupEnded', tone: 'info' });
           return;
         case 'group-invited':
           buzz([200, 100, 200]);
@@ -1527,6 +1482,34 @@ export function VideochatRoom({
             setNotice({ key: 'notContact', tone: 'info' });
             paused.current = true;
             setPhase('stopped');
+          } else if (message.code === 'media-unavailable') {
+            // The media server cannot take it now: said, and the room stays as it is. A room that
+            // was being joined again tries again at the next wait.
+            setNotice({ key: 'mediaBusy', tone: 'info' });
+            if (groupRef.current) {
+              for (const listener of groupListeners.current) {
+                listener({ type: 'error', code: 'media-unavailable' });
+              }
+            } else {
+              pair.current?.run.unavailable();
+            }
+          } else if (message.code === 'media-denied') {
+            // The call is not this person's any more (it ended, or a block or suspension came in).
+            if (groupRef.current) {
+              for (const listener of groupListeners.current) {
+                listener({ type: 'error', code: 'media-denied' });
+              }
+            } else if (pair.current?.run.wants) {
+              pair.current.run.denied();
+            }
+          } else if (message.code === 'upgrade-required') {
+            // The other end is on an older page: no ring and no group started.
+            setNotice({ key: 'upgradeRequired', tone: 'info' });
+            // A contact call that never rang waits for nobody: back to stopped.
+            if (!ringingRef.current && !groupRef.current && !pair.current) {
+              paused.current = true;
+              setPhase('stopped');
+            }
           } else if (message.code === 'invalid-ticket') {
             setNotice({ key: 'ticketError', tone: 'error' });
             shutdown('closed');
@@ -1548,17 +1531,16 @@ export function VideochatRoom({
       enterGroup,
       failReport,
       leaveSaving,
+      next,
       retryFor,
       float,
       hold,
       notify,
-      onSignal,
       send,
       setRing,
       showInvite,
       shutdown,
-      startPeer,
-      retryIceIfPending,
+      startPair,
       setPartnerAway,
       t,
     ],
@@ -1623,7 +1605,6 @@ export function VideochatRoom({
       return;
     }
     if (reconnectAttempt.current === 0 && !restart.current.active && !kept.current) setNotice(null);
-    iceConfig.current = normalizeIce(result.ticket.iceServers, result.ticket.iceTransportPolicy);
     closingOnPurpose.current = false;
     let ws: WebSocket;
     try {
@@ -1645,7 +1626,7 @@ export function VideochatRoom({
       const keep =
         !closingOnPurpose.current &&
         resumeToken.current !== null &&
-        (peer.current !== null || groupRef.current !== null) &&
+        (pair.current !== null || groupRef.current !== null) &&
         keepsCallOnClose(code);
       if (keep) {
         hold(true);
@@ -1673,7 +1654,10 @@ export function VideochatRoom({
       ws.close();
       lost();
     }, 10_000);
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket: result.ticket.ticket }));
+    // `media`: this page speaks the media server's path, on the socket and not only on each search: a
+    // contact's call and a group's invitation reach a page that never searches.
+    ws.onopen = () =>
+      ws.send(JSON.stringify({ type: 'auth', ticket: result.ticket.ticket, media: 'sfu' }));
     ws.onmessage = (event) => {
       try {
         // A socket that was replaced or dropped can still talk: only the current one counts.
@@ -1885,8 +1869,9 @@ export function VideochatRoom({
       closingOnPurpose.current = true;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       if (callTimer.current) clearTimeout(callTimer.current);
-      if (iceTimer.current) clearTimeout(iceTimer.current);
-      peer.current?.close();
+      pair.current?.run.stop();
+      pair.current?.media?.close();
+      pair.current = null;
       socket.current?.close();
       for (const track of stream.current?.getTracks() ?? []) track.stop();
     };
@@ -1942,6 +1927,17 @@ export function VideochatRoom({
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
+  // Back to a page that was hidden (a locked phone, a call that came in on an iPhone): the other's
+  // sound is played again, as the system may have paused it, and a room that dropped meanwhile is
+  // the room's own business.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') pair.current?.media?.sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
   // The screen stays on during a call (Wake Lock, where supported).
   const inCallNow = phase === 'connecting' || phase === 'connected';
   useEffect(() => {
@@ -1967,56 +1963,6 @@ export function VideochatRoom({
       void lock?.release().catch(() => undefined);
     };
   }, [inCallNow]);
-
-  // Connection quality during a call: two bad samples in a row show the badge, two good hide it.
-  useEffect(() => {
-    // The badge only shows while connected; each new call starts without it (see 'matched').
-    if (phase !== 'connected') return;
-    let previous: { lost: number; received: number } | null = null;
-    let bad = 0;
-    let good = 0;
-    const timer = setInterval(() => {
-      const connection = peer.current;
-      if (!connection) return;
-      void connection
-        .getStats()
-        .then((report) => {
-          let rtt: number | undefined;
-          let lost = 0;
-          let received = 0;
-          let fps: number | undefined;
-          report.forEach((entry: RTCStats & Record<string, unknown>) => {
-            if (entry.type === 'candidate-pair' && entry.state === 'succeeded' && entry.nominated) {
-              rtt = entry.currentRoundTripTime as number | undefined;
-            } else if (entry.type === 'inbound-rtp' && entry.kind === 'video') {
-              lost = (entry.packetsLost as number | undefined) ?? 0;
-              received = (entry.packetsReceived as number | undefined) ?? 0;
-              fps = entry.framesPerSecond as number | undefined;
-            }
-          });
-          const deltaLost = previous ? lost - previous.lost : 0;
-          const deltaReceived = previous ? received - previous.received : 0;
-          previous = { lost, received };
-          const total = deltaLost + deltaReceived;
-          const loss = total > 0 ? deltaLost / total : 0;
-          const isBad =
-            (rtt !== undefined && rtt > WEAK_RTT_S) ||
-            loss > WEAK_LOSS ||
-            (fps !== undefined && fps < WEAK_FPS);
-          if (isBad) {
-            bad += 1;
-            good = 0;
-            if (bad >= 2) setWeak(true);
-          } else {
-            good += 1;
-            bad = 0;
-            if (good >= 2) setWeak(false);
-          }
-        })
-        .catch(() => undefined);
-    }, QUALITY_EVERY_MS);
-    return () => clearInterval(timer);
-  }, [phase]);
 
   /** Front ↔ back camera; the call keeps going (the new track replaces the old one). */
   const switchCamera = async () => {
@@ -2048,8 +1994,7 @@ export function VideochatRoom({
     if (track) {
       track.enabled = camOnRef.current;
       current.addTrack(track);
-      const sender = peer.current?.getSenders().find((item) => item.track?.kind === 'video');
-      await sender?.replaceTrack(track).catch(() => undefined);
+      await pair.current?.media?.replaceVideo(track).catch(() => undefined);
       setFacing(mode);
     }
     if (localVideo.current) localVideo.current.srcObject = current;
@@ -2109,8 +2054,10 @@ export function VideochatRoom({
       }
       const track = result.track;
       track.enabled = kind === 'video' ? camOnRef.current : micOnRef.current;
-      const sender = peer.current?.getSenders().find((item) => item.track?.kind === kind);
-      await sender?.replaceTrack(track).catch(() => undefined);
+      const media = pair.current?.media;
+      await (kind === 'video' ? media?.replaceVideo(track) : media?.replaceAudio(track))?.catch(
+        () => undefined,
+      );
       if (!mounted.current || stream.current !== current) {
         track.stop();
         return;
@@ -2231,13 +2178,13 @@ export function VideochatRoom({
     showInvite(null);
   };
 
-  const leaveGroup = () => {
+  const leaveGroup = (key: NoticeKey = 'groupLeft') => {
     leaveSaving();
     send({ type: 'group-leave' });
     enterGroup(null);
     paused.current = true;
     setPhase('stopped');
-    setNotice({ key: 'groupLeft', tone: 'info' });
+    setNotice({ key, tone: 'info' });
   };
 
   const stop = () => {
@@ -2255,7 +2202,7 @@ export function VideochatRoom({
     paused.current = false;
     setNotice(null);
     setPhase('searching');
-    send({ type: 'join' });
+    send(JOIN);
   };
 
   const setDeviceOn = (kind: 'video' | 'audio', enabled: boolean) => {
@@ -2269,6 +2216,8 @@ export function VideochatRoom({
       micOnRef.current = enabled;
       setMicOn(enabled);
     }
+    // The room is told what is off: a track only switched off here would go back on air.
+    void pair.current?.media?.applyOff().catch(() => undefined);
   };
 
   /** Turning a device on: if a failed switch left it stopped, open it again first. */
@@ -2298,7 +2247,7 @@ export function VideochatRoom({
   const sendChat = (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim().slice(0, CHAT_MAX);
-    if (!text || phase !== 'connected' || held || partnerAway) return;
+    if (!text || phase !== 'connected' || held || partnerAway || mediaWaiting) return;
     stopTyping();
     send({ type: 'chat', text });
     lineId.current += 1;
@@ -2309,7 +2258,7 @@ export function VideochatRoom({
   /** "Typing…" for the partner: on with the first key, off after a pause or an empty box. */
   const onDraft = (value: string) => {
     setDraft(value);
-    if (phase !== 'connected' || held || partnerAway) return;
+    if (phase !== 'connected' || held || partnerAway || mediaWaiting) return;
     if (!value.trim()) {
       stopTyping();
       return;
@@ -2371,7 +2320,7 @@ export function VideochatRoom({
    * Report wait only for our own socket: the server handles them against the kept call, so a
    * partner who drops and returns never keeps the other from reporting.
    */
-  const waitingOnCall = held || partnerAway;
+  const waitingOnCall = held || partnerAway || mediaWaiting;
   const { live } = roomView(phase, hasCamera);
   /** The call has the whole screen: always on a phone, by choice elsewhere. */
   const wide = live && phase !== 'group' && (phone || immersive);
@@ -2429,9 +2378,25 @@ export function VideochatRoom({
   const status = statusText[phase] ?? null;
 
   const liveRetries = retries;
+  /** The other person is on screen and the browser keeps their sound off until a tap. */
+  const heardLater = soundBlocked && phase === 'connected';
   const noticeBox =
-    notice || liveRetries.length || unconfirmed || mediaLost ? (
+    notice || liveRetries.length || unconfirmed || mediaLost || heardLater ? (
       <div className={styles.noticeBox}>
+        {heardLater ? (
+          <div className={styles.noticeLost}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                // Inside the tap: the browser lets the sound start only from a gesture.
+                pair.current?.media?.unmute();
+                setSoundBlocked(false);
+              }}
+            >
+              {t('tapToHear')}
+            </Button>
+          </div>
+        ) : null}
         {mediaLost ? (
           <div className={`${styles.noticeError} ${styles.noticeLost}`} role="alert">
             <p>{t(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
@@ -2494,13 +2459,13 @@ export function VideochatRoom({
           send={send}
           subscribe={subscribeGroup}
           stream={groupMedia.stream}
-          ice={getIce}
           translation={translation}
           micOn={micOn}
           camOn={camOn}
           onToggleMic={toggleMic}
           onToggleCam={toggleCam}
-          onLeave={leaveGroup}
+          onLeave={() => leaveGroup()}
+          onGiveUp={() => leaveGroup('groupConnectionLost')}
           onPress={groupPressed}
           mirror={facing === 'user'}
           reconnecting={held}
