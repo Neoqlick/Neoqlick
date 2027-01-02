@@ -29,6 +29,8 @@ type StickerTrayProps = {
   askBlocked: Partial<Record<AskKind, 'asking' | 'mentions'>>;
   /** No room left in the overlay, or no canvas: the emoji and the time cannot be added. */
   bakedStopped: boolean;
+  /** Why Location cannot add a place now (never when one is on the photo: it is replaced). */
+  placeBlocked?: 'room' | null;
   onClose: () => void;
 };
 
@@ -41,6 +43,7 @@ export function StickerTray({
   onPlace,
   askBlocked,
   bakedStopped,
+  placeBlocked = null,
   onClose,
 }: StickerTrayProps) {
   const t = useTranslations('FlashComposer');
@@ -71,7 +74,16 @@ export function StickerTray({
       </div>
       <fieldset className={styles.toolRow} data-scroll="x">
         <legend className="visually-hidden">{t('stickers.categories')}</legend>
-        <Button variant="secondary" size="sm" onDark onClick={onPlace}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onDark
+          aria-disabled={placeBlocked ? true : undefined}
+          aria-describedby={placeBlocked ? 'place-blocked' : undefined}
+          onClick={() => {
+            if (!placeBlocked) onPlace();
+          }}
+        >
           {t('stickers.tabs.place')}
         </Button>
         {([...EMOJI_CATEGORIES, 'time', 'ask'] as const).map((one) => (
@@ -80,7 +92,12 @@ export function StickerTray({
           </Chip>
         ))}
       </fieldset>
-      {bakedStopped && tab !== 'ask' ? (
+      {placeBlocked ? (
+        <p id="place-blocked" className={styles.trayNote}>
+          {t('stickers.noRoom')}
+        </p>
+      ) : null}
+      {bakedStopped && tab !== 'ask' && placeBlocked !== 'room' ? (
         <p className={styles.trayNote}>{t('stickers.noRoom')}</p>
       ) : null}
       {tab === 'ask' ? (

@@ -11,8 +11,11 @@
   width: max(var(--place-w), 44px);
   height: max(var(--place-h), 44px);
   transform: translate(-50%, -50%) rotate(var(--place-rot));
-  /* Over the image and the stickers, under the controls. */
-  z-index: var(--z-float);
+  /*
+   * No z-index: the link is over the image by coming after it and under the interactive stickers
+   * by coming before them in the viewer (a test holds the order), so a poll over a place is still
+   * tappable.
+   */
   background: transparent;
   border-radius: var(--radius-pill);
   -webkit-tap-highlight-color: transparent;

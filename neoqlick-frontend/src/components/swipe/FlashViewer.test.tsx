@@ -2096,6 +2096,92 @@ describe('the Location sticker in the viewer', () => {
     expect(viewed()).toContain('a2');
   });
 
+  const press = (type: string, init: Record<string, unknown> = {}) =>
+    act(async () => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { pointerId: 1, pointerType: 'touch', button: 0, ...init });
+      target()!.dispatchEvent(event);
+    });
+
+  it('holds the Flash from the press, with no focus event (a tap on an iPhone gives none)', async () => {
+    withPlace(cafe);
+    await render([ANA]);
+    await pressOpen();
+    await press('pointerdown');
+    await press('pointerup');
+    // The tap is over, the page is loading: the next Flash must not open and count a view.
+    await wait(10_000);
+    expect(viewed()).toEqual(['a1']);
+  });
+
+  it.each(['pointercancel', 'pointerout'])(
+    'lets the Flash go on when the touch ends with %s, with no visit to follow',
+    async (end) => {
+      withPlace(cafe);
+      await render([person('p', ['p1', 'p2'])]);
+      await pressOpen();
+      await press('pointerdown');
+      await wait(7000);
+      expect(viewed()).toEqual(['p1']);
+      await press(end, end === 'pointerout' ? { relatedTarget: null } : {});
+      await wait(6000);
+      expect(viewed()).toContain('p2');
+    },
+  );
+
+  it('holds nothing for a click that opens elsewhere (ctrl, command, middle button)', async () => {
+    withPlace(cafe);
+    await render([ANA]);
+    await pressOpen();
+    await press('pointerdown', { ctrlKey: true });
+    await press('pointerup', { ctrlKey: true });
+    await press('pointerdown', { button: 1 });
+    await press('pointerup', { button: 1 });
+    await wait(6000);
+    expect(viewed()).toContain('a2');
+  });
+
+  it('puts the link under an interactive sticker drawn over the pill, with no z-index of its own', async () => {
+    openFlashMock.mockImplementation(async (_locale: string, id: string) => ({
+      status: 'showing',
+      opened: {
+        token: `tok-${id}`.padEnd(32, 'x'),
+        ref: `F-${id}`,
+        expiresIn: 60,
+        width: 1080,
+        height: 1920,
+        once: false,
+        myReaction: null,
+        altText: null,
+        place: cafe,
+        stickers: [
+          {
+            id: 'st-q',
+            type: 'QUESTION',
+            prompt: 'Ask me',
+            x: 0.5,
+            y: 0.78,
+            scale: 1,
+            rotation: 0,
+          },
+        ],
+      },
+    }));
+    await render([ANA]);
+    await pressOpen();
+    const sticker = container.querySelector<HTMLElement>('[data-sticker]')!;
+    expect(sticker).not.toBeNull();
+    // Later in the page is above: the sticker is, so a tap on it is the sticker's.
+    expect(
+      target()!.compareDocumentPosition(sticker) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const css = (await import('node:fs')).readFileSync(
+      `${process.cwd()}/src/components/swipe/PlaceTarget.module.css`,
+      'utf8',
+    );
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/z-index/);
+  });
+
   it('stops holding the Flash after 30 s of focus, whatever has the focus', async () => {
     withPlace(cafe);
     await render([ANA]);

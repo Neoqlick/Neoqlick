@@ -108,7 +108,7 @@ function Tile({ src, onPaused, onBroken }: TileProps) {
 /**
  * A place's map: nine tiles at one zoom around it, a marker, no panning and nothing beyond the nine
  * (the API serves those and no others). The Map / Satellite toggle is the one of Cruising, with the
- * same remembered choice; the attribution of the layer on show is text of the page.
+ * same remembered choice; OpenStreetMap's credit is always on the page, with Esri's beside it on the satellite.
  */
 export function PlaceMap({ grid, base, mapToken, satellite, labels, attribution }: PlaceMapProps) {
   // The remembered layer is read from the browser's storage; the server's HTML says Map.
@@ -120,7 +120,22 @@ export function PlaceMap({ grid, base, mapToken, satellite, labels, attribution 
   const onPaused = useCallback(() => setPaused(true), []);
   const onBroken = useCallback(() => setBroken(true), []);
 
-  if (!mapToken) return <p>{labels.noMap}</p>;
+  // The place's name and kind come from OpenStreetMap: its credit is on the page whatever is drawn
+  // (no map, the map, the satellite, which adds Esri's).
+  const credit = (
+    <p className={styles.attribution}>
+      {attribution}
+      {layer === 'satellite' && mapToken ? ` · ${SATELLITE_ATTRIBUTION}` : null}
+    </p>
+  );
+  if (!mapToken) {
+    return (
+      <div className={styles.map}>
+        <p>{labels.noMap}</p>
+        {credit}
+      </div>
+    );
+  }
 
   const apiLayer = layer === 'satellite' ? 'sat' : 'osm';
   return (
@@ -157,6 +172,7 @@ export function PlaceMap({ grid, base, mapToken, satellite, labels, attribution 
               aria-pressed={layer === name}
               onClick={() => {
                 setPaused(false);
+                setBroken(false);
                 writeStoredLayer(name);
                 for (const listener of layerListeners) listener();
               }}
@@ -168,9 +184,7 @@ export function PlaceMap({ grid, base, mapToken, satellite, labels, attribution 
       ) : null}
       {paused ? <output>{labels.satellitePaused}</output> : null}
       {broken ? <output>{labels.tileError}</output> : null}
-      <p className={styles.attribution}>
-        {layer === 'satellite' ? SATELLITE_ATTRIBUTION : attribution}
-      </p>
+      {credit}
     </div>
   );
 }

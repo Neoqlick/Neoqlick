@@ -36,11 +36,24 @@ export function blockedSource(blocked: string | undefined): string | null {
   }
 }
 
+/**
+ * The paths whose last part names a place or a Flash (a page of the location sticker, a Flash's
+ * viewer and its files): only the shape is kept, never the key or the id.
+ */
+const PRIVATE_PATHS: readonly [RegExp, string][] = [
+  [/\/place-tile\/.*$/, '/place-tile/[tile]'],
+  [/\/place\/[^/]*$/, '/place/[key]'],
+  [/\/flash-file\/.*$/, '/flash-file/[file]'],
+  [/\/flash\/[^/]*$/, '/flash/[id]'],
+];
+
 /** A document's path without its query or fragment; null when it isn't a URL. */
 function pathOf(url: string | undefined): string | null {
   if (!url) return null;
   try {
-    return new URL(url).pathname.slice(0, 500);
+    let path = new URL(url).pathname;
+    for (const [pattern, shape] of PRIVATE_PATHS) path = path.replace(pattern, shape);
+    return path.slice(0, 500);
   } catch {
     return null;
   }

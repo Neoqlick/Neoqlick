@@ -274,10 +274,10 @@ describe('the nine tiles of the map', () => {
 
   it('points a tile at the website’s own route and keeps the token out of the path', () => {
     expect(tileSrc('/en/swipe', 'osm', { x: 1, y: 2 }, 'a.b~c')).toBe(
-      '/en/swipe/place-tile/osm/15/1/2.png?t=a.b~c',
+      '/en/swipe/place-tile/osm/15/1/2?t=a.b~c',
     );
     expect(tileSrc('/en', 'sat', { x: 1, y: 2 }, 'a b&c')).toBe(
-      '/en/place-tile/sat/15/1/2.png?t=a%20b%26c',
+      '/en/place-tile/sat/15/1/2?t=a%20b%26c',
     );
   });
 });

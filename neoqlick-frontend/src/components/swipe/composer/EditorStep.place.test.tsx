@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PreparedPhoto } from '@/lib/flash-composer/photo-io';
 
@@ -44,11 +44,18 @@ const getCurrentPosition = vi.fn(
 );
 const photo = { url: 'blob:x', image: {}, size: { width: 1080, height: 1920 } } as PreparedPhoto;
 const T = (name: string) => `FlashComposer.${name}`;
-const spies = { said: [] as string[], escape: { current: null as (() => boolean) | null } };
+const spies = {
+  said: [] as string[],
+  current: [] as readonly FlashElement[],
+  escape: { current: null as (() => boolean) | null },
+};
 let matches: () => Promise<string[] | null> = async () => [];
 
 function Harness({ initial = [] as FlashElement[] }) {
   const elements = useElementHistory();
+  useEffect(() => {
+    spies.current = elements.elements;
+  });
   const seeded = elements.elements.length === 0 && initial.length > 0 && !elements.canUndo;
   if (seeded) queueMicrotask(() => elements.commit(initial));
   return (
@@ -161,6 +168,74 @@ describe('the Location sticker in the editor', () => {
     await openPlace();
     expect(lookups.nearby).not.toHaveBeenCalled();
     expect(state.container.textContent).toContain('place.off');
+  });
+
+  it('keeps the time the list arrived as the token’s start, not the time of the tap', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
+      await show();
+      await openPlace();
+      const arrived = Date.now();
+      vi.setSystemTime(new Date('2027-01-02T10:20:00Z'));
+      await click(pick('Cafe Sol'));
+      const placed = spies.current.find((element) => element.kind === 'place');
+      expect(placed?.kind === 'place' && placed.choice).toEqual({
+        kind: 'token',
+        token: 'tok1',
+        issuedAt: arrived,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('disables the sticker button of a full picture that has no place, and announces the limit', async () => {
+    const full = Array.from({ length: 30 }, (_, at) => ({
+      id: `t${at}`,
+      kind: 'emoji' as const,
+      glyph: '🔥',
+      x: 0.1 + at * 0.02,
+      y: 0.1,
+      scale: 1,
+      rotation: 0,
+    }));
+    await show(full as unknown as FlashElement[]);
+    const add = named(T('editor.addSticker'));
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    await click(add);
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(spies.said.at(-1)).toContain('editor.elementsLimit');
+  });
+
+  it('lets the place of a full picture be replaced', async () => {
+    const emoji = Array.from({ length: 29 }, (_, at) => ({
+      id: `t${at}`,
+      kind: 'emoji' as const,
+      glyph: '🔥',
+      x: 0.1 + at * 0.02,
+      y: 0.1,
+      scale: 1,
+      rotation: 0,
+    }));
+    const placed = {
+      id: 'pl',
+      kind: 'place' as const,
+      choice: { kind: 'label' as const, text: 'Home' },
+      name: 'Home',
+      x: 0.5,
+      y: 0.78,
+      scale: 1,
+      rotation: 0,
+    };
+    await show([...emoji, placed] as unknown as FlashElement[]);
+    const add = named(T('editor.addSticker'));
+    expect(add.getAttribute('aria-disabled')).toBeNull();
+    // Full, with a place: the button goes straight to Location, to put another in its spot.
+    await click(add);
+    await click(pick('Cafe Sol'));
+    expect(names().filter((name) => name?.includes('editor.element.place'))).toHaveLength(1);
+    expect(names().join()).toContain('Cafe Sol');
   });
 
   it('closes on Escape and forgets the position', async () => {

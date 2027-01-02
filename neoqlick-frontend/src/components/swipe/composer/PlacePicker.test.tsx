@@ -109,6 +109,46 @@ describe('the place sheet', () => {
     expect(items()[0]).toContain('Place 9');
   });
 
+  it('gives the moment the list arrived as the token’s start, not the moment of the tap', async () => {
+    vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
+    await open();
+    const arrived = Date.now();
+    vi.setSystemTime(new Date('2027-01-02T10:20:00Z'));
+    await click(state.container.querySelector('ul button')!);
+    expect(calls.onPick).toHaveBeenCalledWith(ITEM(1), arrived);
+  });
+
+  it('has one search in flight at a time, then asks for the newest text only', async () => {
+    const resolvers: Array<(answer: PlacesAnswer) => void> = [];
+    search.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    await open();
+    await type('cafe');
+    await wait(400);
+    await type('cafes');
+    await wait(400);
+    await type('cafes sol');
+    await wait(400);
+    // The first is still away: the others wait, none is sent.
+    expect(search).toHaveBeenCalledTimes(1);
+    await act(async () => resolvers[0]!({ ok: true, items: [ITEM(5)] }));
+    // Now the newest text goes, and the one in between never does.
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls.map((call) => call[0])).toEqual(['cafe', 'cafes sol']);
+    await act(async () => resolvers[1]!({ ok: true, items: [ITEM(6)] }));
+    expect(items()[0]).toContain('Place 6');
+  });
+
+  it('shows that it is looking or searching, in words, while a list loads', async () => {
+    nearby.mockImplementation(() => new Promise(() => {}));
+    await open();
+    expect(state.container.querySelector('output')!.parentElement!.textContent).toContain(
+      'FlashComposer.place.looking',
+    );
+    await type('cafe');
+    expect(state.container.textContent).toContain('FlashComposer.place.searching');
+    expect(state.container.querySelector('.visually-hidden output')).toBeNull();
+  });
+
   it('shows only the answer to the newest question', async () => {
     let first: (answer: PlacesAnswer) => void = () => {};
     search.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
@@ -143,7 +183,8 @@ describe('the place sheet', () => {
       ),
     ).toBe(false);
     await click(state.container.querySelector('ul button')!);
-    expect(calls.onPick).toHaveBeenCalledWith(ITEM(1));
+    // The second argument is when the list arrived: a token lives from then, not from the tap.
+    expect(calls.onPick).toHaveBeenCalledWith(ITEM(1), expect.any(Number));
     await type('  ');
     expect(
       [...state.container.querySelectorAll('button')].some((b) =>

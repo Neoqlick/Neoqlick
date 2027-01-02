@@ -12,7 +12,7 @@ const get = (
   query = `?t=${TOKEN}`,
 ) =>
   GET(new Request(`https://swipe.test/en/place-tile/osm/15/1/2.png${query}`), {
-    params: Promise.resolve({ layer: 'osm', z: '15', x: '16046', y: '12355.png', ...parts }),
+    params: Promise.resolve({ layer: 'osm', z: '15', x: '16046', y: '12355', ...parts }),
   });
 
 beforeEach(() => {
@@ -37,10 +37,10 @@ describe('the place tile route', () => {
       { x: '-1' },
       { x: '1e3' },
       { x: '123456789' },
-      { y: '12355' },
+      { y: '12355.png' },
       { y: '12355.jpg' },
-      { y: '../x.png' },
-      { y: 'x.png' },
+      { y: '../x' },
+      { y: 'x' },
     ]) {
       const res = await get(parts);
       expect(res.status, JSON.stringify(parts)).toBe(404);

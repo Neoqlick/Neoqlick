@@ -401,16 +401,16 @@ describe('the app host: a page gets the policies of its app, never wider', () =>
     }
   });
 
-  it('keeps a place page and its tiles private, unindexed and with no referrer, on both hosts', async () => {
-    for (const [host, path] of [
-      ['swipe.neoqlick.com', '/es/place/N1'],
-      ['swipe.neoqlick.com', '/es/place-tile/osm/15/1/2.png'],
-      [SHELL, '/es/swipe/place/N1'],
-      [SHELL, '/es/swipe/place-tile/osm/15/1/2.png'],
+  it('keeps a place page private and unindexed with the Flash pages’ referrer, and its tiles with none', async () => {
+    for (const [host, path, referrer] of [
+      ['swipe.neoqlick.com', '/es/place/N1', 'strict-origin'],
+      [SHELL, '/es/swipe/place/N1', 'strict-origin'],
+      ['swipe.neoqlick.com', '/es/place-tile/osm/15/1/2', 'no-referrer'],
+      [SHELL, '/es/swipe/place-tile/osm/15/1/2', 'no-referrer'],
     ] as const) {
       const headers = await configHeaders(host, path);
       expect(headers['Cache-Control'], path).toBe('no-store, private');
-      expect(headers['Referrer-Policy'], path).toBe('no-referrer');
+      expect(headers['Referrer-Policy'], path).toBe(referrer);
       expect(headers['X-Robots-Tag'], path).toBe('noindex');
     }
   });

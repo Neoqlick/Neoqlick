@@ -206,7 +206,7 @@ test('a Flash with a place: picked nearby, opened by a match, its page, and nobo
     for (const src of await tiles.evaluateAll((images) =>
       images.map((image) => image.getAttribute('src') ?? ''),
     )) {
-      expect(src).toMatch(/^\/es\/place-tile\/osm\/15\/\d+\/\d+\.png\?t=/);
+      expect(src).toMatch(/^\/es\/place-tile\/osm\/15\/\d+\/\d+\?t=/);
     }
     // The author's circle is there, and opens their Flash.
     const circle = other.getByRole('navigation', { name: 'Flashes aquí' });

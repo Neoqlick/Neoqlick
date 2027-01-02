@@ -97,14 +97,18 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex' },
         ],
       })),
-      // A place's page and its map tiles (Flash's Location sticker): private, never cached or indexed,
-      // and the page leaves no referrer, so the address (a place and a Flash) goes nowhere.
-      ...[
-        '/:locale/swipe/place/:path*',
-        '/:locale/place/:path*',
-        '/:locale/swipe/place-tile/:path*',
-        '/:locale/place-tile/:path*',
-      ].map((source) => ({
+      // A place's page (Flash's Location sticker): private, never cached or indexed, `strict-origin`
+      // like the Flash pages it is reached from, so the address (a place and a Flash) never leaves
+      // the site whole; its map tiles are images of our own route and pass on no referrer at all.
+      ...['/:locale/swipe/place/:path*', '/:locale/place/:path*'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'Referrer-Policy', value: 'strict-origin' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      })),
+      ...['/:locale/swipe/place-tile/:path*', '/:locale/place-tile/:path*'].map((source) => ({
         source,
         headers: [
           { key: 'Cache-Control', value: 'no-store, private' },

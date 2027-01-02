@@ -26,12 +26,12 @@ export async function generateMetadata({
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.place' });
   // A fixed title: the place opened is not for a tab strip or a history. Behind the account and
-  // never indexed; the layout's `rating: adult` stays (this page defines no `other`), and no link
-  // out of the page carries a referrer.
+  // never indexed; the layout's `rating: adult` stays (this page defines no `other`), and the
+  // referrer is `strict-origin` like the Flash pages it is reached from.
   return {
     title: t('title'),
     robots: { index: false, follow: false },
-    referrer: 'no-referrer',
+    referrer: 'strict-origin',
   };
 }
 
@@ -50,15 +50,24 @@ type PageProps = {
 export default async function SwipePlacePage({ params, searchParams }: PageProps) {
   const { locale: raw, key } = await params;
   const locale = resolveCruisingLocale(raw);
-  await requireUser(locale, `/${locale}/swipe/place/${key}`);
-  const status = await getSwipeStatus();
-  const gate = await SwipeGate({ locale, status });
-  if (gate) return gate;
-
   const query = await searchParams;
   const flash = firstParam(query.flash);
   const highlight = firstParam(query.highlight);
   const archive = firstParam(query.archive);
+  // Signing in comes back to this very page: the Flash (and its context) is what the API reads.
+  const comeBack = new URLSearchParams({
+    ...(flash ? { flash } : {}),
+    ...(highlight ? { highlight } : {}),
+    ...(archive ? { archive } : {}),
+  }).toString();
+  await requireUser(
+    locale,
+    `/${locale}/swipe/place/${encodeURIComponent(key)}${comeBack ? `?${comeBack}` : ''}`,
+  );
+  const status = await getSwipeStatus();
+  const gate = await SwipeGate({ locale, status });
+  if (gate) return gate;
+
   // Nothing is asked for a key or a Flash that cannot be one: the same not-found as any other cause.
   if (!PLACE_KEY.test(key) || !flash) notFound();
 

@@ -97,7 +97,6 @@ export const isBaked = (element: FlashElement): element is BakedElement =>
   element.kind === 'place';
 export const placeOf = (elements: readonly FlashElement[]): PlaceElement | undefined =>
   elements.find((element): element is PlaceElement => element.kind === 'place');
-export const isSticker = (element: FlashElement): element is StickerElement => !isBaked(element);
 export const isAsking = (element: FlashElement): element is AskingElement =>
   element.kind === 'poll' || element.kind === 'question' || element.kind === 'slider';
 /** The elements the overlay draws. */

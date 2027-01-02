@@ -99,8 +99,10 @@ export const PLACE_QUERY_MAX = 100;
 export const PLACE_LABEL_MAX = 40;
 /** The search is sent this long after the last key. */
 export const SEARCH_PAUSE_MS = 400;
-/** The browser gets this long to give a position. */
+/** The sheet says "looking" this long, then says the position is off (an answer may still come). */
 export const POSITION_TIMEOUT_MS = 8000;
+/** The browser gets this long to give a position: it may count the time spent on its prompt. */
+export const POSITION_WAIT_MS = 120_000;
 /** A token lives 30 minutes; the composer stops sending one a minute before. */
 export const TOKEN_FRESH_MS = 29 * 60 * 1000;
 
@@ -300,12 +302,16 @@ export function placeGrid(lat: number, lon: number, zoom = PLACE_ZOOM): PlaceGri
 
 export type TileLayerName = 'osm' | 'sat';
 
-/** The address of one tile through the website's own route; the token is the page's, in the query. */
+/**
+ * The address of one tile through the website's own route; the token is the page's, in the query.
+ * No `.png`: the proxy's matcher leaves out every path with a dot, so on an app's own host such an
+ * address would never be rewritten to its folder (the route adds `.png` towards the API).
+ */
 export function tileSrc(
   base: string,
   layer: TileLayerName,
   tile: { x: number; y: number },
   token: string,
 ): string {
-  return `${base}/place-tile/${layer}/${PLACE_ZOOM}/${tile.x}/${tile.y}.png?t=${encodeURIComponent(token)}`;
+  return `${base}/place-tile/${layer}/${PLACE_ZOOM}/${tile.x}/${tile.y}?t=${encodeURIComponent(token)}`;
 }

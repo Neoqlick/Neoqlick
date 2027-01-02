@@ -30,7 +30,8 @@ export type PlacesAnswer =
 type PlacePickerProps = {
   position: PlacePosition;
   lookups: PlaceLookups;
-  onPick: (item: PlaceItem) => void;
+  /** `issuedAt`: when the list the result is in arrived, which is when its token began to live. */
+  onPick: (item: PlaceItem, issuedAt: number) => void;
   onLabel: (text: string) => void;
   onClose: () => void;
 };
@@ -38,7 +39,7 @@ type PlacePickerProps = {
 type List =
   | { state: 'idle' }
   | { state: 'loading' }
-  | { state: 'done'; items: PlaceItem[] }
+  | { state: 'done'; items: PlaceItem[]; issuedAt: number }
   | { state: 'failed' };
 
 /**
@@ -51,7 +52,8 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
   const t = useTranslations('FlashComposer');
   const tp = useTranslations('FlashComposer.place');
   const [text, setText] = useState('');
-  // What each lookup came to, with the question it answered: a list for an older question is not shown.
+  // What each lookup came to, with the question it answered and when it came (a result's token
+  // lives from then): a list for an older question is not shown.
   const [nearbyNow, setNearbyNow] = useState<{ at: string; list: List } | null>(null);
   const [foundNow, setFoundNow] = useState<{ at: string; list: List } | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -76,7 +78,9 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
         if (run.signal.aborted) return;
         setNearbyNow({
           at: nearbyAt,
-          list: answer.ok ? { state: 'done', items: answer.items } : { state: 'failed' },
+          list: answer.ok
+            ? { state: 'done', items: answer.items, issuedAt: Date.now() }
+            : { state: 'failed' },
         });
       },
       () => {
@@ -86,30 +90,52 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
     return () => run.abort();
   }, [lat, lon, nearbyAt, lookups]);
 
-  // The search: after a pause, and only the newest answer counts.
+  // The search: after a pause, one lookup at a time, and when it is back the newest text is asked
+  // (the ones typed meanwhile are skipped): the server's search service takes one request a second.
   const asking = searchBody(text, bias)?.q ?? null;
+  const wanted = useRef<string | null>(null);
+  const inFlight = useRef(false);
+  const open = useRef(true);
+  const biasRef = useRef(bias);
+  const lookupsRef = useRef(lookups);
   useEffect(() => {
-    if (asking === null) return undefined;
-    const run = new AbortController();
-    const timer = setTimeout(() => {
-      lookups.search(asking, lat !== undefined && lon !== undefined ? { lat, lon } : null).then(
-        (answer) => {
-          if (run.signal.aborted) return;
-          setFoundNow({
-            at: asking,
-            list: answer.ok ? { state: 'done', items: answer.items } : { state: 'failed' },
-          });
-        },
-        () => {
-          if (!run.signal.aborted) setFoundNow({ at: asking, list: { state: 'failed' } });
-        },
-      );
-    }, SEARCH_PAUSE_MS);
+    biasRef.current = bias;
+    lookupsRef.current = lookups;
+  });
+  useEffect(() => {
+    open.current = true;
     return () => {
-      run.abort();
-      clearTimeout(timer);
+      open.current = false;
     };
-  }, [asking, lat, lon, lookups]);
+  }, []);
+  useEffect(() => {
+    wanted.current = asking;
+    if (asking === null) return undefined;
+    const send = () => {
+      const q = wanted.current;
+      if (q === null || inFlight.current) return;
+      inFlight.current = true;
+      const done = (list: List) => {
+        inFlight.current = false;
+        if (!open.current) return;
+        setFoundNow({ at: q, list });
+        // Typed while it was away: the newest text goes now, no other.
+        if (wanted.current !== null && wanted.current !== q) send();
+      };
+      const near = biasRef.current;
+      lookupsRef.current.search(q, near).then(
+        (answer) =>
+          done(
+            answer.ok
+              ? { state: 'done', items: answer.items, issuedAt: Date.now() }
+              : { state: 'failed' },
+          ),
+        () => done({ state: 'failed' }),
+      );
+    };
+    const timer = setTimeout(send, SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [asking]);
 
   // Until the answer to the current question is in, the list is loading (or, with nothing asked, idle).
   const nearby: List =
@@ -155,13 +181,12 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
           onChange={(event) => setText(cleanPlaceText(event.target.value, PLACE_QUERY_MAX))}
         />
       </div>
+      <output className={place.status}>{position.phase === 'off' ? tp('off') : null}</output>
       <output className={place.status}>
-        {position.phase === 'asking' ? tp('looking') : null}
-        {position.phase === 'off' ? tp('off') : null}
+        {position.phase === 'asking' || shown.state === 'loading'
+          ? tp(searching ? 'searching' : 'looking')
+          : null}
       </output>
-      {shown.state === 'loading' ? (
-        <output className="visually-hidden">{tp('looking')}</output>
-      ) : null}
       {shown.state === 'failed' ? <p role="alert">{tp('unavailable')}</p> : null}
       {shown.state === 'done' && shown.items.length === 0 && (searching || ready) ? (
         <p>{tp('empty')}</p>
@@ -176,7 +201,11 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
               const small = [kind, item.area].filter(Boolean).join(' · ');
               return (
                 <li key={item.token}>
-                  <button type="button" className={place.item} onClick={() => onPick(item)}>
+                  <button
+                    type="button"
+                    className={place.item}
+                    onClick={() => onPick(item, shown.issuedAt)}
+                  >
                     <span className={place.name} dir="auto">
                       {item.name}
                     </span>
@@ -194,7 +223,13 @@ export function PlacePicker({ position, lookups, onPick, onLabel, onClose }: Pla
       ) : null}
       {label ? (
         <div>
-          <Button variant="secondary" size="sm" onDark onClick={() => onLabel(label)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onDark
+            className={place.label}
+            onClick={() => onLabel(label)}
+          >
             {tp('useLabel', { text: Array.from(label).slice(0, PLACE_LABEL_MAX).join('') })}
           </Button>
         </div>

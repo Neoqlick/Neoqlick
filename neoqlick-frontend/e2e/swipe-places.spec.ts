@@ -12,16 +12,13 @@ test('a place page and its tiles are private: no session gets nothing of them', 
   baseURL,
 }) => {
   const base = neoqlickUrl('swipe', baseURL);
-  const tile = await request.get(
-    `${base}/en/place-tile/osm/15/16046/12355.png?t=${'a'.repeat(24)}`,
-    {
-      maxRedirects: 0,
-    },
-  );
-  expect([401, 404]).toContain(tile.status());
+  const tile = await request.get(`${base}/en/place-tile/osm/15/16046/12355?t=${'a'.repeat(24)}`, {
+    maxRedirects: 0,
+  });
+  // Signed out: the sign-in (the proxy saw the tile, so it is a folder of Swipe), never an image.
+  expect([307, 308]).toContain(tile.status());
+  expect(tile.headers()['location'] ?? '').toMatch(/login/);
   expect(tile.headers()['content-type'] ?? '').not.toMatch(/^image\//);
-  expect(tile.headers()['cache-control']).toContain('no-store');
-  expect(tile.headers()['x-robots-tag']).toContain('noindex');
 
   const page = await request.get(`${base}/en/place/N123?flash=x`, { maxRedirects: 0 });
   // Signed out: the sign-in (a redirect), never the place.

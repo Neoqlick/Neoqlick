@@ -80,6 +80,25 @@ describe('Swipe privacy text about Live broadcasts', () => {
     }
   });
 
+  it('says in the place bullet, in every language, that the opened place page is in the logs for 14 days', () => {
+    const logged: Record<string, RegExp> = {
+      en: /place's page, the server's logs keep the address of the page and your IP address for 14 days/,
+      es: /registros del servidor guardan la dirección de la página y tu IP durante 14 días/,
+      fr: /journaux du serveur conservent l’adresse de la page et ton IP pendant 14 jours/,
+      de: /Server-Protokolle die Adresse der Seite und deine IP-Adresse 14 Tage/,
+      it: /log del server conservano l’indirizzo della pagina e il tuo IP per 14 giorni/,
+      pt: /registos do servidor guardam o endereço da página e o teu IP durante 14 dias/,
+      'pt-br': /logs do servidor guardam o endereço da página e o seu IP por 14 dias/,
+    };
+    for (const [locale, clause] of Object.entries(logged)) {
+      const markdown = swipeLegalDocument('swipe-privacy', OWNER, locale as never).markdown;
+      const bullet = markdown
+        .split('\n')
+        .find((line) => line.includes('Photon') && line.includes('100 m'));
+      expect(bullet, locale).toMatch(clause);
+    }
+  });
+
   it('says the team can see the archive if it is reported, and that Photon gets what you type', () => {
     const en = swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown;
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;

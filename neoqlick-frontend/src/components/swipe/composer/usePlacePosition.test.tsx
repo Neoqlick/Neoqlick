@@ -55,7 +55,7 @@ describe('the position of the Location sticker', () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     expect(getCurrentPosition.mock.calls[0]![2]).toEqual({
       enableHighAccuracy: false,
-      timeout: 8000,
+      timeout: 120_000,
       maximumAge: 0,
     });
     expect(phase()).toBe('asking');
@@ -78,14 +78,25 @@ describe('the position of the Location sticker', () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
-  it('ends as off when the browser never answers, and ignores an answer that comes late', async () => {
+  it('says off when the browser is slow, and still takes a position that comes while the sheet is open', async () => {
     await ask();
     await act(async () => {
       vi.advanceTimersByTime(8500);
     });
     expect(phase()).toBe('off');
+    // The person was reading the permission prompt: the answer comes late and is welcome.
+    await act(async () => succeed({ coords: { latitude: 40.41683, longitude: -3.70379 } }));
+    expect(api.state).toEqual({ phase: 'ready', position: { lat: 40.417, lon: -3.704 } });
+  });
+
+  it('ignores an answer that comes after the sheet was closed', async () => {
+    await ask();
+    await act(async () => {
+      vi.advanceTimersByTime(8500);
+    });
+    await act(async () => api.reset());
     await act(async () => succeed({ coords: { latitude: 1.2345, longitude: 2.3456 } }));
-    expect(phase()).toBe('off');
+    expect(phase()).toBe('idle');
   });
 
   it('is off, and asks nothing, where the browser has no geolocation or the page is not secure', async () => {

@@ -342,13 +342,15 @@ export function EditorStep({
   }
 
   const position = usePlacePosition();
+  const placeBlocked: 'room' | null = !placeOf(elements) && addingStopped ? 'room' : null;
 
   /** The tap on Location: the one place the position is asked, and the sheet opens at once. */
   function openPlace() {
-    if (!placeOf(elements) && addBlock(elements, 'place')) {
+    // A full picture still lets the place on it be replaced: it is one element for one.
+    if (elements.length >= MAX_ELEMENTS && !placeOf(elements)) {
       return announce(t('editor.elementsLimit', { max: MAX_ELEMENTS }));
     }
-    if (addingStopped) return announce(t('stickers.noRoom'));
+    if (placeBlocked === 'room') return announce(t('stickers.noRoom'));
     position.ask();
     setPanel('place');
   }
@@ -742,11 +744,14 @@ export function EditorStep({
               onDark
               iconOnly
               aria-label={t('editor.addSticker')}
-              aria-disabled={elements.length >= MAX_ELEMENTS || undefined}
+              aria-disabled={(elements.length >= MAX_ELEMENTS && !placeOf(elements)) || undefined}
               onClick={() => {
                 // The tray opens whenever one more element fits: a poll, a question, a slider and a
                 // mention draw nothing into the overlay, so they do not need its room or a canvas.
                 if (elements.length >= MAX_ELEMENTS) {
+                  // Full, but with a place on the photo: the one thing that still fits is another
+                  // place in its spot, so the button goes straight to Location.
+                  if (placeOf(elements)) return openPlace();
                   return announce(t('editor.elementsLimit', { max: MAX_ELEMENTS }));
                 }
                 openPanel('stickers');
@@ -821,6 +826,7 @@ export function EditorStep({
             mention: addBlock(elements, 'mention') === 'mentions' ? 'mentions' : undefined,
           }}
           bakedStopped={addingStopped}
+          placeBlocked={placeBlocked}
           onClose={closePanel}
         />
       ) : null}
@@ -845,8 +851,8 @@ export function EditorStep({
         <PlacePicker
           position={position.state}
           lookups={places}
-          onPick={(item) =>
-            addPlace({ kind: 'token', token: item.token, issuedAt: Date.now() }, item.name)
+          onPick={(item, issuedAt) =>
+            addPlace({ kind: 'token', token: item.token, issuedAt }, item.name)
           }
           onLabel={(text) => addPlace({ kind: 'label', text }, text)}
           onClose={closePanel}

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import proxy from './proxy';
+import { tileSrc } from './lib/swipe-places';
 
 /** A browser's navigation to `path` on `host`, with its own Accept-Language. */
 function visit(host: string, path: string, language = 'en') {
@@ -450,6 +451,16 @@ describe("proxy: a member's profile is at <app host>/<username>", () => {
     }
   });
 
+  it('rewrites a place tile on swipe.neoqlick.com to its folder, and asks a signed-out visitor to sign in', async () => {
+    const tile = tileSrc('/en', 'osm', { x: 16046, y: 12355 }, 'a'.repeat(24));
+    const response = await visit('swipe.neoqlick.com', tile);
+    // The return address is the rewritten one: the proxy saw the tile, as a folder of Swipe.
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toContain(
+      encodeURIComponent('/en/swipe/place-tile/osm/15/16046/12355'),
+    );
+  });
+
   it('does not loop, and the matcher lets names through', async () => {
     const target = new URL((await visitAs('/en/members/pepe_88')).headers.get('location')!);
     const served = await visitAs(target.pathname);
@@ -468,6 +479,11 @@ describe("proxy: a member's profile is at <app host>/<username>", () => {
       '/es/swipe/api/flash',
     ];
     for (const path of out) expect(matcher.test(path), path).toBe(false);
+    // A place's tiles, as the page writes them: rewritten to their folder on an app's own host. A path
+    // with a dot never reaches the proxy, so a `.png` there is a 404 on swipe.neoqlick.com.
+    const tile = tileSrc('/en', 'osm', { x: 16046, y: 12355 }, 'a'.repeat(24)).split('?')[0]!;
+    expect(matcher.test(tile), tile).toBe(true);
+    expect(matcher.test(`${tile}.png`), `${tile}.png`).toBe(false);
     // Only that exact path: its neighbours still pass through the proxy.
     for (const path of [
       '/es/swipe/api/flash/x',

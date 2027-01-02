@@ -106,9 +106,15 @@ describe('the place page (/swipe/place/[key])', () => {
     expect(out).toContain('href="/en/swipe/flash/F1"');
   });
 
-  it('asks to sign in with a way back to this very page', async () => {
+  it('asks to sign in with a way back to this very page, Flash and context kept', async () => {
     await render();
-    expect(state.calls).toEqual(['/en/swipe/place/N123']);
+    await render({ flash: 'F1', highlight: 'H 1' });
+    await render({ flash: 'F1', archive: '1' });
+    expect(state.calls).toEqual([
+      '/en/swipe/place/N123?flash=F1',
+      '/en/swipe/place/N123?flash=F1&highlight=H+1',
+      '/en/swipe/place/N123?flash=F1&archive=1',
+    ]);
   });
 
   it('names no kind it has no word for', async () => {
@@ -144,12 +150,12 @@ describe('the place page (/swipe/place/[key])', () => {
     expect(getPlacePage).not.toHaveBeenCalled();
   });
 
-  it('is never indexed, has a fixed title, sends no referrer and keeps the layout’s rating', async () => {
+  it('is never indexed, has a fixed title, keeps the Flash pages’ referrer policy and keeps the layout’s rating', async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ locale: 'en' }) });
     expect(meta).toMatchObject({
       title: 'Swipe.place.title',
       robots: { index: false, follow: false },
-      referrer: 'no-referrer',
+      referrer: 'strict-origin',
     });
     expect(meta).not.toHaveProperty('other');
     expect(meta).not.toHaveProperty('alternates');

@@ -5520,6 +5520,7 @@
       "nearby": "Near you",
       "results": "Results",
       "looking": "Looking for places near you…",
+      "searching": "Searching…",
       "off": "Your location is off. You can still search.",
       "empty": "Nothing found. Try another name, or use a label.",
       "unavailable": "Places aren’t available right now. You can still use a label.",

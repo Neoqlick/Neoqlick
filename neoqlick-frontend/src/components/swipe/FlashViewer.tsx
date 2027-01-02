@@ -136,6 +136,9 @@ type ViewersState = {
   refreshFailed: boolean;
 };
 
+/** A press, a focus or a tap on the place link holds the Flash this long at most. */
+const PLACE_HOLD_MS = 30_000;
+
 type Note = { id: string; feedback: string | null; error: string | null; sent: boolean };
 
 function noteOf(id: string, patch: Partial<Omit<Note, 'id'>>): Note {
@@ -148,9 +151,6 @@ function noteOf(id: string, patch: Partial<Omit<Note, 'id'>>): Note {
  * this component feeds it the clock, the pointer, the keys and the server's answers, and fetches
  * only what the machine asks for (`request`): the Flash that is on screen, never the next.
  */
-/** The keyboard focus on a place link holds the Flash this long at most. */
-const PLACE_HOLD_MS = 30_000;
-
 export function FlashViewer(props: FlashViewerProps) {
   if (props.people.length === 0) return <Gone backHref={props.backHref} />;
   return <Stage {...props} />;
@@ -226,7 +226,8 @@ function Stage({
   const [stickerHold, setStickerHold] = useState(false);
   // The Location sticker of each opened Flash, by Flash id (the tray's; the other sequences carry it).
   const [placesBy, setPlacesBy] = useState<Record<string, FlashPlace | null>>({});
-  // The link over the sticker has the keyboard focus: the Flash waits, like for a sticker.
+  // The link over the sticker is pressed, focused or was just tapped (the page is loading): the
+  // Flash waits, like for a sticker, for 30 s at most.
   const [placeFocus, setPlaceFocus] = useState(false);
   // What was answered on each Flash's stickers, by Flash id and sticker id: going on and coming
   // back (Back, or the next one and back) shows the outcome, with its Withdraw, not a blank sticker.
@@ -620,7 +621,7 @@ function Stage({
   }, []);
 
   // A sheet, the menu or the reply box in use stops the timer.
-  // A focus left on the place link never holds the Flash for ever: it goes on after a while.
+  // A hold left on the place link never holds the Flash for ever: it goes on after a while.
   useEffect(() => {
     if (!placeFocus) return undefined;
     const timer = setTimeout(() => setPlaceFocus(false), PLACE_HOLD_MS);
@@ -1092,25 +1093,9 @@ function Stage({
             />
           ) : null}
 
-          {/* The stickers exist only for a Flash this viewer opened (its view sent them): the
-              author's own route, a Destacado and the archive send none. */}
-          {state.phase === 'playing' && currentUrl && flash && !person?.mine && !source ? (
-            <FlashStickers
-              key={flash.id}
-              flashId={flash.id}
-              stickers={stickersBy[flash.id] ?? []}
-              authorName={authorName}
-              chatHref={(matchId) => `${base}/matches/${encodeURIComponent(matchId)}`}
-              onHold={setStickerHold}
-              outcomes={outcomes[flash.id] ?? NO_OUTCOMES}
-              onOutcome={keepOutcome}
-              onGone={() => dispatch({ t: 'gone', id: flash.id })}
-              announce={setStatus}
-            />
-          ) : null}
-
           {/* The Location sticker: an invisible link over its box (the pill is in the picture). It
-              is there once the picture is, never under a sheet, and a label has none. */}
+              is there once the picture is, never under a sheet, and a label has none. It comes
+              before the interactive stickers, so one drawn over the pill is above it. */}
           {state.phase === 'playing' && currentUrl && flash && panel === 'none' && shownPlace ? (
             <PlaceTarget
               key={flash.id}
@@ -1128,7 +1113,24 @@ function Stage({
                     ? { kind: 'archive', flashId: flash.id }
                     : { kind: 'live', flashId: flash.id },
               )}
-              onFocusChange={setPlaceFocus}
+              onHold={setPlaceFocus}
+            />
+          ) : null}
+
+          {/* The stickers exist only for a Flash this viewer opened (its view sent them): the
+              author's own route, a Destacado and the archive send none. */}
+          {state.phase === 'playing' && currentUrl && flash && !person?.mine && !source ? (
+            <FlashStickers
+              key={flash.id}
+              flashId={flash.id}
+              stickers={stickersBy[flash.id] ?? []}
+              authorName={authorName}
+              chatHref={(matchId) => `${base}/matches/${encodeURIComponent(matchId)}`}
+              onHold={setStickerHold}
+              outcomes={outcomes[flash.id] ?? NO_OUTCOMES}
+              onOutcome={keepOutcome}
+              onGone={() => dispatch({ t: 'gone', id: flash.id })}
+              announce={setStatus}
             />
           ) : null}
 
