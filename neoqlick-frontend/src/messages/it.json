@@ -1431,7 +1431,8 @@
       "undoError": "Non si può più annullare.",
       "love": "Adoro",
       "lovesYou": "Ti adora",
-      "reveal": "Mostra la foto"
+      "reveal": "Mostra la foto",
+      "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova."
     },
     "report": {
       "title": "Perché la segnali?",
@@ -1681,7 +1682,8 @@
       "replaceGone": "Quella foto non c’è più. Ricarica la pagina.",
       "replaceChanged": "Quella foto nel frattempo è cambiata. Ricarica la pagina per vederla com’è ora.",
       "chooseButton": "Scegli una foto",
-      "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova."
+      "waitAMinute": "Troppi tentativi. Aspetta un minuto e riprova.",
+      "busy": "Le foto sono occupate per un momento. Riprova tra qualche secondo."
     },
     "matches": {
       "title": "Match",
@@ -1982,7 +1984,11 @@
         "more": "Vedi altro",
         "moreLabel": "Vedi altre persone dell’elenco",
         "loadError": "Non siamo riusciti a caricare l’elenco. Ricarica la pagina tra un momento.",
-        "cancel": "Annulla"
+        "cancel": "Annulla",
+        "show": "Vedi chi lo ha aperto",
+        "showLabel": "Vedi chi ha aperto questo Flash",
+        "hide": "Nascondi l’elenco",
+        "hideLabel": "Nascondi l’elenco delle persone"
       },
       "tray": {
         "label": "Flash",
@@ -2439,7 +2445,8 @@
         "load": "Non siamo riusciti a caricare le tue raccolte in evidenza.",
         "picture": "Non siamo riusciti a caricare l’immagine."
       },
-      "noneTitle": "Ancora nessuna raccolta in evidenza"
+      "noneTitle": "Ancora nessuna raccolta in evidenza",
+      "createdPartly": "{title} è stato creato con una parte dei Flash. Aggiungi il resto a quello."
     },
     "archive": {
       "title": "Archivio",

@@ -149,6 +149,14 @@ describe("PersonPage: a person's address", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Swipe.deck.voteError');
   });
 
+  it('says to wait a minute on a throttled vote, and stays on the person', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false, throttled: true });
+    await render(base());
+    await click(button('Swipe.deck.love'));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Swipe.deck.waitAMinute');
+  });
+
   it('goes on quietly when the vote did not count or the person is gone', async () => {
     voteAction.mockResolvedValueOnce({ ok: true, match: null, recorded: false });
     await render(base());

@@ -1431,7 +1431,8 @@
       "undoError": "Já não é possível anular.",
       "love": "Adoro",
       "lovesYou": "Adora-te",
-      "reveal": "Mostrar foto"
+      "reveal": "Mostrar foto",
+      "waitAMinute": "Demasiadas tentativas. Espera um minuto e tenta novamente."
     },
     "report": {
       "title": "Porque estás a denunciar?",
@@ -1681,7 +1682,8 @@
       "replaceGone": "Essa foto já não existe. Recarrega a página.",
       "replaceChanged": "Essa foto mudou entretanto. Recarrega a página para a veres como está agora.",
       "chooseButton": "Escolher foto",
-      "waitAMinute": "Demasiadas tentativas. Espera um minuto e tenta novamente."
+      "waitAMinute": "Demasiadas tentativas. Espera um minuto e tenta novamente.",
+      "busy": "As fotos estão ocupadas por um momento. Tenta novamente dentro de alguns segundos."
     },
     "matches": {
       "title": "Matches",
@@ -1982,7 +1984,11 @@
         "more": "Ver mais",
         "moreLabel": "Ver mais pessoas da lista",
         "loadError": "Não foi possível carregar a lista. Recarrega a página daqui a pouco.",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "show": "Ver quem o abriu",
+        "showLabel": "Ver quem abriu este Flash",
+        "hide": "Ocultar a lista",
+        "hideLabel": "Ocultar a lista de pessoas"
       },
       "tray": {
         "label": "Flashes",
@@ -2439,7 +2445,8 @@
         "load": "Não foi possível carregar os teus Destaques.",
         "picture": "Não foi possível carregar a imagem."
       },
-      "noneTitle": "Ainda não tens Destaques"
+      "noneTitle": "Ainda não tens Destaques",
+      "createdPartly": "{title} foi criado com uma parte dos Flashes. Adiciona o resto a esse."
     },
     "archive": {
       "title": "Arquivo",

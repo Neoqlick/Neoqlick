@@ -1431,7 +1431,8 @@
       "undoError": "Cela ne peut plus être annulé.",
       "love": "J’adore",
       "lovesYou": "Un j’adore pour toi",
-      "reveal": "Afficher la photo"
+      "reveal": "Afficher la photo",
+      "waitAMinute": "Trop de tentatives. Attends une minute et réessaie."
     },
     "report": {
       "title": "Pourquoi le signales-tu ?",
@@ -1681,7 +1682,8 @@
       "replaceGone": "Cette photo n’est plus là. Recharge la page.",
       "replaceChanged": "Cette photo a changé entre-temps. Recharge la page pour la voir telle qu’elle est maintenant.",
       "chooseButton": "Choisir une photo",
-      "waitAMinute": "Trop de tentatives. Attends une minute et réessaie."
+      "waitAMinute": "Trop de tentatives. Attends une minute et réessaie.",
+      "busy": "Les photos sont occupées un instant. Réessaie dans quelques secondes."
     },
     "matches": {
       "title": "Matchs",
@@ -1982,7 +1984,11 @@
         "more": "Voir plus",
         "moreLabel": "Voir plus de personnes dans la liste",
         "loadError": "Nous n’avons pas pu charger la liste. Recharge la page dans un instant.",
-        "cancel": "Annuler"
+        "cancel": "Annuler",
+        "show": "Voir qui l’a ouvert",
+        "showLabel": "Voir qui a ouvert ce Flash",
+        "hide": "Masquer la liste",
+        "hideLabel": "Masquer la liste des personnes"
       },
       "tray": {
         "label": "Flashes",
@@ -2439,7 +2445,8 @@
         "load": "Nous n’avons pas pu charger tes sélections à la une.",
         "picture": "Nous n’avons pas pu charger l’image."
       },
-      "noneTitle": "Pas encore de sélection à la une"
+      "noneTitle": "Pas encore de sélection à la une",
+      "createdPartly": "{title} a été créé avec une partie des Flashes. Ajoute le reste à celui-ci."
     },
     "archive": {
       "title": "Archive",

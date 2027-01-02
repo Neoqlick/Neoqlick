@@ -593,6 +593,23 @@ describe('Flash: opening and serving (e2e)', () => {
       expect(statuses[120]).toBe(429);
     });
 
+    it('lets a person vote 120 times a minute, with no count by the hour', async () => {
+      const viewer = await h.member({ terms: 'old' });
+      const statuses: number[] = [];
+      const resets: number[] = [];
+      for (let i = 0; i < 121; i += 1) {
+        const answer = await request(h.app.getHttpServer())
+          .post('/v1/swipe/votes')
+          .set(viewer.auth)
+          .send({ photoId: randomUUID(), like: false });
+        statuses.push(answer.status);
+        resets.push(Number(answer.headers['x-ratelimit-reset']));
+      }
+      expect(statuses.slice(0, 120)).not.toContain(429);
+      expect(resets[0]).toBeLessThanOrEqual(60);
+      expect(statuses[120]).toBe(429);
+    });
+
     it('limits the closed view to 60 a minute and the file to 120', async () => {
       const viewer = await h.member();
       const id = randomUUID();

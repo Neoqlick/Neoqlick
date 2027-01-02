@@ -82,7 +82,7 @@ export type Phase =
   | 'playing'
   /** The file or the view failed (not a 404, not a 429): a retry. */
   | 'error'
-  /** The 60-an-hour limit: the sequence stops. */
+  /** The throttle of a minute (a 429): the sequence stops until a retry. */
   | 'limit'
   /** Nothing left: the viewer goes back to the deck. */
   | 'end';

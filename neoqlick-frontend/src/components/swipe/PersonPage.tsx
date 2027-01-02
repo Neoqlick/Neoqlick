@@ -21,7 +21,6 @@ type PersonPageProps = {
   base: string;
   /** Photos start blurred until revealed (the viewer's setting). */
   blur: boolean;
-  /** "Love" left today. */
   voteAction: (photoId: string, like: boolean, superLike?: boolean) => Promise<VoteResult>;
   reportAction: (input: {
     photoId?: string;
@@ -66,7 +65,7 @@ export function PersonPage({
       const result = await voteAction(photo.id, like, superLike);
       const outcome = voteOutcome(result);
       if (outcome === 'failed') {
-        setError(t('voteError'));
+        setError(t(!result.ok && result.throttled ? 'waitAMinute' : 'voteError'));
         return;
       }
       // The deck goes on with the next person; a match is talked to.

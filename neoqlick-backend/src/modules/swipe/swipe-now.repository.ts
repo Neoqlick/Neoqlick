@@ -372,12 +372,12 @@ export class SwipeNowRepository {
   /** The first LIVE public photo of each of these people, by owner (a person without one is absent). */
   async photosOf(userIds: string[]): Promise<Map<string, string>> {
     if (userIds.length === 0) return new Map();
-    const rows = await this.prisma.swipePhoto.findMany({
-      where: { ownerId: { in: userIds }, status: 'LIVE', inAlbum: false },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      distinct: ['ownerId'],
-      select: { id: true, ownerId: true },
-    });
+    // One row per person, never every photo (Prisma's `distinct` reads them all).
+    const rows = await this.prisma.$queryRaw<{ id: string; ownerId: string }[]>`
+      SELECT DISTINCT ON (owner_id) id, owner_id AS "ownerId"
+      FROM swipe_photos
+      WHERE owner_id = ANY(${userIds}::uuid[]) AND status = 'LIVE' AND in_album = false
+      ORDER BY owner_id, created_at ASC, id ASC`;
     return new Map(rows.map((row) => [row.ownerId, row.id]));
   }
 

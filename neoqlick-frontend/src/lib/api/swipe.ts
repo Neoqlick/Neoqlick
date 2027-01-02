@@ -101,8 +101,6 @@ export type MyPhoto = {
   createdAt: string;
 };
 
-/** Photos a person can keep in their private album, on top of the 10 public ones. */
-
 /** A photo of a match's private album. */
 export type SwipeAlbumPhoto = { id: string; ref: string; width: number; height: number };
 

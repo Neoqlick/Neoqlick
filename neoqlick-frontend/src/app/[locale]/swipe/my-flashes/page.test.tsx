@@ -202,16 +202,13 @@ describe('the page when Flash is on for the person', () => {
     expect(html).not.toContain('data-testid="mine"');
   });
 
-  it('reads the list of the live ones only, and gives the nearest end', async () => {
+  it('reads no list until one is opened, and gives the nearest end', async () => {
     state.mine = [
       flash(ID_A, 'LIVE'),
       flash('b2', 'HIDDEN'),
       flash('c3', 'EXPIRED', past),
       flash('d4', 'LIVE', past),
     ];
-    state.viewers = {
-      [ID_A]: { items: [{ ref: 'r', nickname: 'x', reaction: null }], total: 1, pages: 1 },
-    };
     const mine = mineOf(await render());
     expect(mine.flashes.map((one) => [one.id, one.live])).toEqual([
       [ID_A, true],
@@ -219,14 +216,42 @@ describe('the page when Flash is on for the person', () => {
       ['c3', false],
       ['d4', false],
     ]);
-    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([`viewers ${ID_A} 1`]);
-    expect(mine.flashes[0]!.viewers).toEqual({
-      items: [{ ref: 'r', nickname: 'x', reaction: null }],
-      total: 1,
-      pages: 1,
-    });
-    expect(mine.flashes[1]!.viewers).toBeNull();
+    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([]);
+    expect(mine.flashes.every((one) => one.viewers === null)).toBe(true);
     expect(mine.endsAt).toBe(Date.parse(soon));
+  });
+
+  it('reads the list of the opened live Flash only, and never that of an ended one', async () => {
+    state.mine = [flash(ID_A, 'LIVE'), flash('d4', 'LIVE', past)];
+    state.viewers = {
+      [ID_A]: { items: [{ ref: 'r', nickname: 'x', reaction: null }], total: 1, pages: 1 },
+    };
+    const mine = mineOf(await render({ more: ID_A }));
+    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([`viewers ${ID_A} 1`]);
+    expect(mine.flashes[0]).toMatchObject({ open: true, viewers: { total: 1 } });
+    expect(mine.flashes[1]).toMatchObject({ open: false, viewers: null });
+    state.calls = [];
+    await render({ more: 'd4' });
+    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([]);
+  });
+
+  it('with 40 live Flashes makes one read of the list of Flashes and at most one of a list, however often it is shown', async () => {
+    const many = Array.from({ length: 40 }, (_, i) => {
+      const id = `${String(i).padStart(8, '0')}-3a4d-4e6f-8a9b-0c1d2e3f4a5b`;
+      return flash(id, 'LIVE');
+    });
+    state.mine = many;
+    state.viewers = Object.fromEntries(
+      many.map((one) => [one.id, { items: [], total: 0, pages: 1 }]),
+    );
+    for (let i = 0; i < 4; i += 1) await render();
+    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([]);
+    expect(state.calls.filter((call) => call === 'mine')).toHaveLength(4);
+    state.calls = [];
+    await render({ more: many[7]!.id });
+    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([
+      `viewers ${many[7]!.id} 1`,
+    ]);
   });
 
   it('tells My Flashes where a Flash opens, by the host', async () => {
@@ -243,32 +268,25 @@ describe('the page when Flash is on for the person', () => {
       [ID_B]: { items: [], total: 5, pages: 1 },
     };
     await render({ more: ID_A, pages: '3' });
-    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([
-      `viewers ${ID_A} 3`,
-      `viewers ${ID_B} 1`,
-    ]);
+    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([`viewers ${ID_A} 3`]);
 
     state.calls = [];
     await render({ more: ID_A, pages: '999' });
     expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([
       `viewers ${ID_A} 20`,
-      `viewers ${ID_B} 1`,
     ]);
 
     state.calls = [];
     await render({ more: 'not-a-uuid', pages: '3' });
-    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([
-      `viewers ${ID_A} 1`,
-      `viewers ${ID_B} 1`,
-    ]);
+    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([]);
   });
 
   it('keeps the Flash and says the list could not be read when only that fails', async () => {
     state.mine = [flash(ID_A, 'LIVE')];
     state.viewers = { [ID_A]: new ApiError(429) };
-    const mine = mineOf(await render());
+    const mine = mineOf(await render({ more: ID_A }));
     expect(mine.flashes).toHaveLength(1);
-    expect(mine.flashes[0]!.viewers).toBeNull();
+    expect(mine.flashes[0]).toMatchObject({ open: true, viewers: null });
   });
 
   it('has no end to wait for with no live Flash', async () => {

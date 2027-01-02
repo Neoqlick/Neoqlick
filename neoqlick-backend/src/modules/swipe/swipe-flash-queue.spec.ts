@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FlashBusyException, WorkQueue } from './swipe-flash-queue.js';
+import { FlashBusyException, PhotoBusyException, WorkQueue } from './swipe-flash-queue.js';
 
 const gate = () => {
   let open!: () => void;
@@ -29,6 +29,18 @@ describe('WorkQueue', () => {
     await Promise.all([a, b, c]);
     expect(order.indexOf('c:start')).toBeGreaterThan(order.indexOf('a:end') - 1);
     expect(queue.load).toEqual({ running: 0, waiting: 0 });
+  });
+
+  it('refuses with the answer of its own kind of work', async () => {
+    const queue = new WorkQueue(1, 0, 10_000, () => new PhotoBusyException());
+    const hold = gate();
+    const taken = queue.run(() => hold.opened);
+    const refused = await queue.run(async () => 'x').catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(PhotoBusyException);
+    expect((refused as PhotoBusyException).getStatus()).toBe(503);
+    expect((refused as PhotoBusyException).getResponse()).toMatchObject({ code: 'PHOTO_BUSY' });
+    hold.open();
+    await taken;
   });
 
   it('refuses the ninth waiting request at once with 503 and a code', async () => {

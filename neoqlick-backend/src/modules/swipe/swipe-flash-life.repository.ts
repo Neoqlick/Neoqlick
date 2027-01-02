@@ -221,7 +221,11 @@ export class SwipeFlashLifeRepository {
     });
     const photos = await this.firstPhotoIds(ownerIds, db);
     const byOwner = new Map<string, typeof rows>();
-    for (const row of rows) byOwner.set(row.ownerId, [...(byOwner.get(row.ownerId) ?? []), row]);
+    for (const row of rows) {
+      const own = byOwner.get(row.ownerId);
+      if (own) own.push(row);
+      else byOwner.set(row.ownerId, [row]);
+    }
     const out: TrayPersonRow[] = [];
     for (const { ownerId, fromMatch } of chosen) {
       const own = byOwner.get(ownerId);
@@ -283,7 +287,7 @@ export class SwipeFlashLifeRepository {
   /**
    * The author's own Flashes, newest first (rows live 30 days after the end), each with how many
    * people are in its list: the very filter the list reads, counted in the same query. Every LIVE
-   * one is there, whatever their number; the others fill what is left of `take`, the newest first.
+   * one and every hidden one is there, whatever their number, and then the newest `take` others.
    * The mentioned people of all the live ones are looked up once.
    */
   async mine(ownerId: string, take: number, now: Date) {
@@ -306,21 +310,15 @@ export class SwipeFlashLifeRepository {
     } satisfies Prisma.SwipeFlashSelect;
     const orderBy = [{ createdAt: 'desc' as const }, { id: 'asc' as const }];
     const isLive = { status: 'LIVE' as const, expiresAt: { gt: now } };
-    const live = await this.prisma.swipeFlash.findMany({
-      where: { ownerId, ...isLive },
-      orderBy,
-      select,
-    });
-    const others =
-      live.length < take
-        ? await this.prisma.swipeFlash.findMany({
-            where: { ownerId, NOT: isLive },
-            orderBy,
-            take: take - live.length,
-            select,
-          })
-        : [];
-    const rows = [...live, ...others].toSorted(
+    const always = { OR: [isLive, { status: 'HIDDEN' as const }] };
+    const [kept, others] = await Promise.all([
+      this.prisma.swipeFlash.findMany({ where: { ownerId, ...always }, orderBy, select }),
+      this.prisma.swipeFlash.findMany({ where: { ownerId, NOT: always }, orderBy, take, select }),
+    ]);
+    const live = kept.filter((row) => row.status === 'LIVE');
+    // A Flash that ended between the two reads is in both: once is enough.
+    const keptIds = new Set(kept.map((row) => row.id));
+    const rows = [...kept, ...others.filter((row) => !keptIds.has(row.id))].toSorted(
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id),
     );
     // The stickers are the author's look at a Flash that is live: an ended or held one shows none.

@@ -63,6 +63,7 @@ import {
   type SwipeAlertKind,
   type SwipeNotice,
 } from './swipe-emails.js';
+import { PhotoBusyException, WorkQueue } from './swipe-flash-queue.js';
 import { processPhoto, type CropFraction } from './swipe-image.js';
 import { hidesCopies, KEPT_PHOTO_MS, REFUSED_PENDING_REASON } from './swipe-photo.rules.js';
 import {
@@ -397,6 +398,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly archiveUsage: SwipeArchiveRepository,
     private readonly links: AdultLinkService,
   ) {}
+
+  /** The image work of profile photos: two at once, and a line, for the whole server. */
+  readonly photoWork = new WorkQueue(2, 20, 20_000, () => new PhotoBusyException());
 
   onApplicationBootstrap(): void {
     if (this.config.isTest) return;
@@ -757,7 +761,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         code: 'FILE_REQUIRED',
       });
     }
-    const image = await processPhoto(data, crop);
+    const image = await this.photoWork.run(() => processPhoto(data, crop));
     if (image === 'too-small') {
       throw new BadRequestException({
         message: 'The chosen area is too small: at least 300 by 400 pixels',

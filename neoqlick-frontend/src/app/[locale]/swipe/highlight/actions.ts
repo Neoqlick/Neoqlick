@@ -28,7 +28,13 @@ import {
   type MyHighlight,
 } from '@/lib/swipe-highlights';
 
-export type Refused = { ok: false; refusal: HighlightRefusal; message: string };
+export type Refused = {
+  ok: false;
+  refusal: HighlightRefusal;
+  message: string;
+  /** A Destacado that was made before a later request failed: the rest is added to it, not to a new one. */
+  partial?: { id: string; title: string };
+};
 export type Done<T = object> = ({ ok: true } & T) | Refused;
 
 /** A crop as the cover takes it: four fractions of the picture, inside it. */
@@ -104,6 +110,9 @@ export async function createHighlightAction(
     const { id } = await createHighlight({ title, flashIds: first, cover });
     try {
       for (const run of rest) await updateHighlight(id, { add: run });
+    } catch (error) {
+      // It exists with what went in: pressing Create again would make a second one.
+      return { ...(await refusalOf(safeLocale, error)), partial: { id, title } };
     } finally {
       refresh(safeLocale);
     }

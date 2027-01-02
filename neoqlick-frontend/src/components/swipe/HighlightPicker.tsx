@@ -109,6 +109,9 @@ export function HighlightPicker({
       });
       if (result.ok) {
         onDone(t('created', { title: result.title }), { id: result.id, title: result.title });
+      } else if (result.partial) {
+        // It exists with the first Flashes: the rest is added to it, never to a second one.
+        onDone(t('createdPartly', { title: result.partial.title }), result.partial);
       } else {
         refused(result.refusal, result.message);
       }
