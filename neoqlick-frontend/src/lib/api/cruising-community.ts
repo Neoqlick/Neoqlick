@@ -3,6 +3,7 @@ import type { CruisingSpotSummary } from '@/lib/api/cruising';
 import { formatBbox, type Bbox } from '@/lib/cruising';
 import type { SafetyKind } from '@/lib/cruising-community';
 import { apiFetch } from './client';
+import { pageOrFirst, toPage, type Page } from './paging';
 
 /**
  * Cruising: meetups, trips and safety
@@ -30,6 +31,8 @@ export type CruisingMeetup = {
   attending: { anonymous: boolean } | null;
   host: { nickname: string; verified: boolean };
   attendees: { nickname: string; verified: boolean }[];
+  /** More people go than the card names (absent from an API older than this field). */
+  moreAttendees?: boolean;
 };
 
 export type CruisingTrip = {
@@ -59,19 +62,51 @@ export type CruisingSafetyAlert = {
 
 // ---- Meetups ---------------------------------------------------------------------------------------
 
+type MeetupFilter = { spotId?: string; countryCode?: string; citySlug?: string; member?: string };
+
 /**
- * Upcoming meetups at a spot, in a city, of a member's profile (hosted or joined without being
- * anonymous), or (no filter) at my favourites and in my countries.
+ * A page of upcoming meetups at a spot, in a city, of a member's profile (hosted or joined without
+ * being anonymous), or (no filter) at my favourites and in my countries.
  */
-export async function listCruisingMeetups(
-  filter: { spotId?: string; countryCode?: string; citySlug?: string; member?: string } = {},
-): Promise<CruisingMeetup[]> {
-  return (
-    await apiFetch<{ items: CruisingMeetup[] }>('/cruising/meetups', {
-      query: filter,
-      auth: 'required',
-    })
-  ).items;
+export function listCruisingMeetupsPage(
+  filter: MeetupFilter = {},
+  after?: string,
+): Promise<Page<CruisingMeetup>> {
+  return pageOrFirst(
+    async (cursor) =>
+      toPage(
+        await apiFetch<{ items: CruisingMeetup[]; nextCursor?: string | null }>(
+          '/cruising/meetups',
+          { query: { ...filter, after: cursor }, auth: 'required' },
+        ),
+      ),
+    after,
+  );
+}
+
+/** The first page of them (a spot's or a member's list, which hold few). */
+export async function listCruisingMeetups(filter: MeetupFilter = {}): Promise<CruisingMeetup[]> {
+  return (await listCruisingMeetupsPage(filter)).items;
+}
+
+/** A page of the named people going to a meetup, past the ones its card carries. */
+export function listCruisingAttendeesPage(
+  meetupId: string,
+  after?: string,
+): Promise<Page<{ nickname: string; verified: boolean }>> {
+  return pageOrFirst(
+    async (cursor) =>
+      toPage(
+        await apiFetch<{
+          items: { nickname: string; verified: boolean }[];
+          nextCursor?: string | null;
+        }>(`/cruising/meetups/${encodeURIComponent(meetupId)}/attendees`, {
+          query: { after: cursor },
+          auth: 'required',
+        }),
+      ),
+    after,
+  );
 }
 
 export function createCruisingMeetup(input: {
@@ -108,8 +143,18 @@ export function cancelCruisingMeetup(meetupId: string) {
 
 // ---- Trips -----------------------------------------------------------------------------------------
 
-export async function listCruisingTrips(): Promise<CruisingTrip[]> {
-  return (await apiFetch<{ items: CruisingTrip[] }>('/cruising/trips', { auth: 'required' })).items;
+/** A page of my upcoming trips. */
+export function listCruisingTripsPage(after?: string): Promise<Page<CruisingTrip>> {
+  return pageOrFirst(
+    async (cursor) =>
+      toPage(
+        await apiFetch<{ items: CruisingTrip[]; nextCursor?: string | null }>('/cruising/trips', {
+          query: { after: cursor },
+          auth: 'required',
+        }),
+      ),
+    after,
+  );
 }
 
 export function createCruisingTrip(input: {
@@ -133,17 +178,22 @@ export function deleteCruisingTrip(id: string) {
   });
 }
 
-/** "Visiting soon": the listed trips to a city in the next 60 days. */
-export async function listCruisingVisitors(
+/** "Visiting soon": a page of the people with a listed trip to a city in the next 60 days. */
+export function listCruisingVisitorsPage(
   countryCode: string,
   citySlug: string,
-): Promise<CruisingVisitor[]> {
-  return (
-    await apiFetch<{ items: CruisingVisitor[] }>(
-      `/cruising/places/${encodeURIComponent(countryCode)}/${encodeURIComponent(citySlug)}/visitors`,
-      { auth: 'required' },
-    )
-  ).items;
+  after?: string,
+): Promise<Page<CruisingVisitor>> {
+  return pageOrFirst(
+    async (cursor) =>
+      toPage(
+        await apiFetch<{ items: CruisingVisitor[]; nextCursor?: string | null }>(
+          `/cruising/places/${encodeURIComponent(countryCode)}/${encodeURIComponent(citySlug)}/visitors`,
+          { query: { after: cursor }, auth: 'required' },
+        ),
+      ),
+    after,
+  );
 }
 
 // ---- Safety alerts ---------------------------------------------------------------------------------

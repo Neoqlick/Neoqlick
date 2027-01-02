@@ -151,7 +151,7 @@ describe('Cruising community (e2e)', () => {
 
   // ---- Meetups -----------------------------------------------------------------------------------
 
-  it('plans meetups within the limits', async () => {
+  it('plans meetups within the shape limits, and any number of them', async () => {
     const spot = await liveSpot();
     const host = await member('Host');
     const nameless = await member('Nameless', false);
@@ -181,9 +181,121 @@ describe('Cruising community (e2e)', () => {
     expect(new Date(first.body.endsAt).getTime() - new Date(first.body.startsAt).getTime()).toBe(
       2 * HOUR,
     );
-    expect((await plan(host, meetupBody(spot.id))).status).toBe(201);
-    expect((await plan(host, meetupBody(spot.id))).status).toBe(201);
-    expect((await plan(host, meetupBody(spot.id))).status).toBe(429);
+    // Past the old 3 a week, and a capacity past the old 50 (up to the column's 32 bits).
+    for (let n = 0; n < 4; n += 1) {
+      expect((await plan(host, meetupBody(spot.id))).status).toBe(201);
+    }
+    const big = await plan(host, meetupBody(spot.id, { capacity: 2_147_483_647 }));
+    expect(big.status).toBe(201);
+    expect(big.body.capacity).toBe(2_147_483_647);
+    expect((await plan(host, meetupBody(spot.id, { capacity: 2_147_483_648 }))).status).toBe(400);
+  });
+
+  it('counts a meetup of hundreds from the whole attendance and pages the people going', async () => {
+    const spot = await liveSpot();
+    const [host, viewer, blocked] = await Promise.all(
+      ['BHost', 'BView', 'BBlk'].map((name) => member(name)),
+    );
+    const created = await plan(host, meetupBody(spot.id, { capacity: 215 }));
+    const id = created.body.id as string;
+    // 212 more people going, set up in bulk: the first 200 to join are the ones a card embeds.
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    const crowd = Array.from({ length: 212 }, (_, i) => ({
+      id: randomUUID(),
+      email: `e2e-cruising-p5-crowd${i}-${tag}@neoqlick.test`,
+      nick: `crowd${i}_${tag.slice(0, 6)}`,
+    }));
+    await prisma.user.createMany({
+      data: crowd.map((row) => ({
+        id: row.id,
+        email: row.email,
+        name: 'Crowd',
+        passwordHash,
+      })),
+    });
+    await prisma.cruisingProfile.createMany({
+      data: crowd.map((row) => ({
+        userId: row.id,
+        birthYear: 1990,
+        termsVersion: version,
+        acceptedAt: new Date(),
+        nickname: row.nick,
+      })),
+    });
+    const start = Date.now();
+    await prisma.cruisingMeetupAttendee.createMany({
+      data: [
+        // Anonymous ones among them: counted, never named.
+        ...crowd.map((row, i) => ({
+          meetupId: id,
+          userId: row.id,
+          anonymous: i % 10 === 0,
+          createdAt: new Date(start + i),
+        })),
+        // The viewer is the last to join: beyond the first 200.
+        { meetupId: id, userId: viewer.id, anonymous: false, createdAt: new Date(start + 500) },
+      ],
+    });
+    await prisma.cruisingBlock.create({
+      data: { blockerId: viewer.id, blockedId: crowd[1]?.id as string },
+    });
+    // A permanently suspended one (no end date) is counted out of `going` and never named.
+    await prisma.cruisingProfile.update({
+      where: { userId: crowd[2]?.id as string },
+      data: { suspendedAt: new Date(), suspendedUntil: null },
+    });
+    await prisma.cruisingMeetupAttendee.create({
+      data: {
+        meetupId: id,
+        userId: blocked.id,
+        anonymous: false,
+        createdAt: new Date(start + 501),
+      },
+    });
+
+    const list = await request(server())
+      .get('/v1/cruising/meetups')
+      .query({ spotId: spot.id })
+      .set(viewer.auth)
+      .expect(200);
+    const card = list.body.items[0];
+    // 212 + the viewer + one more = 214 going; two of the crowd are not seen by the viewer: one
+    // blocked, one suspended for good.
+    expect(card).toMatchObject({ going: 212, full: false, attending: { anonymous: false } });
+    // Some of the 200 read are not named, and the card still says that there are more.
+    expect(card.attendees.length).toBeLessThan(200);
+    expect(card.moreAttendees).toBe(true);
+
+    // The whole list of names is reachable by pages: anonymous and hidden ones never appear.
+    const names: string[] = [];
+    let after: string | undefined;
+    let pages = 0;
+    do {
+      const page = await request(server())
+        .get(`/v1/cruising/meetups/${id}/attendees`)
+        .query(after ? { after } : {})
+        .set(viewer.auth)
+        .expect(200);
+      expect(page.body.items.length).toBeLessThanOrEqual(100);
+      names.push(...page.body.items.map((item: { nickname: string }) => item.nickname));
+      after = page.body.nextCursor ?? undefined;
+      pages += 1;
+    } while (after);
+    const anonymous = crowd.filter((_, i) => i % 10 === 0).length;
+    // The crowd without the anonymous ones and the blocked one, plus the viewer and the last to join.
+    expect(names).toHaveLength(212 - anonymous - 2 + 2);
+    expect(pages).toBe(2);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain(crowd[1]?.nick);
+    expect(names).not.toContain(crowd[2]?.nick);
+    expect(names).not.toContain(crowd[10]?.nick);
+    expect(names).toContain(viewer.nick);
+    await request(server()).get(`/v1/cruising/meetups/${id}/attendees`).expect(401);
+    await request(server())
+      .get(`/v1/cruising/meetups/${id}/attendees`)
+      .query({ after: 'not-a-cursor' })
+      .set(viewer.auth)
+      .expect(400);
   });
 
   it('counts attendees, names the non-anonymous, fills up and hides blocked people', async () => {
@@ -403,7 +515,7 @@ describe('Cruising community (e2e)', () => {
 
   // ---- Trips -------------------------------------------------------------------------------------
 
-  it('announces trips within the limits and lists visitors to the city', async () => {
+  it('announces any number of trips and lists visitors to the city', async () => {
     await liveSpot();
     const [traveller, local, blocked, suspended, privateOne] = await Promise.all(
       ['TTrav', 'TLocal', 'TBlkd', 'TSusp', 'TPriv'].map((name) => member(name)),
@@ -430,7 +542,8 @@ describe('Cruising community (e2e)', () => {
     expect(announced.body).toMatchObject({ from: day(3), to: day(5), listed: true });
     await trip(traveller, day(10), day(11)).expect(201);
     await trip(traveller, day(20), day(21)).expect(201);
-    expect((await trip(traveller, day(30), day(31))).status).toBe(409);
+    // A fourth, fifth and sixth upcoming trip (the old limit was 3).
+    for (const from of [30, 35, 40]) await trip(traveller, day(from), day(from + 1)).expect(201);
 
     for (const who of [blocked, suspended]) await trip(who, day(2), day(4)).expect(201);
     await trip(privateOne, day(2), day(4), false).expect(201);
@@ -445,11 +558,18 @@ describe('Cruising community (e2e)', () => {
     expect((await request(server()).get(path).set(outsider.auth)).status).toBe(403);
     const visitors = await request(server()).get(path).set(local.auth);
     expect(visitors.status).toBe(200);
+    // One row per person, with their next trip, however many trips they announced.
     expect(visitors.body.items.map((item: { nickname: string }) => item.nickname)).toEqual([
       traveller.nick,
-      traveller.nick,
-      traveller.nick,
     ]);
+    expect(visitors.body.nextCursor).toBeNull();
+    await request(server())
+      .get(path)
+      .query({
+        after: `2027-02-31T00:00:00.000Z_${'0'.repeat(8)}-0000-4000-8000-${'0'.repeat(12)}`,
+      })
+      .set(local.auth)
+      .expect(400);
     expect(visitors.body.items[0]).toEqual({
       nickname: traveller.nick,
       verified: false,
@@ -466,13 +586,34 @@ describe('Cruising community (e2e)', () => {
 
     // My trips carry the city's spots and meetups; deleting is mine only.
     const mine = await request(server()).get('/v1/cruising/trips').set(traveller.auth);
-    expect(mine.body.items).toHaveLength(3);
+    expect(mine.body.items).toHaveLength(6);
+    expect(mine.body.nextCursor).toBeNull();
     expect(mine.body.items[0].spots.length).toBeGreaterThan(0);
     const tripId = mine.body.items[0].id as string;
     expect(
       (await request(server()).delete(`/v1/cruising/trips/${tripId}`).set(local.auth)).status,
     ).toBe(404);
     await request(server()).delete(`/v1/cruising/trips/${tripId}`).set(traveller.auth).expect(204);
+
+    // A trip under way shows what is still to come in the city, not what was on its first days.
+    const past = await prisma.cruisingMeetup.create({
+      data: {
+        hostId: local.id,
+        spotId: (await liveSpot()).id,
+        title: 'Over already',
+        description: '',
+        startsAt: new Date(Date.now() - 26 * HOUR),
+        endsAt: new Date(Date.now() - 24 * HOUR),
+      },
+    });
+    await prisma.cruisingTrip.updateMany({
+      where: { userId: privateOne.id },
+      data: { startsOn: new Date(day(-3)), endsOn: new Date(day(3)) },
+    });
+    const underWay = await request(server()).get('/v1/cruising/trips').set(privateOne.auth);
+    const shown = underWay.body.items[0].meetups as Array<{ id: string; endsAt: string }>;
+    expect(shown.map((one) => one.id)).not.toContain(past.id);
+    for (const one of shown) expect(Date.parse(one.endsAt)).toBeGreaterThan(Date.now());
 
     // The day after a trip ends, it is deleted.
     await prisma.cruisingTrip.updateMany({

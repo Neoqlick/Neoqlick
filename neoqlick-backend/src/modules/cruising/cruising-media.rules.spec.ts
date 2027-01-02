@@ -3,8 +3,8 @@ import {
   canSeeMedia,
   coverOf,
   detectVideoType,
-  hasRoom,
   mediaHidesAtOnce,
+  nextInTurn,
   normalizeMediaRef,
   parseProbe,
   parseRange,
@@ -13,8 +13,8 @@ import {
   reasonAllowedOn,
   reorder,
   transcodeArgs,
-  useDailyAllowance,
   videoLengthAllowed,
+  videoQueueBusy,
   type MediaAccess,
 } from './cruising-media.rules.js';
 
@@ -201,7 +201,7 @@ describe('Cruising media rules', () => {
     });
   });
 
-  describe('cover, order and limits', () => {
+  describe('cover and order', () => {
     it('takes the chosen LIVE photo, else the first LIVE photo, never a video', () => {
       expect(
         coverOf([item('v', 'VIDEO'), item('a', 'PHOTO'), item('b', 'PHOTO', 'LIVE', true)]),
@@ -225,23 +225,6 @@ describe('Cruising media rules', () => {
       expect(reorder(['a', 'b', 'c'], 'a', 99)).toEqual(['b', 'c', 'a']);
       expect(reorder(['a', 'b'], 'x', 0)).toEqual(['a', 'b']);
     });
-
-    it('allows 12 photos and 4 videos', () => {
-      expect(hasRoom('PHOTO', 11, 4)).toBe(true);
-      expect(hasRoom('PHOTO', 12, 0)).toBe(false);
-      expect(hasRoom('VIDEO', 12, 3)).toBe(true);
-      expect(hasRoom('VIDEO', 0, 4)).toBe(false);
-    });
-
-    it('counts a daily allowance from the first use of the day', () => {
-      const now = new Date('2026-11-16T12:00:00Z');
-      const earlier = new Date('2026-11-16T08:00:00Z');
-      expect(useDailyAllowance(0, null, 20, now)).toEqual({ count: 1, since: now });
-      expect(useDailyAllowance(5, earlier, 20, now)).toEqual({ count: 6, since: earlier });
-      expect(useDailyAllowance(20, earlier, 20, now)).toBeNull();
-      const yesterday = new Date('2026-11-15T11:00:00Z');
-      expect(useDailyAllowance(20, yesterday, 20, now)).toEqual({ count: 1, since: now });
-    });
   });
 
   it('reads a media reference as people type it', () => {
@@ -249,5 +232,43 @@ describe('Cruising media rules', () => {
     expect(normalizeMediaRef('K7QM2XP')).toBeNull();
     expect(normalizeMediaRef('K7QM2XP0')).toBeNull();
     expect(normalizeMediaRef(undefined)).toBeNull();
+  });
+});
+
+const video = (id: string, ownerId: string) => ({ id, ownerId });
+
+describe('the video queue', () => {
+  it('is busy for a member already in a long queue, for anyone only at the ceiling', () => {
+    expect(videoQueueBusy(99, 5)).toBe(false);
+    expect(videoQueueBusy(100, 0)).toBe(false);
+    expect(videoQueueBusy(100, 1)).toBe(true);
+    expect(videoQueueBusy(999, 0)).toBe(false);
+    expect(videoQueueBusy(1000, 0)).toBe(true);
+  });
+
+  it('takes turns between owners, and serves one owner alone in order', () => {
+    const queue = [video('a1', 'a'), video('a2', 'a'), video('a3', 'a'), video('b1', 'b')];
+    // After a's video, b's comes before a's second, however many a has waiting.
+    expect(nextInTurn(queue, new Map([['a', 0]]))).toBe(3);
+    expect(nextInTurn(queue, new Map([['b', 0]]))).toBe(0);
+    expect(nextInTurn(queue, new Map())).toBe(0);
+    expect(nextInTurn(queue.slice(0, 3), new Map([['a', 0]]))).toBe(0);
+    expect(nextInTurn([], new Map())).toBe(-1);
+  });
+
+  it('gives a third person their turn: two with many videos do not alternate past them', () => {
+    const queue = [
+      ...[1, 2, 3].map((n) => video(`a${n}`, 'a')),
+      ...[1, 2, 3].map((n) => video(`c${n}`, 'c')),
+      video('b1', 'b'),
+    ];
+    const turns = new Map<string, number>();
+    const served: string[] = [];
+    for (let turn = 0; queue.length > 0; turn += 1) {
+      const [next] = queue.splice(nextInTurn(queue, turns), 1);
+      turns.set(next!.ownerId, turn);
+      served.push(next!.id);
+    }
+    expect(served).toEqual(['a1', 'c1', 'b1', 'a2', 'c2', 'a3', 'c3']);
   });
 });

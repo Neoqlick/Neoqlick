@@ -16,12 +16,10 @@ export const MEETUP_MAX_AHEAD_MS = 30 * DAY_MS;
 /** It lasts 1 to 4 whole hours. */
 export const MEETUP_MIN_HOURS = 1;
 export const MEETUP_MAX_HOURS = 4;
-/** Attendees a meetup can cap at (the host not counted). */
+/** Attendees a meetup can cap at (the host not counted): at least 2… */
 export const MEETUP_MIN_CAPACITY = 2;
-export const MEETUP_MAX_CAPACITY = 50;
-/** New meetups a member can plan in 7 days. */
-export const MEETUPS_PER_WEEK = 3;
-export const WEEK_MS = 7 * DAY_MS;
+/** …and at most what the column holds (a 32-bit integer): no product limit. */
+export const MEETUP_CAPACITY_COLUMN_MAX = 2_147_483_647;
 /** A meetup is deleted this long after it ends. */
 export const MEETUP_KEEP_MS = 7 * DAY_MS;
 
@@ -61,8 +59,6 @@ export function meetupIsOver(endsAt: Date, now: Date): boolean {
 export const TRIP_MAX_DAYS_AHEAD = 60;
 /** …and lasts at most this many days, both ends included. */
 export const TRIP_MAX_DAYS = 14;
-/** Upcoming trips a member can have. */
-export const MAX_UPCOMING_TRIPS = 3;
 /** "Visiting soon" lists the trips overlapping this many days from today. */
 export const VISITORS_WINDOW_DAYS = 60;
 

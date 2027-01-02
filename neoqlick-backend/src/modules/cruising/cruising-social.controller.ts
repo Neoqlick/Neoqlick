@@ -24,6 +24,7 @@ import {
   blockSchema,
   checkInSchema,
   messageSchema,
+  pageQuerySchema,
   messagesQuerySchema,
   nicknameParamSchema,
   openConversationSchema,
@@ -34,6 +35,7 @@ import {
   type BlockInput,
   type CheckInInput,
   type MessageInput,
+  type PageQuery,
   type MessagesQuery,
   type NicknameParam,
   type OpenConversationInput,
@@ -207,8 +209,21 @@ export class CruisingSocialController {
 
   @Get('favorites')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  favorites(@CurrentUser() user: AuthUser): Promise<{ items: CruisingFavoriteView[] }> {
-    return this.social.favorites(user.id);
+  favorites(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: pageQuerySchema }) query: PageQuery,
+  ): Promise<{ items: CruisingFavoriteView[]; nextCursor: string | null }> {
+    return this.social.favorites(user.id, query.after);
+  }
+
+  /** Whether one spot is among my favourites, however many I have (the star of the spot's page). */
+  @Get('favorites/:spotId')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  isFavorite(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: spotIdParamSchema }) params: SpotIdParam,
+  ): Promise<{ saved: boolean }> {
+    return this.social.isFavorite(user.id, params.spotId);
   }
 
   @Put('favorites/:spotId')

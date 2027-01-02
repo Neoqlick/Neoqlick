@@ -69,7 +69,7 @@ const REFUSALS: Record<RoomPostingBlock, () => HttpException> = {
 /**
  * One chat room per city with LIVE spots: entered
  * members read; those with a nickname, an account over a day old, not muted and not suspended post
- * text (no contact details, no links), 10 a minute and 200 a day. Blocks hide messages both ways;
+ * text (no contact details, no links), 10 a minute and no count over a day. Blocks hide messages both ways;
  * the team deletes messages and mutes members.
  */
 @Injectable()
@@ -166,11 +166,11 @@ export class CruisingRoomsService {
         'For everyone’s safety, phone numbers, emails, handles and other apps are never allowed in city rooms',
       );
     }
-    const [lastMinute, lastDay] = await Promise.all([
-      this.rooms.countPostedSince(userId, new Date(now.getTime() - MINUTE_MS)),
-      this.rooms.countPostedSince(userId, new Date(now.getTime() - DAY_MS)),
-    ]);
-    if (!roomRateAllows(lastMinute, lastDay)) {
+    const lastMinute = await this.rooms.countPostedSince(
+      userId,
+      new Date(now.getTime() - MINUTE_MS),
+    );
+    if (!roomRateAllows(lastMinute)) {
       throw new HttpException(
         'Too many messages: wait a little before posting again',
         HttpStatus.TOO_MANY_REQUESTS,

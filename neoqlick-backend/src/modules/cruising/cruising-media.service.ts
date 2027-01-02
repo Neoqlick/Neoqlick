@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
@@ -32,15 +33,14 @@ import {
   canSeeMedia,
   coverOf,
   detectVideoType,
-  hasRoom,
   MAX_PHOTO_BYTES,
-  MAX_PHOTOS,
-  MAX_VIDEOS,
+  OLD_WEBSITE_LIMIT,
   parseRange,
   posterTime,
   reorder,
-  UPLOADS_PER_DAY,
-  useDailyAllowance,
+  nextInTurn,
+  videoQueueBusy,
+  type QueuedVideo,
   videoLengthAllowed,
   type ByteRange,
   type MediaAlbum,
@@ -134,8 +134,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   private readonly logger = new Logger(CruisingMediaService.name);
   private timers: NodeJS.Timeout[] = [];
   private subscription?: Subscription;
-  /** Videos waiting for the transcoder: one runs at a time. */
-  private readonly queue: string[] = [];
+  /** Videos waiting for the transcoder: one runs at a time, people take turns. */
+  private readonly queue: QueuedVideo[] = [];
   private draining: Promise<void> | null = null;
 
   constructor(
@@ -174,9 +174,9 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   /** After a restart: videos still waiting go back in the queue; those without their file fail. */
   async resumeQueue(): Promise<void> {
     try {
-      for (const id of await this.media.processingIds()) {
-        if (await this.storage.exists(this.storage.incomingPath(id))) this.enqueue(id);
-        else await this.media.failVideo(id, 'interrupted' satisfies MediaFailure);
+      for (const video of await this.media.processing()) {
+        if (await this.storage.exists(this.storage.incomingPath(video.id))) this.enqueue(video);
+        else await this.media.failVideo(video.id, 'interrupted' satisfies MediaFailure);
       }
     } catch (error) {
       this.logger.error(`Cruising video queue not resumed: ${String(error)}`);
@@ -195,7 +195,10 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
         (file) => !used.has(file.key) && now.getTime() - file.modifiedAt.getTime() > ORPHAN_AGE_MS,
       );
       for (const file of orphans) await this.storage.remove(file.key);
-      const waiting = new Set([...this.queue, ...(await this.media.processingIds())]);
+      const waiting = new Set([
+        ...this.queue.map((video) => video.id),
+        ...(await this.media.processing()).map((video) => video.id),
+      ]);
       const stale = incoming.filter(
         (file) =>
           !(file.mediaId && waiting.has(file.mediaId)) &&
@@ -209,8 +212,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     }
   }
 
-  private enqueue(id: string): void {
-    this.queue.push(id);
+  private enqueue(video: QueuedVideo): void {
+    this.queue.push(video);
     if (!this.draining) {
       this.draining = this.drain().finally(() => {
         this.draining = null;
@@ -219,8 +222,13 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   }
 
   private async drain(): Promise<void> {
-    for (let id = this.queue.shift(); id; id = this.queue.shift()) {
-      await this.transcode(id);
+    // Lasts as long as the queue has something: an empty one forgets whose turn it was.
+    const turns = new Map<string, number>();
+    for (let turn = 0; ; turn += 1) {
+      const [video] = this.queue.splice(nextInTurn(this.queue, turns), 1);
+      if (!video) break;
+      turns.set(video.ownerId, turn);
+      await this.transcode(video.id);
     }
   }
 
@@ -394,7 +402,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     return {
       items: items.map((item) => this.myView(item, coverId)),
       verification: verificationState(await this.verification.view(userId)),
-      limits: { photos: MAX_PHOTOS, videos: MAX_VIDEOS, perDay: UPLOADS_PER_DAY },
+      // Only for the website that still reads it; there is no limit.
+      limits: { photos: OLD_WEBSITE_LIMIT, videos: OLD_WEBSITE_LIMIT, perDay: OLD_WEBSITE_LIMIT },
     };
   }
 
@@ -407,7 +416,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
 
   /**
    * An upload (a photo or a video), with the member's explicit consent, into the public profile or
-   * the private album (each with its own limits). Photos are re-encoded and LIVE at once; videos
+   * the private album (no limit on how many). Photos are re-encoded and LIVE at once; videos
    * wait for the transcoder (PROCESSING). The received file is always deleted or moved into the
    * queue.
    */
@@ -447,45 +456,30 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       }
       // A replacement takes the place (album, position, cover) of its old photo: no room is needed.
       const old = replaces ? await this.replaceable(userId, replaces, kind) : null;
-      if (!old) await this.needRoom(userId, kind, album);
-      const allowance = useDailyAllowance(
-        profile.uploads,
-        profile.uploadsSince,
-        UPLOADS_PER_DAY,
-        now,
-      );
-      if (!allowance) {
-        throw new HttpException(
-          'Too many uploads today: try again tomorrow',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
+      // Busy is about the queue, not about how much one person has used: a member with no video
+      // waiting always gets in, and the turns in `drain` keep their video from waiting behind
+      // someone else's many.
+      if (
+        kind === 'VIDEO' &&
+        videoQueueBusy(
+          this.queue.length,
+          this.queue.filter((video) => video.ownerId === userId).length,
+        )
+      ) {
+        throw new ServiceUnavailableException({
+          message: 'Videos are being processed: try again in a little while',
+          code: 'VIDEO_QUEUE_BUSY',
+        });
       }
       const item =
         kind === 'PHOTO'
           ? await this.savePhoto(userId, file, now, album, old)
           : await this.queueVideo(userId, file, now, album);
-      await this.repository.updateProfile(userId, {
-        uploads: allowance.count,
-        uploadsSince: allowance.since,
-      });
       const coverId = coverOf(await this.media.mediaOf(userId));
       return this.myView(item, coverId);
     } finally {
       // A video was moved into the queue already; anything else goes.
       await this.storage.removePath(file?.path);
-    }
-  }
-
-  /** 409 when the album has no room for another item of `kind`. */
-  private async needRoom(userId: string, kind: MediaKind, album: MediaAlbum): Promise<void> {
-    const active = await this.media.countActive(userId, album);
-    if (!hasRoom(kind, active.photos, active.videos)) {
-      const where = album === 'PRIVATE' ? ' in your private album' : '';
-      throw new ConflictException(
-        kind === 'PHOTO'
-          ? `You can have up to ${MAX_PHOTOS} photos${where}: delete one first`
-          : `You can have up to ${MAX_VIDEOS} videos${where}: delete one first`,
-      );
     }
   }
 
@@ -599,7 +593,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       await this.media.deleteMedia(item.id);
       throw error;
     }
-    this.enqueue(item.id);
+    this.enqueue({ id: item.id, ownerId: userId });
     return item;
   }
 
@@ -621,7 +615,6 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       throw new ConflictException('Only a live photo of your profile can be the cover');
     }
     if (album !== item.album) {
-      await this.needRoom(userId, item.kind, album);
       await this.media.updateMedia(item.id, {
         album,
         ...(album === 'PRIVATE' ? { cover: false } : {}),

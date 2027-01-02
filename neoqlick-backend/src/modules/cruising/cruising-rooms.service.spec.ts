@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
   NotFoundException,
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
@@ -194,13 +193,16 @@ describe('CruisingRoomsService', () => {
       expect(rooms.create).not.toHaveBeenCalled();
     });
 
-    it('allows 10 a minute and 200 a day', async () => {
+    it('allows 10 a minute and nothing is counted over a day', async () => {
       const { service, rooms } = build();
-      rooms.countPostedSince.mockResolvedValueOnce(10).mockResolvedValueOnce(10);
-      await expect(service.post(ME, ROOM, 'Hi', NOW)).rejects.toBeInstanceOf(HttpException);
-      rooms.countPostedSince.mockResolvedValueOnce(0).mockResolvedValueOnce(200);
+      rooms.countPostedSince.mockResolvedValue(10);
       await expect(service.post(ME, ROOM, 'Hi', NOW)).rejects.toMatchObject({ status: 429 });
       expect(rooms.create).not.toHaveBeenCalled();
+      rooms.countPostedSince.mockResolvedValue(9);
+      await expect(service.post(ME, ROOM, 'Hi', NOW)).resolves.toBeDefined();
+      // One read of the last minute, none of the last day.
+      expect(rooms.countPostedSince).toHaveBeenLastCalledWith(ME, new Date(NOW.getTime() - 60_000));
+      expect(rooms.countPostedSince).toHaveBeenCalledTimes(2);
     });
   });
 

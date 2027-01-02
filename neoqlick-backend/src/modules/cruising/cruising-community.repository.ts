@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  CruisingMeetupStatus,
-  CruisingSafetyKind,
-  CruisingSafetyVoteKind,
+import {
   Prisma,
+  type CruisingMeetupStatus,
+  type CruisingSafetyKind,
+  type CruisingSafetyVoteKind,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockAccounts, lockPair } from '../adult/pair-lock.js';
@@ -20,8 +20,11 @@ const memberSelect = {
   suspendedUntil: true,
 } as const;
 
-/** The most attendees a meetup lists (a meetup with no limit is rarely this big). */
-const MAX_ATTENDEES = 200;
+/**
+ * The attendees a meetup embeds, the first to join: the count, `full` and the viewer's own place
+ * never come from them (`attendanceFacts`), and the whole list is paged (`namedAttendees`).
+ */
+export const EMBEDDED_ATTENDEES = 200;
 
 const meetupInclude = {
   spot: {
@@ -38,7 +41,7 @@ const meetupInclude = {
   host: { select: { cruisingProfile: { select: memberSelect } } },
   attendees: {
     orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
-    take: MAX_ATTENDEES,
+    take: EMBEDDED_ATTENDEES,
     select: {
       userId: true,
       anonymous: true,
@@ -46,18 +49,42 @@ const meetupInclude = {
       user: { select: { cruisingProfile: { select: memberSelect } } },
     },
   },
+  // The real number of people going, whatever the embedded list holds.
+  _count: { select: { attendees: true } },
 } satisfies Prisma.CruisingMeetupInclude;
 
 export type MeetupRow = Prisma.CruisingMeetupGetPayload<{ include: typeof meetupInclude }>;
+
+/**
+ * Members suspended right now, for a while or for good. Written as the positive condition, never
+ * as `NOT` of `notSuspended`: a permanent suspension has a NULL end, and NOT of a test on NULL is
+ * NULL, so it would leave the banned out.
+ */
+function suspendedNow(now: Date): Prisma.CruisingProfileWhereInput {
+  return {
+    suspendedAt: { not: null },
+    OR: [{ suspendedUntil: null }, { suspendedUntil: { gt: now } }],
+  };
+}
 
 /** Members not suspended right now. */
 function notSuspended(now: Date): Prisma.CruisingProfileWhereInput {
   return { OR: [{ suspendedAt: null }, { suspendedUntil: { lte: now } }] };
 }
 
+/** What the whole attendance of a meetup says about it for one viewer. */
+export interface AttendanceFacts {
+  /** People going that the viewer does not see: blocked either way or suspended (never the viewer). */
+  hidden: number;
+  /** The viewer's own "I'm going", or null. */
+  mine: { anonymous: boolean } | null;
+}
+
 /** Where a list of meetups looks: some spots, a city, or some countries (any of them). */
 export interface MeetupScope {
   spotIds?: string[];
+  /** The spots this member saved, however many (a relation filter: no list of ids is read). */
+  favoriteOf?: string;
   countryCode?: string;
   citySlug?: string;
   countries?: string[];
@@ -65,6 +92,8 @@ export interface MeetupScope {
   memberId?: string;
   /** Also the meetups this member hosts or goes to without being anonymous (their profile). */
   publicMemberId?: string;
+  /** Only the meetups that overlap these days (a trip's). */
+  overlaps?: { from: Date; until: Date };
 }
 
 /** Someone to tell about something, with how they can be reached. */
@@ -101,9 +130,11 @@ export class CruisingCommunityRepository {
     now: Date,
     hiddenIds: string[],
     take: number,
+    after?: { at: Date; id: string },
   ): Promise<MeetupRow[]> {
     const places: Prisma.CruisingSpotWhereInput[] = [];
     if (scope.spotIds?.length) places.push({ id: { in: scope.spotIds } });
+    if (scope.favoriteOf) places.push({ favorites: { some: { userId: scope.favoriteOf } } });
     if (scope.countryCode) {
       places.push({
         countryCode: scope.countryCode,
@@ -130,7 +161,24 @@ export class CruisingCommunityRepository {
         ...(hiddenIds.length ? { hostId: { notIn: hiddenIds } } : {}),
         host: { cruisingProfile: { is: notSuspended(now) } },
         spot: { status: 'LIVE' },
-        OR: any,
+        AND: [
+          { OR: any },
+          // Apart from "not over yet" above, which the days of a trip under way must not replace.
+          ...(scope.overlaps
+            ? [{ startsAt: { lt: scope.overlaps.until }, endsAt: { gt: scope.overlaps.from } }]
+            : []),
+          // The order is (start, id): the next page starts right after the last one shown.
+          ...(after
+            ? [
+                {
+                  OR: [
+                    { startsAt: { gt: after.at } },
+                    { startsAt: after.at, id: { gt: after.id } },
+                  ],
+                },
+              ]
+            : []),
+        ],
       },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take,
@@ -138,9 +186,87 @@ export class CruisingCommunityRepository {
     });
   }
 
-  /** Meetups `hostId` planned since `since`, cancelled ones too (3 a week). */
-  countMeetupsSince(hostId: string, since: Date): Promise<number> {
-    return this.prisma.cruisingMeetup.count({ where: { hostId, createdAt: { gte: since } } });
+  /**
+   * For each of `meetupIds`, how many people going the viewer does not see and the viewer's own
+   * place, read from every attendee (not the embedded ones), in two queries for all the meetups.
+   */
+  async attendanceFacts(
+    meetupIds: string[],
+    viewerId: string,
+    hiddenIds: string[],
+    now: Date,
+  ): Promise<Map<string, AttendanceFacts>> {
+    const facts = new Map<string, AttendanceFacts>();
+    if (meetupIds.length === 0) return facts;
+    const [hidden, mine] = await Promise.all([
+      this.prisma.cruisingMeetupAttendee.groupBy({
+        by: ['meetupId'],
+        where: {
+          meetupId: { in: meetupIds },
+          userId: { not: viewerId },
+          OR: [
+            ...(hiddenIds.length ? [{ userId: { in: hiddenIds } }] : []),
+            { user: { cruisingProfile: { is: suspendedNow(now) } } },
+          ],
+        },
+        _count: { _all: true },
+        orderBy: { meetupId: 'asc' },
+      }),
+      this.prisma.cruisingMeetupAttendee.findMany({
+        where: { meetupId: { in: meetupIds }, userId: viewerId },
+        select: { meetupId: true, anonymous: true },
+      }),
+    ]);
+    for (const id of meetupIds) facts.set(id, { hidden: 0, mine: null });
+    for (const row of hidden) {
+      const fact = facts.get(row.meetupId);
+      if (fact) fact.hidden = row._count._all;
+    }
+    for (const row of mine) {
+      const fact = facts.get(row.meetupId);
+      if (fact) fact.mine = { anonymous: row.anonymous };
+    }
+    return facts;
+  }
+
+  /**
+   * A page of the people going who a list may name (not anonymous, not blocked either way, not
+   * suspended), in the order they joined, after the cursor `after`.
+   */
+  namedAttendees(
+    meetupId: string,
+    hiddenIds: string[],
+    now: Date,
+    take: number,
+    after?: { at: Date; id: string },
+  ) {
+    return this.prisma.cruisingMeetupAttendee.findMany({
+      where: {
+        meetupId,
+        anonymous: false,
+        ...(hiddenIds.length ? { userId: { notIn: hiddenIds } } : {}),
+        user: { cruisingProfile: { is: { nickname: { not: null }, ...notSuspended(now) } } },
+        ...(after
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { createdAt: { gt: after.at } },
+                    { createdAt: after.at, userId: { gt: after.id } },
+                  ],
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      take,
+      select: {
+        userId: true,
+        createdAt: true,
+        user: { select: { cruisingProfile: { select: memberSelect } } },
+      },
+    });
   }
 
   createMeetup(data: Prisma.CruisingMeetupUncheckedCreateInput): Promise<MeetupRow> {
@@ -200,10 +326,15 @@ export class CruisingCommunityRepository {
     await this.prisma.cruisingMeetup.update({ where: { id }, data: { status } });
   }
 
-  /** The attendees of a meetup with how to reach them (their account's language, devices). */
-  async attendeeRecipients(meetupId: string) {
+  /**
+   * A page of the attendees of a meetup, by member, with how to reach them (their account's
+   * language, devices): `take` of them after the member `after`.
+   */
+  async attendeeRecipients(meetupId: string, take: number, after?: string) {
     const rows = await this.prisma.cruisingMeetupAttendee.findMany({
-      where: { meetupId },
+      where: { meetupId, ...(after ? { userId: { gt: after } } : {}) },
+      orderBy: { userId: 'asc' },
+      take,
       select: { user: { select: recipientSelect } },
     });
     return rows.map((row) => row.user);
@@ -215,16 +346,6 @@ export class CruisingCommunityRepository {
       where: { endsAt: { lt: before } },
     });
     return count;
-  }
-
-  /** The spots a member saved (any status: the meetups' own filter keeps LIVE ones). */
-  async favoriteSpotIds(userId: string): Promise<string[]> {
-    const rows = await this.prisma.cruisingFavorite.findMany({
-      where: { userId },
-      select: { spotId: true },
-      take: 500,
-    });
-    return rows.map((row) => row.spotId);
   }
 
   // ---- Trips -------------------------------------------------------------------------------------
@@ -239,29 +360,33 @@ export class CruisingCommunityRepository {
     return spot?.city ?? null;
   }
 
-  countUpcomingTrips(userId: string, today: Date): Promise<number> {
-    return this.prisma.cruisingTrip.count({ where: { userId, endsOn: { gte: today } } });
-  }
-
   createTrip(data: Prisma.CruisingTripUncheckedCreateInput) {
     return this.prisma.cruisingTrip.create({ data });
   }
 
-  /** My trips that haven't ended, soonest first. */
-  myTrips(userId: string, today: Date) {
+  /** A page of my trips that haven't ended, soonest first, after the cursor `after`. */
+  myTrips(userId: string, today: Date, take: number, after?: { at: Date; id: string }) {
     return this.prisma.cruisingTrip.findMany({
-      where: { userId, endsOn: { gte: today } },
+      where: {
+        userId,
+        endsOn: { gte: today },
+        ...(after
+          ? {
+              OR: [{ startsOn: { gt: after.at } }, { startsOn: after.at, id: { gt: after.id } }],
+            }
+          : {}),
+      },
       orderBy: [{ startsOn: 'asc' }, { id: 'asc' }],
-      take: 20,
+      take,
     });
   }
 
-  /** The countries of my upcoming trips. */
+  /** The countries of my upcoming trips, each once (grouped in the database). */
   async tripCountries(userId: string, today: Date): Promise<string[]> {
-    const rows = await this.prisma.cruisingTrip.findMany({
+    const rows = await this.prisma.cruisingTrip.groupBy({
+      by: ['countryCode'],
       where: { userId, endsOn: { gte: today } },
-      select: { countryCode: true },
-      distinct: ['countryCode'],
+      orderBy: { countryCode: 'asc' },
     });
     return rows.map((row) => row.countryCode);
   }
@@ -273,10 +398,12 @@ export class CruisingCommunityRepository {
   }
 
   /**
-   * The listed trips to a city overlapping `[from, until]`, soonest first: by members with a
-   * nickname, entered with `termsVersion`, not suspended, not in `excludeIds`.
+   * "Visiting soon", one row per person: the next listed trip of each member to a city overlapping
+   * `[from, until]` (the one that starts first), by members with a nickname, entered with
+   * `termsVersion`, not suspended, not in `excludeIds`; soonest first, then by member, a page of
+   * `take` after the cursor `after` (the last row of the previous page).
    */
-  visitors(
+  async visitors(
     countryCode: string,
     citySlug: string,
     from: Date,
@@ -285,30 +412,34 @@ export class CruisingCommunityRepository {
     termsVersion: string,
     now: Date,
     take: number,
+    after?: { at: Date; id: string },
   ) {
-    return this.prisma.cruisingTrip.findMany({
-      where: {
-        countryCode,
-        citySlug,
-        listed: true,
-        endsOn: { gte: from },
-        startsOn: { lte: until },
-        ...(excludeIds.length ? { userId: { notIn: excludeIds } } : {}),
-        user: {
-          cruisingProfile: {
-            is: { nickname: { not: null }, termsVersion, ...notSuspended(now) },
-          },
-        },
-      },
-      orderBy: [{ startsOn: 'asc' }, { id: 'asc' }],
-      take,
-      select: {
-        userId: true,
-        startsOn: true,
-        endsOn: true,
-        user: { select: { cruisingProfile: { select: memberSelect } } },
-      },
+    const cursor = after
+      ? Prisma.sql`WHERE (next.starts_on, next.user_id) > (${after.at}::date, ${after.id}::uuid)`
+      : Prisma.empty;
+    const rows = await this.prisma.$queryRaw<{ userId: string; startsOn: Date; endsOn: Date }[]>`
+      SELECT next.user_id AS "userId", next.starts_on AS "startsOn", next.ends_on AS "endsOn"
+      FROM (
+        SELECT DISTINCT ON (trip.user_id) trip.user_id, trip.starts_on, trip.ends_on
+        FROM cruising_trips AS trip
+        JOIN cruising_profiles AS profile ON profile.user_id = trip.user_id
+        WHERE trip.country_code = ${countryCode} AND trip.city_slug = ${citySlug}
+          AND trip.listed AND trip.ends_on >= ${from}::date AND trip.starts_on <= ${until}::date
+          AND NOT (trip.user_id = ANY(${excludeIds}::uuid[]))
+          AND profile.nickname IS NOT NULL AND profile.terms_version = ${termsVersion}
+          AND (profile.suspended_at IS NULL
+            OR (profile.suspended_until IS NOT NULL AND profile.suspended_until <= ${now}))
+        ORDER BY trip.user_id, trip.starts_on ASC, trip.id ASC
+      ) AS next
+      ${cursor}
+      ORDER BY next.starts_on ASC, next.user_id ASC
+      LIMIT ${take}`;
+    const profiles = await this.prisma.cruisingProfile.findMany({
+      where: { userId: { in: rows.map((row) => row.userId) } },
+      select: { userId: true, ...memberSelect },
     });
+    const byUser = new Map(profiles.map((profile) => [profile.userId, profile]));
+    return rows.map((row) => ({ ...row, profile: byUser.get(row.userId) ?? null }));
   }
 
   /** Deletes the trips whose last day is before `day`; how many. */

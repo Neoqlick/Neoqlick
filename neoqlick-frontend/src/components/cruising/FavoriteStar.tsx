@@ -3,8 +3,7 @@ import { favoriteAction } from '@/app/[locale]/cruising/actions';
 import { ActionForm } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import type { AppLocale } from '@/i18n/routing';
-import { listCruisingFavorites } from '@/lib/api/cruising';
-import { isFavorite } from '@/lib/cruising';
+import { isCruisingFavorite } from '@/lib/api/cruising';
 import styles from './Cruising.module.css';
 import { Icon } from '@/components/ui/Icon';
 
@@ -26,7 +25,7 @@ export async function FavoriteStar({
   let saved = known ?? false;
   if (known === undefined) {
     try {
-      saved = isFavorite(await listCruisingFavorites(), spotId);
+      saved = await isCruisingFavorite(spotId);
     } catch {
       // The page still works when the favourites can't be read: the star offers to save.
     }
