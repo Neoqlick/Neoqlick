@@ -4190,7 +4190,8 @@
         "capacity": "Places: a whole number, 2 or more."
       },
       "seeAll": "See everyone going",
-      "allGoingTitle": "Everyone going"
+      "allGoingTitle": "Everyone going",
+      "noneNamed": "Nobody going shows their name."
     },
     "trips": {
       "pageTitle": "My trips",
@@ -4471,7 +4472,7 @@
     },
     "paging": {
       "more": "Show more",
-      "first": "Back to the newest"
+      "first": "Back to the start"
     }
   },
   "AdminCruising": {

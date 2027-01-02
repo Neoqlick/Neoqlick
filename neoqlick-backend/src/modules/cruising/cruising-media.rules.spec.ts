@@ -249,10 +249,26 @@ describe('the video queue', () => {
   it('takes turns between owners, and serves one owner alone in order', () => {
     const queue = [video('a1', 'a'), video('a2', 'a'), video('a3', 'a'), video('b1', 'b')];
     // After a's video, b's comes before a's second, however many a has waiting.
-    expect(nextInTurn(queue, 'a')).toBe(3);
-    expect(nextInTurn(queue, 'b')).toBe(0);
-    expect(nextInTurn(queue, null)).toBe(0);
-    expect(nextInTurn(queue.slice(0, 3), 'a')).toBe(0);
-    expect(nextInTurn([], 'a')).toBe(-1);
+    expect(nextInTurn(queue, new Map([['a', 0]]))).toBe(3);
+    expect(nextInTurn(queue, new Map([['b', 0]]))).toBe(0);
+    expect(nextInTurn(queue, new Map())).toBe(0);
+    expect(nextInTurn(queue.slice(0, 3), new Map([['a', 0]]))).toBe(0);
+    expect(nextInTurn([], new Map())).toBe(-1);
+  });
+
+  it('gives a third person their turn: two with many videos do not alternate past them', () => {
+    const queue = [
+      ...[1, 2, 3].map((n) => video(`a${n}`, 'a')),
+      ...[1, 2, 3].map((n) => video(`c${n}`, 'c')),
+      video('b1', 'b'),
+    ];
+    const turns = new Map<string, number>();
+    const served: string[] = [];
+    for (let turn = 0; queue.length > 0; turn += 1) {
+      const [next] = queue.splice(nextInTurn(queue, turns), 1);
+      turns.set(next!.ownerId, turn);
+      served.push(next!.id);
+    }
+    expect(served).toEqual(['a1', 'c1', 'b1', 'a2', 'c2', 'a3', 'c3']);
   });
 });

@@ -3396,7 +3396,8 @@
         "capacity": "I posti sono un numero intero, 2 o più."
       },
       "seeAll": "Vedi tutti quelli che vanno",
-      "allGoingTitle": "Tutti quelli che vanno"
+      "allGoingTitle": "Tutti quelli che vanno",
+      "noneNamed": "Nessuno di chi partecipa mostra il proprio nome."
     },
     "trips": {
       "pageTitle": "I miei viaggi",
@@ -3677,7 +3678,7 @@
     },
     "paging": {
       "more": "Mostra altri",
-      "first": "Torna ai più recenti"
+      "first": "Torna all’inizio"
     }
   },
   "CruisingSafety": {

@@ -31,6 +31,8 @@ export type CruisingMeetup = {
   attending: { anonymous: boolean } | null;
   host: { nickname: string; verified: boolean };
   attendees: { nickname: string; verified: boolean }[];
+  /** More people go than the card names (absent from an API older than this field). */
+  moreAttendees?: boolean;
 };
 
 export type CruisingTrip = {

@@ -262,7 +262,9 @@ describe('Cruising community (e2e)', () => {
     // 212 + the viewer + one more = 214 going; two of the crowd are not seen by the viewer: one
     // blocked, one suspended for good.
     expect(card).toMatchObject({ going: 212, full: false, attending: { anonymous: false } });
-    expect(card.attendees.length).toBeLessThanOrEqual(200);
+    // Some of the 200 read are not named, and the card still says that there are more.
+    expect(card.attendees.length).toBeLessThan(200);
+    expect(card.moreAttendees).toBe(true);
 
     // The whole list of names is reachable by pages: anonymous and hidden ones never appear.
     const names: string[] = [];
@@ -592,6 +594,26 @@ describe('Cruising community (e2e)', () => {
       (await request(server()).delete(`/v1/cruising/trips/${tripId}`).set(local.auth)).status,
     ).toBe(404);
     await request(server()).delete(`/v1/cruising/trips/${tripId}`).set(traveller.auth).expect(204);
+
+    // A trip under way shows what is still to come in the city, not what was on its first days.
+    const past = await prisma.cruisingMeetup.create({
+      data: {
+        hostId: local.id,
+        spotId: (await liveSpot()).id,
+        title: 'Over already',
+        description: '',
+        startsAt: new Date(Date.now() - 26 * HOUR),
+        endsAt: new Date(Date.now() - 24 * HOUR),
+      },
+    });
+    await prisma.cruisingTrip.updateMany({
+      where: { userId: privateOne.id },
+      data: { startsOn: new Date(day(-3)), endsOn: new Date(day(3)) },
+    });
+    const underWay = await request(server()).get('/v1/cruising/trips').set(privateOne.auth);
+    const shown = underWay.body.items[0].meetups as Array<{ id: string; endsAt: string }>;
+    expect(shown.map((one) => one.id)).not.toContain(past.id);
+    for (const one of shown) expect(Date.parse(one.endsAt)).toBeGreaterThan(Date.now());
 
     // The day after a trip ends, it is deleted.
     await prisma.cruisingTrip.updateMany({

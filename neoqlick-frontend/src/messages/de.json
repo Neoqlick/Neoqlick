@@ -3396,7 +3396,8 @@
         "capacity": "Plätze: eine ganze Zahl, 2 oder mehr."
       },
       "seeAll": "Alle Teilnehmenden ansehen",
-      "allGoingTitle": "Alle, die hingehen"
+      "allGoingTitle": "Alle, die hingehen",
+      "noneNamed": "Niemand, der hingeht, zeigt seinen Namen."
     },
     "trips": {
       "pageTitle": "Meine Reisen",
@@ -3677,7 +3678,7 @@
     },
     "paging": {
       "more": "Mehr anzeigen",
-      "first": "Zurück zu den neuesten"
+      "first": "Zurück zum Anfang"
     }
   },
   "CruisingSafety": {

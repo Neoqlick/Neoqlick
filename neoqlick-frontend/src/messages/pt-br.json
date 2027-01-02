@@ -3396,7 +3396,8 @@
         "capacity": "As vagas são um número inteiro, 2 ou mais."
       },
       "seeAll": "Ver todos que vão",
-      "allGoingTitle": "Todos que vão"
+      "allGoingTitle": "Todos que vão",
+      "noneNamed": "Ninguém que vai mostra o nome."
     },
     "trips": {
       "pageTitle": "Minhas viagens",
@@ -3677,7 +3678,7 @@
     },
     "paging": {
       "more": "Ver mais",
-      "first": "Voltar aos mais recentes"
+      "first": "Voltar ao início"
     }
   },
   "CruisingSafety": {

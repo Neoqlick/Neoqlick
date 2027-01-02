@@ -263,11 +263,12 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const tmap = await getTranslations({ locale, namespace: 'Cruising.map' });
   const country = countryName(city.countryCode, locale);
   const status = await entryStatus();
-  // The long text is for the city's own page: a filtered view is noindex and would repeat it.
-  const own = showsCityContent(typeParam) ? cityContent(city.countryCode, city.citySlug) : null;
+  // The long text is for the city's own page: a filtered view or a later page is noindex and would repeat it.
+  const view = pagedOrType(search);
+  const own = showsCityContent(view) ? cityContent(city.countryCode, city.citySlug) : null;
   const text = own?.text[locale] ?? null;
   // One answer for the page's robots and its structured data: a noindex page carries none.
-  const indexed = isCityPageIndexed(typeParam, city);
+  const indexed = isCityPageIndexed(view, city);
   // What an indexed city adds from the data: its testing centres, nearby cities and a generated FAQ.
   const [presence, safety, related, centers] = await Promise.all([
     cityPresence(city, status),

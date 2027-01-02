@@ -24,7 +24,7 @@ const memberSelect = {
  * The attendees a meetup embeds, the first to join: the count, `full` and the viewer's own place
  * never come from them (`attendanceFacts`), and the whole list is paged (`namedAttendees`).
  */
-const EMBEDDED_ATTENDEES = 200;
+export const EMBEDDED_ATTENDEES = 200;
 
 const meetupInclude = {
   spot: {
@@ -161,11 +161,12 @@ export class CruisingCommunityRepository {
         ...(hiddenIds.length ? { hostId: { notIn: hiddenIds } } : {}),
         host: { cruisingProfile: { is: notSuspended(now) } },
         spot: { status: 'LIVE' },
-        ...(scope.overlaps
-          ? { startsAt: { lt: scope.overlaps.until }, endsAt: { gt: scope.overlaps.from } }
-          : {}),
         AND: [
           { OR: any },
+          // Apart from "not over yet" above, which the days of a trip under way must not replace.
+          ...(scope.overlaps
+            ? [{ startsAt: { lt: scope.overlaps.until }, endsAt: { gt: scope.overlaps.from } }]
+            : []),
           // The order is (start, id): the next page starts right after the last one shown.
           ...(after
             ? [

@@ -53,17 +53,24 @@ export default async function CruisingMeetupPeoplePage({ params, searchParams }:
           {t('pageTitle')}
         </Link>
       </p>
-      <ul className={styles.names} aria-label={t('attendeesLabel')}>
-        {page.items.map((attendee) => (
-          <li key={attendee.nickname}>
-            <MemberName locale={locale} member={{ ...attendee, coverId: null }}>
-              <MemberLink nickname={attendee.nickname} className={`${adult.inlineLink} link-alone`}>
-                {attendee.nickname}
-              </MemberLink>
-            </MemberName>
-          </li>
-        ))}
-      </ul>
+      {page.items.length > 0 ? (
+        <ul className={styles.names} aria-label={t('attendeesLabel')}>
+          {page.items.map((attendee) => (
+            <li key={attendee.nickname}>
+              <MemberName locale={locale} member={{ ...attendee, coverId: null }}>
+                <MemberLink
+                  nickname={attendee.nickname}
+                  className={`${adult.inlineLink} link-alone`}
+                >
+                  {attendee.nickname}
+                </MemberLink>
+              </MemberName>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{t('noneNamed')}</p>
+      )}
       <PagedLinks
         locale={locale}
         nextHref={page.nextCursor ? pagedHref(base, { after: page.nextCursor }) : null}

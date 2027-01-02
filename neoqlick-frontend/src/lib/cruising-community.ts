@@ -208,6 +208,3 @@ export function pagedHref(
 export function meetupPeopleHref(meetupId: string): string {
   return `${MEETUPS_HREF}/${encodeURIComponent(meetupId)}`;
 }
-
-/** What a meetup's card embeds (the API's own number): when it holds this many, there may be more. */
-export const MEETUP_EMBEDDED_ATTENDEES = 200;

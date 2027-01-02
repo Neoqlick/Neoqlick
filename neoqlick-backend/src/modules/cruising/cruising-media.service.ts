@@ -222,13 +222,13 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   }
 
   private async drain(): Promise<void> {
-    let lastOwner: string | null = null;
-    for (let index = nextInTurn(this.queue, lastOwner); index >= 0;) {
-      const [video] = this.queue.splice(index, 1);
+    // Lasts as long as the queue has something: an empty one forgets whose turn it was.
+    const turns = new Map<string, number>();
+    for (let turn = 0; ; turn += 1) {
+      const [video] = this.queue.splice(nextInTurn(this.queue, turns), 1);
       if (!video) break;
-      lastOwner = video.ownerId;
+      turns.set(video.ownerId, turn);
       await this.transcode(video.id);
-      index = nextInTurn(this.queue, lastOwner);
     }
   }
 

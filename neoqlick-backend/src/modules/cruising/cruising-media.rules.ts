@@ -30,13 +30,24 @@ export function videoQueueBusy(waiting: number, own: number): boolean {
 }
 
 /**
- * The next video to transcode: the first one of an owner other than the one just served, so people
- * take turns and one person's many videos do not hold back everyone else's; the first of all when
- * only that owner is waiting. -1 for an empty queue.
+ * The next video to transcode: the first one of whoever was served longest ago, those never served
+ * before anyone, so that all the people waiting take turns and nobody waits behind the many videos
+ * of others. `turns`: the turn each owner was last served in. -1 for an empty queue.
  */
-export function nextInTurn(queue: readonly QueuedVideo[], lastOwner: string | null): number {
-  const other = queue.findIndex((video) => video.ownerId !== lastOwner);
-  return other >= 0 ? other : queue.length > 0 ? 0 : -1;
+export function nextInTurn(
+  queue: readonly QueuedVideo[],
+  turns: ReadonlyMap<string, number>,
+): number {
+  let next = -1;
+  let oldest = Infinity;
+  for (const [index, video] of queue.entries()) {
+    const turn = turns.get(video.ownerId) ?? -1;
+    if (turn < oldest) {
+      oldest = turn;
+      next = index;
+    }
+  }
+  return next;
 }
 /** Verification photos a member can send a day. */
 export const VERIFICATIONS_PER_DAY = 5;

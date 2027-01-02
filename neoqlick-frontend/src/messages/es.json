@@ -4190,7 +4190,8 @@
         "capacity": "Las plazas son un número entero, 2 o más."
       },
       "seeAll": "Ver a todos los que van",
-      "allGoingTitle": "Todos los que van"
+      "allGoingTitle": "Todos los que van",
+      "noneNamed": "Nadie de los que van muestra su nombre."
     },
     "trips": {
       "pageTitle": "Mis viajes",
@@ -4471,7 +4472,7 @@
     },
     "paging": {
       "more": "Ver más",
-      "first": "Volver a los más recientes"
+      "first": "Volver al principio"
     }
   },
   "AdminCruising": {

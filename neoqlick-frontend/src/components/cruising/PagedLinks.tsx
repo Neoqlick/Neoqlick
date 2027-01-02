@@ -4,7 +4,7 @@ import type { AppLocale } from '@/i18n/routing';
 
 /**
  * The way through a list the API pages: "Show more" while there is a next page, and a way back to
- * the newest from a later one. Small buttons sized to their text.
+ * the start from a later one. Small buttons sized to their text.
  */
 export async function PagedLinks({
   locale,

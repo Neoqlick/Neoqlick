@@ -30,7 +30,7 @@ import type { CruisingMeetup } from '@/lib/api/cruising-community';
 import { MeetupCard } from './MeetupCard';
 
 const ID = '22222222-2222-4222-8222-222222222222';
-const meetup = (named: number, going: number): CruisingMeetup => ({
+const meetup = (named: number, going: number, moreAttendees: boolean): CruisingMeetup => ({
   id: ID,
   spot: {
     id: 's',
@@ -51,21 +51,22 @@ const meetup = (named: number, going: number): CruisingMeetup => ({
   attending: null,
   host: { nickname: 'host', verified: false },
   attendees: Array.from({ length: named }, (_, i) => ({ nickname: `p${i}`, verified: false })),
+  moreAttendees,
 });
 const render = async (value: CruisingMeetup) =>
   renderToStaticMarkup(await MeetupCard({ locale: 'en', meetup: value, canAct: false }));
 
 describe('a meetup that holds more people than its card names', () => {
-  it('points to everyone going once the card holds the 200 it carries', async () => {
-    const out = await render(meetup(200, 5000));
+  it('points to everyone going when the API says there are more, however many it names', async () => {
+    const out = await render(meetup(199, 5000, true));
     expect(out).toContain(`href="/cruising/meetups/${ID}"`);
     expect(out).toContain('seeAll');
     // Nothing more in the card itself: the long list is one step away.
-    expect(out.match(/<b>p\d+/g)).toHaveLength(200);
+    expect(out.match(/<b>p\d+/g)).toHaveLength(199);
   });
 
   it('says nothing more when the card names them all', async () => {
-    const out = await render(meetup(199, 199));
+    const out = await render(meetup(199, 199, false));
     expect(out).not.toContain('seeAll');
   });
 });

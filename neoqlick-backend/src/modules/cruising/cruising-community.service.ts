@@ -16,6 +16,7 @@ import type { CruisingProfile } from '../../generated/prisma/client.js';
 import { MailService } from '../mail/mail.service.js';
 import { sharesContact } from '../swipe/swipe-chat-guard.js';
 import {
+  EMBEDDED_ATTENDEES,
   CruisingCommunityRepository,
   type AttendanceFacts,
   type MeetupRow,
@@ -111,6 +112,8 @@ export interface CruisingMeetupView {
   host: { nickname: string; verified: boolean };
   /** The ones going who aren't anonymous. */
   attendees: { nickname: string; verified: boolean }[];
+  /** More people go than the ones read for `attendees`: the rest is on their own page. */
+  moreAttendees: boolean;
 }
 
 export interface CruisingTripView {
@@ -314,6 +317,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
             ]
           : [];
       }),
+      moreAttendees: total > EMBEDDED_ATTENDEES,
     };
   }
 
@@ -558,10 +562,15 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
         }
       }
       await Promise.all(mails);
-      await this.notifications.notifyMany(centre, 'MEETUP_CANCELLED', { meetupId }, now, {
-        actorId: host,
-        pushTo,
-      });
+      try {
+        await this.notifications.notifyMany(centre, 'MEETUP_CANCELLED', { meetupId }, now, {
+          actorId: host,
+          pushTo,
+        });
+      } catch (error) {
+        // The people of the pages after this one are still told.
+        this.logger.error(`A cancelled meetup was not told to a page of people: ${String(error)}`);
+      }
       if (recipients.length < NOTIFY_BATCH) return told;
       after = recipients.at(-1)?.id;
     }
