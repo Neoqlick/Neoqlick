@@ -1224,7 +1224,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * Runs work nobody awaits (the host ending the Live, the grace timer, a block, the viewer count):
+   * Runs work nobody awaits (the host ending the Live, a block, the viewer count):
    * whatever it throws or rejects with is logged and goes no further, so no promise is left
    * rejected for the process to die on.
    */

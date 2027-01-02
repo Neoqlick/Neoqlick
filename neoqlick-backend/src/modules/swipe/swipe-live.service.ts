@@ -446,7 +446,6 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       return ended;
     } finally {
       if (!kept && !practice) this.keepCounts(id, counts, true);
-      // A deleted practice leaves no row to ask whether it was on the SFU: the write says so.
       void this.closeStreamRoom(id, reason, practice);
     }
   }

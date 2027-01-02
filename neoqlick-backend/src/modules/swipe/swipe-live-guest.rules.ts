@@ -16,7 +16,7 @@ import type { SfuSeatKind } from '../../generated/prisma/client.js';
  *
  * | #  | Case                                                          | Outcome                            |
  * |----|---------------------------------------------------------------|------------------------------------|
- * | S1 | host page speaks version 3, Live on the SFU, fewer than 3     | open                               |
+ * | S1 | host page speaks version 3, fewer than 3 on camera            | open                               |
  * | S2 | the host's page speaks version 2 or older (or is not there)   | closed                             |
  * | S4 | 3 people are on camera                                        | closed                             |
  *
@@ -29,7 +29,7 @@ import type { SfuSeatKind } from '../../generated/prisma/client.js';
  * | G2 | the attendance row is not connected, or is kicked, or none    | refused                            |
  * | G3 | not in good standing for publishing                           | refused                            |
  * | G4 | a block with the host, a guest or any person in the room      | refused (nothing names the block)  |
- * | G5 | the Live is not `LIVE` on the SFU                             | refused                            |
+ * | G5 | the Live is not `LIVE`                                        | refused                            |
  * | G6 | the person is a guest already                                 | refused (a second tab)             |
  * | G7 | 3 are on camera                                               | full                               |
  * | G8 | the seat's 3 extra units do not fit in Live's share           | full (nothing changes)             |
@@ -129,7 +129,7 @@ export interface GoFacts {
   standingOk: boolean;
   /** A block between the person and the host, a guest or anyone connected to the room. */
   blockedWithRoom: boolean;
-  /** The Live is `LIVE` and runs on the SFU. */
+  /** The Live is `LIVE`. */
   onAir: boolean;
   alreadyGuest: boolean;
 }

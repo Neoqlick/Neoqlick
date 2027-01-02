@@ -120,8 +120,6 @@ function setup() {
     isKicked: vi.fn(() => false),
     isModerator: vi.fn((): boolean | null => null),
     commentAuthorOf: vi.fn((): string | null => null),
-    attendedBy: vi.fn(() => false),
-    viewerCount: vi.fn(() => 0),
     rooms: vi.fn(() => [] as ReturnType<LiveRoomHooks['rooms']>),
     dropViewers: vi.fn(),
     hostLive: vi.fn(),
@@ -131,7 +129,7 @@ function setup() {
   const service = new SwipeLiveService(
     repository as unknown as SwipeLiveRepository,
     flash as unknown as SwipeFlashRepository,
-    { isTest: true, isProduction: false, liveRelayViewerBudget: 80 } as unknown as AppConfigService,
+    { isTest: true, isProduction: false } as unknown as AppConfigService,
     metrics as unknown as SwipeSocialMetricsService,
     { recordNotice: vi.fn(async () => undefined) } as unknown as SwipeNoticesService,
     { record: vi.fn(async () => undefined) } as unknown as ActivityService,

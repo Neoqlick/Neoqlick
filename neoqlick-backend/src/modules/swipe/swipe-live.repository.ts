@@ -395,10 +395,11 @@ export class SwipeLiveRepository {
    * Live first and then the schedule (the order of everything that touches both), inside the retry
    * of a deadlock because an account's deletion touches the same tables. The first write is
    * conditional, so only the first caller gets the Live (a repeated event, a return of the host or a
-   * second process get null); only a Live that is on air. If it was won, the host's nearest upcoming schedule within an hour of now, before or after, takes
-   * the Live's id and the Live takes its title when it has none; the schedule's reminders are
-   * frozen from then on (their routes lock the row and demand it is not linked). The schedule's id
-   * is returned for the round, which deletes it when it ends.
+   * second process get null); only a Live that is on air. If it was won, the host's nearest upcoming
+   * schedule within an hour of now, before or after, takes the Live's id and the Live takes its title
+   * when it has none; the schedule's reminders are frozen from then on (their routes lock the row and
+   * demand it is not linked). The schedule's id is returned for the round, which deletes it when it
+   * ends.
    */
   async claimStartNotified(
     id: string,
