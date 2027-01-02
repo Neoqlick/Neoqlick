@@ -44,11 +44,13 @@ import {
 } from './videochat-media.service.js';
 import {
   BOOT_GRACE_MS,
+  callIdOfRoom,
   checkMediaToken,
   contactCallPath,
   decideDrop,
   decideFinished,
   decideJoin,
+  decideJoinCheck,
   decideJoinWindow,
   decideLeft,
   decideOrphans,
@@ -133,6 +135,8 @@ interface PairMedia {
   users: [string, string];
   /** Identity to account: the only ones the API issued for this room. */
   identities: Map<string, string>;
+  /** When the pairing became active (ms): `matched` was sent, or the call was restored. */
+  activeAt: number;
   /** Identities whose join the webhook (or a restore) confirmed. */
   joined: Set<string>;
   /** When the newest event of each identity happened (ms): an older one is ignored. */
@@ -141,7 +145,7 @@ interface PairMedia {
   drops: Map<string, { timer: NodeJS.Timeout; checks: number }>;
   joinTimer?: NodeJS.Timeout;
   /** After a `room_finished` that was not ours: the room is made again when somebody asks. */
-  restoring?: { timer: NodeJS.Timeout; back: boolean };
+  restoring?: { timer: NodeJS.Timeout };
   /** A contact call: the ring it came from, for the ones who hear `call-ended`. */
   ring?: { id: string; calleeId: string; calleeWasWaiting: boolean };
 }
@@ -1154,7 +1158,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** Still waiting, and nobody else is: tell people who asked to know (Web Push). */
   private waitedAlone(connection: Connection): void {
     const me = connection.participant;
-    if (!me || !this.matchmaker.isWaiting(connection.id) || this.matchmaker.waitingCount > 1)
+    if (!me || !this.matchmaker.isWaiting(connection.id) || this.matchmaker.waitingIn(me.media) > 1)
       return;
     void this.push
       .someoneWaiting(
@@ -1644,23 +1648,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       (await this.videochat.areContacts(me.userId, contactId));
     if (!this.connections.has(connection.id)) return;
     const known = contacts && !this.blockedBetween(connection, contactId);
-    const other = this.byUser.get(contactId);
+    let other = this.byUser.get(contactId);
     const nickname = other?.profile?.nickname ?? null;
-    // The group is its creator's path: somebody on the other one cannot join it. The creator on
-    // the SFU path is told to reload; an older page knows no such code and hears `offline`.
-    if (
-      known &&
-      other?.participant &&
-      !groupInviteFits(pathOf(connection.media), pathOf(other.media))
-    ) {
-      if (connection.media === 'sfu') return this.error(connection, 'upgrade-required');
-      return this.send(connection, {
-        type: 'group-invite-ended',
-        groupId: connection.group?.id ?? randomUUID(),
-        nickname: null,
-        reason: 'offline',
-      });
-    }
+    if (known && this.otherPath(connection, other)) return;
     if (!known) {
       // Nothing about an account that is not a contact: no nickname.
       this.send(connection, {
@@ -1697,7 +1687,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
           this.blockedBetween(connection, contactId)
         ) {
           // Somebody else's invitation made the group meanwhile, or this person is gone or blocked.
-          if (!this.shuttingDown) void this.media.close(made.room);
+          if (!this.shuttingDown) this.later(this.media.close(made.room));
           if (!this.connections.has(connection.id)) return;
           if (!connection.group) return this.error(connection, 'not-contact');
           made = undefined;
@@ -1727,6 +1717,19 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         this.startReissue(connection);
       }
     }
+    // The group may have been made across awaits: the contact's socket (it may have been replaced
+    // or gone), its path and the blocks are read again before anything is decided on them.
+    if (!this.connections.has(connection.id)) return;
+    other = this.byUser.get(contactId);
+    if (this.blockedBetween(connection, contactId)) {
+      return this.send(connection, {
+        type: 'group-invite-ended',
+        groupId: group.id,
+        nickname: null,
+        reason: 'not-contact',
+      });
+    }
+    if (this.otherPath(connection, other)) return;
     const fail = (reason: GroupInviteEndReason) =>
       this.send(connection, {
         type: 'group-invite-ended',
@@ -1765,6 +1768,28 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       from: this.partnerProfile(connection),
       size: group.members.size,
     });
+  }
+
+  /**
+   * The group is its creator's path: somebody on the other one cannot join it. The creator on the
+   * SFU path is told to reload; an older page knows no such code and hears `offline`. True when
+   * the invitation stops here.
+   */
+  private otherPath(connection: Connection, other: Connection | undefined): boolean {
+    if (!other?.participant || groupInviteFits(pathOf(connection.media), pathOf(other.media))) {
+      return false;
+    }
+    if (connection.media === 'sfu') {
+      this.error(connection, 'upgrade-required');
+    } else {
+      this.send(connection, {
+        type: 'group-invite-ended',
+        groupId: connection.group?.id ?? randomUUID(),
+        nickname: null,
+        reason: 'offline',
+      });
+    }
+    return true;
   }
 
   /** Ends an invitation that won't be used: both sides hear why (but whoever ended it). */
@@ -1884,7 +1909,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (group.members.size === 0) {
       for (const invitedId of group.invites.keys()) this.endInvite(group, invitedId, 'gone');
       this.groups.delete(group.id);
-      if (group.media && !this.shuttingDown) void this.media.close(group.media.room);
+      if (group.media && !this.shuttingDown) this.later(this.media.close(group.media.room));
     } else {
       this.sendGroupState(group);
     }
@@ -2212,6 +2237,19 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       return;
     }
     this.send(connection, { type: 'resumed', resume });
+    // Who joined or left while the socket was down is not known to the page: on the SFU path it is
+    // told who is here now (profiles and identities), so it can name, report and block them.
+    if (group?.media) {
+      this.send(connection, {
+        type: 'group-roster',
+        groupId: group.id,
+        self: connection.id,
+        members: [...group.members.values()]
+          .filter((member) => member !== connection)
+          .map((member) => this.memberOf(member)),
+      });
+      this.sendGroupState(group, connection);
+    }
     this.sendIce(connection);
     for (const member of group?.members.values() ?? []) {
       if (member !== connection && !member.detached) {
@@ -2313,6 +2351,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       state: 'active',
       people: [first.id, second.id],
       users,
+      activeAt: Date.now(),
       identities,
       joined: new Set(identities.keys()),
       lastEventAt: new Map(),
@@ -2352,6 +2391,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       state: 'pending',
       people: [initiator.id, other.id],
       users: [a.userId, b.userId],
+      activeAt: 0,
       identities: new Map(),
       joined: new Set(),
       lastEventAt: new Map(),
@@ -2383,7 +2423,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const pending = () => state.state === 'pending';
     // What was made after the pairing ended is undone again.
     const undo = () => {
-      if (!this.shuttingDown) void this.media.close(room);
+      if (!this.shuttingDown) this.later(this.media.close(room));
     };
     if (!this.media?.available) return this.failPair(call, 'unavailable');
     for (const userId of users) state.identities.set(this.media.identityOf(room, userId), userId);
@@ -2421,6 +2461,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const state = call.media as PairMedia;
     state.state = 'active';
     const now = Date.now();
+    state.activeAt = now;
     const waits = [initiator, other].flatMap((c) =>
       c.searchingSince === undefined ? [] : [now - c.searchingSince],
     );
@@ -2455,7 +2496,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     });
     this.startReissue(initiator);
     this.startReissue(other);
-    const timer = setTimeout(() => this.joinWindow(call), PAIR_JOIN_MS);
+    const timer = setTimeout(() => void this.joinWindow(call), PAIR_JOIN_MS);
     timer.unref();
     state.joinTimer = timer;
   }
@@ -2469,7 +2510,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (state.state !== 'pending') return;
     state.state = 'ended';
     this.pairRooms.delete(state.room);
-    if (!this.shuttingDown) void this.media.close(state.room);
+    if (!this.shuttingDown) this.later(this.media.close(state.room));
     const first = this.connections.get(state.people[0]);
     const second = this.connections.get(state.people[1]);
     for (const side of [first, second]) {
@@ -2520,7 +2561,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.clearPairTimers(state);
     leaver.call = undefined;
     if (survivor?.call === call) survivor.call = undefined;
-    if (!this.shuttingDown) void this.media.close(state.room);
+    if (!this.shuttingDown) this.later(this.media.close(state.room));
     const until = Date.now() + REMATCH_COOLDOWN_MS;
     if (leaver.participant && survivor?.participant) {
       leaver.participant.lastPartner = { userId: survivor.participant.userId, until };
@@ -2545,7 +2586,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.pairRooms.delete(state.room);
     this.clearPairTimers(state);
     // A deploy never ends a call: nothing is deleted or released while the process shuts down.
-    if (!this.shuttingDown) void this.media.close(state.room);
+    if (!this.shuttingDown) this.later(this.media.close(state.room));
   }
 
   private clearPairTimers(state: PairMedia): void {
@@ -2569,16 +2610,43 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     else this.send(first, { type: 'partner-left' });
   }
 
-  /** 30 s after `matched`: fewer than two people joined the room, so the pairing ends. */
-  private joinWindow(call: CallLog): void {
+  /**
+   * 30 s after `matched`: fewer than two people joined the room, so the pairing ends, after the SFU
+   * was asked (a webhook that never came must not end a call that is there), as the drop timer does.
+   */
+  private async joinWindow(call: CallLog, checks = 1): Promise<void> {
     const state = call.media;
-    if (!state) return;
-    const decision = decideJoinWindow({
+    if (!state || state.state !== 'active') return;
+    const joined = () => state.joined.size;
+    if (
+      decideJoinWindow({ state: state.state, joined: joined(), people: PAIR_MAX_PEOPLE }) === 'stop'
+    ) {
+      return;
+    }
+    let present: number | 'unknown' = 'unknown';
+    try {
+      const listed = await this.media.participants(state.room);
+      present = [...state.identities.keys()].filter((identity) => listed.includes(identity)).length;
+    } catch (error) {
+      this.logger.warn(`Participants of ${state.room} not listed: ${String(error)}`);
+    }
+    if (this.shuttingDown) return;
+    const decision = decideJoinCheck({
       state: state.state,
-      joined: state.joined.size,
+      joined: joined(),
+      present,
       people: PAIR_MAX_PEOPLE,
+      checks,
     });
     if (decision === 'end') this.endPairBoth(call);
+    else if (decision === 'ask-again') {
+      const timer = setTimeout(() => void this.joinWindow(call, checks + 1), DROP_MS);
+      timer.unref();
+      state.joinTimer = timer;
+    } else if (typeof present === 'number' && present >= PAIR_MAX_PEOPLE) {
+      for (const identity of state.identities.keys()) state.joined.add(identity);
+      state.joinTimer = undefined;
+    }
   }
 
   /** A member's media left: the pairing waits 20 s for them, then asks the SFU and ends. */
@@ -2617,19 +2685,53 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     state.drops.clear();
     if (state.restoring) clearTimeout(state.restoring.timer);
     const timer = setTimeout(() => {
-      if (state.restoring && !state.restoring.back) this.endPairBoth(call);
+      if (state.restoring) this.endPairBoth(call);
     }, RESTORING_MS);
     timer.unref();
-    state.restoring = { timer, back: false };
+    state.restoring = { timer };
   }
 
   // --- A new token (`media-token`) -------------------------------------------------------------
 
-  /** Whether a room is still owned by a pairing or a group in memory. */
+  /** Runs what follows a decision off the socket's path: a failure is logged, never thrown. */
+  private later(work: Promise<unknown>): void {
+    work.catch((error: unknown) => {
+      this.logger.warn(`Media work failed: ${String(error)}`);
+    });
+  }
+
+  /** A seat taken for somebody who is no longer a person of that pairing or group goes back. */
+  private giveBackIfGone(room: string, userId: string): void {
+    if (!this.shuttingDown && !this.isMemberOf(room, userId)) {
+      this.later(this.media.giveBack(room, userId));
+    }
+  }
+
+  /** Whether a room is owned, now, by a pairing or a group in memory. */
   private ownsRoom(room: string): boolean {
     if (this.pairRooms.has(room)) return true;
     const groupId = groupIdOfRoom(room);
     return groupId !== null && this.groups.get(groupId)?.media?.room === room;
+  }
+
+  /** Owned now, or the room of a call that is waiting for its second person after a restart. */
+  private roomIsOwned(room: string): boolean {
+    if (this.ownsRoom(room)) return true;
+    const callId = callIdOfRoom(room);
+    return callId !== null && this.restoring.has(callId);
+  }
+
+  /**
+   * Whether the account is still a person of that pairing or group (a resumed socket included:
+   * decided by the account, not by the room existing or by the socket).
+   */
+  private isMemberOf(room: string, userId: string): boolean {
+    const call = this.pairRooms.get(room);
+    if (call?.media) return call.media.state !== 'ended' && call.media.users.includes(userId);
+    const groupId = groupIdOfRoom(room);
+    const group = groupId ? this.groups.get(groupId) : undefined;
+    if (!group?.media || group.media.room !== room) return false;
+    return [...group.members.values()].some((member) => member.participant?.userId === userId);
   }
 
   private async mediaToken(connection: Connection): Promise<void> {
@@ -2676,8 +2778,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         call ? PAIR_MAX_PEOPLE : GROUP_MAX_PEOPLE,
       );
       if (check(true, false)) {
-        // Ended during the issue: the seat it took must not outlive the room.
-        if (!this.ownsRoom(room) && !this.shuttingDown) void this.media.giveBack(room, me.userId);
+        // Ended during the issue: the seat it took must not outlive the person's place.
+        this.giveBackIfGone(room, me.userId);
         return denied();
       }
       this.send(connection, { type: 'media-token', media: access });
@@ -2685,6 +2787,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       if (!(error instanceof VideochatMediaError)) {
         this.logger.error(`Media token failed: ${String(error)}`);
       }
+      this.giveBackIfGone(room, me.userId);
       this.error(connection, 'media-unavailable');
     }
   }
@@ -2733,7 +2836,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const me = connection.participant as Participant;
     const room = (group.media as GroupMedia).room;
     const giveBack = () => {
-      if (!this.shuttingDown) void this.media.giveBack(room, me.userId);
+      if (!this.shuttingDown) this.later(this.media.giveBack(room, me.userId));
     };
     let access: MediaAccess;
     try {
@@ -2747,17 +2850,30 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.error(connection, 'media-unavailable');
       return this.endInvite(group, me.userId, 'gone');
     }
-    const open =
+    const open = () =>
       this.connections.has(connection.id) &&
       this.groups.get(group.id) === group &&
       group.invites.get(me.userId) === invite &&
       invite.to === connection &&
       !invite.silent;
-    if (open && !this.blockedWith(group, connection) && group.members.size < GROUP_MAX) {
-      return this.commitGroupJoin(connection, group, invite, access);
+    const fits = () =>
+      open() && !this.blockedWith(group, connection) && group.members.size < GROUP_MAX;
+    if (fits()) {
+      // Somebody who was removed by force (they blocked a member) and is invited again after that
+      // member left is let in, as on the older path: the block check above is against the people
+      // who are here now, and the old revocation goes before the token reaches them.
+      try {
+        await this.media.unrevoke(room, me.userId);
+      } catch (error) {
+        this.logger.error(`Revocation in ${room} not lifted: ${String(error)}`);
+        giveBack();
+        this.error(connection, 'media-unavailable');
+        return open() ? this.endInvite(group, me.userId, 'gone') : undefined;
+      }
+      if (fits()) return this.commitGroupJoin(connection, group, invite, access);
     }
     giveBack();
-    if (!open) return;
+    if (!open()) return;
     if (this.blockedWith(group, connection)) {
       this.endInvite(group, me.userId, 'declined', undefined, '');
     } else {
@@ -2783,7 +2899,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /** Who is in the group, by SFU identity, so that tiles are mapped to members. */
-  private sendGroupState(group: Group): void {
+  private sendGroupState(group: Group, only?: Connection): void {
     if (!group.media) return;
     const room = group.media.room;
     const members = [...group.members.values()].flatMap((member) =>
@@ -2791,7 +2907,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         ? [{ member: member.id, identity: this.media.identityOf(room, member.participant.userId) }]
         : [],
     );
-    for (const member of group.members.values()) {
+    for (const member of only ? [only] : group.members.values()) {
       this.send(member, { type: 'group-state', members });
     }
   }
@@ -2806,7 +2922,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     group.members.clear();
     for (const userId of group.invites.keys()) this.endInvite(group, userId, 'gone');
     this.groups.delete(group.id);
-    if (group.media && !this.shuttingDown) void this.media.close(group.media.room);
+    if (group.media && !this.shuttingDown) this.later(this.media.close(group.media.room));
   }
 
   /** After a restart: each connected person the SFU lists in a room nobody owns is told it ended. */
@@ -2817,6 +2933,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     } catch {
       return;
     }
+    if (this.shuttingDown) return;
     for (const connection of this.byUser.values()) {
       const userId = connection.participant?.userId;
       if (userId && present.has(this.media.identityOf(room, userId))) {
@@ -2862,6 +2979,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const { room, identity } = event;
     if (!identity) return;
     const revoked = await this.media.isRevoked(room, identity, now);
+    // A deploy began during the await: the memory is being emptied, so nothing is decided from it.
+    if (this.shuttingDown) return;
     // Read after the await: the pairing or the group may have ended meanwhile.
     const members = this.identitiesOfRoom(room);
     const decision = decideJoin({
@@ -2935,19 +3054,34 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const groups = [...this.groups.values()].filter((group) => group.media);
     const warn = (what: string, error: unknown) =>
       this.logger.warn(`${what} failed: ${String(error)}`);
+    // A deploy may start at any `await` below: from then on nothing is decided from what this round
+    // read, because the memory it read is being emptied and every live room would look like an orphan.
+    const stopped = () => this.shuttingDown;
+    /** Seats a renewal took again for people who left meanwhile go back. */
+    const renew = async (room: string, users: string[]) => {
+      try {
+        for (const userId of await this.media.renewSeats(room, users, now)) {
+          if (!this.isMemberOf(room, userId) && !stopped()) {
+            this.later(this.media.giveBack(room, userId, now));
+          }
+        }
+      } catch (error) {
+        warn('Seats', error);
+      }
+    };
     for (const call of running) {
+      if (stopped()) return;
       const state = call.media as PairMedia;
-      await this.media
-        .renewSeats(state.room, state.users, now)
-        .catch((e: unknown) => warn('Seats', e));
+      if (state.state !== 'active') continue;
+      await renew(state.room, state.users);
     }
     for (const group of groups) {
+      if (stopped()) return;
+      if (this.groups.get(group.id) !== group) continue;
       const users = [...group.members.values()].flatMap((m) =>
         m.participant ? [m.participant.userId] : [],
       );
-      await this.media
-        .renewSeats((group.media as GroupMedia).room, users, now)
-        .catch((e: unknown) => warn('Seats', e));
+      await renew((group.media as GroupMedia).room, users);
     }
     let listed: Awaited<ReturnType<VideochatMedia['listRooms']>>;
     try {
@@ -2956,6 +3090,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       warn('Rooms not listed:', error);
       return;
     }
+    if (stopped()) return;
     const names = new Set(listed.map((room) => room.name));
     this.gone.observe(
       [
@@ -2966,6 +3101,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       now,
     );
     for (const call of running) {
+      if (stopped()) return;
       const state = call.media as PairMedia;
       if (state.state !== 'active' || state.restoring) continue;
       if (this.gone.goneFor(state.room, ROOM_GONE_MS, now)) {
@@ -2973,14 +3109,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         continue;
       }
       // Somebody missing from a room that is there: the 20 s timer (a webhook may have been lost).
-      if (
-        !names.has(state.room) ||
-        now.getTime() - (call.startedAt ?? now.getTime()) < PAIR_JOIN_MS
-      ) {
-        continue;
-      }
+      if (!names.has(state.room) || now.getTime() - state.activeAt < PAIR_JOIN_MS) continue;
       try {
         const present = await this.media.participants(state.room);
+        if (stopped()) return;
         for (const identity of state.identities.keys()) {
           if (!present.includes(identity) && state.state === 'active') this.armDrop(call, identity);
         }
@@ -2989,7 +3121,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       }
     }
     for (const group of groups) {
-      if (this.gone.goneFor((group.media as GroupMedia).room, ROOM_GONE_MS, now)) {
+      if (
+        this.groups.get(group.id) === group &&
+        this.gone.goneFor((group.media as GroupMedia).room, ROOM_GONE_MS, now)
+      ) {
         this.dissolveGroup(group);
       }
     }
@@ -3006,16 +3141,19 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       bootedAt: this.bootedAt,
     });
     for (const room of orphans) {
+      // Looked at again at the moment of each delete: a pairing or group may have taken the room
+      // since the list was made, and a deploy may have begun.
+      if (stopped() || this.roomIsOwned(room)) continue;
       if (room.startsWith('vg_')) await this.announceGroupEnded(room);
+      if (stopped() || this.roomIsOwned(room)) continue;
       await this.media.close(room, now);
     }
     // Seats of a room nobody owns and the SFU does not list (a crash between the seats and the room).
-    if (now.getTime() - this.bootedAt < BOOT_GRACE_MS) return;
+    if (stopped() || now.getTime() - this.bootedAt < BOOT_GRACE_MS) return;
     try {
       for (const room of await this.media.roomsHeld(now)) {
-        if (!owned.has(room) && !restoring.has(room) && !names.has(room)) {
-          await this.media.releaseSeats(room, now);
-        }
+        if (stopped()) return;
+        if (!this.roomIsOwned(room) && !names.has(room)) await this.media.releaseSeats(room, now);
       }
     } catch (error) {
       warn('Seats of lost rooms', error);

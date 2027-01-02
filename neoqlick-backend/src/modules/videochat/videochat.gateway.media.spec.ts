@@ -62,6 +62,8 @@ type Gateway = {
   onApplicationBootstrap(): void;
   rematch(now?: number): void;
   reconcileMedia(now?: Date): Promise<void>;
+  push: { enabled: boolean; someoneWaiting: unknown };
+  waitedAlone(connection: unknown): void;
 };
 
 const identityOf = (room: string, userId: string) => `p_${room.slice(-6)}_${userId.slice(0, 4)}`;
@@ -94,7 +96,8 @@ function makeMedia() {
     isRevoked: vi.fn(async (_room: string, _identity: string) => false),
     removeParticipant: vi.fn(async (_room: string, _identity: string) => undefined),
     confirmJoined: vi.fn(async (_room: string, _identity: string) => undefined),
-    renewSeats: vi.fn(async (_room: string, _users: string[]) => undefined),
+    renewSeats: vi.fn(async (_room: string, _users: string[]) => [] as string[]),
+    unrevoke: vi.fn(async (_room: string, _userId: string) => undefined),
     roomsHeld: vi.fn(async () => [] as string[]),
     participants: vi.fn(async (_room: string) => [] as string[]),
     listRooms: vi.fn(async () => [] as Array<{ name: string; creationTime: bigint }>),
@@ -136,7 +139,12 @@ class Fixture {
       { httpAdapter: { getHttpServer: () => ({ on: vi.fn(), off: vi.fn() }) } } as never,
       this.service as never,
       { nodeEnv: 'test', videochatOrigins: [], jwtAccessSecret: SECRET } as never,
-      { enabled: false } as never,
+      {
+        enabled: false,
+        incomingCall: vi.fn(async () => undefined),
+        peakTime: vi.fn(async () => undefined),
+        someoneWaiting: vi.fn(async () => undefined),
+      } as never,
       { markActive: vi.fn(), logCall: vi.fn(), countCall: vi.fn() } as never,
       this.events,
       { country: () => null } as never,
@@ -1256,5 +1264,282 @@ describe('after an API restart', () => {
     f.gateway.bootedAt -= 60_000;
     await f.webhook({ room, kind: 'participant_joined', identity: 'p_someone' });
     expect(f.media.removeParticipant).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('after a review: decisions are not taken on what was read before an await', () => {
+  /** A group of A, B and C where everyone is a member. */
+  async function trio() {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    const c = await f.signIn(C);
+    await a.send({ type: 'group-invite', contactId: B });
+    const groupId = (b.last('group-invited') as { groupId: string }).groupId;
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    await a.send({ type: 'group-invite', contactId: C });
+    await c.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    return { f, a, b, c, groupId, room: `vg_${groupId}` };
+  }
+
+  it('a deploy while the reconcile asks who is in a room deletes no running room', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const room = f.roomOf();
+    f.gateway.bootedAt -= 120_000;
+    f.media.listRooms.mockResolvedValue([{ name: room, creationTime: 1n }]);
+    const people = deferred<string[]>();
+    f.media.participants.mockImplementationOnce(() => people.promise);
+    const round = f.gateway.reconcileMedia(new Date(Date.now() + 40_000));
+    await flush();
+    await f.gateway.onModuleDestroy();
+    a.drop();
+    b.drop();
+    people.resolve([identityOf(room, A), identityOf(room, B)]);
+    await round;
+    expect(f.media.close).not.toHaveBeenCalled();
+    expect(f.media.releaseSeats).not.toHaveBeenCalled();
+  });
+
+  it('a deploy while a join is being checked removes nobody', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const room = f.roomOf();
+    f.gateway.bootedAt -= 120_000;
+    const revoked = deferred<boolean>();
+    f.media.isRevoked.mockImplementationOnce(() => revoked.promise);
+    const joining = f.webhook({
+      room,
+      kind: 'participant_joined',
+      identity: identityOf(room, A),
+    });
+    await flush();
+    void f.gateway.onModuleDestroy();
+    a.drop();
+    b.drop();
+    await flush();
+    revoked.resolve(false);
+    await joining;
+    expect(f.media.removeParticipant).not.toHaveBeenCalled();
+    expect(f.media.confirmJoined).not.toHaveBeenCalled();
+  });
+
+  it('a room a group took while the list was being read is not deleted', async () => {
+    const f = setup();
+    await f.signIn(A);
+    f.gateway.bootedAt -= 120_000;
+    const id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const room = `vg_${id}`;
+    const participants = deferred<string[]>();
+    f.media.participants.mockImplementationOnce(() => participants.promise);
+    f.media.listRooms.mockResolvedValue([{ name: room, creationTime: 1n }]);
+    const round = f.gateway.reconcileMedia(new Date());
+    await flush();
+    f.gateway.groups.set(id, { id, media: { room } });
+    participants.resolve([]);
+    await round;
+    expect(f.media.close).not.toHaveBeenCalled();
+  });
+
+  it('somebody removed for blocking a member is let back in when that member is gone, and the revocation is lifted first', async () => {
+    const { f, a, b, c, groupId, room } = await trio();
+    const revoked = new Set<string>();
+    f.media.revoke.mockImplementation(async (r, u) => void revoked.add(`${r}:${u}`));
+    f.media.unrevoke.mockImplementation(async (r, u) => void revoked.delete(`${r}:${u}`));
+    f.media.isRevoked.mockImplementation(async (r, i) =>
+      [...revoked].some((key) => identityOf(r, key.split(':')[1] as string) === i),
+    );
+    await a.send({ type: 'group-block', memberId: b.connection.id });
+    await flush();
+    expect(revoked.has(`${room}:${A}`)).toBe(true);
+    await b.send({ type: 'group-leave' });
+    await flush();
+    const before = a.count('group');
+    // C invites A again; B, whom A blocked, is no longer here.
+    await c.send({ type: 'group-invite', contactId: A });
+    const answer = (a.last('group-invited') as { groupId: string }).groupId;
+    expect(answer).toBe(groupId);
+    await a.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    expect(f.media.unrevoke).toHaveBeenCalledWith(room, A);
+    expect(a.count('group')).toBe(before + 1);
+    // Their join is confirmed, not removed again.
+    await f.webhook({ room, kind: 'participant_joined', identity: identityOf(room, A) });
+    expect(f.media.removeParticipant).not.toHaveBeenCalledWith(
+      room,
+      identityOf(room, A),
+      expect.anything(),
+    );
+    expect(f.media.confirmJoined).toHaveBeenCalledWith(
+      room,
+      identityOf(room, A),
+      expect.anything(),
+    );
+  });
+
+  it('a person who blocked somebody who is still in the group is not let back in', async () => {
+    const { f, a, b, c, groupId, room } = await trio();
+    await a.send({ type: 'group-block', memberId: b.connection.id });
+    await flush();
+    await c.send({ type: 'group-invite', contactId: A });
+    // A silent invitation (B, whom A blocked, is a member): A is never told.
+    expect(a.count('group-invited')).toBe(0);
+    expect(f.media.unrevoke).not.toHaveBeenCalledWith(room, A);
+    void groupId;
+  });
+
+  it('a call restored after a restart looks for a missing person like any other', async () => {
+    vi.useFakeTimers();
+    const old = setup();
+    const { a, b } = await old.pair(A, B);
+    const tokens = [a, b].map((c) => (c.last('matched') as { resume: string }).resume);
+    const room = old.roomOf();
+    await old.gateway.onModuleDestroy();
+    const f = setup();
+    f.gateway.bootedAt += 50;
+    const back = await f.signIn(A);
+    const other = await f.signIn(B);
+    await back.send({ type: 'resume', token: tokens[0] as string });
+    await other.send({ type: 'resume', token: tokens[1] as string });
+    f.media.listRooms.mockResolvedValue([{ name: room, creationTime: 1n }]);
+    f.media.participants.mockResolvedValue([identityOf(room, B)]);
+    await f.gateway.reconcileMedia(new Date(Date.now() + 40_000));
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(back.count('partner-left')).toBe(1);
+    expect(other.count('partner-left')).toBe(1);
+  });
+
+  it('a member who leaves while a new token is being issued keeps no seat', async () => {
+    const { f, b, room } = await trio();
+    const issue = deferred<{ url: string; token: string }>();
+    f.media.issue.mockImplementationOnce(() => issue.promise);
+    const asking = b.send({ type: 'media-token' });
+    await flush();
+    await b.send({ type: 'group-leave' });
+    f.media.giveBack.mockClear();
+    issue.resolve({ url: 'wss://rtc.test', token: 't' });
+    await asking;
+    expect(f.media.giveBack).toHaveBeenCalledWith(room, B);
+  });
+
+  it('a member who stays keeps the seat when their token is refused', async () => {
+    const { f, b } = await trio();
+    f.media.issue.mockRejectedValueOnce(new VideochatMediaError('unavailable'));
+    await b.send({ type: 'media-token' });
+    expect(f.media.giveBack).not.toHaveBeenCalled();
+  });
+
+  it('seats a renewal took again for somebody who left meanwhile go back', async () => {
+    const { f, b, room } = await trio();
+    const renewal = deferred<string[]>();
+    f.media.renewSeats.mockImplementation(() => renewal.promise);
+    const round = f.gateway.reconcileMedia(new Date());
+    await flush();
+    await b.send({ type: 'group-leave' });
+    f.media.giveBack.mockClear();
+    renewal.resolve([B]);
+    await round;
+    expect(f.media.giveBack).toHaveBeenCalledWith(room, B, expect.any(Date));
+  });
+
+  it('the first invitation goes to the contact’s socket as it is after the group was made', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const oldTab = await f.signIn(B);
+    const prepare = deferred<boolean>();
+    f.media.prepare.mockImplementationOnce(() => prepare.promise);
+    const inviting = a.send({ type: 'group-invite', contactId: B });
+    await flush();
+    const newTab = await f.signIn(B);
+    prepare.resolve(true);
+    await inviting;
+    expect(newTab.count('group-invited')).toBe(1);
+    expect(oldTab.count('group-invited')).toBe(0);
+  });
+
+  it('a contact who went away while the group was made is offline, not invited', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    const prepare = deferred<boolean>();
+    f.media.prepare.mockImplementationOnce(() => prepare.promise);
+    const inviting = a.send({ type: 'group-invite', contactId: B });
+    await flush();
+    b.drop();
+    prepare.resolve(true);
+    await inviting;
+    expect(a.last('group-invite-ended')).toMatchObject({ reason: 'offline' });
+  });
+
+  it('the 30 s window asks the SFU and lets a pairing it lists in full go on', async () => {
+    vi.useFakeTimers();
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const room = f.roomOf();
+    f.media.participants.mockResolvedValue([identityOf(room, A), identityOf(room, B)]);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(f.media.participants).toHaveBeenCalledWith(room);
+    expect(a.count('partner-left') + b.count('partner-left')).toBe(0);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(a.count('partner-left') + b.count('partner-left')).toBe(0);
+  });
+
+  it('the 30 s window asks again when the SFU cannot be asked, then ends', async () => {
+    vi.useFakeTimers();
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    f.media.participants.mockRejectedValue(new Error('down'));
+    await vi.advanceTimersByTimeAsync(31_000);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(a.count('partner-left')).toBe(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(f.media.participants).toHaveBeenCalledTimes(3);
+    expect(a.count('partner-left')).toBe(1);
+  });
+
+  it('a member whose socket comes back is told who is in the group now', async () => {
+    const { f, a, b, c, room } = await trio();
+    const token = (b.last('group') as { resume: string }).resume;
+    b.drop();
+    await c.send({ type: 'group-leave' });
+    const back = await f.signIn(B);
+    await back.send({ type: 'resume', token });
+    expect(back.count('resumed')).toBe(1);
+    const roster = back.last('group-roster') as {
+      self: string;
+      members: Array<{ memberId: string; profile: { nickname: string | null } }>;
+    };
+    expect(roster.self).toBe(b.connection.id);
+    expect(roster.members.map((m) => m.memberId)).toEqual([a.connection.id]);
+    expect(roster.members[0]?.profile).toMatchObject({ nickname: 'nick', verified: false });
+    expect(back.last('group-state')).toMatchObject({
+      members: expect.arrayContaining([
+        { member: a.connection.id, identity: identityOf(room, A) },
+        { member: b.connection.id, identity: identityOf(room, B) },
+      ]),
+    });
+  });
+
+  it('someone waiting on the SFU path is told of by the push when they are alone in their pool', async () => {
+    const f = setup();
+    const someoneWaiting = vi.fn(async () => undefined);
+    f.gateway.push = { enabled: true, someoneWaiting };
+    const sfu = await f.signIn(A);
+    const older = await f.signIn(B, false);
+    await older.send({ type: 'join' });
+    await sfu.send({ type: 'join' });
+    f.gateway.waitedAlone(sfu.connection);
+    expect(someoneWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  it('a room that fails to close is logged, never an unhandled rejection', async () => {
+    const f = setup();
+    f.media.close.mockRejectedValue(new Error('db down'));
+    const { a } = await f.pair(A, B);
+    await a.send({ type: 'leave' });
+    await flush();
+    expect(f.media.close).toHaveBeenCalled();
   });
 });

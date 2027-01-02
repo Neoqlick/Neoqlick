@@ -173,6 +173,11 @@ export class VideochatMedia {
     );
   }
 
+  /** A person invited back to a group after the member they blocked left may join again. */
+  unrevoke(room: string, userId: string): Promise<void> {
+    return this.revocations.clear(room, this.identityOf(room, userId));
+  }
+
   isRevoked(room: string, identity: string, now = new Date()): Promise<boolean> {
     return this.revocations.isRevoked(room, identity, now);
   }
@@ -189,14 +194,21 @@ export class VideochatMedia {
   /**
    * Running rooms keep their seats, of a person who left for a moment too, however long they last.
    * Only the database is asked, so it holds while the SFU does not answer. After an outage longer
-   * than the seats their rows may be gone: they are taken again when the budget has room.
+   * than the seats their rows may be gone: they are taken again when the budget has room. Returns
+   * the accounts whose seat was taken again, so that the caller can give back the ones who left
+   * meanwhile.
    */
-  async renewSeats(room: string, userIds: string[], now = new Date()): Promise<void> {
+  async renewSeats(room: string, userIds: string[], now = new Date()): Promise<string[]> {
     const identities = userIds.map((userId) => this.identityOf(room, userId));
     const until = seatUntil(now);
     const without = await this.capacity.renew(room, identities, until);
-    if (without.length === 0) return;
-    await this.capacity.reserveAll(room, without, 'VIDEOCHAT', now, { expiresAt: until });
+    if (without.length === 0) return [];
+    const taken = await this.capacity.reserveAll(room, without, 'VIDEOCHAT', now, {
+      expiresAt: until,
+    });
+    if (!taken) return [];
+    const missing = new Set(without);
+    return userIds.filter((userId) => missing.has(this.identityOf(room, userId)));
   }
 
   /** Rooms of Videochat that hold seats now. */

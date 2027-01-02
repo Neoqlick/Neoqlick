@@ -147,6 +147,24 @@ export function decideJoinWindow(input: {
   return input.joined >= input.people ? 'stop' : 'end';
 }
 
+/**
+ * What the end of the 30 s join window does once the SFU was asked: a pairing whose two people the
+ * SFU lists goes on (their webhooks were lost), and one it does not list ends. If the SFU cannot be
+ * asked it is asked again before the pairing ends.
+ */
+export function decideJoinCheck(input: {
+  state: 'pending' | 'active' | 'ended';
+  joined: number;
+  /** How many of the pairing's people the SFU lists, or `unknown` when it could not be asked. */
+  present: number | 'unknown';
+  people: number;
+  checks: number;
+}): 'stop' | 'end' | 'ask-again' {
+  if (input.state !== 'active' || input.joined >= input.people) return 'stop';
+  if (input.present === 'unknown') return input.checks < DROP_CHECKS ? 'ask-again' : 'end';
+  return input.present >= input.people ? 'stop' : 'end';
+}
+
 /** The ways a `media-token` request is denied. */
 export type TokenDenial = 'not-in-call' | 'ending' | 'standing' | 'blocked' | 'revoked';
 

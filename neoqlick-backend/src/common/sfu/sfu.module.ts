@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SfuCleanupService } from './sfu-cleanup.service.js';
 import { SfuCapacityService } from './sfu-capacity.service.js';
 import { SfuRevocationRepository } from './sfu-revocation.repository.js';
 import { SfuRevocationService } from './sfu-revocation.service.js';
@@ -25,6 +26,7 @@ import { LIVEKIT_EGRESS, livekitProviders } from './sfu.providers.js';
     SfuSeatRepository,
     SfuRevocationService,
     SfuRevocationRepository,
+    SfuCleanupService,
   ],
   exports: [
     LIVEKIT_EGRESS,

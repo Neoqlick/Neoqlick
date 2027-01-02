@@ -7,6 +7,7 @@ import {
   decideDrop,
   decideFinished,
   decideJoin,
+  decideJoinCheck,
   decideJoinWindow,
   decideLeft,
   decideOrphans,
@@ -254,5 +255,24 @@ describe('rooms nobody owns', () => {
         bootedAt,
       }),
     ).toEqual([]);
+  });
+});
+
+describe('decideJoinCheck', () => {
+  const base = { state: 'active', joined: 1, present: 2, people: 2, checks: 1 } as const;
+  it('goes on when the SFU lists everybody', () => {
+    expect(decideJoinCheck(base)).toBe('stop');
+  });
+  it('ends when the SFU lists fewer people than the pairing has', () => {
+    expect(decideJoinCheck({ ...base, present: 1 })).toBe('end');
+    expect(decideJoinCheck({ ...base, present: 0 })).toBe('end');
+  });
+  it('asks again when it cannot be asked, and ends after the last check', () => {
+    expect(decideJoinCheck({ ...base, present: 'unknown' })).toBe('ask-again');
+    expect(decideJoinCheck({ ...base, present: 'unknown', checks: DROP_CHECKS })).toBe('end');
+  });
+  it('does nothing for a pairing that is not active or whose people all joined', () => {
+    expect(decideJoinCheck({ ...base, state: 'ended', present: 0 })).toBe('stop');
+    expect(decideJoinCheck({ ...base, joined: 2, present: 0 })).toBe('stop');
   });
 });
