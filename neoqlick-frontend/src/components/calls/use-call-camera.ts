@@ -15,12 +15,14 @@ export type CallCast = {
 
 /**
  * `idle`: nothing asked yet. `opening`: the browser is asking. `ready`: there is a microphone (and
- * a camera, unless `camera` says it is missing). `blocked`: no microphone, so no call.
+ * a camera, unless `camera` says it is missing). `blocked`: no microphone, so no call. `closed`:
+ * `stop` was called: it stays so, and nothing opens by itself again; only an explicit `open(true)`
+ * leaves it.
  */
-export type CameraStatus = 'idle' | 'opening' | 'ready' | 'blocked';
+export type CameraStatus = 'idle' | 'opening' | 'ready' | 'blocked' | 'closed';
 
 /** Why there is no picture from this page: never given, or given and then taken away. */
-export type CameraNotice = 'noCamera' | 'interrupted' | null;
+export type CameraNotice = 'noCamera' | 'interrupted' | 'micStopped' | null;
 
 const AUDIO: MediaTrackConstraints = {
   echoCancellation: true,
@@ -28,6 +30,10 @@ const AUDIO: MediaTrackConstraints = {
   autoGainControl: true,
   channelCount: 1,
 };
+
+/** Only a camera that says it faces away is mirrored no more: a webcam or a front camera is. */
+const facingOf = (track: MediaStreamTrack | undefined): 'user' | 'environment' =>
+  track?.getSettings?.().facingMode === 'environment' ? 'environment' : 'user';
 
 type Options = {
   /** The call to send to: its `current` is the room once there is one. */
@@ -65,6 +71,8 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
   const addedRef = useRef(onCameraAdded);
   const unmounted = useRef(false);
   const opening = useRef(false);
+  /** `stop` was called and nothing has asked for a new start since. */
+  const closed = useRef(false);
   /** Each `stop` is a new epoch: an opening that began before it must keep nothing. */
   const epoch = useRef(0);
   useEffect(() => {
@@ -106,14 +114,16 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     if (stream) for (const track of stream.getTracks()) track.stop();
     if (videoElement.current) videoElement.current.srcObject = null;
     opening.current = false;
+    closed.current = true;
     if (!unmounted.current) {
-      setStatus('idle');
+      setStatus('closed');
       setHasVideo(false);
     }
   }, []);
 
   useEffect(() => {
     unmounted.current = false;
+    closed.current = false;
     return () => {
       unmounted.current = true;
       stop();
@@ -127,49 +137,58 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     void cast.current?.applyOff().catch(reportBrowserError);
   }, [cast]);
 
-  /** Camera and microphone, or the microphone alone when the camera cannot be had. */
-  const open = useCallback(async () => {
-    if (opening.current || streamRef.current) return;
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setStatus('blocked');
-      return;
-    }
-    opening.current = true;
-    const mine = epoch.current;
-    setStatus('opening');
-    setNotice(null);
-    let stream: MediaStream | null = null;
-    let withoutCamera = false;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { ...VIDEO_CONSTRAINTS, facingMode: 'user' },
-        audio: AUDIO,
-      });
-    } catch {
-      try {
-        // The camera was refused or is missing: the call can still be heard.
-        stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: false });
-        withoutCamera = true;
-      } catch {
-        stream = null;
+  /**
+   * Camera and microphone, or the microphone alone when the camera cannot be had. After `stop` it
+   * does nothing unless `explicit` says the person asked for it again.
+   */
+  const open = useCallback(
+    async (explicit = false) => {
+      if (closed.current && !explicit) return;
+      if (opening.current || streamRef.current) return;
+      closed.current = false;
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setStatus('blocked');
+        return;
       }
-    }
-    opening.current = false;
-    if (!stream || unmounted.current || mine !== epoch.current) {
-      for (const track of stream?.getTracks() ?? []) track.stop();
-      if (!unmounted.current && mine === epoch.current) setStatus('blocked');
-      return;
-    }
-    streamRef.current = stream;
-    const video = stream.getVideoTracks()[0];
-    setHasVideo(Boolean(video));
-    setNotice(withoutCamera ? 'noCamera' : null);
-    setCameraId(video?.getSettings?.().deviceId ?? '');
-    setMicrophoneId(stream.getAudioTracks()[0]?.getSettings?.().deviceId ?? '');
-    setStatus('ready');
-    show();
-    void refreshDevices();
-  }, [refreshDevices, show]);
+      opening.current = true;
+      const mine = epoch.current;
+      setStatus('opening');
+      setNotice(null);
+      let stream: MediaStream | null = null;
+      let withoutCamera = false;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { ...VIDEO_CONSTRAINTS, facingMode: 'user' },
+          audio: AUDIO,
+        });
+      } catch {
+        try {
+          // The camera was refused or is missing: the call can still be heard.
+          stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: false });
+          withoutCamera = true;
+        } catch {
+          stream = null;
+        }
+      }
+      opening.current = false;
+      if (!stream || unmounted.current || mine !== epoch.current) {
+        for (const track of stream?.getTracks() ?? []) track.stop();
+        if (!unmounted.current && mine === epoch.current) setStatus('blocked');
+        return;
+      }
+      streamRef.current = stream;
+      const video = stream.getVideoTracks()[0];
+      setHasVideo(Boolean(video));
+      setNotice(withoutCamera ? 'noCamera' : null);
+      setCameraId(video?.getSettings?.().deviceId ?? '');
+      setFacing(facingOf(video));
+      setMicrophoneId(stream.getAudioTracks()[0]?.getSettings?.().deviceId ?? '');
+      setStatus('ready');
+      show();
+      void refreshDevices();
+    },
+    [refreshDevices, show],
+  );
 
   /** The call sends these: its tracks are this page's, and the room never stops them. */
   const source = useMemo<LiveSource>(
@@ -198,9 +217,13 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
   }
 
   /** Puts a new video track in the stream and the room, in place of the old one. */
-  async function installVideo(track: MediaStreamTrack): Promise<boolean> {
+  async function installVideo(
+    track: MediaStreamTrack,
+    mine: number,
+    hint?: 'user' | 'environment',
+  ): Promise<boolean> {
     const stream = streamRef.current;
-    if (!stream || unmounted.current) {
+    if (!stream || unmounted.current || mine !== epoch.current) {
       track.stop();
       return false;
     }
@@ -218,6 +241,8 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
       show();
     }
     setCameraId(track.getSettings?.().deviceId ?? '');
+    // A camera that does not say which way it faces is the one that was asked for.
+    setFacing(track.getSettings?.().facingMode ? facingOf(track) : (hint ?? facing));
     return true;
   }
 
@@ -246,6 +271,7 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     if (!stream || busy || !stream.getVideoTracks()[0]) return;
     setBusy(true);
     const before = facing;
+    const mine = epoch.current;
     try {
       const result = await switchTrack({
         open: () => openCamera(choice),
@@ -255,9 +281,7 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
         restore: () => openCamera({ facing: before }),
       });
       if (!result.track) return;
-      if (await installVideo(result.track)) {
-        if (!result.restored && choice.facing) setFacing(choice.facing);
-      }
+      await installVideo(result.track, mine, result.restored ? before : choice.facing);
     } catch (error) {
       reportBrowserError(error);
     } finally {
@@ -268,30 +292,59 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
   const flip = () => changeCamera({ facing: facing === 'user' ? 'environment' : 'user' });
   const selectCamera = (deviceId: string) => changeCamera({ deviceId });
 
+  /** Puts a new microphone track in the stream and the room, in place of the old one. */
+  async function installAudio(track: MediaStreamTrack, mine: number): Promise<boolean> {
+    const stream = streamRef.current;
+    if (!stream || unmounted.current || mine !== epoch.current) {
+      track.stop();
+      return false;
+    }
+    track.enabled = !micOff.current;
+    const old = stream.getAudioTracks();
+    for (const previous of old) stream.removeTrack(previous);
+    stream.addTrack(track);
+    await cast.current?.replaceAudio(track).catch(reportBrowserError);
+    track.enabled = !micOff.current;
+    for (const previous of old) previous.stop();
+    setMicrophoneId(track.getSettings?.().deviceId ?? '');
+    return true;
+  }
+
   async function selectMicrophone(deviceId: string) {
     const stream = streamRef.current;
     if (!stream || busy) return;
     setBusy(true);
+    const mine = epoch.current;
     try {
       const fresh = await navigator.mediaDevices.getUserMedia({
         audio: { ...AUDIO, deviceId: { exact: deviceId } },
         video: false,
       });
       const track = fresh.getAudioTracks()[0];
-      if (!track || unmounted.current) {
+      if (!track) {
         for (const item of fresh.getTracks()) item.stop();
         return;
       }
-      track.enabled = !micOff.current;
-      const old = stream.getAudioTracks();
-      for (const previous of old) stream.removeTrack(previous);
-      stream.addTrack(track);
-      await cast.current?.replaceAudio(track).catch(reportBrowserError);
-      track.enabled = !micOff.current;
-      for (const previous of old) previous.stop();
-      setMicrophoneId(deviceId);
+      await installAudio(track, mine);
     } catch (error) {
       reportBrowserError(error);
+    } finally {
+      if (!unmounted.current) setBusy(false);
+    }
+  }
+
+  /** The microphone again: the system took it away (a call, the lock screen, a device unplugged). */
+  async function retryMicrophone() {
+    if (!streamRef.current || busy) return;
+    setBusy(true);
+    const mine = epoch.current;
+    try {
+      const track = await reacquireTrack('audio', microphoneId || undefined);
+      if (!track) {
+        if (mine === epoch.current && !unmounted.current) setNotice('micStopped');
+        return;
+      }
+      if (await installAudio(track, mine)) setNotice((now) => (now === 'micStopped' ? null : now));
     } finally {
       if (!unmounted.current) setBusy(false);
     }
@@ -302,21 +355,26 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     const stream = streamRef.current;
     if (!stream || busy) return;
     setBusy(true);
+    const mine = epoch.current;
     try {
       const track = await reacquireTrack('video', cameraId || undefined);
-      if (!track || unmounted.current) {
+      // Stopped meanwhile (a hang-up, the page going): what was opened is let go of, never kept.
+      if (!track || unmounted.current || mine !== epoch.current || streamRef.current !== stream) {
         track?.stop();
-        setNotice(hasVideo ? 'interrupted' : 'noCamera');
+        if (track === null && mine === epoch.current && !unmounted.current) {
+          setNotice(hasVideo ? 'interrupted' : 'noCamera');
+        }
         return;
       }
       camOff.current = false;
       setCamOn(true);
       if (hasVideo) {
-        await installVideo(track);
+        await installVideo(track, mine);
       } else {
         // The call began with no camera: it was never published, so the room is joined again.
         stream.addTrack(track);
         setHasVideo(true);
+        setFacing(facingOf(track));
         show();
         void refreshDevices();
         addedRef.current();
@@ -332,11 +390,12 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     if (status !== 'ready') return;
     const watched = new Map<MediaStreamTrack, () => void>();
     const lost = (track: MediaStreamTrack) => () => {
-      if (track.kind !== 'video' || unmounted.current || streamRef.current === null) return;
+      if (unmounted.current || streamRef.current === null) return;
       // A track this page replaced is not a loss.
       if (!streamRef.current.getTracks().includes(track)) return;
-      setNotice('interrupted');
-      if (document.visibilityState === 'visible') void retryCamera();
+      const video = track.kind === 'video';
+      setNotice(video ? 'interrupted' : 'micStopped');
+      if (document.visibilityState === 'visible') void (video ? retryCamera() : retryMicrophone());
     };
     const scan = () => {
       for (const track of streamRef.current?.getTracks() ?? []) {
@@ -352,6 +411,8 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
       scan();
       const video = streamRef.current?.getVideoTracks()[0];
       if (hasVideo && video && video.readyState === 'ended') void retryCamera();
+      const audio = streamRef.current?.getAudioTracks()[0];
+      if (audio && audio.readyState === 'ended') void retryMicrophone();
       show();
     };
     document.addEventListener('visibilitychange', onVisible);
@@ -389,5 +450,6 @@ export function useCallCamera({ cast, onCameraAdded }: Options) {
     selectCamera,
     selectMicrophone,
     retryCamera,
+    retryMicrophone,
   };
 }
