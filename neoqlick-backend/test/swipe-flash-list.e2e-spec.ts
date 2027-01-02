@@ -1083,8 +1083,11 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
           typeof call[0] === 'string' ? call[0] : (call[0] as { text: string }).text,
         );
         const counting = texts.filter((text) => text.includes('_aggr_count_views'));
-        expect(counting).toHaveLength(1);
-        expect(counting[0]).toMatch(/LEFT JOIN \(SELECT[\s\S]*?"owner_id" = \$\d[\s\S]*?GROUP BY/);
+        // One read for the live and hidden ones, one for the newest others.
+        expect(counting).toHaveLength(2);
+        for (const text of counting) {
+          expect(text).toMatch(/LEFT JOIN \(SELECT[\s\S]*?"owner_id" = \$\d[\s\S]*?GROUP BY/);
+        }
       } finally {
         spy.mockRestore();
       }

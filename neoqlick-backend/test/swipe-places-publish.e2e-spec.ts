@@ -254,14 +254,12 @@ describe('Places: publishing a Flash with a place (e2e)', () => {
     expect((await h.publish(who, { placeToken: token, ...h.BOX }, undefined, 2)).status).toBe(201);
   });
 
-  it('does not use up a limit for a place that is refused, and keeps the limits it had', async () => {
+  it('takes a place on the fourth live Flash as on the first: there is no number of them', async () => {
     const who = await h.publisher();
     for (let seed = 1; seed <= 3; seed += 1) await h.publish(who, {}, undefined, seed + 10);
-    const before = await files();
-    const full = await h.publish(who, { placeToken: h.tokenFor(), ...h.BOX }, undefined, 20);
-    expect(full.status).toBe(409);
-    expect(await rows(who)).toHaveLength(3);
-    expect(await files()).toBe(before);
+    const fourth = await h.publish(who, { placeToken: h.tokenFor(), ...h.BOX }, undefined, 20);
+    expect(fourth.status).toBe(201);
+    expect(await rows(who)).toHaveLength(4);
   });
 
   it('keeps every refusal it had when the place is good', async () => {

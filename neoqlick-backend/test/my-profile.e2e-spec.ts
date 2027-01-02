@@ -1579,11 +1579,11 @@ describe('My profile: the API (e2e)', () => {
         putSwipe(who, { seeking: ['MAN'], interests: [], bio: 'a' }),
       );
       const patch = await statementsOf(() => patchSwipe(who, { bio: 'b' }));
-      // PUT: the profile's read, its update, the three reads of the status and, now that Now's lock
+      // PUT: the profile's read, its update, the two reads of the status and, now that Now's lock
       // is always asked, its own transaction (BEGIN, the account row, the profile row, the
       // availability, the update, COMMIT). PATCH: the design's transaction around the read, plus
       // the same lock, so two statements more than PUT.
-      expect([put.length, patch.length]).toEqual([10, 12]);
+      expect([put.length, patch.length]).toEqual([9, 11]);
       // The transaction takes the account row and the profile row, and Now's lock takes each again
       // in the standard order.
       expect(patch.filter((text) => /for no key update/i.test(text))).toHaveLength(2);

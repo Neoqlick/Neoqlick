@@ -1218,7 +1218,7 @@ describe('Flash: opening and serving (e2e)', () => {
       expect(off.status).toBe(404);
       expect(off.headers['cache-control']).toBe('no-store, private');
       let last = off;
-      for (let i = 0; i < 31; i += 1) last = await h.open(viewer, randomUUID(), {});
+      for (let i = 0; i < 121; i += 1) last = await h.open(viewer, randomUUID(), {});
       expect(last.status).toBe(429);
       for (const [name, value] of Object.entries(PRIVATE)) expect(last.headers[name]).toBe(value);
     });
