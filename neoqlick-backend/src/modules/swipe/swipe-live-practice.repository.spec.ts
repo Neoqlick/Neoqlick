@@ -126,7 +126,7 @@ function database(
   return { log, written, conditions, repository: new SwipeLiveRepository(prisma as never) };
 }
 
-const input = { hostId: HOST, title: '', audience: 'DECK' as const, sfu: true };
+const input = { hostId: HOST, title: '', audience: 'DECK' as const };
 
 describe('createStream: the order of the start, practice or real', () => {
   it('counts the Lives on air, checks the held case, deletes the open practice, makes the row', async () => {

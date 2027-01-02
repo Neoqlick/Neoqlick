@@ -24,7 +24,6 @@ export interface StagePerson {
 export interface StageRoomView {
   streamId: string;
   hostUserId: string;
-  onSfu: boolean;
   /** Everyone with a socket who has joined (their blocks are loaded): the host and the viewers. */
   people(): StagePerson[];
   /** The author of one of the last comments, or null when it is not there (as the pin reads them). */
@@ -242,7 +241,7 @@ export class SwipeLiveStageService {
       await this.sendYou(view, from.userId);
       return;
     }
-    if (!stageOpen({ hostV3: room.hostV3, onSfu: view.onSfu, onCamera: guests.length })) {
+    if (!stageOpen({ hostV3: room.hostV3, onCamera: guests.length })) {
       throw new StageError(guests.length >= LIVE_GUESTS_MAX ? 'GUEST_FULL' : 'GUEST_REFUSED');
     }
     room.memory.ask(from.userId, Date.now());
@@ -309,7 +308,7 @@ export class SwipeLiveStageService {
     const guests = await this.guests.current(view.streamId);
     if (guests.some((guest) => guest.userId === target.userId))
       throw new StageError('GUEST_REFUSED');
-    if (!stageOpen({ hostV3: room.hostV3, onSfu: view.onSfu, onCamera: guests.length })) {
+    if (!stageOpen({ hostV3: room.hostV3, onCamera: guests.length })) {
       throw new StageError(guests.length >= LIVE_GUESTS_MAX ? 'GUEST_FULL' : 'GUEST_REFUSED');
     }
     // A block with anyone in the room (the host, a guest, a viewer) is refused, naming nothing.
@@ -330,7 +329,7 @@ export class SwipeLiveStageService {
     const userId = room.memory.userOf(viewerId);
     if (!userId || !room.memory.hasRequest(userId)) throw new StageError('GUEST_REFUSED');
     const guests = await this.guests.current(view.streamId);
-    if (!stageOpen({ hostV3: room.hostV3, onSfu: view.onSfu, onCamera: guests.length })) {
+    if (!stageOpen({ hostV3: room.hostV3, onCamera: guests.length })) {
       throw new StageError(guests.length >= LIVE_GUESTS_MAX ? 'GUEST_FULL' : 'GUEST_REFUSED');
     }
     room.memory.accept(userId, Date.now());
@@ -434,7 +433,7 @@ export class SwipeLiveStageService {
   ): Record<string, unknown> {
     const room = this.stage(view.streamId);
     return {
-      open: stageOpen({ hostV3: room.hostV3, onSfu: view.onSfu, onCamera: guests.length }),
+      open: stageOpen({ hostV3: room.hostV3, onCamera: guests.length }),
       on: guests
         .filter((guest) => !to.blockedWith?.has(guest.userId))
         .map((guest) => ({

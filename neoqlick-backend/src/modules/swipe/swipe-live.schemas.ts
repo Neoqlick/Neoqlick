@@ -22,9 +22,9 @@ export const startLiveSchema = z
     /** Required unless it is a practice (nobody sees one); an old page's body is valid as it was. */
     consent: z.literal(true).optional(),
     ackScreenshots: z.literal(true).optional(),
-    /** The website asks for the SFU; without it the Live is a mesh Live. */
-    sfu: z.boolean().default(false),
-    /** A practice: a room only the host is in, on the SFU. An old page never sends it. */
+    /** Accepted and ignored: the website still says that it wants the SFU, which is all there is. */
+    sfu: z.boolean().optional(),
+    /** A practice: a room only the host is in. An old page never sends it. */
     practice: z.boolean().default(false),
     /**
      * The page shows, at this moment, the sentence that says the Live is recorded. A missing value is no:
@@ -43,8 +43,6 @@ export const startLiveSchema = z
           });
         }
       }
-    } else if (!value.sfu) {
-      context.addIssue({ code: 'custom', path: ['sfu'], message: 'A practice runs on the SFU' });
     }
   });
 export type StartLiveInput = z.infer<typeof startLiveSchema>;
@@ -80,23 +78,6 @@ export const endLiveAdminSchema = z.object({
 });
 export type EndLiveAdminInput = z.infer<typeof endLiveAdminSchema>;
 
-const signalDataSchema = z.union([
-  z.object({
-    sdp: z.object({
-      type: z.enum(['offer', 'answer']),
-      sdp: z.string().min(1).max(32_000),
-    }),
-  }),
-  z.object({
-    candidate: z.object({
-      candidate: z.string().max(4096).optional(),
-      sdpMid: z.string().max(256).nullable().optional(),
-      sdpMLineIndex: z.number().int().min(0).max(64).nullable().optional(),
-      usernameFragment: z.string().max(256).nullable().optional(),
-    }),
-  }),
-]);
-
 /** Client -> server WebSocket messages on `/v1/swipe/ws`. */
 export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -104,11 +85,6 @@ export const liveWsClientMessageSchema = z.discriminatedUnion('type', [
     ticket: z.string().min(16).max(200),
     /** The protocol version of the page: 2 asks for hearts, joins, the pin and the comments toggle. */
     v: z.number().int().min(1).max(1000).optional(),
-  }),
-  z.object({
-    type: z.literal('signal'),
-    to: z.string().uuid().optional(),
-    data: signalDataSchema,
   }),
   z.object({
     type: z.literal('comment'),

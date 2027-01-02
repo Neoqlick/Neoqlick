@@ -14,19 +14,15 @@ import {
 } from './swipe-live-guest.rules.js';
 
 describe('stageOpen (S1 to S4)', () => {
-  const base = { hostV3: true, onSfu: true, onCamera: 0 };
+  const base = { hostV3: true, onCamera: 0 };
 
-  it('S1: open with a host of version 3, on the SFU, with fewer than 3 on camera', () => {
+  it('S1: open with a host of version 3, with fewer than 3 on camera', () => {
     expect(stageOpen(base)).toBe(true);
     expect(stageOpen({ ...base, onCamera: 2 })).toBe(true);
   });
 
   it('S2: closed for a host page of version 2 or older', () => {
     expect(stageOpen({ ...base, hostV3: false })).toBe(false);
-  });
-
-  it('S3: closed for a mesh Live', () => {
-    expect(stageOpen({ ...base, onSfu: false })).toBe(false);
   });
 
   it('S4: closed with 3 on camera', () => {
@@ -40,7 +36,7 @@ describe('the going-on checks (G1 to G9)', () => {
     attendance: { connected: true, kicked: false },
     standingOk: true,
     blockedWithRoom: false,
-    onAirOnSfu: true,
+    onAir: true,
     alreadyGuest: false,
   };
 
@@ -59,10 +55,10 @@ describe('the going-on checks (G1 to G9)', () => {
     expect(goRefusal({ ...ok, attendance: { connected: true, kicked: true } })).toBe('refused');
   });
 
-  it('G3 to G6: standing, a block, a Live that is not on the SFU and a second turn are refused', () => {
+  it('G3 to G6: standing, a block, a Live that is not on air and a second turn are refused', () => {
     expect(goRefusal({ ...ok, standingOk: false })).toBe('refused');
     expect(goRefusal({ ...ok, blockedWithRoom: true })).toBe('refused');
-    expect(goRefusal({ ...ok, onAirOnSfu: false })).toBe('refused');
+    expect(goRefusal({ ...ok, onAir: false })).toBe('refused');
     expect(goRefusal({ ...ok, alreadyGuest: true })).toBe('refused');
   });
 

@@ -32,10 +32,11 @@ describe('the body of a start, a practice and `go`', () => {
     expect(startLiveSchema.safeParse({ practice: true, sfu: true, title: 'x' }).success).toBe(true);
   });
 
-  it('a practice is on the SFU: without it the start is refused', () => {
-    const refused = startLiveSchema.safeParse({ practice: true });
-    expect(refused.success).toBe(false);
-    expect(refused.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['sfu']);
+  it('`sfu` changes nothing: a start and a practice are valid with it, without it and with `false`', () => {
+    for (const sfu of [{}, { sfu: true }, { sfu: false }]) {
+      expect(startLiveSchema.safeParse({ ...declared, ...sfu }).success).toBe(true);
+      expect(startLiveSchema.safeParse({ practice: true, ...sfu }).success).toBe(true);
+    }
   });
 
   it('nothing else is accepted in the body of a start or of `go`', () => {

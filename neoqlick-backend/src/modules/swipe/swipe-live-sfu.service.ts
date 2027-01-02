@@ -154,11 +154,6 @@ export class SwipeLiveSfuService {
     return { cfg, rooms: this.rooms };
   }
 
-  /** Whether the Live is a row on the SFU (has `sfuRoom`). */
-  isSfu(streamId: string): Promise<boolean> {
-    return this.repository.isSfu(streamId);
-  }
-
   assertAvailable(): void {
     this.requireSfu();
   }
@@ -196,23 +191,16 @@ export class SwipeLiveSfuService {
   }
 
   /**
-   * K11: a Live ended, whatever the cause: its seats are free and its room goes (a no-op for a mesh
-   * Live or no room). A deleted practice has no row left to ask, so whoever deleted it says so
-   * (`known.sfu`): the room is closed without looking the row up.
+   * K11: a Live ended, whatever the cause: its seats are free and its room goes (a no-op without a
+   * room). The row is not asked: a deleted practice has none.
    */
-  async closeRoom(streamId: string, known?: { sfu: true }): Promise<void> {
+  async closeRoom(streamId: string): Promise<void> {
     try {
       await this.capacity.releaseRoom(streamId);
     } catch (error) {
       this.logger.warn(`Seats of Live ${streamId} not released: ${String(error)}`);
     }
     if (!this.rooms.available) return;
-    try {
-      if (!known && !(await this.repository.isSfu(streamId))) return;
-    } catch (error) {
-      this.logger.warn(`Could not look up Live ${streamId} to close its room: ${String(error)}`);
-      return;
-    }
     await this.rooms.deleteRoom(streamId);
   }
 

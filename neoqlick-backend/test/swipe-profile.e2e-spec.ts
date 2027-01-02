@@ -466,7 +466,9 @@ describe('Swipe: a person page (e2e)', () => {
           await h.prisma.swipeBlock.create({
             data: { blockerId: person.id, blockedId: viewer.id },
           });
-          await h.prisma.swipeLiveStream.create({ data: { hostId: person.id, title: '' } });
+          await h.prisma.swipeLiveStream.create({
+            data: { hostId: person.id, title: '', sfuRoom: `room-${person.id}` },
+          });
           return person.nickname;
         },
       ],
@@ -624,7 +626,7 @@ describe('Swipe: a person page (e2e)', () => {
       );
       // The same with its owner live, which only a yes says.
       const live = await h.prisma.swipeLiveStream.create({
-        data: { hostId: person.id, title: '' },
+        data: { hostId: person.id, title: '', sfuRoom: `room-${person.id}` },
       });
       sql.clear();
       const ringed = await page(viewer, person.nickname);

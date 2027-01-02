@@ -161,10 +161,6 @@ describe('practice: the readers that leave it out (they ask for LIVE and are not
       'guests: hostOf',
       (r) => new SwipeLiveGuestRepository(r.prisma as never, {} as never).hostOf(STREAM),
     ],
-    [
-      'the mesh: expiredMeshIds',
-      (r) => new SwipeLiveRepository(r.prisma as never).expiredMeshIds(NOW),
-    ],
   ];
 
   for (const [name, run] of leftOut) {

@@ -111,8 +111,6 @@ export interface LiveRowAny {
   startedAt: Date;
   endedAt: Date | null;
   reviewedAt: Date | null;
-  /** Set when the Live runs on the SFU (its room is the Live's id); null: the mesh. */
-  sfuRoom: string | null;
 }
 
 /** What the room counted since it last wrote: increments, never totals. */
@@ -227,7 +225,6 @@ export interface ShareRow {
   title: string;
   audience: SwipeFlashAudience;
   status: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM';
-  sfuRoom: string | null;
   host: {
     swipeProfile: { nickname: string | null } | null;
     adultVerification: { status: string } | null;
@@ -246,8 +243,6 @@ export interface LiveRowWithHost {
   peakViewers: number;
   startedAt: Date;
   reviewedAt: Date | null;
-  /** Set when the Live runs on the SFU (its room is the Live's id); null: the mesh. */
-  sfuRoom: string | null;
   /** The people on camera now (only the team's list asks for them). */
   guests?: { user: { swipeProfile: { nickname: string | null } | null } }[];
   host: {
@@ -278,7 +273,6 @@ export class SwipeLiveRepository {
       hostId: string;
       title: string;
       audience: SwipeFlashAudience;
-      sfu?: boolean;
       practice?: boolean;
       /** The Live is recorded (the caller checked the disk and the folder); never for a practice. */
       record?: boolean;
@@ -314,7 +308,7 @@ export class SwipeLiveRepository {
           RETURNING id
         `;
 
-        // An SFU row: its room is named with its own id, and the host has 60 s to publish.
+        // Its room is named with its own id, and the host has 60 s to publish.
         const id = randomUUID();
         const stream = await tx.swipeLiveStream.create({
           data: {
@@ -324,7 +318,9 @@ export class SwipeLiveRepository {
             audience: input.audience,
             status: input.practice ? 'PRACTICE' : 'LIVE',
             startedAt: now,
-            ...(input.sfu ? { sfuRoom: id, sfuPhase: 'STARTING', sfuPhaseAt: now } : {}),
+            sfuRoom: id,
+            sfuPhase: 'STARTING',
+            sfuPhaseAt: now,
           },
         });
         // The row of the recording is made with the Live, or not at all (five at once at most).
@@ -383,7 +379,7 @@ export class SwipeLiveRepository {
 
   /**
    * The practices that reached their technical cap, deleted in one write and returned: whoever got
-   * an id closes its room (the row that would say it was on the SFU is gone).
+   * an id closes its room.
    */
   async deleteExpiredPractices(cutoff: Date): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
@@ -399,11 +395,11 @@ export class SwipeLiveRepository {
    * Live first and then the schedule (the order of everything that touches both), inside the retry
    * of a deadlock because an account's deletion touches the same tables. The first write is
    * conditional, so only the first caller gets the Live (a repeated event, a return of the host or a
-   * second process get null); only a Live that is on air and runs on the SFU, never a mesh row. If
-   * it was won, the host's nearest upcoming schedule within an hour of now, before or after, takes
-   * the Live's id and the Live takes its title when it has none; the schedule's reminders are
-   * frozen from then on (their routes lock the row and demand it is not linked). The schedule's id
-   * is returned for the round, which deletes it when it ends.
+   * second process get null); only a Live that is on air. If it was won, the host's nearest upcoming
+   * schedule within an hour of now, before or after, takes the Live's id and the Live takes its title
+   * when it has none; the schedule's reminders are frozen from then on (their routes lock the row and
+   * demand it is not linked). The schedule's id is returned for the round, which deletes it when it
+   * ends.
    */
   async claimStartNotified(
     id: string,
@@ -417,7 +413,6 @@ export class SwipeLiveRepository {
           WHERE id = ${id}::uuid
             AND start_notified_at IS NULL
             AND status = 'LIVE'
-            AND sfu_room IS NOT NULL
           RETURNING host_id, audience
         `;
         const row = rows[0];
@@ -518,7 +513,6 @@ export class SwipeLiveRepository {
         peakViewers: true,
         startedAt: true,
         reviewedAt: true,
-        sfuRoom: true,
         host: {
           select: {
             id: true,
@@ -589,7 +583,6 @@ export class SwipeLiveRepository {
         peakViewers: true,
         startedAt: true,
         reviewedAt: true,
-        sfuRoom: true,
         host: {
           select: {
             id: true,
@@ -678,7 +671,6 @@ export class SwipeLiveRepository {
         startedAt: true,
         endedAt: true,
         reviewedAt: true,
-        sfuRoom: true,
       },
     });
   }
@@ -694,7 +686,6 @@ export class SwipeLiveRepository {
         title: true,
         audience: true,
         status: true,
-        sfuRoom: true,
         host: {
           select: {
             swipeProfile: { select: { nickname: true } },
@@ -740,12 +731,10 @@ export class SwipeLiveRepository {
   }
 
   /** The Lives on air now, for the sweep. */
-  activeStreams(): Promise<
-    { id: string; hostId: string; startedAt: Date; sfuRoom?: string | null }[]
-  > {
+  activeStreams(): Promise<{ id: string; hostId: string; startedAt: Date }[]> {
     return this.prisma.swipeLiveStream.findMany({
       where: { status: { in: [...LIVE_OPEN_STATUSES] } },
-      select: { id: true, hostId: true, startedAt: true, sfuRoom: true },
+      select: { id: true, hostId: true, startedAt: true },
       take: 1000,
     });
   }
@@ -754,16 +743,6 @@ export class SwipeLiveRepository {
     const rows = await this.prisma.swipeLiveStream.findMany({
       where: { hostId, status: { in: [...LIVE_OPEN_STATUSES] } },
       select: { id: true },
-    });
-    return rows.map((row) => row.id);
-  }
-
-  /** Mesh Lives past their time. A Live on the SFU has no limit of duration. */
-  async expiredMeshIds(cutoff: Date): Promise<string[]> {
-    const rows = await this.prisma.swipeLiveStream.findMany({
-      where: { status: 'LIVE', sfuRoom: null, startedAt: { lte: cutoff } },
-      select: { id: true },
-      take: 100,
     });
     return rows.map((row) => row.id);
   }
@@ -1059,7 +1038,6 @@ export class SwipeLiveRepository {
         peakViewers: true,
         startedAt: true,
         reviewedAt: true,
-        sfuRoom: true,
         host: {
           select: {
             id: true,

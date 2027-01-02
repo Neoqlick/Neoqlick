@@ -240,16 +240,17 @@ jobs:
       - name: 80 allocations fit (no bandwidth quota)
         run: |
           # coturn reserves max-bps per allocation against bps-capacity, so a capacity set too low
-          # refuses allocation number 67 with 486 "Allocation Bandwidth Quota Reached". Two usernames of
-          # 40 clients each (user-quota is 60 per name) run at the same time, relay to relay.
+          # refuses allocation number 67 with 486 "Allocation Bandwidth Quota Reached". Seven usernames of
+          # 12 clients each run at the same time, relay to relay (user-quota is 24 per name, and a
+          # client holds a little more than one allocation).
           # The client waits for ever for a packet that a busy runner dropped, so it gets a minute: what is
           # proved here is that the allocations fit, not that no packet is lost (the step above relays).
           ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
           exp="$(( $(date +%s) + 3600 ))"
-          for n in a b; do
+          for n in a b c d e f g; do
             user="$exp:AllocationCheck$n"
             pass="$(printf '%s' "$user" | openssl dgst -sha1 -hmac dummy-secret -binary | base64)"
-            docker exec coturn timeout 60 turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 40 -n 5 -l 100 \
+            docker exec coturn timeout 60 turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 12 -n 5 -l 100 \
               -e "$ip" "$ip" > "alloc-$n.log" 2>&1 &
           done
           sleep 8
@@ -257,8 +258,8 @@ jobs:
             sed -n 's/^turn_total_allocations{type="UDP".*} \([0-9]*\)$/\1/p' | head -n 1)"
           echo "allocations at the same time: $total"
           wait
-          cat alloc-a.log alloc-b.log | tail -n 20
-          if grep -h -E 'error 486|Quota Reached' alloc-a.log alloc-b.log; then
+          cat alloc-?.log | tail -n 40
+          if grep -h -E 'error 486|Quota Reached' alloc-?.log; then
             echo "::error::coturn refused an allocation with 486 (a bandwidth or user quota is too low)"
             exit 1
           fi

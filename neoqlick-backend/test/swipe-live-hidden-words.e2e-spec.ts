@@ -6,8 +6,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+// Before the application module: it sets the environment that module validates.
+import { liveRooms } from './live-rooms-harness.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -167,7 +170,10 @@ describe('Hidden words of a Swipe Live (e2e)', () => {
     page.texts().filter((text) => !String(text).startsWith('marker '));
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(LIVEKIT_ROOMS)
+      .useValue(liveRooms)
+      .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.listen(0, '127.0.0.1');

@@ -634,8 +634,8 @@ does every step but the first (`ssh neoqlick`, as `easyfeliu`).
    `ssh neoqlick` then `sudo -u nqadmin /srv/neoqlick/deploy/deploy.sh --no-pull`) runs the new script and releases.
    From then on a pull that changes `deploy.sh` re-executes the new one (`exec sh deploy/deploy.sh --no-pull`,
    guarded by `--no-pull`), so this never repeats. The release renders the configuration, starts `livekit-redis` and
-   `livekit` and waits until both are healthy. The mesh Live keeps working: nothing in the API uses the SFU until the
-   website asks for it.
+   `livekit` and waits until both are healthy. At that release nothing in the API
+   used the SFU yet; today every Live does.
 7. **Verify:**
    - `LIVEKIT_CONFIG="$(sh deploy/livekit/render.sh)" docker compose -f docker-compose.prod.yml ps livekit livekit-redis`
      (both healthy); `curl -s http://127.0.0.1:7885/` prints `OK`; `curl -s http://127.0.0.1:7889/metrics | head -2`;

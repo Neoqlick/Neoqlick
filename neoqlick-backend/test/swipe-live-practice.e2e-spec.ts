@@ -309,7 +309,6 @@ describe('A practice Live (e2e)', () => {
     const started = await startPractice(host).expect(201);
     expect(started.body).toMatchObject({
       practice: true,
-      sfu: true,
       mine: true,
       title: 'Trying my light',
     });
@@ -323,8 +322,9 @@ describe('A practice Live (e2e)', () => {
       .set(host.auth)
       .send({ sfu: true, audience: 'DECK' })
       .expect(400);
-    // A practice is on the SFU.
-    await startPractice(host, { practice: true }).expect(400);
+    // `sfu` changes nothing: a practice without it is valid, and replaces the one before.
+    const again = await startPractice(host, { practice: true }).expect(201);
+    expect((await row(again.body.id))?.sfuRoom).toBe(again.body.id);
   });
 
   it("is the host's alone: not in any list, not a card, a ticket, a report or a team page for anyone else", async () => {
@@ -466,7 +466,7 @@ describe('A practice Live (e2e)', () => {
     expect((await row(id))?.status).toBe('PRACTICE');
 
     const first = await go(host, id).expect(200);
-    expect(first.body).toMatchObject({ id, mine: true, sfu: true });
+    expect(first.body).toMatchObject({ id, mine: true });
     expect(first.body).not.toHaveProperty('practice');
     await page.next((m) => m.type === 'live');
     const after = await row(id);

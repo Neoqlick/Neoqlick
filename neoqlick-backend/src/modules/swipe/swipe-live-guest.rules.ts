@@ -16,9 +16,8 @@ import type { SfuSeatKind } from '../../generated/prisma/client.js';
  *
  * | #  | Case                                                          | Outcome                            |
  * |----|---------------------------------------------------------------|------------------------------------|
- * | S1 | host page speaks version 3, Live on the SFU, fewer than 3     | open                               |
+ * | S1 | host page speaks version 3, fewer than 3 on camera            | open                               |
  * | S2 | the host's page speaks version 2 or older (or is not there)   | closed                             |
- * | S3 | a mesh Live                                                   | closed                             |
  * | S4 | 3 people are on camera                                        | closed                             |
  *
  * Going on (`guest-go`: `goRefusal`, then `goHasPlace`, then the seat; one transaction):
@@ -30,7 +29,7 @@ import type { SfuSeatKind } from '../../generated/prisma/client.js';
  * | G2 | the attendance row is not connected, or is kicked, or none    | refused                            |
  * | G3 | not in good standing for publishing                           | refused                            |
  * | G4 | a block with the host, a guest or any person in the room      | refused (nothing names the block)  |
- * | G5 | the Live is not `LIVE` on the SFU                             | refused                            |
+ * | G5 | the Live is not `LIVE`                                        | refused                            |
  * | G6 | the person is a guest already                                 | refused (a second tab)             |
  * | G7 | 3 are on camera                                               | full                               |
  * | G8 | the seat's 3 extra units do not fit in Live's share           | full (nothing changes)             |
@@ -111,8 +110,8 @@ export type GuestCause =
 /** What `guest-you.why` says when something ended, and for which cause. */
 export type GuestWhy = 'declined' | 'expired' | 'refused' | 'left' | 'off' | 'gone';
 
-export function stageOpen(input: { hostV3: boolean; onSfu: boolean; onCamera: number }): boolean {
-  return input.hostV3 && input.onSfu && input.onCamera < LIVE_GUESTS_MAX;
+export function stageOpen(input: { hostV3: boolean; onCamera: number }): boolean {
+  return input.hostV3 && input.onCamera < LIVE_GUESTS_MAX;
 }
 
 /** The lowest free slot from 1 to `LIVE_GUESTS_MAX`; null when all are taken. */
@@ -130,8 +129,8 @@ export interface GoFacts {
   standingOk: boolean;
   /** A block between the person and the host, a guest or anyone connected to the room. */
   blockedWithRoom: boolean;
-  /** The Live is `LIVE` and runs on the SFU. */
-  onAirOnSfu: boolean;
+  /** The Live is `LIVE`. */
+  onAir: boolean;
   alreadyGuest: boolean;
 }
 
@@ -141,7 +140,7 @@ export function goRefusal(facts: GoFacts): 'expired' | 'refused' | null {
   if (!facts.attendance || !facts.attendance.connected || facts.attendance.kicked) return 'refused';
   if (!facts.standingOk) return 'refused';
   if (facts.blockedWithRoom) return 'refused';
-  if (!facts.onAirOnSfu) return 'refused';
+  if (!facts.onAir) return 'refused';
   if (facts.alreadyGuest) return 'refused';
   return null;
 }

@@ -21,7 +21,7 @@ const person = (userId: string, over: Partial<StagePerson> = {}): StagePerson =>
   ...over,
 });
 
-function setup(people: StagePerson[], guests: OpenGuest[] = [], onSfu = true) {
+function setup(people: StagePerson[], guests: OpenGuest[] = []) {
   const sent: { to: string; message: Record<string, unknown> }[] = [];
   const state = { guests };
   const listening: { run: (event: GuestEvent) => void } = { run: () => undefined };
@@ -41,7 +41,6 @@ function setup(people: StagePerson[], guests: OpenGuest[] = [], onSfu = true) {
   const view: StageRoomView = {
     streamId: STREAM,
     hostUserId: 'host',
-    onSfu,
     people: () => people,
     commentAuthor: (id) => (id === 'c1' ? 'ana' : null),
     learn: async () => undefined,
@@ -91,13 +90,6 @@ describe('SwipeLiveStageService', () => {
     await expect(t.stage.handle(t.view, person('ana'), { type: 'guest-ask' })).rejects.toEqual(
       new StageError('GUEST_FULL'),
     );
-  });
-
-  it('a mesh Live has no stage', async () => {
-    const t = setup([HOST, person('ana')], [], false);
-    await expect(
-      t.stage.handle(t.view, person('ana'), { type: 'guest-ask' }),
-    ).rejects.toBeInstanceOf(StageError);
   });
 
   it('a page of an older protocol is never invited, and says nothing of why', async () => {

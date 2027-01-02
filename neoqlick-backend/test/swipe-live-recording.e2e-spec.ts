@@ -143,6 +143,7 @@ describe('Recorded Lives (e2e)', () => {
       data: {
         hostId: host.id,
         title: 'Old',
+        sfuRoom: 'old',
         audience: 'DECK',
         status: 'ENDED',
         endedAt: new Date(),
@@ -495,6 +496,7 @@ describe('Recorded Lives (e2e)', () => {
             data: {
               hostId: host!.id,
               title: 'Row',
+              sfuRoom: 'row',
               audience: 'DECK',
               status: data.live ?? 'ENDED',
               ...(data.live === 'LIVE' ? {} : { endedAt: long(data.endedAgo ?? 0) }),

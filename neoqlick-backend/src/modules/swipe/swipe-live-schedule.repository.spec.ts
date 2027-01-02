@@ -105,7 +105,6 @@ describe("the claim of a start links the host's schedule", () => {
     const [live, pick, link, title] = t.statements;
     expect(live!.text).toMatch(/^UPDATE swipe_live_streams SET start_notified_at = \?/);
     expect(live!.text).toContain("status = 'LIVE'");
-    expect(live!.text).toContain('sfu_room IS NOT NULL');
     expect(live!.text).toContain('start_notified_at IS NULL');
     expect(pick!.text).toMatch(/^SELECT id, title FROM swipe_live_schedules/);
     expect(pick!.text).toContain('live_id IS NULL');

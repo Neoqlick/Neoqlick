@@ -17,7 +17,6 @@ export interface LiveConnection {
   pending: boolean;
   session?: LiveTicketPayload;
   msgTimes: number[];
-  signalTimes: number[];
   commentTimes: number[];
   reactTimes: number[];
   heartTimes: number[];
@@ -57,10 +56,7 @@ export interface PinnedComment extends CommentAuthor {
 export interface LiveRoom {
   streamId: string;
   hostUserId: string;
-  /** The Live runs on the SFU: only those have a stage. */
-  sfu: boolean;
   host: LiveConnection | null;
-  hostGraceTimer?: NodeJS.Timeout;
   /** What the last `recording { on }` said: newer than what `ready` read before the room's checks. */
   recording?: boolean;
   /** A viewer count of a big room waiting to go out. */
@@ -73,8 +69,6 @@ export interface LiveRoom {
   countStoring: boolean;
   viewers: Map<string, LiveConnection>;
   kickedUsers: Set<string>;
-  /** Every viewer account that joined, for the room's life (it survives a kick). */
-  attendees: Set<string>;
   /** Accounts with a block between them, either way: userId -> the others. */
   blocks: Map<string, Set<string>>;
   /** When the host's socket last dropped (ms). */

@@ -67,10 +67,7 @@ function setup() {
     findProfile: vi.fn(async () => stateOk().profile),
     endLive: vi.fn(async (..._args: unknown[]) => ended(true) as EndedLive | null),
     deleteExpiredPractices: vi.fn(async (_cutoff: Date) => [] as string[]),
-    expiredMeshIds: vi.fn(async () => [] as string[]),
-    activeStreams: vi.fn(
-      async () => [] as { id: string; hostId: string; startedAt: Date; sfuRoom: string | null }[],
-    ),
+    activeStreams: vi.fn(async () => [] as { id: string; hostId: string; startedAt: Date }[]),
     activeIdsOfHost: vi.fn(async () => [ID]),
     allowedHosts: vi.fn(async (ids: string[]) => new Set(ids)),
     allowedViewers: vi.fn(async (ids: string[]) => new Set(ids)),
@@ -100,13 +97,12 @@ function setup() {
     ensureRoom: vi.fn(async () => {
       order.push('ensure');
     }),
-    closeRoom: vi.fn(async (id: string, known?: { sfu: true }) => {
-      order.push(`close:${id}:${known ? 'told' : 'asked'}:start`);
+    closeRoom: vi.fn(async (id: string) => {
+      order.push(`close:${id}:start`);
       await new Promise((resolve) => setTimeout(resolve, 5));
       order.push(`close:${id}:end`);
     }),
     announceOnAir: vi.fn(),
-    isSfu: vi.fn(async () => true),
     attended: vi.fn(async () => true),
     wasKicked: vi.fn(async () => false),
     reconcile: vi.fn(async () => undefined),
@@ -124,8 +120,6 @@ function setup() {
     isKicked: vi.fn(() => false),
     isModerator: vi.fn((): boolean | null => null),
     commentAuthorOf: vi.fn((): string | null => null),
-    attendedBy: vi.fn(() => false),
-    viewerCount: vi.fn(() => 0),
     rooms: vi.fn(() => [] as ReturnType<LiveRoomHooks['rooms']>),
     dropViewers: vi.fn(),
     hostLive: vi.fn(),
@@ -135,7 +129,7 @@ function setup() {
   const service = new SwipeLiveService(
     repository as unknown as SwipeLiveRepository,
     flash as unknown as SwipeFlashRepository,
-    { isTest: true, isProduction: false, liveRelayViewerBudget: 80 } as unknown as AppConfigService,
+    { isTest: true, isProduction: false } as unknown as AppConfigService,
     metrics as unknown as SwipeSocialMetricsService,
     { recordNotice: vi.fn(async () => undefined) } as unknown as SwipeNoticesService,
     { record: vi.fn(async () => undefined) } as unknown as ActivityService,
@@ -184,17 +178,17 @@ const ended = (practice: boolean): EndedLive => ({
 
 type T = ReturnType<typeof setup>;
 const recorded = (t: T) => t.metrics.record.mock.calls.map((call) => call[0]);
-const practiceInput = { title: '', audience: 'DECK' as const, sfu: true, practice: true };
+const practiceInput = { title: '', audience: 'DECK' as const, practice: true };
 
 describe('starting a practice', () => {
   it('makes a practice row on the SFU and answers its card with practice: true; nothing is counted', async () => {
     const t = setup();
     const card = await t.service.start(user, practiceInput, NOW);
     expect(t.repository.createStream).toHaveBeenCalledWith(
-      expect.objectContaining({ hostId: HOST, sfu: true, practice: true }),
+      expect.objectContaining({ hostId: HOST, practice: true }),
       NOW,
     );
-    expect(card).toMatchObject({ id: ID, practice: true, mine: true, sfu: true });
+    expect(card).toMatchObject({ id: ID, practice: true, mine: true });
     expect(recorded(t)).toEqual([]);
     // The host asks for it: it is the one reader that may see a practice.
     expect(t.repository.findActiveById).toHaveBeenCalledWith(ID, HOST);
@@ -208,13 +202,13 @@ describe('starting a practice', () => {
     expect(recorded(t)).toEqual(['live.started']);
   });
 
-  it('the practice it replaces is closed, its room asked of nobody, and its seats free before the new seat', async () => {
+  it('the practice it replaces is closed, its room and its seats free before the new seat', async () => {
     const t = setup();
     t.repository.createStream.mockResolvedValue({ stream: { id: ID }, replaced: OLD });
     await t.service.start(user, practiceInput, NOW);
-    expect(t.order).toEqual([`close:${OLD}:told:start`, `close:${OLD}:end`, 'reserve', 'ensure']);
+    expect(t.order).toEqual([`close:${OLD}:start`, `close:${OLD}:end`, 'reserve', 'ensure']);
     expect(t.hooks.forceEnd).toHaveBeenCalledWith(OLD, 'replaced');
-    expect(t.sfu.closeRoom).toHaveBeenCalledWith(OLD, { sfu: true });
+    expect(t.sfu.closeRoom).toHaveBeenCalledWith(OLD);
   });
 
   it('a real start replaces the practice too (a practice never causes a capacity of its own)', async () => {
@@ -222,7 +216,7 @@ describe('starting a practice', () => {
     t.repository.createStream.mockResolvedValue({ stream: { id: ID }, replaced: OLD });
     t.repository.findActiveById.mockResolvedValue(row({ status: 'LIVE' }));
     await t.service.start(user, { ...practiceInput, practice: false }, NOW);
-    expect(t.order.slice(0, 3)).toEqual([`close:${OLD}:told:start`, `close:${OLD}:end`, 'reserve']);
+    expect(t.order.slice(0, 3)).toEqual([`close:${OLD}:start`, `close:${OLD}:end`, 'reserve']);
   });
 
   it('a refused start (a Live on air, the held case) closes nothing and leaves the practice alone', async () => {
@@ -239,7 +233,7 @@ describe('starting a practice', () => {
     expect(t.hooks.forceEnd).not.toHaveBeenCalled();
   });
 
-  it('a room that cannot be made ends the new practice and closes its room without asking the row', async () => {
+  it('a room that cannot be made ends the new practice and closes its room', async () => {
     const t = setup();
     t.sfu.ensureRoom.mockRejectedValue(new Error('livekit down'));
     await expect(t.service.start(user, practiceInput, NOW)).rejects.toThrow('livekit down');
@@ -247,7 +241,7 @@ describe('starting a practice', () => {
       ID,
       expect.objectContaining({ hostId: HOST, endReason: 'sfu-error' }),
     );
-    expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID, { sfu: true });
+    expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID);
     expect(recorded(t)).toEqual([]);
   });
 
@@ -257,8 +251,8 @@ describe('starting a practice', () => {
     await expect(t.service.start(user, practiceInput, NOW)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(t.sfu.closeRoom).toHaveBeenCalledExactlyOnceWith(ID, { sfu: true });
-    expect(t.order.indexOf('ensure')).toBeLessThan(t.order.indexOf(`close:${ID}:told:start`));
+    expect(t.sfu.closeRoom).toHaveBeenCalledExactlyOnceWith(ID);
+    expect(t.order.indexOf('ensure')).toBeLessThan(t.order.indexOf(`close:${ID}:start`));
   });
 
   it('a reload meets no LIVE_ACTIVE: two practices in a row are two starts that succeed', async () => {
@@ -354,15 +348,15 @@ describe('go: the practice becomes the Live', () => {
   });
 });
 
-/** What a deleted practice leaves behind: its room closed without asking the row, and no end counted. */
+/** What a deleted practice leaves behind: its room closed, and no end counted. */
 const toldOf = (t: T, id = ID) => ({
-  closed: t.sfu.closeRoom.mock.calls.some((call) => call[0] === id && call[1]?.sfu === true),
+  closed: t.sfu.closeRoom.mock.calls.some((call) => call[0] === id),
   forced: t.hooks.forceEnd.mock.calls.some((call) => call[0] === id),
   counted: recorded(t).includes('live.ended'),
 });
 const TOLD = { closed: true, forced: true, counted: false };
 
-describe('every way of deleting a practice deletes its room (the row is gone: the caller says so)', () => {
+describe('every way of deleting a practice deletes its room', () => {
   it("the host's end by REST", async () => {
     const t = setup();
     await t.service.endByHost(HOST, ID, NOW);
@@ -382,7 +376,7 @@ describe('every way of deleting a practice deletes its room (the row is gone: th
   it('a lost standing (suspension, deactivation, deletion), also for a host with no socket', async () => {
     const t = setup();
     t.events.standing.next({ userId: HOST, scope: 'SWIPE', cause: 'SUSPENDED' });
-    await vi.waitFor(() => expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID, { sfu: true }));
+    await vi.waitFor(() => expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID));
     expect(recorded(t)).not.toContain('live.ended');
   });
 
@@ -401,16 +395,14 @@ describe('every way of deleting a practice deletes its room (the row is gone: th
     const t = setup();
     vi.useRealTimers();
     t.repository.activeStreams.mockResolvedValue([
-      { id: ID, hostId: HOST, startedAt: new Date(NOW.getTime() - 3_600_000), sfuRoom: ID },
+      { id: ID, hostId: HOST, startedAt: new Date(NOW.getTime() - 3_600_000) },
     ]);
     t.sfu.silentFor.mockReturnValue(Number.MAX_SAFE_INTEGER);
     await t.service.sweep(NOW);
     expect(toldOf(t)).toEqual(TOLD);
 
     const out = setup();
-    out.repository.activeStreams.mockResolvedValue([
-      { id: ID, hostId: HOST, startedAt: NOW, sfuRoom: ID },
-    ]);
+    out.repository.activeStreams.mockResolvedValue([{ id: ID, hostId: HOST, startedAt: NOW }]);
     out.repository.allowedHosts.mockResolvedValue(new Set());
     await out.service.sweep(NOW);
     expect(toldOf(out)).toEqual(TOLD);
@@ -429,7 +421,7 @@ describe('every way of deleting a practice deletes its room (the row is gone: th
     ]);
     await t.service.sweep(NOW);
     expect(t.hooks.forceEnd).toHaveBeenCalledWith(ID, 'ended');
-    expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID, undefined);
+    expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID);
   });
 
   it('the cap: 30 minutes, one write, and only what it deleted is closed', async () => {
@@ -452,14 +444,14 @@ describe('every way of deleting a practice deletes its room (the row is gone: th
     const t = setup();
     t.repository.createStream.mockResolvedValue({ stream: { id: ID }, replaced: OLD });
     await t.service.start(user, practiceInput, NOW);
-    expect(t.sfu.closeRoom).toHaveBeenCalledWith(OLD, { sfu: true });
+    expect(t.sfu.closeRoom).toHaveBeenCalledWith(OLD);
   });
 
-  it('an end of a Live on air is not told: its row says it was on the SFU', async () => {
+  it('an end of a Live on air closes its room too, and is counted', async () => {
     const t = setup();
     t.repository.endLive.mockResolvedValue(ended(false));
     await t.service.endByHost(HOST, ID, NOW);
-    expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID, undefined);
+    expect(t.sfu.closeRoom).toHaveBeenCalledWith(ID);
     expect(recorded(t)).toEqual(['live.ended']);
   });
 

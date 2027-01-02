@@ -16,7 +16,6 @@ const at = (seconds: number): Date => new Date(T0.getTime() + seconds * 1000);
 
 const stream = (over: Partial<SfuStreamState> = {}): SfuStreamState => ({
   status: 'LIVE',
-  sfuRoom: ROOM,
   sfuSid: 'RM_1',
   sfuSidAt: at(0),
   hostIdentity: 'h_host',
@@ -43,11 +42,8 @@ const event = (over: Partial<SfuEvent>): SfuEvent => ({
 });
 
 describe('decideSfuEvent (case table W1 to W25)', () => {
-  it('W1: no row, or a row without sfuRoom, is ignored', () => {
+  it('W1: no row is ignored', () => {
     expect(decideSfuEvent(null, null, true, event({}))).toEqual({ ignored: 'no-room' });
-    expect(decideSfuEvent(stream({ sfuRoom: null }), null, true, event({}))).toEqual({
-      ignored: 'no-room',
-    });
   });
 
   it('W2: an event of an older room than the stored sid is ignored', () => {
@@ -364,7 +360,7 @@ describe('sfuTimeout (T1 to T3)', () => {
     expect(SFU_PHASE_GRACE_MS).toBe(60_000);
   });
 
-  it('T3: ON_AIR never times out, and a row without a phase (the mesh) neither', () => {
+  it('T3: ON_AIR never times out, and a row without a phase neither', () => {
     expect(sfuTimeout({ phase: 'ON_AIR', phaseAt: at(0) }, at(100_000))).toBeNull();
     expect(sfuTimeout({ phase: null, phaseAt: null }, at(100_000))).toBeNull();
   });

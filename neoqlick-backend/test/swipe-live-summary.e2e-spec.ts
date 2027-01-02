@@ -4,8 +4,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { liveRooms } from './live-rooms-harness.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { SwipeLiveRepository } from '../src/modules/swipe/swipe-live.repository.js';
 import { SwipeLiveService } from '../src/modules/swipe/swipe-live.service.js';
@@ -15,7 +17,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 /**
  * The summary a host reads when their Live ends, against a real database: who counts as having
  * come, the matches of the window, the increments, two ends at once, a tally that fails, and the
- * route's 404s. The Lives are mesh Lives started over REST: no socket is opened.
+ * route's 404s. The Lives are started over REST with a fake room API: no socket is opened.
  */
 
 type Member = { id: string; nickname: string; auth: { Authorization: string } };
@@ -95,7 +97,10 @@ describe('The summary of an ended Live (e2e)', () => {
   };
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(LIVEKIT_ROOMS)
+      .useValue(liveRooms)
+      .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.listen(0, '127.0.0.1');
@@ -206,7 +211,8 @@ describe('The summary of an ended Live (e2e)', () => {
 
   it('still ends a Live whose summary cannot be written, and says the counters were not kept', async () => {
     const host = await makeMember();
-    const title = `boom ${tag}`;
+    // In letters: one tag in twenty has seven digits in a row and reads as a phone number (a 400).
+    const title = `boom ${tag.replace(/\d/g, (digit) => 'ghijklmnop'[Number(digit)]!)}`;
     const id = await startLive(host, title);
     const repository = app.get(SwipeLiveRepository);
     await prisma.$executeRawUnsafe(`
@@ -263,7 +269,13 @@ describe('The summary of an ended Live (e2e)', () => {
     await request(server()).get(`/v1/swipe/live/${id}/summary`).expect(401);
 
     const practice = await prisma.swipeLiveStream.create({
-      data: { hostId: stranger.id, title: 'Trying', audience: 'DECK', status: 'PRACTICE' },
+      data: {
+        hostId: stranger.id,
+        title: 'Trying',
+        audience: 'DECK',
+        status: 'PRACTICE',
+        sfuRoom: 'trying',
+      },
     });
     expect((await get(stranger, practice.id)).status).toBe(404);
     await prisma.swipeLiveStream.delete({ where: { id: practice.id } });
