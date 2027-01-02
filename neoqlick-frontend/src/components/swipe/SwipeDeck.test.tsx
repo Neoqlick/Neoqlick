@@ -89,7 +89,6 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
           reportAction={reportAction}
           blockAction={blockAction}
           hasPhotos
-          superLikesLeft={3}
           blur={false}
           {...props}
         />,
@@ -130,7 +129,6 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     );
   const counter = () => container.querySelector('output')?.textContent;
   const undoDisabled = () => (byLabel('Swipe.deck.undo') as HTMLButtonElement).disabled;
-  const loves = () => byLabel('Swipe.deck.love')?.getAttribute('aria-label');
 
   beforeEach(() => {
     container = document.createElement('div');
@@ -274,28 +272,24 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     expect(undoDisabled()).toBe(true);
   });
 
-  it('`recorded: false` goes on quietly: next card, no love spent, no undo, no message', async () => {
+  it('`recorded: false` goes on quietly: next card, no undo, no message', async () => {
     voteAction.mockResolvedValueOnce({ ok: true, match: null, recorded: false });
     await render();
-    expect(loves()).toContain('"count":3');
     await click(byLabel('Swipe.deck.love'));
     expect(voteAction).toHaveBeenCalledWith('a1', true, true);
     expect(shown()).toBe('b1');
-    expect(loves()).toContain('"count":3');
     expect(undoDisabled()).toBe(true);
     expect(container.querySelectorAll('output')).toHaveLength(1); // the counter only
     expect(container.textContent).not.toContain('voteError');
   });
 
-  it('a stale photo (HTTP 404) drops the card and goes on: no message, no love spent', async () => {
+  it('a stale photo (HTTP 404) drops the card and goes on: no message', async () => {
     voteAction.mockResolvedValueOnce({ ok: false, gone: true });
     await render();
     await click(byLabel('Swipe.deck.love'));
     expect(shown()).toBe('b1');
-    expect(loves()).toContain('"count":3');
     expect(undoDisabled()).toBe(true);
     expect(container.textContent).not.toContain('voteError');
-    expect(container.textContent).not.toContain('noLovesLeft');
   });
 
   it('shows the reference of the photo on screen (a removal request hides that one)', async () => {
@@ -397,17 +391,26 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     expect(capture).toHaveBeenCalledTimes(1);
   });
 
-  it('undoing a love gives it back; undoing a like gives nothing', async () => {
-    undoAction.mockResolvedValueOnce({ ok: true, card: person('Ana', 'a1', 'a2', 'a3') });
+  it('the love button has no counter and stays enabled after many loves', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => person(`P${i}`, `p${i}`));
+    await render({ initial: many });
+    const love = () => byLabel('Swipe.deck.love') as HTMLButtonElement;
+    expect(love().getAttribute('aria-label')).toBe('Swipe.deck.love');
+    for (let i = 0; i < 6; i += 1) {
+      expect(love().disabled, `before love ${i + 1}`).toBe(false);
+      await click(love());
+      expect(voteAction).toHaveBeenLastCalledWith(`p${i}`, true, true);
+    }
+    expect(love().disabled).toBe(false);
+    expect(container.textContent).not.toContain('voteError');
+  });
+
+  it('a refused vote (a plain 429 or any failure) says it could not save, and frees the button', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false });
     await render();
     await click(byLabel('Swipe.deck.love'));
-    expect(loves()).toContain('"count":2');
-    await click(byLabel('Swipe.deck.undo'));
-    expect(loves()).toContain('"count":3');
-    await click(byLabel('Swipe.deck.like'));
-    undoAction.mockResolvedValueOnce({ ok: true, card: person('Ana', 'a1', 'a2', 'a3') });
-    await click(byLabel('Swipe.deck.undo'));
-    expect(loves()).toContain('"count":3');
+    expect(container.textContent).toContain('Swipe.deck.voteError');
+    expect((byLabel('Swipe.deck.love') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('any other failure still says so', async () => {

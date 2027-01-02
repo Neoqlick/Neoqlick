@@ -32,7 +32,7 @@ vi.mock('@/lib/auth/session', () => ({
 vi.mock('@/lib/api/swipe', () => ({
   getSwipeStatus: async () => {
     state.calls.push('status');
-    return { profile: { blurPhotos: true }, superLikesLeft: 2 };
+    return { profile: { blurPhotos: true } };
   },
   getSwipePerson: async (name: string) => {
     state.calls.push(`person ${name}`);
@@ -48,14 +48,9 @@ vi.mock('../../actions', () => ({
   voteAction: vi.fn(),
 }));
 vi.mock('@/components/swipe/PersonPage', () => ({
-  PersonPage: (props: {
-    person: { nickname: string };
-    blur: boolean;
-    superLikesLeft: number;
-    alsoOn?: ReactNode;
-  }) => (
+  PersonPage: (props: { person: { nickname: string }; blur: boolean; alsoOn?: ReactNode }) => (
     <div>
-      <p data-testid="person">{`${props.person.nickname} blur=${props.blur} loves=${props.superLikesLeft}`}</p>
+      <p data-testid="person">{`${props.person.nickname} blur=${props.blur}`}</p>
       {props.alsoOn}
     </div>
   ),
@@ -149,7 +144,7 @@ describe("a person's page, swipe.neoqlick.com/<username>", () => {
   it('looks the name up in lower case, with the viewer’s setting and loves', async () => {
     const html = await render('Pepe_88');
     expect(state.calls).toContain('person pepe_88');
-    expect(html).toContain('pepe_88 blur=true loves=2');
+    expect(html).toContain('pepe_88 blur=true');
   });
 });
 

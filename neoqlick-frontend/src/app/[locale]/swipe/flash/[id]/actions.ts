@@ -53,7 +53,7 @@ export async function openFlashAction(locale: AppLocale, id: string): Promise<Op
     if (isAccountIncomplete(error)) redirectToCompletion(safeLocale, 'swipe');
     if (isApiError(error)) {
       if (error.status === 404) return { status: 'gone' };
-      if (error.status === 429) return { status: 'limit', message: t('tooManyOpens') };
+      if (error.status === 429) return { status: 'limit', message: t('waitAMinute') };
     }
     return { status: 'error', message: t('openError') };
   }

@@ -131,10 +131,10 @@ describe('the picker: the list', () => {
   });
 
   it('says what the API refused and stays open; 409 ARCHIVE_TERMS goes to the terms instead', async () => {
-    addTo.mockResolvedValueOnce({ ok: false, refusal: 'limit', message: 'Too many Highlights.' });
+    addTo.mockResolvedValueOnce({ ok: false, refusal: 'full', message: 'No room left.' });
     await render();
     await click(button('Swipe.highlights.addTo {"title":"Trip"}'));
-    expect(alertText()).toBe('Too many Highlights.');
+    expect(alertText()).toBe('No room left.');
     expect(onDone).not.toHaveBeenCalled();
     addTo.mockResolvedValueOnce({ ok: false, refusal: 'terms', message: 'rules' });
     await click(button('Swipe.highlights.addTo {"title":"Trip"}'));
@@ -246,7 +246,7 @@ describe('the picker: + New, its name and the cover crop', () => {
     expect(button('Swipe.highlights.create')!.disabled).toBe(true);
   });
 
-  it('says a refusal of the creation (the cut was too small, the limit) and stays on the cover', async () => {
+  it('says a refusal of the creation (the cut was too small) and stays on the cover', async () => {
     create.mockResolvedValueOnce({
       ok: false,
       refusal: 'cropTooSmall',

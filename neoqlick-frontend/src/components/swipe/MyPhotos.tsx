@@ -32,9 +32,9 @@ type MyPhotosProps = {
   album: boolean;
   /** Whether any live photo, in either tab, still carries the old mark (the notice). */
   anyMarked: boolean;
-  /** Whether a new photo can be added here (allowed, and below the limit). */
+  /** Whether a new photo can be added here (the account may upload). */
   canAdd: boolean;
-  /** Why not, in words (full, or no username yet): shown where the tile would be. */
+  /** Why not, in words (no username yet): shown where the tile would be. */
   addNote: ReactNode;
   /** What may be uploaded: read in the dialog that uploads it. */
   rules: string;
@@ -101,7 +101,7 @@ export function MyPhotos({
   function close(returnTo: () => HTMLElement | null | undefined) {
     setOpen(null);
     // After the dialog has closed, so the browser's own return of the focus doesn't win; and to
-    // the heading when what opened it is gone (the plus tile once the limit is reached).
+    // the heading when what opened it is gone (the plus tile when it is gone).
     requestAnimationFrame(() => (returnTo() ?? heading.current)?.focus());
   }
 
@@ -132,6 +132,8 @@ export function MyPhotos({
                   src={`/${locale}/swipe/img/${photo.id}`}
                   alt={t('photoAlt', { number: index + 1, status: t(`status.${photo.status}`) })}
                   className={styles.image}
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                 />
               ) : (

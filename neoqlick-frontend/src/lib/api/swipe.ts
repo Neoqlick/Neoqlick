@@ -83,7 +83,6 @@ export type SwipeStatus = {
   profile: SwipeProfile | null;
   verification: { status: VerificationStatus; note: string | null; hasPhoto: boolean };
   canUpload: boolean;
-  superLikesLeft: number;
 };
 
 export type MyPhoto = {
@@ -103,7 +102,6 @@ export type MyPhoto = {
 };
 
 /** Photos a person can keep in their private album, on top of the 10 public ones. */
-export const MAX_ALBUM_PHOTOS = 5;
 
 /** A photo of a match's private album. */
 export type SwipeAlbumPhoto = { id: string; ref: string; width: number; height: number };

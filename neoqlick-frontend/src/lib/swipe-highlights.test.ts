@@ -11,6 +11,7 @@ import {
   HIGHLIGHT_TITLE_MAX,
   highlightRefusal,
   idList,
+  inChunks,
   isId,
   initialOf,
   titleOf,
@@ -44,7 +45,7 @@ describe('canHighlight: the Highlight button’s visibility rules', () => {
 describe('highlightRefusal: the text of each refusal of the API', () => {
   it.each([
     [409, 'ARCHIVE_TERMS', 'terms'],
-    [409, 'HIGHLIGHT_LIMIT', 'limit'],
+    [409, 'HIGHLIGHT_LIMIT', 'error'],
     [409, 'HIGHLIGHT_ONCE', 'once'],
     [409, 'HIGHLIGHT_VIDEO', 'video'],
     [409, 'HIGHLIGHT_NOT_KEPT', 'notKept'],
@@ -107,7 +108,7 @@ describe('what a Server Action takes from the browser', () => {
     }
   });
 
-  it('idList: at most the API’s number (30 in a Destacado, 50 in a deletion), counted before the repeats go', () => {
+  it('idList: at most the number given, counted before the repeats go', () => {
     const many = (n: number) =>
       Array.from({ length: n }, (_, i) => `${String(i).padStart(8, '0')}${ID.slice(8)}`);
     expect(idList(many(30), 30)).toHaveLength(30);
@@ -133,11 +134,27 @@ describe('what a Server Action takes from the browser', () => {
 });
 
 describe('toggled: the archive’s selection', () => {
-  it('adds, removes and never goes past the most', () => {
-    expect(toggled([], 'a', 2)).toEqual(['a']);
-    expect(toggled(['a'], 'b', 2)).toEqual(['a', 'b']);
-    expect(toggled(['a', 'b'], 'c', 2)).toEqual(['a', 'b']);
-    expect(toggled(['a', 'b'], 'a', 2)).toEqual(['b']);
+  it('adds and removes, with no most', () => {
+    expect(toggled([], 'a')).toEqual(['a']);
+    expect(toggled(['a'], 'b')).toEqual(['a', 'b']);
+    expect(toggled(['a', 'b'], 'c')).toEqual(['a', 'b', 'c']);
+    expect(toggled(['a', 'b'], 'a')).toEqual(['b']);
+    const long = Array.from({ length: 500 }, (_, i) => `id${i}`);
+    expect(toggled(long, 'more')).toHaveLength(501);
+  });
+});
+
+describe('inChunks: a list in runs of at most a size', () => {
+  it('keeps the order, fills each run but the last and makes none for nothing', () => {
+    expect(inChunks([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(inChunks([1, 2], 2)).toEqual([[1, 2]]);
+    expect(inChunks([], 2)).toEqual([]);
+    expect(
+      inChunks(
+        Array.from({ length: 401 }, (_, i) => i),
+        200,
+      ).map((run) => run.length),
+    ).toEqual([200, 200, 1]);
   });
 });
 

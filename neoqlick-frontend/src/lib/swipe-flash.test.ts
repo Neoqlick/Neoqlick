@@ -25,8 +25,6 @@ describe('what each answer of POST /swipe/flashes says', () => {
     ['a suspended account', 403, 'ACCOUNT_SUSPENDED', 'suspended'],
     ['an account with no username', 409, 'ACCOUNT_INCOMPLETE', 'accountIncomplete'],
     ['rules to accept again', 409, 'TERMS_NOT_ACCEPTED', 'rulesChanged'],
-    ['three Flashes live', 409, 'FLASH_LIVE_FULL', 'liveFull'],
-    ['five Flashes today', 429, 'FLASH_DAY_FULL', 'dayFull'],
     ['the server cap', 429, 'FLASH_SERVER_FULL', 'busy'],
     ['the full queue (503 with its code)', 503, 'FLASH_BUSY', 'flashBusy'],
   ])('%s is %s %s: its own text', (_name, status, code, expected) => {

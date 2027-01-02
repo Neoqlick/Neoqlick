@@ -44,6 +44,9 @@ const H = '0b1f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5b';
 const F1 = '1c2f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5c';
 const F2 = '2d3f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5d';
 
+const many = (n: number) =>
+  Array.from({ length: n }, (_, i) => `${String(i).padStart(8, '0')}${F1.slice(8)}`);
+
 const refuse = (
   status: number,
   code?: string,
@@ -120,7 +123,8 @@ describe('createHighlightAction', () => {
 
   it.each([
     [409, 'ARCHIVE_TERMS', 'terms'],
-    [409, 'HIGHLIGHT_LIMIT', 'limit'],
+    // The limit of Destacados no longer exists: a 409 with its old code is a plain error.
+    [409, 'HIGHLIGHT_LIMIT', 'error'],
     [409, 'HIGHLIGHT_ONCE', 'once'],
     [507, 'ARCHIVE_FULL', 'full'],
     [400, 'CROP_TOO_SMALL', 'cropTooSmall'],
@@ -196,17 +200,13 @@ describe('input that did not come from our page returns an error instead of thro
     expect(api.createHighlight.mock.calls[0]![0].title).toBe('Highlights');
   });
 
-  it('add and edit: bad lists, more than the API takes (30), a missing edit', async () => {
+  it('add and edit: bad lists, a removal past one request, a missing edit', async () => {
     for (const ids of bad) {
       expect(await addToHighlightAction('en', H, ids)).toMatchObject({ ok: false });
       expect(await editHighlightAction('en', H, { remove: ids })).toMatchObject({ ok: false });
     }
-    const thirtyOne = Array.from(
-      { length: 31 },
-      (_, i) => `${String(i).padStart(8, '0')}${F1.slice(8)}`,
-    );
-    expect(await addToHighlightAction('en', H, thirtyOne)).toMatchObject({ ok: false });
-    expect(await editHighlightAction('en', H, { remove: thirtyOne })).toMatchObject({ ok: false });
+    const over = many(201);
+    expect(await editHighlightAction('en', H, { remove: over })).toMatchObject({ ok: false });
     for (const edit of [null, undefined, 'x', 5] as never[]) {
       expect(await editHighlightAction('en', H, edit)).toMatchObject({ ok: false });
     }
@@ -219,6 +219,45 @@ describe('input that did not come from our page returns an error instead of thro
       ok: false,
       message: 'Swipe.flash.viewer.reportError',
     });
+  });
+});
+
+describe('a Destacado has no highest number of Flashes', () => {
+  it('creates with the first 200 and adds the rest in runs of 200, in order', async () => {
+    const ids = many(450);
+    const result = await createHighlightAction('en', {
+      title: 'Big',
+      flashIds: ids,
+      coverFlashId: ids[0]!,
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(api.createHighlight.mock.calls[0]![0].flashIds).toEqual(ids.slice(0, 200));
+    expect(api.updateHighlight.mock.calls.map((call) => call[1])).toEqual([
+      { add: ids.slice(200, 400) },
+      { add: ids.slice(400) },
+    ]);
+  });
+
+  it('puts a cover from a later run in the creation', async () => {
+    const ids = many(300);
+    await createHighlightAction('en', { title: 'Big', flashIds: ids, coverFlashId: ids[250]! });
+    const sent = api.createHighlight.mock.calls[0]![0].flashIds as string[];
+    expect(sent).toHaveLength(200);
+    expect(sent[0]).toBe(ids[250]);
+    const added = api.updateHighlight.mock.calls.flatMap((call) => call[1].add as string[]);
+    expect([...sent, ...added].toSorted()).toEqual([...ids].toSorted());
+  });
+
+  it('adds 450 to an existing one in three calls', async () => {
+    expect(await addToHighlightAction('en', H, many(450))).toEqual({ ok: true });
+    expect(api.updateHighlight).toHaveBeenCalledTimes(3);
+  });
+
+  it('says the refusal of a later run, and still refreshes what the first ones did', async () => {
+    api.updateHighlight.mockImplementationOnce(async () => refuse(507, 'ARCHIVE_FULL'));
+    const result = await addToHighlightAction('en', H, many(450));
+    expect(result).toMatchObject({ ok: false, refusal: 'full' });
+    expect(api.revalidated).toEqual(['/en/swipe/me', '/en/swipe/archive']);
   });
 });
 

@@ -128,7 +128,6 @@ async function toShare() {
     root.render(
       <FlashComposer
         uploadPath="/es/swipe/api/flash"
-        liveCount={0}
         deckHref="/es/swipe/deck"
         viewerBase="/es/swipe/flash"
         completeHref="/es/swipe/deck"
@@ -174,7 +173,6 @@ afterEach(async () => {
 describe('the layer', () => {
   const props = {
     uploadPath: '/es/swipe/api/flash',
-    liveCount: 0,
     deckHref: '/es/swipe/deck',
     viewerBase: '/es/swipe/flash',
     completeHref: '/es/swipe/deck',
@@ -488,7 +486,6 @@ describe('the leaving of the page', () => {
       root.render(
         <FlashComposer
           uploadPath="/es/swipe/api/flash"
-          liveCount={0}
           deckHref="/es/swipe/deck"
           viewerBase="/es/swipe/flash"
           completeHref="/es/swipe/deck"
@@ -784,9 +781,9 @@ describe('leaving while the Flash goes out', () => {
       expect(spy.sends).toHaveLength(1);
       // The answer still counts: a refusal is told, and from there the question is back.
       await act(async () =>
-        spy.sends[0]!.resolve({ ...refused401, status: 409, code: 'FLASH_LIVE_FULL' }),
+        spy.sends[0]!.resolve({ ...refused401, status: 429, code: 'FLASH_SERVER_FULL' }),
       );
-      expect(text()).toContain('Swipe.flash.errors.liveFull');
+      expect(text()).toContain('Swipe.flash.errors.busy');
       await escape();
       expect(asking()).toBe(true);
     },
@@ -936,7 +933,6 @@ it('a photo that is ready after the page is gone adds no step to its history', a
     root.render(
       <FlashComposer
         uploadPath="/es/swipe/api/flash"
-        liveCount={0}
         deckHref="/es/swipe/deck"
         viewerBase="/es/swipe/flash"
         completeHref="/es/swipe/deck"

@@ -119,7 +119,6 @@ describe('swipe cards are people', () => {
     expect(voteOutcome(ok({ recorded: false }))).toBe('ignored');
     expect(voteOutcome({ ok: false, gone: true })).toBe('gone');
     expect(voteOutcome({ ok: false })).toBe('failed');
-    expect(voteOutcome({ ok: false, noLovesLeft: true })).toBe('failed');
   });
 });
 

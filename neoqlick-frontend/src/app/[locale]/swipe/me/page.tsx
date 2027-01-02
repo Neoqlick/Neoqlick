@@ -14,13 +14,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { Link } from '@/i18n/navigation';
 import { accountUrl } from '@/lib/account-links';
 import { listAdultBlocks } from '@/lib/api/adult';
-import {
-  getSwipeCard,
-  getSwipeStats,
-  listMySwipePhotos,
-  MAX_ALBUM_PHOTOS,
-  type MyPhoto,
-} from '@/lib/api/swipe';
+import { getSwipeCard, getSwipeStats, listMySwipePhotos, type MyPhoto } from '@/lib/api/swipe';
 import {
   hasOldMark,
   isActivePhoto,
@@ -47,9 +41,6 @@ type PageProps = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{ tab?: string | string[] }>;
 };
-
-/** Public photos a person can keep (the API's limit). */
-const MAX_PUBLIC_PHOTOS = 10;
 
 /**
  * My profile, the home (design "My profile", version 3): my card as others see it, what my profile
@@ -85,21 +76,16 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
   const inTab = photos ? photosOfTab(photos, tab) : [];
   const anyMarked = photos ? photos.some(hasOldMark) : false;
   const activeInTab = inTab.filter(isActivePhoto).length;
-  const max = tab === 'album' ? MAX_ALBUM_PHOTOS : MAX_PUBLIC_PHOTOS;
-  const canAdd = status.canUpload && activeInTab < max;
+  const canAdd = status.canUpload;
   const album = tab === 'album';
-  const addNote = !status.canUpload ? (
-    profile.nickname ? (
-      <p className={styles.hint}>{t('photos.cannotAdd')}</p>
-    ) : (
-      <p className={styles.hint}>
-        {t.rich('photos.nicknameFirst', {
-          link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
-        })}
-      </p>
-    )
+  const addNote = profile.nickname ? (
+    <p className={styles.hint}>{t('photos.cannotAdd')}</p>
   ) : (
-    <p className={styles.hint}>{t(album ? 'photos.albumFull' : 'photos.full')}</p>
+    <p className={styles.hint}>
+      {t.rich('photos.nicknameFirst', {
+        link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+      })}
+    </p>
   );
 
   const states = {
@@ -235,7 +221,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
           ]}
         />
         <p className={styles.muted}>
-          {t(album ? 'photos.albumLead' : 'photos.lead', { count: activeInTab, max })}
+          {t(album ? 'photos.albumLead' : 'photos.lead', { count: activeInTab })}
         </p>
         {photos === null ? (
           <p role="alert">{t('photos.loadError')}</p>

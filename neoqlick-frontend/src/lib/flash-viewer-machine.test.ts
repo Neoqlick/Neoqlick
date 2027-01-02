@@ -500,6 +500,10 @@ describe('failures and the end of a sequence', () => {
     expect(reduce(limited, { t: 'tapNext' })).toBe(limited);
     expect(reduce(limited, { t: 'swipePerson', dir: 'next' })).toBe(limited);
     expect(reduce(limited, { t: 'close' }).phase).toBe('end');
+    // The throttle is a minute: retry asks for the same Flash again.
+    const again = reduce(limited, { t: 'retry' });
+    expect(again.phase).toBe('loading');
+    expect(again.attempt).toBe(limited.attempt + 1);
   });
 });
 

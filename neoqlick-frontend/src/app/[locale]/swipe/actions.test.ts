@@ -75,13 +75,16 @@ describe('voting on the person whose photo is on screen', () => {
   });
 
   it.each([
-    [404, { ok: false, noLovesLeft: false, gone: true }],
-    [429, { ok: false, noLovesLeft: true, gone: false }],
-    [502, { ok: false, noLovesLeft: false, gone: false }],
-  ])('answers an API status %i as %j (404 gone, 429 no love left)', async (status, expected) => {
-    fail(status);
-    expect(await voteAction(PHOTO, true, true)).toEqual(expected);
-  });
+    [404, { ok: false, gone: true }],
+    [429, { ok: false, gone: false }],
+    [502, { ok: false, gone: false }],
+  ])(
+    'answers an API status %i as %j (404 gone, a 429 is only the throttle)',
+    async (status, expected) => {
+      fail(status);
+      expect(await voteAction(PHOTO, true, true)).toEqual(expected);
+    },
+  );
 });
 
 describe('the tick at an upload', () => {
@@ -138,11 +141,11 @@ describe('replacing a photo that still has the old mark', () => {
     expect(cache.revalidatePath).toHaveBeenCalled();
   });
 
-  it('keeps the usual answers for the rest: a refused image (400) and too many today (429)', async () => {
+  it('keeps the usual answers for the rest: a refused image (400) and the throttle (429)', async () => {
     fail(400);
     expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.notImage' });
     fail(429);
-    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.tooManyToday' });
+    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.waitAMinute' });
   });
 
   it('a plain upload never sends one', async () => {
@@ -249,11 +252,11 @@ describe('uploading when the API answers 409', () => {
     expect(await upload()).toEqual({ ok: false, message: 'Swipe.upload.rulesChanged' });
   });
 
-  it('says the gallery is full for any other 409', async () => {
+  it('has no text for a full gallery: there is no such answer, a 409 that is not the rules is a plain error', async () => {
     api.answer = async () => {
-      throw new ApiError(409, { detail: 'You have the maximum of photos' });
+      throw new ApiError(409, { detail: 'Something else' });
     };
-    expect(await upload()).toEqual({ ok: false, message: 'Swipe.upload.tooMany' });
+    expect(await upload()).toEqual({ ok: false, message: 'Swipe.upload.error' });
   });
 });
 

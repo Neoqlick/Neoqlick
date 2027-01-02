@@ -204,6 +204,17 @@ export function canReport(state: ViewerState): boolean {
   return state.phase === 'playing' && Boolean(person) && !person?.mine && !own;
 }
 
+/**
+ * How tight the segments at the top sit for this many Flashes of one person: a person has no
+ * highest number of them, and on a 320 px screen 100 segments with 3 px gaps would not fit.
+ */
+export function barDensity(count: number): 'normal' | 'tight' | 'dense' | 'packed' {
+  if (count > 100) return 'packed';
+  if (count > 40) return 'dense';
+  if (count > 20) return 'tight';
+  return 'normal';
+}
+
 /** A progress bar's fill, 0 to 1, for the Flash at `index` of the current person. */
 export function fill(state: ViewerState, index: number): number {
   const person = currentPerson(state);
@@ -410,7 +421,8 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
       if (state.phase !== 'loading' || flash?.id !== event.id) return state;
       return { ...state, phase: 'limit' };
     case 'retry':
-      if (state.phase !== 'error') return state;
+      // After a failure, or after the throttle (a plain 429): the same Flash is asked again.
+      if (state.phase !== 'error' && state.phase !== 'limit') return state;
       return { ...state, phase: 'loading', attempt: state.attempt + 1 };
     case 'tick': {
       if (state.phase === 'card' || state.phase === 'gate') {

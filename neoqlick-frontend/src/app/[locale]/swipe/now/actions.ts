@@ -90,7 +90,7 @@ export async function startNowAction(
         if (error.code === 'NOW_ACTIVE') return { ok: false, message: t('alreadyOn') };
         return { ok: false, message: t('cannotStart') };
       }
-      if (error.status === 429) return { ok: false, message: t('dailyLimit') };
+      if (error.status === 429) return { ok: false, message: t('waitAMinute') };
     }
     return { ok: false, message: t('generic') };
   }
@@ -119,7 +119,7 @@ export async function refreshNowAction(): Promise<
 
 export type NowInterestActionResult =
   | { ok: true; match: { id: string; nickname: string } | null }
-  | { ok: false; limit?: boolean; gone?: boolean; message: string; error?: 'invalid' };
+  | { ok: false; gone?: boolean; message: string; error?: 'invalid' };
 
 export async function nowInterestAction(
   rawLocale: string,
@@ -141,7 +141,7 @@ export async function nowInterestAction(
   } catch (error) {
     if (isApiError(error)) {
       if (error.status === 404) return { ok: false, gone: true, message: t('gone') };
-      if (error.status === 429) return { ok: false, limit: true, message: t('choiceLimit') };
+      if (error.status === 429) return { ok: false, message: t('waitAMinute') };
     }
     return { ok: false, message: t('generic') };
   }

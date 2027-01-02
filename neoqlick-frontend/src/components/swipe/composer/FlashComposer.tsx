@@ -54,8 +54,6 @@ import { useElementHistory } from './useElementHistory';
 type FlashComposerProps = {
   /** Where the upload goes (`flashUploadPath`). */
   uploadPath: string;
-  /** Live Flashes the person has now (the page read them). */
-  liveCount: number;
   /** Where each exit lands (host-aware, built by the page). */
   deckHref: string;
   /** Where a Flash's viewer is, without the id (a function cannot cross from the server). */
@@ -70,7 +68,6 @@ const STEP_INDEX: Record<Step, number> = { camera: 0, editor: 1, share: 2 };
 /** The Flash composer: the camera, the editor and the share step in one full-screen layer. */
 export function FlashComposer({
   uploadPath,
-  liveCount,
   deckHref,
   viewerBase,
   completeHref,
@@ -596,7 +593,6 @@ export function FlashComposer({
       {step === 'camera' ? (
         <CameraStep
           active
-          liveCount={liveCount}
           failure={failure}
           busy={busy}
           onClose={close}

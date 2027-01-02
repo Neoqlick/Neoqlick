@@ -45,18 +45,6 @@ const REFUSALS: { name: string; status: number; detail: string; code: string }[]
     code: 'ACCOUNT_SUSPENDED',
   },
   {
-    name: 'live full',
-    status: 409,
-    detail: 'You already have the most Flashes you can have live',
-    code: 'FLASH_LIVE_FULL',
-  },
-  {
-    name: 'day full',
-    status: 429,
-    detail: 'Too many Flashes today: try again tomorrow',
-    code: 'FLASH_DAY_FULL',
-  },
-  {
     name: 'server full',
     status: 429,
     detail: 'Flash is busy right now: try again later',
@@ -91,8 +79,6 @@ describe('a new code changes no answer of the website that matches on the messag
     ['FILE_REQUIRED', 'notImage'],
     ['TERMS_NOT_ACCEPTED', 'rulesChanged'],
     ['ACCOUNT_SUSPENDED', 'suspended'],
-    ['FLASH_LIVE_FULL', 'liveFull'],
-    ['FLASH_DAY_FULL', 'dayFull'],
     ['FLASH_SERVER_FULL', 'busy'],
   ])('%s keeps the text the page already shows (%s)', (code, expected) => {
     const r = REFUSALS.find((x) => x.code === code)!;

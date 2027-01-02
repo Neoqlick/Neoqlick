@@ -78,7 +78,6 @@ export default async function SwipePersonPage({ params }: PageProps) {
       person={person}
       base={(await requestWebapp()) === 'swipe' ? `/${locale}` : `/${locale}/swipe`}
       blur={status.profile?.blurPhotos ?? false}
-      superLikesLeft={status.superLikesLeft}
       voteAction={voteAction}
       reportAction={reportAction}
       blockAction={blockPersonAction}
