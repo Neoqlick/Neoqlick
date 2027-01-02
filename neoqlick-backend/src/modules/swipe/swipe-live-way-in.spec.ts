@@ -8,6 +8,7 @@ import { liveVisibility } from './swipe-live.rules.js';
 import type { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
 import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import type { SwipeLiveRecordingService } from './swipe-live-recording.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
@@ -133,6 +134,13 @@ function setup(world: World) {
       blockedWithGuest: vi.fn(async () => false),
       beforeTicket: vi.fn(async () => null),
     } as unknown as SwipeLiveGuestService,
+    {
+      onChange: vi.fn(),
+      plan: vi.fn(async () => false),
+      canRecord: vi.fn(async () => false),
+      flags: vi.fn(async () => null),
+      syncRecording: vi.fn(),
+    } as unknown as SwipeLiveRecordingService,
   );
   return { service, repository };
 }

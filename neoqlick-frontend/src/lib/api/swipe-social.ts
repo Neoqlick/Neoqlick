@@ -765,6 +765,12 @@ export type LiveCard = {
   mine: boolean;
   /** The API can share this Live in a chat (absent from an API from before it: no "Share"). */
   share?: boolean;
+  /** A practice: only the host is in the room, and nobody else can see it. */
+  practice?: boolean;
+  /** The host's own card only: this Live is being recorded to their private archive. */
+  record?: boolean;
+  /** The host's own card only: the recorder has started on the media server. */
+  recording?: boolean;
   host: {
     nickname: string;
     verified: boolean;
@@ -780,13 +786,19 @@ export type LiveTicket = {
   livekit?: { url: string; token: string };
 };
 
+/** What this API can do for the person: no `practice` from an API from before it. */
+export type LiveCan = { practice?: boolean; schedule?: boolean; record?: boolean };
+
+export async function getLiveListing(): Promise<{ items: LiveCard[]; can: LiveCan }> {
+  const answer = await apiFetch<{ items: LiveCard[]; can?: LiveCan }>('/swipe/live', {
+    auth: 'required',
+    forwardClientIp: true,
+  });
+  return { items: answer.items, can: answer.can ?? {} };
+}
+
 export async function listLiveStreams(): Promise<LiveCard[]> {
-  return (
-    await apiFetch<{ items: LiveCard[] }>('/swipe/live', {
-      auth: 'required',
-      forwardClientIp: true,
-    })
-  ).items;
+  return (await getLiveListing()).items;
 }
 
 export function getLiveStream(id: string): Promise<LiveCard> {
@@ -796,13 +808,15 @@ export function getLiveStream(id: string): Promise<LiveCard> {
   });
 }
 
-export function startLiveStream(input: {
-  /** Missing: a Live with no title (an API from before this answers 400). */
-  title?: string;
-  audience: FlashAudience;
-  consent: true;
-  ackScreenshots: true;
-}): Promise<LiveCard> {
+export function startLiveStream(
+  input: {
+    /** Missing: a Live with no title (an API from before this answers 400). */
+    title?: string;
+    audience: FlashAudience;
+    /** Sent only when the page showed the sentence that says the Live is recorded. */
+    record?: boolean;
+  } & ({ consent: true; ackScreenshots: true } | { practice: true }),
+): Promise<LiveCard> {
   return apiFetch<LiveCard>('/swipe/live', {
     method: 'POST',
     body: { ...input, sfu: true },
@@ -825,12 +839,112 @@ export function issueLiveTicket(id: string, stage = false): Promise<LiveTicket> 
   });
 }
 
+/**
+ * A practice becomes the Live: pressing the button is the declaration, as at a plain start. The
+ * answer is the card without `practice`, also when the Live was already on air.
+ */
+export function goLiveStream(id: string, record = false): Promise<LiveCard> {
+  return apiFetch<LiveCard>(`/swipe/live/${encodeURIComponent(id)}/go`, {
+    method: 'POST',
+    body: { consent: true, ackScreenshots: true, record },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
 /** Ends the host's own Live stream. Never off on the API. */
 export function endLiveStream(id: string): Promise<void> {
   return apiFetch<void>(`/swipe/live/${encodeURIComponent(id)}/end`, {
     method: 'POST',
     auth: 'required',
     forwardClientIp: true,
+  });
+}
+
+/** What a host reads when their Live has ended: the length in seconds and five counts. */
+export type LiveSummary = {
+  duration: number;
+  watchers: number;
+  peakViewers: number;
+  hearts: number;
+  comments: number;
+  newMatches: number;
+};
+
+/** The summary of the host's own ended Live. 404 for anybody else and for one that has none. */
+export function getLiveSummary(id: string): Promise<LiveSummary> {
+  return apiFetch<LiveSummary>(`/swipe/live/${encodeURIComponent(id)}/summary`, {
+    auth: 'required',
+  });
+}
+
+// ---- Scheduled Lives --------------------------------------------------------------------------
+
+/** A host's own scheduled Live: a title (maybe empty) and an instant. */
+export type LiveSchedule = { id: string; title: string; startsAt: string };
+
+/** What another person's "Coming up" card says: their next one, and whether the caller asked. */
+export type LiveScheduleCard = LiveSchedule & {
+  host: { nickname: string; verified: boolean; photoId: string | null };
+  reminded: boolean;
+};
+
+/** A page of any of the lists: `next` is the cursor of the following one, or null. */
+export type SchedulePage<T> = { items: T[]; next: string | null };
+
+const SCHEDULES = '/swipe/live-schedules';
+const after = (cursor?: string | null) => (cursor ? `?after=${encodeURIComponent(cursor)}` : '');
+
+export function createLiveSchedule(input: {
+  title?: string;
+  startsAt: string;
+}): Promise<LiveSchedule> {
+  return apiFetch<LiveSchedule>(SCHEDULES, {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+export function listMyLiveSchedules(cursor?: string | null): Promise<SchedulePage<LiveSchedule>> {
+  return apiFetch<SchedulePage<LiveSchedule>>(`${SCHEDULES}/mine${after(cursor)}`, {
+    auth: 'required',
+  });
+}
+
+export function updateLiveSchedule(
+  id: string,
+  input: { title?: string; startsAt?: string },
+): Promise<LiveSchedule> {
+  return apiFetch<LiveSchedule>(`${SCHEDULES}/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+export function deleteLiveSchedule(id: string): Promise<void> {
+  return apiFetch<void>(`${SCHEDULES}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    auth: 'required',
+  });
+}
+
+export function listLiveScheduleCards(
+  cursor?: string | null,
+): Promise<SchedulePage<LiveScheduleCard>> {
+  return apiFetch<SchedulePage<LiveScheduleCard>>(`${SCHEDULES}${after(cursor)}`, {
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+export function setLiveReminder(id: string, on: boolean): Promise<void> {
+  return apiFetch<void>(`${SCHEDULES}/${encodeURIComponent(id)}/reminder`, {
+    method: on ? 'PUT' : 'DELETE',
+    auth: 'required',
   });
 }
 
@@ -856,6 +970,29 @@ export type AdminLiveItem = {
 export async function listAdminLives(): Promise<AdminLiveItem[]> {
   return (await apiFetch<{ items: AdminLiveItem[] }>('/admin/swipe/live', { auth: 'required' }))
     .items;
+}
+
+/** An upcoming schedule in the team's Lives screen: nothing says who asked to be reminded. */
+export type AdminLiveSchedule = {
+  id: string;
+  title: string;
+  startsAt: string;
+  host: { id: string; nickname: string; email: string };
+};
+
+/** A page of them, soonest first; `next` is the cursor of the page after it, or null. */
+export function listAdminLiveSchedules(after?: string): Promise<SchedulePage<AdminLiveSchedule>> {
+  const query = after ? `?after=${encodeURIComponent(after)}` : '';
+  return apiFetch<SchedulePage<AdminLiveSchedule>>(`/admin/swipe/live-schedules${query}`, {
+    auth: 'required',
+  });
+}
+
+export function deleteAdminLiveSchedule(id: string) {
+  return apiFetch<void>(`/admin/swipe/live-schedules/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    auth: 'required',
+  });
 }
 
 export function markAdminLiveReviewed(id: string) {

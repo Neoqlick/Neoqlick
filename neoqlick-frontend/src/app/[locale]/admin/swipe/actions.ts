@@ -22,6 +22,7 @@ import {
   addAdminNowCity,
   confirmAdminReport,
   decideAdminHeldCase,
+  deleteAdminLiveSchedule,
   endAdminLive,
   endAdminNow,
   hideAdminFlash,
@@ -39,6 +40,7 @@ import {
   reviewAdminFlash,
   unhideAdminHighlight,
 } from '@/lib/api/swipe-social';
+import { deleteAdminLiveRecording, releaseAdminLiveRecording } from '@/lib/api/swipe-recordings';
 import type { FormState } from '@/lib/forms';
 import { photoConflict } from '@/lib/swipe-admin';
 
@@ -280,6 +282,32 @@ export async function addNowCityAction(
   const name = text(formData, 'name');
   if (!countryCode || !name) return adminError(locale, 'invalidInput');
   return run(locale, formData, () => addAdminNowCity({ countryCode, name }));
+}
+
+/** Removes a scheduled Live and its reminders (the API logs it). */
+export async function liveScheduleRemoveAction(
+  locale: AppLocale,
+  scheduleId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(locale, formData, () => deleteAdminLiveSchedule(scheduleId));
+}
+
+/** A held recording of a Live: the team lets it go (it is deleted when its days are up) or deletes it. */
+export async function recordingModAction(
+  locale: AppLocale,
+  recordingId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const picked = await decisionOf(locale, formData, ['release', 'delete']);
+  if (!picked.ok) return picked.state;
+  return run(locale, formData, () =>
+    picked.value === 'release'
+      ? releaseAdminLiveRecording(recordingId)
+      : deleteAdminLiveRecording(recordingId),
+  );
 }
 
 export async function liveModAction(

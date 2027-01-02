@@ -93,6 +93,8 @@ describe('the notification centre helpers', () => {
     expect(target('SWIPE', 'MESSAGE', { matchId: 'x' })).toBe('/matches');
     expect(target('SWIPE', 'LOVED')).toBe('/deck');
     expect(target('SWIPE', 'LIVE_STARTED', { liveId: ID })).toBe(`/live/${ID}`);
+    expect(target('SWIPE', 'LIVE_REMINDER', { liveId: ID })).toBe(`/live/${ID}`);
+    expect(target('SWIPE', 'LIVE_REMINDER')).toBe('/live');
     expect(target('VIDEOCHAT', 'WAITING')).toBe('/room');
     expect(target('VIDEOCHAT', 'INCOMING_CALL')).toBe('/contacts');
     // A kind the website does not know leads to the page itself.

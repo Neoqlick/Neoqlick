@@ -5,7 +5,11 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { roomCreatedAt, type SfuEvent } from '../../common/sfu/sfu-event.js';
+import {
+  PARTICIPANT_KIND_EGRESS,
+  roomCreatedAt,
+  type SfuEvent,
+} from '../../common/sfu/sfu-event.js';
 import { sfuPermissions } from '../../common/sfu/sfu-grants.js';
 import { SfuCapacityService } from '../../common/sfu/sfu-capacity.service.js';
 import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
@@ -96,6 +100,7 @@ export class SwipeLiveSfuService {
   private ender: Ender | null = null;
   private onAir: ((streamId: string, now: Date) => Promise<void>) | null = null;
   private guests: SfuGuestHooks | null = null;
+  private syncRecording: ((streamId: string) => Promise<void>) | null = null;
   /** The first reconcile, of those in a row until now, that the SFU did not answer. */
   private silentSince: Date | null = null;
 
@@ -116,6 +121,11 @@ export class SwipeLiveSfuService {
     this.ender = ender;
   }
 
+  /** The recordings' one function, called after every event that can change what is recorded. */
+  registerRecordingSync(sync: (streamId: string) => Promise<void>): void {
+    this.syncRecording = sync;
+  }
+
   registerGuests(guests: SfuGuestHooks): void {
     this.guests = guests;
   }
@@ -123,6 +133,11 @@ export class SwipeLiveSfuService {
   /** Who is told that a Live's host is on air (the start notification); it never rejects. */
   registerOnAir(onAir: (streamId: string, now: Date) => Promise<void>): void {
     this.onAir = onAir;
+  }
+
+  /** The host's track is on air and the Live just became real (`go`): the announcement is claimed now. */
+  announceOnAir(streamId: string, now: Date): void {
+    this.announce(streamId, now);
   }
 
   /** In the background, after the write that put the host on air has committed. */
@@ -182,9 +197,10 @@ export class SwipeLiveSfuService {
 
   /**
    * K11: a Live ended, whatever the cause: its seats are free and its room goes (a no-op for a mesh
-   * Live or no room).
+   * Live or no room). A deleted practice has no row left to ask, so whoever deleted it says so
+   * (`known.sfu`): the room is closed without looking the row up.
    */
-  async closeRoom(streamId: string): Promise<void> {
+  async closeRoom(streamId: string, known?: { sfu: true }): Promise<void> {
     try {
       await this.capacity.releaseRoom(streamId);
     } catch (error) {
@@ -192,7 +208,7 @@ export class SwipeLiveSfuService {
     }
     if (!this.rooms.available) return;
     try {
-      if (!(await this.repository.isSfu(streamId))) return;
+      if (!known && !(await this.repository.isSfu(streamId))) return;
     } catch (error) {
       this.logger.warn(`Could not look up Live ${streamId} to close its room: ${String(error)}`);
       return;
@@ -401,6 +417,8 @@ export class SwipeLiveSfuService {
     // Only a published track of the host is on air; a repeat of the event is a duplicate above, and
     // a return from `HOST_AWAY` finds the claim taken.
     if (!decision.ignored && decision.hostTrack) this.announce(event.room, now);
+    // The recording follows the host's session and the recorder (W31 to W33); it never throws.
+    if (decision.syncRecording && !decision.removeIdentity) void this.syncRecording?.(event.room);
     if (decision.removeIdentity && event.identity) {
       await this.rooms.removeParticipant(event.room, event.identity, now);
     }
@@ -426,7 +444,8 @@ export class SwipeLiveSfuService {
       return;
     }
     const { identity } = event;
-    if (!identity || decision.removeIdentity) return;
+    // The recorder holds no seat: it is not a viewer, a guest or a stranger (W31).
+    if (!identity || decision.removeIdentity || decision.recorder) return;
     if (event.kind === 'participant_joined') {
       const guest = owner?.role === 'GUEST';
       const kind = owner ? seatKindOf(guest) : 'LIVE_PUBLISHER';
@@ -663,6 +682,8 @@ export class SwipeLiveSfuService {
     for (const participant of participants) {
       const identity = participant.identity;
       if (identity === row.hostIdentity) continue;
+      // The recorder is hidden in the room and has no row: it is never removed, counted or seated.
+      if (Number(participant.kind) === PARTICIPANT_KIND_EGRESS) continue;
       const mine = known.get(identity);
       if (
         mine !== undefined &&

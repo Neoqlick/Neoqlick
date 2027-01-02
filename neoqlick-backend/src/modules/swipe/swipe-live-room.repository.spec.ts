@@ -104,7 +104,7 @@ function reportDb(over: { authorAccount?: boolean } = {}) {
     swipeProfile: { findUnique: vi.fn(async () => ({ nickname: 'Ana' })) },
   };
   const prisma = {
-    swipeLiveStream: { findUnique: vi.fn(async () => ({ hostId: 'host' })) },
+    swipeLiveStream: { findFirst: vi.fn(async () => ({ hostId: 'host' })) },
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(tx)),
   };
   return { tx, created, repository: new SwipeLiveRepository(prisma as never) };

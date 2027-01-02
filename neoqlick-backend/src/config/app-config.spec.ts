@@ -36,6 +36,14 @@ describe('AppConfigService', () => {
     });
   });
 
+  it('sweeps the recordings of Lives always, and in the tests only when they ask', () => {
+    const production = { NODE_ENV: 'production', ...LIVEKIT, SFU_IDENTITY_KEY: 'k'.repeat(32) };
+    expect(config(production).recordingsSweep).toBe(true);
+    expect(config({ NODE_ENV: 'development' }).recordingsSweep).toBe(true);
+    expect(config({ NODE_ENV: 'test' }).recordingsSweep).toBe(false);
+    expect(config({ NODE_ENV: 'test', TEST_RECORDINGS_SWEEP: '1' }).recordingsSweep).toBe(true);
+  });
+
   it('reads the SFU identity key and budget; the key is required in production and at least 32 characters', () => {
     const key = 'k'.repeat(32);
     const prod = { NODE_ENV: 'production', ...LIVEKIT };

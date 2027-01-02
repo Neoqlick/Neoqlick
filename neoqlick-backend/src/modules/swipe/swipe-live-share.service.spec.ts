@@ -7,6 +7,7 @@ import type { SwipeFlashRepository } from './swipe-flash.repository.js';
 import type { ShareRow, SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService, type LiveRoomHooks } from './swipe-live.service.js';
 import type { SwipeLiveGuestService } from './swipe-live-guest.service.js';
+import type { SwipeLiveRecordingService } from './swipe-live-recording.service.js';
 import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
@@ -74,6 +75,13 @@ function setup(world: World) {
     new AdultEvents(),
     sfu as unknown as SwipeLiveSfuService,
     {} as SwipeLiveGuestService,
+    {
+      onChange: vi.fn(),
+      plan: vi.fn(async () => false),
+      canRecord: vi.fn(async () => false),
+      flags: vi.fn(async () => null),
+      syncRecording: vi.fn(),
+    } as unknown as SwipeLiveRecordingService,
   );
   service.registerRoomHooks({
     isKicked: (streamId: string) => (world.roomKicked ?? []).includes(streamId),

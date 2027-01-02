@@ -986,6 +986,38 @@ describe('CruisingService', () => {
       expect(order).toEqual(['delete user', 'recompute a', 'recompute b']);
     });
 
+    it('repeats the whole deletion, callback included, when the database finds a deadlock', async () => {
+      const deadlock = Object.assign(new Error('deadlock detected'), { code: '40P01' });
+      const tx = {
+        cruisingReview: { findMany: vi.fn().mockResolvedValue([]) },
+        user: { delete: vi.fn().mockResolvedValue(undefined) },
+        cruisingReviewVote: { findMany: vi.fn().mockResolvedValue([]) },
+      };
+      let attempts = 0;
+      const prisma = {
+        $transaction: async (fn: (client: typeof tx) => Promise<void>) => {
+          attempts += 1;
+          if (attempts === 1) {
+            await fn(tx);
+            throw deadlock;
+          }
+          return fn(tx);
+        },
+      };
+      const before = vi.fn().mockResolvedValue(undefined);
+      await deleteUserRecomputingRatings(prisma as never, ME, before);
+      expect(attempts).toBe(2);
+      expect(before).toHaveBeenCalledTimes(2);
+
+      const broken = {
+        $transaction: vi.fn().mockRejectedValue(new Error('database down')),
+      };
+      await expect(deleteUserRecomputingRatings(broken as never, ME)).rejects.toThrow(
+        'database down',
+      );
+      expect(broken.$transaction).toHaveBeenCalledTimes(1);
+    });
+
     it('updates the counters of the members whose reviews the account found helpful', async () => {
       const tx = {
         cruisingReview: {

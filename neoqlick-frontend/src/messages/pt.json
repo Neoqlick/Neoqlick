@@ -1764,6 +1764,8 @@
       "rule9Title": "Nas apps 18+",
       "rule9": "O Swipe partilha as suas medidas de segurança com o Cruising e o Videochat na mesma conta: um bloqueio, uma suspensão por menores, falta de consentimento ou conteúdo ilegal, e a verificação aplicam-se nas três. Vê as condições de utilização e a política de privacidade.",
       "declarationTitle": "Carregar",
+      "recordingTitle": "Os teus diretos",
+      "recording": "Quando fazes um direto, a tua câmara e o teu microfone são gravados no teu arquivo privado durante 30 dias. Podes desativar a gravação antes de começar.",
       "declaration": "Ao carregares uma foto, um vídeo ou um Flash, confirmas que só tu apareces, que tens 18 anos ou mais, que o tiraste ou aceitaste que o tirassem e que o queres aqui. Qualquer pessoa que veja um Flash pode capturá-lo, e isso não se pode impedir."
     },
     "takedown": {
@@ -2175,7 +2177,7 @@
     },
     "live": {
       "title": "Direto",
-      "lead": "Vê transmissões em direto de membros do Swipe ou começa a tua com um toque. Nada é gravado.",
+      "lead": "Vê transmissões em direto de membros do Swipe ou começa a tua com um toque. Os diretos são gravados no arquivo privado de quem transmite, a menos que essa pessoa o desligue.",
       "goLive": "Emitir em direto",
       "refresh": "Atualizar",
       "empty": "Ninguém está a emitir em direto neste momento. Sê o primeiro.",
@@ -2183,7 +2185,6 @@
       "ringLabel": "{name} está em direto, ver",
       "viewersCount": "{count} a ver",
       "backToDirectory": "Voltar ao Direto",
-      "noRecordingHint": "Só em direto: o vídeo e o áudio nunca são gravados nem guardados.",
       "commentsLabel": "Comentários",
       "closeSheet": "Fechar",
       "commentsEmpty": "Ainda não há comentários. Diz olá.",
@@ -2201,7 +2202,7 @@
         "lead": "Verifica a tua câmara. As pessoas no Swipe vão poder ver-te.",
         "cameraWait": "A pedir acesso à câmara e ao microfone…",
         "titleOptional": "Título (opcional)",
-        "declaration": "Ao começar, confirmas que tens 18 anos ou mais, que todas as pessoas em câmara consentem e que cumpres as regras do Swipe. Quem te vê pode capturar ou gravar o ecrã.",
+        "declaration": "Ao começar, confirmas que tens 18 anos ou mais, que todas as pessoas em câmara consentem e que cumpres as regras do Swipe. A tua câmara e o teu microfone são gravados no teu arquivo privado durante 30 dias. Quem te vê pode capturar ou gravar o ecrã.",
         "start": "Começar a transmissão em direto",
         "starting": "A entrar em direto…",
         "startHint": "Para começar, permite a câmara.",
@@ -2216,14 +2217,15 @@
         "end": "Terminar o direto",
         "ending": "A terminar…",
         "endedTitle": "A tua transmissão em direto terminou",
-        "endedBody": "Não foi guardado vídeo nem áudio.",
         "viewersHeading": "Espectadores ({count})",
         "kick": "Remover",
         "kickBlock": "Remover e bloquear",
         "viewersEmpty": "Ainda ninguém está a ver.",
         "endQuestion": "Terminar o teu direto?",
         "endBody": "Termina para todas as pessoas que estão a ver.",
-        "endCancel": "Continuar em direto"
+        "endCancel": "Continuar em direto",
+        "declarationOff": "Ao começar, confirmas que tens 18 anos ou mais, que todas as pessoas em câmara consentem e que cumpres as regras do Swipe. Este direto não será gravado. Quem te vê pode capturar ou gravar o ecrã.",
+        "declarationCannot": "Ao começar, confirmas que tens 18 anos ou mais, que todas as pessoas em câmara consentem e que cumpres as regras do Swipe. Este direto não pode ser gravado neste momento. Quem te vê pode capturar ou gravar o ecrã."
       },
       "share": {
         "more": "Mais",
@@ -2256,7 +2258,8 @@
         "unavailable": "O Direto não está disponível neste momento.",
         "retry": "Tentar novamente",
         "reportGone": "Este Direto já não pode ser denunciado a partir daqui.",
-        "reportCommentGone": "Este comentário já não pode ser denunciado."
+        "reportCommentGone": "Este comentário já não pode ser denunciado.",
+        "reload": "Atualiza a página"
       },
       "errors": {
         "noCamera": "O teu navegador não suporta o acesso à câmara.",
@@ -2290,7 +2293,8 @@
         "invitedYou": "{name} convidou-te",
         "notice": "Quem está a ver vê-te e ouve-te, e pode capturar o ecrã.",
         "full": "Não há lugar para mais uma pessoa.",
-        "refused": "Não foi possível."
+        "refused": "Não foi possível.",
+        "recordedNote": "A câmara e o microfone de quem transmite são gravados. Se a tua voz sair da coluna de quem transmite, ouve-se na gravação."
       },
       "ask": {
         "title": "Fazer uma pergunta",
@@ -2312,7 +2316,8 @@
       "notes": {
         "questionSent": "Pergunta enviada",
         "moderatorOn": "Agora és moderador",
-        "moderatorOff": "Já não és moderador"
+        "moderatorOff": "Já não és moderador",
+        "recorded": "Este direto está a ser gravado: só a câmara e o microfone de quem transmite. Os comentários não."
       },
       "moderator": {
         "label": "Moderador",
@@ -2327,6 +2332,54 @@
         "optionsFor": "Opções de {name}",
         "removeBlockNamed": "Remover e bloquear {name}",
         "commentGone": "Este comentário já não está disponível."
+      },
+      "practice": {
+        "more": "Mais",
+        "start": "Ensaio",
+        "nobody": "Ninguém te pode ver",
+        "weak": "Ligação fraca",
+        "noSound": "Sem som",
+        "ended": "Ensaio terminado",
+        "end": "Terminar o ensaio",
+        "goLive": "Emitir em direto"
+      },
+      "schedule": {
+        "title": "Agendar um direto",
+        "schedule": "Agendar",
+        "save": "Guardar",
+        "change": "Alterar",
+        "comingUp": "Em breve",
+        "startingSoon": "A começar em breve",
+        "remindMe": "Lembrar-me",
+        "reminderOn": "Lembrete ativo",
+        "remindNamed": "Lembrar-me: {name}, {time}",
+        "optionsNamed": "Opções de {time}",
+        "changeNamed": "Alterar {time}",
+        "cancelNamed": "Cancelar o direto de {time}",
+        "when": "Data e hora",
+        "storedAs": "Fica guardado como {time}",
+        "timeRange": "Escolhe uma hora entre 5 minutos e um ano à frente",
+        "gone": "Este direto já começou ou já não existe.",
+        "cancelLive": "Cancelar o direto",
+        "back": "Voltar",
+        "changeTitle": "Alterar o direto"
+      },
+      "summary": {
+        "done": "Concluído",
+        "length": "Duração",
+        "people": "{count, plural, one {Pessoa} other {Pessoas}}",
+        "nobody": "Desta vez ninguém veio",
+        "peak": "Máximo ao mesmo tempo",
+        "hearts": "{count, plural, one {Coração} other {Corações}}",
+        "comments": "{count, plural, one {Comentário} other {Comentários}}",
+        "matches": "{count, plural, one {Novo match} other {Novos matches}}"
+      },
+      "recordedWord": "Gravado",
+      "recording": {
+        "turnOff": "Não gravar este direto",
+        "turnOn": "Gravar este direto",
+        "notNow": "Sem gravação neste momento",
+        "link": "Gravações"
       }
     },
     "highlights": {
@@ -2437,6 +2490,27 @@
       "deleteAllMore": "{count, plural, one {# Flash eliminado.} other {# Flashes eliminados.}} Há mais: carrega outra vez em Eliminar todo o arquivo.",
       "emptyTitle": "O teu arquivo está vazio",
       "emptyAction": "Publicar um Flash"
+    },
+    "recordings": {
+      "title": "Gravações",
+      "lead": "Uma gravação é apagada após 30 dias.",
+      "empty": "Ainda não tens gravações.",
+      "untitled": "Direto",
+      "preparing": "A preparar a tua gravação",
+      "daysLeft": "{count, plural, one {Falta # dia} other {Faltam # dias}}",
+      "open": "Abrir",
+      "more": "Ver mais",
+      "loadError": "Não foi possível carregar as tuas gravações.",
+      "playerLabel": "Gravação",
+      "back": "Gravações",
+      "download": "Descarregar",
+      "delete": "Apagar",
+      "deleteQuestion": "Apagar esta gravação?",
+      "deleteBody": "Não a poderás recuperar.",
+      "deleteConfirm": "Apagar",
+      "deleteCancel": "Manter",
+      "deleting": "A apagar…",
+      "deleteError": "Não foi possível apagar a gravação. Tenta de novo."
     }
   },
   "Cruising": {

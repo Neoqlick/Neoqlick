@@ -231,11 +231,21 @@ type LiveTopProps = {
   profileHref?: string;
   blur: boolean;
   viewerCount: number;
+  /** A practice: this one line takes the place of LIVE and the viewers. */
+  practiceLine?: string | null;
   /** The close button. */
   close: ReactNode;
 };
 
-export function LiveTop({ locale, host, profileHref, blur, viewerCount, close }: LiveTopProps) {
+export function LiveTop({
+  locale,
+  host,
+  profileHref,
+  blur,
+  viewerCount,
+  practiceLine,
+  close,
+}: LiveTopProps) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
   const who = (
@@ -258,15 +268,22 @@ export function LiveTop({ locale, host, profileHref, blur, viewerCount, close }:
         )}
         {host.verified ? <VerifiedBadge label={tv('verified')} /> : null}
       </div>
-      <span className={`${pageStyles.liveBadge} ${styles.badge}`}>
-        <span className={pageStyles.liveDot} aria-hidden="true" />
-        {t('liveBadge')}
-      </span>
-      <span className={styles.viewerPill}>
-        <Icon name="eye" size="sm" />
-        <span aria-hidden="true">{viewerCount}</span>
-        <span className={styles.srOnly}>{t('viewersCount', { count: viewerCount })}</span>
-      </span>
+      {practiceLine !== undefined ? (
+        // Said politely when it changes: "Weak connection", "No sound", and back.
+        <output className={styles.practiceLine}>{practiceLine}</output>
+      ) : (
+        <>
+          <span className={`${pageStyles.liveBadge} ${styles.badge}`}>
+            <span className={pageStyles.liveDot} aria-hidden="true" />
+            {t('liveBadge')}
+          </span>
+          <span className={styles.viewerPill}>
+            <Icon name="eye" size="sm" />
+            <span aria-hidden="true">{viewerCount}</span>
+            <span className={styles.srOnly}>{t('viewersCount', { count: viewerCount })}</span>
+          </span>
+        </>
+      )}
       {close}
     </div>
   );
@@ -278,6 +295,7 @@ export function LiveTop({ locale, host, profileHref, blur, viewerCount, close }:
  */
 export function LiveInfo({
   title,
+  recorded,
   pinned,
   onUnpin,
   question,
@@ -286,6 +304,8 @@ export function LiveInfo({
   error,
 }: {
   title?: { id: string; text: string };
+  /** The recorder is running: the word "Recorded", under the top row so that the name keeps its place. */
+  recorded?: boolean;
   pinned?: PinnedComment | null;
   /** The host's button on the pinned line. */
   onUnpin?: () => void;
@@ -299,12 +319,13 @@ export function LiveInfo({
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
   return (
-    <div className={styles.info}>
+    <div className={styles.info} data-live-info>
       {title?.text ? (
         <h1 id={title.id} className={styles.title}>
           {title.text}
         </h1>
       ) : null}
+      {recorded ? <span className={styles.recordedWord}>{t('recordedWord')}</span> : null}
       {/* Read whole, with its nickname, whatever the screen cuts. Always there: a line that comes is read out. */}
       <p className={styles.srOnly} aria-live="polite">
         {question ? t('questionShown', { name: question.from.nickname, text: question.text }) : ''}
@@ -454,7 +475,6 @@ export function LiveComments({
         else if (list.clientHeight === settledHeight.current) follows.current = false;
       }}
     >
-      <li className={styles.note}>{t('noRecordingHint')}</li>
       {lines.length === 0 ? <li className={styles.note}>{t('commentsEmpty')}</li> : null}
       {lines.map((item) => {
         if (isNoteLine(item)) {
@@ -642,6 +662,29 @@ export function LiveCompose({
           {heart}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The foot of a practice, in the place of the comment box: the declaration and "Go live". Pressing
+ * the button is the declaration, as at a plain start.
+ */
+export function LivePracticeFoot({
+  declaration,
+  children,
+}: {
+  declaration: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.foot}>
+      <div className={styles.practiceFoot}>
+        <p id="live-practice-declaration" className={styles.practiceDeclaration}>
+          {declaration}
+        </p>
+        {children}
+      </div>
     </div>
   );
 }

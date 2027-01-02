@@ -39,6 +39,7 @@ const PATHS: Record<AdultApp, Record<string, string>> = {
     MATCH: '/matches',
     LOVED: '/deck',
     LIVE_STARTED: '/live',
+    LIVE_REMINDER: '/live',
     INCOMING_CALL: '/matches',
     MISSED_CALL: '/matches',
   },
@@ -91,7 +92,7 @@ export function pushUrl(
 ): string {
   const tieId = data?.tieId;
   const callPage = kind === 'INCOMING_CALL' ? CALL_PAGES[app] : undefined;
-  const liveId = kind === 'LIVE_STARTED' ? data?.liveId : undefined;
+  const liveId = kind === 'LIVE_STARTED' || kind === 'LIVE_REMINDER' ? data?.liveId : undefined;
   let path = PATHS[app][kind] ?? '/notifications';
   if (callPage && typeof tieId === 'string' && UUID.test(tieId)) path = callPage(tieId);
   if (typeof liveId === 'string' && UUID.test(liveId)) path = `/live/${liveId}`;

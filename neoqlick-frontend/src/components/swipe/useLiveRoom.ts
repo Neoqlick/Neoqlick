@@ -30,9 +30,15 @@ type Sender = { send: (message: Record<string, unknown>) => boolean };
  * brings the pin and the switch back, so a reconnection restores them; an API that does not say
  * `v: 2` gets the old messages and none of the new controls. With `v: 4` it also keeps the
  * questions (the one on screen, whether the host takes them, the host's list) and whether this
- * person is a moderator.
+ * person is a moderator. With `v: 5` it keeps whether the Live is recorded (`record`: the host
+ * asked for it; `recording`: the recorder runs), and a viewer's page (`tellRecorded`) puts the line
+ * that says so first in the comments, once, and again if the recording starts later.
  */
-export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boolean) {
+export function useLiveRoom(
+  connection: RefObject<Sender | null>,
+  canSend: boolean,
+  tellRecorded = false,
+) {
   /** The API speaks protocol 2: the page shows the new controls only then. */
   const [v2, setV2] = useState(false);
   const [lines, setLines] = useState<RoomLine[]>([]);
@@ -50,9 +56,20 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
   const [moderator, setModerator] = useState(false);
   const moderatorRef = useRef(false);
   const [pulsing, setPulsing] = useState(false);
+  /** The API speaks protocol 5: the recording is shown only then. */
+  const [v5, setV5] = useState(false);
+  /** The host asked for this Live to be recorded. */
+  const [record, setRecord] = useState(false);
+  /** The recorder is running now. */
+  const [recording, setRecording] = useState(false);
+  /** The recorder ran at some time in this Live: what it recorded is in the archive. */
+  const [recordedOnce, setRecordedOnce] = useState(false);
+  const recordingRef = useRef(false);
+  const tellRecordedRef = useRef(tellRecorded);
 
   const v2Ref = useRef(false);
   const v4Ref = useRef(false);
+  const v5Ref = useRef(false);
   const canSendRef = useRef(canSend);
   const sequence = useRef(0);
   const lastOldHeart = useRef(0);
@@ -101,6 +118,18 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
     setLines((prev) => addLine(prev, { id: `n-${++sequence.current}`, note: kind }));
   }, []);
 
+  /** `recording` changed: a line says so when it turns on, but not again for the same recording. */
+  const settleRecording = useCallback(
+    (on: boolean) => {
+      const was = recordingRef.current;
+      recordingRef.current = on;
+      setRecording(on);
+      if (on) setRecordedOnce(true);
+      if (on && !was && tellRecordedRef.current) note('recorded');
+    },
+    [note],
+  );
+
   function pulse() {
     setPulsing(true);
     clearTimeout(pulseTimer.current);
@@ -127,8 +156,17 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
           setQuestions(four ? parseQuestions(message.questions) : NO_QUESTIONS);
           moderatorRef.current = four && message.moderator === true;
           setModerator(moderatorRef.current);
+          // Protocol 5: whether it is recorded comes back with each `ready` too.
+          const five = typeof message.v === 'number' && message.v >= 5;
+          v5Ref.current = five;
+          setV5(five);
+          setRecord(five && message.record === true);
+          settleRecording(five && message.recording === true);
           break;
         }
+        case 'recording':
+          if (v5Ref.current && typeof message.on === 'boolean') settleRecording(message.on);
+          break;
         case 'comment': {
           const line = parseComment(message, () => `c-${++sequence.current}`);
           if (line) setLines((prev) => addLine(prev, line));
@@ -192,7 +230,7 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
           break;
       }
     },
-    [draw, note],
+    [draw, note, settleRecording],
   );
 
   /** A tap on the picture or on the heart button. */
@@ -264,6 +302,10 @@ export function useLiveRoom(connection: RefObject<Sender | null>, canSend: boole
     shown,
     questions,
     moderator,
+    v5,
+    record,
+    recording,
+    recordedOnce,
     note,
     ask,
     showQuestion,

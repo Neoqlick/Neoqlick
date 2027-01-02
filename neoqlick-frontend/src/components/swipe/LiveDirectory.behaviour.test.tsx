@@ -55,6 +55,29 @@ const show = (refreshAction: () => Promise<{ ok: true; items: LiveCard[] } | { o
     ),
   );
 
+describe('the way to the recordings', () => {
+  const link = () => host.querySelector<HTMLAnchorElement>('a[href="/swipe/recordings"]');
+
+  it('is a quiet link under the lead for a person who has recordings, and for nobody else', async () => {
+    await show(vi.fn());
+    expect(link()).toBeNull();
+    await act(async () =>
+      root.render(
+        <LiveDirectory
+          locale="en"
+          initial={[card(1)]}
+          blur={false}
+          refreshAction={vi.fn()}
+          hasRecordings
+        />,
+      ),
+    );
+    expect(link()!.textContent).toBe('recording.link');
+    // Under the lead, not among the buttons.
+    expect(link()!.previousElementSibling!.textContent).toBe('lead');
+  });
+});
+
 describe('the list of Lives keeps its viewer counts fresh', () => {
   it('asks every three seconds, and not while the page is hidden', async () => {
     const refresh = vi.fn(async () => ({ ok: true as const, items: [card(5)] }));

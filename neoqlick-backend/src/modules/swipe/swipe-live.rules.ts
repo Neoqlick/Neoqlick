@@ -5,6 +5,21 @@ import { mayActAtOnce, type ReportHistory } from './swipe-flash-mod.rules.js';
  * Pure constants and rules for Swipe Live (live broadcasts, nothing recorded).
  */
 
+/**
+ * A practice that nobody leaves or takes live ends after this long (it holds a seat and an upload
+ * to the server): a technical cap, not a limit of use, and the host starts another in two taps.
+ */
+export const LIVE_PRACTICE_MAX_MS = 30 * 60 * 1000;
+
+/** The statuses of a Live that still has a room: a practice is deleted when it ends, a Live is written. */
+export const LIVE_OPEN_STATUSES = ['LIVE', 'PRACTICE'] as const;
+
+/** The statuses of a Live that ended (a practice is never one of them: it leaves nothing). */
+export const LIVE_ENDED_STATUSES = ['ENDED', 'ENDED_BY_TEAM'] as const;
+
+export const isOpenStatus = (status: string): boolean =>
+  (LIVE_OPEN_STATUSES as readonly string[]).includes(status);
+
 export const LIVE_TITLE_MAX = 80;
 export const LIVE_COMMENT_MAX = 200;
 /**
@@ -23,6 +38,8 @@ export const LIVE_HEARTS_PER_MESSAGE_MAX = 20;
 export const LIVE_HEARTS_MESSAGES_PER_SECOND = 5;
 /** Hearts of this long a window are gathered into one message per recipient. */
 export const LIVE_HEART_WINDOW_MS = 300;
+/** What the room counted for the summary is written to the row this often while it is not zero. */
+export const LIVE_COUNTS_WRITE_MS = 30_000;
 /** Joins of this long a window go out as one line. */
 export const LIVE_JOIN_WINDOW_MS = 1_000;
 /** Nicknames named in a "joined" line; the rest are counted. */

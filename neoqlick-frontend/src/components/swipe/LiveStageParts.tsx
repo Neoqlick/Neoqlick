@@ -243,7 +243,10 @@ export function LiveGuestSheet({
   onSize,
   onGo,
   onCancel,
+  recorded = false,
 }: {
+  /** The Live is recorded: one line says what of the guest ends up in the recording. */
+  recorded?: boolean;
   /** The camera is open: "Go live" waits for it. */
   ready: boolean;
   error: string | null;
@@ -275,6 +278,11 @@ export function LiveGuestSheet({
           <p id="live-guest-notice" className={styles.sheetText}>
             {t('guest.notice')}
           </p>
+          {recorded ? (
+            <p id="live-guest-recorded" className={styles.sheetText}>
+              {t('guest.recordedNote')}
+            </p>
+          ) : null}
           {missing ? (
             <p id="live-guest-hint" className={styles.hint}>
               {t('studio.startHint')}
@@ -285,7 +293,13 @@ export function LiveGuestSheet({
               variant="publish"
               disabled={missing || going}
               aria-busy={going}
-              aria-describedby={missing ? 'live-guest-notice live-guest-hint' : 'live-guest-notice'}
+              aria-describedby={[
+                'live-guest-notice',
+                recorded ? 'live-guest-recorded' : null,
+                missing ? 'live-guest-hint' : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
               onClick={onGo}
             >
               {t('guest.goLive')}

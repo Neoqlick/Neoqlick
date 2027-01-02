@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { adultDigestEmail } from '../adult/adult-emails.js';
 import { cruisingAlertEmail, cruisingDigestEmail } from '../cruising/cruising-emails.js';
-import { swipeAlertEmail, swipeWatchdogEmail } from '../swipe/swipe-emails.js';
+import {
+  swipeAlertEmail,
+  swipeRecordingsDiskEmail,
+  swipeWatchdogEmail,
+} from '../swipe/swipe-emails.js';
 import { minorReportEmail } from '../videochat/videochat-emails.js';
 
 const urls = { siteUrl: 'https://neoqlick.com', adminUrl: 'https://admin.neoqlick.com' };
@@ -16,6 +20,11 @@ describe('emails to the team', () => {
     ['Swipe, report', swipeAlertEmail(TO, 'minor-report', 'id', urls), '/es/swipe?tab=reports'],
     ['Swipe, removal', swipeAlertEmail(TO, 'takedown', 'id', urls), '/es/swipe?tab=takedowns'],
     ['Swipe, watchdog', swipeWatchdogEmail(TO, ['line'], urls), '/es/swipe'],
+    [
+      'Swipe, recordings disk',
+      swipeRecordingsDiskEmail(TO, { freeGb: 40, folderGb: 12, recording: 1, held: 0 }, urls),
+      '/es/swipe',
+    ],
     [
       'Cruising, report',
       cruisingAlertEmail(TO, 'minor-report', 'id', urls),

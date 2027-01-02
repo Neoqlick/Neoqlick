@@ -32,7 +32,16 @@ export function shellApp(pathname: string): Webapp | null {
  */
 export const HANDLER_SEGMENTS: Readonly<Record<Webapp, readonly string[]>> = {
   cruising: ['api', 'media', 'og', 'verification-photo'],
-  swipe: ['api', 'archive-file', 'flash-file', 'highlight-cover', 'highlight-file', 'img', 'og'],
+  swipe: [
+    'api',
+    'archive-file',
+    'flash-file',
+    'highlight-cover',
+    'highlight-file',
+    'img',
+    'og',
+    'recording',
+  ],
   videochat: ['api', 'og', 'verification-photo'],
 };
 
@@ -68,6 +77,7 @@ export const OWN_SEGMENTS: Readonly<Record<Webapp, readonly string[]>> = {
     'now',
     'people',
     'photos',
+    'recordings',
   ],
   videochat: [
     'contacts',

@@ -119,6 +119,8 @@ model User {
   swipeLiveAttendance        SwipeLiveAttendance[]
   swipeLiveGuests            SwipeLiveGuest[]
   swipeLiveHiddenWords       SwipeLiveHiddenWord[]
+  swipeLiveSchedules         SwipeLiveSchedule[]
+  swipeLiveReminders         SwipeLiveReminder[]
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -1293,8 +1295,47 @@ enum SwipeModerationNoticeKind {
   PHOTO_REMOVED
 }
 
+enum SwipeLiveRecordingStatus {
+  /// The Live is on and a recorder may be writing pieces.
+  RECORDING
+  /// The Live is over; the pieces wait to be joined into one file.
+  JOINING
+  /// One file in `final/`: the host may open it until it expires.
+  READY
+}
+
+/// The recording of a Live (only the host's camera and microphone). No foreign keys: the row outlives the
+/// stream's and the host's, so an account's deletion hides it and the sweep removes it with its files.
+model SwipeLiveRecording {
+  id            String                   @id @default(uuid(7)) @db.Uuid
+  streamId      String                   @unique @map("stream_id") @db.Uuid
+  /// Null once the account is deleted.
+  hostId        String?                  @map("host_id") @db.Uuid
+  status        SwipeLiveRecordingStatus @default(RECORDING)
+  /// When an egress was last asked for: a conditional write, so two processes never both ask.
+  egressAskedAt DateTime?                @map("egress_asked_at") @db.Timestamptz(3)
+  /// Asks since a recorder was last seen in the room.
+  asks          Int                      @default(0)
+  /// The host's deletion (and the account's): hidden at once, removed by the sweep.
+  deletedAt     DateTime?                @map("deleted_at") @db.Timestamptz(3)
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  endedAt       DateTime?                @map("ended_at") @db.Timestamptz(3)
+  durationS     Int?                     @map("duration_s")
+  sizeBytes     BigInt?                  @map("size_bytes")
+  expiresAt     DateTime?                @map("expires_at") @db.Timestamptz(3)
+  /// Held as evidence: hidden from the host, skipped by every deletion, kept until the team decides.
+  heldAt        DateTime?                @map("held_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([hostId, createdAt])
+  @@index([heldAt])
+  @@map("swipe_live_recordings")
+}
+
 enum SwipeLiveStatus {
   LIVE
+  /// A practice: a room only its host is in. It is never listed, counted or kept (see the Before going live part of the architecture).
+  PRACTICE
   ENDED
   ENDED_BY_TEAM
 }
@@ -1308,6 +1349,13 @@ model SwipeLiveStream {
   status          SwipeLiveStatus    @default(LIVE)
   viewerCount     Int                @default(0) @map("viewer_count")
   peakViewers     Int                @default(0) @map("peak_viewers")
+  /// The summary the host reads when the Live ends. People who really connected and new matches are
+  /// counted once, in the transaction that ends the Live; hearts and comments are increments written by
+  /// the room (every 30 seconds and at the end), so a restart never lowers them. No person is in any.
+  watchers        Int                @default(0)
+  hearts          Int                @default(0)
+  comments        Int                @default(0)
+  newMatches      Int                @default(0) @map("new_matches")
   startedAt       DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
   endedAt         DateTime?          @map("ended_at") @db.Timestamptz(3)
   endReason       String?            @map("end_reason") @db.VarChar(300)
@@ -1317,6 +1365,9 @@ model SwipeLiveStream {
   /// When the matches of the host were told this Live started: claimed once, when the host's track first
   /// goes on air (one conditional write), so a repeated webhook or a return never tells them again.
   startNotifiedAt DateTime?          @map("start_notified_at") @db.Timestamptz(3)
+  /// True only while the recorder is in the room and the host is on air: written by one function
+  /// (`syncRecording`), never deduced anywhere else.
+  recording       Boolean            @default(false)
 
   /// The SFU room (= the Live's id), set only when the start asked for the SFU; null: the mesh.
   sfuRoom      String?            @map("sfu_room") @db.VarChar(64)
@@ -1335,6 +1386,8 @@ model SwipeLiveStream {
   guests     SwipeLiveGuest[]
   /// The chat messages that share this Live.
   shares     SwipeMessage[]
+  /// The schedule this Live announced (linked when it went on air, deleted when its round ends).
+  schedules  SwipeLiveSchedule[]
 
   @@index([status, startedAt])
   @@index([hostId, status])
@@ -1429,6 +1482,39 @@ model SwipeLiveHiddenWord {
 
   @@unique([userId, key])
   @@map("swipe_live_hidden_words")
+}
+
+/// A card for a Live to come: a title and an instant. No Live exists until the host starts; a start
+/// links the host's nearest one (`liveId`) and its round deletes it. Upcoming means `liveId IS NULL`.
+model SwipeLiveSchedule {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  hostId    String   @map("host_id") @db.Uuid
+  title     String   @default("") @db.VarChar(80)
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
+  liveId    String?  @map("live_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  host      User                @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  live      SwipeLiveStream?    @relation(fields: [liveId], references: [id], onDelete: SetNull)
+  reminders SwipeLiveReminder[]
+
+  @@index([startsAt, id])
+  @@index([liveId])
+  @@map("swipe_live_schedules")
+}
+
+/// A person who asked to be told when a schedule's Live goes on air. The host never sees these rows.
+model SwipeLiveReminder {
+  scheduleId String   @map("schedule_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  schedule SwipeLiveSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, userId])
+  @@index([userId])
+  @@map("swipe_live_reminders")
 }
 
 /// LiveKit webhook events already applied (idempotent by event id); pruned after a day.
@@ -3031,16 +3117,16 @@ model CruisingOsmImportRun {
 /// in the sitemap or was and its removal is still to be sent. Public paths and days only.
 model IndexNowPage {
   /// `/spots/<slug>`, `/places/<cc>` or `/places/<cc>/<city>`.
-  path     String    @id @db.VarChar(300)
+  path        String    @id @db.VarChar(300)
   /// The sitemap's content day (`YYYY-MM-DD`) when it was last read.
-  modified String    @db.VarChar(10)
+  modified    String    @db.VarChar(10)
   /// False once the address left the sitemap: a removal waiting to be sent, then the row goes.
-  listed   Boolean
+  listed      Boolean
   /// When a ping became due; null when everything about the row was sent.
-  queuedAt DateTime? @map("queued_at") @db.Timestamptz(3)
+  queuedAt    DateTime? @map("queued_at") @db.Timestamptz(3)
   /// Languages this address still owes, after a language was added: it is sent in these only (a
   /// queued address goes in every language and clears them). Empty when nothing is owed.
-  owedLocales String[] @default([]) @map("owed_locales")
+  owedLocales String[]  @default([]) @map("owed_locales")
 
   @@index([queuedAt])
   @@map("indexnow_pages")

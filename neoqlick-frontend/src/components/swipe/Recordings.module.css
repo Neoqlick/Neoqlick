@@ -1,0 +1,74 @@
+/* The host's recorded Lives: a plain list, one button on each row, and one recording's page. */
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+
+.row:last-child {
+  border-block-end: 0;
+}
+
+.text {
+  display: grid;
+  flex: 1 1 0;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.more {
+  display: flex;
+  margin-block-start: var(--space-4);
+}
+
+.player {
+  display: block;
+  width: 100%;
+  max-width: var(--form);
+  max-height: 70vh;
+  max-height: 70dvh;
+  border-radius: var(--radius-md);
+  background: var(--color-night);
+}
+
+.page {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* The Live's sheet is drawn here too, outside a room: it needs the two lengths a room gives it. */
+.scope {
+  --screen-h: 100vh;
+  --screen-h: 100dvh;
+  --kb: 0px;
+}
