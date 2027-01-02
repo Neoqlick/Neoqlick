@@ -97,6 +97,21 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex' },
         ],
       })),
+      // A place's page and its map tiles (Flash's Location sticker): private, never cached or indexed,
+      // and the page leaves no referrer, so the address (a place and a Flash) goes nowhere.
+      ...[
+        '/:locale/swipe/place/:path*',
+        '/:locale/place/:path*',
+        '/:locale/swipe/place-tile/:path*',
+        '/:locale/place-tile/:path*',
+      ].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      })),
       // The inbox lists a person's conversations from two apps: never cached, never indexed.
       ...['/:locale/account/inbox', '/:locale/inbox'].map((source) => ({
         source,

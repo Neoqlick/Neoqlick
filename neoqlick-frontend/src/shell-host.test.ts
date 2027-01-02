@@ -381,6 +381,40 @@ describe('the app host: a page gets the policies of its app, never wider', () =>
     );
   });
 
+  it('lets the Swipe pages ask for the position on both hosts, and no other app’s', async () => {
+    for (const [host, path] of [
+      ['swipe.neoqlick.com', '/es/create'],
+      [SHELL, '/es/swipe/create'],
+      [SHELL, '/es/swipe/place/N1'],
+    ] as const) {
+      const permissions = (await configHeaders(host, path))['Permissions-Policy'];
+      expect(permissions, `${host}${path}`).toContain('geolocation=(self)');
+    }
+    for (const [host, path] of [
+      ['videochat.neoqlick.com', '/es/room'],
+      ['account.neoqlick.com', '/es/profile'],
+      [SHELL, '/es/videochat/room'],
+    ] as const) {
+      expect((await configHeaders(host, path))['Permissions-Policy'], path).toContain(
+        'geolocation=()',
+      );
+    }
+  });
+
+  it('keeps a place page and its tiles private, unindexed and with no referrer, on both hosts', async () => {
+    for (const [host, path] of [
+      ['swipe.neoqlick.com', '/es/place/N1'],
+      ['swipe.neoqlick.com', '/es/place-tile/osm/15/1/2.png'],
+      [SHELL, '/es/swipe/place/N1'],
+      [SHELL, '/es/swipe/place-tile/osm/15/1/2.png'],
+    ] as const) {
+      const headers = await configHeaders(host, path);
+      expect(headers['Cache-Control'], path).toBe('no-store, private');
+      expect(headers['Referrer-Policy'], path).toBe('no-referrer');
+      expect(headers['X-Robots-Tag'], path).toBe('noindex');
+    }
+  });
+
   it('lets the account host send a sign-in form on to the app host', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const policy = (await visit('account.neoqlick.com', '/es/login')).headers.get(
