@@ -53,6 +53,11 @@ import { CaptchaService } from './captcha.service.js';
 
 const STRICT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 const SIGNUP_LIMIT = { default: { limit: 5, ttl: 60_000 } };
+/**
+ * By IP: the tabs and the hosts of one browser, and everybody behind one mobile address, renew
+ * through it. The tokens are 48 random bytes, so nobody is guessing them.
+ */
+const REFRESH_LIMIT = { default: { limit: 120, ttl: 60_000 } };
 const LOGOUT_LIMIT = { default: { limit: 20, ttl: 60_000 } };
 
 function clientInfo(request: AppRequest): ClientInfo {
@@ -83,7 +88,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle(STRICT_LIMIT)
+  @Throttle(REFRESH_LIMIT)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   refresh(

@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import { AppConfigService } from '../../config/app-config.service.js';
 import {
   siteLocale,
@@ -21,7 +21,7 @@ import { DISPOSABLE_EMAIL_ERROR, isDisposableEmail } from '../../common/disposab
 import type { AccessTokenPayload, AuthUser } from '../../common/types/auth-user.js';
 import { describeUserAgent, deviceKey } from '../../common/user-agent.js';
 import type { User } from '../../generated/prisma/client.js';
-import { AuthRepository, type CreateSessionData } from './auth.repository.js';
+import { AuthRepository, type CreateSessionData, type SessionWithUser } from './auth.repository.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import {
@@ -126,6 +126,12 @@ export const INVITATION_TTL_DAYS = 7;
 /** How long the link that confirms a self-registration works. */
 export const SIGNUP_TTL_HOURS = 24;
 
+/**
+ * A refresh token that was just replaced still answers for this long, with the same replacement: two
+ * tabs that renew at once, or an answer lost on the way, are not a theft.
+ */
+export const REFRESH_REPLAY_MS = 60_000;
+
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -137,6 +143,8 @@ export class AuthService {
   private readonly secrets: SecretBox;
   /** Challenge tokens use their own key, so they can never pass as access tokens. */
   private readonly challengeKey: string;
+  /** Key of the replacement of a refresh token (`successorOf`). */
+  private readonly rotationKey: Buffer;
 
   constructor(
     private readonly repository: AuthRepository,
@@ -152,6 +160,9 @@ export class AuthService {
     this.challengeKey = Buffer.from(
       hkdfSync('sha256', config.jwtAccessSecret, 'neoqlick', 'two-factor-challenge-v1', 32),
     ).toString('base64');
+    this.rotationKey = Buffer.from(
+      hkdfSync('sha256', config.jwtAccessSecret, 'neoqlick', 'refresh-rotation-v1', 32),
+    );
   }
 
   async login(email: string, password: string, client: ClientInfo = {}): Promise<LoginResult> {
@@ -184,12 +195,7 @@ export class AuthService {
       // Signed out (logout, password change, or from the sessions list): not a stolen token.
       throw new UnauthorizedException('Session ended');
     }
-    if (session.revokedAt) {
-      // An already-rotated token came back: assume theft, kill the family.
-      this.logger.warn(`Refresh token reuse detected for family ${session.familyId}`);
-      await this.repository.revokeFamily(session.familyId);
-      throw new UnauthorizedException('Refresh token reuse detected');
-    }
+    if (session.revokedAt) return this.replay(session, refreshToken);
     if (session.expiresAt.getTime() <= Date.now()) {
       throw new UnauthorizedException('Refresh token expired');
     }
@@ -198,7 +204,7 @@ export class AuthService {
       throw new UnauthorizedException('Account disabled');
     }
 
-    const nextToken = this.generateRefreshToken();
+    const nextToken = this.successorOf(refreshToken);
     // A single sign-on session keeps its app and its parent across rotations.
     const sso =
       session.client && session.parentFamilyId
@@ -207,11 +213,39 @@ export class AuthService {
     const next = this.buildSession(session.userId, nextToken, session.familyId, client, sso);
     const rotated = await this.repository.rotateSession(session.id, next);
     if (!rotated) {
-      // Lost a race against another refresh with the same token: same as reuse.
-      await this.repository.revokeFamily(session.familyId);
-      throw new UnauthorizedException('Refresh token reuse detected');
+      // Another refresh with the same token, or a sign-out, came first: answer what it left.
+      const current = await this.repository.findSessionByTokenHash(session.tokenHash);
+      if (!current?.revokedAt || !current.replacedById) {
+        throw new UnauthorizedException('Session ended');
+      }
+      return this.replay(current, refreshToken);
     }
     return this.issueTokens(session.user, nextToken, session.familyId);
+  }
+
+  /**
+   * An already-rotated token came back. Within `REFRESH_REPLAY_MS` of its rotation, and while its
+   * replacement has not been used, it gets that same replacement: everybody who holds the old token
+   * ends with one and the same new one, so a copy is still found out at the next rotation. Anything
+   * else is taken for a theft and ends the family.
+   */
+  private async replay(old: SessionWithUser, refreshToken: string): Promise<AuthTokens> {
+    const nextToken = this.successorOf(refreshToken);
+    const age = Date.now() - (old.revokedAt?.getTime() ?? 0);
+    const next =
+      age < REFRESH_REPLAY_MS
+        ? await this.repository.findSessionByTokenHash(hashRefreshToken(nextToken))
+        : null;
+    if (next && next.id === old.replacedById) {
+      // Signed out, or the account disabled, since the rotation: an end, not a theft.
+      if (next.revokedAt && !next.replacedById) throw new UnauthorizedException('Session ended');
+      if (!next.revokedAt && next.user.isActive) {
+        return this.issueTokens(next.user, nextToken, next.familyId);
+      }
+    }
+    this.logger.warn(`Refresh token reuse detected for family ${old.familyId}`);
+    await this.repository.revokeFamily(old.familyId);
+    throw new UnauthorizedException('Refresh token reuse detected');
   }
 
   /**
@@ -696,6 +730,15 @@ export class AuthService {
       expiresIn: this.config.jwtAccessTtl,
       user: toAuthUser(user),
     };
+  }
+
+  /** The one replacement of a refresh token: only this server can work it out. */
+  private successorOf(refreshToken: string): string {
+    return createHmac('sha512', this.rotationKey)
+      .update(refreshToken)
+      .digest()
+      .subarray(0, 48)
+      .toString('base64url');
   }
 
   private generateRefreshToken(): string {

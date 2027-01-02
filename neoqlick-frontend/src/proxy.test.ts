@@ -704,3 +704,31 @@ describe('proxy: permanent moves answer 308', () => {
     expect(response.status).toBe(307);
   });
 });
+
+describe('proxy: a session to renew', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const renew = (status: number) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({}, { status }))),
+    );
+    return proxy(
+      new NextRequest('http://swipe.neoqlick.com/en/deck', {
+        headers: { host: 'swipe.neoqlick.com', cookie: 'cq_rt=old-token' },
+      }),
+    );
+  };
+
+  it('deletes the cookies when the API says that the session is over', async () => {
+    const response = await renew(401);
+    expect(response.headers.get('location')).toContain('/login');
+    expect(response.headers.get('set-cookie')).toMatch(/cq_rt=;/);
+  });
+
+  it.each([429, 502, 503])('keeps the cookies when the API answers %i', async (status) => {
+    const response = await renew(status);
+    expect(response.headers.get('location')).toContain('/login');
+    expect(response.headers.get('set-cookie') ?? '').not.toContain('cq_rt');
+  });
+});
