@@ -6,7 +6,7 @@
  * 1:1 caps of Videochat: 640x480, 24 fps, 800 kbps, 500 on a phone, Opus in mono with DTX) and
  * what the page is told (whether the other person is here and shows a picture).
  */
-import { AudioPresets, Room, RoomEvent } from 'livekit-client';
+import { AudioPresets, ConnectionQuality, Room, RoomEvent } from 'livekit-client';
 import {
   openRoom,
   playback,
@@ -36,6 +36,8 @@ export type CallMediaEvents = {
   onRemote: (remote: { here: boolean; picture: boolean }) => void;
   /** The browser refused to play with sound: it plays muted until a tap says otherwise. */
   onSoundBlocked: () => void;
+  /** This page's own side of the connection is poor or lost (`true`), or good again (`false`). */
+  onQuality?: (poor: boolean) => void;
 };
 
 /** The one other person has the only place of the picture. */
@@ -45,6 +47,8 @@ const SEAT = 0;
 export function callProfile(coarse?: boolean): Profile {
   const caps = callCaps(coarse);
   return {
+    // A camera that opened larger than 640x480 is sent down to it.
+    topHeight: 640,
     encoding: { maxBitrate: caps.maxBitrate, maxFramerate: caps.maxFramerate },
     layers: [{ width: 320, height: 240, maxBitrate: 150_000, maxFramerate: 15 }],
     // A voice: mono Opus with DTX, and no redundancy (a call is live, not recorded).
@@ -117,6 +121,11 @@ export function joinCall(
     if (!session.over) events.onState('reconnecting');
   });
   room.on(RoomEvent.Reconnected, settle);
+  // Only this page's own side counts: the other person's quality is theirs to see.
+  room.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+    if (session.over || !participant.isLocal) return;
+    events.onQuality?.(quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost);
+  });
   void session.connect(async () => {
     connected = true;
     sound.play();

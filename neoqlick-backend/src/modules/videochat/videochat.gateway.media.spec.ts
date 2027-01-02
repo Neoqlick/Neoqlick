@@ -58,6 +58,11 @@ type Gateway = {
   groups: Map<string, { id: string; media?: { room: string } }>;
   bootedAt: number;
   shuttingDown: boolean;
+  stats: {
+    waiting: number;
+    calls: number;
+    olderPath: { waiting: number; calls: number; groups: number; turnCredentials: number };
+  };
   onModuleDestroy(): Promise<void>;
   onApplicationBootstrap(): void;
   rematch(now?: number): void;
@@ -283,6 +288,51 @@ describe('pairing in the SFU pool', () => {
     for (const client of [a, b]) {
       expect(JSON.stringify(client.last('matched').ref)).not.toContain(room.slice(3));
     }
+  });
+
+  it('counts what is left on the older path: waiting, calls, groups and TURN credentials sent', async () => {
+    const f = setup();
+    expect(f.gateway.stats.olderPath).toEqual({
+      waiting: 0,
+      calls: 0,
+      groups: 0,
+      turnCredentials: 0,
+    });
+    // Two pages on the media server: waiting and a call, and none of it is the older path.
+    const sfuA = await f.signIn(A);
+    await sfuA.send({ type: 'join' });
+    await flush();
+    expect(f.gateway.stats).toMatchObject({
+      waiting: 1,
+      olderPath: { waiting: 0, calls: 0 },
+    });
+    // An older page waiting, then paired: a call on the older path, and credentials were sent to it.
+    const olderB = await f.signIn(B, false);
+    const olderC = await f.signIn(C, false);
+    await olderB.send({ type: 'join' });
+    await flush();
+    expect(f.gateway.stats.olderPath).toMatchObject({ waiting: 1, calls: 0 });
+    await olderC.send({ type: 'join' });
+    await flush();
+    const { olderPath, calls, waiting } = f.gateway.stats;
+    expect(olderPath).toMatchObject({ waiting: 0, calls: 1 });
+    expect(calls).toBe(1);
+    expect(waiting).toBe(1);
+    // One per older socket (the credentials of its ticket), none for the page on the media server.
+    expect(olderPath.turnCredentials).toBe(2);
+  });
+
+  it('sends no TURN credentials to a page on the media server, and does not count them', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    expect(f.gateway.stats.olderPath).toEqual({
+      waiting: 0,
+      calls: 0,
+      groups: 0,
+      turnCredentials: 0,
+    });
+    expect(f.gateway.stats.calls).toBe(1);
+    expect(a.count('ice')).toBe(b.count('ice'));
   });
 
   it('keeps an SFU page and an older page apart, and the older pool as it was', async () => {
@@ -1069,6 +1119,49 @@ describe('group calls on the SFU', () => {
     expect(f.media.leave).toHaveBeenCalledWith(
       `vg_${groupId}`,
       B,
+      expect.any(Date),
+      expect.any(Function),
+    );
+  });
+
+  it('a deploy that starts while a suspension is being written does not drop the removal', async () => {
+    const { f, b, groupId } = await group();
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    const written = deferred<undefined>();
+    f.media.revoke.mockImplementationOnce(() => written.promise);
+    f.service.suspensions.next(B);
+    await flush();
+    void f.gateway.onModuleDestroy();
+    await flush();
+    written.resolve(undefined);
+    await flush();
+    expect(f.media.revoke).toHaveBeenCalledWith(`vg_${groupId}`, B);
+    expect(f.media.leave).toHaveBeenCalledTimes(1);
+    // The one check left: has the person come back? They have not.
+    const [, , , skip] = f.media.leave.mock.calls[0] as unknown as [
+      string,
+      string,
+      Date,
+      () => boolean,
+    ];
+    expect(skip()).toBe(false);
+  });
+
+  it('a block that lands during a deploy still removes the blocker from the room', async () => {
+    const { f, a, b, groupId } = await group();
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    const written = deferred<undefined>();
+    f.media.revoke.mockImplementationOnce(() => written.promise);
+    await a.send({ type: 'group-block', memberId: b.connection.id });
+    await flush();
+    void f.gateway.onModuleDestroy();
+    written.resolve(undefined);
+    await flush();
+    expect(f.media.leave).toHaveBeenCalledWith(
+      `vg_${groupId}`,
+      A,
       expect.any(Date),
       expect.any(Function),
     );

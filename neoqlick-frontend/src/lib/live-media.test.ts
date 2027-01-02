@@ -1242,3 +1242,103 @@ describe('a call whose room heals while the person changes microphone', () => {
     expect(room().published.get(Track.Source.Microphone)!.mediaStreamTrack).toBe(next);
   });
 });
+
+describe('a camera or a microphone that comes back after the room opened', () => {
+  const raw = (kind: string, id: string) =>
+    ({ kind, id, enabled: true }) as unknown as MediaStreamTrack;
+  const published = (source: Track.Source) =>
+    room().localParticipant.publishTrack.mock.calls.filter(([, options]) => {
+      return (options as { source: string }).source === source;
+    });
+  const call = (tracks: () => MediaStreamTrack[], off = { video: false, audio: false }) =>
+    joinCall(
+      access,
+      { video: () => null },
+      { tracks, isOff: (kind) => off[kind] },
+      { onState: vi.fn(), onLost: vi.fn(), onRemote: vi.fn(), onSoundBlocked: vi.fn() },
+      onError,
+    );
+  const live = (tracks: () => MediaStreamTrack[], off = { video: false, audio: false }) =>
+    broadcastLive(access, { tracks, isOff: (kind) => off[kind] }, events, onError);
+
+  it.each([
+    ['a Live', live],
+    ['a call', call],
+  ])('%s: a camera missing at the start is published when it comes, once', async (_name, start) => {
+    const cast = start(() => [raw('audio', 'mic')]);
+    await flush();
+    expect(published(Track.Source.Camera)).toHaveLength(0);
+    const back = raw('video', 'back');
+    await cast.replaceVideo(back);
+    expect(published(Track.Source.Camera)).toHaveLength(1);
+    expect(room().published.get(Track.Source.Camera)!.mediaStreamTrack).toBe(back);
+  });
+
+  it.each([
+    ['a Live', live],
+    ['a call', call],
+  ])('%s: a camera that comes back while it is off never goes out', async (_name, start) => {
+    const cast = start(() => [raw('audio', 'mic')], { video: true, audio: false });
+    await flush();
+    await cast.replaceVideo(raw('video', 'back'));
+    expect(room().onAir.find(([source]) => source === Track.Source.Camera)).toEqual([
+      Track.Source.Camera,
+      false,
+    ]);
+    expect(room().published.get(Track.Source.Camera)!.serverMuted).toBe(true);
+  });
+
+  it('a microphone missing at the start is published when it comes (a call)', async () => {
+    const cast = call(() => [raw('video', 'cam')]);
+    await flush();
+    expect(published(Track.Source.Microphone)).toHaveLength(0);
+    const headset = raw('audio', 'headset');
+    await cast.replaceAudio(headset);
+    expect(published(Track.Source.Microphone)).toHaveLength(1);
+    expect(room().published.get(Track.Source.Microphone)!.mediaStreamTrack).toBe(headset);
+  });
+
+  it('two that arrive together are one publication, and the last one is the camera', async () => {
+    let publish = () => {};
+    const cast = live(() => [raw('audio', 'mic')]);
+    await flush();
+    lk.Room.publish = () => new Promise((resolve) => (publish = resolve));
+    const first = raw('video', 'one');
+    const second = raw('video', 'two');
+    const both = Promise.all([cast.replaceVideo(first), cast.replaceVideo(second)]);
+    await flush();
+    lk.Room.publish = async () => undefined;
+    publish();
+    await both;
+    expect(published(Track.Source.Camera)).toHaveLength(1);
+    expect(room().published.get(Track.Source.Camera)!.mediaStreamTrack).toBe(second);
+  });
+
+  it('one that comes while the first publication is under way is published after it', async () => {
+    let publish = () => {};
+    lk.Room.publish = () => new Promise((resolve) => (publish = resolve));
+    const cast = live(() => [raw('audio', 'mic')]);
+    await flush();
+    const back = raw('video', 'back');
+    await cast.replaceVideo(back);
+    expect(published(Track.Source.Camera)).toHaveLength(0);
+    lk.Room.publish = async () => undefined;
+    publish();
+    await flush();
+    expect(room().published.get(Track.Source.Camera)!.mediaStreamTrack).toBe(back);
+  });
+
+  it('a room that closes meanwhile is left with nothing on air', async () => {
+    let publish = () => {};
+    const cast = live(() => [raw('audio', 'mic')]);
+    await flush();
+    lk.Room.publish = () => new Promise((resolve) => (publish = resolve));
+    const pending = cast.replaceVideo(raw('video', 'back'));
+    await flush();
+    cast.close();
+    publish();
+    await pending;
+    await flush();
+    expect(room().published.has(Track.Source.Camera)).toBe(false);
+  });
+});

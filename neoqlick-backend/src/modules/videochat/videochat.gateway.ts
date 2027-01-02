@@ -435,12 +435,23 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.wss.close();
   }
 
-  /** People waiting and calls going on, for monitoring. */
-  get stats(): { online: number; waiting: number; calls: number } {
+  /** People waiting and calls going on, for monitoring, and what is left on the older relay path. */
+  get stats(): {
+    online: number;
+    waiting: number;
+    calls: number;
+    olderPath: { waiting: number; calls: number; groups: number; turnCredentials: number };
+  } {
     return {
       online: this.byUser.size,
       waiting: this.matchmaker.waitingCount,
       calls: this.matchmaker.callCount,
+      olderPath: {
+        waiting: this.matchmaker.olderWaitingCount,
+        calls: this.matchmaker.olderCallCount,
+        groups: [...this.groups.values()].filter((group) => !group.media).length,
+        turnCredentials: this.turnCredentialsSent,
+      },
     };
   }
 
@@ -926,6 +937,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.statistics.markActive(userId);
     this.send(connection, { type: 'ready', refs: true });
     this.sendOnline(connection);
+    // The ticket this socket came with carried TURN credentials: a page of the older path uses them.
+    if (connection.media !== 'sfu') this.turnCredentialsSent += 1;
     this.startIceRefresh(connection);
   }
 
@@ -937,12 +950,21 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     connection.iceTimer = timer;
   }
 
+  /**
+   * TURN credentials handed to sockets of the older relay path since this process started: the ones
+   * of the ticket each one came with, and the refreshes sent later (a page that announces the media
+   * server has no use for them, and is not counted). The removal of that path waits for it to
+   * stay flat. Only the count is kept, never who.
+   */
+  private turnCredentialsSent = 0;
+
   private sendIce(connection: Connection): void {
     const userId = connection.participant?.userId;
     if (!userId || connection.detached || !this.connections.has(connection.id)) return;
     try {
       const ice = this.videochat.iceConfig(userId);
       this.send(connection, { type: 'ice', ...ice });
+      if (connection.media !== 'sfu') this.turnCredentialsSent += 1;
     } catch (error) {
       this.logger.warn(`Videochat ICE refresh failed: ${String(error)}`);
     }
@@ -2884,9 +2906,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  /** A person leaves a group's room: removed and their seat released; forced ones are revoked first. */
+  /**
+   * A person leaves a group's room: removed and their seat released; forced ones are revoked first.
+   * A deploy starting does not stop a forced removal (a block, a suspension): the person must not stay
+   * in the room because the revocation was being written. Only their having come back stops it.
+   */
   private removeFromGroupRoom(room: string, userId: string, forced: boolean): void {
-    if (this.shuttingDown) return;
+    if (this.shuttingDown && !forced) return;
     void (async () => {
       if (forced) {
         try {
@@ -2895,12 +2921,12 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
           this.logger.warn(`Revocation in ${room} not written: ${String(error)}`);
         }
       }
-      if (this.shuttingDown) return;
+      if (this.shuttingDown && !forced) return;
       await this.media.leave(
         room,
         userId,
         new Date(),
-        () => this.shuttingDown || this.isMemberOf(room, userId),
+        () => (this.shuttingDown && !forced) || this.isMemberOf(room, userId),
       );
     })().catch((error: unknown) => {
       this.logger.warn(`Member not removed from ${room}: ${String(error)}`);

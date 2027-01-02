@@ -91,6 +91,14 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
           <Stat key={card.label} value={card.value} label={card.label} />
         ))}
       </StatGrid>
+      <p className={styles.muted}>
+        {t('olderPath', {
+          waiting: stats.olderPath.waiting,
+          calls: stats.olderPath.calls,
+          groups: stats.olderPath.groups,
+          credentials: stats.olderPath.turnCredentials,
+        })}
+      </p>
 
       <Tabs
         variant="pills"

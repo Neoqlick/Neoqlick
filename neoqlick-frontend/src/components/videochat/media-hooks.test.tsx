@@ -43,17 +43,19 @@ function Rooms({
   group,
   hold,
   recovered,
+  replace,
 }: {
   stream: Stream;
   call: boolean;
   group: boolean;
   hold?: () => boolean;
   recovered?: (kind: string) => void;
+  replace?: (kind: string, track: MediaStreamTrack) => Promise<void>;
 }) {
   const asStream = () => stream as unknown as MediaStream;
   const first = useLocalMediaRecovery({
     stream: asStream,
-    senders: () => [],
+    replace: replace ?? (async () => undefined),
     enabled: () => true,
     hold,
     onRecovered: recovered,
@@ -61,7 +63,7 @@ function Rooms({
   });
   const second = useLocalMediaRecovery({
     stream: asStream,
-    senders: () => [],
+    replace: async () => undefined,
     enabled: () => true,
     active: group,
   });
@@ -102,6 +104,41 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
+});
+
+describe('a reopened track goes into the room', () => {
+  it('is handed to the room with its kind, and is the one the stream keeps', async () => {
+    const stream = makeStream();
+    const handed: Array<[string, unknown]> = [];
+    await render({
+      stream,
+      call: true,
+      group: false,
+      replace: async (kind, track) => {
+        handed.push([kind, track]);
+      },
+    });
+    await act(async () => stream.tracks[0]!.end());
+    expect(handed).toHaveLength(1);
+    expect(handed[0]![0]).toBe('video');
+    expect(handed[0]![1]).toBe(opened[0]!.tracks[0]);
+    expect(stream.tracks).toContain(opened[0]!.tracks[0]);
+  });
+
+  it('a room that refuses it does not stop the call: the track is still the stream’s', async () => {
+    const stream = makeStream();
+    await render({
+      stream,
+      call: true,
+      group: false,
+      replace: async () => {
+        throw new Error('the room is gone');
+      },
+    });
+    await act(async () => stream.tracks[0]!.end());
+    expect(stream.tracks.filter((track) => track.kind === 'video')).toHaveLength(1);
+    expect(stream.tracks.find((track) => track.kind === 'video')).toBe(opened[0]!.tracks[0]);
+  });
 });
 
 describe('only one hook owns the recovery of a track', () => {

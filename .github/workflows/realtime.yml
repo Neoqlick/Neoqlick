@@ -2,7 +2,8 @@ name: Realtime
 
 # Real WebRTC in a real browser. This job starts coturn with the SAME deploy/coturn/turnserver.conf
 # as production, LiveKit in the version of production, the API and the website, and drives two or
-# more Chromium instances with a fake camera: a 1:1 video chat relayed by coturn, a Swipe Live with
+# more Chromium instances with a fake camera: 1:1 video chats and a group of three through LiveKit (no
+# relay), a Swipe Live with
 # its viewers through LiveKit (more than eight of them), a call and a Live that survive the loss
 # of their WebSocket, and a Live that is recorded by the real recorder (LiveKit's egress, the image and
 # settings of production, with LiveKit's Redis) until its file is ready and has picture and sound.

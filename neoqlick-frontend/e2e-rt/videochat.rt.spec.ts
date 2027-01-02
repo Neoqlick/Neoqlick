@@ -20,11 +20,13 @@ import {
 } from './rt';
 
 /*
- * The video chat with two real browsers, a fake camera and a real coturn: the media of a call must
- * cross the relay, and a call must outlive its WebSocket.
+ * The video chat with real browsers, a fake camera and the real media server: each person sends their
+ * picture to the server and plays the other's from it, a call must outlive its WebSocket, and a new
+ * person gets a new call.
  *
- * The video chat asks for `iceTransportPolicy: 'relay'` itself, and the tests assert
- * it: a call that went host to host would fail here.
+ * Nothing is relayed: the page gives its connection no `turn:` address and does not ask for the
+ * relay policy, and the selected path ends on the media server's own ports, never on a relay
+ * candidate. A call that went browser to browser, or through coturn, would fail here.
  *
  * The page connects straight to the API (`ws://localhost:4000/v1/videochat/ws`, the build's
  * VIDEOCHAT_WS_URL) while production goes through `wss://<host>/ws` and Nginx; only the test of a
@@ -36,6 +38,9 @@ test.use({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   },
 });
+
+/** The media server's own UDP and TCP ports in these tests (`.github/scripts/start-livekit.sh`). */
+const MEDIA_PORTS = [7896, 7895];
 
 const open: BrowserContext[] = [];
 
@@ -82,17 +87,30 @@ async function person(
 async function pair(
   browser: Browser,
   base: string,
-  tokens: [string, string],
+  tokens: string[],
   options: { bridged?: boolean } = {},
 ) {
-  const ana = await person(browser, base, tokens[0], options);
-  const ben = await person(browser, base, tokens[1], options);
+  const ana = await person(browser, base, tokens[0]!, options);
+  const ben = await person(browser, base, tokens[1]!, options);
   await ana.getByRole('button', { name: 'Activar cámara y empezar' }).click();
   await ben.getByRole('button', { name: 'Activar cámara y empezar' }).click();
   for (const page of [ana, ben]) {
     await expect(page.getByPlaceholder('Escribe un mensaje…')).toBeEnabled({ timeout: 30_000 });
   }
   return { ana, ben };
+}
+
+/** Every open connection of the page ends on the media server, with no relay in the way. */
+async function expectThroughMediaServer(page: Page) {
+  const connected = (await connectedPeers(page)).filter((peer) => peer.state === 'connected');
+  expect(connected.length).toBeGreaterThan(0);
+  for (const peer of connected) {
+    expect(MEDIA_PORTS).toContain(peer.remotePort);
+    expect(peer.localType).not.toBe('relay');
+    expect(peer.remoteType).not.toBe('relay');
+    expect(peer.requestedPolicy).not.toBe('relay');
+    expect(peer.relays).toEqual([]);
+  }
 }
 
 async function accounts(request: Parameters<typeof createNeoqlickUser>[0], names: string[]) {
@@ -105,10 +123,10 @@ async function accounts(request: Parameters<typeof createNeoqlickUser>[0], names
   }));
   const tokens: string[] = [];
   for (const user of users) tokens.push(await createNeoqlickUser(request, user));
-  return { users, tokens: tokens as [string, string] };
+  return { users, tokens };
 }
 
-test('a 1:1 call connects through coturn and plays video on both sides', async ({
+test('a 1:1 call goes through the media server and plays video on both sides', async ({
   browser,
   request,
   baseURL,
@@ -118,16 +136,57 @@ test('a 1:1 call connects through coturn and plays video on both sides', async (
   try {
     const { ana, ben } = await pair(browser, base, tokens);
     for (const page of [ana, ben]) {
-      const [peer] = await connectedPeers(page);
-      expect(peer?.state).toBe('connected');
-      // The selected pair is relay to relay: the media crosses coturn.
-      expect(peer?.localType).toBe('relay');
-      expect(peer?.remoteType).toBe('relay');
-      // With #94 in, the product itself asks for it (nothing forced by the probe).
-      expect(peer?.requestedPolicy).toBe('relay');
-      expect(peer?.policy).toBe('relay');
-      // ... and video is really decoded, not only negotiated.
+      // Video is really decoded, not only negotiated, and the path ends on the media server.
       await waitForFrames(page, 0);
+      await expectThroughMediaServer(page);
+    }
+  } finally {
+    await leave();
+    for (const user of users) await deleteNeoqlickUser(request, user);
+  }
+});
+
+test('next gives each person a new call through the media server, and the old one is left', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = neoqlickUrl('videochat', baseURL);
+  const { users, tokens } = await accounts(request, ['rth', 'rti', 'rtj', 'rtk']);
+  try {
+    // Two pairs: nobody is matched again with the one they just left, so after Next each of the
+    // four finds somebody new.
+    const first = await pair(browser, base, tokens.slice(0, 2));
+    const second = await pair(browser, base, tokens.slice(2, 4));
+    const pages = [first.ana, first.ben, second.ana, second.ben];
+    for (const page of pages) await waitForFrames(page, 0);
+    const [firstKept, , secondKept] = pages;
+    const openBefore = await Promise.all(pages.map(async (page) => (await peers(page)).length));
+    const madeBefore = await Promise.all(
+      pages.map((page) => page.evaluate(() => window.__rt?.pcs.length ?? 0)),
+    );
+    await Promise.all(
+      [firstKept!, secondKept!].map((page) =>
+        page.getByRole('button', { name: 'Siguiente' }).click(),
+      ),
+    );
+    for (const [index, page] of pages.entries()) {
+      // A page can still show its old call for a moment, chat open and video playing: what says it is
+      // the new call is a new connection to the media server, so wait for that first.
+      await expect
+        .poll(() => page.evaluate(() => window.__rt?.pcs.length ?? 0), {
+          message: 'a new connection for the new call',
+          timeout: 45_000,
+        })
+        .toBeGreaterThan(madeBefore[index]!);
+      await expect(page.getByPlaceholder('Escribe un mensaje…')).toBeEnabled({ timeout: 45_000 });
+      await waitForFrames(page, 0);
+      await expectThroughMediaServer(page);
+      // Only the new call is open: the old room was left, not kept next to it.
+      await expect
+        .poll(async () => (await peers(page)).length, { message: 'the old room is left' })
+        .toBe(openBefore[index]);
     }
   } finally {
     await leave();
@@ -156,8 +215,18 @@ async function resumesAfter(
     // Without a bridge the probe sees the page's sockets; a bridged page is counted by its bridge.
     const bridge = bridges.get(ana);
     const sockets = async () =>
-      bridge ? bridge.opened() : ana.evaluate(() => window.__rt?.sockets.length ?? 0);
+      bridge
+        ? bridge.opened()
+        : ana.evaluate(
+            () =>
+              (window.__rt?.sockets ?? []).filter((socket) => /\/videochat\/ws/.test(socket.url))
+                .length,
+          );
     const resumed = async () => (bridge ? bridge.received('resumed') : received(ana, 'resumed'));
+    const pcsBefore = {
+      ana: await ana.evaluate(() => window.__rt?.pcs.length ?? 0),
+      ben: await ben.evaluate(() => window.__rt?.pcs.length ?? 0),
+    };
     const before = await sockets();
     expect(await resumed()).toBe(0);
 
@@ -169,21 +238,22 @@ async function resumesAfter(
       .poll(resumed, { message: 'the server says resumed', timeout: 30_000 })
       .toBeGreaterThan(0);
 
-    // Same call, same media: the peer connection never left `connected` for good, it was not
-    // replaced, and video keeps arriving on both sides after the resume.
+    // Same call, same media: the socket is not the picture. The connections to the media server never
+    // left `connected`, none was replaced, and video keeps arriving on both sides after the resume,
+    // with no new token asked for.
     for (const page of [ana, ben]) {
       await expect(page.getByPlaceholder('Escribe un mensaje…')).toBeEnabled({ timeout: 30_000 });
       await expect
-        .poll(async () => (await peers(page)).map((peer) => peer.state), {
+        .poll(async () => (await peers(page)).every((peer) => peer.state === 'connected'), {
           message: 'the call stays connected',
         })
-        .toEqual(['connected']);
+        .toBe(true);
       const frames = await framesDecoded(page);
       await waitForFrames(page, frames);
+      await expectThroughMediaServer(page);
     }
-    // Neither side replaced its peer connection.
-    expect(await ana.evaluate(() => window.__rt?.pcs.length ?? 0)).toBe(1);
-    expect(await ben.evaluate(() => window.__rt?.pcs.length ?? 0)).toBe(1);
+    expect(await ana.evaluate(() => window.__rt?.pcs.length ?? 0)).toBe(pcsBefore.ana);
+    expect(await ben.evaluate(() => window.__rt?.pcs.length ?? 0)).toBe(pcsBefore.ben);
   } finally {
     await leave();
     for (const user of users) await deleteNeoqlickUser(request, user);
@@ -198,8 +268,9 @@ test('a call keeps its media when the WebSocket is closed and the room resumes i
   await resumesAfter(browser, request, baseURL, ['rtc', 'rtd'], { bridged: false }, (ana) =>
     // The page closes its socket: close code 1005, a close handshake, not a server hang-up.
     ana.evaluate(() => {
+      // The room's own socket: the media server's signalling is a WebSocket too, and opened later.
       const live = (window.__rt?.sockets ?? []).filter(
-        (socket) => socket.readyState === WebSocket.OPEN,
+        (socket) => socket.readyState === WebSocket.OPEN && /\/videochat\/ws/.test(socket.url),
       );
       live.at(-1)?.close();
     }),

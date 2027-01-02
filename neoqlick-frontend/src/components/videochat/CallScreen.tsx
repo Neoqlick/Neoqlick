@@ -122,6 +122,8 @@ type CallControlsProps = {
   canNext: boolean;
   onNext: () => void;
   onResume: () => void;
+  /** The browser keeps the other person's sound off until a tap: the tap, or null. */
+  onHear?: (() => void) | null;
 };
 
 /** The four buttons of the call: sound, camera, like and the next person. */
@@ -139,10 +141,17 @@ export function CallControls({
   canNext,
   onNext,
   onResume,
+  onHear = null,
 }: CallControlsProps) {
   const t = useTranslations('Videochat.room');
   return (
     <div className={styles.controls}>
+      {onHear ? (
+        // In the strip, never over the picture.
+        <Button variant="secondary" size="sm" onDark={wide} onClick={onHear}>
+          {t('tapToHear')}
+        </Button>
+      ) : null}
       <Button
         variant="secondary"
         iconOnly

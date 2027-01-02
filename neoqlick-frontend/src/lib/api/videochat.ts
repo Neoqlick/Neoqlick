@@ -173,7 +173,13 @@ export type VideochatUserDetail = {
   }>;
 };
 
-export type VideochatStats = { online: number; waiting: number; calls: number };
+export type VideochatStats = {
+  online: number;
+  waiting: number;
+  calls: number;
+  /** What is left on the older relay path, and the TURN credentials handed to it since the API started. */
+  olderPath: { waiting: number; calls: number; groups: number; turnCredentials: number };
+};
 
 export function getVideochatStatus() {
   return apiFetch<VideochatStatus>('/videochat/me', { auth: 'required' });

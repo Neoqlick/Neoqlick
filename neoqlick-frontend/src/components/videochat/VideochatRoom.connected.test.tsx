@@ -20,6 +20,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('./AdZone', () => ({ AdZone: () => null }));
+vi.mock('@/lib/call-media', async () => import('./fake-call-media'));
 const group = vi.hoisted(() => ({ props: null as null | { onPress: (press: object) => boolean } }));
 vi.mock('./GroupCall', () => ({
   GroupCall: (props: { onPress: (press: object) => boolean }) => {
@@ -29,6 +30,7 @@ vi.mock('./GroupCall', () => ({
 }));
 
 import { countryFlag } from '@/lib/videochat-options';
+import { MEDIA, resetFakeMedia } from './fake-call-media';
 import { VideochatRoom } from './VideochatRoom';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -115,6 +117,9 @@ async function startRoom() {
 }
 
 beforeEach(() => {
+  resetFakeMedia();
+  // The browser can do WebRTC: the room joins the media server with it.
+  vi.stubGlobal('RTCPeerConnection', class {});
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   });
@@ -133,7 +138,6 @@ beforeEach(() => {
       enumerateDevices: vi.fn(async () => [{ kind: 'videoinput' }]),
     },
   });
-  vi.stubGlobal('RTCPeerConnection', class {});
   // happy-dom only takes a real MediaStream: keep whatever is assigned, as a browser does.
   Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
     configurable: true,
@@ -166,6 +170,7 @@ const tag = () => host.querySelector('span[class*="tag"]')?.textContent ?? '';
 
 const match = (partner: Record<string, unknown>) => ({
   type: 'matched',
+  media: MEDIA,
   initiator: false,
   ref: '11111111-1111-4111-8111-111111111111',
   resume: 'tok',
@@ -181,21 +186,6 @@ const match = (partner: Record<string, unknown>) => ({
 });
 
 describe('the line that opens a conversation', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'RTCPeerConnection',
-      class {
-        addTrack() {}
-        close() {}
-        async createOffer() {
-          return { sdp: '' };
-        }
-        async setLocalDescription() {}
-        async setRemoteDescription() {}
-        async addIceCandidate() {}
-      },
-    );
-  });
   const start = async () => {
     await startRoom();
     await says({ type: 'ready' });
