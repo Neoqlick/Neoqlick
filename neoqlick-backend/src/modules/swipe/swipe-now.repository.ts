@@ -21,7 +21,6 @@ import {
 } from './swipe-flash.repository.js';
 import {
   NOW_CITY_READ_MAX,
-  startsToday,
   type LockedFilters,
   type NowFilters,
   type NowIntention,
@@ -42,8 +41,7 @@ export type StartResult<R> =
   | { availability: SwipeAvailability }
   | { refusal: R }
   | { gone: true }
-  | { blocked: 'ON' | 'HIDDEN' }
-  | { limit: true };
+  | { blocked: 'ON' | 'HIDDEN' };
 
 /** A person who is on in a city, with what the list needs to judge them (no photo yet). */
 export interface PersonOn {
@@ -89,9 +87,7 @@ export interface AdminNowRow {
 }
 
 export type RecordChoiceResult =
-  | { status: 'gone' }
-  | { status: 'limit' }
-  | { status: 'recorded'; newlyCreated: boolean; mutual: boolean };
+  { status: 'gone' } | { status: 'recorded'; newlyCreated: boolean; mutual: boolean };
 
 /** Now's tables. The rule of the filters' lock is the service's; this takes the locks and reads. */
 @Injectable()
@@ -176,12 +172,11 @@ export class SwipeNowRepository {
 
   /**
    * Starts Now in one transaction: the account row, then the profile row, then the
-   * checks again with the time of the lock, the stale row deleted, the day's count and the insert.
+   * checks again with the time of the lock, the stale row deleted and the insert.
    * The account row is only read (`FOR KEY SHARE`): a start never writes it.
    */
   async start<R>(
     input: NewAvailability,
-    perDay: number,
     judge: (state: AuthorState, now: Date) => R | null,
   ): Promise<StartResult<R>> {
     return withDeadlockRetry(() =>
@@ -208,18 +203,6 @@ export class SwipeNowRepository {
         }
         const existing = await tx.swipeAvailability.findUnique({ where: { userId: input.userId } });
         if (existing) return { blocked: existing.hiddenAt ? ('HIDDEN' as const) : ('ON' as const) };
-        const today = startsToday(
-          state.profile?.nowStartedToday ?? null,
-          state.profile?.nowCountSince ?? null,
-          now,
-        );
-        if (today.count >= perDay) return { limit: true as const };
-        // Raw on purpose: the ORM would also write `updated_at`, and a profile nobody edits would
-        // keep, for good, a time that says when Now was last used.
-        await tx.$executeRaw`UPDATE swipe_profiles
-          SET now_started_today = ${today.count + 1},
-              now_count_since = ${today.since ?? now}::timestamptz
-          WHERE user_id = ${input.userId}::uuid`;
         const availability = await tx.swipeAvailability.create({
           data: {
             userId: input.userId,
@@ -498,13 +481,10 @@ export class SwipeNowRepository {
     viewerAvailabilityId: string,
     targetAvailabilityId: string,
     interested: boolean,
-    maxChoices: number,
     now: Date,
   ): Promise<RecordChoiceResult> {
     type WriteOutcome =
-      | { status: 'gone' }
-      | { status: 'limit' }
-      | { status: 'recorded'; newlyCreated: boolean; storedInterested: boolean };
+      { status: 'gone' } | { status: 'recorded'; newlyCreated: boolean; storedInterested: boolean };
 
     let outcome: WriteOutcome;
     try {
@@ -535,11 +515,6 @@ export class SwipeNowRepository {
               storedInterested: existing.interested,
             };
           }
-
-          const count = await tx.swipeNowChoice.count({
-            where: { viewerAvailabilityId },
-          });
-          if (count >= maxChoices) return { status: 'limit' };
 
           const inserted = await tx.$queryRaw<{ viewer_availability_id: string }[]>`
             INSERT INTO swipe_now_choices (viewer_availability_id, target_availability_id, interested, created_at)
@@ -820,7 +795,10 @@ export class SwipeNowRepository {
     });
   }
 
-  /** Nulls the start counters that are over 24 hours old: a counter, not a history. */
+  /**
+   * Nulls the old values of the two columns that used to count starts. Nothing reads or writes them
+   * now; the running version of a deploy still does, so they are cleared, not dropped yet.
+   */
   async clearOldCounters(before: Date): Promise<number> {
     // Raw for the same reason as the count: `updated_at` must not say that Now was used.
     return this.prisma.$executeRaw`UPDATE swipe_profiles

@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   NOW_LIST_MAX,
   NOW_MIN_PEOPLE,
-  NOW_STARTS_PER_DAY,
   changesFilters,
   fitsBothWays,
   filtersAccept,
-  startsToday,
   type NowFilters,
 } from './swipe-now.rules.js';
 import { startNowSchema } from './swipe-now.schemas.js';
@@ -25,8 +23,8 @@ const person = (extra: Partial<NowFilters> = {}): NowFilters => ({
 });
 
 describe('the constants of Now', () => {
-  it('are the spec: 5 people, 30 cards, 3 starts a day', () => {
-    expect([NOW_MIN_PEOPLE, NOW_LIST_MAX, NOW_STARTS_PER_DAY]).toEqual([5, 30, 3]);
+  it('are the spec: 5 people, 30 cards', () => {
+    expect([NOW_MIN_PEOPLE, NOW_LIST_MAX]).toEqual([5, 30]);
   });
 });
 
@@ -92,19 +90,6 @@ describe('fitting both ways', () => {
     const old = person({ birthYear: NOW.getUTCFullYear() - 50 });
     expect(filtersAccept(old, young, NOW)).toBe(true);
     expect(fitsBothWays(young, old, NOW)).toBe(false);
-  });
-});
-
-describe('the start counter', () => {
-  it('counts inside 24 hours and is nothing after them', () => {
-    const since = new Date(NOW.getTime() - 23 * 3600_000);
-    expect(startsToday(2, since, NOW)).toEqual({ count: 2, since });
-    expect(startsToday(2, new Date(NOW.getTime() - 24 * 3600_000), NOW)).toEqual({
-      count: 0,
-      since: null,
-    });
-    expect(startsToday(null, null, NOW)).toEqual({ count: 0, since: null });
-    expect(startsToday(3, null, NOW)).toEqual({ count: 0, since: null });
   });
 });
 
