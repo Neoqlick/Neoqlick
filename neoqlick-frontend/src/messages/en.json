@@ -5761,7 +5761,10 @@
       "retryCamera": "Use camera",
       "back": "Back to chat",
       "tryAgain": "Call again",
-      "goToCall": "Go to your call"
+      "goToCall": "Go to your call",
+      "elsewhere": "This call is on another device.",
+      "joinHere": "Join here",
+      "micStopped": "Your microphone stopped."
     },
     "ended": {
       "noAnswer": "{name} did not answer.",

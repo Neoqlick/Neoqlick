@@ -2,12 +2,26 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { IncomingCall } from '@/components/calls/IncomingCall';
 import { ShellFrame } from '@/components/shell/ShellFrame';
+import { ClientMessages } from '@/i18n/ClientMessages';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
+import { appsOnce } from '@/lib/api/switcher';
 import { getCurrentUser } from '@/lib/auth/session';
 import { BRAND } from '@/lib/brand';
+import { splitApps } from '@/lib/webapps';
 import { installName, onShellHost } from '@/lib/shell-request';
+import {
+  acceptCallAction as acceptSwipeCall,
+  currentCallAction as currentSwipeCall,
+  declineCallAction as declineSwipeCall,
+} from '../swipe/call-actions';
+import {
+  acceptCallAction as acceptCruisingCall,
+  currentCallAction as currentCruisingCall,
+  declineCallAction as declineCruisingCall,
+} from '../cruising/call-actions';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -35,11 +49,40 @@ export default async function ShellLayout({ children, params }: LayoutProps) {
   if (!(await onShellHost())) notFound();
   const locale = resolveCruisingLocale((await params).locale);
   setRequestLocale(locale);
+  const user = await getCurrentUser();
+  // The apps the person has entered ring on these pages too (an app's own layout rings on its own).
+  const yours = user ? (splitApps((await appsOnce().catch(() => null))?.items)?.entered ?? []) : [];
   return (
     <WebappProvider app={null}>
-      <ShellFrame app={null} locale={locale} user={await getCurrentUser()}>
+      <ShellFrame app={null} locale={locale} user={user}>
         {children}
       </ShellFrame>
+      {yours.includes('swipe') || yours.includes('cruising') ? (
+        <ClientMessages extra={['Calls.ring']}>
+          {yours.includes('swipe') ? (
+            <IncomingCall
+              app="swipe"
+              locale={locale}
+              actions={{
+                accept: acceptSwipeCall,
+                decline: declineSwipeCall,
+                current: currentSwipeCall,
+              }}
+            />
+          ) : null}
+          {yours.includes('cruising') ? (
+            <IncomingCall
+              app="cruising"
+              locale={locale}
+              actions={{
+                accept: acceptCruisingCall,
+                decline: declineCruisingCall,
+                current: currentCruisingCall,
+              }}
+            />
+          ) : null}
+        </ClientMessages>
+      ) : null}
     </WebappProvider>
   );
 }

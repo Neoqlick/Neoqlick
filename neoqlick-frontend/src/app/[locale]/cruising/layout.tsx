@@ -22,7 +22,7 @@ import { BRAND } from '@/lib/brand';
 import { OldAppSlot } from '@/components/install/OldAppSlot';
 import { ShellFrame } from '@/components/shell/ShellFrame';
 import { IncomingCall } from '@/components/calls/IncomingCall';
-import { acceptCallAction, declineCallAction } from './call-actions';
+import { acceptCallAction, currentCallAction, declineCallAction } from './call-actions';
 import { installName, onShellHost } from '@/lib/shell-request';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
@@ -30,7 +30,11 @@ import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
 /** The two answers a ring has: the app is this folder's, so the browser cannot name another. */
-const ringActions = { accept: acceptCallAction, decline: declineCallAction };
+const ringActions = {
+  accept: acceptCallAction,
+  decline: declineCallAction,
+  current: currentCallAction,
+};
 
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);

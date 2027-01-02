@@ -9,14 +9,24 @@ import { Icon } from '@/components/ui/Icon';
 import { CallMenuView } from '@/components/videochat/CallMenuView';
 import room from '@/components/videochat/VideochatRoom.module.css';
 import { useOwnHost } from '@/i18n/webapp-context';
-import { callIdOf, endKindOf, inCall, reduce, type EndKind } from '@/lib/call-machine';
+import {
+  callIdOf,
+  endKindOf,
+  inCall,
+  reduce,
+  type CallState,
+  type EndKind,
+} from '@/lib/call-machine';
 import { joinCall, type CallMedia, type CallMediaState } from '@/lib/call-media';
 import {
   callEventsEndpoint,
   callPageHref,
   chatHref,
-  secondsLeft,
+  isMarked,
+  markCall,
+  within,
   type CallActions,
+  type CallEvent,
   type CallApp,
 } from '@/lib/calls';
 import { useFullScreenLayer } from '@/lib/full-screen-layer';
@@ -25,6 +35,7 @@ import styles from './Call.module.css';
 import { CallBlock, CallReport } from './CallReport';
 import { useCallCamera } from './use-call-camera';
 import { useCallStream } from './use-call-stream';
+import { useRingLeft } from './use-ring-left';
 
 type CallPageProps = {
   app: CallApp;
@@ -42,8 +53,16 @@ type CallPageProps = {
 
 /** Tries to join the room again, as many times as this, each after a longer wait. */
 const REJOIN_WAITS = [1_000, 2_000, 4_000];
-/** A ring that is over by the clock is checked with the server after this long. */
-const RING_GRACE_MS = 2_000;
+/** A hang-up waits this long for the server to hear it, and no longer: the screen has changed already. */
+const END_LIMIT_MS = 3_000;
+/** A hang-up waits this long for a start that is still on its way to say which call it made. */
+const START_WAIT_MS = 5_000;
+/**
+ * The server tells every stream of the person that the call ended when it is answered (their other
+ * devices stop ringing, and so does this page): for this long after this page's own answer an end of
+ * that kind is checked with the server, never believed.
+ */
+const ACCEPT_SETTLE_MS = 6_000;
 
 /**
  * The call page of a match or conversation. The server decides everything: this page only asks
@@ -58,7 +77,6 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   const ownHost = useOwnHost();
   const [state, dispatch] = useReducer(reduce, { phase: 'loading' });
   const [otherName, setOtherName] = useState(name);
-  const [now, setNow] = useState(() => Date.now());
   const [mediaState, setMediaState] = useState<CallMediaState>('waiting');
   const [remote, setRemote] = useState({ here: false, picture: false });
   const [soundBlocked, setSoundBlocked] = useState(false);
@@ -69,6 +87,13 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   const media = useRef<CallMedia | null>(null);
   const started = useRef(false);
   const accepted = useRef(false);
+  /** This page's answer is on its way. */
+  const accepting = useRef(false);
+  /** When this page's answer was last sent or answered (0: never). */
+  const acceptedAt = useRef(0);
+  /** What the start says when it is answered: the call's id, or null. */
+  const startedId = useRef<Promise<string | null>>(Promise.resolve(null));
+  const latest = useRef<CallState>({ phase: 'loading' });
   const menu = useRef<HTMLDialogElement>(null);
   const reportDialog = useRef<HTMLDialogElement>(null);
   const blockDialog = useRef<HTMLDialogElement>(null);
@@ -82,20 +107,27 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
 
   const phase = state.phase;
   const id = callIdOf(state);
-  const busyNow = inCall(state) || phase === 'starting';
+  const busyNow = inCall(state) || phase === 'starting' || phase === 'elsewhere';
+  useEffect(() => {
+    latest.current = state;
+  });
   useRealtimeBusy(busyNow);
   useScreenWakeLock(phase === 'connecting' || phase === 'live');
   useFullScreenLayer(layer, true);
 
   /** The page the person goes back to: always a full document load. */
+  const letGo = useCallback(() => {
+    leaving.current = true;
+    stopCamera();
+    media.current?.close();
+    media.current = null;
+  }, [stopCamera]);
   const leave = useCallback(
     (to: string) => {
-      leaving.current = true;
-      stopCamera();
-      media.current?.close();
+      letGo();
       window.location.assign(to);
     },
-    [stopCamera],
+    [letGo],
   );
   const toChat = () => leave(chatHref(app, locale, tieId, ownHost));
 
@@ -109,46 +141,114 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
       .then((current) => {
         if (!alive) return;
         if (current?.name) setOtherName(current.name);
-        dispatch({ type: 'open', current, tieId, start });
+        dispatch({
+          type: 'open',
+          current,
+          tieId,
+          start,
+          mine: current ? isMarked(current.id) : false,
+        });
       });
     return () => {
       alive = false;
     };
   }, [actions, tieId, start]);
 
-  // The caller's start: once, and the address forgets `?new=1`, so a reload resumes, not restarts.
+  // The caller's start: once, and the address forgets `?new=1` before it is sent, so a reload in the
+  // middle resumes what the server has and never starts a second call.
   useEffect(() => {
     if (phase !== 'starting' || started.current) return;
     started.current = true;
-    void actions
-      .start({ tieId })
-      .catch(() => ({ ok: false as const, error: 'failed' as const }))
-      .then((result) => {
-        if (result.ok) {
-          window.history.replaceState(null, '', callPageHref(app, locale, tieId, ownHost));
-          dispatch({ type: 'started', id: result.id, ringExpiresAt: result.ringExpiresAt });
-        } else {
-          dispatch({ type: 'startFailed', error: result.error });
+    window.history.replaceState(null, '', callPageHref(app, locale, tieId, ownHost));
+    const sent = (async (): Promise<string | null> => {
+      const result = await actions
+        .start({ tieId })
+        .catch(() => ({ ok: false as const, error: 'failed' as const }));
+      if (result.ok) {
+        markCall(result.id);
+        dispatch({ type: 'started', id: result.id, ringExpiresAt: result.ringExpiresAt });
+        return result.id;
+      }
+      if (result.error === 'busy' || result.error === 'failed') {
+        // Both people calling each other at once, a reload in the middle, a lost answer: the server
+        // says which call is open, and the page opens that.
+        const open = await actions
+          .current()
+          .then((read) => (read.ok ? read.call : null))
+          .catch(() => null);
+        if (open) {
+          if (open.tieId === tieId) markCall(open.id);
+          if (open.name) setOtherName(open.name);
+          dispatch({ type: 'resume', current: open, tieId });
+          return open.tieId === tieId ? open.id : null;
         }
-      });
+      }
+      dispatch({ type: 'startFailed', error: result.error });
+      return null;
+    })();
+    startedId.current = sent;
   }, [phase, actions, tieId, app, locale, ownHost]);
-
-  useCallStream(
-    callEventsEndpoint(app, locale, ownHost),
-    (event) => dispatch({ type: 'event', event, tieId }),
-    busyNow,
-  );
 
   /** Asks the server what the call is now and lets the machine settle on it. */
   const reconcile = useCallback(() => {
     void actions
       .current()
       .then((result) => {
-        if (result.ok)
-          dispatch({ type: 'event', event: { type: 'snapshot', call: result.call }, tieId });
+        if (!result.ok) return;
+        const call = result.call;
+        if (call && latest.current.phase === 'ringing' && accepting.current) markCall(call.id);
+        dispatch({
+          type: 'event',
+          event: { type: 'snapshot', call },
+          tieId,
+          mine: call ? isMarked(call.id) : true,
+        });
       })
       .catch(() => undefined);
   }, [actions, tieId]);
+
+  /** What the stream says, except the end the server sends this page when it answers by itself. */
+  const onEvent = useCallback(
+    (event: CallEvent) => {
+      const current = latest.current;
+      const answering =
+        accepting.current ||
+        (acceptedAt.current > 0 && Date.now() - acceptedAt.current < ACCEPT_SETTLE_MS);
+      if (
+        event.type === 'ended' &&
+        event.reason === 'ended' &&
+        answering &&
+        callIdOf(current) === event.id &&
+        (current.phase === 'ringing' || current.phase === 'connecting' || current.phase === 'live')
+      ) {
+        reconcile();
+        return;
+      }
+      // A stream that says "no call" may have missed something: the server is asked.
+      if (
+        event.type === 'snapshot' &&
+        event.call === null &&
+        (current.phase === 'calling' || current.phase === 'ringing')
+      ) {
+        reconcile();
+        return;
+      }
+      const id = event.type === 'snapshot' ? (event.call?.id ?? null) : event.id;
+      // A call that the start or the answer of this page made is this page's, even before the
+      // server's answer to it has come back (the event can be first).
+      if (
+        id &&
+        ((current.phase === 'starting' && event.type === 'snapshot') ||
+          (current.phase === 'ringing' && accepting.current && callIdOf(current) === id))
+      ) {
+        markCall(id);
+      }
+      dispatch({ type: 'event', event, tieId, mine: id ? isMarked(id) : true });
+    },
+    [tieId, reconcile],
+  );
+
+  useCallStream(callEventsEndpoint(app, locale, ownHost), onEvent, busyNow);
 
   // Back on the page after a lock screen or another tab: the stream may have missed the end.
   useEffect(() => {
@@ -160,27 +260,18 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     return () => document.removeEventListener('visibilitychange', seen);
   }, [busyNow, reconcile]);
 
-  // A ring runs 30 seconds: when the clock says it is over, the server is asked (clocks differ).
-  const expires = phase === 'calling' || phase === 'ringing' ? state.ringExpiresAt : null;
-  useEffect(() => {
-    if (!expires) return undefined;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    const check = setTimeout(
-      reconcile,
-      Math.max(0, Date.parse(expires) - Date.now()) + RING_GRACE_MS,
-    );
-    return () => {
-      clearInterval(tick);
-      clearTimeout(check);
-    };
-  }, [expires, reconcile]);
+  // A ring runs 30 seconds from the moment it arrived here (never by the device clock), and when it
+  // is over the server is asked what became of it.
+  const ringing = phase === 'calling' || phase === 'ringing';
+  const expires = ringing ? state.ringExpiresAt : null;
+  const left = useRingLeft(ringing ? id : null, expires, false, reconcile);
 
   // The camera and microphone: for the caller at once, for the person called after Accept.
   const wantsMedia =
     phase === 'starting' || phase === 'calling' || phase === 'connecting' || phase === 'live';
   useEffect(() => {
     if (wantsMedia && camera.status === 'idle') void openCamera();
-    if (!wantsMedia && camera.status !== 'idle') stopCamera();
+    if (!wantsMedia && camera.status !== 'idle' && camera.status !== 'closed') stopCamera();
   }, [wantsMedia, camera.status, openCamera, stopCamera]);
 
   // The room: joined once the call is active and the microphone is there; a token for each join.
@@ -188,10 +279,13 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   const { source } = camera;
   useEffect(() => {
     if (!joining || !id) return undefined;
-    const run: { alive: boolean; attempt: number; timer?: ReturnType<typeof setTimeout> } = {
-      alive: true,
-      attempt: 0,
-    };
+    const run: {
+      alive: boolean;
+      attempt: number;
+      /** A token was given already: this is a rejoin, and a busy media server is waited for. */
+      tried: boolean;
+      timer?: ReturnType<typeof setTimeout>;
+    } = { alive: true, attempt: 0, tried: false };
     const lost = (why: 'dropped' | 'replaced' | 'removed') => {
       media.current?.close();
       media.current = null;
@@ -210,7 +304,7 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
       if (!run.alive) return;
       if (!token || !token.ok) {
         // The call is over, or the media server cannot take it: the machine knows what to say.
-        if (token && (token.error === 'ended' || token.error === 'unavailable')) {
+        if (token && (token.error === 'ended' || (token.error === 'unavailable' && !run.tried))) {
           return dispatch({
             type: 'over',
             reason: token.error === 'ended' ? undefined : endKindOf[token.error],
@@ -222,6 +316,7 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
         run.timer = setTimeout(() => void join(), wait);
         return;
       }
+      run.tried = true;
       media.current = joinCall(
         { url: token.url, token: token.token },
         { video: () => remoteVideo.current },
@@ -261,6 +356,16 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     return () => window.removeEventListener('pagehide', goodbye);
   }, [stopCamera]);
 
+  // A page restored from the browser's back-forward cache has lost its camera and room: it is loaded
+  // again, which resumes from what the server says.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
+
   // Leaving a call by mistake (a back swipe, a closed tab) asks first.
   useEffect(() => {
     if (phase !== 'connecting' && phase !== 'live' && phase !== 'calling') return undefined;
@@ -273,34 +378,68 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   }, [phase]);
 
   async function accept() {
-    if (phase !== 'ringing' || accepted.current) return;
+    if (state.phase !== 'ringing' || accepted.current) return;
     // A second tap while the first is on its way does nothing.
     accepted.current = true;
+    accepting.current = true;
+    acceptedAt.current = Date.now();
     setAnswering(true);
-    // The camera is asked for inside this tap: a phone wants a gesture for it and for sound.
-    const result = await actions
-      .accept({ id: state.phase === 'ringing' ? state.id : '' })
-      .catch(() => null);
+    const call = state.id;
+    // This tab answers: a reload of it (or an event that comes first) knows the call is its own.
+    markCall(call);
+    let result = await actions.accept({ id: call }).catch(() => null);
+    if (!result) {
+      // The answer was lost on the way: the server may have taken the call all the same.
+      const open = await actions
+        .current()
+        .then((read) => (read.ok ? read.call : null))
+        .catch(() => null);
+      if (open?.id === call && open.state === 'ACTIVE') result = { ok: true };
+    }
+    accepting.current = false;
+    acceptedAt.current = Date.now();
     if (result?.ok) {
       dispatch({ type: 'acceptedByMe' });
       return;
     }
     accepted.current = false;
+    acceptedAt.current = 0;
     setAnswering(false);
     dispatch({ type: 'over', reason: result && !result.ok ? endKindOf[result.error] : 'failed' });
   }
 
+  /**
+   * Hanging up stops the camera, the microphone and the room and changes the screen first, whatever
+   * the network does; the server is told after, for three seconds at most.
+   */
   async function hangUp() {
     if (leaving.current) return;
-    const call = id;
-    leaving.current = true;
+    const was = state.phase;
+    letGo();
+    dispatch({ type: 'hungUp' });
+    let call = id;
+    // A start that has not said its call yet is waited for a little, then cancelled by its id.
+    if (!call && was === 'starting') call = await within(startedId.current, START_WAIT_MS);
     if (call) {
       const act =
-        phase === 'ringing' ? actions.decline : phase === 'calling' ? actions.cancel : actions.end;
-      await act({ id: call }).catch(() => null);
+        was === 'ringing'
+          ? actions.decline
+          : was === 'calling' || was === 'starting'
+            ? actions.cancel
+            : actions.end;
+      await within(
+        act({ id: call }).catch(() => null),
+        END_LIMIT_MS,
+      );
     }
-    dispatch({ type: 'hungUp' });
     toChat();
+  }
+
+  function joinHere() {
+    if (state.phase !== 'elsewhere') return;
+    // The person chose this window: the other device is put out of the room by the new token.
+    markCall(state.id);
+    dispatch({ type: 'join' });
   }
 
   async function sendReport(input: { reason: string; details: string; block: boolean }) {
@@ -324,7 +463,6 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   }
 
   // ---- What is on the screen ----
-  const left = expires ? secondsLeft(expires, now) : 0;
   const hasPicture = remote.here && remote.picture && mediaState !== 'reconnecting';
   const reconnecting = mediaState === 'reconnecting';
 
@@ -355,10 +493,20 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     ) {
       return { kind: 'retryMic' as const, text: t('screen.micBlocked'), label: t('screen.retry') };
     }
+    if (camera.notice === 'micStopped' && camera.status === 'ready') {
+      return {
+        kind: 'retryMicrophone' as const,
+        text: t('screen.micStopped'),
+        label: t('screen.retry'),
+      };
+    }
     if (soundBlocked && phase === 'live') {
       return { kind: 'hear' as const, text: null, label: t('screen.tapToHear') };
     }
-    if (camera.notice && camera.status === 'ready') {
+    if (
+      (camera.notice === 'interrupted' || camera.notice === 'noCamera') &&
+      camera.status === 'ready'
+    ) {
       return {
         kind: 'retryCamera' as const,
         text: t(camera.notice === 'interrupted' ? 'screen.cameraStopped' : 'screen.noCamera'),
@@ -368,37 +516,26 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     return null;
   })();
 
-  function answerNotice(kind: 'retryMic' | 'hear' | 'retryCamera') {
-    if (kind === 'retryMic') void openCamera();
+  function answerNotice(kind: 'retryMic' | 'retryMicrophone' | 'hear' | 'retryCamera') {
+    if (kind === 'retryMic') void openCamera(true);
+    else if (kind === 'retryMicrophone') void camera.retryMicrophone();
     else if (kind === 'retryCamera') void camera.retryCamera();
     else {
+      // Inside the tap: the sound is asked for by the gesture that the browser wants.
+      media.current?.unmute();
       setSoundBlocked(false);
-      media.current?.sync();
     }
   }
 
-  if (phase === 'ended') {
-    return (
-      <div ref={layer} className={`${room.room} ${room.immersive}`}>
-        <EndedCard
-          kind={state.reason}
-          name={otherName}
-          chat={chatHref(app, locale, tieId, ownHost)}
-          again={callPageHref(app, locale, tieId, ownHost, { start: true })}
-          other={state.elsewhere ? callPageHref(app, locale, state.elsewhere.tieId, ownHost) : null}
-        />
-      </div>
-    );
-  }
-
   const ringingHere = phase === 'ringing';
+  const elsewhereHere = phase === 'elsewhere';
   const showTop = phase !== 'loading';
   const canReport = Boolean(id) && (phase === 'connecting' || phase === 'live');
   const micLabel = t(micOn ? 'screen.mute' : 'screen.unmute');
   const camLabel = t(camOn ? 'screen.cameraOff' : 'screen.cameraOn');
 
-  return (
-    <div ref={layer} className={`${room.room} ${room.immersive}`} data-phase={phase}>
+  const screen = (
+    <>
       <div className={styles.picture}>
         <section className={room.stage} aria-label={t('screen.stage')}>
           <div className={room.remote}>
@@ -430,6 +567,24 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
                         </Button>
                       </div>
                     </>
+                  ) : elsewhereHere ? (
+                    <>
+                      <p className={styles.ringName}>{t('screen.elsewhere')}</p>
+                      <div className={styles.answer}>
+                        <Button size="sm" onClick={joinHere}>
+                          {t('screen.joinHere')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onDark
+                          href={chatHref(app, locale, tieId, ownHost)}
+                          external
+                        >
+                          {t('screen.back')}
+                        </Button>
+                      </div>
+                    </>
                   ) : (
                     <>
                       <p className={room.status} aria-live="polite">
@@ -458,14 +613,14 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
                   aria-haspopup="dialog"
                   aria-label={t('menu.title')}
                   title={t('menu.title')}
-                  disabled={ringingHere}
+                  disabled={ringingHere || elsewhereHere}
                 >
                   <Icon name="more" size="lg" />
                 </Button>
               </div>
             </div>
           ) : null}
-          <div className={room.local} hidden={!camera.hasVideo || ringingHere}>
+          <div className={room.local} hidden={!camera.hasVideo || ringingHere || elsewhereHere}>
             <video
               ref={bindVideo}
               autoPlay
@@ -492,7 +647,7 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
         ) : null}
       </div>
 
-      {ringingHere ? null : (
+      {ringingHere || elsewhereHere ? null : (
         <div className={room.controls}>
           <Button
             variant="secondary"
@@ -530,43 +685,63 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
           </Button>
         </div>
       )}
+    </>
+  );
 
-      <CallMenuView
-        dialog={menu}
-        ids={{ title: 'call-menu-title', camera: 'call-camera', mic: 'call-mic' }}
-        text={{
-          title: t('menu.title'),
-          close: t('menu.close'),
-          report: t('menu.report'),
-          block: t('menu.block'),
-          switchCamera: t('menu.switchCamera'),
-          cameraSelect: t('menu.cameraSelect'),
-          micSelect: t('menu.micSelect'),
-          cameraOption: (number) => t('menu.cameraOption', { number }),
-          micOption: (number) => t('menu.micOption', { number }),
-        }}
-        canReport={canReport}
-        onReport={() => reportDialog.current?.showModal()}
-        onBlock={() => blockDialog.current?.showModal()}
-        onSwitchCamera={camera.canFlip && camera.hasVideo ? () => void camera.flip() : null}
-        busy={camera.busy}
-        cameras={{
-          items: camera.cameras,
-          selected: camera.cameraId,
-          onSelect: (deviceId) => void camera.selectCamera(deviceId),
-        }}
-        microphones={{
-          items: camera.microphones,
-          selected: camera.microphoneId,
-          onSelect: (deviceId) => void camera.selectMicrophone(deviceId),
-        }}
-      />
+  const over = state.phase === 'ended' ? state : null;
+  return (
+    <div ref={layer} className={`${room.room} ${room.immersive}`} data-phase={phase}>
+      {over ? (
+        <EndedCard
+          kind={over.reason}
+          name={otherName}
+          chat={chatHref(app, locale, tieId, ownHost)}
+          again={callPageHref(app, locale, tieId, ownHost, { start: true })}
+          other={over.elsewhere ? callPageHref(app, locale, over.elsewhere.tieId, ownHost) : null}
+          onReport={over.answered ? () => reportDialog.current?.showModal() : null}
+          onBlock={over.answered ? () => blockDialog.current?.showModal() : null}
+        />
+      ) : (
+        screen
+      )}
+      {over ? null : (
+        <CallMenuView
+          dialog={menu}
+          ids={{ title: 'call-menu-title', camera: 'call-camera', mic: 'call-mic' }}
+          text={{
+            title: t('menu.title'),
+            close: t('menu.close'),
+            report: t('menu.report'),
+            block: t('menu.block'),
+            switchCamera: t('menu.switchCamera'),
+            cameraSelect: t('menu.cameraSelect'),
+            micSelect: t('menu.micSelect'),
+            cameraOption: (number) => t('menu.cameraOption', { number }),
+            micOption: (number) => t('menu.micOption', { number }),
+          }}
+          canReport={canReport}
+          onReport={() => reportDialog.current?.showModal()}
+          onBlock={() => blockDialog.current?.showModal()}
+          onSwitchCamera={camera.canFlip && camera.hasVideo ? () => void camera.flip() : null}
+          busy={camera.busy}
+          cameras={{
+            items: camera.cameras,
+            selected: camera.cameraId,
+            onSelect: (deviceId) => void camera.selectCamera(deviceId),
+          }}
+          microphones={{
+            items: camera.microphones,
+            selected: camera.microphoneId,
+            onSelect: (deviceId) => void camera.selectMicrophone(deviceId),
+          }}
+        />
+      )}
       <CallReport
         dialog={reportDialog}
         name={otherName}
         reasons={reasons}
         onSend={sendReport}
-        onHangUp={() => void hangUp()}
+        onHangUp={() => (over ? toChat() : void hangUp())}
       />
       <CallBlock dialog={blockDialog} name={otherName} onBlock={block} />
     </div>
@@ -579,10 +754,13 @@ type EndedCardProps = {
   chat: string;
   again: string;
   other: string | null;
+  /** The call was answered: it can be reported or its person blocked. */
+  onReport: (() => void) | null;
+  onBlock: (() => void) | null;
 };
 
 /** What a call that is over says, and the one or two places to go next (whole document loads). */
-function EndedCard({ kind, name, chat, again, other }: EndedCardProps) {
+function EndedCard({ kind, name, chat, again, other, onReport, onBlock }: EndedCardProps) {
   const t = useTranslations('Calls');
   const retry = kind === 'noAnswer' || kind === 'failed' || kind === 'unavailable';
   return (
@@ -604,6 +782,20 @@ function EndedCard({ kind, name, chat, again, other }: EndedCardProps) {
             {t('screen.back')}
           </Button>
         </div>
+        {onReport || onBlock ? (
+          <div className={styles.endedActions}>
+            {onReport ? (
+              <Button size="sm" variant="ghost" onDark onClick={onReport}>
+                {t('menu.report')}
+              </Button>
+            ) : null}
+            {onBlock ? (
+              <Button size="sm" variant="ghost" onDark onClick={onBlock}>
+                {t('menu.block')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

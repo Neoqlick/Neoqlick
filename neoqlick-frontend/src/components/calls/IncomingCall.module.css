@@ -4,7 +4,7 @@
  */
 .ring {
   position: fixed;
-  z-index: var(--z-overlay);
+  z-index: var(--z-call);
   top: max(var(--space-3), env(safe-area-inset-top, 0px));
   left: max(var(--space-3), env(safe-area-inset-left, 0px));
   right: max(var(--space-3), env(safe-area-inset-right, 0px));
@@ -63,4 +63,16 @@
   display: flex;
   gap: var(--space-2);
   margin-left: auto;
+}
+
+/* Said to a screen reader and seen by nobody: the ring, announced while the person is typing. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

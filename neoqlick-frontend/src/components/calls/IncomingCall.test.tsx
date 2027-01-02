@@ -65,6 +65,7 @@ describe('the ring of an incoming call', () => {
   let root: Root;
   const accept = vi.fn();
   const decline = vi.fn();
+  const current = vi.fn();
   const assign = vi.fn();
 
   beforeEach(() => {
@@ -75,6 +76,7 @@ describe('the ring of an incoming call', () => {
     state.ownHost = true;
     accept.mockReset().mockResolvedValue({ ok: true });
     decline.mockReset().mockResolvedValue({ ok: true });
+    current.mockReset().mockResolvedValue({ ok: true, call: null });
     assign.mockReset();
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -92,7 +94,7 @@ describe('the ring of an incoming call', () => {
 
   const draw = () =>
     act(async () =>
-      root.render(<IncomingCall app="swipe" locale="en" actions={{ accept, decline }} />),
+      root.render(<IncomingCall app="swipe" locale="en" actions={{ accept, decline, current }} />),
     );
   const speak = (name: string, data: unknown) =>
     act(async () => FakeSource.all.at(-1)!.emit(name, data));
@@ -196,12 +198,81 @@ describe('the ring of an incoming call', () => {
     expect(host.innerHTML).toBe('');
   });
 
-  it('shows no ring whose time is up by the clock', async () => {
+  it('counts a ring from its arrival when the device clock is an hour ahead', async () => {
     await draw();
     await speak(
       'call.snapshot',
-      ringing({ ringExpiresAt: new Date(Date.now() - 1000).toISOString() }),
+      ringing({ ringExpiresAt: new Date(Date.now() - 3_600_000).toISOString() }),
     );
+    expect(host.querySelector('[role="alertdialog"]')!.textContent).toContain('"seconds":30');
+  });
+
+  it('counts down from the arrival and is gone when the time is up, asking the server', async () => {
+    vi.useFakeTimers();
+    try {
+      await draw();
+      await speak('call.snapshot', ringing());
+      expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000);
+      });
+      expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(current).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves the focus where the person is typing and announces the ring instead', async () => {
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+    await draw();
+    await speak('call.snapshot', ringing());
+    expect(document.activeElement).toBe(field);
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain('Ana');
+    field.remove();
+  });
+
+  it('does not let a snapshot with no call end a ring the server still has', async () => {
+    current.mockResolvedValue({ ok: true, call: ringing().call });
+    await draw();
+    await speak('call.snapshot', ringing());
+    await speak('call.snapshot', { call: null });
+    expect(current).toHaveBeenCalled();
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    current.mockResolvedValue({ ok: true, call: null });
+    await speak('call.snapshot', { call: null });
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('goes to the call page when the answer of Accept was lost but the server took the call', async () => {
+    accept.mockRejectedValue(new Error('network'));
+    current.mockResolvedValue({ ok: true, call: ringing({ state: 'ACTIVE' }).call });
+    await draw();
+    await speak('call.snapshot', ringing());
+    await press('accept');
+    expect(assign).toHaveBeenCalledWith(`/en/matches/${TIE}/call`);
+  });
+
+  it('marks this tab as the one that answered before it opens the call page', async () => {
+    await draw();
+    await speak('call.snapshot', ringing());
+    await press('accept');
+    expect(window.sessionStorage.getItem('nq-call-mine')).toBe(CALL);
+  });
+});
+
+describe('the layer of the ring', () => {
+  it('is above the full-screen layers of Flash and Lives, which sit at the overlay layer', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const css = (file: string) => readFileSync(join(import.meta.dirname, file), 'utf8');
+    expect(css('IncomingCall.module.css')).toContain('z-index: var(--z-call)');
+    const tokens = readFileSync(join(import.meta.dirname, '../../styles/tokens.css'), 'utf8');
+    const level = (name: string) => Number(new RegExp(`--${name}:\\s*(\\d+)`).exec(tokens)![1]);
+    expect(level('z-call')).toBeGreaterThan(level('z-overlay'));
+    const swipe = join(import.meta.dirname, '../swipe');
+    expect(readFileSync(join(swipe, 'LiveRoom.module.css'), 'utf8')).toContain('var(--z-overlay)');
   });
 });

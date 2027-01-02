@@ -31,7 +31,8 @@ const SCOPES: Record<string, Scope> = {
     roots: (path) =>
       !['admin', 'cruising', 'swipe', 'videochat'].includes(path.split(/[\\/]/)[0]!) ||
       /^admin[\\/](?!cruising[\\/](page|health[\\/]page|SpotImport[^\\/]*)\.tsx$)/.test(path),
-    handed: [],
+    // The layout of the pages of none (Chats, Create) hands the ring of a call its own words.
+    handed: ['Calls.ring'],
   },
   // Only the two admin pages that wrap the spot import.
   adminCruising: {

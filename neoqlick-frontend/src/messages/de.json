@@ -4501,7 +4501,10 @@
       "retryCamera": "Kamera nutzen",
       "back": "Zurück zum Chat",
       "tryAgain": "Erneut anrufen",
-      "goToCall": "Zu deinem Anruf"
+      "goToCall": "Zu deinem Anruf",
+      "elsewhere": "Dieser Anruf läuft auf einem anderen Gerät.",
+      "joinHere": "Hier beitreten",
+      "micStopped": "Dein Mikrofon wurde gestoppt."
     },
     "ended": {
       "noAnswer": "{name} hat nicht geantwortet.",

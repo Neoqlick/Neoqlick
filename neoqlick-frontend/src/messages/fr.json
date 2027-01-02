@@ -4501,7 +4501,10 @@
       "retryCamera": "Utiliser la caméra",
       "back": "Retour à la conversation",
       "tryAgain": "Rappeler",
-      "goToCall": "Aller à votre appel"
+      "goToCall": "Aller à votre appel",
+      "elsewhere": "Cet appel est sur un autre appareil.",
+      "joinHere": "Rejoindre ici",
+      "micStopped": "Ton micro s’est arrêté."
     },
     "ended": {
       "noAnswer": "{name} n’a pas répondu.",

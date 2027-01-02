@@ -4486,7 +4486,7 @@
       "left": "{seconds, plural, one {# segundo} other {# segundos}}",
       "accept": "Aceitar",
       "decline": "Recusar",
-      "noRecording": "Ninguém está a gravar. Não grave esta chamada, por favor.",
+      "noRecording": "Ninguém está a gravar. Não graves esta chamada, por favor.",
       "you": "Tu",
       "mute": "Silenciar",
       "unmute": "Ativar o som",
@@ -4501,7 +4501,10 @@
       "retryCamera": "Usar a câmara",
       "back": "Voltar à conversa",
       "tryAgain": "Ligar outra vez",
-      "goToCall": "Ir para a tua chamada"
+      "goToCall": "Ir para a tua chamada",
+      "elsewhere": "Esta chamada está noutro dispositivo.",
+      "joinHere": "Juntar-me aqui",
+      "micStopped": "O teu microfone parou."
     },
     "ended": {
       "noAnswer": "{name} não atendeu.",
