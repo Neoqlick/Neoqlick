@@ -56,6 +56,16 @@ const FIXED_BRAND = [
   'components/swipe/ProfileView.module.css: background: color-mix(in srgb, var(--color-white) 92%, transparent);',
   'components/swipe/Swipe.module.css: background: color-mix(in srgb, var(--color-white) 85%, transparent);',
   'components/swipe/Swipe.module.css: background: color-mix(in srgb, var(--color-white) 92%, transparent);',
+  // A sticker is a light card over a photo in both themes: ink on lilac, white on violet, whatever the theme.
+  'components/swipe/stickers/Sticker.module.css: background: var(--color-blush);',
+  'components/swipe/stickers/Sticker.module.css: color: var(--color-ink);',
+  'components/swipe/stickers/Sticker.module.css: background: var(--color-white);',
+  'components/swipe/stickers/Sticker.module.css: background: color-mix(in srgb, var(--color-white) 24%, transparent);',
+  'components/swipe/stickers/Sticker.module.css: background: color-mix(in srgb, var(--color-brand) 30%, var(--color-white));',
+  'components/swipe/stickers/Sticker.module.css: color: var(--color-danger);',
+  'components/swipe/stickers/Sticker.module.css: color: var(--color-slate);',
+  'components/swipe/stickers/Sticker.module.css: background: color-mix(in srgb, var(--color-white) 18%, transparent);',
+  'components/swipe/stickers/Sticker.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
   // Print: always dark on white.
   'styles/globals.css: background: var(--color-white);',
   'styles/globals.css: color: var(--color-ink);',

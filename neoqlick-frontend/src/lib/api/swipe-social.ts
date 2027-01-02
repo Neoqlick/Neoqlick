@@ -85,6 +85,11 @@ export type OpenedFlash = {
   myReaction: ReactionKind | null;
   /** The author's description of the picture for people who cannot see it, or null. */
   altText: string | null;
+  /**
+   * The interactive stickers as this viewer may see them (read by `parseViewStickers`); absent from
+   * an API from before them.
+   */
+  stickers?: unknown;
 };
 
 /** A DSA moderation notice shown to the affected member (also while suspended or on old terms). */
@@ -305,6 +310,64 @@ export async function listFlashViewersPage(
     { auth: 'required', forwardClientIp: true, query: { page, pageSize } },
   );
   return { items, total, totalPages };
+}
+
+// ---- Interactive stickers: answers ------------------------------------------------------------
+
+/** What a viewer sends for one sticker: a poll option or a slider value, or a question's text. */
+export type AnswerInput = { choice: number } | { text: string };
+
+/** The answers to one sticker of my live Flash, as the activity sheet reads them. */
+export type AnswerSheetSticker = {
+  id: string;
+  type: 'POLL' | 'QUESTION' | 'SLIDER';
+  prompt: string;
+  /** A poll's two options, by their words (absent from an API from before they were sent). */
+  options?: [string, string];
+  /** A slider's emoji (absent from an older API). */
+  emoji?: string;
+  tally: { options: [number, number] } | { average: number; count: number } | { count: number };
+  items: { ref: string; nickname: string; choice?: number; text?: string }[];
+  page: number;
+  totalPages: number;
+};
+
+/** Answers one sticker of a Flash I opened, once: 200 with my answer and, if shown, the results. */
+export function putFlashAnswer(flashId: string, stickerId: string, input: AnswerInput) {
+  return apiFetch<{ myAnswer: unknown; results: unknown }>(
+    `/swipe/flashes/${encodeURIComponent(flashId)}/answers/${encodeURIComponent(stickerId)}`,
+    { method: 'PUT', body: input, auth: 'required', forwardClientIp: true },
+  );
+}
+
+/** Withdraws my answer to a question: 204 always. */
+export function deleteFlashAnswer(flashId: string, stickerId: string) {
+  return apiFetch<void>(
+    `/swipe/flashes/${encodeURIComponent(flashId)}/answers/${encodeURIComponent(stickerId)}`,
+    { method: 'DELETE', auth: 'required', forwardClientIp: true },
+  );
+}
+
+/** The answers to my own live Flash, one page of people for every sticker. */
+export async function listFlashAnswers(flashId: string, page: number) {
+  return (
+    await apiFetch<{ stickers: AnswerSheetSticker[] }>(
+      `/swipe/flashes/${encodeURIComponent(flashId)}/answers`,
+      { auth: 'required', forwardClientIp: true, query: { page } },
+    )
+  ).stickers;
+}
+
+/** Reports one answer to a question of my Flash (`ref` from the list), optionally blocking. */
+export function reportFlashAnswer(
+  flashId: string,
+  ref: string,
+  body: { reason: SwipeReportReason; details?: string; block?: boolean },
+) {
+  return apiFetch<void>(
+    `/swipe/flashes/${encodeURIComponent(flashId)}/answers/${encodeURIComponent(ref)}/report`,
+    { method: 'POST', body, auth: 'required', forwardClientIp: true },
+  );
 }
 
 /** Ends a Flash of mine, in any state: 204. Never off on the API. */

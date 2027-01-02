@@ -13,7 +13,7 @@ import { requireUser } from '@/lib/auth/session';
 import { flashUploadPath } from '@/lib/flash-composer/upload-path';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../Gate';
-import { listMineAction } from '../my-flashes/actions';
+import { listMatchNamesAction, listMineAction } from '../my-flashes/actions';
 
 export async function generateMetadata({
   params,
@@ -83,6 +83,7 @@ export default async function SwipeCreatePage({ params }: { params: Promise<{ lo
         viewerBase={`${prefix}/flash`}
         completeHref={accountUrl(locale, '/profile')}
         listMine={listMineAction}
+        listMatches={listMatchNamesAction}
       />
     </ClientMessages>
   );

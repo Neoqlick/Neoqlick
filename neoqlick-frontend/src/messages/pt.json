@@ -1912,7 +1912,8 @@
         "stickersInvalid": "Algo nos teus autocolantes não é válido.",
         "textsInvalid": "Um texto é demasiado longo ou há demasiados.",
         "altTextInvalid": "A descrição pode ter até 200 carateres e não pode ter quebras de linha.",
-        "contactSharing": "Um Flash não pode incluir um número de telefone, uma ligação, um nome de utilizador nem o nome de outra aplicação. Altera o texto ou a descrição e tenta de novo."
+        "contactSharing": "Um Flash não pode incluir um número de telefone, uma ligação, um nome de utilizador nem o nome de outra aplicação, nem no texto, nem num autocolante, nem na descrição. Altera-o e tenta de novo.",
+        "mentionInvalid": "Já não podes mencionar uma dessas pessoas. Retira a menção e partilha de novo."
       },
       "mine": {
         "title": "Os meus Flashes",
@@ -2068,6 +2069,51 @@
         "announceGate": "Só podes abrir isto uma vez. Carrega em Abrir, ou passa.",
         "reference": "Referência deste Flash: {ref}",
         "waitAMinute": "Demasiadas tentativas. Espera um minuto e tenta novamente."
+      },
+      "stickers": {
+        "notice": "{name} vai ver a tua resposta",
+        "thanks": "Obrigado",
+        "answerSent": "Resposta enviada",
+        "open": "Responder",
+        "boxLabel": "A tua resposta a «{prompt}»",
+        "remaining": "Restam {count}",
+        "send": "Enviar",
+        "cancel": "Cancelar",
+        "sending": "A enviar…",
+        "sliderLabel": "{prompt}: escolhe um valor de 0 a 100",
+        "sliderValue": "{value} de 100",
+        "average": "Média: {average}",
+        "percent": "{percent} %",
+        "withdraw": "Retirar resposta",
+        "withdrawn": "Resposta retirada. Já não podes responder a esta pergunta.",
+        "withdrawFailed": "Não foi possível retirar a tua resposta. Tenta de novo.",
+        "already": "Já respondeste a isto.",
+        "errors": {
+          "failed": "Não conseguimos enviar a tua resposta. Tenta de novo.",
+          "tooMany": "Demasiadas respostas. Tenta daqui a um minuto.",
+          "contact": "Uma resposta não pode incluir um telefone, uma ligação, um utilizador nem o nome de outra app."
+        },
+        "mentioned": "{name} mencionou-te",
+        "mentionedLabel": "{name} mencionou-te. Abre a vossa conversa.",
+        "optionShare": "{option}: {percent} %"
+      },
+      "answers": {
+        "title": "Respostas",
+        "empty": "Ainda sem respostas.",
+        "count": "{count, plural, one {# resposta} other {# respostas}}",
+        "optionCount": "{option}: {count}",
+        "average": "Média {average}, {count, plural, one {# resposta} other {# respostas}}",
+        "value": "{value} de 100",
+        "more": "Ver mais respostas",
+        "moreLabel": "Ver mais respostas a «{prompt}»",
+        "loadError": "Não conseguimos carregar as respostas. Recarrega a página daqui a pouco.",
+        "rowMore": "Mais sobre a resposta de @{name}",
+        "report": "Denunciar",
+        "reportLabel": "Denunciar a resposta de @{name}",
+        "alsoBlock": "Bloquear também @{name}",
+        "reported": "Denunciado. Obrigado.",
+        "reportError": "Não conseguimos enviar a denúncia. Tenta de novo.",
+        "reportTooMany": "Demasiadas denúncias por agora. Tenta mais tarde."
       }
     },
     "notices": {
@@ -4253,7 +4299,11 @@
       "element": {
         "text": "Texto: {text}",
         "emoji": "Emoji {emoji}",
-        "time": "Hora {time}"
+        "time": "Hora {time}",
+        "poll": "Sondagem: {prompt}",
+        "question": "Pergunta: {prompt}",
+        "slider": "Cursor: {prompt}",
+        "mention": "Menção: @{name}"
       },
       "announce": {
         "textAdded": "Texto adicionado.",
@@ -4271,7 +4321,10 @@
         "rotate": "Ângulo de {degrees} graus.",
         "edge": "No limite da foto.",
         "largest": "Tamanho máximo.",
-        "smallest": "Tamanho mínimo."
+        "smallest": "Tamanho mínimo.",
+        "stickerAdded": "Autocolante adicionado.",
+        "stickerChanged": "Autocolante alterado.",
+        "mentionAdded": "Menção adicionada."
       },
       "overlay": {
         "over": "Cobres demasiado. Reduz ou remove algo para continuar.",
@@ -4372,9 +4425,19 @@
         "hearts": "Corações e mãos",
         "party": "Festa",
         "nature": "Natureza e comida",
-        "time": "Hora"
+        "time": "Hora",
+        "ask": "Perguntar"
       },
-      "timeChoice": "Hora, {style}: {time}"
+      "timeChoice": "Hora, {style}: {time}",
+      "ask": {
+        "poll": "Sondagem",
+        "question": "Pergunta",
+        "slider": "Cursor",
+        "mention": "Menção"
+      },
+      "askingFull": "Podes adicionar até {max} sondagens, perguntas e cursores.",
+      "mentionsFull": "Podes mencionar até {max} pessoas.",
+      "noRoom": "Já não há espaço para emojis nem hora. Ainda podes perguntar ou mencionar."
     },
     "timeStyles": {
       "plain": "Simples",
@@ -4413,6 +4476,51 @@
         "thick": "Grosso"
       },
       "done": "Concluído"
+    },
+    "sticker": {
+      "answerHere": "Escreve uma resposta",
+      "layer": {
+        "poll": "Escreve a tua sondagem",
+        "question": "Escreve a tua pergunta",
+        "slider": "Escreve o teu cursor"
+      },
+      "promptLabel": {
+        "poll": "Pergunta da sondagem",
+        "question": "A tua pergunta",
+        "slider": "Pergunta do cursor"
+      },
+      "promptPlaceholder": {
+        "poll": "Pergunta algo",
+        "question": "Pergunta-me o que quiseres",
+        "slider": "Quanto…?"
+      },
+      "optionLabel": "Opção {number}",
+      "optionPlaceholder": {
+        "0": "Sim",
+        "1": "Não"
+      },
+      "emojiLabel": "Emoji do cursor",
+      "byName": "Vais ver o nome de quem responder.",
+      "problem": {
+        "prompt": "Escreve primeiro a pergunta.",
+        "option1": "Escreve a primeira opção.",
+        "option2": "Escreve a segunda opção.",
+        "sameOptions": "As duas opções têm de ser diferentes.",
+        "emoji": "Escolhe um emoji."
+      },
+      "cancel": "Cancelar",
+      "done": "Concluído"
+    },
+    "mention": {
+      "title": "Menciona alguém",
+      "onlyThem": "Só essa pessoa e tu vão ver a menção.",
+      "loading": "A carregar…",
+      "error": "Não conseguimos carregar os teus matches.",
+      "retry": "Tentar de novo",
+      "empty": "As menções são para pessoas com quem fizeste match. Ainda não tens nenhum.",
+      "allMentioned": "Já mencionaste todos os teus matches.",
+      "search": "Procura nos teus matches",
+      "noResults": "Ninguém encontrado."
     }
   },
   "Verification": {

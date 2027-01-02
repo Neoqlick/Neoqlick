@@ -6,24 +6,43 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EMOJI, EMOJI_CATEGORIES, drawable, type EmojiCategory } from '@/lib/flash-composer/emoji';
 import { TIME_STYLES, type TimeStyle } from '@/lib/flash-composer/elements';
+import { MAX_INTERACTIVE, MAX_MENTIONS } from '@/lib/flash-composer/limits';
 import { formatTime } from '@/lib/flash-composer/time';
 import styles from './Composer.module.css';
 
-type Tab = EmojiCategory | 'time';
+type Tab = EmojiCategory | 'time' | 'ask';
+
+/** The four things a sticker can ask or point at; a mention has its own picker. */
+export type AskKind = 'poll' | 'question' | 'slider' | 'mention';
+const ASK_KINDS: readonly AskKind[] = ['poll', 'question', 'slider', 'mention'];
 
 type StickerTrayProps = {
   /** How wide the device draws a string, to leave out the emoji it cannot draw (null: show all). */
   measure: ((text: string) => number) | null;
   onEmoji: (glyph: string) => void;
   onTime: (style: TimeStyle, text: string) => void;
+  /** A poll, question, slider or mention was picked. */
+  onAsk: (kind: AskKind) => void;
+  /** Why a kind cannot be added now ('asking': the four are there, 'mentions': the three are). */
+  askBlocked: Partial<Record<AskKind, 'asking' | 'mentions'>>;
+  /** No room left in the overlay, or no canvas: the emoji and the time cannot be added. */
+  bakedStopped: boolean;
   onClose: () => void;
 };
 
 /** The sticker tray: emoji in four categories and the time in three styles. One pick closes it. */
-export function StickerTray({ measure, onEmoji, onTime, onClose }: StickerTrayProps) {
+export function StickerTray({
+  measure,
+  onEmoji,
+  onTime,
+  onAsk,
+  askBlocked,
+  bakedStopped,
+  onClose,
+}: StickerTrayProps) {
   const t = useTranslations('FlashComposer');
   const locale = useLocale();
-  const [tab, setTab] = useState<Tab>('faces');
+  const [tab, setTab] = useState<Tab>(bakedStopped ? 'ask' : 'faces');
   const first = useRef<HTMLButtonElement>(null);
   // The time is read when the tray opens and again at the pick: the sticker keeps what the clock said.
   const [opened] = useState(() => new Date());
@@ -49,13 +68,50 @@ export function StickerTray({ measure, onEmoji, onTime, onClose }: StickerTrayPr
       </div>
       <fieldset className={styles.toolRow} data-scroll="x">
         <legend className="visually-hidden">{t('stickers.categories')}</legend>
-        {([...EMOJI_CATEGORIES, 'time'] as const).map((one) => (
+        {([...EMOJI_CATEGORIES, 'time', 'ask'] as const).map((one) => (
           <Chip key={one} onDark pressed={tab === one} onClick={() => setTab(one)}>
             {t(`stickers.tabs.${one}`)}
           </Chip>
         ))}
       </fieldset>
-      {tab === 'time' ? (
+      {bakedStopped && tab !== 'ask' ? (
+        <p className={styles.trayNote}>{t('stickers.noRoom')}</p>
+      ) : null}
+      {tab === 'ask' ? (
+        <fieldset className={styles.trayGrid}>
+          <legend className="visually-hidden">{t('stickers.tabs.ask')}</legend>
+          {ASK_KINDS.map((kind, at) => {
+            const blocked = askBlocked[kind];
+            return (
+              <Button
+                key={kind}
+                ref={at === 0 ? first : undefined}
+                variant="secondary"
+                size="sm"
+                onDark
+                className={styles.askChoice}
+                aria-disabled={blocked ? true : undefined}
+                aria-describedby={blocked ? `ask-${blocked}` : undefined}
+                onClick={() => {
+                  if (!blocked) onAsk(kind);
+                }}
+              >
+                {t(`stickers.ask.${kind}`)}
+              </Button>
+            );
+          })}
+          {askBlocked.poll ? (
+            <p id="ask-asking" className={styles.trayNote}>
+              {t('stickers.askingFull', { max: MAX_INTERACTIVE })}
+            </p>
+          ) : null}
+          {askBlocked.mention ? (
+            <p id="ask-mentions" className={styles.trayNote}>
+              {t('stickers.mentionsFull', { max: MAX_MENTIONS })}
+            </p>
+          ) : null}
+        </fieldset>
+      ) : tab === 'time' ? (
         <fieldset className={styles.trayGrid}>
           <legend className="visually-hidden">{t('stickers.tabs.time')}</legend>
           {TIME_STYLES.map((style, at) => {
@@ -71,7 +127,10 @@ export function StickerTray({ measure, onEmoji, onTime, onClose }: StickerTrayPr
                   style: t(`timeStyles.${style}`),
                   time: text,
                 })}
-                onClick={() => onTime(style, formatTime(new Date(), locale))}
+                aria-disabled={bakedStopped ? true : undefined}
+                onClick={() => {
+                  if (!bakedStopped) onTime(style, formatTime(new Date(), locale));
+                }}
               >
                 <span aria-hidden="true">{text}</span>
               </button>
@@ -87,7 +146,10 @@ export function StickerTray({ measure, onEmoji, onTime, onClose }: StickerTrayPr
               ref={at === 0 ? first : undefined}
               type="button"
               className={styles.emojiChoice}
-              onClick={() => onEmoji(glyph)}
+              aria-disabled={bakedStopped ? true : undefined}
+              onClick={() => {
+                if (!bakedStopped) onEmoji(glyph);
+              }}
             >
               {glyph}
             </button>

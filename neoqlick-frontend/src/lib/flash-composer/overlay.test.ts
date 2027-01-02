@@ -34,6 +34,20 @@ describe('renderOverlay', () => {
     expect(draw).not.toHaveBeenCalled();
   });
 
+  it('draws nothing for a Flash with stickers only: they are data, never part of the picture', async () => {
+    const draw = vi.fn();
+    const at = { x: 0.5, y: 0.5, scale: 1, rotation: 0 };
+    const result = await renderOverlay(
+      [
+        { id: 'a', kind: 'poll', prompt: 'Q', options: ['a', 'b'], ...at },
+        { id: 'b', kind: 'mention', nickname: 'ana', ...at },
+      ] as Parameters<typeof renderOverlay>[0],
+      { load: async () => true, draw },
+    );
+    expect(result).toEqual({ kind: 'none' });
+    expect(draw).not.toHaveBeenCalled();
+  });
+
   it('draws at the full size and gives the PNG when the cover is within the limit', async () => {
     const draw = vi.fn(env(100).draw);
     const result = await renderOverlay([textBox()], { load: async () => true, draw });

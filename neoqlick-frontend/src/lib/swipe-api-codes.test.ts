@@ -15,6 +15,12 @@ import { publishRefusal, type PublishRefusal } from './swipe-flash';
  */
 const REFUSALS: { name: string; status: number; detail: string; code: string }[] = [
   {
+    name: 'a mention of someone who is no match',
+    status: 400,
+    detail: 'You can only mention people you have a match with',
+    code: 'MENTION_INVALID',
+  },
+  {
     name: 'image removed',
     status: 400,
     detail: 'This image was removed from Swipe and cannot be uploaded',
@@ -79,6 +85,7 @@ describe('a new code changes no answer of the website that matches on the messag
     ['FILE_REQUIRED', 'notImage'],
     ['TERMS_NOT_ACCEPTED', 'rulesChanged'],
     ['ACCOUNT_SUSPENDED', 'suspended'],
+    ['MENTION_INVALID', 'mentionInvalid'],
     ['FLASH_SERVER_FULL', 'busy'],
   ])('%s keeps the text the page already shows (%s)', (code, expected) => {
     const r = REFUSALS.find((x) => x.code === code)!;

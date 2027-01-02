@@ -178,6 +178,7 @@ async function toEditor() {
         viewerBase="/es/swipe/flash"
         completeHref="/es/swipe/deck"
         listMine={async () => []}
+        listMatches={async () => []}
       />,
     ),
   );
