@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import { endKindOf, reduce, type CallAction, type CallState } from './call-machine';
+import type { CallEvent, OpenCall } from './calls';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const OTHER = '22222222-2222-4222-8222-222222222222';
+const TIE = '33333333-3333-4333-8333-333333333333';
+const RING = '2027-01-02T10:00:30.000Z';
+
+const open = (over: Partial<OpenCall> = {}): OpenCall => ({
+  id: ID,
+  tieId: TIE,
+  role: 'CALLER',
+  state: 'RINGING',
+  name: 'Alex',
+  ringExpiresAt: RING,
+  answeredAt: null,
+  ...over,
+});
+
+const run = (state: CallState, ...actions: CallAction[]) => actions.reduce(reduce, state);
+const event = (e: CallEvent): CallAction => ({ type: 'event', event: e, tieId: TIE });
+const calling: CallState = { phase: 'calling', id: ID, ringExpiresAt: RING };
+const ringing: CallState = { phase: 'ringing', id: ID, ringExpiresAt: RING };
+
+describe('opening the page', () => {
+  it('starts a call when the person asked for one and nothing is open', () => {
+    expect(
+      reduce({ phase: 'loading' }, { type: 'open', current: null, tieId: TIE, start: true }),
+    ).toEqual({
+      phase: 'starting',
+    });
+  });
+
+  it('says "gone" when a push opens a call that has ended', () => {
+    expect(
+      reduce({ phase: 'loading' }, { type: 'open', current: null, tieId: TIE, start: false }),
+    ).toEqual({ phase: 'ended', reason: 'gone' });
+  });
+
+  it('resumes the open call of the same conversation, whatever the page was asked', () => {
+    const from = (current: OpenCall, start: boolean) =>
+      reduce({ phase: 'loading' }, { type: 'open', current, tieId: TIE, start });
+    expect(from(open(), true)).toEqual({ phase: 'calling', id: ID, ringExpiresAt: RING });
+    expect(from(open({ role: 'CALLEE' }), false)).toEqual({
+      phase: 'ringing',
+      id: ID,
+      ringExpiresAt: RING,
+    });
+    expect(from(open({ state: 'ACTIVE', role: 'CALLEE' }), false)).toEqual({
+      phase: 'connecting',
+      id: ID,
+      role: 'CALLEE',
+    });
+  });
+
+  it('never starts a second call: another one is open (busy), or the push was for one that ended', () => {
+    const elsewhere = open({ tieId: OTHER });
+    expect(
+      reduce({ phase: 'loading' }, { type: 'open', current: elsewhere, tieId: TIE, start: true }),
+    ).toEqual({ phase: 'ended', reason: 'busy', elsewhere: { tieId: OTHER } });
+    expect(
+      reduce({ phase: 'loading' }, { type: 'open', current: elsewhere, tieId: TIE, start: false }),
+    ).toEqual({ phase: 'ended', reason: 'gone' });
+  });
+});
+
+describe('starting', () => {
+  it('rings after the start, and says why it could not without saying more', () => {
+    const starting: CallState = { phase: 'starting' };
+    expect(reduce(starting, { type: 'started', id: ID, ringExpiresAt: RING })).toEqual(calling);
+    expect(reduce(starting, { type: 'startFailed', error: 'busy' })).toEqual({
+      phase: 'ended',
+      reason: 'busy',
+    });
+    expect(reduce(starting, { type: 'startFailed', error: 'later' })).toMatchObject({
+      reason: 'later',
+    });
+    expect(reduce(starting, { type: 'startFailed', error: 'unavailable' })).toMatchObject({
+      reason: 'unavailable',
+    });
+  });
+
+  it('takes the call from the snapshot when the answer to the start was lost', () => {
+    const state = reduce({ phase: 'starting' }, event({ type: 'snapshot', call: open() }));
+    expect(state).toEqual(calling);
+  });
+
+  it('ignores a started answer that comes after the page moved on', () => {
+    expect(reduce(ringing, { type: 'started', id: OTHER, ringExpiresAt: RING })).toEqual(ringing);
+  });
+});
+
+describe('the caller', () => {
+  it('goes on to connect when the other person accepts', () => {
+    expect(run(calling, event({ type: 'accepted', id: ID }))).toEqual({
+      phase: 'connecting',
+      id: ID,
+      role: 'CALLER',
+    });
+  });
+
+  it('reads a missed ring as "no answer", and never says the other person declined', () => {
+    // A decline keeps the ring going; the only end the caller ever reads is `missed`.
+    expect(run(calling, event({ type: 'ended', id: ID, reason: 'missed' }))).toEqual({
+      phase: 'ended',
+      reason: 'noAnswer',
+    });
+    // A call the page missed the end of reads the same way.
+    expect(run(calling, event({ type: 'snapshot', call: null }))).toEqual({
+      phase: 'ended',
+      reason: 'noAnswer',
+    });
+  });
+
+  it('ignores the events of another call', () => {
+    expect(run(calling, event({ type: 'ended', id: OTHER, reason: 'missed' }))).toEqual(calling);
+    expect(run(calling, event({ type: 'accepted', id: OTHER }))).toEqual(calling);
+  });
+
+  it('finds out from a snapshot that the call was answered while the stream was away', () => {
+    expect(run(calling, event({ type: 'snapshot', call: open({ state: 'ACTIVE' }) }))).toEqual({
+      phase: 'connecting',
+      id: ID,
+      role: 'CALLER',
+    });
+  });
+
+  it('ends when the snapshot holds another call', () => {
+    expect(run(calling, event({ type: 'snapshot', call: open({ id: OTHER }) }))).toMatchObject({
+      phase: 'ended',
+    });
+  });
+});
+
+describe('the callee on the page', () => {
+  it('connects once its own accept is said yes, and a second accept changes nothing', () => {
+    const connecting = run(ringing, { type: 'acceptedByMe' });
+    expect(connecting).toEqual({ phase: 'connecting', id: ID, role: 'CALLEE' });
+    expect(run(connecting, { type: 'acceptedByMe' })).toEqual(connecting);
+  });
+
+  it('tells a cancel, a missed ring and anything else apart', () => {
+    expect(run(ringing, event({ type: 'ended', id: ID, reason: 'cancelled' }))).toMatchObject({
+      reason: 'cancelled',
+    });
+    expect(run(ringing, event({ type: 'ended', id: ID, reason: 'missed' }))).toMatchObject({
+      reason: 'missed',
+    });
+    // Another window answered: the page says it is over, and nothing about why.
+    expect(run(ringing, event({ type: 'ended', id: ID, reason: 'ended' }))).toMatchObject({
+      reason: 'ended',
+    });
+    expect(run(ringing, event({ type: 'snapshot', call: null }))).toMatchObject({
+      reason: 'missed',
+    });
+  });
+});
+
+describe('the call itself', () => {
+  const connecting: CallState = { phase: 'connecting', id: ID, role: 'CALLER' };
+
+  it('is live when the media is joined', () => {
+    expect(run(connecting, { type: 'joined' })).toEqual({ phase: 'live', id: ID, role: 'CALLER' });
+    expect(run(calling, { type: 'joined' })).toEqual(calling);
+  });
+
+  it('ends on any end and on a failure', () => {
+    const live = run(connecting, { type: 'joined' });
+    expect(run(live, event({ type: 'ended', id: ID, reason: 'ended' }))).toMatchObject({
+      reason: 'ended',
+    });
+    expect(run(live, event({ type: 'ended', id: ID, reason: 'failed' }))).toMatchObject({
+      reason: 'failed',
+    });
+    expect(run(live, event({ type: 'snapshot', call: null }))).toMatchObject({ reason: 'ended' });
+    expect(run(live, { type: 'hungUp' })).toMatchObject({ reason: 'ended' });
+    expect(run(live, { type: 'lost', why: 'replaced' })).toMatchObject({ reason: 'replaced' });
+  });
+
+  it('stays over once it is over', () => {
+    const over: CallState = { phase: 'ended', reason: 'ended' };
+    expect(run(over, event({ type: 'accepted', id: ID }), { type: 'acceptedByMe' })).toEqual(over);
+    expect(run(over, event({ type: 'snapshot', call: open() }))).toEqual(over);
+  });
+});
+
+describe('a refused action', () => {
+  it('ends the call with the words for what was refused', () => {
+    expect(run(ringing, { type: 'over', reason: endKindOf.unavailable })).toMatchObject({
+      reason: 'unavailable',
+    });
+    expect(run(ringing, { type: 'over', reason: endKindOf.ended })).toMatchObject({
+      reason: 'gone',
+    });
+    expect(run(ringing, { type: 'over' })).toMatchObject({ reason: 'ended' });
+  });
+});
+
+describe('a second read of the open call', () => {
+  it('changes nothing once the page has decided (a page drawn twice must not start twice)', () => {
+    const first = run(
+      { phase: 'loading' },
+      { type: 'open', current: null, tieId: TIE, start: true },
+    );
+    expect(first).toEqual({ phase: 'starting' });
+    const started = run(first, { type: 'started', id: ID, ringExpiresAt: RING });
+    expect(run(started, { type: 'open', current: null, tieId: TIE, start: true })).toBe(started);
+  });
+});

@@ -114,6 +114,8 @@ export type CruisingStatus = {
   favoriteAlerts: boolean;
   /** The daily email about favourites, without push (default off). */
   favoriteEmails: boolean;
+  /** Let the people I talk to call me (absent from an older API: on). */
+  callsOn?: boolean;
   /** The VAPID key browsers subscribe with; null while notifications are off. */
   pushPublicKey: string | null;
   /** The onboarding tour was finished or skipped. */
@@ -389,6 +391,8 @@ export function updateCruisingProfile(input: {
   showAge?: boolean;
   /** The tour finished or skipped (true) or reopened (false). */
   onboardingDone?: boolean;
+  /** Let the people I talk to call me. */
+  callsOn?: boolean;
 }) {
   return apiFetch<CruisingStatus>('/cruising/profile', {
     method: 'PATCH',
@@ -506,6 +510,8 @@ export type CruisingConversation = {
   lastMessage: { text: string; mine: boolean; at: string } | null;
   /** A flag or a count of unread messages. */
   unread: boolean | number;
+  /** Both have written here, so a video call may start (absent from an older API: no button). */
+  canCall?: boolean;
   createdAt: string;
 };
 
