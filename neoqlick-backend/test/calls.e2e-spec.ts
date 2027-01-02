@@ -623,12 +623,7 @@ describe('video calls (e2e)', () => {
       }
     });
 
-    it('ends a call at the 2 hour limit and the sweep ends a lost room', async () => {
-      const t = await active();
-      await calls.sweep(new Date(Date.now() + 2 * 60 * 60 * SECOND + SECOND));
-      await calls.flush();
-      expect((await row(t.id)).endReason).toBe('LIMIT');
-
+    it('a call has no longest length, and the sweep ends a lost room', async () => {
       const lost = await active();
       rooms.listRooms.mockResolvedValue([]);
       const t0 = new Date(Date.now() + 60 * SECOND);
@@ -1439,17 +1434,6 @@ describe('video calls (e2e)', () => {
           'DROPPED',
         ],
         [
-          'LIMIT',
-          async (t) =>
-            void (await calls.transition(
-              t.id,
-              { type: 'LIMIT' },
-              null,
-              new Date(Date.now() + 2 * 60 * 60 * SECOND + SECOND),
-            )),
-          'LIMIT',
-        ],
-        [
           'FAILED (room lost)',
           async (t) => {
             await calls.transition(
@@ -1753,7 +1737,7 @@ describe('video calls (e2e)', () => {
   });
 
   describe('the seats, the room and the clocks of an accepted call', () => {
-    it('keeps both seats until the longest end of the call, so a rejoin is never refused', async () => {
+    it('keeps both seats while the call runs, so a rejoin is never refused', async () => {
       const t = await active();
       const stored = await row(t.id);
       for (const seat of await seats(t.id)) {
@@ -1766,15 +1750,50 @@ describe('video calls (e2e)', () => {
       expect(full.body.code).toBe('CALL_CAPACITY');
     });
 
-    it('arms the 2 hour limit at the accept and drops it at the end', async () => {
+    it('goes on for as long as they want: each round keeps both seats, also while the SFU is silent', async () => {
       const t = await active();
-      expect(calls.limitTimerArmed(t.id)).toBe(true);
-      await post(t.a, `/calls/${t.id}/end`).expect(204);
+      const answeredAt = (await row(t.id)).answeredAt!.getTime();
+      const hours = (n: number) => new Date(answeredAt + n * 60 * 60 * SECOND);
+      rooms.listRooms.mockRejectedValue(new Error('down'));
+      for (const hour of [1, 2, 3, 4, 5, 6]) await calls.sweep(hours(hour));
       await calls.flush();
-      expect(calls.limitTimerArmed(t.id)).toBe(false);
-      const second = await active();
-      await calls.onLimitTimer(second.id, new Date(Date.now() + 2 * 60 * 60 * SECOND + SECOND));
-      expect((await row(second.id)).endReason).toBe('LIMIT');
+      expect((await row(t.id)).state).toBe('ACTIVE');
+      for (const seat of await seats(t.id)) {
+        expect(seat.releasedAt).toBeNull();
+        expect(seat.expiresAt).toEqual(hours(8));
+      }
+    });
+
+    it('makes a caller wait only after three calls the other did not answer', async () => {
+      const a = await member();
+      const b = await member();
+      const matchId = await swipeTie(a, b);
+      const at = new Date(Date.now() - 10 * 60 * SECOND);
+      const past = (answered: boolean, endReason: 'HANGUP' | 'DECLINED' | 'FAILED') =>
+        prisma.adultCall.create({
+          data: {
+            app: 'SWIPE',
+            callerId: a.id,
+            calleeId: b.id,
+            tieId: matchId,
+            state: 'ENDED',
+            createdAt: at,
+            ringExpiresAt: new Date(at.getTime() + 30 * SECOND),
+            expiresAt: new Date(at.getTime() + 30 * 24 * 60 * 60 * SECOND),
+            answeredAt: answered ? at : null,
+            endedAt: at,
+            endReason,
+            endedBy: 'SYSTEM',
+            callerClosedAt: at,
+          },
+        });
+      for (let i = 0; i < 25; i += 1) await past(true, 'HANGUP');
+      await past(false, 'FAILED');
+      await past(false, 'DECLINED');
+      await past(false, 'DECLINED');
+      const third = await startSwipe(a, matchId).expect(201);
+      await post(a, `/calls/${third.body.id}/cancel`).expect(204);
+      expect((await startSwipe(a, matchId)).status).toBe(429);
     });
 
     it('does not starve the connection pool when many accepts run at once', async () => {

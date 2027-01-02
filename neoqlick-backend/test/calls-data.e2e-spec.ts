@@ -275,9 +275,7 @@ describe('video call data (e2e)', () => {
       await mk(c, 600);
       const counts = await repo.transaction((db) => repo.countsFor(db, a, b, NOW));
       expect(counts).toEqual({
-        startedDay: 7,
-        startedHour: 5,
-        startedHourToCallee: 4,
+        unansweredHourToCallee: 4,
       });
     });
 

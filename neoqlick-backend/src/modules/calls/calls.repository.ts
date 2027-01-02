@@ -171,14 +171,18 @@ export class CallsRepository {
 
   /** What `decideStart` and `decideRing` read: counts from the table itself, no counter column. */
   async countsFor(db: Db, callerId: string, calleeId: string, now: Date) {
-    const day = new Date(now.getTime() - DAY_MS);
-    const hour = new Date(now.getTime() - HOUR_MS);
-    const [startedDay, startedHour, startedHourToCallee] = await Promise.all([
-      db.adultCall.count({ where: { callerId, createdAt: { gt: day } } }),
-      db.adultCall.count({ where: { callerId, createdAt: { gt: hour } } }),
-      db.adultCall.count({ where: { callerId, calleeId, createdAt: { gt: hour } } }),
-    ]);
-    return { startedDay, startedHour, startedHourToCallee };
+    // Refused, missed, cancelled and never rung count alike, so the answer tells none from another. A
+    // call the server could not connect (FAILED) is nobody's insistence.
+    const unansweredHourToCallee = await db.adultCall.count({
+      where: {
+        callerId,
+        calleeId,
+        createdAt: { gt: new Date(now.getTime() - HOUR_MS) },
+        answeredAt: null,
+        OR: [{ endReason: null }, { endReason: { not: 'FAILED' } }],
+      },
+    });
+    return { unansweredHourToCallee };
   }
 
   // ---- Reads of the apps' own rows (never written here) ------------------------------------------
@@ -359,11 +363,11 @@ export class CallsRepository {
   }
 
   /** The calls that are running, for the sweep. */
-  activeCalls(limit: number) {
+  activeCalls(limit: number, after?: string) {
     return this.prisma.adultCall.findMany({
-      where: { state: 'ACTIVE' },
+      where: { state: 'ACTIVE', ...(after ? { id: { gt: after } } : {}) },
       select: CALL_SELECT,
-      orderBy: { answeredAt: 'asc' },
+      orderBy: { id: 'asc' },
       take: limit,
     });
   }

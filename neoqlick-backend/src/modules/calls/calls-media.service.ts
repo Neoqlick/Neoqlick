@@ -6,7 +6,10 @@ import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
 import { SfuTokenService } from '../../common/sfu/sfu-token.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import { MAX_CALL_HOURS } from './calls.rules.js';
+import { CALL_SEAT_HOURS } from './calls.rules.js';
+
+/** When a seat taken or renewed now stops counting if nothing renews it. */
+const seatUntil = (now: Date): Date => new Date(now.getTime() + CALL_SEAT_HOURS * 60 * 60 * 1000);
 
 /** The room of a call: `ac_<callId>`, never anything that names a person. */
 export const roomOf = (callId: string): string => `${SFU_ROOM_PREFIX.CALL}${callId}`;
@@ -82,13 +85,13 @@ export class CallsMedia {
 
   /**
    * Inside the accept's transaction, last of its locks: both seats (6 units) in one admission on
-   * the transaction's own connection, lasting until the longest end of the call so that a rejoin is
-   * never refused. `false`: the budget has no room for the pair. A rolled-back transaction takes
+   * the transaction's own connection, renewed while the call runs so that a rejoin is never
+   * refused. `false`: the budget has no room for the pair. A rolled-back transaction takes
    * the seats with it.
    */
   async reserve(call: CallMedia, now: Date, db: Prisma.TransactionClient): Promise<boolean> {
     return this.capacity.reserveAll(roomOf(call.id), this.identitiesOf(call), 'CALL', now, {
-      expiresAt: new Date(now.getTime() + MAX_CALL_HOURS * 60 * 60 * 1000),
+      expiresAt: seatUntil(now),
       db,
     });
   }
@@ -159,10 +162,17 @@ export class CallsMedia {
     return this.revocations.isRevoked(room, identity, now);
   }
 
-  /** The join is confirmed: the seat lasts until the call's longest end. */
+  /**
+   * A running call keeps both seats, of a person who left for a moment too, however long it lasts.
+   * Only the database is asked, so it also holds while the SFU does not answer.
+   */
+  async renewSeats(call: CallMedia, now: Date): Promise<void> {
+    await this.capacity.renew(roomOf(call.id), this.identitiesOf(call), seatUntil(now));
+  }
+
+  /** The join is confirmed: the seat is the person's while the call runs. */
   confirmJoined(call: CallMedia, identity: string, now: Date): Promise<void> {
-    const endsAt = new Date((call.answeredAt ?? now).getTime() + MAX_CALL_HOURS * 60 * 60 * 1000);
-    return this.capacity.confirmJoined(roomOf(call.id), identity, endsAt, now);
+    return this.capacity.confirmJoined(roomOf(call.id), identity, seatUntil(now), now);
   }
 
   /** How many of the two ever joined the room (kept after they leave). */

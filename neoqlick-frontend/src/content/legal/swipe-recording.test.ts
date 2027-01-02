@@ -147,16 +147,16 @@ describe('the recording of Lives in the terms and the privacy policy', () => {
   });
 
   it.each(LOCALES)(
-    '%s dates both texts the day the recording began, the day of the version members accept',
+    '%s dates both texts the day of their last change, and the version members accept is still the one of the recording',
     (locale) => {
       const dates = {
-        en: '27 December 2026',
-        es: '27 de diciembre de 2026',
-        fr: '27 décembre 2026',
-        de: '27. Dezember 2026',
-        it: '27 dicembre 2026',
-        pt: '27 de dezembro de 2026',
-        'pt-br': '27 de dezembro de 2026',
+        en: '2 January 2027',
+        es: '2 de enero de 2027',
+        fr: '2 janvier 2027',
+        de: '2. Januar 2027',
+        it: '2 gennaio 2027',
+        pt: '2 de janeiro de 2027',
+        'pt-br': '2 de janeiro de 2027',
       } as const;
       expect(swipeLegalDocument('swipe-terms', OWNER, locale).updated).toBe(dates[locale]);
       expect(swipeLegalDocument('swipe-privacy', OWNER, locale).updated).toBe(dates[locale]);

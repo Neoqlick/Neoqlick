@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AdultCallEnd } from '../../generated/prisma/client.js';
 import {
-  CALL_LIMITS,
   buildCallInfo,
   callLengthSeconds,
   callerView,
@@ -23,6 +22,7 @@ import {
   type CallRow,
   type RingFacts,
   type StartFacts,
+  UNANSWERED_PER_HOUR_TO_SAME_PERSON,
 } from './calls.rules.js';
 
 const CALLER = '11111111-1111-4111-8111-111111111111';
@@ -430,17 +430,6 @@ describe('the state machine', () => {
     expect(decision.effects).toEqual({ ...NO_EFFECTS, deleteRoom: true });
   });
 
-  it('T12: two hours from the answer: LIMIT; one second before, nothing', () => {
-    const call = active({ answeredAt: at(10) });
-    const twoHours = 2 * 3600;
-    expect(decideTransition(call, { type: 'LIMIT' }, null, at(10 + twoHours - 1)).outcome).toBe(
-      'noop',
-    );
-    const decision = applied(decideTransition(call, { type: 'LIMIT' }, null, at(10 + twoHours)));
-    expect(decision.patch).toMatchObject({ endReason: 'LIMIT' });
-    expect(decision.effects.deleteRoom).toBe(true);
-  });
-
   it('T13: the room missing 60 seconds (measured from when it was found gone): FAILED', () => {
     const call = active();
     const goneSince = at(100);
@@ -499,7 +488,6 @@ describe('the state machine', () => {
       expect(decideTransition(call, { type: 'CANCEL' }, 'CALLER', at(6)).outcome).toBe('conflict');
       expect(decideTransition(call, { type: 'TIMEOUT' }, null, at(60)).outcome).toBe('noop');
       expect(decideTransition(call, { type: 'DROPPED' }, null, at(60)).outcome).toBe('noop');
-      expect(decideTransition(call, { type: 'LIMIT' }, null, at(9999)).outcome).toBe('noop');
     }
     // Accept twice: the second finds an ACTIVE call.
     expect(decideTransition(active(), { type: 'ACCEPT' }, 'CALLEE', at(12)).outcome).toBe(
@@ -543,7 +531,6 @@ describe('the state machine', () => {
       { type: 'ROOM_FINISHED', joined: 2 },
       { type: 'NOT_CONNECTED', joined: 0 },
       { type: 'DROPPED' },
-      { type: 'LIMIT' },
       { type: 'ROOM_LOST', goneSince: at(0) },
       { type: 'TOKEN' },
     ];
@@ -621,25 +608,21 @@ describe('who may call whom', () => {
     blocked: false,
     bothHaveWritten: true,
     callerHasOpenCall: false,
-    startedDay: 0,
-    startedHour: 0,
-    startedHourToCallee: 0,
+    unansweredHourToCallee: 0,
   };
 
   it('a person in standing, in a living tie where both have written, may call', () => {
     expect(decideStart(ok)).toBe('OK');
   });
 
-  it('the checks run in the spec order: standing, the tie and blocks, the first message, the open call, the limits', () => {
+  it('the checks run in the spec order: standing, the tie and blocks, the first message, the open call, the unanswered ones', () => {
     const bad: StartFacts = {
       callerStanding: false,
       tieLiving: false,
       blocked: true,
       bothHaveWritten: false,
       callerHasOpenCall: true,
-      startedDay: 99,
-      startedHour: 99,
-      startedHourToCallee: 99,
+      unansweredHourToCallee: 99,
     };
     expect(decideStart(bad)).toBe('CALLER_NOT_ALLOWED');
     expect(decideStart({ ...bad, callerStanding: true })).toBe('NOT_FOUND');
@@ -656,7 +639,7 @@ describe('who may call whom', () => {
         bothHaveWritten: true,
       }),
     ).toBe('IN_PROGRESS');
-    expect(decideStart({ ...ok, startedHour: 99 })).toBe('RATE_LIMITED');
+    expect(decideStart({ ...ok, unansweredHourToCallee: 99 })).toBe('RATE_LIMITED');
   });
 
   it('a block, a tie that is not theirs or has ended are the same not-found', () => {
@@ -668,14 +651,10 @@ describe('who may call whom', () => {
     expect(decideStart({ ...ok, bothHaveWritten: false })).toBe('NOT_AVAILABLE');
   });
 
-  it('the limits: 20 a day, 5 an hour, 3 an hour to one person; one under is fine', () => {
-    expect(CALL_LIMITS).toMatchObject({ perDay: 20, perHour: 5, perHourToSamePerson: 3 });
-    expect(decideStart({ ...ok, startedDay: 19, startedHour: 4, startedHourToCallee: 2 })).toBe(
-      'OK',
-    );
-    expect(decideStart({ ...ok, startedDay: 20 })).toBe('RATE_LIMITED');
-    expect(decideStart({ ...ok, startedHour: 5 })).toBe('RATE_LIMITED');
-    expect(decideStart({ ...ok, startedHourToCallee: 3 })).toBe('RATE_LIMITED');
+  it('only calls the same person did not answer make the next one wait: three in an hour', () => {
+    expect(UNANSWERED_PER_HOUR_TO_SAME_PERSON).toBe(3);
+    expect(decideStart({ ...ok, unansweredHourToCallee: 2 })).toBe('OK');
+    expect(decideStart({ ...ok, unansweredHourToCallee: 3 })).toBe('RATE_LIMITED');
   });
 });
 
