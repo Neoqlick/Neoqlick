@@ -24,7 +24,7 @@ import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { hashParamSchema, type HashParam } from '../swipe/swipe-flash-mod.schemas.js';
-import { MAX_VIDEO_BYTES } from './cruising-media.rules.js';
+import { MAX_VIDEO_BYTES } from '../../common/media/video-probe.js';
 import {
   CruisingMediaService,
   type MediaFileResult,

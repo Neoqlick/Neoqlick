@@ -27,22 +27,22 @@ import { isBlockedImage, processImage } from '../swipe/swipe-image.js';
 import { newRef } from '../swipe/swipe.service.js';
 import { detectImageType } from '../../common/storage/image-type.js';
 import { cruisingNoticeEmail, type CruisingNotice } from './cruising-emails.js';
+import { parseRange, type ByteRange } from '../../common/media/byte-range.js';
+import {
+  VideoQueue,
+  videoQueueBusy,
+  type QueuedVideo,
+  type VideoLane,
+} from '../../common/media/video-queue.js';
+import { detectVideoType, posterTime, videoLengthAllowed } from '../../common/media/video-probe.js';
 import { CruisingFfmpeg } from './cruising-ffmpeg.js';
 import { CruisingMediaRepository, type AdminMediaQueue } from './cruising-media.repository.js';
 import {
   canSeeMedia,
   coverOf,
-  detectVideoType,
   MAX_PHOTO_BYTES,
   OLD_WEBSITE_LIMIT,
-  parseRange,
-  posterTime,
   reorder,
-  nextInTurn,
-  videoQueueBusy,
-  type QueuedVideo,
-  videoLengthAllowed,
-  type ByteRange,
   type MediaAlbum,
   type MediaFailure,
   type MediaKind,
@@ -134,9 +134,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   private readonly logger = new Logger(CruisingMediaService.name);
   private timers: NodeJS.Timeout[] = [];
   private subscription?: Subscription;
-  /** Videos waiting for the transcoder: one runs at a time, people take turns. */
-  private readonly queue: QueuedVideo[] = [];
-  private draining: Promise<void> | null = null;
+  /** Cruising's place in the server's one video queue: one transcode runs at a time, people take turns. */
+  private readonly lane: VideoLane;
 
   constructor(
     private readonly media: CruisingMediaRepository,
@@ -149,7 +148,15 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     private readonly notifications: CruisingNotificationsService,
     private readonly verification: AdultVerificationService,
     private readonly events: AdultEvents,
-  ) {}
+    private readonly videos: VideoQueue,
+  ) {
+    this.lane = this.videos.lane('cruising', (id) => this.transcode(id));
+  }
+
+  /** Videos of this lane waiting for the transcoder. */
+  private get queue(): QueuedVideo[] {
+    return this.lane.waiting;
+  }
 
   onApplicationBootstrap(): void {
     this.subscription = this.events.verification.subscribe(
@@ -174,10 +181,11 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   /** After a restart: videos still waiting go back in the queue; those without their file fail. */
   async resumeQueue(): Promise<void> {
     try {
-      for (const video of await this.media.processing()) {
-        if (await this.storage.exists(this.storage.incomingPath(video.id))) this.enqueue(video);
-        else await this.media.failVideo(video.id, 'interrupted' satisfies MediaFailure);
-      }
+      await this.lane.resume(
+        await this.media.processing(),
+        (id) => this.storage.exists(this.storage.incomingPath(id)),
+        (id) => this.media.failVideo(id, 'interrupted' satisfies MediaFailure),
+      );
     } catch (error) {
       this.logger.error(`Cruising video queue not resumed: ${String(error)}`);
     }
@@ -213,28 +221,12 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   }
 
   private enqueue(video: QueuedVideo): void {
-    this.queue.push(video);
-    if (!this.draining) {
-      this.draining = this.drain().finally(() => {
-        this.draining = null;
-      });
-    }
-  }
-
-  private async drain(): Promise<void> {
-    // Lasts as long as the queue has something: an empty one forgets whose turn it was.
-    const turns = new Map<string, number>();
-    for (let turn = 0; ; turn += 1) {
-      const [video] = this.queue.splice(nextInTurn(this.queue, turns), 1);
-      if (!video) break;
-      turns.set(video.ownerId, turn);
-      await this.transcode(video.id);
-    }
+    this.lane.enqueue(video);
   }
 
   /** Resolves once the transcoding queue is empty (tests and shutdown). */
-  async idle(): Promise<void> {
-    while (this.draining) await this.draining;
+  idle(): Promise<void> {
+    return this.lane.idle();
   }
 
   /**
@@ -461,10 +453,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       // someone else's many.
       if (
         kind === 'VIDEO' &&
-        videoQueueBusy(
-          this.queue.length,
-          this.queue.filter((video) => video.ownerId === userId).length,
-        )
+        videoQueueBusy(this.videos.waitingCount(), this.videos.waitingOf(userId))
       ) {
         throw new ServiceUnavailableException({
           message: 'Videos are being processed: try again in a little while',
