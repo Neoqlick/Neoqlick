@@ -1678,3 +1678,92 @@ describe('after a review: decisions are not taken on what was read before an awa
     void room;
   });
 });
+
+describe('searches that follow a pairing', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const waiting = (f: ReturnType<typeof setup>, client: { connection: { id: string } }) =>
+    f.gateway.matchmaker.isWaiting(client.connection.id);
+  /** The person has used the minute's searches (each `next` is one, paired or not). */
+  async function usedUp(f: ReturnType<typeof setup>, a: Awaited<ReturnType<typeof f.signIn>>) {
+    for (let i = 0; i < 20; i++) await a.send({ type: 'next' });
+    expect(waiting(f, a)).toBe(true);
+  }
+
+  it('a Next past the limit is not refused: the old pairing ends and the search starts after a wait', async () => {
+    const f = setup();
+    const a = await f.signIn(A, false);
+    await usedUp(f, a);
+    const b = await f.signIn(B, false);
+    await b.send({ type: 'join' });
+    expect(a.count('matched')).toBe(1);
+    await a.send({ type: 'next' });
+    expect(a.errors()).not.toContain('rate-limited');
+    // The old pairing is over for both, at once; the search starts a few seconds later.
+    expect(b.count('partner-left')).toBe(1);
+    expect(waiting(f, a)).toBe(false);
+    await vi.advanceTimersByTimeAsync(3_900);
+    expect(waiting(f, a)).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(waiting(f, a) || a.count('matched') === 2).toBe(true);
+  });
+
+  it('a leave and a join after a pairing count as a Next: past the limit the search waits', async () => {
+    const f = setup();
+    const a = await f.signIn(A, false);
+    await usedUp(f, a);
+    const b = await f.signIn(B, false);
+    await b.send({ type: 'join' });
+    await a.send({ type: 'leave' });
+    await a.send({ type: 'join' });
+    expect(waiting(f, a)).toBe(false);
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(waiting(f, a) || a.count('matched') === 2).toBe(true);
+  });
+
+  it('a join with no pairing before it is not a search after one: it is never delayed', async () => {
+    const f = setup();
+    const a = await f.signIn(A, false);
+    await usedUp(f, a);
+    await a.send({ type: 'leave' });
+    await a.send({ type: 'join' });
+    expect(waiting(f, a)).toBe(true);
+  });
+
+  it('an older page that presses Next within the limit is paired at once, as before', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B, false);
+    const c = await f.signIn(C, false);
+    await c.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    expect(b.count('partner-left')).toBe(1);
+    expect(c.count('matched')).toBe(1);
+  });
+
+  it('presses during the wait are one search, and a leave or a closed socket cancels it', async () => {
+    const f = setup();
+    const a = await f.signIn(A, false);
+    await usedUp(f, a);
+    const b = await f.signIn(B, false);
+    await b.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'join' });
+    expect(waiting(f, a)).toBe(false);
+    await a.send({ type: 'leave' });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(waiting(f, a)).toBe(false);
+    // And a socket that closes during the wait starts nothing.
+    await a.send({ type: 'join' });
+    const c = await f.signIn(C, false);
+    await c.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    a.drop();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(waiting(f, a)).toBe(false);
+  });
+});
