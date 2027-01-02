@@ -55,6 +55,8 @@ export function callProfile(coarse?: boolean): Profile {
 export type CallMedia = {
   /** The elements changed: draw what is there now. */
   sync: () => void;
+  /** Plays the other person's sound: called inside the tap that asks for it. */
+  unmute: () => void;
   /** Puts another camera in the call. The old track is the caller's to stop. */
   replaceVideo: (track: MediaStreamTrack) => Promise<void>;
   /** Puts another microphone in the call. The old track is the caller's to stop. */
@@ -124,6 +126,15 @@ export function joinCall(
 
   return {
     sync() {
+      if (!session.over) sound.play();
+    },
+    unmute() {
+      // Inside the tap itself: a browser that refused sound allows it only from a gesture.
+      const element = view.video(SEAT);
+      if (element) {
+        element.muted = false;
+        void element.play?.()?.catch(() => undefined);
+      }
       if (!session.over) sound.play();
     },
     replaceVideo: cast.replaceVideo,

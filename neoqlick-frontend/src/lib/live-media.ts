@@ -406,6 +406,8 @@ export function publisher(
   let stopped = false;
   /** The camera of a flip that LiveKit has not taken yet. */
   let next: MediaStreamTrack | null = null;
+  /** The microphone of a change that LiveKit has not taken yet (the room was healing). */
+  let nextMicrophone: MediaStreamTrack | null = null;
 
   const match = (track: LocalVideoTrack | LocalAudioTrack | null, off: boolean) =>
     off ? track?.mute() : track?.unmute();
@@ -428,6 +430,14 @@ export function publisher(
       // LiveKit wrote it from its own mute, which is behind when a restart began meanwhile.
       track.enabled = !source.isOff('video');
       // The next `Reconnected` settles again.
+      if (healing) return;
+      await mute();
+    }
+    if (nextMicrophone && microphone) {
+      const track = nextMicrophone;
+      await microphone.replaceTrack(track, true);
+      if (nextMicrophone === track) nextMicrophone = null;
+      track.enabled = !source.isOff('audio');
       if (healing) return;
       await mute();
     }
@@ -509,8 +519,12 @@ export function publisher(
     },
     /** Another microphone in the same publication (a call lets the person choose one). */
     async replaceAudio(track: MediaStreamTrack) {
-      if (!microphone || !ready || healing || stopped) return;
+      if (stopped) return;
+      // Kept while the room heals: the next `Reconnected` puts it in.
+      nextMicrophone = track;
+      if (!microphone || !ready || healing) return;
       await Promise.race([microphone.replaceTrack(track, true), session.ended]);
+      if (!session.over && nextMicrophone === track) nextMicrophone = null;
       if (!session.over && !healing) await mute();
     },
     async checkSilence(): Promise<boolean | null> {
@@ -532,6 +546,7 @@ export function publisher(
       microphone = null;
       ready = false;
       next = null;
+      nextMicrophone = null;
       for (const track of sent) {
         if (!track) continue;
         // Not stopped here either: the track is the page's, and the page has stopped it.

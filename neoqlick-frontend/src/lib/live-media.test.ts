@@ -139,6 +139,7 @@ import {
   slotOf,
   watchLive,
 } from './live-media';
+import { joinCall } from './call-media';
 import { LIVE_PERMISSION_WAIT_MS } from './live-stage';
 
 class FakeStream {
@@ -1215,5 +1216,29 @@ describe('the place of somebody in the picture', () => {
     for (const metadata of [undefined, '', '0', '4', '1.5', 'one', '-1']) {
       expect(slotOf('v_abc', metadata), String(metadata)).toBeNull();
     }
+  });
+});
+
+describe('a call whose room heals while the person changes microphone', () => {
+  const raw = (kind: string, id: string) =>
+    ({ kind, id, enabled: true }) as unknown as MediaStreamTrack;
+
+  it('keeps the new microphone and puts it in the room when it is back', async () => {
+    const microphone = raw('audio', 'mic');
+    const cast = joinCall(
+      access,
+      { video: () => null },
+      { tracks: () => [raw('video', 'cam'), microphone], isOff: () => false },
+      { onState: vi.fn(), onLost: vi.fn(), onRemote: vi.fn(), onSoundBlocked: vi.fn() },
+      onError,
+    );
+    await flush();
+    const back = room().restart();
+    const next = raw('audio', 'usb');
+    await cast.replaceAudio(next);
+    expect(room().published.get(Track.Source.Microphone)!.replaceTrack).not.toHaveBeenCalled();
+    back();
+    await flush();
+    expect(room().published.get(Track.Source.Microphone)!.mediaStreamTrack).toBe(next);
   });
 });
