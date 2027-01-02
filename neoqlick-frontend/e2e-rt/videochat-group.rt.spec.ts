@@ -7,7 +7,7 @@ import {
   neoqlickUrl,
   runTag,
 } from '../e2e/helpers';
-import { installProbe, peers, signInWithToken, type PeerSummary } from './rt';
+import { installProbe, peers, received, signInWithToken, type PeerSummary } from './rt';
 
 /*
  * The group call with three real browsers, a fake camera and a real coturn: three mutual contacts
@@ -15,8 +15,9 @@ import { installProbe, peers, signInWithToken, type PeerSummary } from './rt';
  * from the other two, and when one leaves the other two go on.
  *
  * Nothing in the product is hooked: the probe of `rt.ts` only reads the peer connections the
- * page makes. On a failure the test prints, per person, the state of every link (connection,
- * ICE, signalling, selected candidate types, decoded frames) and the page's console errors.
+ * page makes. On a failure the test prints, per person in the group, the state of every link
+ * (connection, ICE, signalling, selected candidate types, decoded frames), and every page's
+ * console errors.
  */
 test.use({
   launchOptions: {
@@ -71,6 +72,15 @@ async function person(
 
 const startCamera = (page: Page) =>
   page.getByRole('button', { name: 'Activar cámara y empezar' }).click();
+
+/**
+ * The server says the person is signed in and searching. The "Parar" button shows as soon as the
+ * camera is given, before the socket: an invitation sent then would find them offline.
+ */
+const expectSearching = (page: Page) =>
+  expect
+    .poll(() => received(page, 'waiting'), { message: 'searching', timeout: 30_000 })
+    .toBeGreaterThan(0);
 
 /** Two people meet once and like each other: from then on they are mutual contacts. */
 async function befriend(
@@ -181,7 +191,7 @@ test('three mutual contacts join a group call, see each other through the relay,
     // Ben is in the room first (searching alone), then Ana opens the group with him.
     pages.ben = await person(browser, base, 'ben', ben!.token);
     await startCamera(pages.ben);
-    await expect(pages.ben.getByRole('button', { name: 'Parar' })).toBeVisible();
+    await expectSearching(pages.ben);
     pages.ana = await person(browser, base, 'ana', ana!.token, `/es/room?group=${benId}`);
     await startCamera(pages.ana);
     await pages.ben.getByRole('button', { name: 'Unirme' }).click();
@@ -195,7 +205,7 @@ test('three mutual contacts join a group call, see each other through the relay,
     // Cleo is in the room (searching alone, as nobody else is), and Ana invites her.
     pages.cleo = await person(browser, base, 'cleo', cleo!.token);
     await startCamera(pages.cleo);
-    await expect(pages.cleo.getByRole('button', { name: 'Parar' })).toBeVisible();
+    await expectSearching(pages.cleo);
     await pages.ana.getByRole('button', { name: 'Invitar' }).click();
     await pages.ana
       .getByRole('region', { name: 'Invitar' })
@@ -224,7 +234,10 @@ test('three mutual contacts join a group call, see each other through the relay,
   } catch (error) {
     for (const [name, page] of Object.entries(pages)) {
       console.log(`[group] ${name}: ${await dump(page).catch((e) => `no dump: ${String(e)}`)}`);
-      console.log(`[group] ${name} console: ${JSON.stringify(logs.get(name) ?? [])}`);
+    }
+    // Also of the calls that made them contacts, when it failed there.
+    for (const [name, lines] of logs) {
+      console.log(`[group] ${name} console: ${JSON.stringify(lines)}`);
     }
     throw error;
   } finally {
