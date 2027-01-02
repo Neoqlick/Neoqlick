@@ -34,6 +34,11 @@ export class SfuRevocationRepository {
     return row !== null && row.expiresAt.getTime() > now.getTime();
   }
 
+  /** Lifts a revocation (idempotent): a person invited back after the cause left. */
+  async clear(room: string, identity: string): Promise<void> {
+    await this.prisma.sfuRevocation.deleteMany({ where: { room, identity } });
+  }
+
   async prune(now: Date): Promise<number> {
     const result = await this.prisma.sfuRevocation.deleteMany({
       where: { expiresAt: { lte: now } },

@@ -22,6 +22,8 @@ export interface ResumeClaim {
   i: boolean;
   /** A group member's token. */
   g: boolean;
+  /** The call or group runs on the SFU (`media: 'sfu'`); absent in every older token. */
+  s?: boolean;
   /** Expiry (ms since the epoch). */
   e: number;
   /** Random: the server keeps the ones it issued, and a detach accepts them only once. */
@@ -65,6 +67,7 @@ export function openResume(
       typeof claim.p !== 'string' ||
       typeof claim.i !== 'boolean' ||
       typeof claim.g !== 'boolean' ||
+      (claim.s !== undefined && typeof claim.s !== 'boolean') ||
       typeof claim.e !== 'number' ||
       typeof claim.n !== 'string'
     ) {
