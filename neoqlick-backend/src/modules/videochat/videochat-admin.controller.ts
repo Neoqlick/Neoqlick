@@ -118,7 +118,7 @@ export class VideochatAdminController {
 
   /** People online, waiting and in a call right now. */
   @Get('stats')
-  stats(): { online: number; waiting: number; calls: number } {
+  stats(): VideochatGateway['stats'] {
     return this.gateway.stats;
   }
 
