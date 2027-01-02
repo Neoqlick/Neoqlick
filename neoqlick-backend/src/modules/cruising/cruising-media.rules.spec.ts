@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { parseRange } from '../../common/media/byte-range.js';
+import {
+  detectVideoType,
+  parseProbe,
+  posterTime,
+  videoLengthAllowed,
+} from '../../common/media/video-probe.js';
+import { nextInTurn, videoQueueBusy } from '../../common/media/video-queue.js';
 import {
   canSeeMedia,
   coverOf,
-  detectVideoType,
   mediaHidesAtOnce,
-  nextInTurn,
   normalizeMediaRef,
-  parseProbe,
-  parseRange,
   posterArgs,
-  posterTime,
   reasonAllowedOn,
   reorder,
   transcodeArgs,
-  videoLengthAllowed,
-  videoQueueBusy,
   type MediaAccess,
 } from './cruising-media.rules.js';
 

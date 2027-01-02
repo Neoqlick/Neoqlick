@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SwipeLiveRecording } from '../../generated/prisma/client.js';
-import { run } from '../cruising/cruising-ffmpeg.js';
+import { run } from '../../common/media/ffmpeg.js';
 import { roomFactsOf, SwipeLiveRecordingService } from './swipe-live-recording.service.js';
 
-vi.mock('../cruising/cruising-ffmpeg.js', () => ({ run: vi.fn() }));
+vi.mock('../../common/media/ffmpeg.js', () => ({ run: vi.fn() }));
 
 const GB = 1024 ** 3;
 const STREAM = '11111111-1111-4111-8111-111111111111';

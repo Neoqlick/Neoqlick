@@ -23,6 +23,7 @@ import { UsersModule } from './modules/users/users.module.js';
 import { VideochatModule } from './modules/videochat/videochat.module.js';
 import { SwipeModule } from './modules/swipe/swipe.module.js';
 import { CruisingModule } from './modules/cruising/cruising.module.js';
+import { MediaModule } from './common/media/media.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -34,6 +35,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     }),
     ThrottlerModule.forRoot(THROTTLERS),
     PrismaModule,
+    MediaModule,
     MailModule,
     ActivityModule,
     ErrorsModule,
