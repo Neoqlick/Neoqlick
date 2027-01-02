@@ -183,10 +183,10 @@ describe('Hidden words in Swipe’s texts', () => {
     },
   );
 
-  it('moves no terms version: the rules keep their date, the policy keeps the one of its last change', () => {
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('27 December 2026');
-    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('27 December 2026');
-    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('27 de diciembre de 2026');
+  it('dates both texts the day of their last change', () => {
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe('2 January 2027');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('2 January 2027');
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe('2 de enero de 2027');
   });
 });
 
@@ -344,4 +344,100 @@ describe('A scheduled Live in Swipe’s texts', () => {
       expect(heading).toMatch(/Live|Directos|Directs|Dirette|Transmiss/);
     },
   );
+});
+
+describe('What Swipe’s texts say about the answers of a Flash', () => {
+  const words = {
+    en: {
+      poll: 'poll, a question or a slider',
+      name: 'by name',
+      end: [
+        'those views, reactions and answers are always deleted',
+        'views, reactions and answers are always deleted when the Flash ends (',
+      ],
+      report: 'the report keeps the question and the text',
+      backup: 'reactions and answers, and who watched a Live, are excluded from backups',
+    },
+    es: {
+      poll: 'encuesta, una pregunta o un deslizador',
+      name: 'con su nombre',
+      end: [
+        'esas vistas, reacciones y respuestas se borran siempre',
+        'reacciones y respuestas de un Flash se eliminan siempre',
+      ],
+      report: 'la denuncia conserva la pregunta y el texto',
+      backup: 'respuestas de Flash, y quién vio un Directo, no se incluyen en copias de seguridad',
+    },
+    fr: {
+      poll: 'sondage, une question ou un curseur',
+      name: 'avec son nom',
+      end: [
+        'ces vues, réactions et réponses sont toujours supprimées',
+        'réactions et réponses d’un Flash sont toujours supprimées',
+      ],
+      report: 'le signalement conserve la question et le texte',
+      backup: 'réponses des Flashes, et qui a regardé un Direct, ne sont pas incluses',
+    },
+    de: {
+      poll: 'Umfrage, eine Frage oder einen Schieberegler',
+      name: 'mit Namen',
+      end: [
+        'diese Aufrufe, Reaktionen und Antworten werden immer gelöscht',
+        'Reaktionen und Antworten eines Flashs werden immer gelöscht',
+      ],
+      report: 'Die Meldung bewahrt die Frage und den Text',
+      backup:
+        'Antworten von Flashes sowie wer eine Live-Übertragung gesehen hat, sind von Backups ausgenommen',
+    },
+    it: {
+      poll: 'sondaggio, una domanda o un cursore',
+      name: 'con il nome',
+      end: [
+        'queste visualizzazioni, reazioni e risposte vengono sempre eliminate',
+        'reazioni e le risposte di un Flash vengono sempre eliminate',
+      ],
+      report: 'la segnalazione conserva la domanda e il testo',
+      backup: 'risposte dei Flash, e chi ha guardato una Diretta, sono escluse dai backup',
+    },
+    pt: {
+      poll: 'sondagem, uma pergunta ou um cursor',
+      name: 'com o nome',
+      end: [
+        'essas visualizações, reações e respostas são sempre eliminadas',
+        'reações e respostas de um Flash são sempre eliminadas',
+      ],
+      report: 'a denúncia guarda a pergunta e o texto',
+      backup: 'respostas de Flash, e quem viu uma transmissão em direto, não estão incluídas',
+    },
+    'pt-br': {
+      poll: 'enquete, uma pergunta ou um controle deslizante',
+      name: 'com o nome',
+      end: [
+        'essas visualizações, reações e respostas são sempre excluídas',
+        'reações e respostas de um Flash são sempre excluídas',
+      ],
+      report: 'a denúncia guarda a pergunta e o texto',
+      backup: 'respostas de Flashes, e quem assistiu a uma transmissão ao vivo, ficam fora',
+    },
+  } as const;
+
+  it.each(Object.keys(words) as (keyof typeof words)[])(
+    'tells in %s who sees the answers, when they go, the one exception and what the backups leave out',
+    (locale) => {
+      const terms = swipeLegalDocument('swipe-terms', OWNER, locale).markdown;
+      const policy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      const say = words[locale];
+      expect(terms).toContain(say.poll);
+      expect(policy).toContain(say.poll);
+      expect(policy).toContain(say.name);
+      for (const phrase of say.end) expect(policy).toContain(phrase);
+      expect(policy).toContain(say.report);
+      expect(policy).toContain(say.backup);
+    },
+  );
+
+  it('moves no terms version for it: the information changes, nobody accepts again', async () => {
+    const { SWIPE_TERMS_VERSION } = await import('@/lib/swipe-terms');
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-27.1');
+  });
 });
