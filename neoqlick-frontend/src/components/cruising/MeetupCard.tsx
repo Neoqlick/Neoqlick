@@ -7,6 +7,7 @@ import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import type { CruisingMeetup } from '@/lib/api/cruising-community';
 import { spotHref } from '@/lib/cruising';
+import { meetupPeopleHref } from '@/lib/cruising-community';
 import styles from './CruisingCommunity.module.css';
 import { LocalTime } from './LocalTime';
 import { MemberName } from './MemberName';
@@ -87,6 +88,14 @@ export async function MeetupCard({
             </li>
           ))}
         </ul>
+      ) : null}
+      {/* The card names the first ones only: the rest is one step away, not a long list here. */}
+      {meetup.moreAttendees ? (
+        <p>
+          <Link href={meetupPeopleHref(meetup.id)} className={adult.inlineLink}>
+            {t('seeAll')}
+          </Link>
+        </p>
       ) : null}
 
       {canAct && meetup.mine ? (

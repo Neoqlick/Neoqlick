@@ -130,14 +130,12 @@ function build() {
         Promise.resolve(spotRow({ id, status: 'PENDING', ...data })),
       ),
     deleteOwnSpot: vi.fn().mockResolvedValue(true),
-    countSpotsSince: vi.fn().mockResolvedValue(0),
     spotsInBox: vi.fn().mockResolvedValue([]),
     searchCities: vi.fn().mockResolvedValue([]),
     searchSpots: vi.fn().mockResolvedValue([]),
     reviewsOfSpot: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     findReview: vi.fn().mockResolvedValue(null),
     findReviewById: vi.fn(),
-    countReviewsTouchedSince: vi.fn().mockResolvedValue(0),
     saveReview: vi.fn().mockImplementation((spotId, userId, rating, text) =>
       Promise.resolve({
         id: REVIEW,
@@ -710,17 +708,11 @@ describe('CruisingService', () => {
       );
     });
 
-    it('allows 5 a day and refuses the sixth with 429', async () => {
-      t.repo.countSpotsSince.mockResolvedValue(4);
-      await expect(t.service.proposeSpot(ME, input, NOW)).resolves.toBeDefined();
-      t.repo.countSpotsSince.mockResolvedValue(5);
-      const error = await t.service.proposeSpot(ME, input, NOW).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(429);
-      expect(t.repo.countSpotsSince).toHaveBeenLastCalledWith(
-        ME,
-        new Date(NOW.getTime() - 24 * 3600_000),
-      );
+    it('has no highest number a day', async () => {
+      for (let index = 0; index < 8; index += 1) {
+        await expect(t.service.proposeSpot(ME, input, NOW)).resolves.toBeDefined();
+      }
+      expect(t.repo.createSpot).toHaveBeenCalledTimes(8);
     });
 
     it('is refused for a suspended member', async () => {
@@ -887,30 +879,13 @@ describe('CruisingService', () => {
       expect(t.repo.saveReview).toHaveBeenCalledWith(SPOT, ME, 5, null);
     });
 
-    it('are limited to 10 a day, creating or editing', async () => {
-      t.repo.countReviewsTouchedSince.mockResolvedValue(10);
-      const error = await t.service
-        .saveReview(ME, SPOT, { rating: 3, text: null }, NOW)
-        .catch((e: unknown) => e);
-      expect((error as HttpException).getStatus()).toBe(429);
-
-      // Editing one I already touched today doesn't add to the count.
-      t.repo.findReview.mockResolvedValue({
-        id: REVIEW,
-        updatedAt: new Date(NOW.getTime() - 3600_000),
-      });
-      await expect(
-        t.service.saveReview(ME, SPOT, { rating: 3, text: null }, NOW),
-      ).resolves.toBeDefined();
-
-      // An old review being edited again is a new touch.
-      t.repo.findReview.mockResolvedValue({
-        id: REVIEW,
-        updatedAt: new Date(NOW.getTime() - 48 * 3600_000),
-      });
-      await expect(
-        t.service.saveReview(ME, SPOT, { rating: 3, text: null }, NOW),
-      ).rejects.toBeInstanceOf(HttpException);
+    it('have no highest number a day', async () => {
+      for (let index = 0; index < 12; index += 1) {
+        await expect(
+          t.service.saveReview(ME, SPOT, { rating: 3, text: null }, NOW),
+        ).resolves.toBeDefined();
+      }
+      expect(t.repo.saveReview).toHaveBeenCalledTimes(12);
     });
 
     it('are refused to a suspended member', async () => {

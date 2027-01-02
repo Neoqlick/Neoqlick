@@ -14,12 +14,16 @@ import {
   appendPage,
   choiceLabel,
   emptyAnswers,
+  addsNobody,
+  cutToFirstPage,
   hasMorePages,
-  mergeFirstPage,
+  mergePages,
   nextPage,
+  pagesHeld,
   readFailed,
   removePerson,
   type AnswerBlock,
+  type ApiBlock,
   type AnswersState,
 } from '@/lib/flash-answers';
 import { refreshDelay } from '@/lib/flash-viewers';
@@ -74,9 +78,23 @@ export function AnswersSection({
     current.current = flashId;
   });
 
+  // How many pages the author has open: a refresh reads them all again.
+  const pages = useRef(1);
+  useEffect(() => {
+    pages.current = pagesHeld(state);
+  });
   useEffect(() => {
     const keys = wanted.current;
     if (!keys) return;
+    // Never pull the focus from somebody who is writing (a report's details, say).
+    const at = document.activeElement;
+    if (
+      at instanceof HTMLTextAreaElement ||
+      (at instanceof HTMLInputElement && at.type === 'text')
+    ) {
+      wanted.current = null;
+      return;
+    }
     for (const key of keys) {
       const target = top.current?.querySelector<HTMLElement>(`[data-focus="${key}"]`);
       if (target) {
@@ -92,10 +110,17 @@ export function AnswersSection({
 
   const readFirst = useCallback(async (): Promise<boolean> => {
     // A rejected call (offline, a page from before a deploy) is a failed read like any other.
-    const result = await listAnswersAction(flashId, 1).catch(() => null);
+    // The pages the author has open are read again, so what is shown is what they say now.
+    const read: ApiBlock[][] = [];
+    let ok = true;
+    for (let at = 1; ok && at <= pages.current; at += 1) {
+      const result = await listAnswersAction(flashId, at).catch(() => null);
+      if (result?.ok) read.push(result.stickers);
+      else ok = false;
+    }
     if (current.current !== flashId) return true;
-    setState((now) => (result?.ok ? mergeFirstPage(now, result.stickers) : readFailed(now)));
-    return result?.ok === true;
+    setState((now) => (ok ? mergePages(read) : readFailed(now)));
+    return ok;
   }, [flashId]);
 
   // The sheet opening is the first read; then page 1 again every 15 seconds while the tab shows,
@@ -126,6 +151,14 @@ export function AnswersSection({
     const page = nextPage(block);
     const result = await listAnswersAction(flashId, page).catch(() => null);
     if (current.current !== flashId) return;
+    if (result?.ok && addsNobody(block, result.stickers) && hasMorePages(block)) {
+      // The page held nobody new while people are missing: the order shifted under the reading.
+      // Start again from the first page instead of asking for the same one for ever.
+      pages.current = 1;
+      setState((now) => cutToFirstPage(now, block.id));
+      void readFirst();
+      return;
+    }
     setState((now) => (result?.ok ? appendPage(now, block.id, result.stickers) : readFailed(now)));
     moveFocusTo(`${block.id}:more`, `${block.id}:prompt`);
   }
@@ -151,7 +184,7 @@ export function AnswersSection({
         setStep(null);
         announce(tw('blocked', { name: nickname }));
         gone(ref);
-      } else setRowError({ key, message: result?.message ?? t('reportError') });
+      } else setRowError({ key, message: result?.message ?? tw('blockError') });
     });
   }
 

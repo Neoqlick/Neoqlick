@@ -1,19 +1,14 @@
 import { z } from 'zod';
 import { slugSchema } from '../../common/schemas/common.schemas.js';
 import {
-  MEETUP_MAX_CAPACITY,
+  MEETUP_CAPACITY_COLUMN_MAX,
   MEETUP_MAX_HOURS,
   MEETUP_MIN_CAPACITY,
   MEETUP_MIN_HOURS,
   SAFETY_KINDS,
 } from './cruising-community.rules.js';
 import { PLACE_COUNTRIES } from '../../common/countries.js';
-import { activeQuerySchema, nicknameLookupSchema } from './cruising.schemas.js';
-
-/** Meetups a list answers at most. */
-export const MAX_MEETUPS_LISTED = 100;
-/** Visitors a city lists at most. */
-export const MAX_VISITORS_LISTED = 100;
+import { activeQuerySchema, nicknameLookupSchema, pageCursorSchema } from './cruising.schemas.js';
 
 const countryCodeField = z
   .string()
@@ -29,6 +24,8 @@ export const meetupsQuerySchema = z
     citySlug: slugSchema.optional(),
     /** A member's profile: the meetups they host or go to without hiding it. */
     member: nicknameLookupSchema.optional(),
+    /** The `nextCursor` of the previous page. */
+    after: pageCursorSchema.optional(),
   })
   .refine((value) => !value.citySlug || !!value.countryCode, {
     message: 'A city needs its country',
@@ -47,7 +44,7 @@ export const meetupSchema = z.object({
     .max(500)
     .nullish()
     .transform((value) => value ?? ''),
-  capacity: z.number().int().min(MEETUP_MIN_CAPACITY).max(MEETUP_MAX_CAPACITY).nullish(),
+  capacity: z.number().int().min(MEETUP_MIN_CAPACITY).max(MEETUP_CAPACITY_COLUMN_MAX).nullish(),
 });
 export type MeetupInput = z.infer<typeof meetupSchema>;
 

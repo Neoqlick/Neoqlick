@@ -117,7 +117,7 @@ function spotFieldErrors(
 function spotApiMessage(t: SpotFormT, error: unknown): string {
   const status = isApiError(error) ? error.status : 0;
   if (status === 403) return t('notAllowed');
-  if (status === 429) return t('tooManyToday');
+  if (status === 429) return t('waitAMinute');
   if (status === 409) return t('notEditable');
   return t('error');
 }
@@ -232,7 +232,7 @@ export async function reviewAction(
     }
     if (status === 403) return { status: 'error', message: t('notAllowed'), values };
     if (status === 404) return { status: 'error', message: t('gone'), values };
-    if (status === 429) return { status: 'error', message: t('tooManyToday'), values };
+    if (status === 429) return { status: 'error', message: t('waitAMinute'), values };
     return { status: 'error', message: t('error'), values };
   }
   refreshAll(locale);
@@ -448,7 +448,7 @@ export async function checkInAction(
     const status = isApiError(error) ? error.status : 0;
     if (status === 409) return { status: 'error', message: t('needNickname') };
     if (status === 404) return { status: 'error', message: t('gone') };
-    if (status === 429) return { status: 'error', message: t('tooManyToday') };
+    if (status === 429) return { status: 'error', message: t('waitAMinute') };
     if (status === 403) return { status: 'error', message: t('notAllowed') };
     return { status: 'error', message: t('error') };
   }
@@ -488,7 +488,7 @@ export async function startConversationAction(
   if ('status' in opened) {
     if (opened.status === 409) redirect(await appPath(`/${locale}/cruising/me`, locale));
     if (opened.status === 404) return { status: 'error', message: t('notFound') };
-    if (opened.status === 429) return { status: 'error', message: t('tooManyConversations') };
+    if (opened.status === 429) return { status: 'error', message: t('waitAMinute') };
     if (opened.status === 403) return { status: 'error', message: t('notAllowed') };
     return { status: 'error', message: t('error') };
   }
@@ -626,7 +626,7 @@ export async function updateMediaAction(
   if (
     !isMediaId(id) ||
     (input.album !== undefined && !isMediaAlbum(input.album)) ||
-    (position !== undefined && (!Number.isInteger(position) || position < 0 || position > 100))
+    (position !== undefined && (!Number.isInteger(position) || position < 0 || position > 100_000))
   ) {
     return { ok: false, message: t('errors.error') };
   }
@@ -637,9 +637,8 @@ export async function updateMediaAction(
     );
   } catch (error) {
     const status = isApiError(error) ? error.status : 0;
-    if (status === 409) {
-      return { ok: false, message: t(input.album ? 'errors.albumFull' : 'errors.coverNotLive') };
-    }
+    // A 409 on a move is what an older API said for a full album: a plain error.
+    if (status === 409 && !input.album) return { ok: false, message: t('errors.coverNotLive') };
     return { ok: false, message: t(`errors.${mediaErrorKey(status === 409 ? 0 : status)}`) };
   }
   refreshAll(locale);
@@ -677,7 +676,6 @@ export async function favoriteAction(
     await setCruisingFavorite(spotId, on);
   } catch (error) {
     const status = isApiError(error) ? error.status : 0;
-    if (status === 409) return { status: 'error', message: t('full') };
     if (status === 404) return { status: 'error', message: t('gone') };
     if (status === 403) return { status: 'error', message: t('notAllowed') };
     return { status: 'error', message: t('error') };

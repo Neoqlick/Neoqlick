@@ -191,7 +191,7 @@ describe('a call that is rejected (offline, a page from before a deploy)', () =>
     await click(byLabel(`${T('rowMore')} {"name":"user1"}`));
     await click(byLabel(`${W('blockLabel')} {"name":"user1"}`));
     await click(byLabel(W('blockYes')));
-    expect(state.container.querySelector('[role="alert"]')!.textContent).toBe(T('reportError'));
+    expect(state.container.querySelector('[role="alert"]')!.textContent).toBe(W('blockError'));
     expect(byLabel(W('blockYes')).hasAttribute('disabled')).toBe(false);
     await click(byLabel(W('blockYes')));
     expect(spies.blocked).toHaveBeenCalledTimes(1);
@@ -211,6 +211,79 @@ describe('a call that is rejected (offline, a page from before a deploy)', () =>
     expect(alert.textContent).toBe(T('reportError'));
     expect(alert.parentElement).toBe(state.container.querySelector('form')!.parentElement);
     expect(state.container.querySelector('form')).not.toBeNull();
+  });
+});
+
+describe('the pages the author has open', () => {
+  const full = (page: number, from: number, extra = {}) => ({
+    ...question,
+    tally: { count: 45 },
+    totalPages: 3,
+    page,
+    items: Array.from({ length: 20 }, (_, at) => person(from + at, { text: `Text ${from + at}` })),
+    ...extra,
+  });
+  const byPage = (pages: Record<number, object>) =>
+    actions.list.mockImplementation(async (_id: string, page: number) => ({
+      ok: true,
+      stickers: [pages[page] ?? { ...question, items: [], page }],
+    }));
+  const moreOf = () => byLabel(`${T('moreLabel')} {"prompt":"Ask me"}`);
+
+  it('reads them all again on a refresh, so a withdrawn answer on page 2 goes even when the count is the same', async () => {
+    byPage({ 1: full(1, 1), 2: full(2, 21) });
+    await show();
+    await click(moreOf());
+    expect(text()).toContain('Text 25');
+    // One person on page 2 withdrew and a new one answered: 45 answered still.
+    byPage({
+      1: full(1, 1),
+      2: full(2, 21, {
+        items: [person(900, { text: 'Text 900' }), ...full(2, 22).items.slice(0, 19)],
+      }),
+    });
+    actions.list.mockClear();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+    expect(actions.list.mock.calls.map((call) => call[1])).toEqual([1, 2]);
+    expect(text()).toContain('Text 900');
+    expect(text()).not.toContain('Text 21');
+  });
+
+  it('starts again from the first page when See more brings nobody new, instead of asking for it for ever', async () => {
+    byPage({
+      1: full(1, 1),
+      2: full(2, 21),
+      3: full(3, 1, { items: full(1, 1).items.slice(0, 5) }),
+    });
+    await show();
+    await click(moreOf());
+    expect(text()).toContain('Text 25');
+    // 40 are held of 45 and page 3 holds only people already shown.
+    actions.list.mockClear();
+    await click(moreOf());
+    expect(actions.list.mock.calls.map((call) => call[1])).toEqual([3, 1]);
+    // Only the first page is held now: the next ask is page 2, not page 3 again.
+    actions.list.mockClear();
+    await click(moreOf());
+    expect(actions.list.mock.calls.map((call) => call[1])).toEqual([2]);
+  });
+
+  it('leaves the focus with somebody who is writing a report when a read comes back', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    await show();
+    await click(byLabel(`${T('rowMore')} {"name":"user3"}`));
+    await click(byLabel(`${T('reportLabel')} {"name":"user3"}`));
+    actions.list.mockImplementation(() => new Promise((resolve) => (release = resolve)));
+    await click(moreOf());
+    const details = state.container.querySelector('textarea')!;
+    await act(async () => details.focus());
+    await act(async () => {
+      release({
+        ok: true,
+        stickers: [{ ...question, items: [person(500, { text: 'New' })], page: 2 }],
+      });
+    });
+    expect(document.activeElement).toBe(details);
   });
 });
 

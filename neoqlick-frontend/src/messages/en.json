@@ -3572,7 +3572,7 @@
       "contactBlocked": "Reviews can't include phone numbers, emails, links or other apps. Remove them and try again.",
       "notAllowed": "You need to enter Cruising and not be suspended to review.",
       "gone": "This spot isn't available any more.",
-      "tooManyToday": "You've reached today's limit of reviews. Try again tomorrow.",
+      "waitAMinute": "Too many attempts. Wait a minute and try again.",
       "helpfulCount": "{count, plural, =0 {Nobody marked it helpful yet} one {# person found this helpful} other {# people found this helpful}}",
       "helpfulMark": "Helpful",
       "helpfulUndo": "Marked helpful · undo",
@@ -3713,7 +3713,7 @@
         "tipsLong": "Use 500 characters or fewer."
       },
       "notAllowed": "You need to enter Cruising and not be suspended to propose a spot.",
-      "tooManyToday": "You've reached today's limit of proposals. Try again tomorrow.",
+      "waitAMinute": "Too many attempts. Wait a minute and try again.",
       "notEditable": "This spot can't be edited any more.",
       "error": "We couldn't save it. Try again.",
       "nothingToSave": "There is nothing to save.",
@@ -3968,7 +3968,7 @@
       "chooseNickname": "Open your Cruising profile",
       "error": "We couldn't do it. Try again.",
       "gone": "This spot isn't available any more.",
-      "tooManyToday": "You've reached today's limit of check-ins. Try again tomorrow.",
+      "waitAMinute": "Too many attempts. Wait a minute and try again.",
       "notAllowed": "You need to enter Cruising and not be suspended to check in."
     },
     "members": {
@@ -3988,7 +3988,7 @@
       "blocking": "Blocking…",
       "error": "Something went wrong. Try again.",
       "notFound": "This member isn't available.",
-      "tooManyConversations": "You've reached today's limit of new conversations. Try again tomorrow.",
+      "waitAMinute": "Too many attempts. Wait a minute and try again.",
       "notAllowed": "You need to enter Cruising and not be suspended to send messages.",
       "contributions": "Contributions",
       "moreActions": "More actions",
@@ -4049,9 +4049,8 @@
       "title": "My photos and videos",
       "lead": "Shown only to members who have entered, and never to search engines. They are published as soon as they are ready and the team reviews them afterwards.",
       "loadError": "We couldn't load your photos and videos. Reload the page.",
-      "photosCount": "Photos: {count} of {max}",
-      "videosCount": "Videos: {count} of {max}",
-      "perDay": "Up to {max} uploads a day",
+      "photosCount": "Photos: {count}",
+      "videosCount": "Videos: {count}",
       "fileLabel": "Add a photo or a video",
       "fileHint": "Photos: JPEG, PNG or WebP up to 10 MB. Videos: MP4, MOV or WebM up to 100 MB and {seconds} seconds.",
       "consent": "Only I appear, or everyone who appears is 18+ and agreed to be here; I took it or let it be taken; and I want it on my profile.",
@@ -4106,18 +4105,16 @@
         "invalid": "That file can't be used: it must be a photo or a video, a video up to 60 seconds, and not an image removed from Cruising before.",
         "session": "Your session has expired. Reload the page and sign in again.",
         "notVerified": "You can't add photos and videos right now: check that you accepted the current rules and that your account isn't suspended.",
-        "limit": "You have reached the limit of photos or videos.",
         "tooLarge": "The file is too large.",
         "tooLong": "The video is longer than 60 seconds.",
-        "tooManyToday": "You have reached today's upload limit. Try again tomorrow.",
+        "waitAMinute": "Too many attempts. Wait a minute and try again.",
         "diskFull": "We are short of space right now. Try again later.",
         "coverNotLive": "Only a live photo can be the cover.",
         "error": "Something went wrong. Try again.",
-        "albumFull": "The other album is full. Delete something there first.",
         "replaceGone": "That photo is no longer there. Reload the page.",
-        "replaceChanged": "That photo changed meanwhile. Reload the page to see it as it is now."
+        "replaceChanged": "That photo changed meanwhile. Reload the page to see it as it is now.",
+        "videoQueueBusy": "Many videos are waiting. Try again in a few minutes."
       },
-      "perAlbum": "The limits of photos and videos are per album",
       "albumLabel": "Album to upload to",
       "album": {
         "PUBLIC": "Public album",
@@ -4160,7 +4157,6 @@
       "saving": "Saving…",
       "added": "Saved. We let you know when someone checks in here.",
       "removed": "Removed from your favourites.",
-      "full": "You can save up to 100 favourite spots. Remove one first.",
       "gone": "This spot isn't available any more.",
       "notAllowed": "You need to enter Cruising to save favourite spots.",
       "error": "We couldn't do it. Try again.",
@@ -4227,7 +4223,7 @@
       "duration": "How long?",
       "hours": "{count, plural, one {# hour} other {# hours}}",
       "capacity": "Places",
-      "capacityHint": "From 2 to 50 people. Leave it empty for no limit.",
+      "capacityHint": "At least 2 people. Leave it empty for no limit.",
       "description": "Details",
       "descriptionHint": "Up to 500 characters. Phone numbers, emails, links and other apps aren’t allowed.",
       "optional": "optional",
@@ -4237,7 +4233,7 @@
       "refused": "For your safety, phone numbers, emails, links and other apps can’t be shared here. Check the time too.",
       "needNickname": "To plan meetups and say you’re going you need to have entered Cruising and have a username.",
       "chooseNickname": "Open your Cruising profile",
-      "tooManyThisWeek": "You can plan 3 meetups a week. Try again in a few days.",
+      "waitAMinute": "Too many attempts. Wait a minute and try again.",
       "notAllowed": "You need to enter Cruising and not be suspended to do this.",
       "spotGone": "This spot isn’t available any more.",
       "fullOrOver": "This meetup is full or already over.",
@@ -4250,8 +4246,11 @@
         "hours": "Choose from 1 to 4 hours.",
         "title": "Write a title of 3 to 80 characters.",
         "description": "The details can be up to 500 characters.",
-        "capacity": "Places go from 2 to 50."
-      }
+        "capacity": "Places: a whole number, 2 or more."
+      },
+      "seeAll": "See everyone going",
+      "allGoingTitle": "Everyone going",
+      "noneNamed": "Nobody going shows their name."
     },
     "trips": {
       "pageTitle": "My trips",
@@ -4277,7 +4276,7 @@
       "message": "Message {nickname}",
       "opening": "Opening…",
       "announceOpen": "I’m visiting {city}",
-      "announceLead": "Starting within 60 days, for up to 14 days. You can have 3 upcoming trips.",
+      "announceLead": "Starting within 60 days, for up to 14 days.",
       "from": "From",
       "to": "To",
       "private": "Only for me",
@@ -4286,7 +4285,6 @@
       "saving": "Saving…",
       "saved": "Your trip is saved.",
       "myTripsLink": "See my trips",
-      "tooMany": "You can have 3 upcoming trips. Delete one first.",
       "cityGone": "This city has no spots any more.",
       "notAllowed": "You need to enter Cruising and not be suspended to do this.",
       "error": "We couldn’t do it. Try again.",
@@ -4504,7 +4502,7 @@
       "mutual": "You winked back",
       "sending": "Winking…",
       "sent": "Wink sent.",
-      "tooMany": "You've reached today's limit of 30 winks. Try again tomorrow.",
+      "waitAMinute": "Too many attempts. Wait a minute and try again.",
       "notFound": "This member isn't available.",
       "needNickname": "You need to have entered Cruising and have a username first.",
       "notAllowed": "You need to enter Cruising and not be suspended to wink.",
@@ -4530,6 +4528,10 @@
       "dataFile": "Open data file of the OpenStreetMap venues",
       "noticeLabel": "Data source",
       "footerNote": "Venues taken from OpenStreetMap are published as an open file under the ODbL."
+    },
+    "paging": {
+      "more": "Show more",
+      "first": "Back to the start"
     }
   },
   "AdminCruising": {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   activeQuerySchema,
   bboxQuerySchema,
+  mediaPatchSchema,
+  pageQuerySchema,
   onboardingSchema,
   placeParamsSchema,
   reportSchema,
@@ -188,5 +190,26 @@ describe('placeParamsSchema', () => {
     expect(placeParamsSchema.safeParse({ countryCode: 'ESP', citySlug: 'madrid' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('no highest size of a list', () => {
+  it('moves an item to any place up to the technical bound', () => {
+    expect(mediaPatchSchema.safeParse({ position: 100 }).success).toBe(true);
+    expect(mediaPatchSchema.safeParse({ position: 100_000 }).success).toBe(true);
+    expect(mediaPatchSchema.safeParse({ position: 100_001 }).success).toBe(false);
+  });
+
+  it('takes a page cursor as the API wrote it and nothing else', () => {
+    const cursor = `2027-01-02T10:00:00.123Z_${'0'.repeat(8)}-0000-4000-8000-${'0'.repeat(12)}`;
+    expect(pageQuerySchema.safeParse({ after: cursor }).success).toBe(true);
+    expect(pageQuerySchema.safeParse({}).success).toBe(true);
+    expect(pageQuerySchema.safeParse({ after: 'yesterday' }).success).toBe(false);
+    expect(
+      pageQuerySchema.safeParse({ after: `2027-01-02T10:00:00.123Z_${'-'.repeat(36)}` }).success,
+    ).toBe(false);
+    expect(
+      pageQuerySchema.safeParse({ after: `2027-02-31T10:00:00.123Z_${cursor.slice(-36)}` }).success,
+    ).toBe(false);
   });
 });

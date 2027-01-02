@@ -245,7 +245,10 @@ describe('Cruising media (e2e)', () => {
     expect(res.body.ref).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     const list = await request(server()).get('/v1/cruising/media').set(vera.auth).expect(200);
     expect(list.body.items).toHaveLength(1);
-    expect(list.body.limits).toEqual({ photos: 12, videos: 4, perDay: 20 });
+    // Only for the website that still reads it: numbers nobody reaches.
+    expect(list.body.limits.photos).toBeGreaterThanOrEqual(1_000_000);
+    expect(list.body.limits.videos).toBeGreaterThanOrEqual(1_000_000);
+    expect(list.body.limits.perDay).toBeGreaterThanOrEqual(1_000_000);
     expect(list.body.verification.status).toBe('APPROVED');
     // It waits in the team's "New media" queue.
     const queue = await request(server())
@@ -255,7 +258,7 @@ describe('Cruising media (e2e)', () => {
     expect(queue.body.items.map((item: { id: string }) => item.id)).toContain(res.body.id);
   });
 
-  it('refuses a 13th photo (HTTP 409) and an image removed before (HTTP 400)', async () => {
+  it('takes a 13th photo, any position to move one to, and refuses an image removed before (HTTP 400)', async () => {
     const full = await member('Full', { verified: true });
     await prisma.cruisingMedia.createMany({
       data: Array.from({ length: 12 }, (_, i) => ({
@@ -270,7 +273,25 @@ describe('Cruising media (e2e)', () => {
       })),
     });
     const over = await upload(full, await photo(8));
-    expect(over.status).toBe(409);
+    expect(over.status).toBe(202);
+    expect(await prisma.cruisingMedia.count({ where: { ownerId: full.id } })).toBe(13);
+    // A place past the old 100 is fine, and the order is written in one go.
+    await request(server())
+      .patch(`/v1/cruising/media/${over.body.id}`)
+      .set(full.auth)
+      .send({ position: 100_000 })
+      .expect(204);
+    const last = await prisma.cruisingMedia.findMany({
+      where: { ownerId: full.id },
+      orderBy: { position: 'asc' },
+    });
+    expect(last.at(-1)?.id).toBe(over.body.id);
+    expect(last.map((row) => row.position)).toEqual(Array.from({ length: 13 }, (_, i) => i));
+    await request(server())
+      .patch(`/v1/cruising/media/${over.body.id}`)
+      .set(full.auth)
+      .send({ position: 100_001 })
+      .expect(400);
 
     const ivo = await member('Ivo', { verified: true });
     const first = await upload(ivo, await photo(9)).expect(202);

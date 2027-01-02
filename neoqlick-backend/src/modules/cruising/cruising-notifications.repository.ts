@@ -29,10 +29,6 @@ export class CruisingNotificationsRepository {
 
   // ---- Winks -------------------------------------------------------------------------------------
 
-  countWinksSince(senderId: string, since: Date) {
-    return this.prisma.cruisingWink.count({ where: { senderId, createdAt: { gt: since } } });
-  }
-
   async winkedSince(senderId: string, recipientId: string, since: Date): Promise<boolean> {
     return (
       (await this.prisma.cruisingWink.count({
@@ -50,13 +46,31 @@ export class CruisingNotificationsRepository {
     });
   }
 
-  /** The winks a member received since `since`, newest first, not from `excludeIds`. */
-  winksReceived(recipientId: string, since: Date, excludeIds: string[], take: number) {
-    return this.prisma.cruisingWink.findMany({
-      where: { recipientId, createdAt: { gt: since }, senderId: { notIn: excludeIds } },
-      orderBy: { createdAt: 'desc' },
-      take,
-      select: { senderId: true, createdAt: true, sender: { select: personSelect } },
+  /**
+   * The latest wink from each member who winked at a member since `since`, newest first, not from
+   * `excludeIds`: one row per sender, so a sender who winks a lot never crowds out the others.
+   */
+  async winksReceived(recipientId: string, since: Date, excludeIds: string[], take: number) {
+    // DISTINCT ON in the database: Prisma's `distinct` reads every row and cuts in memory.
+    const latest = await this.prisma.$queryRaw<{ senderId: string; createdAt: Date }[]>`
+      SELECT latest.sender_id AS "senderId", latest.created_at AS "createdAt"
+      FROM (
+        SELECT DISTINCT ON (wink.sender_id) wink.sender_id, wink.created_at
+        FROM cruising_winks AS wink
+        WHERE wink.recipient_id = ${recipientId}::uuid AND wink.created_at > ${since}
+          AND NOT (wink.sender_id = ANY(${excludeIds}::uuid[]))
+        ORDER BY wink.sender_id, wink.created_at DESC
+      ) AS latest
+      ORDER BY latest.created_at DESC, latest.sender_id ASC
+      LIMIT ${take}`;
+    const senders = await this.prisma.user.findMany({
+      where: { id: { in: latest.map((row) => row.senderId) } },
+      select: { id: true, ...personSelect },
+    });
+    const byId = new Map(senders.map((sender) => [sender.id, sender]));
+    return latest.flatMap((row) => {
+      const sender = byId.get(row.senderId);
+      return sender ? [{ ...row, sender }] : [];
     });
   }
 

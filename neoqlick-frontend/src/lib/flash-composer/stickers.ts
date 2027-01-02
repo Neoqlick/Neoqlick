@@ -93,9 +93,9 @@ export function stickerPlace(
 ): Pick<Placement, 'x' | 'y'> {
   if (kind === 'mention') {
     const mentions = elements.filter((element) => element.kind === 'mention').length;
-    return { x: 0.5, y: 0.2 + (mentions % MAX_MENTIONS) * 0.06 };
+    return { x: 0.5, y: 0.25 + (mentions % MAX_MENTIONS) * 0.07 };
   }
-  return { x: 0.5, y: 0.34 + (askingCount(elements) % MAX_INTERACTIVE) * 0.16 };
+  return { x: 0.5, y: 0.38 + (askingCount(elements) % MAX_INTERACTIVE) * 0.16 };
 }
 
 /** A UUID for a sticker: the API takes only a real one. */
