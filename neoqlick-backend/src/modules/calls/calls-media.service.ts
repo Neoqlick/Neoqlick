@@ -145,7 +145,7 @@ export class CallsMedia {
     await this.releaseSeats(room, now);
   }
 
-  private async releaseSeats(room: string, now: Date): Promise<void> {
+  async releaseSeats(room: string, now: Date): Promise<void> {
     try {
       await this.capacity.releaseRoom(room, now);
     } catch (error) {
@@ -165,9 +165,27 @@ export class CallsMedia {
   /**
    * A running call keeps both seats, of a person who left for a moment too, however long it lasts.
    * Only the database is asked, so it also holds while the SFU does not answer.
+   *
+   * After an outage longer than the seats, their rows may be gone: they are taken again, and
+   * confirmed for whoever is in the room. With the budget full the two go on and the next round
+   * asks again. True when seats were taken: the caller then checks that the call still runs.
    */
-  async renewSeats(call: CallMedia, now: Date): Promise<void> {
-    await this.capacity.renew(roomOf(call.id), this.identitiesOf(call), seatUntil(now));
+  async renewSeats(call: CallMedia, now: Date): Promise<boolean> {
+    const room = roomOf(call.id);
+    const until = seatUntil(now);
+    const without = await this.capacity.renew(room, this.identitiesOf(call), until);
+    if (without.length === 0) return false;
+    // Asked first: if the SFU does not answer nothing is taken, and the next round does it whole.
+    const present = await this.participants(call);
+    if (!(await this.capacity.reserveAll(room, without, 'CALL', now, { expiresAt: until }))) {
+      return false;
+    }
+    for (const identity of without) {
+      if (present.includes(identity)) {
+        await this.capacity.confirmJoined(room, identity, until, now);
+      }
+    }
+    return true;
   }
 
   /** The join is confirmed: the seat is the person's while the call runs. */

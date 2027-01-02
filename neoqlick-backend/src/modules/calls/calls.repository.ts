@@ -402,13 +402,18 @@ export class CallsRepository {
   /** Deletes up to `limit` rows past their retention; the number deleted (the cleanup loops until 0). */
   async deleteExpired(now: Date, limit: number): Promise<number> {
     const ids = await this.prisma.adultCall.findMany({
-      where: { expiresAt: { lte: now } },
+      // A call has no longest length: one still running goes once it ends.
+      where: { expiresAt: { lte: now }, state: { not: 'ACTIVE' } },
       select: { id: true },
       take: limit,
     });
     if (ids.length === 0) return 0;
     const result = await this.prisma.adultCall.deleteMany({
-      where: { id: { in: ids.map((row) => row.id) }, expiresAt: { lte: now } },
+      where: {
+        id: { in: ids.map((row) => row.id) },
+        expiresAt: { lte: now },
+        state: { not: 'ACTIVE' },
+      },
     });
     return result.count;
   }

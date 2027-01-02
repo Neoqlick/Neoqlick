@@ -262,7 +262,13 @@ describe('video call data (e2e)', () => {
         if (reason) {
           await prisma.adultCall.update({
             where: { id: row.id },
-            data: { state: 'ENDED', endReason: reason, endedBy: 'SYSTEM', endedAt: createdAt },
+            data: {
+              state: 'ENDED',
+              endReason: reason,
+              endedBy: 'SYSTEM',
+              endedAt: createdAt,
+              answeredAt: reason === 'HANGUP' ? createdAt : null,
+            },
           });
         }
       };
@@ -275,7 +281,7 @@ describe('video call data (e2e)', () => {
       await mk(c, 600);
       const counts = await repo.transaction((db) => repo.countsFor(db, a, b, NOW));
       expect(counts).toEqual({
-        unansweredHourToCallee: 4,
+        unansweredHourToCallee: 3,
       });
     });
 
@@ -365,7 +371,21 @@ describe('video call data (e2e)', () => {
       expect((await repo.ringOverBefore(NOW, 1000)).map((row) => row.id)).not.toContain(
         ringingRow.id,
       );
-      expect((await repo.activeCalls(1000)).map((row) => row.id)).toContain(running.id);
+      const active = (await repo.activeCalls(1000)).map((row) => row.id);
+      expect(active).toContain(running.id);
+      // The pages follow one another with no call missed or repeated.
+      const paged: string[] = [];
+      for (;;) {
+        const page = await repo.activeCalls(1, paged.at(-1));
+        if (page.length === 0) break;
+        paged.push(page[0]!.id);
+      }
+      expect(paged).toEqual(active);
+      // A call still running outlives its 30 days; it goes once it ends.
+      const past = new Date(NOW.getTime() + 1);
+      await prisma.adultCall.update({ where: { id: running.id }, data: { expiresAt: past } });
+      await repo.deleteExpired(past, 1000);
+      expect(await prisma.adultCall.count({ where: { id: running.id } })).toBe(1);
     });
   });
 

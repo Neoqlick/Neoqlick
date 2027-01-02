@@ -318,7 +318,12 @@ describe('video calls (e2e)', () => {
     rooms.removeParticipant.mockResolvedValue(undefined);
     rooms.listRooms.mockResolvedValue([]);
     rooms.listParticipants.mockResolvedValue([]);
-    // The budget is global: the calls of the tests before this one must not hold seats.
+    // The budget is global: the calls of the tests before this one must not hold seats, nor take
+    // them again in a sweep, as a running call does.
+    await prisma.adultCall.updateMany({
+      where: { state: 'ACTIVE' },
+      data: { state: 'ENDED', endReason: 'HANGUP', endedBy: 'CALLER', endedAt: new Date() },
+    });
     await prisma.sfuSeat.deleteMany({ where: { room: { startsWith: 'ac_' } } });
   });
 
@@ -418,6 +423,18 @@ describe('video calls (e2e)', () => {
         await post(a, `/calls/${next.body.id}/cancel`).expect(204);
       }
       await startSwipe(a, matchId).expect(429);
+    });
+
+    it('counts the calls that never rang too, so the wait does not tell that calls are off', async () => {
+      const t = await ringing({ calleeCallsOn: false });
+      await post(t.a, `/calls/${t.id}/cancel`).expect(204);
+      for (let i = 0; i < 2; i += 1) {
+        const next = await startSwipe(t.a, t.matchId).expect(201);
+        await post(t.a, `/calls/${next.body.id}/cancel`).expect(204);
+      }
+      await calls.flush();
+      expect(await prisma.adultCall.count({ where: { calleeId: t.b.id, notRung: true } })).toBe(3);
+      await startSwipe(t.a, t.matchId).expect(429);
     });
   });
 
@@ -623,7 +640,7 @@ describe('video calls (e2e)', () => {
       }
     });
 
-    it('a call has no longest length, and the sweep ends a lost room', async () => {
+    it('ends a call whose room is lost, on the sweep after a minute', async () => {
       const lost = await active();
       rooms.listRooms.mockResolvedValue([]);
       const t0 = new Date(Date.now() + 60 * SECOND);
@@ -1761,6 +1778,24 @@ describe('video calls (e2e)', () => {
       for (const seat of await seats(t.id)) {
         expect(seat.releasedAt).toBeNull();
         expect(seat.expiresAt).toEqual(hours(8));
+      }
+    });
+
+    it('takes the seats again when an outage outlived them, joined only for who is in the room', async () => {
+      const t = await active();
+      const mine = claims(
+        (await post(t.a, `/calls/${t.id}/token`).expect(200)).body.media.token,
+      ).sub;
+      await prisma.sfuSeat.deleteMany({ where: { room: roomOf(t.id) } });
+      rooms.listParticipants.mockResolvedValue([{ identity: mine }]);
+      const now = new Date();
+      await calls.sweep(now);
+      const held = await seats(t.id);
+      expect(held).toHaveLength(2);
+      for (const seat of held) {
+        expect(seat.releasedAt).toBeNull();
+        expect(seat.expiresAt).toEqual(new Date(now.getTime() + 2 * 60 * 60 * SECOND));
+        expect(seat.joinedAt !== null).toBe(seat.identity === mine);
       }
     });
 

@@ -970,8 +970,17 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
   async sweep(now = new Date()): Promise<void> {
     try {
       for (const row of await this.repo.ringOverBefore(now, SWEEP_BATCH)) {
-        await this.transition(row.id, { type: 'TIMEOUT' }, null, now);
+        try {
+          await this.transition(row.id, { type: 'TIMEOUT' }, null, now);
+        } catch (error) {
+          this.logger.error(`The ring of ${row.id} was not ended: ${String(error)}`);
+        }
       }
+    } catch (error) {
+      this.logger.error(`Rings not swept: ${String(error)}`);
+    }
+    // On its own: the seats of the running calls depend on it, whatever happens to the rings.
+    try {
       await this.sweepActive(now);
     } catch (error) {
       this.logger.error(`Calls sweep failed: ${String(error)}`);
@@ -988,7 +997,12 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     }
     for (const row of running) {
       try {
-        await this.media.renewSeats(row, now);
+        const taken = await this.media.renewSeats(row, now);
+        // It ended meanwhile: the end writes the row before it releases, so either this sees it or
+        // its own release comes after these seats.
+        if (taken && (await this.repo.find(row.id))?.state !== 'ACTIVE') {
+          await this.media.releaseSeats(roomOf(row.id), now);
+        }
       } catch (error) {
         this.logger.warn(`Seats of ${roomOf(row.id)} not renewed: ${String(error)}`);
       }
