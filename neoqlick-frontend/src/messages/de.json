@@ -520,7 +520,7 @@
       "how3Title": "Sprich oder geh weiter",
       "how3": "Video-, Sprach- und Textchat. Mit „Weiter“ kommst du zu jemand anderem.",
       "safetyTitle": "Deine Sicherheit",
-      "safety1": "Das Video läuft über das Relay von Neoqlick, die andere Person sieht also nie deine Adresse, und wir zeichnen es nicht auf.",
+      "safety1": "Das Video läuft über den Server von Neoqlick, die andere Person sieht also nie deine Adresse, und wir zeichnen es nicht auf.",
       "safety2": "Blockiere, wen du willst, und ihr werdet nie wieder verbunden.",
       "safety3": "Melde alles, was gegen die Regeln verstößt: Das Team prüft es.",
       "safety4": "Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Person, mit der du sprichst, sieht deinen Benutzernamen, es sei denn, du verbirgst ihn.",
@@ -572,7 +572,7 @@
         },
         {
           "q": "Werden die Videoanrufe aufgezeichnet?",
-          "a": "Nein. Das Video läuft über das Relay von Neoqlick, die andere Person sieht also nie deine IP-Adresse, und wir zeichnen es weder auf noch speichern wir es. Jemanden ohne Erlaubnis aufzunehmen verstößt gegen die Regeln."
+          "a": "Nein. Das Video läuft über den Server von Neoqlick, die andere Person sieht also nie deine IP-Adresse, und wir zeichnen es weder auf noch speichern wir es. Jemanden ohne Erlaubnis aufzunehmen verstößt gegen die Regeln."
         },
         {
           "q": "Kann ich auswählen, mit wem ich spreche?",
@@ -778,11 +778,16 @@
       "trackLostVideo": "Deine Kamera hat angehalten. Der Anruf läuft ohne Video weiter.",
       "trackLostAudio": "Dein Mikrofon hat angehalten. Der Anruf läuft ohne Ton weiter.",
       "trackRetry": "Noch einmal versuchen",
-      "videoPaused": "Video pausiert"
+      "videoPaused": "Video pausiert",
+      "groupEnded": "Der Gruppenanruf ist beendet.",
+      "groupConnectionLost": "Die Verbindung zum Gruppenanruf ist abgebrochen.",
+      "mediaBusy": "Der Videochat ist gerade ausgelastet. Versuche es gleich noch einmal.",
+      "upgradeRequired": "Lade die Seite neu, um zu aktualisieren.",
+      "tapToHear": "Tippen zum Hören"
     },
     "rules": {
       "title": "Regeln des Videochats",
-      "updated": "Fassung vom 4. Dezember 2026",
+      "updated": "Fassung vom 2. Januar 2027",
       "intro": "Der Videochat von Neoqlick ist ein Dienst für Erwachsene. Mit dem Eintreten akzeptierst du diese Regeln. Wenn du gegen sie verstößt, sperren wir deinen Zugang. Dieser Text ist eine Übersetzung aus dem Englischen: Wo er abweicht, gilt der englische Text.",
       "sections": [
         {
@@ -803,7 +808,7 @@
         },
         {
           "title": "5. Privatsphäre",
-          "body": "Video und Ton laufen immer verschlüsselt über den Relay-Server von Neoqlick, sodass die andere Person nie deine IP-Adresse sieht, und sie werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Blockierungen und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert. Das optionale Verifizierungsfoto (Ganzkörper, ohne Kleidung) wird so behandelt, wie es in „Sicherheit über die 18+-Apps von Neoqlick hinweg“ erklärt ist.",
+          "body": "Video und Ton laufen über den eigenen Medienserver von Neoqlick, der sie nur weiterleitet. Sie sind zwischen deinem Gerät und diesem Server verschlüsselt, nicht Ende-zu-Ende. Die andere Person sieht nie deine IP-Adresse, und Video und Ton werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Blockierungen und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert. Das optionale Verifizierungsfoto (Ganzkörper, ohne Kleidung) wird so behandelt, wie es in „Sicherheit über die 18+-Apps von Neoqlick hinweg“ erklärt ist.",
           "link": "Meinen Benutzernamen unter Privatsphäre anzeigen oder verbergen"
         },
         {
@@ -1158,7 +1163,7 @@
       "safe": {
         "crumb": "Sicherheit",
         "metaTitle": "Sicherer Zufalls-Videochat: Melden und Blockieren (18+)",
-        "metaDescription": "Sicherheit im Zufalls-Videochat: Melden und Blockieren mit einem Druck, Relay verbirgt deine IP, nichts wird aufgezeichnet, nur Erwachsene.",
+        "metaDescription": "Sicherheit im Zufalls-Videochat: Melden und Blockieren mit einem Druck, ein Server verbirgt deine IP, nichts wird aufgezeichnet, nur Erwachsene.",
         "title": "Ist Zufalls-Videochat sicher? So schützt dich Neoqlick",
         "lead": "Kein Videochat mit Fremden kann versprechen, dass sich nie jemand schlecht benimmt. Was Neoqlick tun kann, und tut: Es macht es leicht, zu gehen, zu melden und zu blockieren, hält deine Adresse und deinen Namen von der anderen Person fern und lässt ein Team prüfen, was gemeldet wird. Hier steht genau, was das bedeutet.",
         "linkTitle": "Sicherheit im Zufalls-Videochat",
@@ -1178,7 +1183,7 @@
           },
           {
             "title": "Deine Adresse und dein Name bleiben privat",
-            "body": "Video und Audio laufen nie direkt zwischen dir und der anderen Person. Sie gehen verschlüsselt über Neoqlicks eigenen Relay-Server, sodass keiner von euch die IP-Adresse des anderen sieht. Anrufe werden nicht aufgezeichnet.\n\nNiemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die andere Person sieht deinen Benutzernamen, es sei denn, du verbirgst ihn, und das Land, aus dem du dich verbindest; das kann niemand verbergen, und es wird nicht gespeichert."
+            "body": "Video und Audio laufen nie direkt zwischen dir und der anderen Person. Sie gehen über Neoqlicks eigenen Server, der sie nur weiterleitet, verschlüsselt zwischen deinem Gerät und diesem Server. Keiner von euch sieht die IP-Adresse des anderen. Anrufe werden nicht aufgezeichnet.\n\nNiemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die andere Person sieht deinen Benutzernamen, es sei denn, du verbirgst ihn, und das Land, aus dem du dich verbindest; das kann niemand verbergen, und es wird nicht gespeichert."
           },
           {
             "title": "Was wir nicht verhindern können, und wie du vorsichtig bleibst",
@@ -1192,7 +1197,7 @@
           },
           {
             "q": "Kann die andere Person herausfinden, wo ich wohne?",
-            "a": "Nein. Sie erhält nie deine IP-Adresse, weil der Anruf über unser Relay läuft, und sieht nur das Land, aus dem du dich verbindest. Erzähl ihr nicht mehr, als sie wissen soll."
+            "a": "Nein. Sie erhält nie deine IP-Adresse, weil der Anruf über unseren Server läuft, und sieht nur das Land, aus dem du dich verbindest. Erzähl ihr nicht mehr, als sie wissen soll."
           },
           {
             "q": "Was, wenn jemand unter 18 zu sein scheint?",

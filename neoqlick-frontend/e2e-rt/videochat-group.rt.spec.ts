@@ -7,17 +7,28 @@ import {
   neoqlickUrl,
   runTag,
 } from '../e2e/helpers';
-import { installProbe, peers, received, signInWithToken, type PeerSummary } from './rt';
+import {
+  connectedPeers,
+  installProbe,
+  peers,
+  received,
+  signInWithToken,
+  tileFrames,
+  type PeerSummary,
+} from './rt';
+
+/** The media server's own UDP and TCP ports in these tests (`.github/scripts/start-livekit.sh`). */
+const MEDIA_PORTS = [7896, 7895];
 
 /*
- * The group call with three real browsers, a fake camera and a real coturn: three mutual contacts
- * join one group (a mesh of browser-to-browser links, all relayed), each one decodes moving video
- * from the other two, and when one leaves the other two go on.
+ * The group call with three real browsers, a fake camera and the real media server: three mutual
+ * contacts join one group, each one sends one picture to the server (not one per person) and plays
+ * the other two from it, and when one leaves the other two go on.
  *
  * Nothing in the product is hooked: the probe of `rt.ts` only reads the peer connections the
- * page makes. On a failure the test prints, per person in the group, the state of every link
- * (connection, ICE, signalling, selected candidate types, decoded frames), and every page's
- * console errors.
+ * page makes and the tiles it shows. On a failure the test prints, per person in the group, the
+ * state of every connection (selected candidate types, remote port, decoded frames), and every
+ * page's console errors.
  */
 test.use({
   launchOptions: {
@@ -103,7 +114,7 @@ async function befriend(
   await leave();
 }
 
-/** The state of every open link of a page, for the message of a failure. */
+/** The state of every open connection of a page, for the message of a failure. */
 async function dump(page: Page): Promise<string> {
   const states = await page.evaluate(() =>
     (window.__rt?.pcs ?? []).map((pc) => ({
@@ -117,47 +128,44 @@ async function dump(page: Page): Promise<string> {
   return JSON.stringify({ links: states, selected: summaries });
 }
 
-/** Every link of the page is connected through the relay and has decoded video. */
-async function expectLinks(page: Page, count: number): Promise<number[]> {
-  await expect
-    .poll(
-      async () => {
-        const all = await peers(page);
-        return all.length === count && all.every((peer) => peer.state === 'connected');
-      },
-      { message: `${count} links connected`, timeout: 60_000 },
-    )
-    .toBe(true);
-  const all = await peers(page);
-  for (const peer of all) {
-    expect(peer.localType).toBe('relay');
-    expect(peer.remoteType).toBe('relay');
-    expect(peer.requestedPolicy).toBe('relay');
+/**
+ * The page is connected to the media server, alone (no link to the other people), with no relay in
+ * the way, and the tiles of `others` people play moving video.
+ */
+async function expectGroupMedia(page: Page, others: number): Promise<number[]> {
+  const connected = (await connectedPeers(page)).filter((peer) => peer.state === 'connected');
+  for (const peer of connected) {
+    expect(MEDIA_PORTS).toContain(peer.remotePort);
+    expect(peer.localType).not.toBe('relay');
+    expect(peer.requestedPolicy).not.toBe('relay');
+    expect(peer.relays).toEqual([]);
   }
-  // Video really decoded from each of them, not only negotiated.
+  // However many people there are, the page sends to one server: its connections do not grow with
+  // the group (the client uses one to send and one to receive at most).
+  expect((await peers(page)).length).toBeLessThanOrEqual(2);
   await expect
-    .poll(async () => (await peers(page)).map((peer) => peer.framesDecoded > 0), {
-      message: 'every link decoded video',
-      timeout: 45_000,
+    .poll(async () => (await tileFrames(page)).filter((frames) => frames > 0).length, {
+      message: `${others} tiles with video`,
+      timeout: 60_000,
     })
-    .toEqual(Array(count).fill(true));
-  return (await peers(page)).map((peer) => peer.framesDecoded);
+    .toBe(others);
+  return tileFrames(page);
 }
 
-/** Every link has decoded more frames than before: the video keeps moving. */
+/** Every tile of the others has played more frames than before: the video keeps moving. */
 async function expectMoving(page: Page, before: number[]) {
   await expect
     .poll(
       async () => {
-        const now = (await peers(page)).map((peer) => peer.framesDecoded);
+        const now = await tileFrames(page);
         return now.length === before.length && now.every((frames, i) => frames > before[i]!);
       },
-      { message: 'every link keeps decoding new frames', timeout: 30_000 },
+      { message: 'every tile keeps playing new frames', timeout: 30_000 },
     )
     .toBe(true);
 }
 
-test('three mutual contacts join a group call, see each other through the relay, and go on when one leaves', async ({
+test('three mutual contacts join a group call, see each other through the media server, and go on when one leaves', async ({
   browser,
   request,
   baseURL,
@@ -198,9 +206,9 @@ test('three mutual contacts join a group call, see each other through the relay,
     for (const page of [pages.ana, pages.ben]) {
       await expect(page.getByText('Llamada de grupo · 2 de 4')).toBeVisible({ timeout: 30_000 });
     }
-    // The first pair connects before the third person comes in.
-    await expectLinks(pages.ana, 1);
-    await expectLinks(pages.ben, 1);
+    // The first pair sees each other before the third person comes in.
+    await expectGroupMedia(pages.ana, 1);
+    await expectGroupMedia(pages.ben, 1);
 
     // Cleo is in the room (searching alone, as nobody else is), and Ana invites her.
     pages.cleo = await person(browser, base, 'cleo', cleo!.token);
@@ -216,19 +224,20 @@ test('three mutual contacts join a group call, see each other through the relay,
     for (const page of Object.values(pages)) {
       await expect(page.getByText('Llamada de grupo · 3 de 4')).toBeVisible({ timeout: 30_000 });
     }
-    // Every person has two links, relayed, with video arriving from both others.
+    // Every person sends to the server once and sees both others.
     const frames: Record<string, number[]> = {};
-    for (const [name, page] of Object.entries(pages)) frames[name] = await expectLinks(page, 2);
+    for (const [name, page] of Object.entries(pages))
+      frames[name] = await expectGroupMedia(page, 2);
     for (const [name, page] of Object.entries(pages)) await expectMoving(page, frames[name]!);
 
-    // Cleo leaves: the other two keep their link and their video.
+    // Cleo leaves: the other two keep their connection and their video.
     await pages.cleo.getByRole('button', { name: 'Salir del grupo' }).click();
     for (const page of [pages.ana, pages.ben]) {
       await expect(page.getByText('Llamada de grupo · 2 de 4')).toBeVisible({ timeout: 30_000 });
       await expect
-        .poll(async () => (await peers(page)).length, { message: 'the left link is closed' })
+        .poll(async () => (await tileFrames(page)).length, { message: "Cleo's tile is gone" })
         .toBe(1);
-      const before = await expectLinks(page, 1);
+      const before = await expectGroupMedia(page, 1);
       await expectMoving(page, before);
     }
   } catch (error) {

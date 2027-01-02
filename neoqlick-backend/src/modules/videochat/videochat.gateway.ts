@@ -83,6 +83,13 @@ export const VIDEOCHAT_WS_PATH = WS_PATHS.videochat;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 /** A socket must authenticate within this time. */
 const AUTH_TIMEOUT_MS = 5_000;
+/**
+ * Past the limit of searches that follow a pairing (`limits.next`, 20 a minute), the old pairing still
+ * ends and the search starts after this wait. Protection against programs: a person who presses Next
+ * fast waits a few seconds at most, and is never left on "searching" with no search.
+ */
+const SEARCH_WAIT_MS = 4_000;
+
 /** New TURN credentials are sent this often (they last 24 to 48 hours). */
 export const ICE_REFRESH_MS = 4 * 60 * 60 * 1000;
 /** Open sockets per IP (several tabs or people behind one router, but not a flood). */
@@ -242,6 +249,10 @@ interface Connection {
   searchingSince?: number;
   /** The last `waiting` this person was told (to send only changes). */
   waitingSent?: string;
+  /** A search waiting a few seconds to start (past the limit of searches that follow a pairing). */
+  searchTimer?: NodeJS.Timeout;
+  /** This person ended a pairing with `leave`: their next `join` counts as a search after it. */
+  leftPairing?: boolean;
   participant?: Participant;
   /** A ticket is being redeemed: no second `auth` is taken meanwhile. */
   authenticating?: boolean;
@@ -435,12 +446,23 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.wss.close();
   }
 
-  /** People waiting and calls going on, for monitoring. */
-  get stats(): { online: number; waiting: number; calls: number } {
+  /** People waiting and calls going on, for monitoring, and what is left on the older relay path. */
+  get stats(): {
+    online: number;
+    waiting: number;
+    calls: number;
+    olderPath: { waiting: number; calls: number; groups: number; turnCredentials: number };
+  } {
     return {
       online: this.byUser.size,
       waiting: this.matchmaker.waitingCount,
       calls: this.matchmaker.callCount,
+      olderPath: {
+        waiting: this.matchmaker.olderWaitingCount,
+        calls: this.matchmaker.olderCallCount,
+        groups: [...this.groups.values()].filter((group) => !group.media).length,
+        turnCredentials: this.turnCredentialsSent,
+      },
     };
   }
 
@@ -548,6 +570,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.stopReissue(connection);
     if (connection.authTimer) clearTimeout(connection.authTimer);
     if (connection.waitTimer) clearTimeout(connection.waitTimer);
+    this.clearSearchTimer(connection);
     if (connection.ring) this.finishRing(connection.ring, 'offline', connection);
     this.endCall(connection);
     this.leaveGroup(connection);
@@ -594,6 +617,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
     if (connection.authTimer) clearTimeout(connection.authTimer);
     if (connection.waitTimer) clearTimeout(connection.waitTimer);
+    this.clearSearchTimer(connection);
     if (connection.resume.timer) clearInterval(connection.resume.timer);
     connection.resume.timer = undefined;
     const timer = setTimeout(() => this.expire(connection), DETACH_MS);
@@ -736,21 +760,29 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
             connection.media = 'sfu';
             me.media = 'sfu';
           }
-          connection.mediaErrorSent = false;
-          this.join(connection);
+          // A search waiting its few seconds is the search: a second one does not jump the queue.
+          if (connection.searchTimer) return;
+          if (connection.leftPairing) {
+            connection.leftPairing = false;
+            this.searchAfterPairing(connection);
+          } else {
+            connection.mediaErrorSent = false;
+            this.join(connection);
+          }
         }
         return;
       case 'next':
-        if (!connection.limits.next.take()) return this.error(connection, 'rate-limited');
         this.endCall(connection);
-        connection.mediaErrorSent = false;
-        this.join(connection);
+        this.searchAfterPairing(connection);
         return;
       case 'media-token':
         if (!connection.limits.media.take()) return this.error(connection, 'rate-limited');
         await this.mediaToken(connection);
         return;
       case 'leave':
+        this.clearSearchTimer(connection);
+        // Leaving a pairing and searching again is a Next by other means: it is counted as one.
+        connection.leftPairing = !!this.matchmaker.partnerOf(connection.id);
         this.endCall(connection);
         this.matchmaker.remove(connection.id);
         connection.searchingSince = undefined;
@@ -926,6 +958,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.statistics.markActive(userId);
     this.send(connection, { type: 'ready', refs: true });
     this.sendOnline(connection);
+    // The ticket this socket came with carried TURN credentials: a page of the older path uses them.
+    if (connection.media !== 'sfu') this.turnCredentialsSent += 1;
     this.startIceRefresh(connection);
   }
 
@@ -937,15 +971,56 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     connection.iceTimer = timer;
   }
 
+  /**
+   * TURN credentials handed to sockets of the older relay path since this process started: the ones
+   * of the ticket each one came with, and the refreshes sent later (a page that announces the media
+   * server has no use for them, and is not counted). The removal of that path waits for it to
+   * stay flat. Only the count is kept, never who.
+   */
+  private turnCredentialsSent = 0;
+
   private sendIce(connection: Connection): void {
     const userId = connection.participant?.userId;
     if (!userId || connection.detached || !this.connections.has(connection.id)) return;
     try {
       const ice = this.videochat.iceConfig(userId);
       this.send(connection, { type: 'ice', ...ice });
+      if (connection.media !== 'sfu') this.turnCredentialsSent += 1;
     } catch (error) {
       this.logger.warn(`Videochat ICE refresh failed: ${String(error)}`);
     }
+  }
+
+  private clearSearchTimer(connection: Connection): void {
+    if (connection.searchTimer) clearTimeout(connection.searchTimer);
+    connection.searchTimer = undefined;
+  }
+
+  /**
+   * A search that follows a pairing the person ended, however they asked for it (`next`, or `leave`
+   * and `join`). Each one takes from the same limiter; past it the search is not refused but starts
+   * after a short wait, so a modified client cannot open a room and show a stranger every few ms.
+   */
+  private searchAfterPairing(connection: Connection): void {
+    connection.leftPairing = false;
+    if (connection.limits.next.take()) {
+      this.clearSearchTimer(connection);
+      connection.mediaErrorSent = false;
+      this.join(connection);
+      return;
+    }
+    if (connection.searchTimer) return;
+    const timer = setTimeout(() => {
+      connection.searchTimer = undefined;
+      if (!this.connections.has(connection.id) || !connection.participant) return;
+      if (this.matchmaker.partnerOf(connection.id) || this.matchmaker.isWaiting(connection.id))
+        return;
+      if (connection.ring || connection.group || connection.detached) return;
+      connection.mediaErrorSent = false;
+      this.join(connection);
+    }, SEARCH_WAIT_MS);
+    timer.unref();
+    connection.searchTimer = timer;
   }
 
   private join(connection: Connection): void {
@@ -1538,6 +1613,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     // The caller leaves whatever they were in; the contact stops searching while it rings.
     this.endCall(connection);
     this.matchmaker.remove(connection.id);
+    this.clearSearchTimer(connection);
     connection.searchingSince = undefined;
     if (connection.waitTimer) clearTimeout(connection.waitTimer);
     const toWasWaiting = this.matchmaker.isWaiting(other.id);
@@ -1625,6 +1701,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** Leaves 1:1 calls, rings and the queue (to start or join a group). */
   private leaveOneToOne(connection: Connection): void {
     if (connection.ring) this.finishRing(connection.ring, 'cancelled', connection);
+    this.clearSearchTimer(connection);
     this.endCall(connection);
     this.matchmaker.remove(connection.id);
     connection.searchingSince = undefined;
@@ -2884,9 +2961,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  /** A person leaves a group's room: removed and their seat released; forced ones are revoked first. */
+  /**
+   * A person leaves a group's room: removed and their seat released; forced ones are revoked first.
+   * A deploy starting does not stop a forced removal (a block, a suspension): the person must not stay
+   * in the room because the revocation was being written. Only their having come back stops it.
+   */
   private removeFromGroupRoom(room: string, userId: string, forced: boolean): void {
-    if (this.shuttingDown) return;
+    if (this.shuttingDown && !forced) return;
     void (async () => {
       if (forced) {
         try {
@@ -2895,12 +2976,12 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
           this.logger.warn(`Revocation in ${room} not written: ${String(error)}`);
         }
       }
-      if (this.shuttingDown) return;
+      if (this.shuttingDown && !forced) return;
       await this.media.leave(
         room,
         userId,
         new Date(),
-        () => this.shuttingDown || this.isMemberOf(room, userId),
+        () => (this.shuttingDown && !forced) || this.isMemberOf(room, userId),
       );
     })().catch((error: unknown) => {
       this.logger.warn(`Member not removed from ${room}: ${String(error)}`);

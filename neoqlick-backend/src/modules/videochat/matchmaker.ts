@@ -218,6 +218,18 @@ export class Matchmaker {
   get callCount(): number {
     return this.pairs.size / 2;
   }
+
+  /** People waiting whose page does not announce the media server (the older relay path). */
+  get olderWaitingCount(): number {
+    return this.queue.filter((participant) => participant.media !== 'sfu').length;
+  }
+
+  /** Calls whose two people are on the older relay path (a pair is on one path only). */
+  get olderCallCount(): number {
+    let people = 0;
+    for (const participant of this.pairs.values()) if (participant.media !== 'sfu') people += 1;
+    return people / 2;
+  }
 }
 
 /** Fixed-window counter: at most `limit` events per `windowMs`. */

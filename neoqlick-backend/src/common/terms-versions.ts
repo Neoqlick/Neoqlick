@@ -5,7 +5,7 @@
  * app's schemas.
  */
 export const SWIPE_TERMS_VERSION = '2026-12-27.1';
-export const VIDEOCHAT_TERMS_VERSION = '2026-12-04.1';
+export const VIDEOCHAT_TERMS_VERSION = '2027-01-02.1';
 
 /**
  * The version of the consent text shown when a verification photo is sent (a full-body photo

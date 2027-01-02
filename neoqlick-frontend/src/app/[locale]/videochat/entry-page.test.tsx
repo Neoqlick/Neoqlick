@@ -13,7 +13,7 @@ import { VIDEOCHAT_TERMS_VERSION } from '@/lib/videochat-terms';
 
 const state = vi.hoisted(() => ({
   profile: null as null | { nickname: string | null; interests: string[] },
-  apiVersion: '2026-12-04.1',
+  apiVersion: '2027-01-02.1',
 }));
 const catalogues = { en, es } as const;
 
@@ -161,7 +161,7 @@ describe.each(['en', 'es'] as const)('the rules (%s)', (locale) => {
     const out = await rules(locale);
     for (const text of SAYS[locale]) expect(out).toMatch(text);
     expect(out.match(/href="\/videochat\/me\/privacy"/g)).toHaveLength(1);
-    expect(out).toContain(locale === 'en' ? '4 December 2026' : '4 de diciembre de 2026');
+    expect(out).toContain(locale === 'en' ? '2 January 2027' : '2 de enero de 2027');
     // What was true for the old members stays said.
     expect(out).toMatch(locale === 'en' ? /stays hidden or shown/ : /sigue oculto o visible/);
   });

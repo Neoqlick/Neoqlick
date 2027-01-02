@@ -253,3 +253,76 @@ describe('what the landing says about the video', () => {
     },
   );
 });
+
+describe('what Videochat says about the server that carries the call', () => {
+  const texts = (value: unknown, path: string): Array<[string, string]> =>
+    typeof value === 'string'
+      ? [[path, value]]
+      : value && typeof value === 'object'
+        ? Object.entries(value).flatMap(([key, inner]) => texts(inner, `${path}.${key}`))
+        : [];
+  const RELAY =
+    /(?<![\p{L}])(relay\p{L}*|relé|relais|retransmi\p{L}*|retransmiss\p{L}*)(?![\p{L}])/iu;
+
+  it.each(LOCALES)('no Videochat text says relay in %s, in any word of the language', (locale) => {
+    const catalogue = {
+      en,
+      es,
+      fr,
+      de,
+      it: itMessages,
+      pt,
+      'pt-br': ptBr,
+    }[locale as 'en']!;
+    const found = texts(catalogue.Videochat, 'Videochat')
+      .filter(([, text]) => RELAY.test(text))
+      .map(([path]) => path);
+    expect(found).toEqual([]);
+  });
+
+  it.each(LOCALES)(
+    'encryption and the IP address are two sentences in the rules and the safety page in %s',
+    (locale) => {
+      const catalogue = {
+        en,
+        es,
+        fr,
+        de,
+        it: itMessages,
+        pt,
+        'pt-br': ptBr,
+      }[locale as 'en']!.Videochat;
+      const joined =
+        /(?:end to end|extremo a extremo|Ende-zu-Ende|bout en bout|capo all’altro|ponta a ponta|that server|ese servidor|diesem Server|ce serveur|il server|esse servidor)[^.]*?(?:,| so | así que| sodass| de sorte que| si bien| così| para que| de modo que)[^.]*(?:IP|indirizzo|adresse|endereço|dirección)/i;
+      for (const body of [
+        catalogue.rules.sections[4]!.body,
+        catalogue.pages.safe.sections[3]!.body,
+      ]) {
+        expect(body.split('\n')[0]!, locale).not.toMatch(joined);
+      }
+    },
+  );
+
+  it.each(LOCALES)('the safety page says the server only forwards, encrypted, in %s', (locale) => {
+    const body = {
+      en,
+      es,
+      fr,
+      de,
+      it: itMessages,
+      pt,
+      'pt-br': ptBr,
+    }[locale as 'en']!.Videochat.pages.safe.sections[3]!.body;
+    const says = {
+      en: /only forwards them, encrypted between your device and that server\. Neither/,
+      es: /que solo los reenvía, cifrados entre tu dispositivo y ese servidor\. Ninguno/,
+      de: /der sie nur weiterleitet, verschlüsselt zwischen deinem Gerät und diesem Server\. Keiner/,
+      fr: /qui ne fait que les transmettre, chiffrés entre ton appareil et ce serveur\. Aucun/,
+      it: /che si limita a inoltrarli, cifrati tra il tuo dispositivo e il server\. Nessuno/,
+      pt: /que apenas os reencaminha, cifrados entre o teu dispositivo e esse servidor\. Nenhum/,
+      'pt-br':
+        /que apenas os encaminha, criptografados entre seu dispositivo e esse servidor\. Nenhum/,
+    }[locale as 'en'];
+    expect(body).toMatch(says);
+  });
+});

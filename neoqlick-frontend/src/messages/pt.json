@@ -520,7 +520,7 @@
       "how3Title": "Fala ou passa à frente",
       "how3": "Vídeo, voz e chat de texto. «Seguinte» leva-te a outra pessoa.",
       "safetyTitle": "A tua segurança",
-      "safety1": "O vídeo passa pela retransmissão da Neoqlick, por isso a outra pessoa nunca vê o teu endereço, e não o gravamos.",
+      "safety1": "O vídeo passa pelo servidor da Neoqlick, por isso a outra pessoa nunca vê o teu endereço, e não o gravamos.",
       "safety2": "Bloqueia quem quiseres e nunca mais serão ligados.",
       "safety3": "Denuncia tudo o que viole as regras: a equipa analisa.",
       "safety4": "Ninguém vê o teu nome verdadeiro nem o teu e-mail. A pessoa com quem falas vê o teu nome de utilizador, a menos que o escondas.",
@@ -572,7 +572,7 @@
         },
         {
           "q": "As videochamadas são gravadas?",
-          "a": "Não. O vídeo passa pela retransmissão da Neoqlick, por isso a outra pessoa nunca vê o teu endereço IP, e nós não o gravamos nem guardamos. Gravar alguém sem a sua permissão vai contra as regras."
+          "a": "Não. O vídeo passa pelo servidor da Neoqlick, por isso a outra pessoa nunca vê o teu endereço IP, e nós não o gravamos nem guardamos. Gravar alguém sem a sua permissão vai contra as regras."
         },
         {
           "q": "Posso escolher com quem falo?",
@@ -778,11 +778,16 @@
       "trackLostVideo": "A tua câmara parou. A chamada continua sem vídeo.",
       "trackLostAudio": "O teu microfone parou. A chamada continua sem som.",
       "trackRetry": "Tentar de novo",
-      "videoPaused": "Vídeo em pausa"
+      "videoPaused": "Vídeo em pausa",
+      "groupEnded": "A chamada de grupo terminou.",
+      "groupConnectionLost": "Perdeu-se a ligação à chamada de grupo.",
+      "mediaBusy": "O videochat está muito ocupado neste momento. Tenta de novo daqui a pouco.",
+      "upgradeRequired": "Recarrega a página para atualizar.",
+      "tapToHear": "Toca para ouvir"
     },
     "rules": {
       "title": "Regras do videochat",
-      "updated": "Versão de 4 de dezembro de 2026",
+      "updated": "Versão de 2 de janeiro de 2027",
       "intro": "O videochat da Neoqlick é um serviço para adultos. Ao entrares, aceitas estas regras. Se as violares, suspendemos o teu acesso. Este texto é uma tradução do inglês: onde diferir, prevalece o texto em inglês.",
       "sections": [
         {
@@ -803,7 +808,7 @@
         },
         {
           "title": "5. Privacidade",
-          "body": "O vídeo e o áudio passam sempre pelo servidor de retransmissão da Neoqlick, cifrados, para que a outra pessoa nunca veja o teu endereço IP, e nunca são gravados. Ninguém vê o teu nome verdadeiro nem o teu e-mail. As pessoas com quem falas, que não conheces, e os teus contactos veem o teu nome de utilizador, o mesmo que tens no Cruising e no Swipe, por isso podem procurar-te lá. Podes escondê-lo quando quiseres em Privacidade, dentro de O meu perfil: conta a partir da próxima vez que entrares na sala. Se já tinhas entrado antes desta versão das regras, o teu nome de utilizador continua escondido ou visível como o tinhas. Veem também o teu género, o teu idioma e os teus interesses se os indicares, e o teu selo de Verificado. Guardamos a tua conta, quando confirmaste a tua idade e aceitaste estas regras, os teus bloqueios e as denúncias, que incluem as últimas mensagens de texto dessa chamada. A tua data de nascimento não é guardada: na tua conta fica apenas o ano. As pessoas com quem falas veem o país a partir do qual te ligas, deduzido da tua ligação e não guardado. A foto de verificação opcional (de corpo inteiro, sem roupa) é tratada como se explica em «Segurança entre as apps 18+ da Neoqlick».",
+          "body": "O vídeo e o áudio passam pelo servidor de multimédia próprio da Neoqlick, que apenas os reencaminha. Vão cifrados entre o teu dispositivo e esse servidor, não de ponta a ponta. A outra pessoa nunca vê o teu endereço IP, e o vídeo e o áudio nunca são gravados. Ninguém vê o teu nome verdadeiro nem o teu e-mail. As pessoas com quem falas, que não conheces, e os teus contactos veem o teu nome de utilizador, o mesmo que tens no Cruising e no Swipe, por isso podem procurar-te lá. Podes escondê-lo quando quiseres em Privacidade, dentro de O meu perfil: conta a partir da próxima vez que entrares na sala. Se já tinhas entrado antes desta versão das regras, o teu nome de utilizador continua escondido ou visível como o tinhas. Veem também o teu género, o teu idioma e os teus interesses se os indicares, e o teu selo de Verificado. Guardamos a tua conta, quando confirmaste a tua idade e aceitaste estas regras, os teus bloqueios e as denúncias, que incluem as últimas mensagens de texto dessa chamada. A tua data de nascimento não é guardada: na tua conta fica apenas o ano. As pessoas com quem falas veem o país a partir do qual te ligas, deduzido da tua ligação e não guardado. A foto de verificação opcional (de corpo inteiro, sem roupa) é tratada como se explica em «Segurança entre as apps 18+ da Neoqlick».",
           "link": "Mostrar ou esconder o meu nome de utilizador em Privacidade"
         },
         {
@@ -1158,7 +1163,7 @@
       "safe": {
         "crumb": "Segurança",
         "metaTitle": "Videochat aleatório seguro: denunciar e bloquear (18+)",
-        "metaDescription": "Segurança no videochat aleatório: denuncia e bloqueia com um toque, ligação por retransmissão que esconde o teu IP, nada é gravado, só adultos.",
+        "metaDescription": "Segurança no videochat aleatório: denuncia e bloqueia com um toque, ligação pelo nosso servidor que esconde o teu IP, nada é gravado, só adultos.",
         "title": "O videochat aleatório é seguro? Como a Neoqlick te protege",
         "lead": "Nenhum videochat com desconhecidos pode prometer que ninguém se vai portar mal. O que a Neoqlick pode fazer, e faz, é tornar fácil sair, denunciar e bloquear, manter a tua morada e o teu nome longe da outra pessoa e pôr uma equipa a analisar o que é denunciado. Eis o que isso quer dizer ao certo.",
         "linkTitle": "Segurança no videochat aleatório",
@@ -1178,7 +1183,7 @@
           },
           {
             "title": "A tua morada e o teu nome continuam privados",
-            "body": "O vídeo e o áudio nunca viajam diretamente entre ti e a outra pessoa. Passam pelo servidor de retransmissão da própria Neoqlick, cifrados, de modo que nenhum dos dois vê o endereço IP do outro. As chamadas não são gravadas.\n\nNinguém vê o teu nome verdadeiro nem o teu e-mail. A outra pessoa vê o teu nome de utilizador, a menos que o escondas, e o país a partir do qual te ligas, que ninguém pode esconder e que não é guardado."
+            "body": "O vídeo e o áudio nunca viajam diretamente entre ti e a outra pessoa. Passam pelo servidor da própria Neoqlick, que apenas os reencaminha, cifrados entre o teu dispositivo e esse servidor. Nenhum dos dois vê o endereço IP do outro. As chamadas não são gravadas.\n\nNinguém vê o teu nome verdadeiro nem o teu e-mail. A outra pessoa vê o teu nome de utilizador, a menos que o escondas, e o país a partir do qual te ligas, que ninguém pode esconder e que não é guardado."
           },
           {
             "title": "O que não podemos impedir e como ter cuidado",
@@ -1192,7 +1197,7 @@
           },
           {
             "q": "A outra pessoa pode descobrir onde moro?",
-            "a": "Não. Nunca recebe o teu endereço IP, porque a chamada passa pela nossa retransmissão, e só vê o país a partir do qual te ligas. Não lhe digas mais do que queres que saiba."
+            "a": "Não. Nunca recebe o teu endereço IP, porque a chamada passa pelo nosso servidor, e só vê o país a partir do qual te ligas. Não lhe digas mais do que queres que saiba."
           },
           {
             "q": "E se alguém parecer ter menos de 18 anos?",

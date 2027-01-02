@@ -138,6 +138,8 @@ const ALLOWED = new Set<string>([
   // A place's map: nine square tiles, a block inside the page.
   'components/swipe/PlaceMap.module.css | .frame | width: min(100%, 24rem)',
   'components/videochat/VideochatRoom.module.css | .statusHint | 26rem',
+  // "Tap to hear" sideways: as wide as the round buttons of its column, its words wrap.
+  'components/videochat/VideochatRoom.module.css | .immersive .controls .hear | 3.5rem',
   // Dialogs, drawers and cards that hold one task.
   'components/app/app.module.css | .replyPicker | 22rem',
   'components/layout/AppMenu.module.css | .drawer | 100vw',

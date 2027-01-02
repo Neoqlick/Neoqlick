@@ -520,7 +520,7 @@
       "how3Title": "Parle ou passe",
       "how3": "Vidéo, voix et chat écrit. « Suivant » te mène vers quelqu’un d’autre.",
       "safetyTitle": "Ta sécurité",
-      "safety1": "La vidéo passe par le relais de Neoqlick, donc l’autre personne ne voit jamais ton adresse, et nous ne l’enregistrons pas.",
+      "safety1": "La vidéo passe par le serveur de Neoqlick, donc l’autre personne ne voit jamais ton adresse, et nous ne l’enregistrons pas.",
       "safety2": "Bloque qui tu veux et tu ne seras plus jamais mis en relation avec cette personne.",
       "safety3": "Signale tout ce qui enfreint les règles : l’équipe l’examine.",
       "safety4": "Personne ne voit ton vrai nom ni ton e-mail. La personne à qui tu parles voit ton nom d’utilisateur, sauf si tu le masques.",
@@ -572,7 +572,7 @@
         },
         {
           "q": "Les appels vidéo sont-ils enregistrés ?",
-          "a": "Non. La vidéo passe par le relais de Neoqlick, donc l’autre personne ne voit jamais ton adresse IP, et nous ne l’enregistrons ni ne la conservons. Enregistrer quelqu’un sans son accord est contraire aux règles."
+          "a": "Non. La vidéo passe par le serveur de Neoqlick, donc l’autre personne ne voit jamais ton adresse IP, et nous ne l’enregistrons ni ne la conservons. Enregistrer quelqu’un sans son accord est contraire aux règles."
         },
         {
           "q": "Puis-je choisir avec qui je parle ?",
@@ -778,11 +778,16 @@
       "trackLostVideo": "Ta caméra s’est arrêtée. L’appel continue sans vidéo.",
       "trackLostAudio": "Ton micro s’est arrêté. L’appel continue sans son.",
       "trackRetry": "Réessayer",
-      "videoPaused": "Vidéo en pause"
+      "videoPaused": "Vidéo en pause",
+      "groupEnded": "L’appel de groupe est terminé.",
+      "groupConnectionLost": "La connexion à l’appel de groupe a été perdue.",
+      "mediaBusy": "Le chat vidéo est très sollicité en ce moment. Réessaie dans un instant.",
+      "upgradeRequired": "Recharge la page pour mettre à jour.",
+      "tapToHear": "Touche pour entendre"
     },
     "rules": {
       "title": "Règles du chat vidéo",
-      "updated": "Version du 4 décembre 2026",
+      "updated": "Version du 2 janvier 2027",
       "intro": "Le chat vidéo de Neoqlick est un service pour adultes. En entrant, tu acceptes ces règles. Si tu les enfreins, nous suspendons ton accès. Ce texte est une traduction de l’anglais : en cas de différence, le texte anglais fait foi.",
       "sections": [
         {
@@ -803,7 +808,7 @@
         },
         {
           "title": "5. Confidentialité",
-          "body": "La vidéo et le son passent toujours par le serveur relais de Neoqlick, chiffrés, de sorte que l’autre personne ne voit jamais ton adresse IP, et ils ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé. La photo de vérification facultative (en pied, sans vêtements) est traitée comme expliqué dans « Sécurité entre les applications 18+ de Neoqlick ».",
+          "body": "La vidéo et le son passent par le serveur média propre à Neoqlick, qui ne fait que les transmettre. Ils sont chiffrés entre ton appareil et ce serveur, pas de bout en bout. L’autre personne ne voit jamais ton adresse IP, et la vidéo et le son ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé. La photo de vérification facultative (en pied, sans vêtements) est traitée comme expliqué dans « Sécurité entre les applications 18+ de Neoqlick ».",
           "link": "Afficher ou masquer mon nom d’utilisateur dans Confidentialité"
         },
         {
@@ -1158,7 +1163,7 @@
       "safe": {
         "crumb": "Sécurité",
         "metaTitle": "Chat vidéo aléatoire sûr : signaler, bloquer (18+)",
-        "metaDescription": "La sécurité du chat vidéo aléatoire : signaler et bloquer en un appui, connexion relayée qui masque ton IP, rien n’est enregistré, adultes uniquement.",
+        "metaDescription": "La sécurité du chat vidéo aléatoire : signaler et bloquer en un appui, connexion via notre serveur, IP masquée, rien n’est enregistré, adultes uniquement.",
         "title": "Le chat vidéo aléatoire est-il sûr ? Comment Neoqlick te protège",
         "lead": "Aucun chat vidéo avec des inconnus ne peut promettre que personne ne se comportera mal. Ce que Neoqlick peut faire, et fait, c’est rendre facile de partir, de signaler et de bloquer, garder ton adresse et ton nom loin de l’autre personne, et faire examiner ce qui est signalé par une équipe. Voici ce que cela veut dire précisément.",
         "linkTitle": "Sécurité du chat vidéo aléatoire",
@@ -1178,7 +1183,7 @@
           },
           {
             "title": "Ton adresse et ton nom restent privés",
-            "body": "La vidéo et l’audio ne passent jamais directement entre toi et l’autre personne. Ils transitent par le serveur relais propre à Neoqlick, chiffrés, si bien qu’aucun de vous ne voit l’adresse IP de l’autre. Les appels ne sont pas enregistrés.\n\nPersonne ne voit ton vrai nom ni ton e-mail. L’autre personne voit ton nom d’utilisateur, sauf si tu le masques, et le pays depuis lequel tu te connectes, que personne ne peut masquer et qui n’est pas conservé."
+            "body": "La vidéo et l’audio ne passent jamais directement entre toi et l’autre personne. Ils transitent par le serveur propre à Neoqlick, qui ne fait que les transmettre, chiffrés entre ton appareil et ce serveur. Aucun de vous ne voit l’adresse IP de l’autre. Les appels ne sont pas enregistrés.\n\nPersonne ne voit ton vrai nom ni ton e-mail. L’autre personne voit ton nom d’utilisateur, sauf si tu le masques, et le pays depuis lequel tu te connectes, que personne ne peut masquer et qui n’est pas conservé."
           },
           {
             "title": "Ce que nous ne pouvons pas empêcher, et comment rester prudent",
@@ -1192,7 +1197,7 @@
           },
           {
             "q": "L’autre personne peut-elle savoir où j’habite ?",
-            "a": "Non. Elle ne reçoit jamais ton adresse IP, car l’appel passe par notre relais, et elle voit seulement le pays depuis lequel tu te connectes. Ne lui en dis pas plus que ce que tu veux qu’elle sache."
+            "a": "Non. Elle ne reçoit jamais ton adresse IP, car l’appel passe par notre serveur, et elle voit seulement le pays depuis lequel tu te connectes. Ne lui en dis pas plus que ce que tu veux qu’elle sache."
           },
           {
             "q": "Et si quelqu’un a l’air d’avoir moins de 18 ans ?",
@@ -4648,7 +4653,7 @@
       "cameraOff": "Éteindre la caméra",
       "cameraOn": "Allumer la caméra",
       "hangUp": "Raccrocher",
-      "tapToHear": "Touchez pour entendre",
+      "tapToHear": "Touche pour entendre",
       "micBlocked": "Autorisez le micro pour appeler.",
       "retry": "Réessayer",
       "noCamera": "Pas de caméra : on vous entend, on ne vous voit pas.",
