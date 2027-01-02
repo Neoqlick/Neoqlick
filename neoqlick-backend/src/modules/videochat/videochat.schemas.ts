@@ -375,12 +375,12 @@ export type ServerMessage =
       resume?: string;
       media?: MediaAccess;
     }
-  /** Who is in the group, by SFU identity, so that tiles are mapped to members. */
   /**
    * After a resume: who is in the group now, as `group` lists them (the others, with their profile);
    * followed by a `group-state` with the identities.
    */
   | { type: 'group-roster'; groupId: string; self: string; members: GroupMember[] }
+  /** Who is in the group, by SFU identity, so that tiles are mapped to members. */
   | { type: 'group-state'; members: Array<{ member: string; identity: string }> }
   /** The group's media was lost with an API restart: it is over. */
   | { type: 'group-ended' }

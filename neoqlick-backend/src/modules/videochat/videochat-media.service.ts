@@ -132,10 +132,21 @@ export class VideochatMedia {
     return this.ownDeletes.has(room);
   }
 
-  /** One person leaves a room that goes on: removed, and their seat released. Never throws. */
-  async leave(room: string, userId: string, now = new Date()): Promise<void> {
+  /**
+   * One person leaves a room that goes on: removed, and their seat released. `back` says whether
+   * the account is in the room again (asked before each step: a slow removal must not throw out
+   * somebody who came back, nor free the seat they hold).
+   */
+  async leave(
+    room: string,
+    userId: string,
+    now = new Date(),
+    back: () => boolean = () => false,
+  ): Promise<void> {
     const identity = this.identityOf(room, userId);
+    if (back()) return;
     await this.rooms.removeParticipant(room, identity, now);
+    if (back()) return;
     try {
       await this.capacity.release(room, identity, now);
     } catch (error) {

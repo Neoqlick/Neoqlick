@@ -89,7 +89,9 @@ function makeMedia() {
     })),
     close: vi.fn(async (_room: string) => undefined),
     wasOwnDelete: vi.fn((_room: string) => false),
-    leave: vi.fn(async (_room: string, _userId: string) => undefined),
+    leave: vi.fn(
+      async (_room: string, _userId: string, _now?: Date, _back?: () => boolean) => undefined,
+    ),
     giveBack: vi.fn(async (_room: string, _userId: string) => undefined),
     releaseSeats: vi.fn(async (_room: string) => undefined),
     revoke: vi.fn(async (_room: string, _userId: string) => undefined),
@@ -1030,7 +1032,12 @@ describe('group calls on the SFU', () => {
     await flush();
     await b.send({ type: 'group-leave' });
     await flush();
-    expect(f.media.leave).toHaveBeenCalledWith(`vg_${groupId}`, B);
+    expect(f.media.leave).toHaveBeenCalledWith(
+      `vg_${groupId}`,
+      B,
+      expect.any(Date),
+      expect.any(Function),
+    );
     expect(f.media.revoke).not.toHaveBeenCalled();
     expect(a.last('group-state')).toMatchObject({ members: [{ member: a.connection.id }] });
     expect(f.media.close).not.toHaveBeenCalled();
@@ -1059,7 +1066,12 @@ describe('group calls on the SFU', () => {
     f.service.suspensions.next(B);
     await flush();
     expect(f.media.revoke).toHaveBeenCalledWith(`vg_${groupId}`, B);
-    expect(f.media.leave).toHaveBeenCalledWith(`vg_${groupId}`, B);
+    expect(f.media.leave).toHaveBeenCalledWith(
+      `vg_${groupId}`,
+      B,
+      expect.any(Date),
+      expect.any(Function),
+    );
   });
 
   it('a deploy does not remove a member or delete the room', async () => {
@@ -1541,5 +1553,35 @@ describe('after a review: decisions are not taken on what was read before an awa
     await a.send({ type: 'leave' });
     await flush();
     expect(f.media.close).toHaveBeenCalled();
+  });
+
+  it('a timer that rejects is logged and never left unhandled', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const f = setup();
+    await f.pair(A, B);
+    f.media.participants.mockResolvedValue([]);
+    vi.spyOn(f.gateway as unknown as { endPairBoth(): void }, 'endPairBoth').mockImplementation(
+      () => {
+        throw new Error('boom');
+      },
+    );
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Media work failed'));
+    warn.mockRestore();
+  });
+
+  it('a slow removal does not throw out, nor free the seat of, somebody who is back', async () => {
+    const { f, a, b, c, groupId, room } = await trio();
+    await b.send({ type: 'group-leave' });
+    await flush();
+    const back = f.media.leave.mock.calls.at(-1)?.[3] as () => boolean;
+    expect(back()).toBe(false);
+    await c.send({ type: 'group-invite', contactId: B });
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    expect(back()).toBe(true);
+    void a;
+    void room;
   });
 });

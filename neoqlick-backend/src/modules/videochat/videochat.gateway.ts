@@ -374,7 +374,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (this.config.nodeEnv !== 'test') {
       this.peakChecker = setInterval(() => this.checkPeak(), PEAK_EVERY_MS);
       this.peakChecker.unref();
-      this.mediaReconciler = setInterval(() => void this.reconcileMedia(), MEDIA_RECONCILE_MS);
+      this.mediaReconciler = setInterval(
+        () => this.later(this.reconcileMedia()),
+        MEDIA_RECONCILE_MS,
+      );
       this.mediaReconciler.unref();
     }
     if (this.mediaService) {
@@ -1850,9 +1853,11 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       // The seat and the token first, then everything is looked at again (see `joinGroupRoom`).
       if (connection.answering) return;
       connection.answering = true;
-      void this.joinGroupRoom(connection, group, invite).finally(() => {
-        connection.answering = false;
-      });
+      this.later(
+        this.joinGroupRoom(connection, group, invite).finally(() => {
+          connection.answering = false;
+        }),
+      );
       return;
     }
     this.commitGroupJoin(connection, group, invite);
@@ -2496,7 +2501,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     });
     this.startReissue(initiator);
     this.startReissue(other);
-    const timer = setTimeout(() => void this.joinWindow(call), PAIR_JOIN_MS);
+    const timer = setTimeout(() => this.later(this.joinWindow(call)), PAIR_JOIN_MS);
     timer.unref();
     state.joinTimer = timer;
   }
@@ -2640,7 +2645,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     });
     if (decision === 'end') this.endPairBoth(call);
     else if (decision === 'ask-again') {
-      const timer = setTimeout(() => void this.joinWindow(call, checks + 1), DROP_MS);
+      const timer = setTimeout(() => this.later(this.joinWindow(call, checks + 1)), DROP_MS);
       timer.unref();
       state.joinTimer = timer;
     } else if (typeof present === 'number' && present >= PAIR_MAX_PEOPLE) {
@@ -2653,7 +2658,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   private armDrop(call: CallLog, identity: string, checks = 1): void {
     const state = call.media as PairMedia;
     if (state.drops.has(identity)) return;
-    const timer = setTimeout(() => void this.checkDrop(call, identity), DROP_MS);
+    const timer = setTimeout(() => this.later(this.checkDrop(call, identity)), DROP_MS);
     timer.unref();
     state.drops.set(identity, { timer, checks });
   }
@@ -2835,9 +2840,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   ): Promise<void> {
     const me = connection.participant as Participant;
     const room = (group.media as GroupMedia).room;
-    const giveBack = () => {
-      if (!this.shuttingDown) this.later(this.media.giveBack(room, me.userId));
-    };
+    const giveBack = () => this.giveBackIfGone(room, me.userId);
     let access: MediaAccess;
     try {
       if (!(await this.media.reserve(room, [me.userId]))) {
@@ -2892,7 +2895,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
           this.logger.warn(`Revocation in ${room} not written: ${String(error)}`);
         }
       }
-      await this.media.leave(room, userId);
+      if (this.shuttingDown) return;
+      await this.media.leave(
+        room,
+        userId,
+        new Date(),
+        () => this.shuttingDown || this.isMemberOf(room, userId),
+      );
     })().catch((error: unknown) => {
       this.logger.warn(`Member not removed from ${room}: ${String(error)}`);
     });
