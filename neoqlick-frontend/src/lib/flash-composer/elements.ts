@@ -1,4 +1,11 @@
-import { MAX_ELEMENTS, MAX_TEXT_BOXES, SCALE_MAX, SCALE_MIN } from './limits';
+import {
+  MAX_ELEMENTS,
+  MAX_INTERACTIVE,
+  MAX_MENTIONS,
+  MAX_TEXT_BOXES,
+  SCALE_MAX,
+  SCALE_MIN,
+} from './limits';
 
 /** Where an element is in the 9:16 frame: its centre as fractions, a scale and a fraction of a turn. */
 export type Placement = { x: number; y: number; scale: number; rotation: number };
@@ -44,7 +51,39 @@ export type TextElement = Placement & {
 };
 export type EmojiElement = Placement & { id: string; kind: 'emoji'; glyph: string };
 export type TimeElement = Placement & { id: string; kind: 'time'; text: string; style: TimeStyle };
-export type FlashElement = TextElement | EmojiElement | TimeElement;
+/** What the overlay PNG draws: pixels. */
+export type BakedElement = TextElement | EmojiElement | TimeElement;
+
+/**
+ * The interactive stickers: data, not pixels. The editor shows them as DOM, the overlay never draws
+ * them and the viewer renders them live from what the API sends.
+ */
+export type PollElement = Placement & {
+  id: string;
+  kind: 'poll';
+  prompt: string;
+  options: [string, string];
+};
+export type QuestionElement = Placement & { id: string; kind: 'question'; prompt: string };
+export type SliderElement = Placement & {
+  id: string;
+  kind: 'slider';
+  prompt: string;
+  emoji: string;
+};
+export type MentionElement = Placement & { id: string; kind: 'mention'; nickname: string };
+export type AskingElement = PollElement | QuestionElement | SliderElement;
+export type StickerElement = AskingElement | MentionElement;
+export type FlashElement = BakedElement | StickerElement;
+
+export const isBaked = (element: FlashElement): element is BakedElement =>
+  element.kind === 'text' || element.kind === 'emoji' || element.kind === 'time';
+export const isSticker = (element: FlashElement): element is StickerElement => !isBaked(element);
+export const isAsking = (element: FlashElement): element is AskingElement =>
+  element.kind === 'poll' || element.kind === 'question' || element.kind === 'slider';
+/** The elements the overlay draws. */
+export const bakedOf = (elements: readonly FlashElement[]): BakedElement[] =>
+  elements.filter(isBaked);
 
 /** What the next text box starts with: the style last used. */
 export type TextStyle = Pick<TextElement, 'font' | 'color' | 'background' | 'align'>;
@@ -66,13 +105,21 @@ export const colorValue = (key: ColorKey): string =>
 export const textBoxCount = (elements: readonly FlashElement[]): number =>
   elements.filter((element) => element.kind === 'text').length;
 
+export const askingCount = (elements: readonly FlashElement[]): number =>
+  elements.filter(isAsking).length;
+export const mentionCount = (elements: readonly FlashElement[]): number =>
+  elements.filter((element) => element.kind === 'mention').length;
+
 /** Why one more element of a kind cannot be added right now, or null when it can. */
 export function addBlock(
   elements: readonly FlashElement[],
   kind: FlashElement['kind'],
-): 'textBoxes' | 'elements' | null {
+): 'textBoxes' | 'elements' | 'asking' | 'mentions' | null {
   if (elements.length >= MAX_ELEMENTS) return 'elements';
   if (kind === 'text' && textBoxCount(elements) >= MAX_TEXT_BOXES) return 'textBoxes';
+  if ((kind === 'poll' || kind === 'question' || kind === 'slider') &&
+    askingCount(elements) >= MAX_INTERACTIVE) return 'asking';
+  if (kind === 'mention' && mentionCount(elements) >= MAX_MENTIONS) return 'mentions';
   return null;
 }
 

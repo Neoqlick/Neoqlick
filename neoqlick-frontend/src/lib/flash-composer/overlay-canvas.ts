@@ -7,7 +7,7 @@ import {
   type Measurer,
 } from './blocks';
 import { coveredPixels } from './coverage';
-import type { FlashElement } from './elements';
+import type { BakedElement } from './elements';
 import { FONT_WAIT_MS, OVERLAY_HEIGHT, OVERLAY_WIDTH } from './limits';
 import type { OverlayEnv } from './overlay';
 import { paintStrokes } from './stroke-paint';
@@ -81,7 +81,7 @@ export const roughMeasurer: Measurer = {
  * overlay alike. Resolves true when all loaded.
  */
 export async function loadFaces(
-  elements: readonly FlashElement[],
+  elements: readonly BakedElement[],
   families: Families,
   measure: Measurer,
   wait = FONT_WAIT_MS,
@@ -133,7 +133,7 @@ export function lineStart(block: Block, lineWidth: number): number {
 function drawBlock(
   context: CanvasRenderingContext2D,
   block: Block,
-  element: FlashElement,
+  element: BakedElement,
   families: Families,
 ): void {
   context.save();
@@ -176,7 +176,7 @@ function drawBlock(
  */
 export function drawOverlay(
   canvas: HTMLCanvasElement,
-  elements: readonly FlashElement[],
+  elements: readonly BakedElement[],
   families: Families,
   measure: Measurer,
   strokes: readonly Stroke[] = [],
