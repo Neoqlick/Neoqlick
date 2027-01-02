@@ -208,7 +208,9 @@ function onEvent(state: CallState, event: CallEvent, tieId: string, mine: boolea
     const call = event.call;
     if (state.phase === 'starting') {
       // The answer to the start was lost on the way: the snapshot has the call.
-      return call && call.tieId === tieId && call.role === 'CALLER' ? fromOpen(call, true) : state;
+      return call && call.tieId === tieId && call.role === 'CALLER'
+        ? fromOpen(call, call.state === 'RINGING')
+        : state;
     }
     if (!call) return readNull(state);
     if (callIdOf(state) !== call.id) return ended('ended', state);

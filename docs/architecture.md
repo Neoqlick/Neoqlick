@@ -3384,7 +3384,7 @@ The kinds are added to the catalogue of [Notification centre and push across the
 | Any window that reads an active call it did not win | No | Never opened | "This call is on another device", "Join here" |
 | "Join here" | Yes, marked at the tap | Open at the tap | Connecting |
 | Start refused as busy | Only when `GET /calls/current` says a call this person made is ringing for this conversation (the answer was lost): then yes. A ringing call for this person is shown to answer; an active one is "on another device" | Only for the one it owns | As said |
-| Hanging up while the start is on its way | Leaves at once | Stopped before anything is sent | "Hanging up…" with no links until the cancel has been sent, with the id the start gives even after 5 s |
+| Hanging up while the start is on its way | Leaves at once | Stopped before anything is sent | "Hanging up…" with no links until the cancel has been sent, with the id the start gives: waited for 5 s, and when it comes later the start cancels its own call (waited for up to 3 s) only while the page is still open; a page that has gone leaves the ring to end by itself |
 | A window that has hung up, or been told the call ended | No more | Stopped, and nothing opens them again | The end, and Report and Block for an answered call |
 
 **Who may turn the camera and the microphone on.** Only a tap of the person starts them: the tap on "Video call", on Accept, on "Join here" or on a retry button (a reload of the window that owns the call counts as the same tap, as the mark says). What the page does by itself only restores what the person had:

@@ -729,6 +729,60 @@ describe('the call page', () => {
       }
     });
 
+    it('waits for the cancel of a start that answered after the hang-up, but never longer than three seconds', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        let done!: (value: unknown) => void;
+        actions.start.mockReturnValue(new Promise((resolve) => (done = resolve)));
+        actions.cancel.mockReturnValue(new Promise(() => undefined));
+        await draw(true);
+        await hangUp();
+        await act(async () => done({ ok: true, id: CALL, ringExpiresAt: soon() }));
+        expect(actions.cancel).toHaveBeenCalledWith({ id: CALL });
+        expect(assign).not.toHaveBeenCalled();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(3_100);
+        });
+        expect(assign).toHaveBeenCalledWith(`/en/matches/${TIE}`);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('cancels the ringing call that a start whose answer was lost made, when the person hung up', async () => {
+      let lost!: (value: unknown) => void;
+      actions.start.mockReturnValue(new Promise((resolve) => (lost = resolve)));
+      actions.current
+        .mockResolvedValueOnce({ ok: true, call: null })
+        .mockResolvedValue({ ok: true, call: open() });
+      await draw(true);
+      await hangUp();
+      await act(async () => lost({ ok: false, error: 'failed' }));
+      expect(actions.cancel).toHaveBeenCalledWith({ id: CALL });
+      expect(window.sessionStorage.getItem('nq-call-mine')).toBeNull();
+    });
+
+    it('does not cancel a call of another conversation, or one that is not ringing, after such a hang-up', async () => {
+      let lost!: (value: unknown) => void;
+      actions.start.mockReturnValue(new Promise((resolve) => (lost = resolve)));
+      actions.current
+        .mockResolvedValueOnce({ ok: true, call: null })
+        .mockResolvedValue({ ok: true, call: open({ tieId: OTHER_TIE }) });
+      await draw(true);
+      await hangUp();
+      await act(async () => lost({ ok: false, error: 'busy' }));
+      expect(actions.cancel).not.toHaveBeenCalled();
+    });
+
+    it('forgets ?new=1 when the person hangs up before the page has read the call', async () => {
+      const replace = vi.spyOn(window.history, 'replaceState');
+      actions.current.mockReturnValue(new Promise(() => undefined));
+      await draw(true);
+      await hangUp();
+      expect(replace).toHaveBeenCalledWith(null, '', `/en/matches/${TIE}/call`);
+      replace.mockRestore();
+    });
+
     it('a cancel refused because the call was just answered ends the call instead', async () => {
       actions.current.mockResolvedValue({ ok: true, call: open() });
       actions.cancel.mockResolvedValue({ ok: false, error: 'ended' });

@@ -348,3 +348,17 @@ describe('a window of the caller that did not start the call', () => {
     expect(from(true)).toMatchObject({ phase: 'calling', mine: true });
   });
 });
+
+describe('a snapshot that finds the call while the start is on its way', () => {
+  const starting: CallState = { phase: 'starting' };
+  const snap = (call: OpenCall): CallAction => ({
+    type: 'event',
+    event: { type: 'snapshot', call },
+    tieId: TIE,
+  });
+
+  it('takes a ringing call the caller made, and does not join one that is already active', () => {
+    expect(run(starting, snap(open()))).toMatchObject({ phase: 'calling', mine: true });
+    expect(run(starting, snap(open({ state: 'ACTIVE' })))).toMatchObject({ phase: 'elsewhere' });
+  });
+});

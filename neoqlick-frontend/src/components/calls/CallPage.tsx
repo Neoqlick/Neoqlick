@@ -103,6 +103,8 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
   const opened = useRef<Promise<OpenCall | null>>(Promise.resolve(null));
   /** The call a start made after the person had hung up: already cancelled. */
   const cancelledStart = useRef<string | null>(null);
+  /** That cancel on its way: a hang-up waits for it. */
+  const cancelSent = useRef<Promise<unknown> | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -171,6 +173,15 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     };
   }, [actions, tieId, start]);
 
+  /** Cancels a call that a start made after the person had hung up (ending it if it was answered). */
+  const cancelLate = useCallback(
+    async (call: string) => {
+      const result = await actions.cancel({ id: call }).catch(() => null);
+      if (result && !result.ok) await actions.end({ id: call }).catch(() => null);
+    },
+    [actions],
+  );
+
   // The caller's start: once, and the address forgets `?new=1` before it is sent, so a reload in the
   // middle resumes what the server has and never starts a second call.
   useEffect(() => {
@@ -186,7 +197,7 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
         if (leaving.current) {
           // The person hung up while this was on its way: the call it made is cancelled now.
           cancelledStart.current = result.id;
-          void actions.cancel({ id: result.id }).catch(() => null);
+          cancelSent.current = cancelLate(result.id);
           return result.id;
         }
         markCall(result.id);
@@ -200,7 +211,14 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
           .current()
           .then((read) => (read.ok ? read.call : null))
           .catch(() => null);
-        if (open && !leaving.current) {
+        if (open && leaving.current) {
+          // Hung up while the answer was lost: a ringing call this person made here is cancelled.
+          if (open.tieId === tieId && open.role === 'CALLER' && open.state === 'RINGING') {
+            cancelledStart.current = open.id;
+            cancelSent.current = cancelLate(open.id);
+            return open.id;
+          }
+        } else if (open) {
           // Only a ringing call this person made is this window's (the answer was lost). One that is
           // ringing for them is theirs to answer, and an active one belongs to another device.
           const mine = open.tieId === tieId && open.role === 'CALLER' && open.state === 'RINGING';
@@ -214,7 +232,7 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
       return null;
     })();
     startedId.current = sent;
-  }, [phase, actions, tieId, app, locale, ownHost]);
+  }, [phase, actions, tieId, app, locale, ownHost, cancelLate]);
 
   /**
    * Asks the server what the call is now and lets the machine settle on it. A read that fails is
@@ -466,6 +484,8 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     const was = state.phase;
     letGo();
     setHangingUp(true);
+    // A reload of the page must not start a call that was hung up before it began.
+    window.history.replaceState(null, '', callPageHref(app, locale, tieId, ownHost));
     dispatch({ type: 'hungUp' });
     let call = id;
     let kind: 'decline' | 'cancel' | 'end' =
@@ -481,7 +501,10 @@ export function CallPage({ app, locale, tieId, name, start, actions, reasons }: 
     // A start that has not said its call yet is waited for a little, then cancelled by its id (a
     // start that answers later cancels it itself).
     if (!call && was === 'starting') call = await within(startedId.current, START_WAIT_MS);
-    if (call && call !== cancelledStart.current) {
+    if (call && call === cancelledStart.current) {
+      // The start answered after the hang-up and cancelled its own call: that is waited for too.
+      await within(cancelSent.current ?? Promise.resolve(), END_LIMIT_MS);
+    } else if (call) {
       const send = async () => {
         const result = await actions[kind]({ id: call }).catch(() => null);
         if (kind === 'cancel' && result && !result.ok)
