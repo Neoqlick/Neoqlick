@@ -36,4 +36,21 @@ describe('what the viewer reads on an interactive sticker, in every language', (
     expect(Object.keys(stickers(locale))).not.toContain('yourChoice');
     expect(Object.keys(stickers(locale))).not.toContain('yourValue');
   });
+
+  it.each([
+    ['es', 'pegatina'],
+    ['fr', 'autocollant'],
+    ['de', 'Sticker'],
+    ['it', 'sticker'],
+    ['pt', 'autocolante'],
+    ['pt-br', 'sticker'],
+  ])(
+    '%s says the composer’s refusal about contacts with the word the rest of the app uses',
+    (locale, word) => {
+      const all = JSON.parse(readFileSync(join(import.meta.dirname, `${locale}.json`), 'utf8')) as {
+        Swipe: { flash: { errors: { contactSharing: string } } };
+      };
+      expect(all.Swipe.flash.errors.contactSharing).toContain(word);
+    },
+  );
 });

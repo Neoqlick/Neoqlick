@@ -85,6 +85,8 @@ button.option:disabled[data-chosen='true'] {
 
 .item {
   position: absolute;
+  /* As wide as its content, not what is left of the frame after its left edge. */
+  width: max-content;
   pointer-events: auto;
   touch-action: none;
   cursor: default;
@@ -223,7 +225,8 @@ a.mention:focus-visible,
 .notice {
   position: absolute;
   z-index: var(--z-float-top);
-  top: 6%;
+  /* Under the viewer's header (its row ends at about 62 px and its gradient at about 94). */
+  top: 98px;
   left: 50%;
   box-sizing: border-box;
   width: max-content;
@@ -314,7 +317,8 @@ a.mention:focus-visible,
 .openLayer {
   position: fixed;
   inset: 0;
-  z-index: var(--z-popover);
+  /* Over the frame and its bars, under the viewer's sheets (their host is one step higher). */
+  z-index: var(--z-float-top);
   display: flex;
   align-items: center;
   justify-content: center;

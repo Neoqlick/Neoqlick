@@ -1912,7 +1912,7 @@
         "stickersInvalid": "Un élément de tes autocollants n’est pas valide.",
         "textsInvalid": "Un texte est trop long, ou il y en a trop.",
         "altTextInvalid": "La description peut contenir jusqu’à 200 caractères et aucun retour à la ligne.",
-        "contactSharing": "Un Flash ne peut pas contenir de numéro de téléphone, de lien, de pseudo ni le nom d’une autre application, ni dans le texte, ni dans un sticker, ni dans la description. Modifie-le et réessaie.",
+        "contactSharing": "Un Flash ne peut pas contenir de numéro de téléphone, de lien, de pseudo ni le nom d’une autre application, ni dans le texte, ni dans un autocollant, ni dans la description. Modifie-le et réessaie.",
         "mentionInvalid": "Tu ne peux plus mentionner l’une de ces personnes. Retire la mention et partage à nouveau."
       },
       "mine": {

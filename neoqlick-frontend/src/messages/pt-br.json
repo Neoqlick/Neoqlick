@@ -1912,7 +1912,7 @@
         "stickersInvalid": "Algo nos seus stickers não é válido.",
         "textsInvalid": "Um texto é longo demais, ou há textos demais.",
         "altTextInvalid": "A descrição pode ter até 200 caracteres e não pode ter quebras de linha.",
-        "contactSharing": "Um Flash não pode incluir telefone, link, nome de usuário nem o nome de outro app, nem no texto, nem em um adesivo, nem na descrição. Altere e tente de novo.",
+        "contactSharing": "Um Flash não pode incluir telefone, link, nome de usuário nem o nome de outro app, nem no texto, nem em um sticker, nem na descrição. Altere e tente de novo.",
         "mentionInvalid": "Você não pode mais mencionar uma dessas pessoas. Remova a menção e compartilhe de novo."
       },
       "mine": {

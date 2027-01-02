@@ -47,26 +47,58 @@ const known = (block: ApiBlock): boolean =>
   block.type === 'POLL' || block.type === 'QUESTION' || block.type === 'SLIDER';
 
 /**
- * Page 1 of every block, read again: the tally and the newest people replace what was held. A block
- * that had only its first page is replaced whole (so a person who left is gone); a block the author
- * read further keeps what it had beyond the first page, and the people not shown again are kept,
- * unless the count dropped (someone withdrew, left or was blocked): then it starts again from page
- * 1, because what is held beyond it may have shifted.
+ * The pages of every block, read again from the first one up to the last the author had open: what
+ * is shown is exactly what those pages say now, so a person who withdrew, left or was blocked is
+ * gone wherever they were, and one who arrived is where the API puts them. The count alone is never
+ * trusted: it cannot tell a withdrawal from a withdrawal and a new answer.
  */
-export function mergeFirstPage(previous: AnswersState, read: readonly ApiBlock[]): AnswersState {
-  const blocks = read.filter(known).map((block): AnswerBlock => {
-    const held = previous.blocks.find((one) => one.id === block.id);
+export function mergePages(pages: readonly (readonly ApiBlock[])[]): AnswersState {
+  const first = pages[0] ?? [];
+  const blocks = first.filter(known).map((block): AnswerBlock => {
     const { page: _page, ...rest } = block;
-    if (!held || held.items.length <= SHEET_PAGE_SIZE || answerCount(block) < answerCount(held)) {
-      return rest;
+    const seen = new Set(rest.items.map((item) => item.ref));
+    const items = [...rest.items];
+    for (const later of pages.slice(1)) {
+      for (const item of later.find((one) => one.id === block.id)?.items ?? []) {
+        if (!seen.has(item.ref)) {
+          seen.add(item.ref);
+          items.push(item);
+        }
+      }
     }
-    const fresh = new Set(block.items.map((item) => item.ref));
-    return {
-      ...rest,
-      items: [...block.items, ...held.items.filter((item) => !fresh.has(item.ref))],
-    };
+    return { ...rest, items };
   });
   return { blocks, loaded: true, failed: false, refreshFailed: false };
+}
+
+/** Page 1 alone, read again (the sheet's first read, and the refresh of a block read once). */
+export const mergeFirstPage = (_previous: AnswersState, read: readonly ApiBlock[]): AnswersState =>
+  mergePages([read]);
+
+/** How many pages the author has open: the most of any block, at least the first. */
+export function pagesHeld(state: AnswersState): number {
+  const most = Math.max(
+    1,
+    ...state.blocks.map((block) => Math.ceil(block.items.length / SHEET_PAGE_SIZE)),
+  );
+  return Math.min(most, SHEET_MAX_PAGES);
+}
+
+/** Whether a page read for "See more" has nobody the block did not have: it asked for a stale page. */
+export function addsNobody(block: AnswerBlock, read: readonly ApiBlock[]): boolean {
+  const seen = new Set(block.items.map((item) => item.ref));
+  const next = read.find((one) => one.id === block.id);
+  return !next || next.items.every((item) => seen.has(item.ref));
+}
+
+/** A block cut back to its first page: what is beyond it may have shifted, so it is read again. */
+export function cutToFirstPage(previous: AnswersState, blockId: string): AnswersState {
+  return {
+    ...previous,
+    blocks: previous.blocks.map((block) =>
+      block.id === blockId ? { ...block, items: block.items.slice(0, SHEET_PAGE_SIZE) } : block,
+    ),
+  };
 }
 
 /** The next page of one block: its people not yet shown are appended; the other blocks keep theirs. */

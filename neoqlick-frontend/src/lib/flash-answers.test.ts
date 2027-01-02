@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addsNobody,
   appendPage,
+  cutToFirstPage,
   choiceLabel,
   emptyAnswers,
   hasMorePages,
   mergeFirstPage,
+  mergePages,
   nextPage,
+  pagesHeld,
   readFailed,
   removePerson,
   type ApiBlock,
@@ -54,27 +58,36 @@ describe('the answers held by the sheet', () => {
     expect(again.blocks[0]!.items.map((one) => one.ref)).toEqual(['r2']);
   });
 
-  it('keeps the pages the author read further, with the newest people first', () => {
-    const first = mergeFirstPage(emptyAnswers, [page(1)]);
-    const further = appendPage(first, 'q1', [page(2)]);
-    expect(further.blocks[0]!.items).toHaveLength(SHEET_PAGE_SIZE * 2);
-    const refreshed = mergeFirstPage(further, [
-      block({ tally: { count: 41 }, items: [person(900), ...page(1).items.slice(0, -1)] }),
-    ]);
-    const refs = refreshed.blocks[0]!.items.map((one) => one.ref);
-    expect(refs).toHaveLength(SHEET_PAGE_SIZE * 2 + 1);
-    expect(refs[0]).toBe('r900');
-    expect(refs.slice(-3)).toEqual(['r38', 'r39', 'r40']);
+  it('shows exactly what the pages read say now, wherever a person was', () => {
+    // Page 2 of 40 was open; one person on it withdrew and a new one arrived: the count is the same.
+    const later = page(2);
+    const changed = mergePages([
+      [page(1)],
+      [{ ...later, items: [person(900), ...later.items.slice(1)] }],
+    ]).blocks[0]!;
+    const refs = changed.items.map((one) => one.ref);
+    expect(refs).toHaveLength(SHEET_PAGE_SIZE * 2);
+    expect(refs).toContain('r900');
+    expect(refs).not.toContain('r21');
   });
 
-  it('starts again from the first page when the count drops, so a person who left is not kept', () => {
-    const further = appendPage(mergeFirstPage(emptyAnswers, [page(1)]), 'q1', [page(2)]);
-    const dropped = mergeFirstPage(further, [
-      block({ tally: { count: 39 }, items: page(1).items.slice(1) }),
-    ]);
-    expect(dropped.blocks[0]!.items).toHaveLength(SHEET_PAGE_SIZE - 1);
-    expect(dropped.blocks[0]!.items.map((one) => one.ref)).not.toContain('r1');
-    expect(dropped.blocks[0]!.items.map((one) => one.ref)).not.toContain('r25');
+  it('never repeats a person across the pages read', () => {
+    const read = mergePages([[page(1)], [page(1)]]).blocks[0]!;
+    expect(read.items).toHaveLength(SHEET_PAGE_SIZE);
+  });
+
+  it('counts the pages the author has open, at least one and no more than the sheet’s limit', () => {
+    expect(pagesHeld(emptyAnswers)).toBe(1);
+    expect(pagesHeld(mergePages([[page(1)], [page(2)]]))).toBe(2);
+  });
+
+  it('says a page has nobody new, so "See more" starts again instead of asking for it for ever', () => {
+    const held = mergePages([[page(1)], [page(2)]]).blocks[0]!;
+    expect(addsNobody(held, [page(2)])).toBe(true);
+    expect(addsNobody(held, [page(2, { items: [person(77)] })])).toBe(false);
+    const cut = cutToFirstPage({ ...emptyAnswers, blocks: [held] }, 'q1').blocks[0]!;
+    expect(cut.items).toHaveLength(SHEET_PAGE_SIZE);
+    expect(nextPage(cut)).toBe(2);
   });
 
   it('asks for the page after the people it holds, not after the pages it read', () => {

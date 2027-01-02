@@ -92,9 +92,13 @@ function useKeepInside(ref: RefObject<HTMLDivElement | null>) {
       item.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
     };
     fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  });
+    // Measured again only when the sticker or the frame changes size (a state changes its content,
+    // the window resizes), never on the viewer's own ticks.
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    watch?.observe(item);
+    watch?.observe(frame);
+    return () => watch?.disconnect();
+  }, [ref]);
 }
 
 /**
@@ -242,7 +246,9 @@ function AskingSticker({
   const [state, dispatch] = useReducer(
     reduceSticker,
     sticker,
-    (first) => saved ?? initialStickerState(first),
+    // A newer view that already has an answer (its results are fresher) wins over what was kept.
+    (first) =>
+      first.myAnswer ? initialStickerState(first) : (saved ?? initialStickerState(first)),
   );
   const [touch, setTouch] = useState({ pointerDown: false, focusInside: false });
   // Focus goes back into the sticker after a result or Cancel, only if it was in it.
@@ -288,10 +294,22 @@ function AskingSticker({
     }
   }
 
-  // After a result, or Cancel, a keyboard person is put back on the sticker.
+  // Escape anywhere in an open sticker (the box, Send, Cancel, the slider) ends the draft and never
+  // the viewer; while the answer is on its way it is ignored, also not reaching the viewer.
+  function escaped(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Escape') return;
+    if (state.phase === 'drafting') cancel();
+    else if (state.phase !== 'sending' && state.phase !== 'withdrawing') return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  // After a result, a failure or Cancel, a person who had the focus in the sticker is put back on
+  // it. The request waits while something is on its way: the controls are disabled then, and the
+  // sticker is redrawn when the result comes.
   const phase = state.phase;
   useEffect(() => {
-    if (!refocus.current) return;
+    if (!refocus.current || phase === 'sending' || phase === 'withdrawing') return;
     refocus.current = false;
     const target =
       group.current?.querySelector<HTMLElement>('[data-first]:not(:disabled)') ?? group.current;
@@ -404,6 +422,7 @@ function AskingSticker({
         aria-describedby={answered ? undefined : noticeId}
         className={boxOpen ? `${look.card} ${look.openCard}` : look.card}
         onPointerDown={pressed}
+        onKeyDown={escaped}
         onFocus={focused}
         onBlur={blurred}
       >
@@ -462,12 +481,7 @@ function AskingSticker({
                   dispatch({ t: 'draft', text: cleanAnswerText(event.target.value) })
                 }
                 onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
-                  if (event.key === 'Escape') {
-                    // Escape ends the box, never the viewer.
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (!sending) cancel();
-                  } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault();
                     if (!sending && text.trim() !== '')
                       void send({ text: text.trim() }, text, value);
@@ -601,7 +615,7 @@ function AnsweredLines({
           </p>
         ) : null}
         <div className={look.actions}>
-          <button type="button" className={look.action} onClick={onWithdraw}>
+          <button type="button" className={look.action} data-first="" onClick={onWithdraw}>
             {t('withdraw')}
           </button>
         </div>
