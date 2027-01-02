@@ -2,6 +2,7 @@ import {
   askingCount,
   clampPlacement,
   isAsking,
+  isBaked,
   type AskingElement,
   type FlashElement,
   type Placement,
@@ -135,7 +136,7 @@ export type StickerPayload = {
 export function buildStickers(elements: readonly FlashElement[]): StickerPayload[] | null {
   const out: StickerPayload[] = [];
   for (const element of elements) {
-    if (element.kind === 'text' || element.kind === 'emoji' || element.kind === 'time') continue;
+    if (isBaked(element)) continue;
     const at = clampPlacement(element);
     const placed = { id: element.id, x: at.x, y: at.y, scale: at.scale, rotation: at.rotation };
     switch (element.kind) {

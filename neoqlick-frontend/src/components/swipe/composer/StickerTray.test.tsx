@@ -18,7 +18,13 @@ async function open(
     bakedStopped?: boolean;
   } = {},
 ) {
-  const calls = { onEmoji: vi.fn(), onTime: vi.fn(), onAsk: vi.fn(), onClose: vi.fn() };
+  const calls = {
+    onEmoji: vi.fn(),
+    onTime: vi.fn(),
+    onAsk: vi.fn(),
+    onPlace: vi.fn(),
+    onClose: vi.fn(),
+  };
   await act(async () =>
     state.root.render(
       <StickerTray

@@ -2477,7 +2477,8 @@
         "textsInvalid": "Un texto es demasiado largo o hay demasiados.",
         "altTextInvalid": "La descripción puede tener hasta 200 caracteres y no puede tener saltos de línea.",
         "contactSharing": "Un Flash no puede incluir un teléfono, un enlace, un usuario ni el nombre de otra aplicación. Cambia tu texto o descripción e inténtalo de nuevo.",
-        "mentionInvalid": "Ya no puedes mencionar a una de esas personas. Quita la mención y vuelve a compartir."
+        "mentionInvalid": "Ya no puedes mencionar a una de esas personas. Quita la mención y vuelve a compartir.",
+        "placeInvalid": "Ese lugar ya no es válido. Vuelve, quítalo y elígelo otra vez."
       },
       "mine": {
         "title": "Mis Flashes",
@@ -2632,7 +2633,8 @@
         "announceCard": "Flashes de {nickname}. Pulsa Abrir para empezar.",
         "announceGate": "Solo puedes abrir este una vez. Pulsa Abrir, o sáltalo.",
         "reference": "Referencia de este Flash: {ref}",
-        "waitAMinute": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
+        "waitAMinute": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+        "placeLink": "Lugar: {name}"
       },
       "stickers": {
         "notice": "{name} verá que has respondido",
@@ -3117,6 +3119,15 @@
       "deleteCancel": "Conservar",
       "deleting": "Borrando…",
       "deleteError": "No se ha podido borrar la grabación. Inténtalo de nuevo."
+    },
+    "place": {
+      "title": "Lugar",
+      "back": "Volver",
+      "mapLabel": "Mapa de {name}",
+      "noMap": "El mapa no está disponible ahora.",
+      "tileError": "Una parte del mapa no se ha cargado. Recarga la página.",
+      "people": "Flashes aquí",
+      "nobody": "Ahora mismo no hay más Flashes aquí."
     }
   },
   "AdminSwipe": {
@@ -5280,7 +5291,8 @@
         "poll": "Encuesta: {prompt}",
         "question": "Pregunta: {prompt}",
         "slider": "Deslizador: {prompt}",
-        "mention": "Mención: @{name}"
+        "mention": "Mención: @{name}",
+        "place": "Lugar: {name}"
       },
       "announce": {
         "textAdded": "Texto añadido.",
@@ -5301,7 +5313,8 @@
         "smallest": "Tamaño mínimo.",
         "stickerAdded": "Pegatina añadida.",
         "stickerChanged": "Pegatina cambiada.",
-        "mentionAdded": "Mención añadida."
+        "mentionAdded": "Mención añadida.",
+        "placeAdded": "Lugar añadido"
       },
       "overlay": {
         "over": "Cubres demasiado. Reduce o quita algo para continuar.",
@@ -5403,7 +5416,8 @@
         "party": "Fiesta",
         "nature": "Naturaleza y comida",
         "time": "Hora",
-        "ask": "Preguntar"
+        "ask": "Preguntar",
+        "place": "Ubicación"
       },
       "timeChoice": "Hora, {style}: {time}",
       "ask": {
@@ -5498,6 +5512,38 @@
       "allMentioned": "Ya has mencionado a todos tus matches.",
       "search": "Busca entre tus matches",
       "noResults": "No hay nadie con ese nombre."
+    },
+    "place": {
+      "title": "Ubicación",
+      "search": "Busca un lugar",
+      "nearby": "Cerca de ti",
+      "results": "Resultados",
+      "looking": "Buscando lugares cerca de ti…",
+      "off": "Tu ubicación está desactivada. Aun así puedes buscar.",
+      "empty": "No hay resultados. Prueba otro nombre o usa una etiqueta.",
+      "unavailable": "Los lugares no están disponibles ahora. Aun así puedes usar una etiqueta.",
+      "useLabel": "Usar «{text}» como etiqueta",
+      "attribution": "© <link>OpenStreetMap contributors</link>",
+      "found": "{count, plural, one {# lugar encontrado} other {# lugares encontrados}}",
+      "kinds": {
+        "bar": "Bar",
+        "pub": "Pub",
+        "restaurant": "Restaurante",
+        "cafe": "Cafetería",
+        "nightclub": "Discoteca",
+        "hotel": "Hotel",
+        "park": "Parque",
+        "beach": "Playa",
+        "museum": "Museo",
+        "cinema": "Cine",
+        "theatre": "Teatro",
+        "stadium": "Estadio",
+        "city": "Ciudad",
+        "town": "Localidad",
+        "village": "Pueblo",
+        "suburb": "Distrito",
+        "neighbourhood": "Barrio"
+      }
     }
   },
   "Verification": {

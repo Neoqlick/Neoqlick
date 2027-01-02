@@ -67,6 +67,7 @@ export const PAGE_ADDRESSES: readonly string[] = [
   'now',
   'people',
   'photos',
+  'place',
   'recording',
   'recordings',
   'room',

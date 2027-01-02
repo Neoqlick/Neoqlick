@@ -25,7 +25,7 @@ import { DEFAULT_TEXT_STYLE } from '@/lib/flash-composer/elements';
 import { MAX_STROKES, UNDO_STEPS } from '@/lib/flash-composer/limits';
 import { DEFAULT_BRUSH, type Brush, type Stroke } from '@/lib/flash-composer/strokes';
 import { EditorStep } from './EditorStep';
-import { click, key, mounted } from './test-support';
+import { click, key, mounted, NO_PLACES } from './test-support';
 import { useElementHistory, type ElementsApi } from './useElementHistory';
 
 const state = mounted();
@@ -68,6 +68,7 @@ function Harness({ strokes = [] as readonly Stroke[], brush: first = DEFAULT_BRU
       note={null}
       escapeRef={spies.escape}
       listMatches={async () => []}
+      places={NO_PLACES}
     />
   );
 }

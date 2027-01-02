@@ -1,0 +1,71 @@
+/* The Location sticker's sheet: its tray is the composer's; these are the rows it adds. */
+
+.status {
+  display: block;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.status:empty {
+  display: none;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Sized to its content, never edge to edge: a long name wraps inside the sheet. */
+.item {
+  display: grid;
+  gap: 2px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-white) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-white);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.item:hover {
+  background: color-mix(in srgb, var(--color-white) 14%, transparent);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.small {
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+
+.attribution {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.attribution a {
+  color: inherit;
+  text-decoration: underline;
+}

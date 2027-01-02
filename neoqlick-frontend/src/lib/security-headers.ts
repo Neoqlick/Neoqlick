@@ -24,8 +24,15 @@ export const CSP_REPORT_GROUP = 'csp';
 export const ADS_APPS: readonly string[] = ['videochat', 'swipe'];
 /** Apps that make calls or live broadcasts: camera and microphone (never screen sharing). */
 export const CALL_APPS: readonly string[] = ['videochat', 'swipe'];
-/** The app whose map may locate the device. */
+/** The app whose map may locate the device (and so load OpenStreetMap's tiles in the browser). */
 export const LOCATING_APPS: readonly string[] = ['cruising'];
+/**
+ * The apps whose pages may ask the device for its position: the policy's own list. Swipe is in it
+ * for the Flash location sticker, which asks once, on a tap; it is not in `LOCATING_APPS`, because
+ * that list also adds OpenStreetMap's tile origin to the image sources, and Swipe draws its maps
+ * through its own route, so its CSP gains no origin.
+ */
+export const GEOLOCATING_APPS: readonly string[] = [...LOCATING_APPS, 'swipe'];
 
 export interface CspContext {
   /** The app whose host was asked (`videochat`), `account`, `portal` or `admin`. */
@@ -154,7 +161,7 @@ export function makeNonce(): string {
 /** Everything a page doesn't use is off (no page shares the screen); passkeys work everywhere. */
 export function permissionsPolicy(app: string | null): string {
   const calls = app !== null && CALL_APPS.includes(app);
-  const locates = app !== null && LOCATING_APPS.includes(app);
+  const locates = app !== null && GEOLOCATING_APPS.includes(app);
   return [
     'accelerometer=()',
     `camera=${calls ? '(self)' : '()'}`,

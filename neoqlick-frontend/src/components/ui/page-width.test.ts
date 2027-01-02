@@ -131,6 +131,8 @@ const ALLOWED = new Set<string>([
   'components/swipe/FlashViewer.module.css | .warning | 20rem',
   'components/swipe/FlashViewer.module.css | .errorText | 20rem',
   'components/swipe/Live.module.css | .notice p | 36ch',
+  // A place's map: nine square tiles, a block inside the page.
+  'components/swipe/PlaceMap.module.css | .frame | width: min(100%, 24rem)',
   'components/videochat/VideochatRoom.module.css | .statusHint | 26rem',
   // Dialogs, drawers and cards that hold one task.
   'components/app/app.module.css | .replyPicker | 22rem',

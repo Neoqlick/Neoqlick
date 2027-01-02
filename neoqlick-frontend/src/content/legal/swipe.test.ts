@@ -54,11 +54,30 @@ describe('Swipe privacy text about Live broadcasts', () => {
 
   it('carries the place sentence in the privacy policy, in both languages', () => {
     expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown).toContain(
-      'If you add a place to a Flash, we ask your device for its location once to suggest nearby places. The position is rounded to about 100 m and sent to our server and to the OpenStreetMap search service we use (Photon); it is not stored. Only the place you choose is saved with the Flash, and everyone who can see the Flash can see the place and open its page.',
+      'If you add a place to a Flash, we ask your device for its location once to suggest nearby places. The position is rounded to about 100 m, and that position and what you type to look for a place are sent to our server and to the OpenStreetMap search service we use (Photon); neither is stored. Only the place you choose is saved with the Flash, and everyone who can see the Flash can see the place and open its page.',
     );
     expect(swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown).toContain(
-      'Si añades un lugar a un Flash, pedimos a tu dispositivo su ubicación una vez para sugerirte lugares cercanos. La posición se redondea a unos 100 m y se envía a nuestro servidor y al servicio de búsqueda de OpenStreetMap que usamos (Photon); no se guarda. Solo se guarda con el Flash el lugar que eliges, y todas las personas que pueden ver el Flash pueden ver el lugar y abrir su página.',
+      'Si añades un lugar a un Flash, pedimos a tu dispositivo su ubicación una vez para sugerirte lugares cercanos. La posición se redondea a unos 100 m, y esa posición y lo que escribes para buscar un lugar se envían a nuestro servidor y al servicio de búsqueda de OpenStreetMap que usamos (Photon); ninguno de los dos se guarda. Solo se guarda con el Flash el lugar que eliges, y todas las personas que pueden ver el Flash pueden ver el lugar y abrir su página.',
     );
+  });
+
+  it('says in the place bullet, in every language, that what you type to look for a place is sent too', () => {
+    const typed: Record<string, RegExp> = {
+      en: /what you type to look for a place/,
+      es: /lo que escribes para buscar un lugar/,
+      fr: /ce que tu tapes pour chercher un lieu/,
+      de: /das, was du zur Ortssuche tippst/,
+      it: /ciò che scrivi per cercare un luogo/,
+      pt: /o que escreves para procurar um local/,
+      'pt-br': /o que você digita para procurar um lugar/,
+    };
+    for (const [locale, clause] of Object.entries(typed)) {
+      const markdown = swipeLegalDocument('swipe-privacy', OWNER, locale as never).markdown;
+      const bullet = markdown
+        .split('\n')
+        .find((line) => line.includes('Photon') && line.includes('100 m'));
+      expect(bullet, locale).toMatch(clause);
+    }
   });
 
   it('says the team can see the archive if it is reported, and that Photon gets what you type', () => {

@@ -11,6 +11,7 @@ import { requireUser } from '@/lib/auth/session';
 import type { SeqPerson } from '@/lib/flash-viewer-machine';
 import { parsePage } from '@/lib/format';
 import { archiveAgeDays } from '@/lib/swipe-highlights';
+import { parseFlashPlace, type FlashPlace } from '@/lib/swipe-places';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../../Gate';
 
@@ -52,7 +53,12 @@ export default async function SwipeArchiveViewerPage({
   const page = parsePage((await searchParams).page);
   const now = Date.now();
 
-  let flashes: { id: string; ageDays: number | null; once: boolean }[] = [];
+  let flashes: {
+    id: string;
+    ageDays: number | null;
+    once: boolean;
+    place: FlashPlace | null;
+  }[] = [];
   let start = 0;
   if (UUID.test(id)) {
     const archive = await getArchivePage(page).catch((error: unknown) => {
@@ -64,11 +70,12 @@ export default async function SwipeArchiveViewerPage({
       id: item.id,
       ageDays: archiveAgeDays(item.endedAt, now),
       once: item.viewMode === 'ONCE',
+      place: parseFlashPlace(item.place),
     }));
     start = flashes.findIndex((flash) => flash.id === id);
     if (start < 0) {
       // Not on that page (an old link): the Flash alone; the API says 404 when it is not theirs.
-      flashes = [{ id, ageDays: null, once: false }];
+      flashes = [{ id, ageDays: null, once: false, place: null }];
       start = 0;
     }
   }
@@ -93,6 +100,7 @@ export default async function SwipeArchiveViewerPage({
               seen: true,
               ageHours: null,
               ageDays: flash.ageDays,
+              place: flash.place,
             })),
           },
         ];

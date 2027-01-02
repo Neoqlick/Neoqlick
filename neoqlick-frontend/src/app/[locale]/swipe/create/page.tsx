@@ -14,6 +14,7 @@ import { flashUploadPath } from '@/lib/flash-composer/upload-path';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../Gate';
 import { listMatchNamesAction, listMineAction } from '../my-flashes/actions';
+import { nearbyPlacesAction, searchPlacesAction } from './place-actions';
 
 export async function generateMetadata({
   params,
@@ -84,6 +85,10 @@ export default async function SwipeCreatePage({ params }: { params: Promise<{ lo
         completeHref={accountUrl(locale, '/profile')}
         listMine={listMineAction}
         listMatches={listMatchNamesAction}
+        places={{
+          nearby: nearbyPlacesAction.bind(null, locale),
+          search: searchPlacesAction.bind(null, locale),
+        }}
       />
     </ClientMessages>
   );

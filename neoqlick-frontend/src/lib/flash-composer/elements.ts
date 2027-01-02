@@ -1,3 +1,4 @@
+import type { PlaceChoice } from '../swipe-places';
 import {
   MAX_ELEMENTS,
   MAX_INTERACTIVE,
@@ -51,8 +52,21 @@ export type TextElement = Placement & {
 };
 export type EmojiElement = Placement & { id: string; kind: 'emoji'; glyph: string };
 export type TimeElement = Placement & { id: string; kind: 'time'; text: string; style: TimeStyle };
+/**
+ * The Location sticker: a pill with the place's name, drawn into the overlay like a text. It also
+ * carries what the publish sends (the picked result's token or the plain label), so it is data and
+ * pixels both; its box on the frame is the box of the pill as drawn.
+ */
+export type PlaceElement = Placement & {
+  id: string;
+  kind: 'place';
+  /** What is sent with the Flash: a result's token (with when it was issued) or a plain label. */
+  choice: PlaceChoice;
+  /** What the pill says: the result's name, or the label. */
+  name: string;
+};
 /** What the overlay PNG draws: pixels. */
-export type BakedElement = TextElement | EmojiElement | TimeElement;
+export type BakedElement = TextElement | EmojiElement | TimeElement | PlaceElement;
 
 /**
  * The interactive stickers: data, not pixels. The editor shows them as DOM, the overlay never draws
@@ -77,7 +91,12 @@ export type StickerElement = AskingElement | MentionElement;
 export type FlashElement = BakedElement | StickerElement;
 
 export const isBaked = (element: FlashElement): element is BakedElement =>
-  element.kind === 'text' || element.kind === 'emoji' || element.kind === 'time';
+  element.kind === 'text' ||
+  element.kind === 'emoji' ||
+  element.kind === 'time' ||
+  element.kind === 'place';
+export const placeOf = (elements: readonly FlashElement[]): PlaceElement | undefined =>
+  elements.find((element): element is PlaceElement => element.kind === 'place');
 export const isSticker = (element: FlashElement): element is StickerElement => !isBaked(element);
 export const isAsking = (element: FlashElement): element is AskingElement =>
   element.kind === 'poll' || element.kind === 'question' || element.kind === 'slider';
@@ -93,6 +112,9 @@ export const DEFAULT_TEXT_STYLE: TextStyle = {
   background: 'none',
   align: 'center',
 };
+
+/** Where a new place sticker lands: low in the frame, where a location sits in a story. */
+export const NEW_PLACE_PLACE = { x: 0.5, y: 0.78 } as const;
 
 /** Where a new text box lands (the centre, a little above the middle), and the step of each emoji. */
 export const NEW_TEXT_PLACE = { x: 0.5, y: 0.42 } as const;

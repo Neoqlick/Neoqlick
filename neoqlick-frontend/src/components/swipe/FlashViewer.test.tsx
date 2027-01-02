@@ -1971,3 +1971,130 @@ describe('the interactive stickers in the viewer', () => {
     expect(viewed()).toEqual(['a1', 'a2']);
   });
 });
+
+describe('the Location sticker in the viewer', () => {
+  const box = { x: 0.5, y: 0.78, w: 0.31, h: 0.05, rot: 0.02 };
+  const cafe = { key: 'N123', name: 'Cafe Sol', kind: 'cafe', ...box };
+  const withPlace = (value: unknown) =>
+    openFlashMock.mockImplementation(async (_locale: string, id: string) => ({
+      status: 'showing',
+      opened: {
+        token: `tok-${id}`.padEnd(32, 'x'),
+        ref: `F-${id}`,
+        expiresIn: 60,
+        width: 1080,
+        height: 1920,
+        once: false,
+        myReaction: null,
+        altText: null,
+        place: value,
+      },
+    }));
+  const target = () => container.querySelector<HTMLAnchorElement>('a[data-place-target]');
+
+  it('lays an invisible link over the sticker once the picture shows, named "Place: name"', async () => {
+    withPlace(cafe);
+    await render([ANA]);
+    expect(target()).toBeNull();
+    await pressOpen();
+    const link = target()!;
+    expect(link.getAttribute('href')).toBe('/en/place/N123?flash=a1');
+    expect(link.getAttribute('aria-label')).toBe(
+      'Swipe.flash.viewer.placeLink {"name":"Cafe Sol"}',
+    );
+    expect(link.style.getPropertyValue('--place-x')).toBe('50%');
+    expect(link.style.getPropertyValue('--place-w')).toBe('31%');
+    expect(link.style.getPropertyValue('--place-rot')).toBe('0.02turn');
+  });
+
+  it.each([[undefined], [null], [{ name: 'x' }], ['Cafe']])(
+    'draws nothing for a view from before the sticker or a malformed one (%j)',
+    async (value) => {
+      withPlace(value);
+      await render([ANA]);
+      await pressOpen();
+      expect(phase()).toBe('playing');
+      expect(target()).toBeNull();
+      expect(container.querySelector('[data-place-label]')).toBeNull();
+    },
+  );
+
+  it('has a plain label as hidden text with no link and no tab stop', async () => {
+    withPlace({ ...cafe, key: null, name: 'My place' });
+    await render([ANA]);
+    await pressOpen();
+    expect(target()).toBeNull();
+    const label = container.querySelector('[data-place-label]')!;
+    expect(label.textContent).toContain('My place');
+    expect(label.getAttribute('tabindex')).toBeNull();
+    expect(container.querySelector('a[href*="/place/"]')).toBeNull();
+  });
+
+  it('does not take the press on the link as a tap to the next Flash', async () => {
+    withPlace(cafe);
+    await render([ANA]);
+    await pressOpen();
+    const before = viewed();
+    await act(async () => {
+      const event = new Event('pointerdown', { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        clientX: 300,
+        clientY: 500,
+        pointerId: 1,
+        pointerType: 'touch',
+        button: 0,
+      });
+      target()!.dispatchEvent(event);
+    });
+    await act(async () => {
+      const event = new Event('pointerup', { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        clientX: 300,
+        clientY: 500,
+        pointerId: 1,
+        pointerType: 'touch',
+        button: 0,
+      });
+      target()!.dispatchEvent(event);
+    });
+    await wait(0);
+    expect(viewed()).toEqual(before);
+    expect(phase()).toBe('playing');
+  });
+
+  it('waits while the link has the keyboard focus, and goes on when it loses it', async () => {
+    withPlace(cafe);
+    await render([ANA]);
+    await pressOpen();
+    await act(async () => target()!.focus());
+    await wait(8000);
+    expect(viewed()).toEqual(['a1']);
+    await act(async () => target()!.blur());
+    await wait(6000);
+    expect(viewed()).toContain('a2');
+  });
+
+  it('links from a Destacado with its id, from the place its items carry', async () => {
+    const one = person('h', ['x1'], { source: { kind: 'highlight', highlightId: 'h1' } });
+    one.flashes[0]!.place = cafe;
+    await render([one]);
+    await wait(500);
+    expect(target()?.getAttribute('href')).toBe('/en/place/N123?flash=x1&highlight=h1');
+  });
+
+  it('links from the archive as archived, from the place the archive carries', async () => {
+    const one = person('a', ['y1'], { mine: true, source: { kind: 'archive' } });
+    one.flashes[0]!.place = cafe;
+    await render([one]);
+    await wait(500);
+    expect(target()?.getAttribute('href')).toBe('/en/place/N123?flash=y1&archive=1');
+  });
+
+  it('takes the place of one’s own Flash from its sequence, with no view needed', async () => {
+    const own = person('mine', ['o1'], { mine: true, nickname: 'me' });
+    own.flashes[0]!.place = cafe;
+    await render([own]);
+    await wait(500);
+    expect(target()?.getAttribute('href')).toBe('/en/place/N123?flash=o1');
+  });
+});

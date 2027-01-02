@@ -341,7 +341,7 @@ describe('the moved buttons keep no stylesheet of their own', () => {
         [...readFileSync(path, 'utf8').matchAll(/<button\b/g)].map(() => rel(path)),
       );
     // An element over the frame, an emoji and a time of the tray (two lists), a colour swatch and
-    // a brush size (a dot), a person of the mention picker (a row of the list) and the emoji of a
+    // a brush size (a dot), a person of the mention picker and a place of the place picker (a row of the list) and the emoji of a
     // slider are not buttons of the Button kind: they carry no label box, they are the thing itself.
     expect(raw).toEqual([
       'components/swipe/composer/CameraStep.tsx',
@@ -349,6 +349,7 @@ describe('the moved buttons keep no stylesheet of their own', () => {
       'components/swipe/composer/DrawPanel.tsx',
       'components/swipe/composer/ElementsLayer.tsx',
       'components/swipe/composer/MentionPicker.tsx',
+      'components/swipe/composer/PlacePicker.tsx',
       'components/swipe/composer/StickerLayer.tsx',
       'components/swipe/composer/StickerTray.tsx',
       'components/swipe/composer/StickerTray.tsx',

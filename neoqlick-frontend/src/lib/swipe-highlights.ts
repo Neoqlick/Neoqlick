@@ -37,6 +37,8 @@ export type ArchiveItem = {
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
   highlighted: boolean;
+  /** The Location sticker (read by `parseFlashPlace`); absent from an API from before it. */
+  place?: unknown;
 };
 
 /** A circle on a profile, and one of the author's own Destacados. */

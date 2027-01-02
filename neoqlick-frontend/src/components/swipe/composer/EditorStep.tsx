@@ -15,7 +15,9 @@ import {
   isAsking,
   emojiPlace,
   newId,
+  NEW_PLACE_PLACE,
   NEW_TEXT_PLACE,
+  placeOf,
   type FlashElement,
   type TextElement,
   type TextStyle,
@@ -36,6 +38,7 @@ import { DrawingCanvas, type DrawingHandle } from './DrawingCanvas';
 import { DrawPanel } from './DrawPanel';
 import { ElementsLayer } from './ElementsLayer';
 import { MentionPicker } from './MentionPicker';
+import { PlacePicker, type PlaceLookups } from './PlacePicker';
 import { StickerLayer } from './StickerLayer';
 import { StickerTray } from './StickerTray';
 import { useStickerEditing, type EditorPanel } from './useStickerEditing';
@@ -43,7 +46,9 @@ import { TextLayer } from './TextLayer';
 import { useDrawingTools } from './useDrawingTools';
 import { useElementGestures } from './useElementGestures';
 import type { ElementsApi } from './useElementHistory';
+import { usePlacePosition } from './usePlacePosition';
 import { useStrokeCapture, type Refusal } from './useStrokeCapture';
+import type { PlaceChoice } from '@/lib/swipe-places';
 
 /** How far a finger must travel sideways to change the filter. */
 const SWIPE_PX = 48;
@@ -76,6 +81,8 @@ type EditorStepProps = {
   escapeRef: RefObject<(() => boolean) | null>;
   /** The people the author has a match with, by name, for a mention (null: could not be read). */
   listMatches: () => Promise<string[] | null>;
+  /** The Location sticker's two lookups (Server Actions: the browser never calls the API). */
+  places: PlaceLookups;
 };
 
 type Panel = EditorPanel;
@@ -100,6 +107,7 @@ export function EditorStep({
   note,
   escapeRef,
   listMatches,
+  places,
 }: EditorStepProps) {
   const t = useTranslations('FlashComposer');
   const [cropping, setCropping] = useState(false);
@@ -333,6 +341,39 @@ export function EditorStep({
     announce(t('editor.announce.timeAdded'));
   }
 
+  const position = usePlacePosition();
+
+  /** The tap on Location: the one place the position is asked, and the sheet opens at once. */
+  function openPlace() {
+    if (!placeOf(elements) && addBlock(elements, 'place')) {
+      return announce(t('editor.elementsLimit', { max: MAX_ELEMENTS }));
+    }
+    if (addingStopped) return announce(t('stickers.noRoom'));
+    position.ask();
+    setPanel('place');
+  }
+
+  /** A place chosen: it replaces the one already on the photo, in the same spot. */
+  function addPlace(choice: PlaceChoice, name: string) {
+    const before = placeOf(elements);
+    const added: FlashElement = {
+      id: newId(),
+      kind: 'place',
+      choice,
+      name,
+      x: before?.x ?? NEW_PLACE_PLACE.x,
+      y: before?.y ?? NEW_PLACE_PLACE.y,
+      scale: before?.scale ?? 1,
+      rotation: before?.rotation ?? 0,
+    };
+    api.commit([...elements.filter((element) => element.kind !== 'place'), added]);
+    position.reset();
+    setPanel('none');
+    setSelectedId(added.id);
+    focusAfter.current = { id: added.id };
+    announce(t('editor.announce.placeAdded'));
+  }
+
   /** A key or a button of the Adjust panel on one element. */
   function act(id: string, action: KeyAction, key: string | null) {
     const result = actOnElement(elements, id, action);
@@ -435,6 +476,8 @@ export function EditorStep({
   function closePanel() {
     // Drawing mode swaps the dock, so the button that opened it is a new one by the time it closes.
     const fromDrawing = panel === 'draw';
+    // The position lives only while the sheet does.
+    if (panel === 'place') position.reset();
     setPanel('none');
     const back = returnTo.current;
     returnTo.current = null;
@@ -455,7 +498,13 @@ export function EditorStep({
         endSticker.current?.();
         return true;
       }
-      if (panel === 'stickers' || panel === 'adjust' || panel === 'draw' || panel === 'mention') {
+      if (
+        panel === 'stickers' ||
+        panel === 'adjust' ||
+        panel === 'draw' ||
+        panel === 'mention' ||
+        panel === 'place'
+      ) {
         closePanel();
         return true;
       }
@@ -472,6 +521,7 @@ export function EditorStep({
     panel === 'text' ||
     panel === 'sticker' ||
     panel === 'mention' ||
+    panel === 'place' ||
     panel === 'stickers' ||
     panel === 'adjust';
   const stageNote =
@@ -759,6 +809,7 @@ export function EditorStep({
           measure={drawing.emoji}
           onEmoji={addEmoji}
           onTime={addTime}
+          onPlace={openPlace}
           onAsk={(kind) => {
             if (kind === 'mention') setPanel('mention');
             else stickers.begin(kind);
@@ -787,6 +838,17 @@ export function EditorStep({
             element.kind === 'mention' ? [element.nickname] : [],
           )}
           onPick={stickers.addMention}
+          onClose={closePanel}
+        />
+      ) : null}
+      {panel === 'place' ? (
+        <PlacePicker
+          position={position.state}
+          lookups={places}
+          onPick={(item) =>
+            addPlace({ kind: 'token', token: item.token, issuedAt: Date.now() }, item.name)
+          }
+          onLabel={(text) => addPlace({ kind: 'label', text }, text)}
           onClose={closePanel}
         />
       ) : null}
