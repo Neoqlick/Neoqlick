@@ -1329,7 +1329,10 @@ export class CruisingRepository implements AdultAppStore {
   /**
    * Ends the previous check-in and creates the new one, together; in the same transaction the
    * spot's busiest hours count it: one more in each of `slots` (local hours), one
-   * more check-in counted, and the spot's time zone stored.
+   * more check-in counted, and the spot's time zone stored. A person counts once per spot in 24
+   * hours: the check-ins stay unlimited, but the hours of a spot are not decided by one person.
+   * The check-ins already kept (a day after they end) tell whether it counted, so nothing more
+   * about the person is stored; the person's lock makes two at once count once.
    */
   async createCheckIn(
     userId: string,
@@ -1340,6 +1343,10 @@ export class CruisingRepository implements AdultAppStore {
     hours?: { slots: { day: number; hour: number }[]; timeZone: string },
   ) {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`checkin:${userId}:${spotId}`}, 0))`;
+      const already = await tx.cruisingCheckIn.count({
+        where: { userId, spotId, createdAt: { gt: new Date(now.getTime() - 24 * 3600_000) } },
+      });
       await tx.cruisingCheckIn.updateMany({
         where: { userId, expiresAt: { gt: now } },
         data: { expiresAt: now },
@@ -1348,7 +1355,7 @@ export class CruisingRepository implements AdultAppStore {
         data: { userId, spotId, anonymous, expiresAt, createdAt: now },
         include: { spot: { select: spotRefSelect } },
       });
-      if (hours && hours.slots.length > 0) {
+      if (hours && hours.slots.length > 0 && already === 0) {
         for (const { day, hour } of hours.slots) {
           await tx.cruisingSpotHour.upsert({
             where: { spotId_day_hour: { spotId, day, hour } },

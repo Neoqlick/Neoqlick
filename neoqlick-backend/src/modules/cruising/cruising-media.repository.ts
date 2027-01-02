@@ -192,14 +192,13 @@ export class CruisingMediaRepository {
     await this.prisma.cruisingMedia.deleteMany({ where: { id } });
   }
 
-  /** Videos waiting for the transcoder (after a restart). */
-  async processingIds(): Promise<string[]> {
-    const rows = await this.prisma.cruisingMedia.findMany({
+  /** Videos waiting for the transcoder (after a restart), oldest first, with whose they are. */
+  processing(): Promise<{ id: string; ownerId: string }[]> {
+    return this.prisma.cruisingMedia.findMany({
       where: { status: 'PROCESSING' },
       orderBy: { createdAt: 'asc' },
-      select: { id: true },
+      select: { id: true, ownerId: true },
     });
-    return rows.map((row) => row.id);
   }
 
   /** Every file a row points to (media, posters, verification photos), for the orphan cleanup. */

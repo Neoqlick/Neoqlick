@@ -4,6 +4,7 @@ import {
   coverOf,
   detectVideoType,
   mediaHidesAtOnce,
+  nextInTurn,
   normalizeMediaRef,
   parseProbe,
   parseRange,
@@ -13,6 +14,7 @@ import {
   reorder,
   transcodeArgs,
   videoLengthAllowed,
+  videoQueueBusy,
   type MediaAccess,
 } from './cruising-media.rules.js';
 
@@ -230,5 +232,27 @@ describe('Cruising media rules', () => {
     expect(normalizeMediaRef('K7QM2XP')).toBeNull();
     expect(normalizeMediaRef('K7QM2XP0')).toBeNull();
     expect(normalizeMediaRef(undefined)).toBeNull();
+  });
+});
+
+const video = (id: string, ownerId: string) => ({ id, ownerId });
+
+describe('the video queue', () => {
+  it('is busy for a member already in a long queue, for anyone only at the ceiling', () => {
+    expect(videoQueueBusy(99, 5)).toBe(false);
+    expect(videoQueueBusy(100, 0)).toBe(false);
+    expect(videoQueueBusy(100, 1)).toBe(true);
+    expect(videoQueueBusy(999, 0)).toBe(false);
+    expect(videoQueueBusy(1000, 0)).toBe(true);
+  });
+
+  it('takes turns between owners, and serves one owner alone in order', () => {
+    const queue = [video('a1', 'a'), video('a2', 'a'), video('a3', 'a'), video('b1', 'b')];
+    // After a's video, b's comes before a's second, however many a has waiting.
+    expect(nextInTurn(queue, 'a')).toBe(3);
+    expect(nextInTurn(queue, 'b')).toBe(0);
+    expect(nextInTurn(queue, null)).toBe(0);
+    expect(nextInTurn(queue.slice(0, 3), 'a')).toBe(0);
+    expect(nextInTurn([], 'a')).toBe(-1);
   });
 });

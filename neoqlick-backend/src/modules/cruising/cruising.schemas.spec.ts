@@ -205,5 +205,11 @@ describe('no highest size of a list', () => {
     expect(pageQuerySchema.safeParse({ after: cursor }).success).toBe(true);
     expect(pageQuerySchema.safeParse({}).success).toBe(true);
     expect(pageQuerySchema.safeParse({ after: 'yesterday' }).success).toBe(false);
+    expect(
+      pageQuerySchema.safeParse({ after: `2027-01-02T10:00:00.123Z_${'-'.repeat(36)}` }).success,
+    ).toBe(false);
+    expect(
+      pageQuerySchema.safeParse({ after: `2027-02-31T10:00:00.123Z_${cursor.slice(-36)}` }).success,
+    ).toBe(false);
   });
 });

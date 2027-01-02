@@ -11,7 +11,7 @@ import { SUSPENSION_DURATIONS } from '../videochat/videochat.schemas.js';
 import { SPOT_TAGS } from './cruising-insights.rules.js';
 import { MEDIA_ALBUMS } from './cruising-media.rules.js';
 import { ROOM_MESSAGE_MAX } from './cruising-rooms.rules.js';
-import { parseBbox } from './cruising.rules.js';
+import { parseBbox, parsePageCursor } from './cruising.rules.js';
 
 export { COUNTRIES, SAFE_CHAT_MESSAGES, SUSPENSION_DURATIONS, TRANSCRIPT_LINES };
 export { suspensionEnd, type SuspensionDuration } from '../videochat/videochat.schemas.js';
@@ -328,16 +328,17 @@ export type MessageInput = z.infer<typeof messageSchema>;
 export const messagesQuerySchema = z.object({ after: z.iso.datetime({ offset: true }).optional() });
 export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 
-/** A page of a list: `after` is the `nextCursor` of the previous one. */
 /** The highest place an item can be moved to: a technical bound, an album has no highest size. */
 export const MEDIA_POSITION_MAX = 100_000;
 
-export const pageQuerySchema = z.object({
-  after: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z_[0-9a-f-]{36}$/i)
-    .optional(),
-});
+/** The `nextCursor` of a page, as the API wrote it: a real date and a real id, nothing else. */
+export const pageCursorSchema = z
+  .string()
+  .max(80)
+  .refine((value) => parsePageCursor(value) !== null, 'Invalid page');
+
+/** A page of a list: `after` is the `nextCursor` of the previous one. */
+export const pageQuerySchema = z.object({ after: pageCursorSchema.optional() });
 export type PageQuery = z.infer<typeof pageQuerySchema>;
 
 export const blockSchema = z.object({ nickname: nicknameLookupSchema });

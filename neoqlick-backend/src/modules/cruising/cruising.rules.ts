@@ -286,10 +286,15 @@ export function pageCursor(at: Date, id: string): string {
 
 /** Reads `pageCursor`'s string back; null when it is not one (a hand-made value). */
 export function parsePageCursor(value: string): { at: Date; id: string } | null {
-  const match = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)_([0-9a-f-]{36})$/i.exec(value);
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(
+      value,
+    );
   if (!match) return null;
   const at = new Date(match[1] as string);
-  return Number.isNaN(at.getTime()) ? null : { at, id: match[2] as string };
+  // A real date: `2027-02-31` rolls over to March and no longer reads back the same.
+  if (Number.isNaN(at.getTime()) || at.toISOString() !== match[1]) return null;
+  return { at, id: (match[2] as string).toLowerCase() };
 }
 /** A member hears about the same favourite spot at most once in this time… */
 export const ALERT_SPOT_GAP_MS = 3 * 60 * 60 * 1000;

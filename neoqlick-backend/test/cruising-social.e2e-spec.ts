@@ -998,6 +998,27 @@ describe('Cruising social (e2e)', () => {
     expect(Object.keys(counted[0]!).toSorted()).toEqual(['day', 'hour', 'spotId', 'weight']);
     expect((await hours(first).expect(200)).body.ready).toBe(false);
 
+    // Checking in again at the same spot, at once and in a burst, is allowed and counts nothing
+    // more: one person does not decide a spot's hours.
+    await Promise.all(
+      [1, 2, 3].map(() =>
+        request(server())
+          .post('/v1/cruising/check-ins')
+          .set(first.auth)
+          .send({ spotId: spot.id, hours: 2, anonymous: true })
+          .expect(201),
+      ),
+    );
+    expect(
+      (await prisma.cruisingSpot.findUniqueOrThrow({ where: { id: spot.id } })).hourCheckIns,
+    ).toBe(1);
+    expect(
+      (await prisma.cruisingSpotHour.findMany({ where: { spotId: spot.id } })).every(
+        (hour) => hour.weight === 1,
+      ),
+    ).toBe(true);
+    expect(await prisma.cruisingCheckIn.count({ where: { userId: first.id } })).toBe(4);
+
     // The tenth check-in makes the chart show.
     await prisma.cruisingSpot.update({ where: { id: spot.id }, data: { hourCheckIns: 9 } });
     await request(server())

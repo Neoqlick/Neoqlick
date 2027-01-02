@@ -6,8 +6,38 @@
  * website that ignores `limits` is deployed.
  */
 export const OLD_WEBSITE_LIMIT = 1_000_000;
-/** Videos waiting for the transcoder, across everyone: past it an upload says the service is busy. */
+/**
+ * Videos waiting for the transcoder before it turns away whoever already has one waiting: past it
+ * the service is busy for a second video of the same person, never for someone with none waiting.
+ */
 export const VIDEO_QUEUE_MAX = 100;
+/** The most videos waiting, whoever they are: a ceiling for the disk, far above the turns. */
+export const VIDEO_QUEUE_CEILING = 1000;
+
+/** A video waiting for the transcoder, and whose it is. */
+export interface QueuedVideo {
+  id: string;
+  ownerId: string;
+}
+
+/**
+ * Whether a video of a member who has `own` of the `waiting` ones in the queue is turned away
+ * (the service is busy): never because of one person's use alone, only when the queue is long and
+ * this member is already in it, or when it reaches the ceiling.
+ */
+export function videoQueueBusy(waiting: number, own: number): boolean {
+  return waiting >= VIDEO_QUEUE_CEILING || (waiting >= VIDEO_QUEUE_MAX && own > 0);
+}
+
+/**
+ * The next video to transcode: the first one of an owner other than the one just served, so people
+ * take turns and one person's many videos do not hold back everyone else's; the first of all when
+ * only that owner is waiting. -1 for an empty queue.
+ */
+export function nextInTurn(queue: readonly QueuedVideo[], lastOwner: string | null): number {
+  const other = queue.findIndex((video) => video.ownerId !== lastOwner);
+  return other >= 0 ? other : queue.length > 0 ? 0 : -1;
+}
 /** Verification photos a member can send a day. */
 export const VERIFICATIONS_PER_DAY = 5;
 /** Largest photo, and largest video (the request's own limit). */

@@ -62,7 +62,7 @@ export class CruisingCommunityController {
   meetups(
     @CurrentUser() user: AuthUser,
     @Query({ schema: meetupsQuerySchema }) query: MeetupsQuery,
-  ): Promise<{ items: CruisingMeetupView[] }> {
+  ): Promise<{ items: CruisingMeetupView[]; nextCursor: string | null }> {
     return this.community.meetups(user.id, query);
   }
 
@@ -151,8 +151,9 @@ export class CruisingCommunityController {
   visitors(
     @CurrentUser() user: AuthUser,
     @Param({ schema: placeParamsSchema }) params: PlaceParams,
-  ): Promise<{ items: CruisingVisitorView[] }> {
-    return this.community.visitors(user.id, params.countryCode, params.citySlug);
+    @Query({ schema: pageQuerySchema }) query: PageQuery,
+  ): Promise<{ items: CruisingVisitorView[]; nextCursor: string | null }> {
+    return this.community.visitors(user.id, params.countryCode, params.citySlug, query.after);
   }
 
   // ---- Safety alerts -----------------------------------------------------------------------------

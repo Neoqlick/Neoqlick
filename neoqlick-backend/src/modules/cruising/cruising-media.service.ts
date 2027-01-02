@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
@@ -37,7 +38,9 @@ import {
   parseRange,
   posterTime,
   reorder,
-  VIDEO_QUEUE_MAX,
+  nextInTurn,
+  videoQueueBusy,
+  type QueuedVideo,
   videoLengthAllowed,
   type ByteRange,
   type MediaAlbum,
@@ -131,8 +134,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   private readonly logger = new Logger(CruisingMediaService.name);
   private timers: NodeJS.Timeout[] = [];
   private subscription?: Subscription;
-  /** Videos waiting for the transcoder: one runs at a time. */
-  private readonly queue: string[] = [];
+  /** Videos waiting for the transcoder: one runs at a time, people take turns. */
+  private readonly queue: QueuedVideo[] = [];
   private draining: Promise<void> | null = null;
 
   constructor(
@@ -171,9 +174,9 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   /** After a restart: videos still waiting go back in the queue; those without their file fail. */
   async resumeQueue(): Promise<void> {
     try {
-      for (const id of await this.media.processingIds()) {
-        if (await this.storage.exists(this.storage.incomingPath(id))) this.enqueue(id);
-        else await this.media.failVideo(id, 'interrupted' satisfies MediaFailure);
+      for (const video of await this.media.processing()) {
+        if (await this.storage.exists(this.storage.incomingPath(video.id))) this.enqueue(video);
+        else await this.media.failVideo(video.id, 'interrupted' satisfies MediaFailure);
       }
     } catch (error) {
       this.logger.error(`Cruising video queue not resumed: ${String(error)}`);
@@ -192,7 +195,10 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
         (file) => !used.has(file.key) && now.getTime() - file.modifiedAt.getTime() > ORPHAN_AGE_MS,
       );
       for (const file of orphans) await this.storage.remove(file.key);
-      const waiting = new Set([...this.queue, ...(await this.media.processingIds())]);
+      const waiting = new Set([
+        ...this.queue.map((video) => video.id),
+        ...(await this.media.processing()).map((video) => video.id),
+      ]);
       const stale = incoming.filter(
         (file) =>
           !(file.mediaId && waiting.has(file.mediaId)) &&
@@ -206,8 +212,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     }
   }
 
-  private enqueue(id: string): void {
-    this.queue.push(id);
+  private enqueue(video: QueuedVideo): void {
+    this.queue.push(video);
     if (!this.draining) {
       this.draining = this.drain().finally(() => {
         this.draining = null;
@@ -216,8 +222,13 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   }
 
   private async drain(): Promise<void> {
-    for (let id = this.queue.shift(); id; id = this.queue.shift()) {
-      await this.transcode(id);
+    let lastOwner: string | null = null;
+    for (let index = nextInTurn(this.queue, lastOwner); index >= 0;) {
+      const [video] = this.queue.splice(index, 1);
+      if (!video) break;
+      lastOwner = video.ownerId;
+      await this.transcode(video.id);
+      index = nextInTurn(this.queue, lastOwner);
     }
   }
 
@@ -445,12 +456,20 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       }
       // A replacement takes the place (album, position, cover) of its old photo: no room is needed.
       const old = replaces ? await this.replaceable(userId, replaces, kind) : null;
-      // Across everyone, not per person: a long queue delays every video.
-      if (kind === 'VIDEO' && this.queue.length >= VIDEO_QUEUE_MAX) {
-        throw new HttpException(
-          'Videos are being processed: try again in a little while',
-          HttpStatus.SERVICE_UNAVAILABLE,
-        );
+      // Busy is about the queue, not about how much one person has used: a member with no video
+      // waiting always gets in, and the turns in `drain` keep their video from waiting behind
+      // someone else's many.
+      if (
+        kind === 'VIDEO' &&
+        videoQueueBusy(
+          this.queue.length,
+          this.queue.filter((video) => video.ownerId === userId).length,
+        )
+      ) {
+        throw new ServiceUnavailableException({
+          message: 'Videos are being processed: try again in a little while',
+          code: 'VIDEO_QUEUE_BUSY',
+        });
       }
       const item =
         kind === 'PHOTO'
@@ -574,7 +593,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       await this.media.deleteMedia(item.id);
       throw error;
     }
-    this.enqueue(item.id);
+    this.enqueue({ id: item.id, ownerId: userId });
     return item;
   }
 

@@ -69,7 +69,7 @@ const REFUSALS: Record<RoomPostingBlock, () => HttpException> = {
 /**
  * One chat room per city with LIVE spots: entered
  * members read; those with a nickname, an account over a day old, not muted and not suspended post
- * text (no contact details, no links), 10 a minute and 200 a day. Blocks hide messages both ways;
+ * text (no contact details, no links), 10 a minute and no count over a day. Blocks hide messages both ways;
  * the team deletes messages and mutes members.
  */
 @Injectable()

@@ -42,8 +42,6 @@ import {
   type SafetyKind,
 } from './cruising-community.rules.js';
 import {
-  MAX_MEETUPS_LISTED,
-  MAX_VISITORS_LISTED,
   type MeetupInput,
   type MeetupsQuery,
   type SafetyAlertInput,
@@ -67,6 +65,11 @@ const CLEANUP_EVERY_MS = 60 * 60 * 1000;
 const TRIP_SPOTS = 5;
 /** The meetups a trip card shows. */
 const TRIP_MEETUPS = 10;
+/** Meetups and visitors one page of their lists holds. */
+const MEETUPS_PAGE = 100;
+const VISITORS_PAGE = 100;
+/** Attendees told of a cancellation in one go. */
+const NOTIFY_BATCH = 100;
 /** Trips, and people going to a meetup, one page of a list holds. */
 const TRIPS_PAGE = 20;
 const ATTENDEES_PAGE = 100;
@@ -324,7 +327,9 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     userId: string,
     query: MeetupsQuery,
     now = new Date(),
-  ): Promise<{ items: CruisingMeetupView[] }> {
+  ): Promise<{ items: CruisingMeetupView[]; nextCursor: string | null }> {
+    const start = query.after ? parsePageCursor(query.after) : undefined;
+    if (start === null) throw new BadRequestException('Invalid page');
     const me = await this.entered(userId);
     const hidden = await this.repository.hiddenIds(userId);
     let scope: MeetupScope;
@@ -349,7 +354,11 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
         memberId: userId,
       };
     }
-    const rows = await this.community.upcomingMeetups(scope, now, hidden, MAX_MEETUPS_LISTED);
+    const found = await this.community.upcomingMeetups(scope, now, hidden, MEETUPS_PAGE + 1, start);
+    const rows = found.slice(0, MEETUPS_PAGE);
+    const last = rows.at(-1);
+    const nextCursor =
+      found.length > MEETUPS_PAGE && last ? pageCursor(last.startsAt, last.id) : null;
     const hiddenSet = new Set(hidden);
     const facts = await this.community.attendanceFacts(
       rows.map((row) => row.id),
@@ -361,6 +370,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
       items: rows.map((row) =>
         this.meetupView(row, userId, hiddenSet, now, facts.get(row.id) ?? NO_FACTS),
       ),
+      nextCursor,
     };
   }
 
@@ -505,47 +515,56 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
    * they have none (unless they turned Cruising's emails off). Suspended members aren't told.
    */
   async notifyCancelled(meetupId: string, now = new Date()): Promise<number> {
-    const recipients = await this.community.attendeeRecipients(meetupId);
     const host = (await this.community.findMeetup(meetupId))?.hostId ?? null;
-    const pushTo = new Set<string>();
-    const centre: string[] = [];
     let told = 0;
-    for (const user of recipients) {
-      const profile = user.cruisingProfile;
-      if (!profile) continue;
-      // The centre hears of it whatever the member's standing; the push and the email do not.
-      centre.push(user.id);
-      if (isSuspended(profile, now)) continue;
-      const locale = toAccountLocale(user.locale);
-      if (this.push.enabled && hasCruisingPush(user)) {
-        // With a device the alert goes by push when the member's choice for it is on, else by nothing.
-        if (cruisingKindPush(user, 'MEETUP_CANCELLED')) {
-          pushTo.add(user.id);
+    // A page of attendees at a time, so a meetup of thousands is never read, mailed or pushed in
+    // one go.
+    for (let after: string | undefined; ;) {
+      const recipients = await this.community.attendeeRecipients(meetupId, NOTIFY_BATCH, after);
+      const pushTo = new Set<string>();
+      const centre: string[] = [];
+      const mails: Promise<void>[] = [];
+      for (const user of recipients) {
+        const profile = user.cruisingProfile;
+        if (!profile) continue;
+        // The centre hears of it whatever the member's standing; the push and the email do not.
+        centre.push(user.id);
+        if (isSuspended(profile, now)) continue;
+        const locale = toAccountLocale(user.locale);
+        if (this.push.enabled && hasCruisingPush(user)) {
+          // With a device the alert goes by push when the member's choice for it is on, else by nothing.
+          if (cruisingKindPush(user, 'MEETUP_CANCELLED')) {
+            pushTo.add(user.id);
+            told += 1;
+          }
+        } else if (profile.emailAlerts) {
           told += 1;
+          mails.push(
+            this.mail
+              .send(
+                cruisingNoticeEmail(
+                  user.email,
+                  locale,
+                  'meetup-cancelled',
+                  null,
+                  this.config.webappUrl('cruising'),
+                  this.config.siteUrl,
+                ),
+              )
+              .catch((error: unknown) => {
+                this.logger.error(`Cruising email not sent: ${String(error)}`);
+              }),
+          );
         }
-      } else if (profile.emailAlerts) {
-        told += 1;
-        this.mail
-          .send(
-            cruisingNoticeEmail(
-              user.email,
-              locale,
-              'meetup-cancelled',
-              null,
-              this.config.webappUrl('cruising'),
-              this.config.siteUrl,
-            ),
-          )
-          .catch((error: unknown) => {
-            this.logger.error(`Cruising email not sent: ${String(error)}`);
-          });
       }
+      await Promise.all(mails);
+      await this.notifications.notifyMany(centre, 'MEETUP_CANCELLED', { meetupId }, now, {
+        actorId: host,
+        pushTo,
+      });
+      if (recipients.length < NOTIFY_BATCH) return told;
+      after = recipients.at(-1)?.id;
     }
-    await this.notifications.notifyMany(centre, 'MEETUP_CANCELLED', { meetupId }, now, {
-      actorId: host,
-      pushTo,
-    });
-    return told;
   }
 
   // ---- Trips -----------------------------------------------------------------------
@@ -570,14 +589,12 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
       found.length > TRIPS_PAGE && last ? pageCursor(last.startsOn, last.id) : null;
     const hidden = await this.repository.hiddenIds(userId);
     const hiddenSet = new Set(hidden);
-    // One look at each city, however many trips go there.
-    const cities = new Map<
-      string,
-      Promise<{ busiest: CruisingTripView['spots']; meetups: MeetupRow[] }>
-    >();
-    const lookAt = (trip: { countryCode: string; citySlug: string }) => {
+    // One look at each city's spots, and at each window's meetups, however many trips share them.
+    const spotLooks = new Map<string, Promise<CruisingTripView['spots']>>();
+    const meetupLooks = new Map<string, Promise<MeetupRow[]>>();
+    const spotsOf = (trip: { countryCode: string; citySlug: string }) => {
       const key = `${trip.countryCode}/${trip.citySlug}`;
-      let look = cities.get(key);
+      let look = spotLooks.get(key);
       if (!look) {
         look = (async () => {
           const spots = await this.repository.citySpots(
@@ -590,33 +607,41 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
             now,
             hidden,
           );
-          const busiest = spots
+          return spots
             .map((spot) => ({ ...spotSummary(spot), here: here.get(spot.id) ?? 0 }))
             .toSorted((x, y) => y.here - x.here)
             .slice(0, TRIP_SPOTS);
-          const meetups = await this.community.upcomingMeetups(
-            { countryCode: trip.countryCode, citySlug: trip.citySlug },
-            now,
-            hidden,
-            MAX_MEETUPS_LISTED,
-          );
-          return { busiest, meetups };
         })();
-        cities.set(key, look);
+        spotLooks.set(key, look);
       }
       return look;
     };
-    const looks = await Promise.all(rows.map((trip) => lookAt(trip)));
-    const shown = rows.map((trip, index) => {
-      const tripEnd = addDays(trip.endsOn, 1).getTime();
-      return (looks[index]?.meetups ?? [])
-        .filter(
-          (meetup) =>
-            meetup.startsAt.getTime() < tripEnd &&
-            meetup.endsAt.getTime() > trip.startsOn.getTime(),
-        )
-        .slice(0, TRIP_MEETUPS);
-    });
+    const meetupsOf = (trip: {
+      countryCode: string;
+      citySlug: string;
+      startsOn: Date;
+      endsOn: Date;
+    }) => {
+      const key = `${trip.countryCode}/${trip.citySlug}/${trip.startsOn.getTime()}/${trip.endsOn.getTime()}`;
+      let look = meetupLooks.get(key);
+      if (!look) {
+        // The trip's days are in the query, so the ten shown are the soonest of that window.
+        look = this.community.upcomingMeetups(
+          {
+            countryCode: trip.countryCode,
+            citySlug: trip.citySlug,
+            overlaps: { from: trip.startsOn, until: addDays(trip.endsOn, 1) },
+          },
+          now,
+          hidden,
+          TRIP_MEETUPS,
+        );
+        meetupLooks.set(key, look);
+      }
+      return look;
+    };
+    const busiest = await Promise.all(rows.map((trip) => spotsOf(trip)));
+    const shown = await Promise.all(rows.map((trip) => meetupsOf(trip)));
     const facts = await this.community.attendanceFacts(
       [...new Set(shown.flat().map((meetup) => meetup.id))],
       userId,
@@ -631,7 +656,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
       from: formatDay(trip.startsOn),
       to: formatDay(trip.endsOn),
       listed: trip.listed,
-      spots: looks[index]?.busiest ?? [],
+      spots: busiest[index] ?? [],
       meetups: (shown[index] ?? []).map((meetup) =>
         this.meetupView(meetup, userId, hiddenSet, now, facts.get(meetup.id) ?? NO_FACTS),
       ),
@@ -687,19 +712,23 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
   }
 
   /**
-   * "Visiting soon": the listed trips to a city overlapping the next 60 days, by members with a
-   * nickname, never the blocked either way, never the suspended, never mine.
+   * "Visiting soon": one row per person, their next listed trip to a city overlapping the next 60
+   * days, by members with a nickname, never the blocked either way, never the suspended, never
+   * mine; a page of `VISITORS_PAGE`, with `nextCursor` for the next.
    */
   async visitors(
     userId: string,
     countryCode: string,
     citySlug: string,
+    after?: string,
     now = new Date(),
-  ): Promise<{ items: CruisingVisitorView[] }> {
+  ): Promise<{ items: CruisingVisitorView[]; nextCursor: string | null }> {
     await this.entered(userId);
+    const start = after ? parsePageCursor(after) : undefined;
+    if (start === null) throw new BadRequestException('Invalid page');
     const today = utcDay(now);
     const hidden = await this.repository.hiddenIds(userId);
-    const rows = await this.community.visitors(
+    const found = await this.community.visitors(
       countryCode,
       citySlug,
       today,
@@ -707,11 +736,16 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
       [userId, ...hidden],
       this.config.cruisingTermsVersion,
       now,
-      MAX_VISITORS_LISTED,
+      VISITORS_PAGE + 1,
+      start,
     );
+    const rows = found.slice(0, VISITORS_PAGE);
+    const last = rows.at(-1);
     return {
+      nextCursor:
+        found.length > VISITORS_PAGE && last ? pageCursor(last.startsOn, last.userId) : null,
       items: rows.flatMap((row) => {
-        const profile = row.user.cruisingProfile;
+        const profile = row.profile;
         return named(profile, now)
           ? [
               {

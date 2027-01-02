@@ -13,8 +13,6 @@ export const ROOM_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const ROOM_MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
 /** Rooms of my country's busiest that `/rooms` lists. */
 export const ROOM_BUSIEST = 5;
-/** Rooms `/rooms` lists at most. */
-export const MAX_ROOMS = 30;
 
 /** A permanent mute: a date nobody reaches. */
 export const PERMANENT_MUTE = new Date('9999-12-31T00:00:00.000Z');
@@ -105,8 +103,7 @@ export interface RoomListEntry {
 
 /**
  * My rooms: the cities of my favourites, of my trips and my country's busiest, each once (in that
- * order of preference), sorted by the latest message (rooms without one last, by name), at most
- * `MAX_ROOMS`.
+ * order of preference), sorted by the latest message (rooms without one last, by name), all of them.
  */
 export function mergeRooms(...groups: readonly (readonly RoomListEntry[])[]): RoomListEntry[] {
   const seen = new Map<string, RoomListEntry>();
@@ -116,10 +113,8 @@ export function mergeRooms(...groups: readonly (readonly RoomListEntry[])[]): Ro
       if (!seen.has(key)) seen.set(key, room);
     }
   }
-  return [...seen.values()]
-    .toSorted((a, b) => {
-      const at = (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0);
-      return at !== 0 ? at : a.city.localeCompare(b.city);
-    })
-    .slice(0, MAX_ROOMS);
+  return [...seen.values()].toSorted((a, b) => {
+    const at = (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0);
+    return at !== 0 ? at : a.city.localeCompare(b.city);
+  });
 }

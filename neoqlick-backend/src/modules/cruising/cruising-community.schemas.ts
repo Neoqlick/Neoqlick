@@ -8,12 +8,7 @@ import {
   SAFETY_KINDS,
 } from './cruising-community.rules.js';
 import { PLACE_COUNTRIES } from '../../common/countries.js';
-import { activeQuerySchema, nicknameLookupSchema } from './cruising.schemas.js';
-
-/** Meetups a list answers at most. */
-export const MAX_MEETUPS_LISTED = 100;
-/** Visitors a city lists at most. */
-export const MAX_VISITORS_LISTED = 100;
+import { activeQuerySchema, nicknameLookupSchema, pageCursorSchema } from './cruising.schemas.js';
 
 const countryCodeField = z
   .string()
@@ -29,6 +24,8 @@ export const meetupsQuerySchema = z
     citySlug: slugSchema.optional(),
     /** A member's profile: the meetups they host or go to without hiding it. */
     member: nicknameLookupSchema.optional(),
+    /** The `nextCursor` of the previous page. */
+    after: pageCursorSchema.optional(),
   })
   .refine((value) => !value.citySlug || !!value.countryCode, {
     message: 'A city needs its country',

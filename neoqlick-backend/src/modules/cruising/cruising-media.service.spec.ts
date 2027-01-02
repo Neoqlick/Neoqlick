@@ -97,7 +97,7 @@ async function setup() {
     countOpenReportsOnMedia: vi.fn().mockResolvedValue(0),
     countOpenTakedownsOnMedia: vi.fn().mockResolvedValue(0),
     replaceMedia: vi.fn(),
-    processingIds: vi.fn().mockResolvedValue([]),
+    processing: vi.fn().mockResolvedValue([]),
     storageKeys: vi.fn().mockResolvedValue(new Set()),
     updateMedia: vi.fn().mockResolvedValue(undefined),
     setCover: vi.fn().mockResolvedValue(undefined),
@@ -247,16 +247,66 @@ describe('CruisingMediaService', () => {
       expect(t.repo.updateProfile).not.toHaveBeenCalled();
     });
 
-    it('say a video waits its turn, with 503, only when the whole queue is long', async () => {
-      const queue = (t.service as unknown as { queue: string[] }).queue;
-      queue.push(...Array.from({ length: 100 }, (_, index) => `queued-${index}`));
-      expect(await status(t.service.upload(ME, await t.received(mp4Head), 'true', NOW))).toBe(503);
+    it('turns a video away as busy only when the queue is long and the member is in it', async () => {
+      const queue = (t.service as unknown as { queue: { id: string; ownerId: string }[] }).queue;
+      const other = '99999999-9999-4999-8999-999999999999';
+      // The made-up queue is not drained: only the answer of the upload is looked at.
+      vi.spyOn(t.service as unknown as { enqueue: () => void }, 'enqueue').mockImplementation(
+        () => undefined,
+      );
+      // A hundred of mine wait: another video of mine is turned away, with a code the website reads…
+      queue.push(
+        ...Array.from({ length: 100 }, (_, index) => ({ id: `queued-${index}`, ownerId: ME })),
+      );
+      const refused = await t.service
+        .upload(ME, await t.received(mp4Head), 'true', NOW)
+        .catch((e: unknown) => e);
+      expect(refused).toMatchObject({
+        status: 503,
+        response: { code: 'VIDEO_QUEUE_BUSY' },
+      });
+      // …but a member with no video waiting still gets in: one person cannot stop everyone's.
+      expect(
+        await status(t.service.upload(other, await t.received(mp4Head), 'true', NOW)),
+      ).not.toBe(503);
       // A photo does not wait for the transcoder.
       await expect(
         t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW),
       ).resolves.toMatchObject({ kind: 'PHOTO' });
-      expect(await t.workFiles()).toEqual([]);
+
       queue.length = 0;
+      // Far past that, the disk's ceiling turns away anyone.
+      queue.push(
+        ...Array.from({ length: 1000 }, (_, index) => ({
+          id: `queued-${index}`,
+          ownerId: `owner-${index}`,
+        })),
+      );
+      expect(await status(t.service.upload(other, await t.received(mp4Head), 'true', NOW))).toBe(
+        503,
+      );
+      queue.length = 0;
+    });
+
+    it('transcodes in turns between people, not in the order of whoever sent most', async () => {
+      const order: string[] = [];
+      const internals = t.service as unknown as {
+        queue: { id: string; ownerId: string }[];
+        enqueue: (video: { id: string; ownerId: string }) => void;
+        transcode: (id: string) => Promise<void>;
+      };
+      vi.spyOn(internals, 'transcode').mockImplementation((id: string) => {
+        order.push(id);
+        return Promise.resolve();
+      });
+      internals.queue.push(
+        { id: 'a1', ownerId: 'a' },
+        { id: 'a2', ownerId: 'a' },
+        { id: 'a3', ownerId: 'a' },
+      );
+      internals.enqueue({ id: 'b1', ownerId: 'b' });
+      await t.service.idle();
+      expect(order).toEqual(['a1', 'b1', 'a2', 'a3']);
     });
 
     it('keeps a number in `limits` that nobody reaches, for the website that still reads it', async () => {

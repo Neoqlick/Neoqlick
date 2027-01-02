@@ -335,15 +335,47 @@ describe('CruisingCommunityService: meetups', () => {
       { favoriteOf: ME, countries: ['ES', 'PT'], memberId: ME },
       NOW,
       [],
-      100,
+      101,
+      undefined,
     );
+  });
+
+  it('pages the meetups: a hundred a page, the cursor leads on', async () => {
+    const { service, community } = build();
+    const rows = Array.from({ length: 101 }, (_, index) =>
+      meetupRow({
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+        startsAt: new Date(hours(2).getTime() + index * 1000),
+      }),
+    );
+    community.upcomingMeetups.mockResolvedValue(rows);
+    const page = await service.meetups(ME, { spotId: SPOT }, NOW);
+    expect(page.items).toHaveLength(100);
+    expect(page.nextCursor).toBe(`${rows[99]?.startsAt.toISOString()}_${rows[99]?.id}`);
+    // One read of the attendance for the whole page, not one per meetup.
+    expect(community.attendanceFacts).toHaveBeenCalledTimes(1);
+    community.upcomingMeetups.mockResolvedValue(rows.slice(0, 2));
+    expect(
+      (await service.meetups(ME, { spotId: SPOT, after: page.nextCursor ?? undefined }, NOW))
+        .nextCursor,
+    ).toBeNull();
+    expect(community.upcomingMeetups).toHaveBeenLastCalledWith({ spotIds: [SPOT] }, NOW, [], 101, {
+      at: rows[99]?.startsAt,
+      id: rows[99]?.id,
+    });
   });
 
   it("lists a member's profile meetups: hosted or joined without being anonymous", async () => {
     const { service, community, repo } = build();
     await service.meetups(ME, { member: 'the_host' }, NOW);
     expect(repo.findProfileByNickname).toHaveBeenCalledWith('the_host');
-    expect(community.upcomingMeetups).toHaveBeenCalledWith({ publicMemberId: HOST }, NOW, [], 100);
+    expect(community.upcomingMeetups).toHaveBeenCalledWith(
+      { publicMemberId: HOST },
+      NOW,
+      [],
+      101,
+      undefined,
+    );
   });
 
   it("answers 404 for an unknown, suspended or blocked member's meetups", async () => {
@@ -468,10 +500,11 @@ describe('CruisingCommunityService: trips', () => {
         userId: 'v',
         startsOn: new Date('2026-11-20T00:00:00Z'),
         endsOn: new Date('2026-11-22T00:00:00Z'),
-        user: member('visitor', { verificationStatus: 'APPROVED' }),
+        profile: member('visitor', { verificationStatus: 'APPROVED' }).cruisingProfile,
       },
     ]);
-    const { items } = await service.visitors(ME, 'ES', 'madrid', NOW);
+    const { items, nextCursor } = await service.visitors(ME, 'ES', 'madrid', undefined, NOW);
+    expect(nextCursor).toBeNull();
     expect(items).toEqual([
       { nickname: 'visitor', verified: true, from: '2026-11-20', to: '2026-11-22' },
     ]);
@@ -480,6 +513,32 @@ describe('CruisingCommunityService: trips', () => {
     expect(until).toEqual(new Date('2027-01-15T00:00:00Z'));
     expect(exclude).toEqual([ME, OTHER]);
     expect(version).toBe(VERSION);
+  });
+
+  it('pages the visitors, one row per person, after a cursor', async () => {
+    const { service, community } = build();
+    const rows = Array.from({ length: 101 }, (_, index) => ({
+      userId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      startsOn: new Date(`2026-11-${String(17 + (index % 10)).padStart(2, '0')}T00:00:00Z`),
+      endsOn: new Date('2026-12-20T00:00:00Z'),
+      profile: member(`visitor_${index}`).cruisingProfile,
+    }));
+    community.visitors.mockResolvedValue(rows);
+    const page = await service.visitors(ME, 'ES', 'madrid', undefined, NOW);
+    expect(page.items).toHaveLength(100);
+    expect(page.nextCursor).toBe(`${rows[99]?.startsOn.toISOString()}_${rows[99]?.userId}`);
+    expect(community.visitors.mock.calls[0]?.[7]).toBe(101);
+    community.visitors.mockResolvedValue(rows.slice(0, 3));
+    expect(
+      (await service.visitors(ME, 'ES', 'madrid', page.nextCursor ?? undefined, NOW)).nextCursor,
+    ).toBeNull();
+    expect(community.visitors.mock.calls[1]?.[8]).toEqual({
+      at: rows[99]?.startsOn,
+      id: rows[99]?.userId,
+    });
+    await expect(
+      service.visitors(ME, 'ES', 'madrid', '2027-02-31T00:00:00.000Z_' + rows[0]?.userId, NOW),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('shows the busiest spots of the city on the trip card', async () => {
@@ -506,8 +565,21 @@ describe('CruisingCommunityService: trips', () => {
       ['busy', 4],
       ['quiet', 0],
     ]);
-    // Only the meetups during the trip.
-    expect(items[0]?.meetups.map((item) => item.id)).toEqual([]);
+    // The trip's days are in the query, so the meetups are the ones during the trip.
+    expect(community.upcomingMeetups).toHaveBeenCalledWith(
+      {
+        countryCode: 'ES',
+        citySlug: 'madrid',
+        overlaps: {
+          from: new Date('2026-11-17T00:00:00Z'),
+          until: new Date('2026-11-19T00:00:00Z'),
+        },
+      },
+      NOW,
+      [],
+      10,
+    );
+    expect(items[0]?.meetups.map((item) => item.id)).toHaveLength(2);
   });
 
   it('pages the trips and looks at each city once however many go there', async () => {
@@ -517,7 +589,7 @@ describe('CruisingCommunityService: trips', () => {
       countryCode: 'ES',
       citySlug: 'madrid',
       city: 'Madrid',
-      startsOn: new Date(`2026-11-${String(17 + (index % 10)).padStart(2, '0')}T00:00:00Z`),
+      startsOn: new Date('2026-11-17T00:00:00Z'),
       endsOn: new Date('2026-12-20T00:00:00Z'),
       listed: true,
     }));
@@ -526,7 +598,7 @@ describe('CruisingCommunityService: trips', () => {
     expect(community.myTrips).toHaveBeenCalledWith(ME, expect.any(Date), 21, undefined);
     expect(page.items).toHaveLength(20);
     expect(page.nextCursor).toBe(`${trips[19]?.startsOn.toISOString()}_${trips[19]?.id}`);
-    // Twenty trips to the same city: one look at its spots and one at its meetups.
+    // Twenty trips to the same city and days: one look at its spots and one at its meetups.
     expect(repo.citySpots).toHaveBeenCalledTimes(1);
     expect(community.upcomingMeetups).toHaveBeenCalledTimes(1);
     community.myTrips.mockResolvedValue(trips.slice(0, 2));

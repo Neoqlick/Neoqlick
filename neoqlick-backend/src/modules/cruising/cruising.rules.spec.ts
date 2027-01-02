@@ -228,6 +228,10 @@ describe('page cursors', () => {
     expect(parsePageCursor(pageCursor(at, id))).toEqual({ at, id });
     expect(parsePageCursor('2027-13-45T99:00:00Z_' + id)).toBeNull();
     expect(parsePageCursor('nonsense')).toBeNull();
+    // A real date and a real id: a 36-character run of dashes, or 31 February, give no cursor
+    // (they would reach the database and answer 500).
+    expect(parsePageCursor(`2027-01-02T10:00:00.123Z_${'-'.repeat(36)}`)).toBeNull();
+    expect(parsePageCursor(`2027-02-31T10:00:00.000Z_${id}`)).toBeNull();
     expect(parsePageCursor(`2027-01-02T10:00:00Z_${id};drop`)).toBeNull();
   });
 });

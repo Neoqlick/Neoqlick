@@ -2171,7 +2171,7 @@ model CruisingConversation {
   id            String    @id @default(uuid()) @db.Uuid
   userAId       String    @map("user_a_id") @db.Uuid
   userBId       String    @map("user_b_id") @db.Uuid
-  /// Who opened it (counts toward their 10 new conversations a day). Not a relation: the
+  /// Who opened it. Not a relation: the
   /// conversation is deleted with either person, so it never outlives them.
   starterId     String    @map("starter_id") @db.Uuid
   lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
@@ -2234,7 +2234,7 @@ enum CruisingAlertChannel {
   EMAIL
 }
 
-/// A spot a member saved (up to 100). Only LIVE spots are listed; the row stays while a spot is not
+/// A spot a member saved (no highest number). Only LIVE spots are listed; the row stays while a spot is not
 /// LIVE, so it comes back with it.
 model CruisingFavorite {
   userId    String   @map("user_id") @db.Uuid
@@ -2417,7 +2417,7 @@ model CruisingMeetup {
   description String               @default("") @db.VarChar(500)
   startsAt    DateTime             @map("starts_at") @db.Timestamptz(3)
   endsAt      DateTime             @map("ends_at") @db.Timestamptz(3)
-  /// 2 to 50 attendees (the host not counted); null: no limit.
+  /// At least 2 attendees (the host not counted); null: no limit.
   capacity    Int?
   status      CruisingMeetupStatus @default(LIVE)
   createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -2449,7 +2449,7 @@ model CruisingMeetupAttendee {
 }
 
 /// A member's trip to a city with LIVE spots: up to 60 days ahead, at most 14 days,
-/// 3 upcoming. `listed` shows it to the city's members. Deleted the day after it ends.
+/// any number of them. `listed` shows it to the city's members. Deleted the day after it ends.
 model CruisingTrip {
   id          String   @id @default(uuid()) @db.Uuid
   userId      String   @map("user_id") @db.Uuid
@@ -2558,7 +2558,7 @@ model CruisingRoomMessage {
   @@map("cruising_room_messages")
 }
 
-/// A wink: interest with no effort. One per pair a day and 30 a day per sender; kept 30 days.
+/// A wink: interest with no effort. One per pair a day, no other count; kept 30 days.
 model CruisingWink {
   id          String   @id @default(uuid()) @db.Uuid
   senderId    String   @map("sender_id") @db.Uuid
