@@ -1074,6 +1074,49 @@ describe('group calls on the SFU', () => {
     );
   });
 
+  it('a deploy that starts while a suspension is being written does not drop the removal', async () => {
+    const { f, b, groupId } = await group();
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    const written = deferred<undefined>();
+    f.media.revoke.mockImplementationOnce(() => written.promise);
+    f.service.suspensions.next(B);
+    await flush();
+    void f.gateway.onModuleDestroy();
+    await flush();
+    written.resolve(undefined);
+    await flush();
+    expect(f.media.revoke).toHaveBeenCalledWith(`vg_${groupId}`, B);
+    expect(f.media.leave).toHaveBeenCalledTimes(1);
+    // The one check left: has the person come back? They have not.
+    const [, , , skip] = f.media.leave.mock.calls[0] as unknown as [
+      string,
+      string,
+      Date,
+      () => boolean,
+    ];
+    expect(skip()).toBe(false);
+  });
+
+  it('a block that lands during a deploy still removes the blocker from the room', async () => {
+    const { f, a, b, groupId } = await group();
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    await flush();
+    const written = deferred<undefined>();
+    f.media.revoke.mockImplementationOnce(() => written.promise);
+    await a.send({ type: 'group-block', memberId: b.connection.id });
+    await flush();
+    void f.gateway.onModuleDestroy();
+    written.resolve(undefined);
+    await flush();
+    expect(f.media.leave).toHaveBeenCalledWith(
+      `vg_${groupId}`,
+      A,
+      expect.any(Date),
+      expect.any(Function),
+    );
+  });
+
   it('a deploy does not remove a member or delete the room', async () => {
     const { f, a, b, groupId } = await group();
     await b.send({ type: 'group-answer', groupId, accept: true });

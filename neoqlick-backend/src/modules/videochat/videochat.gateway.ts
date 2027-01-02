@@ -2884,9 +2884,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  /** A person leaves a group's room: removed and their seat released; forced ones are revoked first. */
+  /**
+   * A person leaves a group's room: removed and their seat released; forced ones are revoked first.
+   * A deploy starting does not stop a forced removal (a block, a suspension): the person must not stay
+   * in the room because the revocation was being written. Only their having come back stops it.
+   */
   private removeFromGroupRoom(room: string, userId: string, forced: boolean): void {
-    if (this.shuttingDown) return;
+    if (this.shuttingDown && !forced) return;
     void (async () => {
       if (forced) {
         try {
@@ -2895,12 +2899,12 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
           this.logger.warn(`Revocation in ${room} not written: ${String(error)}`);
         }
       }
-      if (this.shuttingDown) return;
+      if (this.shuttingDown && !forced) return;
       await this.media.leave(
         room,
         userId,
         new Date(),
-        () => this.shuttingDown || this.isMemberOf(room, userId),
+        () => (this.shuttingDown && !forced) || this.isMemberOf(room, userId),
       );
     })().catch((error: unknown) => {
       this.logger.warn(`Member not removed from ${room}: ${String(error)}`);
