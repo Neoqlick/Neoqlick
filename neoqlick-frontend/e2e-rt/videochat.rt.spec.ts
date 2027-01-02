@@ -209,7 +209,13 @@ async function resumesAfter(
     // Without a bridge the probe sees the page's sockets; a bridged page is counted by its bridge.
     const bridge = bridges.get(ana);
     const sockets = async () =>
-      bridge ? bridge.opened() : ana.evaluate(() => window.__rt?.sockets.length ?? 0);
+      bridge
+        ? bridge.opened()
+        : ana.evaluate(
+            () =>
+              (window.__rt?.sockets ?? []).filter((socket) => /\/videochat\/ws/.test(socket.url))
+                .length,
+          );
     const resumed = async () => (bridge ? bridge.received('resumed') : received(ana, 'resumed'));
     const pcsBefore = {
       ana: await ana.evaluate(() => window.__rt?.pcs.length ?? 0),
@@ -256,8 +262,9 @@ test('a call keeps its media when the WebSocket is closed and the room resumes i
   await resumesAfter(browser, request, baseURL, ['rtc', 'rtd'], { bridged: false }, (ana) =>
     // The page closes its socket: close code 1005, a close handshake, not a server hang-up.
     ana.evaluate(() => {
+      // The room's own socket: the media server's signalling is a WebSocket too, and opened later.
       const live = (window.__rt?.sockets ?? []).filter(
-        (socket) => socket.readyState === WebSocket.OPEN,
+        (socket) => socket.readyState === WebSocket.OPEN && /\/videochat\/ws/.test(socket.url),
       );
       live.at(-1)?.close();
     }),
