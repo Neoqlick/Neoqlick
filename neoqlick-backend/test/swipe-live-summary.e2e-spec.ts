@@ -206,7 +206,9 @@ describe('The summary of an ended Live (e2e)', () => {
 
   it('still ends a Live whose summary cannot be written, and says the counters were not kept', async () => {
     const host = await makeMember();
-    const title = `boom ${tag}`;
+    // Letters only: seven digits in a row, which a tag has now and then, read as a phone number and
+    // the title is refused.
+    const title = `boom ${tag.replace(/\d/g, (digit) => 'ghijklmnop'.charAt(Number(digit)))}`;
     const id = await startLive(host, title);
     const repository = app.get(SwipeLiveRepository);
     await prisma.$executeRawUnsafe(`
