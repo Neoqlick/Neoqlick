@@ -11,6 +11,8 @@ import {
 import { HttpAdapterHost } from '@nestjs/core';
 import type { Subscription } from 'rxjs';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
+import { SfuRoomGoneTracker } from '../../common/sfu/sfu-room-tracker.js';
+import { roomCreatedAt, type SfuEvent } from '../../common/sfu/sfu-event.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { clientIp, ownUpgrade, rejectUpgrade, WS_PATHS } from '../../common/websocket/websocket.js';
 import { GeoCountryService } from './geo-country.service.js';
@@ -23,6 +25,7 @@ import {
   type GroupContact,
   type GroupInviteEndReason,
   type GroupMember,
+  type MediaAccess,
   type PartnerProfile,
   type PublicProfile,
   type ReportReason,
@@ -33,6 +36,36 @@ import { VideochatStatsService } from './videochat-stats.service.js';
 import { VideochatPushService } from './videochat-push.service.js';
 import { AdultEvents } from '../adult/adult-events.js';
 import { VideochatService, type TranscriptLine } from './videochat.service.js';
+import {
+  GROUP_MAX_PEOPLE,
+  PAIR_MAX_PEOPLE,
+  VideochatMedia,
+  VideochatMediaError,
+} from './videochat-media.service.js';
+import {
+  BOOT_GRACE_MS,
+  callIdOfRoom,
+  checkMediaToken,
+  contactCallPath,
+  decideDrop,
+  decideFinished,
+  decideJoin,
+  decideJoinCheck,
+  decideJoinWindow,
+  decideLeft,
+  decideOrphans,
+  DROP_MS,
+  groupIdOfRoom,
+  groupInviteFits,
+  groupRoom,
+  isStaleEvent,
+  pairRoom,
+  pathOf,
+  PAIR_JOIN_MS,
+  RESTORING_MS,
+  ROOM_GONE_MS,
+  SFU_HOLD_MS,
+} from './videochat-media.rules.js';
 import {
   DETACH_MS,
   newNonce,
@@ -87,6 +120,42 @@ export const SERVICE_RESTART_CODE = 1012;
 /** How long a socket may take to answer the 1012 close before it is terminated. */
 export const SHUTDOWN_CLOSE_MS = 5000;
 
+/** How often the API compares its rooms on the SFU with its memory and renews their seats. */
+const MEDIA_RECONCILE_MS = 60_000;
+
+/** The pairing of a call on the SFU: its room, who it was issued to and what the webhook told. */
+interface PairMedia {
+  room: string;
+  kind: 'random' | 'contact';
+  /** `pending` from the pairing until `matched` is sent; `ended` once it is over, for good. */
+  state: 'pending' | 'active' | 'ended';
+  /** The two connections' ids (stable across a resume), the one that makes the offer first. */
+  people: [string, string];
+  /** The two accounts, in the same order. */
+  users: [string, string];
+  /** Identity to account: the only ones the API issued for this room. */
+  identities: Map<string, string>;
+  /** When the pairing became active (ms): `matched` was sent, or the call was restored. */
+  activeAt: number;
+  /** Identities whose join the webhook (or a restore) confirmed. */
+  joined: Set<string>;
+  /** When the newest event of each identity happened (ms): an older one is ignored. */
+  lastEventAt: Map<string, number>;
+  /** Members whose media left, with the 20 s timer and how many times the SFU was asked. */
+  drops: Map<string, { timer: NodeJS.Timeout; checks: number }>;
+  joinTimer?: NodeJS.Timeout;
+  /** After a `room_finished` that was not ours: the room is made again when somebody asks. */
+  restoring?: { timer: NodeJS.Timeout };
+  /** A contact call: the ring it came from, for the ones who hear `call-ended`. */
+  ring?: { id: string; calleeId: string; calleeWasWaiting: boolean };
+}
+
+/** The room of a group on the SFU. */
+interface GroupMedia {
+  room: string;
+  lastEventAt: Map<string, number>;
+}
+
 /** A call that was running when the API restarted: the first of its two people to return. */
 interface Restoring {
   connection: Connection;
@@ -122,6 +191,8 @@ interface Group {
   invites: Map<string, GroupInvite>;
   /** The group's last text messages, for a report. */
   lines: Array<{ userId: string; text: string; at: string }>;
+  /** The group runs on the SFU (its creator's path). */
+  media?: GroupMedia;
 }
 
 interface GroupInvite {
@@ -142,6 +213,8 @@ interface CallLog {
   startedAt?: number;
   /** How long the two waited before it, on average (ms). */
   waitedMs?: number | null;
+  /** The call runs on the SFU (`media: 'sfu'`): its room and memory. */
+  media?: PairMedia;
 }
 
 /** Who a Block or Report reaches after a failed write. */
@@ -180,6 +253,14 @@ interface Connection {
   profile?: PublicProfile;
   /** The country this socket connects from (looked up once, in memory only, never stored). */
   connectedCountry: string | null;
+  /** The path this page announced (`media: 'sfu'`); absent: the older relay path. */
+  media?: 'sfu';
+  /** This search was already told `media-unavailable`: one error per search. */
+  mediaErrorSent?: boolean;
+  /** A group invitation is being answered (its seat and token are being made). */
+  answering?: boolean;
+  /** The server is taking this person out (a suspension): their leave is a forced one. */
+  forcedOut?: boolean;
   call?: CallLog;
   /** The call that ended last, for a report or block right after it. */
   last?: { userId: string; call: CallLog; endedAt: number; nickname?: string | null };
@@ -220,6 +301,7 @@ interface Connection {
     blocks: WindowLimiter;
     likes: WindowLimiter;
     calls: WindowLimiter;
+    media: WindowLimiter;
   };
 }
 
@@ -245,6 +327,11 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** After a restart: the first of two people to resume a call, by the call's id. */
   private readonly restoring = new Map<string, Restoring>();
   private readonly bootedAt = Date.now();
+  /** The calls on the SFU by room (from before their room is made until they end). */
+  private readonly pairRooms = new Map<string, CallLog>();
+  /** Rooms the SFU lost: since when. */
+  private readonly gone = new SfuRoomGoneTracker();
+  private mediaReconciler?: NodeJS.Timeout;
   private shuttingDown = false;
   private key?: Buffer;
   private server?: Server;
@@ -265,7 +352,14 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     private readonly statistics: VideochatStatsService,
     private readonly adult: AdultEvents,
     private readonly geo: GeoCountryService,
+    /** Absent only where a test builds the gateway for the older path alone. */
+    private readonly mediaService?: VideochatMedia,
   ) {}
+
+  /** The SFU side (rooms, seats, tokens); reached only by pages that announce `media: 'sfu'`. */
+  private get media(): VideochatMedia {
+    return this.mediaService as VideochatMedia;
+  }
 
   onApplicationBootstrap(): void {
     this.server = this.adapterHost.httpAdapter.getHttpServer() as Server;
@@ -280,6 +374,16 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (this.config.nodeEnv !== 'test') {
       this.peakChecker = setInterval(() => this.checkPeak(), PEAK_EVERY_MS);
       this.peakChecker.unref();
+      this.mediaReconciler = setInterval(
+        () => this.later(this.reconcileMedia()),
+        MEDIA_RECONCILE_MS,
+      );
+      this.mediaReconciler.unref();
+    }
+    if (this.mediaService) {
+      const handler = (event: SfuEvent, now: Date) => this.onMediaEvent(event, now);
+      this.media.register('VIDEOCHAT_PAIR', handler);
+      this.media.register('VIDEOCHAT_GROUP', handler);
     }
     this.suspensions = this.videochat.suspensions.subscribe((userId) => this.suspended(userId));
     this.adultEvents = [
@@ -299,6 +403,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (this.heartbeat) clearInterval(this.heartbeat);
     if (this.rematcher) clearInterval(this.rematcher);
     if (this.peakChecker) clearInterval(this.peakChecker);
+    if (this.mediaReconciler) clearInterval(this.mediaReconciler);
+    // A deploy never ends a call on the SFU: from here on nothing deletes a room, removes a person
+    // or releases a seat (`shuttingDown`), and the timers of the pairings stop.
+    for (const call of this.pairRooms.values()) this.clearPairTimers(call.media as PairMedia);
     this.suspensions?.unsubscribe();
     for (const subscription of this.adultEvents) subscription.unsubscribe();
     for (const ghost of this.ghosts.values()) {
@@ -396,6 +504,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         blocks: new WindowLimiter(5, 60_000),
         likes: new WindowLimiter(5, 60_000),
         calls: new WindowLimiter(10, 60_000),
+        media: new WindowLimiter(20, 60_000),
       },
     };
     this.connections.set(connection.id, connection);
@@ -472,7 +581,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const partner = pair ? this.connections.get(pair.id) : undefined;
     const group = connection.group;
     let kind: 'call' | 'group';
-    if (pair && partner && connection.call?.id) {
+    if (pair && partner && connection.call?.id && connection.call.media?.state !== 'pending') {
       kind = 'call';
     } else if (
       !pair &&
@@ -571,7 +680,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
 
     if (message.type === 'auth') {
-      await this.authenticate(connection, message.ticket);
+      await this.authenticate(connection, message.ticket, message.media);
       return;
     }
     const me = connection.participant;
@@ -622,13 +731,24 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
           !this.matchmaker.partnerOf(connection.id) &&
           !this.matchmaker.isWaiting(connection.id)
         ) {
+          // A page on the SFU path says so on `auth` and on each `join`; the socket keeps it.
+          if (message.media === 'sfu' && connection.media !== 'sfu') {
+            connection.media = 'sfu';
+            me.media = 'sfu';
+          }
+          connection.mediaErrorSent = false;
           this.join(connection);
         }
         return;
       case 'next':
         if (!connection.limits.next.take()) return this.error(connection, 'rate-limited');
         this.endCall(connection);
+        connection.mediaErrorSent = false;
         this.join(connection);
+        return;
+      case 'media-token':
+        if (!connection.limits.media.take()) return this.error(connection, 'rate-limited');
+        await this.mediaToken(connection);
         return;
       case 'leave':
         this.endCall(connection);
@@ -755,9 +875,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  private async authenticate(connection: Connection, ticket: string): Promise<void> {
+  private async authenticate(connection: Connection, ticket: string, media?: 'sfu'): Promise<void> {
     if (connection.participant || connection.authenticating) return;
     connection.authenticating = true;
+    if (media === 'sfu') connection.media = 'sfu';
     const userId = this.videochat.redeemTicket(ticket);
     // Registered from the start, so a block or a suspension landing from here on finds this socket.
     const blocked = new Set<string>();
@@ -798,6 +919,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       prefs: access.prefs,
       interests: access.publicProfile.interests,
       recent: this.recentOf(userId),
+      ...(connection.media ? { media: connection.media } : {}),
     };
     connection.profile = access.publicProfile;
     this.byUser.set(userId, connection);
@@ -835,7 +957,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const result = this.matchmaker.join(me);
     if (connection.waitTimer) clearTimeout(connection.waitTimer);
     if (result.status === 'waiting') {
-      this.sendWaiting(connection, this.matchmaker.waitingCount - 1);
+      this.sendWaiting(connection, this.matchmaker.waitingIn(me.media) - 1);
       if (this.push.enabled) {
         connection.waitTimer = setTimeout(() => this.waitedAlone(connection), PUSH_WAIT_MS);
         connection.waitTimer.unref();
@@ -853,8 +975,16 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.startCall(connection, partner);
   }
 
-  /** Puts two connections in a call; `initiator` makes the WebRTC offer. */
-  private startCall(initiator: Connection, other: Connection): void {
+  /**
+   * Puts two connections in a call; `initiator` makes the WebRTC offer. On the SFU path the call
+   * is made in two steps (`startSfuCall`); `contact` is the ring a contact call comes from.
+   */
+  private startCall(
+    initiator: Connection,
+    other: Connection,
+    contact?: { ringId: string; calleeWasWaiting: boolean },
+  ): void {
+    if (initiator.media === 'sfu') return this.startSfuCall(initiator, other, contact);
     const now = Date.now();
     const waits = [initiator, other].flatMap((c) =>
       c.searchingSince === undefined ? [] : [now - c.searchingSince],
@@ -1001,10 +1131,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       }
       this.startCall(b, a);
     }
-    const others = this.matchmaker.waitingCount - 1;
     for (const participant of this.matchmaker.waiting) {
       const connection = this.connections.get(participant.id);
-      if (connection) this.sendWaiting(connection, others);
+      if (connection)
+        this.sendWaiting(connection, this.matchmaker.waitingIn(participant.media) - 1);
     }
     // People not in a call or a group see how many are online, when it changed.
     for (const connection of this.byUser.values()) {
@@ -1031,7 +1161,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** Still waiting, and nobody else is: tell people who asked to know (Web Push). */
   private waitedAlone(connection: Connection): void {
     const me = connection.participant;
-    if (!me || !this.matchmaker.isWaiting(connection.id) || this.matchmaker.waitingCount > 1)
+    if (!me || !this.matchmaker.isWaiting(connection.id) || this.matchmaker.waitingIn(me.media) > 1)
       return;
     void this.push
       .someoneWaiting(
@@ -1050,6 +1180,11 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const partner = this.connections.get(partnerParticipant.id);
     const now = Date.now();
     const me = connection.participant as Participant;
+    // A pairing whose `matched` was never sent: nobody saw it, so nobody is told it ended.
+    if (connection.call?.media?.state === 'pending') {
+      this.cancelPending(connection, partner, connection.call);
+      return;
+    }
     const call = connection.call ?? { lines: [] };
     me.lastPartner = { userId: partnerParticipant.userId, until: now + REMATCH_COOLDOWN_MS };
     partnerParticipant.lastPartner = { userId: me.userId, until: now + REMATCH_COOLDOWN_MS };
@@ -1080,6 +1215,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       // The partner was only being kept (its socket is closed): the call is over for good.
       if (partner.detached) this.disconnected(partner);
     }
+    this.closePair(call);
   }
 
   /**
@@ -1100,7 +1236,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       return { userId: entry.userId, call: entry.call, ref, nickname: entry.nickname ?? null };
     }
     const partner = this.matchmaker.partnerOf(connection.id);
-    if (partner) {
+    if (partner && connection.call?.media?.state !== 'pending') {
       return {
         userId: partner.userId,
         call: connection.call ?? { lines: [] },
@@ -1261,7 +1397,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.send(connection, { type: 'call-ended', callId: ring, reason: 'offline' });
     }
     this.endCall(connection);
-    this.leaveGroup(connection);
+    this.leaveGroup(connection, true);
     if (retry) {
       const now = Date.now();
       connection.last = {
@@ -1338,7 +1474,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       }
     }
     if (first.group && first.group === second.group) {
-      this.leaveGroup(first);
+      this.leaveGroup(first, true);
       ended = true;
       endedGroup = true;
     }
@@ -1390,6 +1526,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (this.isBusy(other)) {
       return this.send(connection, { type: 'call-ended', callId, reason: 'busy' });
     }
+    // A call needs both pages on the same media path: the SFU caller is told to reload, and an
+    // older page (which knows no such message) hears the contact is not there.
+    const path = contactCallPath(pathOf(connection.media), pathOf(other.media));
+    if (path === 'upgrade-caller') return this.error(connection, 'upgrade-required');
+    if (path === 'older-caller') {
+      return this.send(connection, { type: 'call-ended', callId, reason: 'offline' });
+    }
     if (connection.ring) this.finishRing(connection.ring, 'cancelled', connection);
     this.leaveGroup(connection);
     // The caller leaves whatever they were in; the contact stops searching while it rings.
@@ -1436,7 +1579,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const callee = connection.participant as Participant;
     connection.searchingSince = undefined;
     this.matchmaker.pair(caller, callee);
-    this.startCall(ring.from, connection);
+    this.startCall(ring.from, connection, { ringId: callId, calleeWasWaiting: ring.toWasWaiting });
   }
 
   /**
@@ -1508,8 +1651,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       (await this.videochat.areContacts(me.userId, contactId));
     if (!this.connections.has(connection.id)) return;
     const known = contacts && !this.blockedBetween(connection, contactId);
-    const other = this.byUser.get(contactId);
+    let other = this.byUser.get(contactId);
     const nickname = other?.profile?.nickname ?? null;
+    if (known && this.otherPath(connection, other)) return;
     if (!known) {
       // Nothing about an account that is not a contact: no nickname.
       this.send(connection, {
@@ -1522,24 +1666,73 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
     let group = connection.group;
     if (!group) {
-      this.leaveOneToOne(connection);
-      group = {
-        id: randomUUID(),
-        members: new Map([[connection.id, connection]]),
-        invites: new Map(),
-        lines: [],
-      };
-      this.groups.set(group.id, group);
-      connection.group = group;
-      this.send(connection, {
-        type: 'group',
-        groupId: group.id,
-        self: connection.id,
-        members: [],
-        resume: this.issueToken(connection),
-      });
-      this.startReissue(connection);
+      const groupId = randomUUID();
+      // On the SFU path the room, the creator's seat and their token come first: a group that
+      // cannot have them is never made. Everything is looked at again after the awaits.
+      let made: { room: string; access: MediaAccess } | undefined;
+      if (connection.media === 'sfu') {
+        const opened = await this.openGroupRoom(connection, groupId);
+        if (typeof opened === 'string') {
+          if (opened === 'full') {
+            return this.send(connection, {
+              type: 'group-invite-ended',
+              groupId,
+              nickname,
+              reason: 'busy',
+            });
+          }
+          return this.error(connection, 'media-unavailable');
+        }
+        made = opened;
+        if (
+          !this.connections.has(connection.id) ||
+          connection.group ||
+          this.blockedBetween(connection, contactId)
+        ) {
+          // Somebody else's invitation made the group meanwhile, or this person is gone or blocked.
+          if (!this.shuttingDown) this.later(this.media.close(made.room));
+          if (!this.connections.has(connection.id)) return;
+          if (!connection.group) return this.error(connection, 'not-contact');
+          made = undefined;
+        }
+      }
+      group = connection.group;
+      if (!group) {
+        this.leaveOneToOne(connection);
+        group = {
+          id: groupId,
+          members: new Map([[connection.id, connection]]),
+          invites: new Map(),
+          lines: [],
+          ...(made ? { media: { room: made.room, lastEventAt: new Map<string, number>() } } : {}),
+        };
+        this.groups.set(group.id, group);
+        connection.group = group;
+        this.send(connection, {
+          type: 'group',
+          groupId: group.id,
+          self: connection.id,
+          members: [],
+          resume: this.issueToken(connection),
+          ...(made ? { media: made.access } : {}),
+        });
+        this.sendGroupState(group);
+        this.startReissue(connection);
+      }
     }
+    // The group may have been made across awaits: the contact's socket (it may have been replaced
+    // or gone), its path and the blocks are read again before anything is decided on them.
+    if (!this.connections.has(connection.id)) return;
+    other = this.byUser.get(contactId);
+    if (this.blockedBetween(connection, contactId)) {
+      return this.send(connection, {
+        type: 'group-invite-ended',
+        groupId: group.id,
+        nickname: null,
+        reason: 'not-contact',
+      });
+    }
+    if (this.otherPath(connection, other)) return;
     const fail = (reason: GroupInviteEndReason) =>
       this.send(connection, {
         type: 'group-invite-ended',
@@ -1578,6 +1771,28 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       from: this.partnerProfile(connection),
       size: group.members.size,
     });
+  }
+
+  /**
+   * The group is its creator's path: somebody on the other one cannot join it. The creator on the
+   * SFU path is told to reload; an older page knows no such code and hears `offline`. True when
+   * the invitation stops here.
+   */
+  private otherPath(connection: Connection, other: Connection | undefined): boolean {
+    if (!other?.participant || groupInviteFits(pathOf(connection.media), pathOf(other.media))) {
+      return false;
+    }
+    if (connection.media === 'sfu') {
+      this.error(connection, 'upgrade-required');
+    } else {
+      this.send(connection, {
+        type: 'group-invite-ended',
+        groupId: connection.group?.id ?? randomUUID(),
+        nickname: null,
+        reason: 'offline',
+      });
+    }
+    return true;
   }
 
   /** Ends an invitation that won't be used: both sides hear why (but whoever ended it). */
@@ -1634,9 +1849,31 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (this.blockedWith(group, connection))
       return this.endInvite(group, me.userId, 'declined', undefined, '');
     if (group.members.size >= GROUP_MAX) return this.endInvite(group, me.userId, 'full');
+    if (group.media) {
+      // The seat and the token first, then everything is looked at again (see `joinGroupRoom`).
+      if (connection.answering) return;
+      connection.answering = true;
+      this.later(
+        this.joinGroupRoom(connection, group, invite).finally(() => {
+          connection.answering = false;
+        }),
+      );
+      return;
+    }
+    this.commitGroupJoin(connection, group, invite);
+  }
+
+  /** The invited person is in the group: the others are told, and they get the group. */
+  private commitGroupJoin(
+    connection: Connection,
+    group: Group,
+    invite: GroupInvite,
+    access?: MediaAccess,
+  ): void {
+    const me = connection.participant as Participant;
     clearTimeout(invite.timer);
     group.invites.delete(me.userId);
-    connection.groupInvites.delete(groupId);
+    connection.groupInvites.delete(group.id);
     this.leaveGroup(connection);
     this.leaveOneToOne(connection);
     const members = [...group.members.values()].map((member) => this.memberOf(member));
@@ -1647,30 +1884,39 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     connection.group = group;
     this.send(connection, {
       type: 'group',
-      groupId,
+      groupId: group.id,
       self: connection.id,
       members,
       resume: this.issueToken(connection),
+      ...(access ? { media: access } : {}),
     });
+    this.sendGroupState(group);
     this.startReissue(connection);
   }
 
   /** Leaves the group; the others are told. An empty group ends with its invitations. */
-  private leaveGroup(connection: Connection): void {
+  private leaveGroup(connection: Connection, forced = false): void {
     const group = connection.group;
     if (!group) return;
     group.members.delete(connection.id);
     connection.group = undefined;
     connection.onlineSent = undefined;
     this.stopReissue(connection);
+    const userId = connection.participant?.userId;
+    if (group.media && userId) {
+      this.removeFromGroupRoom(group.media.room, userId, forced || connection.forcedOut === true);
+    }
     for (const member of group.members.values()) {
       this.send(member, { type: 'group-left', memberId: connection.id });
       this.forgetLater(member, connection, group);
       this.forgetLater(connection, member, group);
     }
     if (group.members.size === 0) {
-      for (const userId of group.invites.keys()) this.endInvite(group, userId, 'gone');
+      for (const invitedId of group.invites.keys()) this.endInvite(group, invitedId, 'gone');
       this.groups.delete(group.id);
+      if (group.media && !this.shuttingDown) this.later(this.media.close(group.media.room));
+    } else {
+      this.sendGroupState(group);
     }
   }
 
@@ -1748,7 +1994,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const retry = { userId: targetId, call, nickname };
     // Out of the group the person is about (one they left in the meantime is another matter:
     // a press about somebody who is not here moves nobody).
-    if (connection.group === group) this.leaveGroup(connection);
+    if (connection.group === group) this.leaveGroup(connection, true);
     await this.once(connection, `report:${targetId}:${reason}`, async () => {
       const blocked = await this.applyBlock(connection, targetId, false, nickname);
       const stored = await this.storeReport({
@@ -1776,7 +2022,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       return this.error(connection, 'target-gone', ref);
     }
     const retry = { userId: targetId, call, nickname };
-    if (connection.group === group) this.leaveGroup(connection);
+    if (connection.group === group) this.leaveGroup(connection, true);
     await this.once(connection, `block:${targetId}`, async () => {
       const blocked = await this.applyBlock(connection, targetId, false, nickname);
       if (blocked) this.finishBlock(connection, { type: 'blocked' }, undefined, ref);
@@ -1842,6 +2088,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     for (const connection of this.connections.values()) {
       if ((connection.participant ?? connection.joining)?.userId !== userId) continue;
       this.send(connection, { type: 'suspended' });
+      connection.forcedOut = true;
       this.close(connection, 4403, 'Suspended');
     }
   }
@@ -1862,6 +2109,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       pair && call?.id
         ? { c: call.id, m: me.userId, p: pair.userId, i: call.initiatorId === me.userId, g: false }
         : { c: connection.group?.id ?? '', m: me.userId, p: '', i: false, g: true };
+    if (call?.media || connection.group?.media) claim.s = true;
     const nonce = newNonce();
     connection.resume.nonces.push(nonce);
     if (connection.resume.nonces.length > NONCES_KEPT) connection.resume.nonces.shift();
@@ -1908,6 +2156,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const claim = openResume(this.resumeKey(), token);
     const gone = () => this.send(connection, { type: 'resume-gone' });
     if (!claim || claim.m !== me.userId) return gone();
+    // A call is taken back on the path it was made on.
+    if ((claim.s === true) !== (connection.media === 'sfu')) return gone();
     if (this.isBusy(connection) || this.matchmaker.isWaiting(connection.id)) return gone();
     const ghost = this.ghosts.get(me.userId);
     if (ghost) return this.takeBack(connection, ghost, claim);
@@ -1992,6 +2242,19 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       return;
     }
     this.send(connection, { type: 'resumed', resume });
+    // Who joined or left while the socket was down is not known to the page: on the SFU path it is
+    // told who is here now (profiles and identities), so it can name, report and block them.
+    if (group?.media) {
+      this.send(connection, {
+        type: 'group-roster',
+        groupId: group.id,
+        self: connection.id,
+        members: [...group.members.values()]
+          .filter((member) => member !== connection)
+          .map((member) => this.memberOf(member)),
+      });
+      this.sendGroupState(group, connection);
+    }
     this.sendIce(connection);
     for (const member of group?.members.values() ?? []) {
       if (member !== connection && !member.detached) {
@@ -2009,6 +2272,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const gone = () => this.send(connection, { type: 'resume-gone' });
     const now = Date.now();
     if (now - this.bootedAt >= DETACH_MS || claim.p === '') return gone();
+    // A call on the SFU is restored only when the SFU is there to recompute its identities.
+    if (claim.s === true && !this.media?.available) return gone();
     // Only a call that was alive at the restart: the token was issued before this process booted.
     if (claim.e - RESUME_TOKEN_TTL_MS >= this.bootedAt) return gone();
     const me = connection.participant as Participant;
@@ -2049,6 +2314,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       initiatorId: claim.i ? claim.m : claim.p,
       lines: [],
     };
+    if (claim.s === true) {
+      call.media = this.restoredPair(claim.c, other, connection);
+      this.pairRooms.set(call.media.room, call);
+    }
     for (const [side, partner] of [
       [other, connection],
       [connection, other],
@@ -2067,6 +2336,35 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.send(other, { type: 'partner-back' });
   }
 
+  /**
+   * The memory of a call on the SFU that came back after a restart: the room is the call's, the
+   * two identities are recomputed (the same HMAC), and both are taken as in the room (their media
+   * never stopped). The seats are in the database and the next reconcile renews them.
+   */
+  private restoredPair(callId: string, first: Connection, second: Connection): PairMedia {
+    const room = pairRoom(callId);
+    const users: [string, string] = [
+      (first.participant as Participant).userId,
+      (second.participant as Participant).userId,
+    ];
+    const identities = new Map(
+      users.map((userId) => [this.media.identityOf(room, userId), userId]),
+    );
+    const state: PairMedia = {
+      room,
+      kind: 'random',
+      state: 'active',
+      people: [first.id, second.id],
+      users,
+      activeAt: Date.now(),
+      identities,
+      joined: new Set(identities.keys()),
+      lastEventAt: new Map(),
+      drops: new Map(),
+    };
+    return state;
+  }
+
   private expireRestoring(callId: string): void {
     const slot = this.restoring.get(callId);
     if (!slot) return;
@@ -2074,9 +2372,808 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.send(slot.connection, { type: 'partner-left' });
   }
 
+  // --- Media on the SFU ----------------------------------------------------------------------
+  //
+  // A page on the SFU path (`media: 'sfu'`) gets a room per pairing and per group, made by the API
+  // (`VideochatMedia`). The pairing is made in memory at once, as on the older path, but stays
+  // `pending` (nothing is sent, nothing is logged as a call) while the API makes the room, takes the
+  // two seats and mints the two tokens; after each `await` it looks again at whether the pairing is
+  // still `pending`, and whatever ended it meanwhile (`next`, `leave`, a lost socket, a block, a
+  // suspension, a report) has already undone it (`cancelPending`).
+
+  /** Starts a call on the SFU between two connections the matchmaker has just paired. */
+  private startSfuCall(
+    initiator: Connection,
+    other: Connection,
+    contact?: { ringId: string; calleeWasWaiting: boolean },
+  ): void {
+    const a = initiator.participant as Participant;
+    const b = other.participant as Participant;
+    const id = randomUUID();
+    const state: PairMedia = {
+      room: pairRoom(id),
+      kind: contact ? 'contact' : 'random',
+      state: 'pending',
+      people: [initiator.id, other.id],
+      users: [a.userId, b.userId],
+      activeAt: 0,
+      identities: new Map(),
+      joined: new Set(),
+      lastEventAt: new Map(),
+      drops: new Map(),
+      ...(contact
+        ? {
+            ring: {
+              id: contact.ringId,
+              calleeId: b.userId,
+              calleeWasWaiting: contact.calleeWasWaiting,
+            },
+          }
+        : {}),
+    };
+    const call: CallLog = { id, initiatorId: a.userId, lines: [], media: state };
+    initiator.call = call;
+    other.call = call;
+    this.pairRooms.set(state.room, call);
+    void this.openPair(initiator, other, call).catch((error: unknown) => {
+      this.logger.error(`Videochat room ${state.room} failed: ${String(error)}`);
+      this.failPair(call, 'unavailable');
+    });
+  }
+
+  /** The room, the two seats (one admission) and the two tokens; `matched` only if all three hold. */
+  private async openPair(initiator: Connection, other: Connection, call: CallLog): Promise<void> {
+    const state = call.media as PairMedia;
+    const { room, users } = state;
+    const pending = () => state.state === 'pending';
+    // What was made after the pairing ended is undone again.
+    const undo = () => {
+      if (!this.shuttingDown) this.later(this.media.close(room));
+    };
+    if (!this.media?.available) return this.failPair(call, 'unavailable');
+    for (const userId of users) state.identities.set(this.media.identityOf(room, userId), userId);
+    if (!(await this.media.prepare(room, PAIR_MAX_PEOPLE))) {
+      return pending() ? this.failPair(call, 'unavailable') : undo();
+    }
+    if (!pending()) return undo();
+    let seated: boolean;
+    try {
+      seated = await this.media.reserve(room, users);
+    } catch (error) {
+      this.logger.error(`Seats of ${room} not taken: ${String(error)}`);
+      return pending() ? this.failPair(call, 'unavailable') : undo();
+    }
+    if (!pending()) return undo();
+    if (!seated) return this.failPair(call, 'full');
+    let tokens: MediaAccess[];
+    try {
+      tokens = await Promise.all(users.map((userId) => this.media.mint(room, userId)));
+    } catch (error) {
+      this.logger.error(`Tokens of ${room} not made: ${String(error)}`);
+      return pending() ? this.failPair(call, 'unavailable') : undo();
+    }
+    if (!pending()) return undo();
+    this.settlePair(initiator, other, call, tokens as [MediaAccess, MediaAccess]);
+  }
+
+  /** The room is ready: `matched` goes to both, with their tokens. */
+  private settlePair(
+    initiator: Connection,
+    other: Connection,
+    call: CallLog,
+    tokens: [MediaAccess, MediaAccess],
+  ): void {
+    const state = call.media as PairMedia;
+    state.state = 'active';
+    const now = Date.now();
+    state.activeAt = now;
+    const waits = [initiator, other].flatMap((c) =>
+      c.searchingSince === undefined ? [] : [now - c.searchingSince],
+    );
+    call.startedAt = now;
+    call.waitedMs = waits.length ? waits.reduce((x, y) => x + y, 0) / waits.length : null;
+    for (const connection of [initiator, other]) {
+      connection.searchingSince = undefined;
+      connection.waitingSent = undefined;
+      connection.mediaErrorSent = false;
+      if (connection.participant) connection.participant.widened = false;
+      if (connection.waitTimer) clearTimeout(connection.waitTimer);
+    }
+    if (initiator.participant && other.participant) {
+      this.remember(initiator.participant.userId, other.participant.userId);
+      this.remember(other.participant.userId, initiator.participant.userId);
+    }
+    this.send(initiator, {
+      type: 'matched',
+      initiator: true,
+      partner: this.partnerProfile(other),
+      ref: this.openRef(initiator, other, call),
+      resume: this.issueToken(initiator),
+      media: tokens[0],
+    });
+    this.send(other, {
+      type: 'matched',
+      initiator: false,
+      partner: this.partnerProfile(initiator),
+      ref: this.openRef(other, initiator, call),
+      resume: this.issueToken(other),
+      media: tokens[1],
+    });
+    this.startReissue(initiator);
+    this.startReissue(other);
+    const timer = setTimeout(() => this.later(this.joinWindow(call)), PAIR_JOIN_MS);
+    timer.unref();
+    state.joinTimer = timer;
+  }
+
+  /**
+   * The pairing could not get its room or its seats, and nobody was told of it. A random pairing
+   * goes back to the front of the queue (the SFU pool waits 5 s); a contact call ends for both.
+   */
+  private failPair(call: CallLog, reason: 'unavailable' | 'full'): void {
+    const state = call.media as PairMedia;
+    if (state.state !== 'pending') return;
+    state.state = 'ended';
+    this.pairRooms.delete(state.room);
+    if (!this.shuttingDown) this.later(this.media.close(state.room));
+    const first = this.connections.get(state.people[0]);
+    const second = this.connections.get(state.people[1]);
+    for (const side of [first, second]) {
+      if (side?.call === call) side.call = undefined;
+    }
+    if (state.kind === 'random') {
+      if (first?.participant && second?.participant) {
+        this.matchmaker.requeue(second.participant, first.participant);
+      } else {
+        this.matchmaker.remove(state.people[0]);
+      }
+      this.matchmaker.holdSfu(Date.now() + SFU_HOLD_MS);
+      for (const side of [first, second]) {
+        if (!side) continue;
+        // One error per search: the waiting goes on meanwhile.
+        if (reason === 'unavailable' && !side.mediaErrorSent) {
+          side.mediaErrorSent = true;
+          this.error(side, 'media-unavailable');
+        }
+        this.sendWaiting(side, this.matchmaker.waitingIn('sfu') - 1);
+      }
+      return;
+    }
+    this.matchmaker.remove(state.people[0]);
+    for (const side of [first, second]) {
+      if (!side) continue;
+      if (reason === 'unavailable') this.error(side, 'media-unavailable');
+      this.send(side, {
+        type: 'call-ended',
+        callId: state.ring?.id ?? '',
+        reason: reason === 'full' ? 'busy' : 'offline',
+      });
+    }
+    if (state.ring?.calleeWasWaiting && second && this.connections.has(second.id)) {
+      this.join(second);
+    }
+  }
+
+  /**
+   * Somebody ended a pairing whose `matched` was never sent. The room is undone; the one who
+   * stays is put back to searching (a contact call: told `offline`), and both wait out the
+   * cooldown before being paired again.
+   */
+  private cancelPending(leaver: Connection, survivor: Connection | undefined, call: CallLog): void {
+    const state = call.media as PairMedia;
+    state.state = 'ended';
+    this.pairRooms.delete(state.room);
+    this.clearPairTimers(state);
+    leaver.call = undefined;
+    if (survivor?.call === call) survivor.call = undefined;
+    if (!this.shuttingDown) this.later(this.media.close(state.room));
+    const until = Date.now() + REMATCH_COOLDOWN_MS;
+    if (leaver.participant && survivor?.participant) {
+      leaver.participant.lastPartner = { userId: survivor.participant.userId, until };
+      survivor.participant.lastPartner = { userId: leaver.participant.userId, until };
+    }
+    if (!survivor || !this.connections.has(survivor.id) || survivor.detached) return;
+    if (state.kind === 'contact') {
+      this.send(survivor, { type: 'call-ended', callId: state.ring?.id ?? '', reason: 'offline' });
+      if (state.ring?.calleeWasWaiting && survivor.participant?.userId === state.ring.calleeId) {
+        this.join(survivor);
+      }
+      return;
+    }
+    this.join(survivor);
+  }
+
+  /** The call on the SFU is over: its room is deleted, its seats released, its timers stopped. */
+  private closePair(call: CallLog): void {
+    const state = call.media;
+    if (!state || state.state === 'ended') return;
+    state.state = 'ended';
+    this.pairRooms.delete(state.room);
+    this.clearPairTimers(state);
+    // A deploy never ends a call: nothing is deleted or released while the process shuts down.
+    if (!this.shuttingDown) this.later(this.media.close(state.room));
+  }
+
+  private clearPairTimers(state: PairMedia): void {
+    if (state.joinTimer) clearTimeout(state.joinTimer);
+    state.joinTimer = undefined;
+    for (const drop of state.drops.values()) clearTimeout(drop.timer);
+    state.drops.clear();
+    if (state.restoring) clearTimeout(state.restoring.timer);
+    state.restoring = undefined;
+  }
+
+  /** The media ended the pairing (a member did not come back, the room is lost): both are told. */
+  private endPairBoth(call: CallLog): void {
+    const state = call.media;
+    if (!state || state.state !== 'active') return;
+    const first = this.connections.get(state.people[0]) ?? this.connections.get(state.people[1]);
+    if (!first) return this.closePair(call);
+    this.endCall(first);
+    // `endCall` told the other one; this one is told too (their socket is there, their media is not).
+    if (first.detached) this.disconnected(first);
+    else this.send(first, { type: 'partner-left' });
+  }
+
+  /**
+   * 30 s after `matched`: fewer than two people joined the room, so the pairing ends, after the SFU
+   * was asked (a webhook that never came must not end a call that is there), as the drop timer does.
+   */
+  private async joinWindow(call: CallLog, checks = 1): Promise<void> {
+    const state = call.media;
+    if (!state || state.state !== 'active') return;
+    const joined = () => state.joined.size;
+    if (
+      decideJoinWindow({ state: state.state, joined: joined(), people: PAIR_MAX_PEOPLE }) === 'stop'
+    ) {
+      return;
+    }
+    let present: number | 'unknown' = 'unknown';
+    try {
+      const listed = await this.media.participants(state.room);
+      present = [...state.identities.keys()].filter((identity) => listed.includes(identity)).length;
+    } catch (error) {
+      this.logger.warn(`Participants of ${state.room} not listed: ${String(error)}`);
+    }
+    if (this.shuttingDown) return;
+    const decision = decideJoinCheck({
+      state: state.state,
+      joined: joined(),
+      present,
+      people: PAIR_MAX_PEOPLE,
+      checks,
+    });
+    if (decision === 'end') this.endPairBoth(call);
+    else if (decision === 'ask-again') {
+      const timer = setTimeout(() => this.later(this.joinWindow(call, checks + 1)), DROP_MS);
+      timer.unref();
+      state.joinTimer = timer;
+    } else if (typeof present === 'number' && present >= PAIR_MAX_PEOPLE) {
+      for (const identity of state.identities.keys()) state.joined.add(identity);
+      state.joinTimer = undefined;
+    }
+  }
+
+  /** A member's media left: the pairing waits 20 s for them, then asks the SFU and ends. */
+  private armDrop(call: CallLog, identity: string, checks = 1): void {
+    const state = call.media as PairMedia;
+    if (state.drops.has(identity)) return;
+    const timer = setTimeout(() => this.later(this.checkDrop(call, identity)), DROP_MS);
+    timer.unref();
+    state.drops.set(identity, { timer, checks });
+  }
+
+  private async checkDrop(call: CallLog, identity: string): Promise<void> {
+    const state = call.media as PairMedia;
+    const checks = state.drops.get(identity)?.checks ?? 1;
+    state.drops.delete(identity);
+    let present: boolean | 'unknown' = 'unknown';
+    try {
+      present = (await this.media.participants(state.room)).includes(identity);
+    } catch (error) {
+      this.logger.warn(`Participants of ${state.room} not listed: ${String(error)}`);
+    }
+    const decision = decideDrop({
+      state: state.state,
+      restoring: state.restoring !== undefined,
+      present,
+      checks,
+    });
+    if (decision === 'ask-again') this.armDrop(call, identity, checks + 1);
+    else if (decision === 'end') this.endPairBoth(call);
+  }
+
+  /** A `room_finished` that was not ours: the room is made again when somebody asks, for 60 s. */
+  private enterRestoring(call: CallLog): void {
+    const state = call.media as PairMedia;
+    for (const drop of state.drops.values()) clearTimeout(drop.timer);
+    state.drops.clear();
+    if (state.restoring) clearTimeout(state.restoring.timer);
+    const timer = setTimeout(() => {
+      if (state.restoring) this.endPairBoth(call);
+    }, RESTORING_MS);
+    timer.unref();
+    state.restoring = { timer };
+  }
+
+  // --- A new token (`media-token`) -------------------------------------------------------------
+
+  /** Runs what follows a decision off the socket's path: a failure is logged, never thrown. */
+  private later(work: Promise<unknown>): void {
+    work.catch((error: unknown) => {
+      this.logger.warn(`Media work failed: ${String(error)}`);
+    });
+  }
+
+  /** A seat taken for somebody who is no longer a person of that pairing or group goes back. */
+  private giveBackIfGone(room: string, userId: string): void {
+    if (!this.shuttingDown && !this.isMemberOf(room, userId)) {
+      this.later(this.media.giveBack(room, userId));
+    }
+  }
+
+  /** Whether a room is owned, now, by a pairing or a group in memory. */
+  private ownsRoom(room: string): boolean {
+    if (this.pairRooms.has(room)) return true;
+    const groupId = groupIdOfRoom(room);
+    return groupId !== null && this.groups.get(groupId)?.media?.room === room;
+  }
+
+  /** Owned now, or the room of a call that is waiting for its second person after a restart. */
+  private roomIsOwned(room: string): boolean {
+    if (this.ownsRoom(room)) return true;
+    const callId = callIdOfRoom(room);
+    return callId !== null && this.restoring.has(callId);
+  }
+
+  /**
+   * Whether the account is still a person of that pairing or group (a resumed socket included:
+   * decided by the account, not by the room existing or by the socket).
+   */
+  private isMemberOf(room: string, userId: string): boolean {
+    const call = this.pairRooms.get(room);
+    if (call?.media) return call.media.state !== 'ended' && call.media.users.includes(userId);
+    const groupId = groupIdOfRoom(room);
+    const group = groupId ? this.groups.get(groupId) : undefined;
+    if (!group?.media || group.media.room !== room) return false;
+    return [...group.members.values()].some((member) => member.participant?.userId === userId);
+  }
+
+  private async mediaToken(connection: Connection): Promise<void> {
+    const me = connection.participant as Participant;
+    const call = connection.call?.media ? connection.call : undefined;
+    const group = call ? undefined : connection.group?.media ? connection.group : undefined;
+    const room = call?.media?.room ?? group?.media?.room;
+    const denied = () => this.error(connection, 'media-denied');
+    if (!room || !this.media?.available) return denied();
+    const other = call?.media?.users.find((userId) => userId !== me.userId);
+    // The same pairing or group, still running, and nothing between the people.
+    const holds = () =>
+      this.connections.has(connection.id) &&
+      (call
+        ? connection.call === call && call.media?.state === 'active'
+        : connection.group === group && this.groups.get(group?.id ?? '') === group);
+    const blocked = () =>
+      call
+        ? other !== undefined && this.blockedBetween(connection, other)
+        : this.blockedGroup(connection);
+    const check = (standingOk: boolean, revoked: boolean) =>
+      checkMediaToken({
+        inCall: holds(),
+        ending: call ? call.media?.state !== 'active' : false,
+        standingOk,
+        blocked: blocked(),
+        revoked,
+      });
+    if (check(true, false)) return denied();
+    let standingOk = false;
+    let revoked = true;
+    try {
+      standingOk = await this.videochat.canConnect(me.userId);
+      revoked = await this.media.isRevoked(room, this.media.identityOf(room, me.userId));
+    } catch (error) {
+      this.logger.error(`Media token checks failed: ${String(error)}`);
+      return this.error(connection, 'media-unavailable');
+    }
+    if (check(standingOk, revoked)) return denied();
+    try {
+      const access = await this.media.issue(
+        room,
+        me.userId,
+        call ? PAIR_MAX_PEOPLE : GROUP_MAX_PEOPLE,
+      );
+      if (check(true, false)) {
+        // Ended during the issue: the seat it took must not outlive the person's place.
+        this.giveBackIfGone(room, me.userId);
+        return denied();
+      }
+      this.send(connection, { type: 'media-token', media: access });
+    } catch (error) {
+      if (!(error instanceof VideochatMediaError)) {
+        this.logger.error(`Media token failed: ${String(error)}`);
+      }
+      this.giveBackIfGone(room, me.userId);
+      this.error(connection, 'media-unavailable');
+    }
+  }
+
+  // --- Groups on the SFU ---------------------------------------------------------------------
+
+  /** Whether the person and anyone in their group blocked each other. */
+  private blockedGroup(connection: Connection): boolean {
+    const group = connection.group;
+    return !group || this.blockedWith(group, connection);
+  }
+
+  /** The creator's room, seat and token: a group that cannot have them is not made. */
+  private async openGroupRoom(
+    connection: Connection,
+    groupId: string,
+  ): Promise<{ room: string; access: MediaAccess } | 'full' | 'unavailable'> {
+    const room = groupRoom(groupId);
+    const userId = (connection.participant as Participant).userId;
+    if (!this.media?.available || !(await this.media.prepare(room, GROUP_MAX_PEOPLE))) {
+      return 'unavailable';
+    }
+    try {
+      if (!(await this.media.reserve(room, [userId]))) {
+        await this.media.close(room);
+        return 'full';
+      }
+      return { room, access: await this.media.mint(room, userId) };
+    } catch (error) {
+      this.logger.error(`Group room ${room} not ready: ${String(error)}`);
+      await this.media.close(room);
+      return 'unavailable';
+    }
+  }
+
+  /**
+   * An accepted invitation: the seat and the token are made, then everything is looked at again
+   * (the group, the invitation, the place, the blocks, the socket). If something changed, the seat
+   * goes back and the person is told as for an invitation that ended.
+   */
+  private async joinGroupRoom(
+    connection: Connection,
+    group: Group,
+    invite: GroupInvite,
+  ): Promise<void> {
+    const me = connection.participant as Participant;
+    const room = (group.media as GroupMedia).room;
+    const giveBack = () => this.giveBackIfGone(room, me.userId);
+    let access: MediaAccess;
+    try {
+      if (!(await this.media.reserve(room, [me.userId]))) {
+        return this.endInvite(group, me.userId, 'busy');
+      }
+      access = await this.media.mint(room, me.userId);
+    } catch (error) {
+      this.logger.error(`Seat in ${room} not made: ${String(error)}`);
+      giveBack();
+      this.error(connection, 'media-unavailable');
+      return this.endInvite(group, me.userId, 'gone');
+    }
+    const open = () =>
+      this.connections.has(connection.id) &&
+      this.groups.get(group.id) === group &&
+      group.invites.get(me.userId) === invite &&
+      invite.to === connection &&
+      !invite.silent;
+    const fits = () =>
+      open() && !this.blockedWith(group, connection) && group.members.size < GROUP_MAX;
+    if (fits()) {
+      // Somebody who was removed by force (they blocked a member) and is invited again after that
+      // member left is let in, as on the older path: the block check above is against the people
+      // who are here now, and the old revocation goes before the token reaches them.
+      try {
+        await this.media.unrevoke(room, me.userId);
+      } catch (error) {
+        this.logger.error(`Revocation in ${room} not lifted: ${String(error)}`);
+        giveBack();
+        this.error(connection, 'media-unavailable');
+        return open() ? this.endInvite(group, me.userId, 'gone') : undefined;
+      }
+      if (fits()) return this.commitGroupJoin(connection, group, invite, access);
+    }
+    giveBack();
+    if (!open()) return;
+    if (this.blockedWith(group, connection)) {
+      this.endInvite(group, me.userId, 'declined', undefined, '');
+    } else {
+      this.endInvite(group, me.userId, 'full');
+    }
+  }
+
+  /** A person leaves a group's room: removed and their seat released; forced ones are revoked first. */
+  private removeFromGroupRoom(room: string, userId: string, forced: boolean): void {
+    if (this.shuttingDown) return;
+    void (async () => {
+      if (forced) {
+        try {
+          await this.media.revoke(room, userId);
+        } catch (error) {
+          this.logger.warn(`Revocation in ${room} not written: ${String(error)}`);
+        }
+      }
+      if (this.shuttingDown) return;
+      await this.media.leave(
+        room,
+        userId,
+        new Date(),
+        () => this.shuttingDown || this.isMemberOf(room, userId),
+      );
+    })().catch((error: unknown) => {
+      this.logger.warn(`Member not removed from ${room}: ${String(error)}`);
+    });
+  }
+
+  /** Who is in the group, by SFU identity, so that tiles are mapped to members. */
+  private sendGroupState(group: Group, only?: Connection): void {
+    if (!group.media) return;
+    const room = group.media.room;
+    const members = [...group.members.values()].flatMap((member) =>
+      member.participant
+        ? [{ member: member.id, identity: this.media.identityOf(room, member.participant.userId) }]
+        : [],
+    );
+    for (const member of only ? [only] : group.members.values()) {
+      this.send(member, { type: 'group-state', members });
+    }
+  }
+
+  /** The group's room is lost: every member is told and the group is over. */
+  private dissolveGroup(group: Group): void {
+    for (const member of group.members.values()) {
+      member.group = undefined;
+      this.stopReissue(member);
+      this.send(member, { type: 'group-ended' });
+    }
+    group.members.clear();
+    for (const userId of group.invites.keys()) this.endInvite(group, userId, 'gone');
+    this.groups.delete(group.id);
+    if (group.media && !this.shuttingDown) this.later(this.media.close(group.media.room));
+  }
+
+  /** After a restart: each connected person the SFU lists in a room nobody owns is told it ended. */
+  private async announceGroupEnded(room: string): Promise<void> {
+    let present: Set<string>;
+    try {
+      present = new Set(await this.media.participants(room));
+    } catch {
+      return;
+    }
+    if (this.shuttingDown) return;
+    for (const connection of this.byUser.values()) {
+      const userId = connection.participant?.userId;
+      if (userId && present.has(this.media.identityOf(room, userId))) {
+        this.send(connection, { type: 'group-ended' });
+      }
+    }
+  }
+
+  // --- The SFU's webhook --------------------------------------------------------------------
+
+  /** Who the API issued tokens for in a room it owns: identity to account. */
+  private identitiesOfRoom(room: string): Map<string, string> | undefined {
+    const call = this.pairRooms.get(room);
+    if (call?.media) return call.media.identities;
+    const groupId = groupIdOfRoom(room);
+    const group = groupId ? this.groups.get(groupId) : undefined;
+    if (!group?.media || group.media.room !== room) return undefined;
+    return new Map(
+      [...group.members.values()].flatMap((member) =>
+        member.participant
+          ? [[this.media.identityOf(room, member.participant.userId), member.participant.userId]]
+          : [],
+      ) as Array<[string, string]>,
+    );
+  }
+
+  private eventTimes(room: string): Map<string, number> | undefined {
+    const call = this.pairRooms.get(room);
+    if (call?.media) return call.media.lastEventAt;
+    const groupId = groupIdOfRoom(room);
+    return groupId ? this.groups.get(groupId)?.media?.lastEventAt : undefined;
+  }
+
+  /** Joins, leaves and `room_finished` of our rooms. Nothing here ends a call while shutting down. */
+  private async onMediaEvent(event: SfuEvent, now: Date): Promise<void> {
+    if (this.shuttingDown) return;
+    if (event.kind === 'participant_joined') return this.onMediaJoined(event, now);
+    if (event.kind === 'participant_left') return this.onMediaLeft(event);
+    if (event.kind === 'room_finished') return this.onMediaFinished(event, now);
+  }
+
+  private async onMediaJoined(event: SfuEvent, now: Date): Promise<void> {
+    const { room, identity } = event;
+    if (!identity) return;
+    const revoked = await this.media.isRevoked(room, identity, now);
+    // A deploy began during the await: the memory is being emptied, so nothing is decided from it.
+    if (this.shuttingDown) return;
+    // Read after the await: the pairing or the group may have ended meanwhile.
+    const members = this.identitiesOfRoom(room);
+    const decision = decideJoin({
+      membership: members ? (members.has(identity) ? 'member' : 'not-member') : 'no-memory',
+      revoked,
+      msSinceBoot: now.getTime() - this.bootedAt,
+    });
+    if (decision === 'remove') return this.media.removeParticipant(room, identity, now);
+    if (decision === 'ignore') return;
+    const times = this.eventTimes(room);
+    if (isStaleEvent(times?.get(identity), event.at.getTime())) return;
+    times?.set(identity, event.at.getTime());
+    const state = this.pairRooms.get(room)?.media;
+    if (state) {
+      state.joined.add(identity);
+      const drop = state.drops.get(identity);
+      if (drop) clearTimeout(drop.timer);
+      state.drops.delete(identity);
+      if (state.restoring) {
+        clearTimeout(state.restoring.timer);
+        state.restoring = undefined;
+      }
+      if (state.joined.size >= PAIR_MAX_PEOPLE && state.joinTimer) {
+        clearTimeout(state.joinTimer);
+        state.joinTimer = undefined;
+      }
+    }
+    await this.media.confirmJoined(room, identity, now);
+  }
+
+  private onMediaLeft(event: SfuEvent): void {
+    const { room, identity } = event;
+    if (!identity) return;
+    const call = this.pairRooms.get(room);
+    const times = this.eventTimes(room);
+    const stale = isStaleEvent(times?.get(identity), event.at.getTime());
+    if (!stale && !event.replaced) times?.set(identity, event.at.getTime());
+    const state = call?.media;
+    const action = decideLeft({
+      replaced: event.replaced,
+      stale,
+      known: state?.identities.has(identity) ?? false,
+      state: state?.state ?? 'ended',
+      restoring: state?.restoring !== undefined,
+    });
+    if (action === 'arm' && call) this.armDrop(call, identity);
+  }
+
+  private onMediaFinished(event: SfuEvent, now: Date): void {
+    const call = this.pairRooms.get(event.room);
+    if (!call?.media) return;
+    const action = decideFinished({
+      ownDelete: this.media.wasOwnDelete(event.room, now),
+      state: call.media.state,
+    });
+    if (action === 'restore') this.enterRestoring(call);
+  }
+
+  // --- The minute reconcile ------------------------------------------------------------------
+
+  /**
+   * Once a minute: the seats of every running pairing and group are renewed from memory (the
+   * database only, so it holds while the SFU does not answer); then the API's rooms are compared
+   * with the SFU's list. A room gone for more than 60 s ends its pairing (a group: `group-ended`),
+   * a member found missing starts the 20 s timer, and a room no pairing or group owns is deleted,
+   * never in the 45 s after a boot (the calls that were running come back then).
+   */
+  async reconcileMedia(now = new Date()): Promise<void> {
+    if (!this.media?.available || this.shuttingDown) return;
+    const running = [...this.pairRooms.values()].filter((call) => call.media?.state === 'active');
+    const groups = [...this.groups.values()].filter((group) => group.media);
+    const warn = (what: string, error: unknown) =>
+      this.logger.warn(`${what} failed: ${String(error)}`);
+    // A deploy may start at any `await` below: from then on nothing is decided from what this round
+    // read, because the memory it read is being emptied and every live room would look like an orphan.
+    const stopped = () => this.shuttingDown;
+    /** Seats a renewal took again for people who left meanwhile go back. */
+    const renew = async (room: string, users: string[]) => {
+      try {
+        for (const userId of await this.media.renewSeats(room, users, now)) {
+          if (!this.isMemberOf(room, userId) && !stopped()) {
+            this.later(this.media.giveBack(room, userId, now));
+          }
+        }
+      } catch (error) {
+        warn('Seats', error);
+      }
+    };
+    for (const call of running) {
+      if (stopped()) return;
+      const state = call.media as PairMedia;
+      if (state.state !== 'active') continue;
+      await renew(state.room, state.users);
+    }
+    for (const group of groups) {
+      if (stopped()) return;
+      if (this.groups.get(group.id) !== group) continue;
+      const users = [...group.members.values()].flatMap((m) =>
+        m.participant ? [m.participant.userId] : [],
+      );
+      await renew((group.media as GroupMedia).room, users);
+    }
+    let listed: Awaited<ReturnType<VideochatMedia['listRooms']>>;
+    try {
+      listed = await this.media.listRooms();
+    } catch (error) {
+      warn('Rooms not listed:', error);
+      return;
+    }
+    if (stopped()) return;
+    const names = new Set(listed.map((room) => room.name));
+    this.gone.observe(
+      [
+        ...running.map((call) => (call.media as PairMedia).room),
+        ...groups.map((group) => (group.media as GroupMedia).room),
+      ],
+      names,
+      now,
+    );
+    for (const call of running) {
+      if (stopped()) return;
+      const state = call.media as PairMedia;
+      if (state.state !== 'active' || state.restoring) continue;
+      if (this.gone.goneFor(state.room, ROOM_GONE_MS, now)) {
+        this.endPairBoth(call);
+        continue;
+      }
+      // Somebody missing from a room that is there: the 20 s timer (a webhook may have been lost).
+      if (!names.has(state.room) || now.getTime() - state.activeAt < PAIR_JOIN_MS) continue;
+      try {
+        const present = await this.media.participants(state.room);
+        if (stopped()) return;
+        for (const identity of state.identities.keys()) {
+          if (!present.includes(identity) && state.state === 'active') this.armDrop(call, identity);
+        }
+      } catch (error) {
+        warn('Participants', error);
+      }
+    }
+    for (const group of groups) {
+      if (
+        this.groups.get(group.id) === group &&
+        this.gone.goneFor((group.media as GroupMedia).room, ROOM_GONE_MS, now)
+      ) {
+        this.dissolveGroup(group);
+      }
+    }
+    const owned = new Set<string>([
+      ...this.pairRooms.keys(),
+      ...[...this.groups.values()].flatMap((group) => (group.media ? [group.media.room] : [])),
+    ]);
+    const restoring = new Set([...this.restoring.keys()].map((callId) => pairRoom(callId)));
+    const orphans = decideOrphans({
+      rooms: listed.map((room) => ({ name: room.name, createdAt: roomCreatedAt(room) })),
+      owned,
+      restoring,
+      now,
+      bootedAt: this.bootedAt,
+    });
+    for (const room of orphans) {
+      // Looked at again at the moment of each delete: a pairing or group may have taken the room
+      // since the list was made, and a deploy may have begun.
+      if (stopped() || this.roomIsOwned(room)) continue;
+      if (room.startsWith('vg_')) await this.announceGroupEnded(room);
+      if (stopped() || this.roomIsOwned(room)) continue;
+      await this.media.close(room, now);
+    }
+    // Seats of a room nobody owns and the SFU does not list (a crash between the seats and the room).
+    if (stopped() || now.getTime() - this.bootedAt < BOOT_GRACE_MS) return;
+    try {
+      for (const room of await this.media.roomsHeld(now)) {
+        if (stopped()) return;
+        if (!this.roomIsOwned(room) && !names.has(room)) await this.media.releaseSeats(room, now);
+      }
+    } catch (error) {
+      warn('Seats of lost rooms', error);
+    }
+  }
+
   // --- Helpers -------------------------------------------------------------------------------
 
   private partnerConnection(connection: Connection): Connection | undefined {
+    // Nothing reaches the person of a pairing that was not shown yet.
+    if (connection.call?.media?.state === 'pending') return undefined;
     const partner = this.matchmaker.partnerOf(connection.id);
     return partner ? this.connections.get(partner.id) : undefined;
   }

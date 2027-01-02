@@ -271,8 +271,15 @@ export const GROUP_MAX = 4;
 export const REACTIONS = ['❤️', '😂', '😮', '🔥', '👍', '😘'] as const;
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('auth'), ticket: z.string().min(16).max(128) }),
-  z.object({ type: z.literal('join') }),
+  /** `media: 'sfu'`: this page speaks the SFU path (rooms and tokens); absent: the relay path. */
+  z.object({
+    type: z.literal('auth'),
+    ticket: z.string().min(16).max(128),
+    media: z.literal('sfu').optional(),
+  }),
+  z.object({ type: z.literal('join'), media: z.literal('sfu').optional() }),
+  /** A new SFU token for the call or group this socket is in (LiveKit needs a full rejoin). */
+  z.object({ type: z.literal('media-token') }),
   /** `ref`: the call it is about; a `next` for a call that already ended is ignored. */
   z.object({ type: z.literal('next'), ref: z.uuid().optional() }),
   z.object({ type: z.literal('leave') }),
@@ -332,7 +339,15 @@ export type ServerMessage =
    */
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
   /** `ref`: this call's opaque reference for this connection (it names no account). */
-  | { type: 'matched'; initiator: boolean; partner: PartnerProfile; ref: string; resume?: string }
+  | {
+      type: 'matched';
+      initiator: boolean;
+      partner: PartnerProfile;
+      ref: string;
+      resume?: string;
+      /** The SFU room's address and this person's token: only in the SFU pool. */
+      media?: MediaAccess;
+    }
   | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
@@ -352,7 +367,24 @@ export type ServerMessage =
   /** People connected to the video chat now. */
   | { type: 'online'; count: number }
   /** I'm in a group: my member id and the others (I make an offer to each one). */
-  | { type: 'group'; groupId: string; self: string; members: GroupMember[]; resume?: string }
+  | {
+      type: 'group';
+      groupId: string;
+      self: string;
+      members: GroupMember[];
+      resume?: string;
+      media?: MediaAccess;
+    }
+  /**
+   * After a resume: who is in the group now, as `group` lists them (the others, with their profile);
+   * followed by a `group-state` with the identities.
+   */
+  | { type: 'group-roster'; groupId: string; self: string; members: GroupMember[] }
+  /** Who is in the group, by SFU identity, so that tiles are mapped to members. */
+  | { type: 'group-state'; members: Array<{ member: string; identity: string }> }
+  /** The group's media was lost with an API restart: it is over. */
+  | { type: 'group-ended' }
+  | { type: 'media-token'; media: MediaAccess }
   | { type: 'group-joined'; member: GroupMember }
   | { type: 'group-left'; memberId: string }
   /** A contact invites me to their group of `size` people. */
@@ -391,6 +423,12 @@ export type ServerMessage =
   /** `ref`: with a failed block or report, who a retry reaches. */
   | { type: 'error'; code: VideochatErrorCode; ref?: string };
 
+/** What a page needs to join an SFU room. */
+export interface MediaAccess {
+  url: string;
+  token: string;
+}
+
 /** Someone in a group, as the others see them (the id is per connection, not the account's). */
 export interface GroupMember {
   memberId: string;
@@ -427,7 +465,13 @@ export type VideochatErrorCode =
   /** The report is saved but the block is not: press Block to try again. */
   | 'report-block-failed'
   /** The call a block, report or like named is no longer available. */
-  | 'target-gone';
+  | 'target-gone'
+  /** The SFU or its budget cannot serve the request now (shown as the service being busy). */
+  | 'media-unavailable'
+  /** A `media-token` that the pairing, the standing, a block or a revocation does not allow. */
+  | 'media-denied'
+  /** The other end is on the older path: reload the page. */
+  | 'upgrade-required';
 
 export const verificationDecisionSchema = z.object({
   outcome: z.enum(['APPROVE', 'REJECT']),

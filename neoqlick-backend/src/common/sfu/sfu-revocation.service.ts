@@ -33,6 +33,10 @@ export class SfuRevocationService {
     return this.revocations.isRevoked(room, identity, now);
   }
 
+  clear(room: string, identity: string) {
+    return this.revocations.clear(room, identity);
+  }
+
   prune(now = new Date()) {
     return this.revocations.prune(now);
   }
