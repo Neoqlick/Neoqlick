@@ -1,26 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { heartsShownTo, joinedLineFor, shouldEndLiveOnReport } from './swipe-live.rules.js';
+import {
+  heartsShownTo,
+  joinedLineFor,
+  LIVE_REVIEW_HOLDS_MS,
+  shouldEndLiveOnReport,
+} from './swipe-live.rules.js';
 import { liveWsClientMessageSchema, startLiveSchema } from './swipe-live.schemas.js';
 
 const live = { status: 'LIVE', reviewedAt: null };
+const NOW = new Date('2026-12-24T20:00:00Z');
+const reviewed = (ago: number) => ({ ...live, reviewedAt: new Date(NOW.getTime() - ago) });
 const none = { anyDismissed: false, reporterHadDismissed: false, reasonWasDismissed: false };
 
 describe('shouldEndLiveOnReport', () => {
   it('ends at once for MINOR, and for a clean NON_CONSENSUAL', () => {
-    expect(shouldEndLiveOnReport(live, 'MINOR', none)).toBe(true);
-    expect(shouldEndLiveOnReport(live, 'NON_CONSENSUAL', none)).toBe(true);
+    expect(shouldEndLiveOnReport(live, 'MINOR', none, NOW)).toBe(true);
+    expect(shouldEndLiveOnReport(live, 'NON_CONSENSUAL', none, NOW)).toBe(true);
   });
 
   it('does not end at once for NON_CONSENSUAL from a reporter with a dismissed report about this host', () => {
     const history = { ...none, reporterHadDismissed: true };
-    expect(shouldEndLiveOnReport(live, 'NON_CONSENSUAL', history)).toBe(false);
-    expect(shouldEndLiveOnReport(live, 'MINOR', history)).toBe(true);
+    expect(shouldEndLiveOnReport(live, 'NON_CONSENSUAL', history, NOW)).toBe(false);
+    expect(shouldEndLiveOnReport(live, 'MINOR', history, NOW)).toBe(true);
   });
 
-  it('never ends a reviewed or finished Live, or for another reason', () => {
-    expect(shouldEndLiveOnReport({ ...live, reviewedAt: new Date() }, 'MINOR', none)).toBe(false);
-    expect(shouldEndLiveOnReport({ ...live, status: 'ENDED' }, 'MINOR', none)).toBe(false);
-    expect(shouldEndLiveOnReport(live, 'OTHER', none)).toBe(false);
+  it('a review holds one hour: a Live has no limit of duration', () => {
+    for (const reason of ['MINOR', 'NON_CONSENSUAL'] as const) {
+      const before = reviewed(LIVE_REVIEW_HOLDS_MS - 1);
+      expect(shouldEndLiveOnReport(before, reason, none, NOW)).toBe(false);
+      const after = reviewed(LIVE_REVIEW_HOLDS_MS);
+      expect(shouldEndLiveOnReport(after, reason, none, NOW)).toBe(true);
+    }
+  });
+
+  it('never ends a Live just reviewed or finished, or for another reason', () => {
+    expect(shouldEndLiveOnReport({ ...live, reviewedAt: NOW }, 'MINOR', none, NOW)).toBe(false);
+    expect(shouldEndLiveOnReport({ ...live, status: 'ENDED' }, 'MINOR', none, NOW)).toBe(false);
+    expect(shouldEndLiveOnReport(live, 'OTHER', none, NOW)).toBe(false);
   });
 });
 
