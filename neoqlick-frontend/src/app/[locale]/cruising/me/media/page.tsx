@@ -46,7 +46,7 @@ export default async function CruisingMeMediaPage({
         </h2>
         <p className={styles.muted}>{tm('lead')}</p>
         {media ? (
-          <MediaManager locale={locale} onHost={onHost} items={media.items} limits={media.limits} />
+          <MediaManager locale={locale} onHost={onHost} items={media.items} />
         ) : (
           <Alert tone="error">{tm('loadError')}</Alert>
         )}

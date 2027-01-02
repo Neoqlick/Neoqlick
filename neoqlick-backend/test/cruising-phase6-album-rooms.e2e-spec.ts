@@ -320,7 +320,7 @@ describe('Cruising: private album and city rooms (e2e)', () => {
       expect((await share(a, b)).status).toBe(404);
     });
 
-    it('limits each album to 12 photos, and moves items between albums', async () => {
+    it('has no highest size of an album, and moves items between albums', async () => {
       const owner = await member('Limits');
       await prisma.cruisingMedia.createMany({
         data: Array.from({ length: 12 }, (_, i) => ({
@@ -332,18 +332,10 @@ describe('Cruising: private album and city rooms (e2e)', () => {
           position: i,
         })),
       });
-      expect((await upload(owner, await photo(20), 'PRIVATE')).status).toBe(409);
+      // A thirteenth photo into the private album (the old limit was 12).
+      expect((await upload(owner, await photo(20), 'PRIVATE')).status).toBe(202);
       const pub = await upload(owner, await photo(21));
       expect(pub.status).toBe(202);
-      // The private album is full: no move into it.
-      expect(
-        (
-          await request(server())
-            .patch(`/v1/cruising/media/${pub.body.id}`)
-            .set(owner.auth)
-            .send({ album: 'PRIVATE' })
-        ).status,
-      ).toBe(409);
       const one = await prisma.cruisingMedia.findFirstOrThrow({
         where: { ownerId: owner.id, album: 'PRIVATE' },
       });
@@ -464,7 +456,7 @@ describe('Cruising: private album and city rooms (e2e)', () => {
       expect(await prisma.cruisingRoomMessage.count({ where: { userId: a.id } })).toBe(0);
     });
 
-    it('allows 10 messages a minute and 200 a day', async () => {
+    it('allows 10 messages a minute and no count over a day', async () => {
       const a = await member('Rate');
       await prisma.cruisingRoomMessage.createMany({
         data: Array.from({ length: 10 }, (_, i) => ({
@@ -480,8 +472,9 @@ describe('Cruising: private album and city rooms (e2e)', () => {
         data: { createdAt: new Date(Date.now() - 2 * HOUR) },
       });
       expect((await post(a, 'one more')).status).toBe(201);
+      // Past the old 200 in a day: still fine once the minute is clear.
       await prisma.cruisingRoomMessage.createMany({
-        data: Array.from({ length: 190 }, (_, i) => ({
+        data: Array.from({ length: 250 }, (_, i) => ({
           countryCode: country,
           citySlug,
           userId: a.id,
@@ -489,7 +482,7 @@ describe('Cruising: private album and city rooms (e2e)', () => {
           createdAt: new Date(Date.now() - 3 * HOUR),
         })),
       });
-      expect((await post(a, 'and another')).status).toBe(429);
+      expect((await post(a, 'and another')).status).toBe(201);
       await prisma.cruisingRoomMessage.deleteMany({ where: { userId: a.id } });
     });
 

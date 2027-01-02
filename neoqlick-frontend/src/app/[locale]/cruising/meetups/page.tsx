@@ -5,10 +5,12 @@ import { MeetupCard } from '@/components/cruising/MeetupCard';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getCruisingStatus } from '@/lib/api/cruising';
-import { listCruisingMeetups } from '@/lib/api/cruising-community';
+import { listCruisingMeetupsPage } from '@/lib/api/cruising-community';
+import { cleanCursor } from '@/lib/api/paging';
 import { requireUser } from '@/lib/auth/session';
-import { TRIPS_HREF } from '@/lib/cruising-community';
+import { MEETUPS_HREF, pagedHref, TRIPS_HREF } from '@/lib/cruising-community';
 import adult from '@/components/adult/adult.module.css';
+import { PagedLinks } from '@/components/cruising/PagedLinks';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CruisingGate } from '../Gate';
@@ -17,20 +19,24 @@ import { Page } from '@/components/ui/Page';
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-type PageProps = { params: Promise<{ locale: string }> };
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ after?: string | string[] }>;
+};
 
 /**
  * Upcoming meetups at my favourite spots, in my country and my trips' countries,
  * and the ones I host or go to.
  */
-export default async function CruisingMeetupsPage({ params }: PageProps) {
+export default async function CruisingMeetupsPage({ params, searchParams }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
+  const after = cleanCursor((await searchParams).after);
   await requireUser(locale, `/${locale}/cruising/meetups`);
   const status = await getCruisingStatus();
   const gate = await CruisingGate({ locale, status });
   if (gate) return gate;
   const t = await getTranslations({ locale, namespace: 'Cruising.meetups' });
-  const meetups = await listCruisingMeetups();
+  const { items: meetups, nextCursor } = await listCruisingMeetupsPage({}, after);
   const canAct = status.allowed && status.profile !== null;
 
   return (
@@ -67,6 +73,11 @@ export default async function CruisingMeetupsPage({ params }: PageProps) {
           ))}
         </ul>
       )}
+      <PagedLinks
+        locale={locale}
+        nextHref={nextCursor ? pagedHref(MEETUPS_HREF, { after: nextCursor }) : null}
+        firstHref={after ? MEETUPS_HREF : null}
+      />
     </Page>
   );
 }

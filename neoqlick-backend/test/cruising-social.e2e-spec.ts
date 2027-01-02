@@ -252,6 +252,28 @@ describe('Cruising social (e2e)', () => {
     expect(anonymous.status).toBe(401);
   });
 
+  it('opens and checks in as many times in a day as the person wants', async () => {
+    const spot = await liveSpot();
+    const busy = await member('Busy');
+    const others = await Promise.all(Array.from({ length: 12 }, (_, i) => member(`Many${i}`)));
+    // Twelve new conversations (the old limit was 10 a day).
+    for (const other of others) expect((await open(busy, other.nick)).status).toBe(201);
+    expect(
+      await prisma.cruisingConversation.count({
+        where: { OR: [{ userAId: busy.id }, { userBId: busy.id }] },
+      }),
+    ).toBe(12);
+    // Twelve check-ins (the old limit was 10 a day): each ends the previous one.
+    for (let n = 0; n < 12; n += 1) {
+      await request(server())
+        .post('/v1/cruising/check-ins')
+        .set(busy.auth)
+        .send({ spotId: spot.id, hours: 1, anonymous: false })
+        .expect(201);
+    }
+    expect(await prisma.cruisingCheckIn.count({ where: { userId: busy.id } })).toBeGreaterThan(0);
+  });
+
   it('checks in at a spot and shows who is there, hiding the anonymous, blocked and suspended', async () => {
     const spot = await liveSpot();
     const dani = await member('Dani');
@@ -430,8 +452,8 @@ describe('Cruising social (e2e)', () => {
 
     const left = await request(server()).delete(`/v1/cruising/conversations/${id}`).set(jose.auth);
     expect(left.status).toBe(204);
-    // The start still counts toward Ivan's 10 a day after the conversation is gone.
-    expect(await prisma.cruisingConversationStart.count({ where: { userId: ivan.id } })).toBe(1);
+    // Nothing records the start any more: there is no count of new conversations.
+    expect(await prisma.cruisingConversationStart.count({ where: { userId: ivan.id } })).toBe(0);
     const gone = await request(server())
       .get(`/v1/cruising/conversations/${id}/messages`)
       .set(ivan.auth);
@@ -589,7 +611,7 @@ describe('Cruising social (e2e)', () => {
         keys: { p256dh: `p256dh-${id}`, auth: `auth-${id}` },
       });
 
-  it('saves and removes favourites: LIVE spots only, idempotent, up to 100, with "here"', async () => {
+  it('saves and removes favourites: LIVE spots only, idempotent, any number, in pages, with "here"', async () => {
     const owner = await member('Fav', false);
     const first = await liveSpot();
     const second = await liveSpot();
@@ -643,9 +665,9 @@ describe('Cruising social (e2e)', () => {
       .expect(204);
     expect(await prisma.cruisingFavorite.count({ where: { userId: owner.id } })).toBe(1);
 
-    // 100 at most (filled straight in the database).
+    // More than the old 100 (filled straight in the database).
     const bulk = await Promise.all(
-      Array.from({ length: 99 }, (_, i) =>
+      Array.from({ length: 129 }, (_, i) =>
         prisma.cruisingSpot.create({
           data: {
             slug: `fav-bulk-${i}-${tag}`,
@@ -666,12 +688,46 @@ describe('Cruising social (e2e)', () => {
       data: bulk.map((spot) => ({ userId: owner.id, spotId: spot.id })),
     });
     const third = await liveSpot();
-    await request(server()).put(`/v1/cruising/favorites/${third.id}`).set(owner.auth).expect(409);
-    // One already saved is still fine at the cap.
+    await request(server()).put(`/v1/cruising/favorites/${third.id}`).set(owner.auth).expect(204);
     await request(server())
       .put(`/v1/cruising/favorites/${bulk[0]!.id}`)
       .set(owner.auth)
       .expect(204);
+    // 131 saved, 130 of them LIVE: the list comes in pages of 100 and every LIVE spot is reachable.
+    const seenIds: string[] = [];
+    let after: string | undefined;
+    let pages = 0;
+    do {
+      const page = await request(server())
+        .get('/v1/cruising/favorites')
+        .query(after ? { after } : {})
+        .set(owner.auth)
+        .expect(200);
+      expect(page.body.items.length).toBeLessThanOrEqual(100);
+      seenIds.push(...page.body.items.map((item: { spot: { id: string } }) => item.spot.id));
+      after = page.body.nextCursor ?? undefined;
+      pages += 1;
+    } while (after);
+    expect(pages).toBe(2);
+    expect(seenIds).toHaveLength(130);
+    expect(new Set(seenIds).size).toBe(130);
+    await request(server())
+      .get('/v1/cruising/favorites')
+      .query({ after: 'nonsense' })
+      .set(owner.auth)
+      .expect(400);
+    // Whether one spot is saved is one read, wherever it sits in the list.
+    const saved = await request(server())
+      .get(`/v1/cruising/favorites/${bulk[128]!.id}`)
+      .set(owner.auth)
+      .expect(200);
+    expect(saved.body).toEqual({ saved: true });
+    const notSaved = await request(server())
+      .get(`/v1/cruising/favorites/${first.id}`)
+      .set(owner.auth)
+      .expect(200);
+    expect(notSaved.body).toEqual({ saved: false });
+    await request(server()).get(`/v1/cruising/favorites/${first.id}`).expect(401);
 
     // Members only.
     await request(server()).get('/v1/cruising/favorites').expect(401);
@@ -684,7 +740,7 @@ describe('Cruising social (e2e)', () => {
 
     // The export has them, and deleting the account deletes them.
     const exported = await request(server()).get('/v1/auth/me/export').set(owner.auth);
-    expect(exported.body.cruising.favorites).toHaveLength(100);
+    expect(exported.body.cruising.favorites).toHaveLength(131);
     await request(server()).delete('/v1/auth/me').set(owner.auth).send({ password }).expect(204);
     expect(await prisma.cruisingFavorite.count({ where: { userId: owner.id } })).toBe(0);
   });
@@ -941,6 +997,27 @@ describe('Cruising social (e2e)', () => {
     expect(counted.every((hour) => hour.weight === 1)).toBe(true);
     expect(Object.keys(counted[0]!).toSorted()).toEqual(['day', 'hour', 'spotId', 'weight']);
     expect((await hours(first).expect(200)).body.ready).toBe(false);
+
+    // Checking in again at the same spot, at once and in a burst, is allowed and counts nothing
+    // more: one person does not decide a spot's hours.
+    await Promise.all(
+      [1, 2, 3].map(() =>
+        request(server())
+          .post('/v1/cruising/check-ins')
+          .set(first.auth)
+          .send({ spotId: spot.id, hours: 2, anonymous: true })
+          .expect(201),
+      ),
+    );
+    expect(
+      (await prisma.cruisingSpot.findUniqueOrThrow({ where: { id: spot.id } })).hourCheckIns,
+    ).toBe(1);
+    expect(
+      (await prisma.cruisingSpotHour.findMany({ where: { spotId: spot.id } })).every(
+        (hour) => hour.weight === 1,
+      ),
+    ).toBe(true);
+    expect(await prisma.cruisingCheckIn.count({ where: { userId: first.id } })).toBe(4);
 
     // The tenth check-in makes the chart show.
     await prisma.cruisingSpot.update({ where: { id: spot.id }, data: { hourCheckIns: 9 } });

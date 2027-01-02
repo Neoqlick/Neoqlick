@@ -1,11 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  CruisingMedia,
-  CruisingMediaAlbum,
-  CruisingMediaKind,
-  CruisingMediaStatus,
-  Prisma,
-} from '../../generated/prisma/client.js';
+import type { CruisingMedia, CruisingMediaStatus, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockPair } from '../adult/pair-lock.js';
 import { blockedBetween } from './cruising.repository.js';
@@ -15,9 +9,6 @@ import { ADMIN_LIST_LIMIT } from './cruising.schemas.js';
 
 /** Thrown inside the replacement's transaction to roll it back. */
 class ReplaceConflict extends Error {}
-
-/** Items that hold a place against the limits (a FAILED one doesn't). */
-const ACTIVE: CruisingMediaStatus[] = ['PROCESSING', 'LIVE', 'HIDDEN'];
 
 const ownerSelect = {
   id: true,
@@ -49,21 +40,6 @@ export class CruisingMediaRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   // ---- A member's media --------------------------------------------------------------------------
-
-  /** The active items of one album (each album has its own limits). */
-  async countActive(
-    ownerId: string,
-    album: CruisingMediaAlbum = 'PUBLIC',
-  ): Promise<{ photos: number; videos: number }> {
-    const rows = await this.prisma.cruisingMedia.groupBy({
-      by: ['kind'],
-      where: { ownerId, album, status: { in: ACTIVE } },
-      _count: { _all: true },
-    });
-    const count = (kind: CruisingMediaKind) =>
-      rows.find((row) => row.kind === kind)?._count._all ?? 0;
-    return { photos: count('PHOTO'), videos: count('VIDEO') };
-  }
 
   /** The next position at the end of the member's list. */
   async nextPosition(ownerId: string): Promise<number> {
@@ -204,25 +180,25 @@ export class CruisingMediaRepository {
 
   /** Writes the member's order: each id's position is its index. */
   async setPositions(ownerId: string, ids: string[]): Promise<void> {
-    await this.prisma.$transaction(
-      ids.map((id, position) =>
-        this.prisma.cruisingMedia.updateMany({ where: { id, ownerId }, data: { position } }),
-      ),
-    );
+    if (ids.length === 0) return;
+    // One statement for any number of items.
+    await this.prisma.$executeRaw`UPDATE cruising_media AS item
+      SET position = moved.pos
+      FROM unnest(${ids}::uuid[], ${ids.map((_, index) => index)}::int[]) AS moved(id, pos)
+      WHERE item.id = moved.id AND item.owner_id = ${ownerId}::uuid`;
   }
 
   async deleteMedia(id: string): Promise<void> {
     await this.prisma.cruisingMedia.deleteMany({ where: { id } });
   }
 
-  /** Videos waiting for the transcoder (after a restart). */
-  async processingIds(): Promise<string[]> {
-    const rows = await this.prisma.cruisingMedia.findMany({
+  /** Videos waiting for the transcoder (after a restart), oldest first, with whose they are. */
+  processing(): Promise<{ id: string; ownerId: string }[]> {
+    return this.prisma.cruisingMedia.findMany({
       where: { status: 'PROCESSING' },
       orderBy: { createdAt: 'asc' },
-      select: { id: true },
+      select: { id: true, ownerId: true },
     });
-    return rows.map((row) => row.id);
   }
 
   /** Every file a row points to (media, posters, verification photos), for the orphan cleanup. */
@@ -264,11 +240,13 @@ export class CruisingMediaRepository {
           user: { select: { adultVerification: { select: { status: true } } } },
         },
       }),
-      this.prisma.cruisingMedia.findMany({
-        where: { ownerId: { in: ids }, kind: 'PHOTO', status: 'LIVE', album: 'PUBLIC' },
-        orderBy: [{ cover: 'desc' }, { position: 'asc' }, { createdAt: 'asc' }],
-        select: { id: true, ownerId: true },
-      }),
+      // The first photo of each member is their cover: one row per member, however many they have.
+      this.prisma.$queryRaw<{ id: string; ownerId: string }[]>`SELECT DISTINCT ON (owner_id)
+          id, owner_id AS "ownerId"
+        FROM cruising_media
+        WHERE owner_id = ANY(${ids}::uuid[]) AND kind = 'PHOTO' AND status = 'LIVE'
+          AND album = 'PUBLIC'
+        ORDER BY owner_id, cover DESC, position ASC, created_at ASC`,
     ]);
     const covers = new Map<string, string>();
     for (const photo of photos) if (!covers.has(photo.ownerId)) covers.set(photo.ownerId, photo.id);
