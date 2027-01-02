@@ -247,6 +247,7 @@
 /* The bar under the frame: full width; its button is at its own width, on the right. */
 .nextBar {
   display: flex;
+  gap: var(--space-2);
   justify-content: flex-end;
 }
 
@@ -456,6 +457,24 @@
   background: transparent;
   color: var(--color-white);
   cursor: pointer;
+}
+
+/* A poll, a question, a slider, a mention: a plain button each, as wide as its words. */
+.askChoice {
+  grid-column: span 3;
+}
+
+.askChoice[aria-disabled='true'],
+.emojiChoice[aria-disabled='true'],
+.timeChoice[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.trayNote {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-sm);
 }
 
 .timeChoice[data-style='plain'] {

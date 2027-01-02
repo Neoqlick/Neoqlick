@@ -43,6 +43,16 @@ describe('the multipart of a Flash', () => {
     expect(form.has('stickers')).toBe(false);
   });
 
+  it('adds the interactive stickers as one JSON array, and only when there are some', () => {
+    const stickers = [{ type: 'QUESTION', prompt: 'Hi', x: 0.5, y: 0.5, scale: 1, rotation: 0 }];
+    const form = buildFlashForm(photo, { ...choice, stickers });
+    expect(JSON.parse(form.get('stickers') as string)).toEqual(stickers);
+    expect(form.has('overlay')).toBe(false);
+    expect(form.has('texts')).toBe(false);
+    expect(buildFlashForm(photo, { ...choice, stickers: [] }).has('stickers')).toBe(false);
+    expect(buildFlashForm(photo, { ...choice, stickers: null }).has('stickers')).toBe(false);
+  });
+
   it('sends no overlay and no texts when there are none', () => {
     const form = buildFlashForm(photo, { ...choice, overlay: null, texts: [] });
     expect(form.has('overlay')).toBe(false);

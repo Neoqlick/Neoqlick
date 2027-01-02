@@ -78,6 +78,7 @@ function Editor(props: {
       onTextStyle={() => {}}
       note={null}
       escapeRef={{ current: null }}
+      listMatches={async () => []}
     />
   );
 }

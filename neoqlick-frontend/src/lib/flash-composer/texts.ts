@@ -1,6 +1,5 @@
 import type { FlashElement } from './elements';
 import { MAX_TEXT_BOXES, TEXT_MAX } from './limits';
-import { cleanAltText } from './upload';
 
 /**
  * Control characters (but not the line break) and the bidirectional overrides: removed as the
@@ -25,6 +24,3 @@ export function buildTexts(elements: readonly FlashElement[]): string[] {
   }
   return texts.slice(0, MAX_TEXT_BOXES);
 }
-
-/** The alt text offered from the text boxes: their strings with a space, cleaned and cut at 200. */
-export const altFromTexts = (texts: readonly string[]): string => cleanAltText(texts.join(' '));

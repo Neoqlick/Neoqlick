@@ -1,4 +1,4 @@
-import type { FlashElement } from './elements';
+import { bakedOf, type BakedElement, type FlashElement } from './elements';
 import { meterOf, type Meter } from './coverage';
 import { OVERLAY_MAX_BYTES, OVERLAY_WIDTH } from './limits';
 import type { Stroke } from './strokes';
@@ -18,13 +18,13 @@ export type OverlayResult =
 /** The browser's part of drawing, so the decisions are tested without a canvas. */
 export type OverlayEnv = {
   /** Waits for the faces to load; a false answer means some did not (the fallback is used). */
-  load(elements: readonly FlashElement[]): Promise<boolean>;
+  load(elements: readonly BakedElement[]): Promise<boolean>;
   /**
    * Draws at this width, the strokes under the elements, and answers the covered and total pixels,
    * or null when it cannot.
    */
   draw(
-    elements: readonly FlashElement[],
+    elements: readonly BakedElement[],
     width: number,
     strokes?: readonly Stroke[],
   ): { covered: number; total: number; png(): Promise<Blob | null> } | null;
@@ -33,13 +33,15 @@ export type OverlayEnv = {
 /**
  * Draws the overlay at the full size and decides what to do with it: nothing to send, send it,
  * or stop (over the website's limit, or a PNG too big). The request carries no overlay when there
- * is no element and no stroke.
+ * is no baked element (text, emoji, time) and no stroke: the interactive stickers are not in it.
  */
 export async function renderOverlay(
-  elements: readonly FlashElement[],
+  all: readonly FlashElement[],
   env: OverlayEnv,
   strokes: readonly Stroke[] = [],
 ): Promise<OverlayResult> {
+  // The interactive stickers are data, never pixels: the overlay draws what is baked.
+  const elements = bakedOf(all);
   if (elements.length === 0 && strokes.length === 0) return { kind: 'none' };
   await env.load(elements);
   const drawn = env.draw(elements, OVERLAY_WIDTH, strokes);
@@ -54,11 +56,12 @@ export async function renderOverlay(
 
 /** The live meter: the same drawing at half the size, or null while there is nothing to measure. */
 export function liveMeter(
-  elements: readonly FlashElement[],
+  all: readonly FlashElement[],
   env: Pick<OverlayEnv, 'draw'>,
   width: number,
   strokes: readonly Stroke[] = [],
 ): Meter | null {
+  const elements = bakedOf(all);
   if (elements.length === 0 && strokes.length === 0) return meterOf(0, 1);
   const drawn = env.draw(elements, width, strokes);
   return drawn ? meterOf(drawn.covered, drawn.total) : null;

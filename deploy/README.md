@@ -776,15 +776,16 @@ docker compose -f docker-compose.prod.yml start api web
 ```
 
 **What the backups leave out.** `pg_dump` skips the *data* of `swipe_availabilities`,
-`swipe_now_choices`, `swipe_flash_views` and `swipe_flash_reactions` (Swipe's Flash and Now: rows that
-are deleted when they end must not survive in a dump). `swipe_held_cases` stays in on purpose (held
+`swipe_now_choices`, `swipe_flash_views`, `swipe_flash_reactions`, `swipe_flash_answers` and
+`swipe_live_attendance` (Swipe's Flash, Now and Live: rows that are deleted when they end, or 30
+minutes after it for a Live, must not survive in a dump). `swipe_held_cases` stays in on purpose (held
 evidence). A table that does not exist yet is not an error. The script is
 baked into `deploy/backup/Dockerfile`, so `deploy/deploy.sh` recreates the `backup` container
 automatically whenever `backup.sh` changes (and dumps at once). To verify what the container has
 loaded:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backup sh -c 'grep -o exclude-table-data /usr/local/bin/backup.sh | wc -l'   # 4
+docker compose -f docker-compose.prod.yml exec backup sh -c 'grep -o exclude-table-data /usr/local/bin/backup.sh | wc -l'   # 6
 ```
 
 Repeat the dump check after those tables exist, **on a dump made
@@ -792,10 +793,10 @@ after the recreation** (an older dump has their data), with the newest file:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backup sh -c \
-  'pg_restore -l "$(ls -1 /backups/neoqlick-*.dump | tail -n 1)" | grep -E "TABLE DATA public swipe_(availabilities|now_choices|flash_views|flash_reactions|held_cases) "'
+  'pg_restore -l "$(ls -1 /backups/neoqlick-*.dump | tail -n 1)" | grep -E "TABLE DATA public swipe_(availabilities|now_choices|flash_views|flash_reactions|flash_answers|live_attendance|held_cases) "'
 ```
 
-Only `swipe_held_cases` may show up there. After a **restore**, those four tables come back empty: a
+Only `swipe_held_cases` may show up there. After a **restore**, those six tables come back empty: a
 living `ONCE` Flash whose `swipe_flash_views` rows were lost can be opened again by people who had
 opened it, and the kept views of Flashes under a report are lost. Say so to the team before restoring.
 `pg_restore --clean --if-exists` of an **older** dump over a database that has newer tables ends with

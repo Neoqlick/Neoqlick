@@ -2476,7 +2476,8 @@
         "stickersInvalid": "Something in your stickers isn’t valid.",
         "textsInvalid": "A text is too long, or there are too many.",
         "altTextInvalid": "The description can be up to 200 characters and can’t have line breaks.",
-        "contactSharing": "A Flash can’t include a phone number, link, handle or the name of another app. Change your text or description and try again."
+        "contactSharing": "A Flash can’t include a phone number, link, handle or the name of another app, in its text, a sticker or its description. Change it and try again.",
+        "mentionInvalid": "You can’t mention one of those people any more. Remove the mention and share again."
       },
       "mine": {
         "title": "My Flashes",
@@ -2632,6 +2633,51 @@
         "announceGate": "You can open this once. Press Open, or skip it.",
         "reference": "Reference of this Flash: {ref}",
         "waitAMinute": "Too many attempts. Wait a minute and try again."
+      },
+      "stickers": {
+        "notice": "{name} will see your answer",
+        "thanks": "Thanks",
+        "answerSent": "Answer sent",
+        "open": "Answer",
+        "boxLabel": "Your answer to “{prompt}”",
+        "remaining": "{count} left",
+        "send": "Send",
+        "cancel": "Cancel",
+        "sending": "Sending…",
+        "sliderLabel": "{prompt}: pick a value from 0 to 100",
+        "sliderValue": "{value} of 100",
+        "average": "Average: {average}",
+        "percent": "{percent} %",
+        "withdraw": "Withdraw answer",
+        "withdrawn": "Answer withdrawn. This question can’t be answered again.",
+        "withdrawFailed": "Couldn’t withdraw your answer. Try again.",
+        "already": "You already answered this.",
+        "errors": {
+          "failed": "Couldn’t send your answer. Try again.",
+          "tooMany": "Too many answers. Try again in a minute.",
+          "contact": "An answer can’t include a phone number, link, handle or the name of another app."
+        },
+        "mentioned": "{name} mentioned you",
+        "mentionedLabel": "{name} mentioned you. Open your chat.",
+        "optionShare": "{option}: {percent} %"
+      },
+      "answers": {
+        "title": "Answers",
+        "empty": "No answers yet.",
+        "count": "{count, plural, one {# answer} other {# answers}}",
+        "optionCount": "{option}: {count}",
+        "average": "Average {average}, {count, plural, one {# answer} other {# answers}}",
+        "value": "{value} of 100",
+        "more": "See more answers",
+        "moreLabel": "See more answers to “{prompt}”",
+        "loadError": "We couldn’t load the answers. Reload the page in a moment.",
+        "rowMore": "More about @{name}’s answer",
+        "report": "Report",
+        "reportLabel": "Report @{name}’s answer",
+        "alsoBlock": "Also block @{name}",
+        "reported": "Reported. Thank you.",
+        "reportError": "We couldn’t send the report. Try again.",
+        "reportTooMany": "Too many reports for now. Try again later."
       }
     },
     "notices": {
@@ -5231,7 +5277,11 @@
       "element": {
         "text": "Text: {text}",
         "emoji": "Emoji {emoji}",
-        "time": "Time {time}"
+        "time": "Time {time}",
+        "poll": "Poll: {prompt}",
+        "question": "Question: {prompt}",
+        "slider": "Slider: {prompt}",
+        "mention": "Mention: @{name}"
       },
       "announce": {
         "textAdded": "Text added.",
@@ -5249,7 +5299,10 @@
         "rotate": "Angle {degrees} degrees.",
         "edge": "At the edge of the photo.",
         "largest": "Largest size.",
-        "smallest": "Smallest size."
+        "smallest": "Smallest size.",
+        "stickerAdded": "Sticker added.",
+        "stickerChanged": "Sticker changed.",
+        "mentionAdded": "Mention added."
       },
       "overlay": {
         "over": "Too much is covered. Shrink or remove something to continue.",
@@ -5350,9 +5403,19 @@
         "hearts": "Hearts and hands",
         "party": "Party",
         "nature": "Nature and food",
-        "time": "Time"
+        "time": "Time",
+        "ask": "Ask"
       },
-      "timeChoice": "Time, {style}: {time}"
+      "timeChoice": "Time, {style}: {time}",
+      "ask": {
+        "poll": "Poll",
+        "question": "Question",
+        "slider": "Slider",
+        "mention": "Mention"
+      },
+      "askingFull": "You can add up to {max} polls, questions and sliders.",
+      "mentionsFull": "You can mention up to {max} people.",
+      "noRoom": "There’s no room left for emoji or time. You can still ask or mention."
     },
     "timeStyles": {
       "plain": "Plain",
@@ -5391,6 +5454,51 @@
         "thick": "Thick"
       },
       "done": "Done"
+    },
+    "sticker": {
+      "answerHere": "Type an answer",
+      "layer": {
+        "poll": "Write your poll",
+        "question": "Write your question",
+        "slider": "Write your slider"
+      },
+      "promptLabel": {
+        "poll": "Poll question",
+        "question": "Your question",
+        "slider": "Slider question"
+      },
+      "promptPlaceholder": {
+        "poll": "Ask something",
+        "question": "Ask me anything",
+        "slider": "How much…?"
+      },
+      "optionLabel": "Option {number}",
+      "optionPlaceholder": {
+        "0": "Yes",
+        "1": "No"
+      },
+      "emojiLabel": "Emoji of the slider",
+      "byName": "People who answer are shown to you by name.",
+      "problem": {
+        "prompt": "Write the question first.",
+        "option1": "Write the first option.",
+        "option2": "Write the second option.",
+        "sameOptions": "The two options must be different.",
+        "emoji": "Pick an emoji."
+      },
+      "cancel": "Cancel",
+      "done": "Done"
+    },
+    "mention": {
+      "title": "Mention someone",
+      "onlyThem": "Only they and you will see the mention.",
+      "loading": "Loading…",
+      "error": "We couldn’t load your matches.",
+      "retry": "Try again",
+      "empty": "Mentions are for people you’ve matched with. You have no matches yet.",
+      "allMentioned": "You’ve mentioned all your matches.",
+      "search": "Search your matches",
+      "noResults": "Nobody found."
     }
   },
   "Verification": {

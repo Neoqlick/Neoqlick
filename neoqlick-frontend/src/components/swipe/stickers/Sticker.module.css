@@ -1,0 +1,482 @@
+/*
+ * The interactive stickers of a Flash, in the editor, in the preview and in the viewer. They are
+ * laid out in container units of the 9:16 frame they sit in (the composer's stage and the viewer's
+ * frame are both inline-size containers), so a sticker is the same share of the picture in all of
+ * them. A light card, ink text and violet controls: readable over any photo, no coral (coral is
+ * for publishing). Small on purpose: a sticker covers no more of the photo than it must.
+ */
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2cqw;
+  width: 54cqw;
+  padding: 2.6cqw;
+  border-radius: var(--sticker-radius-lg);
+  background: var(--color-blush);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  text-align: center;
+  box-shadow: var(--sticker-shadow);
+}
+
+.prompt {
+  display: block;
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--sticker-text-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.6cqw;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: calc(44px * var(--inverse-scale, 1));
+  padding: 1.2cqw 1.6cqw;
+  overflow: hidden;
+  border: 2px solid var(--color-brand);
+  border-radius: var(--sticker-radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--sticker-text-md);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+button.option {
+  cursor: pointer;
+}
+
+button.option:disabled {
+  cursor: default;
+  color: var(--color-ink);
+}
+
+/* The option the viewer chose: filled violet, white text. */
+.option[data-chosen='true'] {
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+button.option:disabled[data-chosen='true'] {
+  color: var(--color-white);
+}
+
+/* The layer the viewer lays over the picture: it takes no press itself, its stickers do. */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.item {
+  position: absolute;
+  /* As wide as its content, not what is left of the frame after its left edge. */
+  width: max-content;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: default;
+}
+
+.item[hidden] {
+  display: none;
+}
+
+.item:focus {
+  outline: none;
+}
+
+/* Every control is a finger's size at least on the screen (44 px), whatever the sticker's own
+   scale: a sticker shrunk to a fifth of its size still has controls of 44 px. */
+
+/* A result: the share of people behind the label, as a bar under the text. */
+.share {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+  pointer-events: none;
+}
+
+.option[data-chosen='true'] .share {
+  background: color-mix(in srgb, var(--color-white) 24%, transparent);
+}
+
+.optionText {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.percent {
+  font-family: var(--font-family-mono);
+  font-size: var(--sticker-text-sm);
+}
+
+.box {
+  display: block;
+  box-sizing: border-box;
+  padding: 2cqw 2.4cqw;
+  border: 2px dashed var(--color-brand);
+  border-radius: var(--sticker-radius-md);
+  background: var(--color-white);
+  color: var(--text-muted);
+  font-size: var(--sticker-text-md);
+  text-align: start;
+}
+
+button.box {
+  align-self: center;
+  min-height: calc(44px * var(--inverse-scale, 1));
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sliderWrap {
+  position: relative;
+  display: block;
+  height: calc(44px * var(--inverse-scale, 1));
+  margin: 0 1cqw;
+}
+
+.track {
+  position: absolute;
+  inset: 50% 0 auto;
+  display: block;
+  height: 2cqw;
+  transform: translateY(-50%);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-brand) 30%, var(--color-white));
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  display: block;
+  transform: translate(-50%, -50%);
+  font-size: var(--sticker-glyph);
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* The real control: a range laid over the track, unseen; its focus shows on the wrapper. */
+.range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.sliderWrap:has(.range:focus-visible) {
+  outline: 3px solid var(--color-brand-dark);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}
+
+.mention {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 90cqw;
+  min-height: calc(44px * var(--inverse-scale, 1));
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 1.2cqw 3.6cqw;
+  border-radius: var(--radius-pill);
+  background: var(--color-blush);
+  color: var(--color-ink);
+  font-family: var(--font-family-display);
+  font-size: var(--sticker-text-lg);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sticker-shadow);
+}
+
+a.mention:focus-visible,
+.option:focus-visible,
+.action:focus-visible,
+.box:focus-visible,
+.answerBox:focus-visible {
+  outline: 3px solid var(--color-brand-dark);
+  outline-offset: 2px;
+}
+
+/* ---- The viewer's own lines ---- */
+
+.notice {
+  position: absolute;
+  z-index: var(--z-float-top);
+  /* Under the viewer's header (its row ends at about 62 px and its gradient at about 94). */
+  top: 98px;
+  left: 50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 80cqw;
+  margin: 0;
+  padding: 1.2cqw 3cqw;
+  transform: translateX(-50%);
+  border-radius: var(--radius-pill);
+  background: var(--scrim-strong);
+  color: var(--color-white);
+  font-size: var(--sticker-text-md);
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}
+
+.status {
+  margin: 0;
+  font-size: var(--sticker-text-md);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--sticker-text-md);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.6cqw;
+  justify-content: center;
+}
+
+.action {
+  box-sizing: border-box;
+  min-height: calc(44px * var(--inverse-scale, 1));
+  padding: 0.6cqw 3.6cqw;
+  border: 2px solid var(--color-brand);
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--sticker-text-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.action[data-primary='true'] {
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+.action:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.answerBox {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 16cqw;
+  padding: 1.6cqw 2.2cqw;
+  border: 2px solid var(--color-brand);
+  border-radius: var(--sticker-radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--sticker-field-md);
+  resize: none;
+}
+
+.counter {
+  margin: 0;
+  color: var(--color-slate);
+  font-family: var(--font-family-mono);
+  font-size: var(--sticker-text-sm);
+  text-align: end;
+}
+
+/* An open answer box leaves the sticker's place: upright, at full size, in the part of the screen the
+   keyboard leaves (the layer takes the visual viewport's top and height), centred on the frame's
+   width. The layer and the frame take no press; the card does. */
+.openLayer {
+  position: fixed;
+  inset: 0;
+  /* Over the frame and its bars, under the viewer's sheets (their host is one step higher). */
+  z-index: var(--z-float-top);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.openFrame {
+  width: var(--frame-w, 100%);
+  max-width: 100%;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.openCard {
+  width: 86cqw;
+  margin-inline: auto;
+  pointer-events: auto;
+}
+
+/* ---- The editor's layer: the sticker itself is the form ---- */
+
+.layerCard {
+  width: 86cqw;
+}
+
+.promptInput,
+.optionInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: center;
+}
+
+.promptInput {
+  min-height: 44px;
+  border-bottom: 2px dashed var(--color-brand);
+  font-family: var(--font-family-display);
+  font-size: var(--sticker-field-lg);
+  font-weight: 700;
+}
+
+.optionInput {
+  min-height: 40px;
+  font-size: var(--sticker-field-md);
+  font-weight: 600;
+}
+
+.promptInput::placeholder,
+.optionInput::placeholder {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.promptInput:focus-visible {
+  outline: 3px solid var(--color-brand-dark);
+  outline-offset: 2px;
+}
+
+/* The option is the box; its field shows the focus on it (the box clips what is inside). */
+.optionInput:focus-visible {
+  outline: none;
+}
+
+.option:has(.optionInput:focus-visible) {
+  outline: 3px solid var(--color-brand-dark);
+  outline-offset: 2px;
+}
+
+.emojiRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.emojiPick {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: var(--text-title-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emojiPick[aria-pressed='true'] {
+  border-color: var(--color-white);
+  background: color-mix(in srgb, var(--color-white) 18%, transparent);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.missing {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---- The picker of people to mention ---- */
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-white) 30%, transparent);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-white);
+  font: inherit;
+  cursor: pointer;
+}
+
+.person:hover {
+  background: color-mix(in srgb, var(--color-white) 14%, transparent);
+}
+
+.search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-white) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-white);
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .option,
+  .action {
+    transition: background-color var(--transition-fast);
+  }
+}

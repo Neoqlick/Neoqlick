@@ -276,6 +276,11 @@ describe('Flash answers (e2e)', () => {
     );
     const slider = first.body.stickers.find((s: { id: string }) => s.id === SLIDER);
     expect(slider.tally).toEqual({ average: 40, count: 1 });
+    // the author reads a poll by its option texts and a slider by its emoji
+    expect(slider.emoji).toEqual(expect.any(String));
+    const poll = first.body.stickers.find((s: { id: string }) => s.id === POLL);
+    expect(poll.options).toHaveLength(2);
+    expect(question.options).toBeUndefined();
     // somebody who left the list counts nowhere
     await h.prisma.swipeFlashView.update({
       where: { flashId_viewerId: { flashId: flash.id, viewerId: people[0]!.id } },

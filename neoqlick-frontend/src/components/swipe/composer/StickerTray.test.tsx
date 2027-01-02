@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { EMOJI } from '@/lib/flash-composer/emoji';
 
@@ -11,9 +11,24 @@ import { click, mounted } from './test-support';
 const state = mounted();
 const T = (name: string) => `FlashComposer.${name}`;
 
-async function open(measure: ((text: string) => number) | null = null) {
-  const calls = { onEmoji: vi.fn(), onTime: vi.fn(), onClose: vi.fn() };
-  await act(async () => state.root.render(<StickerTray measure={measure} {...calls} />));
+async function open(
+  measure: ((text: string) => number) | null = null,
+  extra: {
+    askBlocked?: ComponentProps<typeof StickerTray>['askBlocked'];
+    bakedStopped?: boolean;
+  } = {},
+) {
+  const calls = { onEmoji: vi.fn(), onTime: vi.fn(), onAsk: vi.fn(), onClose: vi.fn() };
+  await act(async () =>
+    state.root.render(
+      <StickerTray
+        measure={measure}
+        askBlocked={extra.askBlocked ?? {}}
+        bakedStopped={extra.bakedStopped ?? false}
+        {...calls}
+      />,
+    ),
+  );
   return calls;
 }
 const buttons = () => [...state.container.querySelectorAll<HTMLButtonElement>('fieldset button')];
@@ -70,6 +85,51 @@ describe('the sticker tray', () => {
     expect(choices[1]!.getAttribute('aria-label')).toMatch(/timeStyles\.pill/);
     await click(choices[1]!);
     expect(onTime).toHaveBeenCalledWith('pill', expect.stringMatching(/\d/));
+  });
+
+  describe('the Ask tab', () => {
+    const ask = (name: string) =>
+      buttons().find((button) => button.textContent === T(`stickers.ask.${name}`))!;
+
+    it('has a plain button for a poll, a question, a slider and a mention', async () => {
+      const { onAsk } = await open();
+      await click(tab('ask'));
+      expect(
+        buttons()
+          .map((button) => button.textContent)
+          .filter((text) => text!.startsWith(T('stickers.ask.'))),
+      ).toEqual(['poll', 'question', 'slider', 'mention'].map((name) => T(`stickers.ask.${name}`)));
+      await click(ask('slider'));
+      await click(ask('mention'));
+      expect(onAsk.mock.calls).toEqual([['slider'], ['mention']]);
+    });
+
+    it('sends nothing for a kind that is at its limit and says why', async () => {
+      const { onAsk } = await open(null, {
+        askBlocked: { poll: 'asking', question: 'asking', slider: 'asking' },
+      });
+      await click(tab('ask'));
+      expect(ask('poll').getAttribute('aria-disabled')).toBe('true');
+      expect(ask('mention').getAttribute('aria-disabled')).toBeNull();
+      await click(ask('poll'));
+      expect(onAsk).not.toHaveBeenCalled();
+      expect(state.container.textContent).toContain('stickers.askingFull');
+    });
+
+    it('opens on Ask, and leaves the emoji and the time alone, when there is no room for them', async () => {
+      const { onEmoji, onTime, onAsk } = await open(null, { bakedStopped: true });
+      expect(ask('poll')).toBeTruthy();
+      await click(tab('faces'));
+      expect(state.container.textContent).toContain('stickers.noRoom');
+      await click(buttons().find((button) => button.textContent === EMOJI.faces[0])!);
+      expect(onEmoji).not.toHaveBeenCalled();
+      await click(tab('time'));
+      await click(buttons().find((button) => button.dataset.style)!);
+      expect(onTime).not.toHaveBeenCalled();
+      await click(tab('ask'));
+      await click(ask('question'));
+      expect(onAsk).toHaveBeenCalledWith('question');
+    });
   });
 
   it('closes with its button', async () => {

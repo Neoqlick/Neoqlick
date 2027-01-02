@@ -1912,7 +1912,8 @@
         "stickersInvalid": "Un élément de tes autocollants n’est pas valide.",
         "textsInvalid": "Un texte est trop long, ou il y en a trop.",
         "altTextInvalid": "La description peut contenir jusqu’à 200 caractères et aucun retour à la ligne.",
-        "contactSharing": "Un Flash ne peut pas contenir de numéro de téléphone, de lien, de pseudo ni le nom d’une autre application. Modifie ton texte ou ta description et réessaie."
+        "contactSharing": "Un Flash ne peut pas contenir de numéro de téléphone, de lien, de pseudo ni le nom d’une autre application, ni dans le texte, ni dans un autocollant, ni dans la description. Modifie-le et réessaie.",
+        "mentionInvalid": "Tu ne peux plus mentionner l’une de ces personnes. Retire la mention et partage à nouveau."
       },
       "mine": {
         "title": "Mes Flashes",
@@ -2068,6 +2069,51 @@
         "announceGate": "Tu ne peux l’ouvrir qu’une fois. Appuie sur Ouvrir, ou passe-le.",
         "reference": "Référence de ce Flash : {ref}",
         "waitAMinute": "Trop de tentatives. Attends une minute et réessaie."
+      },
+      "stickers": {
+        "notice": "{name} verra ta réponse",
+        "thanks": "Merci",
+        "answerSent": "Réponse envoyée",
+        "open": "Répondre",
+        "boxLabel": "Ta réponse à « {prompt} »",
+        "remaining": "Encore {count}",
+        "send": "Envoyer",
+        "cancel": "Annuler",
+        "sending": "Envoi…",
+        "sliderLabel": "{prompt} : choisis une valeur de 0 à 100",
+        "sliderValue": "{value} sur 100",
+        "average": "Moyenne : {average}",
+        "percent": "{percent} %",
+        "withdraw": "Retirer ma réponse",
+        "withdrawn": "Réponse retirée. Tu ne peux plus répondre à cette question.",
+        "withdrawFailed": "Impossible de retirer ta réponse. Réessaie.",
+        "already": "Tu as déjà répondu.",
+        "errors": {
+          "failed": "Impossible d’envoyer ta réponse. Réessaie.",
+          "tooMany": "Trop de réponses. Réessaie dans une minute.",
+          "contact": "Une réponse ne peut pas contenir de numéro de téléphone, de lien, de pseudo ni le nom d’une autre appli."
+        },
+        "mentioned": "{name} t’a mentionné·e",
+        "mentionedLabel": "{name} t’a mentionné·e. Ouvre votre conversation.",
+        "optionShare": "{option} : {percent} %"
+      },
+      "answers": {
+        "title": "Réponses",
+        "empty": "Pas encore de réponses.",
+        "count": "{count, plural, one {# réponse} other {# réponses}}",
+        "optionCount": "{option} : {count}",
+        "average": "Moyenne {average}, {count, plural, one {# réponse} other {# réponses}}",
+        "value": "{value} sur 100",
+        "more": "Voir plus de réponses",
+        "moreLabel": "Voir plus de réponses à « {prompt} »",
+        "loadError": "Impossible de charger les réponses. Recharge la page dans un instant.",
+        "rowMore": "Plus d’actions sur la réponse de @{name}",
+        "report": "Signaler",
+        "reportLabel": "Signaler la réponse de @{name}",
+        "alsoBlock": "Bloquer aussi @{name}",
+        "reported": "Signalé. Merci.",
+        "reportError": "Impossible d’envoyer le signalement. Réessaie.",
+        "reportTooMany": "Trop de signalements pour le moment. Réessaie plus tard."
       }
     },
     "notices": {
@@ -4253,7 +4299,11 @@
       "element": {
         "text": "Texte : {text}",
         "emoji": "Emoji {emoji}",
-        "time": "Heure {time}"
+        "time": "Heure {time}",
+        "poll": "Sondage : {prompt}",
+        "question": "Question : {prompt}",
+        "slider": "Curseur : {prompt}",
+        "mention": "Mention : @{name}"
       },
       "announce": {
         "textAdded": "Texte ajouté.",
@@ -4271,7 +4321,10 @@
         "rotate": "Angle de {degrees} degrés.",
         "edge": "Au bord de la photo.",
         "largest": "Taille maximale.",
-        "smallest": "Taille minimale."
+        "smallest": "Taille minimale.",
+        "stickerAdded": "Autocollant ajouté.",
+        "stickerChanged": "Autocollant modifié.",
+        "mentionAdded": "Mention ajoutée."
       },
       "overlay": {
         "over": "Tu couvres trop. Réduis ou retire quelque chose pour continuer.",
@@ -4372,9 +4425,19 @@
         "hearts": "Cœurs et mains",
         "party": "Fête",
         "nature": "Nature et nourriture",
-        "time": "Heure"
+        "time": "Heure",
+        "ask": "Demander"
       },
-      "timeChoice": "Heure, {style} : {time}"
+      "timeChoice": "Heure, {style} : {time}",
+      "ask": {
+        "poll": "Sondage",
+        "question": "Question",
+        "slider": "Curseur",
+        "mention": "Mention"
+      },
+      "askingFull": "Tu peux ajouter jusqu’à {max} sondages, questions et curseurs.",
+      "mentionsFull": "Tu peux mentionner jusqu’à {max} personnes.",
+      "noRoom": "Il n’y a plus de place pour des emojis ou l’heure. Tu peux encore demander ou mentionner."
     },
     "timeStyles": {
       "plain": "Simple",
@@ -4413,6 +4476,51 @@
         "thick": "Épais"
       },
       "done": "Terminé"
+    },
+    "sticker": {
+      "answerHere": "Écris une réponse",
+      "layer": {
+        "poll": "Écris ton sondage",
+        "question": "Écris ta question",
+        "slider": "Écris ton curseur"
+      },
+      "promptLabel": {
+        "poll": "Question du sondage",
+        "question": "Ta question",
+        "slider": "Question du curseur"
+      },
+      "promptPlaceholder": {
+        "poll": "Pose une question",
+        "question": "Pose-moi une question",
+        "slider": "À quel point… ?"
+      },
+      "optionLabel": "Option {number}",
+      "optionPlaceholder": {
+        "0": "Oui",
+        "1": "Non"
+      },
+      "emojiLabel": "Emoji du curseur",
+      "byName": "Tu verras le nom de celles et ceux qui répondent.",
+      "problem": {
+        "prompt": "Écris d’abord la question.",
+        "option1": "Écris la première option.",
+        "option2": "Écris la deuxième option.",
+        "sameOptions": "Les deux options doivent être différentes.",
+        "emoji": "Choisis un emoji."
+      },
+      "cancel": "Annuler",
+      "done": "Terminé"
+    },
+    "mention": {
+      "title": "Mentionne quelqu’un",
+      "onlyThem": "Seule cette personne et toi verrez la mention.",
+      "loading": "Chargement…",
+      "error": "Impossible de charger tes matchs.",
+      "retry": "Réessayer",
+      "empty": "Les mentions sont pour les personnes avec qui tu as un match. Tu n’en as pas encore.",
+      "allMentioned": "Tu as déjà mentionné tous tes matchs.",
+      "search": "Cherche parmi tes matchs",
+      "noResults": "Personne trouvé."
     }
   },
   "Verification": {

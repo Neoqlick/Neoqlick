@@ -10,7 +10,8 @@ import {
   FLASH_CROP,
   maxZoomFor,
 } from '@/lib/photo-crop';
-import { DEFAULT_TEXT_STYLE, type TextStyle } from '@/lib/flash-composer/elements';
+import { bakedOf, DEFAULT_TEXT_STYLE, type TextStyle } from '@/lib/flash-composer/elements';
+import { altFromElements, buildStickers } from '@/lib/flash-composer/stickers';
 import { DEFAULT_BRUSH, type Brush } from '@/lib/flash-composer/strokes';
 import type { FlashFilter } from '@/lib/flash-composer/filters';
 import { renderOverlay } from '@/lib/flash-composer/overlay';
@@ -21,7 +22,7 @@ import {
   readFamilies,
 } from '@/lib/flash-composer/overlay-canvas';
 import type { OverlayNote } from '@/lib/flash-composer/overlay-note';
-import { altFromTexts, buildTexts } from '@/lib/flash-composer/texts';
+import { buildTexts } from '@/lib/flash-composer/texts';
 import { hasWork, type Step } from '@/lib/flash-composer/dirty';
 import { unwind } from '@/lib/flash-composer/history';
 import { ALT_TEXT_MAX, RECHECK_MS } from '@/lib/flash-composer/limits';
@@ -61,6 +62,8 @@ type FlashComposerProps = {
   completeHref: string;
   /** The author's Flashes, for the check after a lost answer. */
   listMine: () => Promise<{ id: string; expiresAt: string }[] | null>;
+  /** The people the author has a match with, by name, for a mention (null: could not be read). */
+  listMatches: () => Promise<string[] | null>;
 };
 
 const STEP_INDEX: Record<Step, number> = { camera: 0, editor: 1, share: 2 };
@@ -72,6 +75,7 @@ export function FlashComposer({
   viewerBase,
   completeHref,
   listMine,
+  listMatches,
 }: FlashComposerProps) {
   const t = useTranslations('FlashComposer');
   const root = useRef<HTMLDialogElement>(null);
@@ -127,8 +131,9 @@ export function FlashComposer({
     [],
   );
   const texts = buildTexts(elements.elements);
-  const drawn = elements.elements.length > 0 || elements.strokes.length > 0;
-  const alt = altTyped ?? altFromTexts(texts);
+  // What the overlay draws: text, emoji, time and the drawing. The interactive stickers are data.
+  const drawn = bakedOf(elements.elements).length > 0 || elements.strokes.length > 0;
+  const alt = altTyped ?? altFromElements(elements.elements);
 
   const unwindEnv = useCallback(
     () => ({
@@ -305,6 +310,7 @@ export function FlashComposer({
   const edited =
     filter !== 'NONE' ||
     drawn ||
+    elements.elements.length > 0 ||
     mode !== 'WINDOW' ||
     (altTyped ?? '') !== '' ||
     view.zoom !== 1 ||
@@ -370,6 +376,8 @@ export function FlashComposer({
       'cropTooSmall',
       'overlayInvalid',
       'textsInvalid',
+      'stickersInvalid',
+      'mentionInvalid',
     ].includes(why);
     setSend({
       phase: 'error',
@@ -467,6 +475,7 @@ export function FlashComposer({
       altText: alt,
       overlay,
       texts: overlay ? texts : [],
+      stickers: buildStickers(elements.elements),
     });
     const upload = sendFlash(uploadPath, form, {
       onProgress: (fraction) =>
@@ -619,6 +628,7 @@ export function FlashComposer({
           onTextStyle={setTextStyle}
           note={note}
           escapeRef={escape}
+          listMatches={listMatches}
         />
       ) : null}
       {step === 'share' && photo ? (

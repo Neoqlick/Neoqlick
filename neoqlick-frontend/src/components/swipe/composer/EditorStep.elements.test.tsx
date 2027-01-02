@@ -59,6 +59,7 @@ function Harness({
       onTextStyle={() => {}}
       note={null}
       escapeRef={{ current: null }}
+      listMatches={async () => []}
     />
   );
 }
@@ -269,8 +270,11 @@ describe('the meter', () => {
     await click(named(T('editor.addText')));
     expect(state.container.querySelector('textarea')).toBeNull();
     expect(spies.said).toContain(T('editor.meterFull'));
+    // The tray still opens: a poll, a question, a slider and a mention draw nothing into the
+    // overlay, so they need none of its room. Only the emoji and the time are turned off.
     await click(named(T('editor.addSticker')));
-    expect(state.container.querySelector('[class*="tray"]')).toBeNull();
+    expect(state.container.querySelector('[class*="tray"]')).not.toBeNull();
+    expect(state.container.textContent).toContain(T('stickers.ask.poll'));
     expect(named(T('editor.undo')).hasAttribute('disabled')).toBe(false);
   });
 

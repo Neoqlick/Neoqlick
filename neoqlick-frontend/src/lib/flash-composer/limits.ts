@@ -44,6 +44,13 @@ export const METER_WIDTH = 540;
 export const MAX_TEXT_BOXES = 10;
 export const MAX_ELEMENTS = 30;
 export const TEXT_MAX = 200;
+/** The interactive stickers: the API's limits (4 of poll, question and slider, and 3 mentions). */
+export const MAX_INTERACTIVE = 4;
+export const MAX_MENTIONS = 3;
+export const PROMPT_MAX = 80;
+export const OPTION_MAX = 24;
+/** The most characters of an answer to a question (the API's). */
+export const ANSWER_MAX = 200;
 /** The range of an element's scale: the API's range for a sticker. */
 export const SCALE_MIN = 0.25;
 export const SCALE_MAX = 4;

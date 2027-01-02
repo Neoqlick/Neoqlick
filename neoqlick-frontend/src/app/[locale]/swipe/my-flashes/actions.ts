@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
+import { listSwipeMatches } from '@/lib/api/swipe';
 import { blockFlashViewer, deleteFlash, listMyFlashes } from '@/lib/api/swipe-social';
 import type { FormState } from '@/lib/forms';
 
@@ -21,6 +22,20 @@ function refresh(locale: AppLocale): void {
 export async function listMineAction(): Promise<{ id: string; expiresAt: string }[] | null> {
   try {
     return (await listMyFlashes()).map(({ id, expiresAt }) => ({ id, expiresAt }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The people the author has a match with, by name, for the composer's mention picker (the API's
+ * list of matches: a blocked person is not in it). Read when the picker opens, never kept. Null
+ * when the API cannot be read.
+ */
+export async function listMatchNamesAction(): Promise<string[] | null> {
+  try {
+    const names = (await listSwipeMatches()).map((match) => match.partner.nickname);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
   } catch {
     return null;
   }

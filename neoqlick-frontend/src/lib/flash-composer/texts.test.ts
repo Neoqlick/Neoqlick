@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { altFromTexts, buildTexts, cleanTextInput } from './texts';
+import { buildTexts, cleanTextInput } from './texts';
 import { emojiBox, textBox, timeBox } from './test-elements';
 import { MAX_TEXT_BOXES, TEXT_MAX } from './limits';
 
@@ -48,24 +48,5 @@ describe('cleanTextInput', () => {
 
   it('keeps ordinary text, other scripts and emoji as they are', () => {
     expect(cleanTextInput('Ça va ? Привет 你好 😀')).toBe('Ça va ? Привет 你好 😀');
-  });
-});
-
-describe('altFromTexts', () => {
-  it('joins the texts with a space', () => {
-    expect(altFromTexts(['Happy birthday', 'Madrid'])).toBe('Happy birthday Madrid');
-  });
-
-  it('turns line breaks into spaces and drops invisible characters', () => {
-    expect(altFromTexts(['two\nlines', 'x\u202ey'])).toBe('two lines x y');
-  });
-
-  it('cuts at 200 code points, as the API refuses more', () => {
-    const alt = altFromTexts(['a'.repeat(150), 'b'.repeat(150)]);
-    expect(Array.from(alt)).toHaveLength(200);
-  });
-
-  it('is empty with no text', () => {
-    expect(altFromTexts([])).toBe('');
   });
 });

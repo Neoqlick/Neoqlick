@@ -67,6 +67,7 @@ function Harness({ strokes = [] as readonly Stroke[], brush: first = DEFAULT_BRU
       onTextStyle={() => {}}
       note={null}
       escapeRef={spies.escape}
+      listMatches={async () => []}
     />
   );
 }

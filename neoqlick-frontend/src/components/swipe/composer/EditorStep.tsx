@@ -11,6 +11,8 @@ import type { Meter } from '@/lib/flash-composer/coverage';
 import { actOnElement } from '@/lib/flash-composer/element-actions';
 import {
   addBlock,
+  bakedOf,
+  isAsking,
   emojiPlace,
   newId,
   NEW_TEXT_PLACE,
@@ -33,7 +35,10 @@ import styles from './Composer.module.css';
 import { DrawingCanvas, type DrawingHandle } from './DrawingCanvas';
 import { DrawPanel } from './DrawPanel';
 import { ElementsLayer } from './ElementsLayer';
+import { MentionPicker } from './MentionPicker';
+import { StickerLayer } from './StickerLayer';
 import { StickerTray } from './StickerTray';
+import { useStickerEditing, type EditorPanel } from './useStickerEditing';
 import { TextLayer } from './TextLayer';
 import { useDrawingTools } from './useDrawingTools';
 import { useElementGestures } from './useElementGestures';
@@ -69,9 +74,11 @@ type EditorStepProps = {
   note: OverlayNote | null;
   /** The composer's Escape asks this first: true when the editor used it to close a layer. */
   escapeRef: RefObject<(() => boolean) | null>;
+  /** The people the author has a match with, by name, for a mention (null: could not be read). */
+  listMatches: () => Promise<string[] | null>;
 };
 
-type Panel = 'none' | 'stickers' | 'adjust' | 'text' | 'draw';
+type Panel = EditorPanel;
 
 /** The editor: the frame with its filter, text, emoji and time, Crop, the filter strip and Next. */
 export function EditorStep({
@@ -92,6 +99,7 @@ export function EditorStep({
   onTextStyle,
   note,
   escapeRef,
+  listMatches,
 }: EditorStepProps) {
   const t = useTranslations('FlashComposer');
   const [cropping, setCropping] = useState(false);
@@ -111,6 +119,7 @@ export function EditorStep({
   const textButton = useRef<HTMLButtonElement>(null);
   const drawButton = useRef<HTMLButtonElement>(null);
   const endText = useRef<(() => void) | null>(null);
+  const endSticker = useRef<(() => void) | null>(null);
   const elements = api.elements;
   const strokes = api.strokes;
   const drawingHandle = useRef<DrawingHandle | null>(null);
@@ -131,7 +140,7 @@ export function EditorStep({
     const env = browserEnv(families, measurer);
     let stale = false;
     const timer = window.setTimeout(() => {
-      void env.load(elements).then(() => {
+      void env.load(bakedOf(elements)).then(() => {
         if (!stale) setMeter(liveMeter(elements, env, METER_WIDTH, strokes));
       });
     }, METER_DELAY_MS);
@@ -206,6 +215,16 @@ export function EditorStep({
   const full = meter?.full === true;
   const limit = addBlock(elements, 'text');
   const addingStopped = full || !canDraw;
+  const stickers = useStickerEditing({
+    elements,
+    commit: api.commit,
+    setPanel,
+    setSelectedId,
+    wantFocus: (id) => {
+      focusAfter.current = { id };
+    },
+    announce,
+  });
 
   function openText(id: string | null) {
     const found = id ? elements.find((element) => element.id === id) : undefined;
@@ -333,7 +352,8 @@ export function EditorStep({
       focusAfter.current = { id: result.focus };
       announce(t('editor.announce.deleted'));
     } else if (result.kind === 'edit') {
-      openText(id);
+      if (elements.find((element) => element.id === id)?.kind === 'text') openText(id);
+      else stickers.edit(id);
     } else if (result.limit) {
       announce(t(`editor.announce.${result.limit}`));
     }
@@ -359,6 +379,7 @@ export function EditorStep({
     onTap: (id) => {
       const tapped = elements.find((element) => element.id === id);
       if (tapped?.kind === 'text') openText(id);
+      else if (tapped && isAsking(tapped)) stickers.edit(id);
     },
   });
 
@@ -407,7 +428,7 @@ export function EditorStep({
 
   // The tray and the panel hand the focus back to the button that opened them.
   const returnTo = useRef<HTMLElement | null>(null);
-  function openPanel(next: 'stickers' | 'adjust' | 'draw') {
+  function openPanel(next: 'stickers' | 'adjust' | 'draw' | 'mention') {
     returnTo.current = document.activeElement as HTMLElement | null;
     setPanel(next);
   }
@@ -430,7 +451,11 @@ export function EditorStep({
         endText.current?.();
         return true;
       }
-      if (panel === 'stickers' || panel === 'adjust' || panel === 'draw') {
+      if (panel === 'sticker') {
+        endSticker.current?.();
+        return true;
+      }
+      if (panel === 'stickers' || panel === 'adjust' || panel === 'draw' || panel === 'mention') {
         closePanel();
         return true;
       }
@@ -443,7 +468,12 @@ export function EditorStep({
 
   const selected = elements.find((element) => element.id === selectedId);
   // A layer or tray over the editor makes the rest inert; drawing mode keeps the frame live.
-  const blocked = panel === 'text' || panel === 'stickers' || panel === 'adjust';
+  const blocked =
+    panel === 'text' ||
+    panel === 'sticker' ||
+    panel === 'mention' ||
+    panel === 'stickers' ||
+    panel === 'adjust';
   const stageNote =
     note && note.edit === api.picture ? note.kind : over ? 'over' : full ? 'full' : null;
   const noteId = useId();
@@ -578,7 +608,7 @@ export function EditorStep({
             onKey={(id, action, key) => act(id, action, key)}
             trash={gestures.trash}
           />
-          {elements.length > 0 || strokes.length > 0 ? (
+          {bakedOf(elements).length > 0 || strokes.length > 0 ? (
             <div className={styles.meter} data-state={over ? 'over' : full ? 'full' : 'ok'}>
               <meter
                 className="visually-hidden"
@@ -662,13 +692,13 @@ export function EditorStep({
               onDark
               iconOnly
               aria-label={t('editor.addSticker')}
-              aria-disabled={addingStopped || addBlock(elements, 'emoji') !== null || undefined}
+              aria-disabled={elements.length >= MAX_ELEMENTS || undefined}
               onClick={() => {
-                if (!canDraw) return;
-                if (addBlock(elements, 'emoji')) {
+                // The tray opens whenever one more element fits: a poll, a question, a slider and a
+                // mention draw nothing into the overlay, so they do not need its room or a canvas.
+                if (elements.length >= MAX_ELEMENTS) {
                   return announce(t('editor.elementsLimit', { max: MAX_ELEMENTS }));
                 }
-                if (full) return announce(t('editor.meterFull'));
                 openPanel('stickers');
               }}
             >
@@ -729,14 +759,45 @@ export function EditorStep({
           measure={drawing.emoji}
           onEmoji={addEmoji}
           onTime={addTime}
+          onAsk={(kind) => {
+            if (kind === 'mention') setPanel('mention');
+            else stickers.begin(kind);
+          }}
+          askBlocked={{
+            poll: addBlock(elements, 'poll') === 'asking' ? 'asking' : undefined,
+            question: addBlock(elements, 'question') === 'asking' ? 'asking' : undefined,
+            slider: addBlock(elements, 'slider') === 'asking' ? 'asking' : undefined,
+            mention: addBlock(elements, 'mention') === 'mentions' ? 'mentions' : undefined,
+          }}
+          bakedStopped={addingStopped}
           onClose={closePanel}
         />
       ) : null}
       {panel === 'adjust' && selected ? (
         <AdjustPanel
-          canEdit={selected.kind === 'text'}
+          canEdit={selected.kind === 'text' || isAsking(selected)}
           onAction={(action) => act(selected.id, action, null)}
           onClose={closePanel}
+        />
+      ) : null}
+      {panel === 'mention' ? (
+        <MentionPicker
+          load={listMatches}
+          taken={elements.flatMap((element) =>
+            element.kind === 'mention' ? [element.nickname] : [],
+          )}
+          onPick={stickers.addMention}
+          onClose={closePanel}
+        />
+      ) : null}
+      {panel === 'sticker' && stickers.editing ? (
+        <StickerLayer
+          initial={stickers.editing.draft}
+          onDone={stickers.finish}
+          onCancel={stickers.cancel}
+          registerEscape={(end) => {
+            endSticker.current = end;
+          }}
         />
       ) : null}
       {panel === 'text' ? (

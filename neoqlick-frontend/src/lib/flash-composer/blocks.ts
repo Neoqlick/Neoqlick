@@ -1,7 +1,7 @@
 import {
   colorValue,
+  type BakedElement,
   type EmojiElement,
-  type FlashElement,
   type TextAlign,
   type TextElement,
   type TextFont,
@@ -207,14 +207,14 @@ function timeBlock(element: TimeElement, measure: Measurer): Block {
 }
 
 /** The layout of any element. */
-export function blockOf(element: FlashElement, measure: Measurer): Block {
+export function blockOf(element: BakedElement, measure: Measurer): Block {
   if (element.kind === 'text') return textBlock(element, measure);
   if (element.kind === 'emoji') return emojiBlock(element, measure);
   return timeBlock(element, measure);
 }
 
 /** The faces an element draws, with a sample of the text each draws: what must be loaded first. */
-export function facesOf(elements: readonly FlashElement[], measure: Measurer): Map<string, string> {
+export function facesOf(elements: readonly BakedElement[], measure: Measurer): Map<string, string> {
   const faces = new Map<string, string>();
   for (const element of elements) {
     const block = blockOf(element, measure);
