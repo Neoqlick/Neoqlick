@@ -93,7 +93,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | K15| reconcile: seats against the people in the room     | confirmed, or released when the person is gone;  |
  * |    |                                                     | the seats of who is there last longer again, and |
  * |    |                                                     | who is there without one takes it                |
- * | K16| reconcile: seats of a Live that is not on air       | released, also while the SFU does not answer     |
+ * | K16| reconcile: seats of no open Live or practice        | released, also while the SFU does not answer     |
  */
 
 /** The host has this long to publish, and to come back after leaving. */

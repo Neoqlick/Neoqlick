@@ -618,6 +618,28 @@ describe('A practice Live (e2e)', () => {
     expect(await prisma.sfuSeat.count({ where: { room: id, releasedAt: null } })).toBe(0);
   });
 
+  it.each([
+    ['while the media server does not answer', () => Promise.reject(new Error('down'))],
+    [
+      'while nobody is in its room yet',
+      (id: string) => Promise.resolve([{ name: id, sid: 'RM_1', creationTime: 1_000n }]),
+    ],
+  ])('the minute round leaves the seat of an open practice alone %s', async (_when, listed) => {
+    const host = await makeMember();
+    const id = (await startPractice(host).expect(201)).body.id as string;
+    const held = () =>
+      prisma.sfuSeat.findMany({
+        where: { room: id, releasedAt: null },
+        select: { identity: true, kind: true, units: true },
+      });
+    const before = await held();
+    expect(before).toHaveLength(1);
+    rooms.listRooms.mockImplementation(() => listed(id));
+    await app.get(SwipeLiveService).sweep(new Date());
+    expect((await row(id))?.status).toBe('PRACTICE');
+    expect(await held()).toEqual(before);
+  });
+
   it('a lost standing deletes the practice and its room', async () => {
     const { id, hostMember } = await practiceOnAir();
     app

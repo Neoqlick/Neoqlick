@@ -598,16 +598,16 @@ export class SwipeLiveSfuService {
 
   /**
    * K16: seats of a Live that is over (its release failed, or a join was still being written when it
-   * ended) would count for hours. The seats are read first and the Lives after: a Live is written
-   * before its first seat, so a room that is not on air then never will be again.
+   * ended) would count for hours. The seats are read first and the Lives after: a Live, or a
+   * practice, is written before its first seat, so a room that is not open then never will be.
    */
   private async releaseEnded(now: Date): Promise<void> {
     const rooms = await this.capacity.roomsHeld(['LIVE_VIEWER', 'LIVE_PUBLISHER'], now);
     const held = rooms.filter(isSfuRoomName);
     if (held.length === 0) return;
-    const onAir = await this.repository.onAirAmong(held);
+    const open = await this.repository.openAmong(held);
     for (const room of held) {
-      if (!onAir.has(room)) await this.capacity.releaseRoom(room, now);
+      if (!open.has(room)) await this.capacity.releaseRoom(room, now);
     }
   }
 

@@ -73,7 +73,7 @@ function setup(over: { configured?: boolean } = {}) {
         [] as { userId: string; identity: string; connected: boolean; kickedAt: Date | null }[],
     ),
     markHostAway: vi.fn(async () => undefined),
-    onAirAmong: vi.fn(async (ids: string[]) => new Set(ids)),
+    openAmong: vi.fn(async (ids: string[]) => new Set(ids)),
     cleanup: vi.fn(async () => undefined),
   };
   const live = {
@@ -704,13 +704,13 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
     const over = '22222222-2222-4222-8222-222222222222';
     t.rooms.listRooms.mockRejectedValue(new Error('down'));
     t.capacity.roomsHeld.mockResolvedValue([ROOM, over]);
-    t.repository.onAirAmong.mockResolvedValue(new Set([ROOM]));
+    t.repository.openAmong.mockResolvedValue(new Set([ROOM]));
     await t.service.reconcile(NOW);
     expect(t.capacity.roomsHeld).toHaveBeenCalledWith(['LIVE_VIEWER', 'LIVE_PUBLISHER'], NOW);
     expect(t.capacity.releaseRoom.mock.calls).toEqual([[over, NOW]]);
     // The seats first: a Live that starts in between has no seat in that list.
     expect(t.capacity.roomsHeld.mock.invocationCallOrder[0]!).toBeLessThan(
-      t.repository.onAirAmong.mock.invocationCallOrder[0]!,
+      t.repository.openAmong.mock.invocationCallOrder[0]!,
     );
   });
 
