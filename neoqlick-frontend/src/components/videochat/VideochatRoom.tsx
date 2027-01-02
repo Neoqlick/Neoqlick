@@ -210,13 +210,6 @@ type NoticeKey =
 
 /** Every search says that this page speaks the media server's path, the only one it has. */
 const JOIN = { type: 'join', media: 'sfu' } as const;
-/**
- * The server answers at most this many `next` in a window of a minute, and keeps the old pairing for
- * the rest. The page counts its own, so it never shows a search the server did not start; the
- * window is a second longer than the server's, for the time a message takes.
- */
-const NEXT_LIMIT = 20;
-const NEXT_WINDOW_MS = 61_000;
 
 /** A message about a call carries the server's reference to it, when there is one. */
 const withRef = (message: object, ref: string | undefined) => ({
@@ -408,10 +401,6 @@ export function VideochatRoom({
   const [mediaWaiting, setMediaWaiting] = useState(false);
   /** The browser would not start the other's sound by itself: one tap does. */
   const [soundBlocked, setSoundBlocked] = useState(false);
-  /** The `next` of this minute are used up: the button waits. */
-  const [nextHeld, setNextHeld] = useState(false);
-  const nextWindow = useRef({ start: 0, count: 0 });
-  const nextHeldTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const setPartnerAway = useCallback((value: boolean) => {
     partnerAwayRef.current = value;
     setPartnerAwayState(value);
@@ -871,25 +860,6 @@ export function VideochatRoom({
     closePeer();
     setChat([]);
     setPhase('searching');
-    const now = Date.now();
-    if (now - nextWindow.current.start >= NEXT_WINDOW_MS)
-      nextWindow.current = { start: now, count: 0 };
-    if (nextWindow.current.count >= NEXT_LIMIT) {
-      // The server would keep the old pairing: end it and search again, which it does not limit.
-      send({ type: 'leave' });
-      send(JOIN);
-      return;
-    }
-    nextWindow.current.count += 1;
-    if (nextWindow.current.count >= NEXT_LIMIT) {
-      // The button waits until it can be used again.
-      setNextHeld(true);
-      clearTimeout(nextHeldTimer.current);
-      nextHeldTimer.current = setTimeout(
-        () => setNextHeld(false),
-        nextWindow.current.start + NEXT_WINDOW_MS - now,
-      );
-    }
     send(withRef({ type: 'next' }, callRef.current));
   }, [closePeer, leaveSaving, send]);
 
@@ -1912,7 +1882,6 @@ export function VideochatRoom({
       closingOnPurpose.current = true;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       if (callTimer.current) clearTimeout(callTimer.current);
-      clearTimeout(nextHeldTimer.current);
       pair.current?.run.stop();
       pair.current?.media?.close();
       pair.current = null;
@@ -1954,13 +1923,13 @@ export function VideochatRoom({
         setImmersive(false);
         return;
       }
-      if (!online || nextHeld) return;
+      if (!online) return;
       setNotice(null);
       next();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chatOpen, closeChat, immersive, next, nextHeld, online]);
+  }, [chatOpen, closeChat, immersive, next, online]);
 
   // Leaving the browser's full screen (its own gesture or Esc) leaves ours too.
   useEffect(() => {
@@ -2788,7 +2757,7 @@ export function VideochatRoom({
             canLike={hadPartner && inRoom && !liked && !waitingOnCall}
             onLike={likePressed}
             stopped={phase === 'stopped'}
-            canNext={inRoom && !nextHeld}
+            canNext={inRoom}
             onNext={() => {
               setNotice(null);
               next();

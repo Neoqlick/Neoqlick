@@ -499,29 +499,17 @@ describe('next, leaving and the camera', () => {
     expect(text()).not.toContain('connecting');
   });
 
-  it('after 20 Next in a minute the button waits, and a search the page starts itself is a leave and a join', async () => {
+  it('Next past the server’s limit is just a Next: the page keeps no count of its own', async () => {
     await startRoom();
     await says({ type: 'ready', refs: true });
-    for (let index = 0; index < 20; index += 1) {
+    for (let index = 0; index < 25; index += 1) {
       await says(matched({ ref: `${String(index).padStart(8, '0')}-1111-4111-8111-111111111111` }));
       expect(disabled('next')).toBe(false);
       await click('next');
     }
-    expect(sentOf('next')).toHaveLength(20);
-    // The server would refuse the 21st and keep the old pairing: the button says it cannot.
-    await says(matched({ ref: '99999999-1111-4111-8111-111111111111' }));
-    expect(disabled('next')).toBe(true);
-    // A search the page starts by itself (no room came) does not ask for a 21st.
-    await says(matched({ ref: '88888888-1111-4111-8111-111111111111', media: undefined }));
-    expect(sentOf('next')).toHaveLength(20);
-    const leaves = sentOf('leave').length;
-    expect(leaves).toBeGreaterThan(0);
-    expect(text()).toContain('searching');
-    await advance(62_000);
-    await says(matched({ ref: '77777777-1111-4111-8111-111111111111' }));
-    expect(disabled('next')).toBe(false);
-    await click('next');
-    expect(sentOf('next')).toHaveLength(21);
+    // Every press is a `next`: the server decides, and waits a few seconds when it must.
+    expect(sentOf('next')).toHaveLength(25);
+    expect(sentOf('leave')).toHaveLength(0);
   });
 
   it('stopping while connecting leaves the room and keeps the camera', async () => {
